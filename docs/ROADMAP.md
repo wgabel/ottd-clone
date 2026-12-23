@@ -4,7 +4,7 @@
 
 ## Starting point
 
-The [Pine Crossing preview](../README.md) runs in Godot 4.8 .NET with Forward+ and .NET 11. The CLI and desktop client share one immutable scenery fixture. The preview renders a static timber train, batched trees and track with directional shadows, SSAO, glow and 4x MSAA. The camera and track toggle are local to the client. A Windows export, operating trains and the economy remain unverified or unimplemented.
+The [Pine Crossing preview](../README.md) runs in Godot 4.8 .NET with Forward+ and .NET 11. The CLI and desktop client share one immutable scenery fixture. The preview renders a moving timber shuttle, batched trees and track with directional shadows, SSAO, glow and 4x MSAA. The camera and track toggle are local to the client. The first straight-line timetable runs headlessly and in Godot. Construction, junctions, reservations, the economy and Windows export verification remain open. The baseline uses one 16-byte horizontal line and integer millisecond queries. The full indexing and curve experiments remain pending.
 
 **Platform** — Windows desktop first. Godot 4 .NET with Forward+ is the selected graphical client. No browser build. Keep the simulation, CLI and text renderer independent of Godot.
 
@@ -30,7 +30,7 @@ Follow the [ownership rules](../AGENTS.md#dependency-and-ownership-rules) and [s
 | 7. First playable route | Players can compare the cost of a passing loop with another train or doing nothing. | Replay the same demand and time horizon. Measure deliveries, idle time, capital cost and profit. If one strategy always wins, vary demand and spacing before adding more industries. Verify a player can diagnose the bottleneck without developer overlays. |
 | 8. Godot Forward+ 3D client | A rotating orthographic miniature railway builds its own scene from the same immutable world and simulation records as the text and 2D clients. | Compare graphics presets on the same recorded scene and camera path. Measure p95 frame time, peak memory, chunk stalls and implementation effort. Check signal visibility, route continuity, tree clearance and train silhouettes at station, network and overview scales. Replay must match headless state. |
 
-**Next Godot experiment after step 2.** Replace the static scale model with read-only movement snapshots from the first train. Check an exported Windows build, compare headless replay and verify input cannot change simulation state.
+**Next Godot experiment after step 2.** Extend the read-only straight-line shuttle to a curved route after validating distance mapping and wagon offsets. Check an exported Windows build, compare headless replay and verify input cannot change simulation state.
 
 Replay a recorded journey across a bridge and through a forest into a station. Compare orthographic camera angles and true-scale versus exaggerated vehicles at station, network and overview zoom. Test shadows and ambient occlusion first, then antialiasing on moving rails and wires, subtle glow on lights and optional miniature blur. Check that UI and construction remain sharp. Log CPU and GPU frame times, p95 spikes during chunk streaming and memory use with effects off and on. Confirm the same commands produce identical simulation results with no client.
 

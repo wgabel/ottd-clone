@@ -171,7 +171,7 @@ dotnet run --project src/Transport.CLI -- 12345
 dotnet run --project tests/Transport.DeterminismTests -c Release
 ```
 
-Transport.World owns integer corridor containment and bounds. Transport.Presentation owns decorative exclusions, Tree, ForestGenerator and immutable ScenerySnapshot records. Both preview clients read the same Preview fixture. The Godot client stays outside Transport.slnx and owns meshes, lighting and input. Keep tree appearance tests separate from gameplay invariants. The preview samples a flat world in metres with seeded natural forests, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, terrain relief, other biomes, rendering caches and the transport simulation are future work.
+Transport.World owns integer corridor containment and bounds. Transport.Presentation owns decorative exclusions, Tree, ForestGenerator and immutable ScenerySnapshot records. Both preview clients read the same Preview fixture. The Godot client stays outside Transport.slnx and owns meshes, lighting and input. Keep tree appearance tests separate from gameplay invariants. The preview samples a flat world in metres with seeded natural forests, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, terrain relief, other biomes, rendering caches and network operations are future work. Transport.Simulation currently provides a pure timetable query for one reversible train. Use integer milliseconds and millimetres for its movement, and convert to world metres for display. Keep the clock and playback controls outside the timetable.
 
 ## Economy
 
