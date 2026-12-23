@@ -2,7 +2,7 @@
 
 ![Godot Forward+ capture of the forest and a timber train](docs/pine-crossing.png)
 
-A locomotive pulls four timber wagons from the sawmill to the depot and pushes them back. Both clients read the same schedule. Each vehicle follows the S bend using its own pair of bogie positions. The 180 m journey takes 18 seconds at 36 km/h, with a 3 second stop at each end. The preview opens at 9 seconds with the train centered. Cargo is visual only. Build straight and curved track alongside the running shuttle. New track lasts until you quit. You can dispatch one extra shuttle on your own track. Reservations and the freight economy are still planned.
+A locomotive pulls four timber wagons from the sawmill to the depot and pushes them back. Both clients read the same schedule. Each vehicle follows the S bend using its own pair of bogie positions. The 180 m journey takes 18 seconds at 36 km/h, with a 3 second stop at each end. The preview opens at 9 seconds with the train centered. Cargo is visual only. Build straight and curved track alongside the running shuttle. New track lasts until you quit. You can dispatch a single train on your own track or a pair on a passing loop. Reservations and the freight economy are still planned.
 
 ## Run on Windows
 
@@ -28,9 +28,11 @@ If Godot is outside PATH, replace `godot` with `& 'C:\path\to\Godot_v4.8-stable_
 | B | Enter or leave construction |
 | Left click in construction | Pick a start, place a straight, then extend from its tangent |
 | Right click / Esc | End the chain. Esc again leaves construction |
+| L in construction | Preview a passing loop on a straight |
+| P in construction | Dispatch two opposing trains on a selected standalone loop |
 | J in construction | Pick a straight segment for a turnout |
 | C in construction | Cycle through routes while the extra train is recalled |
-| T | Dispatch on the highlighted route in construction mode, or recall the extra train |
+| T | Dispatch on the highlighted route in construction mode, or recall all player trains |
 | Z in construction | Undo the last segment |
 | Middle drag in construction | Pan |
 | Wheel | Zoom around train in follow mode, otherwise at pointer |
@@ -55,6 +57,20 @@ Press **T** again to recall your train. You can extend a running line, but the t
 
 To try a ready-made curved route, pass `-- --dispatch-demo` to Godot after the project path. For a text snapshot of the same route 1.5 seconds after dispatch, run `dotnet run --project src/Transport.CLI -- --built-train 1500`.
 
+## Watch two trains pass
+
+From the repository root, run `.\Play.cmd --loop` for a ready-made example. The camera follows the red train as it approaches the blue one. Press **Space** to pause.
+
+![Red and blue timber trains passing in Godot](docs/passing-loop.png)
+
+1. Press **B** and build a single straight segment at least 240 m long. Leave about 25 m of clear space beside it.
+2. Press **L** and hover over the straight. Move a little to either side of the rail to flip the preview. Click once to place both turnouts and the 90 m parallel section. **Z** undoes the entire loop.
+3. Press **P** while the loop is selected. The red train uses the detour and the blue train takes the straight. **T** recalls both.
+
+The loop is centered on the segment. Paired dispatch requires a standalone straight so that trains meet in the middle on every trip. The blue train waits an extra 870 ms at each end to match the longer route. For longer chains, use **C** and **T** to run a single train. This experiment uses a fixed timetable. General traffic signals and block reservations are still planned.
+
+Run `dotnet run --project src/Transport.CLI -- --loop 15000` to print both positions 15 seconds after dispatch.
+
 ## Add a turnout
 
 ![Selected branch in the Godot client](docs/turnout.png)
@@ -64,7 +80,7 @@ To try a ready-made curved route, pass `-- --dispatch-demo` to Godot after the p
 3. Move about 40 m along the track and 20 m to one side. Click when the preview turns teal. The first 30 m of the curve must diverge by at least 6.25 m. You can extend the new branch like any open end.
 4. Press **C** to cycle between routes. The gold line and rings mark the selected path and its endpoints. Press **T** to dispatch. Recall with **T** before changing routes or adding another turnout.
 
-Branches start on straight sections of player-built main lines. Branches cannot yet split again or rejoin another track. To open this example, pass `-- --turnout-demo` after the Godot project path. Compare the train at the same tick on each route in the CLI.
+Branches start on straight sections of player-built main lines. Manually placed branches cannot yet split again or rejoin another track. Use **L** for a complete passing loop. To open this example, pass `-- --turnout-demo` after the Godot project path. Compare the train at the same tick on each route in the CLI.
 
 ```powershell
 dotnet run --project src/Transport.CLI -- --through 4700
@@ -84,6 +100,6 @@ dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
 dotnet run -c Release --no-build --project src/Transport.CLI -- --train 18000
 ```
 
-After configuring the Windows launcher, run `.\Play.cmd --smoke`. Alternatively, after building the desktop client, run `godot --headless --path src/Transport.Client.Godot -- --smoke`. The output should include `Built line dispatch True`, `Construction and undo True`, `Turnout selection and dispatch True`, `Train arrival and return True`, `Map overview and long track True` and `3092 / 3163 / 3092, zoom True, reset True`. This checks scene construction and camera state. Inspect the GPU output separately.
+After configuring the Windows launcher, run `.\Play.cmd --smoke`. Alternatively, after building the desktop client, run `godot --headless --path src/Transport.Client.Godot -- --smoke`. The output should include `Passing loop and opposing trains True`, `Built line dispatch True`, `Construction and undo True`, `Turnout selection and dispatch True`, `Train arrival and return True`, `Map overview and long track True` and `3092 / 3163 / 3092, zoom True, reset True`. This checks scene construction and camera state. Inspect the GPU output separately.
 
 See [the roadmap](docs/ROADMAP.md) and [architecture](AGENTS.md).

@@ -97,7 +97,7 @@ internal sealed class Diorama
         }
     }
 
-    public static Node3D CreateTrain()
+    public static Node3D CreateTrain(bool opposing = false)
     {
         var root = new Node3D { Name = "Freight" };
         for (int car = 0; car < FreightShuttle.Cars; car++)
@@ -105,20 +105,24 @@ internal sealed class Diorama
             var body = new Node3D();
             root.AddChild(body);
             var model = new Diorama();
-            model.Vehicle(car);
+            model.Vehicle(car, opposing);
             Flush(body, new BoxMesh(), model.boxes);
             Flush(body, new CylinderMesh { TopRadius = 1, BottomRadius = 1, Height = 1, RadialSegments = 10 }, model.logs);
         }
         return root;
     }
 
-    public static void PlaceTrain(Node3D root, RailPath line, long centreMm)
+    public static void PlaceTrain(Node3D root, RailPath line, long centreMm, bool opposing = false)
     {
         for (int car = 0; car < FreightShuttle.Cars; car++)
-            root.GetChild<Node3D>(car).Transform = Frame(VehiclePlacement.At(line, FreightShuttle.CarCentre(centreMm, car)));
+        {
+            int slot = opposing ? FreightShuttle.Cars - 1 - car : car;
+            var pose = VehiclePlacement.At(line, FreightShuttle.CarCentre(centreMm, slot));
+            root.GetChild<Node3D>(car).Transform = Frame(opposing ? pose with { Angle = pose.Angle + System.Math.PI } : pose);
+        }
     }
 
-    private void Vehicle(int car)
+    private void Vehicle(int car, bool opposing)
     {
         const float x = 0;
         Box(x, 1.48f, 0, 12.5f, 0.6f, 3.4f, "283843");
@@ -126,11 +130,11 @@ internal sealed class Diorama
             Box(x + 4 * end, 0.93f, 0, 3, 0.78f, 3.1f, "192431");
         if (car == 0)
         {
-            Box(x, 2.75f, 0, 12, 2, 3.6f, "d83928");
+            Box(x, 2.75f, 0, 12, 2, 3.6f, opposing ? "1874bf" : "d83928");
             Box(x, 2.52f, 0, 12.1f, 0.44f, 3.66f, "ffe2a0");
             Box(x + 2.5f, 4.45f, 0, 4.5f, 1.5f, 3.65f, "ffdb92");
             Box(x + 2.5f, 4.47f, 0, 4.55f, 1, 3.72f, "1b3946");
-            Box(x + 2.5f, 5.32f, 0, 5, 0.32f, 4, "cb3322");
+            Box(x + 2.5f, 5.32f, 0, 5, 0.32f, 4, opposing ? "13578d" : "cb3322");
             for (int i = 0; i < 6; i++)
                 Box(x - 5 + i * 0.7f, 3.8f, 0, 0.38f, 0.18f, 2.4f, "3b4851");
             foreach (int side in new[] { -1, 1 })

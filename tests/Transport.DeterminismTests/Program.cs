@@ -289,3 +289,55 @@ var centreTrees = ForestGenerator.Sample(curvedScene, centreWindow).ToArray();
 Check(centreTrees.Length == 584 && ForestGenerator.Sample(curvedScene, Preview.Bounds)
     .Where(t => t.X >= -144 && t.X < 144 && t.Y >= -120 && t.Y < 120).SequenceEqual(centreTrees),
     "wider map preserves the original seeded forest");
+
+var loops = new TrackBuilder();
+var pick = new BuildPoint(0, 202);
+Check(!loops.PlaceLoop(pick) && loops.Place(new(-180, 200), new(180, 200)) &&
+    loops.PreviewLoop(pick).Valid && loops.Paths.Length == 1 && loops.PlaceLoop(pick),
+    "preview and place passing loop on a straight");
+var bypass = loops.SelectedRoute!;
+Check(loops.IsLoop && loops.RouteCount == 2 && bypass.Spans.Length == 7 &&
+    bypass.Within(0, 220, 0.01) && bypass.Within(180, 200, 0.001) &&
+    Math.Abs(bypass.PointAt(bypass.LengthMm).Angle) < 1e-10 &&
+    !loops.PlaceLoop(pick), "loop rejoins original track tangentially and rejects duplicate");
+Check(loops.DispatchPair(700) && !loops.Undo() && !loops.CycleRoute(), "dispatch two opposing trains and lock route");
+var passing = loops.Active!;
+var direct = loops.Opposing!;
+Check(passing.At(700).SpeedMmPerSecond > 0 && direct.At(700).SpeedMmPerSecond < 0,
+    "paired trains depart from opposite ends");
+for (long t = 700; t < 67440; t += 10)
+{
+    var a = passing.At(t);
+    var b = direct.At(t);
+    if (passing.At(t + 66740L * 100000) != a || direct.At(t + 66740L * 100000) != b)
+        throw new Exception($"Passing cycle drift at {t}");
+    for (int i = 0; i < 5; i++)
+    {
+        var car = bypass.PointAt(FreightShuttle.CarCentre(a.CentreMm, i));
+        var dx = Math.Abs(car.X - (b.CentreMm / 1000d - 180));
+        if (dx < 39 && Math.Abs(car.Y - 200) < 7)
+            throw new Exception($"Passing conflict at {t}");
+    }
+}
+Console.WriteLine("PASS passing clearance and 100000-cycle fast-forward");
+loops.Recall();
+Check(loops.Opposing == null && loops.CycleRoute() && loops.LatestLengthMm == 360000 &&
+    loops.Undo() && loops.RouteCount == 1 && !loops.DispatchPair(), "recall and remove loop in one undo");
+var edgeLoop = new TrackBuilder();
+Check(edgeLoop.Place(new(-120, 470), new(120, 470)) &&
+    !edgeLoop.PlaceLoop(new(0, 472)) && edgeLoop.PlaceLoop(new(0, 468)) &&
+    edgeLoop.SelectedRoute!.Within(0, 450, 0.01), "flip loop away from map edge");
+var shortLoop = new TrackBuilder();
+Check(shortLoop.Place(new(-120, 300), new(119, 300)) &&
+    !shortLoop.PlaceLoop(new(0, 301)), "reject 239 m host");
+var blockedLoop = new TrackBuilder();
+Check(blockedLoop.Place(new(-180, 300), new(180, 300)) &&
+    blockedLoop.Place(new(-50, 320), new(50, 320)) &&
+    !blockedLoop.PlaceLoop(new(0, 302)) && blockedLoop.Paths.Length == 2,
+    "reject blocked loop without partial edits");
+var longLoop = new TrackBuilder();
+Check(longLoop.Place(new(130, 300), new(200, 300)) &&
+    longLoop.Place(new(130, 300), new(-180, 300)) &&
+    longLoop.PlaceLoop(new(0, 301)) && !longLoop.DispatchPair() &&
+    longLoop.Dispatch() && longLoop.Active!.Line.Within(200, 300, 0.001) &&
+    longLoop.Active.Line.Within(-180, 300, 0.001), "prepended loop keeps both terminal approaches and rejects asymmetric pair");

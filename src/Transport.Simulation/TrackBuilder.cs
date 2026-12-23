@@ -34,6 +34,7 @@ public sealed partial class TrackBuilder
     public void Recall()
     {
         Active = null;
+        Opposing = null;
         DispatchedAtMs = 0;
         protectedCount = 0;
     }
@@ -48,6 +49,7 @@ public sealed partial class TrackBuilder
         double limit = Snap;
         for (int i = 0; i < Paths.Length; i++)
         {
+            if (junctions.TryGetValue(i, out var join) && join.RejoinMm.HasValue) continue;
             var path = Paths[i];
             foreach (long at in new[] { 0L, path.LengthMm })
             {
@@ -101,6 +103,15 @@ public sealed partial class TrackBuilder
         if (turnout && (mm < 30000 || curvature == 0 || Math.Abs((1 - Math.Cos(30 * curvature)) / curvature) < 6.25))
             return Reject("Curve farther away from the straight within 30 m", path);
 
+        return ValidatePath(path, parent, turnout ? 30000 : 7000);
+    }
+
+    private Proposal ValidatePath(RailPath path, int parent, long sharedStart, long sharedEnd = 0)
+    {
+        long mm = path.LengthMm;
+        var origin = path.PointAt(0);
+        bool snapped = parent >= 0;
+        Proposal Reject(string reason, RailPath candidate) => new(origin, candidate, snapped, reason);
         // A 0.5 m sample step plus 0.25 m clearance margin covers gaps between probes.
         for (long d = 0; ; d = Math.Min(mm, d + 500))
         {
@@ -110,7 +121,7 @@ public sealed partial class TrackBuilder
                 return Reject("Keep clear of the shuttle line", path);
             for (int i = 0; i < Paths.Length; i++)
             {
-                if (i == parent && d < (turnout ? 30000 : 7000)) continue;
+                if (i == parent && (d < sharedStart || mm - d < sharedEnd)) continue;
                 if (Paths[i].Within(p.X, p.Y, 6.25)) return Reject("Track overlap", path);
             }
             if (d == mm) break;
