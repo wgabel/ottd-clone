@@ -36,7 +36,12 @@ If Godot is outside PATH, replace `godot` with `& 'C:\path\to\Godot_v4.8-stable_
 | Wheel | Zoom around train in follow mode, otherwise at pointer |
 | Q / E | Rotate |
 | R | Toggle the rail fixture and forest clearance |
+| M | Fit the whole test field on screen and leave follow mode |
 | Home | Reset to a fixed camera |
+
+## Explore the test field
+
+The buildable area spans 1,200 × 960 m. Press **B** for construction, then **M** for the whole field. Zoom in with the wheel over the open ground to the right of the original railway. Middle-drag to pan while building. **Home** returns to the original close-up. The first time you enter construction, the camera pulls back to give you room to lay longer track.
 
 ## Build a curve
 
@@ -79,6 +84,6 @@ dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
 dotnet run -c Release --no-build --project src/Transport.CLI -- --train 18000
 ```
 
-After configuring the Windows launcher, run `.\Play.cmd --smoke`. Alternatively, after building the desktop client, run `godot --headless --path src/Transport.Client.Godot -- --smoke`. The output should include `Built line dispatch True`, `Construction and undo True`, `Turnout selection and dispatch True`, `Train arrival and return True` and `584 / 655 / 584, zoom True, reset True`. This checks scene construction and camera state. Inspect the GPU output separately.
+After configuring the Windows launcher, run `.\Play.cmd --smoke`. Alternatively, after building the desktop client, run `godot --headless --path src/Transport.Client.Godot -- --smoke`. The output should include `Built line dispatch True`, `Construction and undo True`, `Turnout selection and dispatch True`, `Train arrival and return True`, `Map overview and long track True` and `3092 / 3163 / 3092, zoom True, reset True`. This checks scene construction and camera state. Inspect the GPU output separately.
 
 See [the roadmap](docs/ROADMAP.md) and [architecture](AGENTS.md).

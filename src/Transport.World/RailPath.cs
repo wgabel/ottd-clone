@@ -91,6 +91,10 @@ public sealed class RailPath
 
 public static class PineCrossing
 {
+    public const int HalfWidth = 600, HalfHeight = 480, Margin = 4;
+    public static readonly Window Bounds = new(-HalfWidth - Margin, -HalfHeight - Margin,
+        HalfWidth + Margin, HalfHeight + Margin);
+
     private const double R = 72, Turn = 54 / R;
     public static readonly RailPath Line = new(
         new RailPose(-90 - R * Math.Sin(Turn), -R * (1 - Math.Cos(Turn)), 0),

@@ -3,14 +3,15 @@ using System;
 using System.Linq;
 using Transport.Presentation;
 using Transport.Simulation;
+using Transport.World;
 
 public partial class Main : Node3D
 {
-    private readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Far = 800 };
+    private readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Far = 4000 };
     private readonly Label caption = new();
     private readonly TrackBuilder builder = new();
     private readonly BuildOverlay overlay = new() { Visible = false };
-    private bool building, turnout;
+    private bool building, turnout, openedConstruction;
     private BuildPoint? anchor;
     private Vector2? lastCursor;
     private Node3D? scene;
@@ -69,6 +70,8 @@ public partial class Main : Node3D
         else
             clock.Start();
         Display(startMs);
+        if (args.Contains("--overview"))
+            _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.M });
         if (args.Contains("--turnout-demo") || args.Contains("--build-demo") || args.Contains("--dispatch-demo") || args.Contains("--smoke"))
         {
             void Click(int x, int z) => _UnhandledInput(new InputEventMouseButton
@@ -80,7 +83,9 @@ public partial class Main : Node3D
             focus = new Vector3(-10, 0, 40);
             PositionCamera();
             void Press(Key key) => _UnhandledInput(new InputEventKey { Pressed = true, Keycode = key });
-            if (args.Contains("--turnout-demo"))
+            if (args.Contains("--overview"))
+            _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.M });
+        if (args.Contains("--turnout-demo"))
             {
                 BuildFork();
                 return;
@@ -138,7 +143,24 @@ public partial class Main : Node3D
                 Press(Key.Z);
                 if (!builder.Paths.IsEmpty) { GetTree().Quit(1); return; }
                 GD.Print("Turnout selection and dispatch True");
-                zoom = 65;
+                Press(Key.M);
+                var screen = GetViewport().GetVisibleRect();
+                foreach (int x in new[] { -PineCrossing.HalfWidth, PineCrossing.HalfWidth })
+                foreach (int z in new[] { -PineCrossing.HalfHeight, PineCrossing.HalfHeight })
+                {
+                    var corner = new Vector3(x, 0, z);
+                    if (!screen.HasPoint(camera.UnprojectPosition(corner)) || camera.IsPositionBehind(corner))
+                    {
+                        GetTree().Quit(1);
+                        return;
+                    }
+                }
+                Click(-550, 300);
+                Click(550, 300);
+                if (builder.LatestLengthMm != 1100000) { GetTree().Quit(1); return; }
+                Press(Key.Z);
+                GD.Print("Map overview and long track True");
+                Press(Key.Home);
                 ToggleBuilder();
                 focus = Vector3.Zero;
                 PositionCamera();
@@ -161,7 +183,7 @@ public partial class Main : Node3D
             bool moved = arrived && middle.Position.Length() < 0.001f &&
                 Math.Abs(middle.Rotation.Y - train.GetChild<Node3D>(0).Rotation.Y) > 0.2f;
             GD.Print($"Train arrival and return {moved}");
-            bool ok = moved && zoomed && reset && count == 584 && restored == 655 && repeated == count;
+            bool ok = moved && zoomed && reset && count == 3092 && restored == 3163 && repeated == count;
             GD.Print($"Preview trees {count} / {restored} / {repeated}, zoom {zoomed}, reset {reset}");
             GetTree().Quit(ok ? 0 : 1);
         }
@@ -206,16 +228,17 @@ public partial class Main : Node3D
             $"To {pose.Terminal}   •   {Math.Abs(pose.SpeedMmPerSecond) * 0.0036:F0} km/h   •   {pose.UntilChangeMs / 1000.0:F1}s";
         string title = builder.Active == null ? "PINE CROSSING" : "YOUR LINE    T recall";
         caption.Text = $"{title}     /     {state}\n" +
-            $"B build    Space {(clock.IsRunning ? "pause" : "resume")}    F follow {(follow ? "on" : "off")}    Q/E rotate    R rail    Home reset";
+            $"B build    Space {(clock.IsRunning ? "pause" : "resume")}    F follow {(follow ? "on" : "off")}    Q/E rotate    R rail    M map    Home reset";
     }
 
     private void PositionCamera()
     {
         lastCursor = null;
-        focus.X = Mathf.Clamp(focus.X, -140, 140);
-        focus.Z = Mathf.Clamp(focus.Z, -116, 116);
+        focus.X = Mathf.Clamp(focus.X, -PineCrossing.HalfWidth, PineCrossing.HalfWidth);
+        focus.Z = Mathf.Clamp(focus.Z, -PineCrossing.HalfHeight, PineCrossing.HalfHeight);
         camera.Size = zoom;
-        camera.Position = focus + new Vector3(0, 140, 124).Rotated(Vector3.Up, yaw);
+        // Back away at wide orthographic zoom so the near plane stays above the ground.
+        camera.Position = focus + new Vector3(0, 140, 124).Rotated(Vector3.Up, yaw) * Mathf.Max(1f, zoom / 240f);
         camera.LookAt(focus);
     }
 
@@ -256,7 +279,7 @@ public partial class Main : Node3D
         string choice = builder.RouteCount > 1 ? $"   C next route ({builder.RouteNumber}/{builder.RouteCount})" : "";
         string action = builder.Active != null ? "T recall train" :
             $"{route} {builder.LatestLengthMm / 1000} m   T dispatch (min {TrackBuilder.MinimumRouteMetres} m){choice}   J turnout";
-        caption.Text = $"{(turnout ? "TURNOUT" : "BUILD RAIL")}   /   {notice ?? status}\n{action}\nRight click cancel    Z undo    Middle drag pan    B exit";
+        caption.Text = $"{(turnout ? "TURNOUT" : "BUILD RAIL")}   /   {notice ?? status}\n{action}\nRight click cancel    Z undo    Middle drag pan    M map    B exit";
     }
 
     private void ToggleBuilder()
@@ -269,6 +292,12 @@ public partial class Main : Node3D
         lastDisplay = -1;
         if (!building) { overlay.Hide(); return; }
         follow = false;
+        if (!openedConstruction)
+        {
+            openedConstruction = true;
+            zoom = Mathf.Max(zoom, 230f);
+            PositionCamera();
+        }
         if (!railway) ShowScene(true);
         PreviewBuild(GetViewport().GetMousePosition());
     }
@@ -371,7 +400,7 @@ public partial class Main : Node3D
                  button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
         {
             var anchor = Ground(button.Position);
-            zoom = Mathf.Clamp(zoom * (button.ButtonIndex == MouseButton.WheelUp ? 0.88f : 1 / 0.88f), 24, 230);
+            zoom = Mathf.Clamp(zoom * (button.ButtonIndex == MouseButton.WheelUp ? 0.88f : 1 / 0.88f), 24, 1600);
             camera.Size = zoom;
             if (!follow || !railway) focus += anchor - Ground(button.Position);
         }
@@ -382,6 +411,14 @@ public partial class Main : Node3D
             if (key.Keycode == Key.Space)
             {
                 if (clock.IsRunning) clock.Stop(); else clock.Start();
+            }
+            if (key.Keycode == Key.M)
+            {
+                follow = false;
+                focus = Vector3.Zero;
+                yaw = 0;
+                var size = GetViewport().GetVisibleRect().Size;
+                zoom = 1.15f * Mathf.Max(2 * PineCrossing.HalfWidth * size.Y / size.X, 2 * PineCrossing.HalfHeight);
             }
             if (key.Keycode == Key.Home) { follow = false; focus = Vector3.Zero; yaw = -0.57f; zoom = 65; }
             lastDisplay = -1;
