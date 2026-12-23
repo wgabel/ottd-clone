@@ -8,7 +8,7 @@ This document describes the intended architecture. The commands, project layout 
 
 Demo maps, smoke-test coordinates, test train timings and camera windows belong to the scenario, test or client that uses them. Never use them as global construction, routing or simulation restrictions. A fresh builder must work without Pine Crossing. Keep presets explicit.
 
-Give each restriction an owner and a reason. Derive geometric and operational limits from the active scenario and train data. Document representation limits separately. Keep the CLI, Godot feedback and validation on the same rules. Persist rules needed for deterministic replay and cover legacy saves. Test at least one alternate configuration and both sides of any derived threshold. Include construction beyond the demo view when changing world queries.
+Give each restriction an owner and a reason. Derive geometric and operational limits from the active scenario and train data. Document representation limits separately. Keep the CLI, Godot feedback and validation on the same rules. Persist rules needed for deterministic continuation. Test at least one alternate configuration and both sides of any derived threshold. Include construction beyond the demo view when changing world queries.
 
 ## Rules for every change
 
@@ -29,7 +29,7 @@ Every gameplay feature must work through the headless engine and the CLI before 
 
 1. Implement rules in the engine and test without Godot. Use the same mutations and read-only state for CLI and desktop clients.
 2. Expose a command or query that accepts player-selected inputs. A hard-coded demo alone does not establish parity. Keep help, README and the runnable example current.
-3. Exercise the compiled CLI in a script, checking outcomes and relevant invalid inputs. For persistent changes verify a fresh-process save/load at a nonzero tick. Keep legacy saves replayable or explicitly version and reject incompatible saves.
+3. Exercise the compiled CLI in a script, checking outcomes and relevant invalid inputs. For persistent changes verify a fresh-process save/load at a nonzero tick. Saves store current state, never a command history. Add new gameplay state to the saved records and to the random reload tests. Raise Session.SaveVersion on any format change. Compatibility with old saves is not required during early development. Reject them with a clear message.
 4. Run the headless checks and the CLI integration suite in docs/AGENT_SKILLS.md before adding desktop controls. Report any gaps and the verification performed in the PR.
 
 ## First milestone
@@ -70,7 +70,7 @@ Proposed responsibilities under src/ (logical modules can share a project initia
 | Transport.Pathfinding | Routing, route sharing and invalidation |
 | Transport.Simulation | Clock, scheduler, vehicle state, jobs and commit order |
 | Transport.Economy | Freight production, inventory, delivery and transactions |
-| Transport.Persistence | Versioned saves, loading and command replay |
+| Transport.Persistence | Versioned saves of current state and loading |
 | Transport.CLI | Generation, scripted commands, headless runs and diagnostics |
 | Transport.Presentation | Optional client-side derivation of scenery, drawing primitives and visual caches |
 | Transport.Renderer.Text | Standalone text view with no Godot dependency |
@@ -187,7 +187,7 @@ dotnet run --project src/Transport.CLI -- --script examples/traffic.rail
 dotnet run --project tests/Transport.DeterminismTests -c Release
 ```
 
-Transport.World owns integer corridor containment and bounds. Transport.Presentation owns decorative exclusions, Tree, ForestGenerator and immutable ScenerySnapshot records. Both preview clients read the same Preview fixture. The Godot client stays outside Transport.slnx and owns meshes, lighting and input. Keep tree appearance tests separate from gameplay invariants. The preview samples a flat world in metres with seeded natural forests, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, terrain relief, other biomes, rendering caches and network operations are future work. Transport.Simulation provides pure timetable queries for one train or a pair on one loop, and RailTraffic, a fixed-tick reference for any number of trains with block reservations. Keep RailTraffic simple. Optimized schedulers must reproduce it. Transport.Persistence owns Session, the gameplay command and replay entry point shared by clients. Raise the save version whenever old builds could not replay a new file. Use integer milliseconds and millimetres for its movement, and convert to world metres for display. Keep the clock and playback controls outside the timetable. RailPath stores connected straight and constant-curvature spans. Sample by distance for the text preview, rail meshes and scenery exclusion. Use the two bogie pivots to place each rigid car. Never advance wagons independently in the simulation.
+Transport.World owns integer corridor containment and bounds. Transport.Presentation owns decorative exclusions, Tree, ForestGenerator and immutable ScenerySnapshot records. Both preview clients read the same Preview fixture. The Godot client stays outside Transport.slnx and owns meshes, lighting and input. Keep tree appearance tests separate from gameplay invariants. The preview samples a flat world in metres with seeded natural forests, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, terrain relief, other biomes, rendering caches and network operations are future work. Transport.Simulation provides pure timetable queries for one train or a pair on one loop, and RailTraffic, a fixed-tick reference for any number of trains with block reservations. Keep RailTraffic simple. Optimized schedulers must reproduce it. Transport.Persistence owns Session, the gameplay command and save entry point shared by clients. Transport.Simulation defines the saved records in Snapshots.cs. Use command scripts, not saves, for reproducible scenarios. Use integer milliseconds and millimetres for its movement, and convert to world metres for display. Keep the clock and playback controls outside the timetable. RailPath stores connected straight and constant-curvature spans. Sample by distance for the text preview, rail meshes and scenery exclusion. Use the two bogie pivots to place each rigid car. Never advance wagons independently in the simulation.
 
 ## Economy
 

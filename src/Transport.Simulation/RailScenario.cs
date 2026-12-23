@@ -25,7 +25,7 @@ public sealed record RailScenario
     public bool FixedLoop { get; init; }
     public int TimberClearance { get; init; } = 11;
 
-    // Version 1 replays must retain the original layout and dispatch policy.
+    // The Pine Crossing demos and their reference timings use the original layout and dispatch policy.
     public static RailScenario Legacy { get; } = new()
     {
         Width = PineCrossing.HalfWidth * 2, Height = PineCrossing.HalfHeight * 2,

@@ -22,7 +22,7 @@ internal enum TrackChoice { ByDirection, Straight, Loop }
 //   3. Grant departures by longest wait, then by lowest train number.
 // A train reserves everything up to its next stop at once or nothing. The model visits every train each tick.
 // Correctness comes first. Event-driven versions must reproduce this one before they can replace it.
-public sealed class RailTraffic
+public sealed partial class RailTraffic
 {
     private sealed class Train
     {
@@ -59,7 +59,7 @@ public sealed class RailTraffic
     public bool IsEmpty => trains.Count == 0;
     internal bool Uses(int chain) => lines.Any(l => l.Chain == chain);
     public ImmutableArray<TrainView> Trains => [.. trains.Select(View)];
-    public ImmutableArray<BlockView> Blocks => [.. lines.SelectMany(line => line.Holders.Select((holder, block) =>
+    public ImmutableArray<BlockView> Blocks => [.. lines.OrderBy(line => line.Route).SelectMany(line => line.Holders.Select((holder, block) =>
         new BlockView(line.Route, line.Name(block), Length(line, block), holder)))];
 
     // Returns an explanation if the train was not added.

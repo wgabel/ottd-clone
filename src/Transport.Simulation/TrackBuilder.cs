@@ -30,16 +30,25 @@ public sealed partial class TrackBuilder
         !Paths.IsEmpty && InService(Paths.Length - 1);
 
     public long DispatchedAtMs { get; private set; }
-    public bool Dispatch(long tickMs = 0) => StartService(tickMs, null);
+    public bool Dispatch(long tickMs = 0) => StartService(tickMs);
+    private int pairDelayMs;
 
-    private bool StartService(long tickMs, LoopInterlocking? control)
+    private bool StartService(long tickMs, RailPath? opposing = null, int blueDelayMs = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tickMs);
         if (Active != null || !Traffic.IsEmpty || LatestLengthMm < Rules.MinimumRouteMm) return false;
-        DispatchedAtMs = tickMs;
-        Active = FreightShuttle.OnBuiltLine(SelectedRoute!, tickMs, Rules, control);
         protectedCount = Paths.Length;
+        Run(SelectedRoute!, opposing, tickMs, blueDelayMs);
         return true;
+    }
+
+    private void Run(RailPath line, RailPath? opposing, long tickMs, int blueDelayMs)
+    {
+        var control = opposing == null ? null : new LoopInterlocking(line, opposing, blueDelayMs, Rules);
+        DispatchedAtMs = tickMs;
+        pairDelayMs = blueDelayMs;
+        Active = FreightShuttle.OnBuiltLine(line, tickMs, Rules, control);
+        Opposing = opposing == null ? null : FreightShuttle.OnBuiltLine(opposing, tickMs, Rules, control, blue: true);
     }
 
     public void Recall()
@@ -47,6 +56,7 @@ public sealed partial class TrackBuilder
         Active = null;
         Opposing = null;
         DispatchedAtMs = 0;
+        pairDelayMs = 0;
         protectedCount = 0;
     }
 

@@ -4,23 +4,28 @@ using Transport.Simulation;
 
 namespace Transport.Persistence;
 
-// Shared by every client. Accepts gameplay commands, owns the clock and reads or writes replays.
-// Version 2 added scenario rules to the timed gameplay edits. Version 3 added scheduled trains.
-// Replaying never invokes the shell, opens files or executes presentation commands.
-public sealed class Session(uint seed, RailScenario? scenario = null)
+// Shared by every client. Accepts gameplay commands, owns the clock and saves the current state of the game.
+// A save holds the world as it is now, so loading never repeats past commands or simulates elapsed time.
+public sealed class Session
 {
-    public uint Seed => seed;
-    public TrackBuilder Tracks { get; } = new(scenario);
+    // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
+    public const int SaveVersion = 4;
+    public uint Seed { get; }
+    public TrackBuilder Tracks { get; }
     public long Tick { get; private set; }
-    private sealed record Edit(long At, string[] Args);
-    private sealed record Save(int Version, uint Seed, long Tick, List<Edit> Edits, RailScenario? Rules = null);
-    private readonly List<Edit> edits = [];
+    private sealed record Save(int Version, uint Seed, long Tick, RailState Tracks, TrafficState Traffic);
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
         RespectRequiredConstructorParameters = true,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+        RespectNullableAnnotations = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
     };
+
+    public Session(uint seed, RailScenario? scenario = null) : this(seed, new TrackBuilder(scenario), 0) { }
+
+    private Session(uint seed, TrackBuilder tracks, long tick) => (Seed, Tracks, Tick) = (seed, tracks, tick);
 
     public static Session Create(string[] options)
     {
@@ -57,13 +62,8 @@ public sealed class Session(uint seed, RailScenario? scenario = null)
     public void Advance(long ms)
     {
         if (ms < 0 || ms > long.MaxValue - Tick) throw new InvalidDataException("Invalid time increment.");
-        AdvanceTo(Tick + ms);
-    }
-
-    private void AdvanceTo(long tick)
-    {
-        Tracks.Traffic.AdvanceTo(tick);
-        Tick = tick;
+        Tracks.Traffic.AdvanceTo(Tick + ms);
+        Tick += ms;
     }
 
     public void Apply(string[] args)
@@ -116,7 +116,6 @@ public sealed class Session(uint seed, RailScenario? scenario = null)
             default:
                 throw new InvalidDataException("Unknown command or invalid arguments. Type help for usage.");
         }
-        edits.Add(new(Tick, args));
     }
 
     private void AddTrain(string[] options)
@@ -149,30 +148,40 @@ public sealed class Session(uint seed, RailScenario? scenario = null)
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            using (var stream = File.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                JsonSerializer.Serialize(stream, new Save(3, Seed, Tick, edits, Tracks.Rules), Options);
+            using (var writer = new StreamWriter(File.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None)))
+                writer.Write(ToJson());
             File.Move(temp, path, true);
         }
         finally { File.Delete(temp); }
     }
 
-    public static Session Read(string path)
+    public static Session Read(string path) => FromJson(File.ReadAllText(path));
+
+    public string ToJson()
     {
-        using var stream = File.OpenRead(path);
-        var save = JsonSerializer.Deserialize<Save>(stream, Options);
-        if (save is not { Version: 1 or 2 or 3, Tick: >= 0, Edits: not null })
-            throw new InvalidDataException("Invalid or unsupported save.");
-        var rules = save.Version == 1 ? RailScenario.Legacy : save.Rules ??
-            throw new InvalidDataException("Missing scenario rules.");
-        var game = new Session(save.Seed, rules);
-        foreach (var edit in save.Edits)
+        var (tracks, traffic) = Tracks.Capture();
+        return JsonSerializer.Serialize(new Save(SaveVersion, Seed, Tick, tracks, traffic), Options);
+    }
+
+    public static Session FromJson(string text)
+    {
+        try
         {
-            if (edit?.Args == null || edit.Args.Any(a => a == null) || edit.At < game.Tick || edit.At > save.Tick)
-                throw new InvalidDataException("Invalid replay entry.");
-            game.AdvanceTo(edit.At);
-            game.Apply(edit.Args);
+            // Read the version alone first, because other formats have different contents.
+            using (var document = JsonDocument.Parse(text))
+            {
+                if (document.RootElement.ValueKind != JsonValueKind.Object || !document.RootElement.TryGetProperty("Version", out var version) ||
+                    version.ValueKind != JsonValueKind.Number)
+                    throw new InvalidDataException("This file is not a railway save.");
+                if (!version.TryGetInt32(out int number) || number != SaveVersion)
+                    throw new InvalidDataException($"This save uses format {version.GetRawText()}. This build only opens format {SaveVersion}. Start a new world.");
+            }
+            var save = JsonSerializer.Deserialize<Save>(text, Options)!;
+            return new(save.Seed, TrackBuilder.Restore((save.Tracks, save.Traffic), save.Tick), save.Tick);
         }
-        game.AdvanceTo(save.Tick);
-        return game;
+        catch (Exception e) when (e is JsonException or ArgumentException or OverflowException)
+        {
+            throw new InvalidDataException($"The save is damaged. {e.Message}", e);
+        }
     }
 }

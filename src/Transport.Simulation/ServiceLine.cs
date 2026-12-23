@@ -53,7 +53,13 @@ public sealed partial class TrackBuilder
             return Reject($"Select at least {Rules.MinimumRouteMm / 1000d:g} m of track.", out error);
         if (IsBranch && !IsLoop)
             return Reject("Scheduled trains cannot use a branch yet. Select the main line, or use train dispatch.", out error);
-        int chain = MainChain(roots[RouteNumber - 1]);
+        return CompileLine(MainChain(roots[RouteNumber - 1]));
+    }
+
+    internal bool IsMainLine(int chain) => roots.Contains(chain) && !junctions.ContainsKey(chain);
+
+    internal ServiceLine CompileLine(int chain)
+    {
         var straight = CompilePassage(chain, false, out int loops);
         var detour = CompilePassage(chain, true, out _);
         return new(chain, roots.IndexOf(chain) + 1, loops, straight, detour);

@@ -41,7 +41,9 @@ internal static class TrafficTests
         Meets();
         Random();
         Locks();
-        Replay();
+        Saves();
+        SavedGames();
+        DamagedSaves();
     }
 
     private static void Oracle()
@@ -142,6 +144,7 @@ internal static class TrafficTests
         var traffic = builder.Traffic;
         var tails = new Dictionary<int, (RailPose Head, RailPose Tail)>();
         var progress = new Dictionary<int, (int Trips, long Since)>();
+        int steps = 0;
         for (long end = traffic.Tick + duration; traffic.Tick < end;)
         {
             traffic.AdvanceTo(Math.Min(end, traffic.Tick + step));
@@ -160,6 +163,9 @@ internal static class TrafficTests
                 if (!progress.TryGetValue(train.Id, out var last) || last.Trips != train.Trips) progress[train.Id] = (train.Trips, traffic.Tick);
                 else if (traffic.Tick - last.Since > patience) throw new Exception($"Train {train.Id} starved at {traffic.Tick}: {train.Reason}");
             }
+            // Block holders are derived on load. They must match the live reservations at any moment.
+            if (++steps % 20 == 0 && !State(TrackBuilder.Restore(builder.Capture(), traffic.Tick)).SequenceEqual(State(builder)))
+                throw new Exception($"Restored state differs at {traffic.Tick}");
             foreach (var block in traffic.Blocks)
                 if (block.Holder != 0 && traffic.Trains.All(t => t.Id != block.Holder)) throw new Exception("Orphaned block");
         }
@@ -291,14 +297,13 @@ internal static class TrafficTests
         Check(b.Traffic.Add(false) == null && b.Traffic.Trains[0].Id == 3, "train numbers are never reused");
     }
 
-    private static void Replay()
+    private static void Saves()
     {
         var game = new Session(12345);
-        void Do(string line) => game.Apply(line.Split(' '));
         foreach (string line in new[] { "track build 0 0 600 0", "track build 600 0 1200 0", "track loop 300 2", "track loop 900 2",
-                     "train add", "train add --at end --delay-ms 2500" }) Do(line);
+                     "train add", "train add --at end --delay-ms 2500" }) game.Apply(line.Split(' '));
         game.Advance(31000);
-        Do("train add --at start");
+        game.Apply(["train", "add"]);
         game.Advance(47123);
         string file = Path.GetTempFileName();
         try
@@ -309,13 +314,148 @@ internal static class TrafficTests
             game.Advance(900000);
             copy.Advance(450000);
             copy.Advance(450000);
-            Check(State(copy.Tracks).SequenceEqual(State(game.Tracks)) &&
-                copy.Tracks.Traffic.Trains.Select(t => t.Path!.PointAt(t.CentreMm)).SequenceEqual(
-                    game.Tracks.Traffic.Trains.Select(t => t.Path!.PointAt(t.CentreMm))), "continue identically after reload");
+            Check(copy.ToJson() == game.ToJson() && State(copy.Tracks).SequenceEqual(State(game.Tracks)), "continue identically after reload");
         }
         finally { File.Delete(file); }
+        // The file describes the present, so its size must not depend on how long or how much someone has played.
+        int size = game.ToJson().Length;
+        game.Apply(["train", "remove", "3"]);
+        game.Apply(["train", "add"]);
+        for (int i = 0; i < 200; i++) { game.Apply(["track", "build", "0", "500", "400", "500"]); game.Apply(["track", "undo"]); }
+        Check(Math.Abs(game.ToJson().Length - size) < 100, "save size does not grow with history");
         Check(typeof(Session).Assembly != typeof(TrackBuilder).Assembly &&
             typeof(Session).Assembly.GetReferencedAssemblies().All(a => !a.Name!.StartsWith("Godot") &&
                 a.Name is not ("Transport.Presentation" or "Transport.CLI")), "sessions independent of clients and presentation");
+    }
+
+    // Play random commands on an original and on copies that are saved and reloaded after every step.
+    private static void SavedGames()
+    {
+        var seen = new System.Collections.Concurrent.ConcurrentDictionary<string, int>();
+        Enumerable.Range(0, 200).AsParallel().ForAll(seed =>
+        {
+            var random = new Random(seed);
+            string[] options = seed % 4 == 0 ? ["--pine-crossing", "--width", "4000"] : ["--cars", $"{random.Next(1, 7)}", "--speed-mps", $"{random.Next(1, 30)}"];
+            var game = Session.Create(options);
+            var copy = Session.FromJson(game.ToJson());
+            // Start from a mix of lines, some built backwards from their first segment.
+            int y = 200, sign = random.Next(2) == 0 ? 1 : -1;
+            var script = new List<string> { $"track build 0 {y} {600 * sign} {y}", $"track build {600 * sign} {y} {1200 * sign} {y}", $"track loop {300 * sign} {y + 2}" };
+            if (random.Next(2) == 0) script.Add($"track build 0 {y} {-500 * sign} {y}");
+            if (random.Next(2) == 0) script.Add($"track loop {900 * sign} {y - 2}");
+            if (random.Next(2) == 0) script.Add($"track turnout {700 * sign} {y} {740 * sign} {y + 20}");
+            script.Add("track build 0 600 500 600");
+            if (seed % 3 == 0 || random.Next(2) == 0) script.Add("track loop 250 602");
+            for (int step = 0; step < 60; step++)
+            {
+                string command = step < script.Count ? script[step] : random.Next(14) switch
+                {
+                    0 => $"route select {random.Next(1, 6)}",
+                    1 => "route next",
+                    2 => "train dispatch",
+                    3 => $"train dispatch --pair --delay-ms {random.Next(9000)}",
+                    4 => "train recall",
+                    // Every third game favours the timetabled pair, which excludes numbered trains.
+                    5 or 6 or 7 when seed % 3 == 0 => $"train dispatch --pair --delay-ms {random.Next(9000)}",
+                    5 or 6 or 7 => $"train add --at {(random.Next(2) == 0 ? "start" : "end")} --delay-ms {random.Next(5000)}",
+                    8 => $"train remove {random.Next(1, 8)}",
+                    9 => "track undo",
+                    10 => "track build 500 600 560 620",
+                    11 => $"track build {1200 * sign} {y} {1300 * sign} {y}",
+                    12 => "track build 0 900 300 900",
+                    _ => $"track loop {900 * sign} {y - 2}"
+                };
+                string? Do(Session s)
+                {
+                    try { s.Apply(command.Split(' ')); return null; }
+                    catch (InvalidDataException e) { return e.Message; }
+                }
+                string? first = Do(game), second = Do(copy);
+                if (first != second) throw new Exception($"seed {seed} step {step} {command}: {first} / {second}");
+                if (first == null) seen.AddOrUpdate(string.Join(' ', command.Split(' ').Take(2)) + (command.Contains("--pair") ? " --pair" : ""), 1, (_, n) => n + 1);
+                int ms = random.Next(20000);
+                game.Advance(ms);
+                copy.Advance(ms);
+                string json = game.ToJson();
+                if (json != copy.ToJson()) throw new Exception($"seed {seed} step {step}: games diverged after {command}");
+                copy = Session.FromJson(json);
+                if (copy.ToJson() != json || !State(copy.Tracks).SequenceEqual(State(game.Tracks)) ||
+                    copy.Tracks.UndoBlocked != game.Tracks.UndoBlocked || copy.Tracks.LatestLengthMm != game.Tracks.LatestLengthMm ||
+                    copy.Tracks.RouteCount != game.Tracks.RouteCount || copy.Tracks.IsLoop != game.Tracks.IsLoop ||
+                    copy.Tracks.Active?.At(copy.Tick) != game.Tracks.Active?.At(game.Tick) ||
+                    copy.Tracks.Opposing?.At(copy.Tick) != game.Tracks.Opposing?.At(game.Tick))
+                    throw new Exception($"seed {seed} step {step}: reload changed the game after {command}");
+            }
+        });
+        string[] required = ["train dispatch", "train dispatch --pair", "train add", "train remove", "train recall", "track undo", "track loop", "track turnout", "route select"];
+        if (required.FirstOrDefault(c => seen.GetValueOrDefault(c) < 20) is { } rare)
+            throw new Exception($"Random games rarely exercise {rare}: {string.Join(", ", seen.Select(x => $"{x.Key} {x.Value}"))}");
+        Check(true, "200 random games survive 12000 reloads and continue identically");
+    }
+
+    private static void DamagedSaves()
+    {
+        var game = new Session(5);
+        foreach (string line in new[] { "track build 0 0 600 0", "track loop 300 2", "track turnout 100 0 140 -20", "route select 1", "train add", "train add --at end" })
+            game.Apply(line.Split(' '));
+        game.Advance(30000);
+        string good = game.ToJson();
+        var wrong = new List<string>();
+        void Reject(string name, Action<System.Text.Json.Nodes.JsonNode> damage, string reason)
+        {
+            var node = System.Text.Json.Nodes.JsonNode.Parse(good)!;
+            damage(node);
+            try { Session.FromJson(node.ToJsonString()); }
+            catch (InvalidDataException e) when (e.Message.Contains(reason)) { return; }
+            catch (Exception e) { wrong.Add($"{name}: {e.GetType().Name} {e.Message}"); return; }
+            wrong.Add($"{name}: accepted");
+        }
+        var trains = (System.Text.Json.Nodes.JsonNode n) => n["Traffic"]!["Trains"]!;
+        Reject("old version", n => n["Version"] = 3, "format 3");
+        Reject("no version", n => n.AsObject().Remove("Version"), "not a railway save");
+        Reject("missing part", n => n.AsObject().Remove("Traffic"), "damaged");
+        Reject("unknown part", n => n["Extra"] = 1, "damaged");
+        Reject("negative clock", n => n["Tick"] = -1, "clock");
+        Reject("bad rules", n => n["Tracks"]!["Rules"]!["Cars"] = 0, "positive");
+        Reject("null track", n => n["Tracks"]!["Paths"]![0] = null, "damaged");
+        Reject("lost link", n => n["Tracks"]!["Links"]!.AsArray().RemoveAt(0), "track links");
+        Reject("bad chain", n => n["Tracks"]!["Links"]![0]!["Chain"] = 9, "track 1");
+        Reject("moved loop", n => n["Tracks"]!["Junctions"]![0]!["OffsetMm"] = 100000, "track 2");
+        Reject("bad host", n => n["Tracks"]!["Junctions"]![0]!["Host"] = 7, "track 2");
+        Reject("lost junction", n => n["Tracks"]!["Junctions"]!.AsArray().RemoveAt(1), "track 3");
+        Reject("bad route", n => n["Tracks"]!["SelectedRoute"] = 4, "route");
+        Reject("shared track", n => { trains(n)[1]!["ToEnd"] = trains(n)[0]!["ToEnd"]!.GetValue<bool>(); trains(n)[1]!["Stop"] = trains(n)[0]!["Stop"]!.GetValue<int>();
+            trains(n)[1]!["State"] = trains(n)[0]!["State"]!.GetValue<string>(); trains(n)[1]!["CentreMm"] = trains(n)[0]!["CentreMm"]!.GetValue<long>(); }, "same track");
+        Reject("duplicate train", n => trains(n)[1]!["Id"] = 1, "train 1");
+        Reject("reused number", n => n["Traffic"]!["LastId"] = 1, "train 2");
+        Reject("train on a branch", n => trains(n)[0]!["Line"] = 2, "train 1");
+        Reject("train off the line", n => trains(n)[0]!["CentreMm"] = 9000000, "train 1");
+        Reject("unknown stop", n => trains(n)[0]!["Stop"] = 7, "train 1");
+        Reject("unknown state", n => trains(n)[0]!["State"] = "Flying", "damaged");
+        Reject("two services", n => n["Tracks"]!["Service"] = System.Text.Json.Nodes.JsonNode.Parse(
+            "{\"DispatchedAtMs\":0,\"ProtectedTracks\":1,\"Line\":" + n["Tracks"]!["Paths"]![0]!.ToJsonString() + ",\"Opposing\":null,\"BlueDelayMs\":0}"), "both");
+        if (wrong.Count > 0) throw new Exception(string.Join("\n", wrong));
+        Check(Session.FromJson(good).ToJson() == good, "reject 21 kinds of damaged or outdated saves with a reason");
+
+        // Any number may be wrong. The file must either load into a game that runs or be refused.
+        int refused = 0, loaded = 0;
+        var numbers = System.Text.RegularExpressions.Regex.Matches(good, @"(?<=[ :])-?\d[\d.E+-]*(?=[,\r\n])");
+        foreach (System.Text.RegularExpressions.Match number in numbers)
+        foreach (string value in new[] { "-1", "0", "1", "3", "2147483647", "-2147483648", "9223372036854775807", "1E300" })
+        {
+            string text = good[..number.Index] + value + good[(number.Index + number.Length)..];
+            try
+            {
+                var odd = Session.FromJson(text);
+                odd.Advance(500);
+                _ = odd.Tracks.Traffic.Trains;
+                _ = odd.Tracks.Traffic.Blocks;
+                _ = odd.ToJson();
+                loaded++;
+            }
+            catch (InvalidDataException) { refused++; }
+            catch (Exception e) { throw new Exception($"{value} at {number.Index} ({good[Math.Max(0, number.Index - 40)..number.Index].Trim()}): {e}"); }
+        }
+        Check(refused > 100 && loaded > 100, $"{refused + loaded} altered numbers never crash loading");
     }
 }

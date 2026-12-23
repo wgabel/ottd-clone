@@ -78,10 +78,6 @@ public sealed partial class TrackBuilder
     public bool DispatchPair(long tickMs = 0, int blueDelayMs = 0)
     {
         if (blueDelayMs < 0 || !CanDispatchPair) return false;
-        var main = Paths[junctions[roots[RouteNumber - 1]].Host];
-        var control = new LoopInterlocking(SelectedRoute!, main, blueDelayMs, Rules);
-        if (!StartService(tickMs, control)) return false;
-        Opposing = FreightShuttle.OnBuiltLine(main, tickMs, Rules, control, blue: true);
-        return true;
+        return StartService(tickMs, Paths[junctions[roots[RouteNumber - 1]].Host], blueDelayMs);
     }
 }

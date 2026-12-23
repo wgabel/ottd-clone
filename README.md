@@ -56,7 +56,7 @@ world save test.json
 | Command | Behavior |
 | --- | --- |
 | `world create [--seed N] [OPTIONS]`, `world status` | Reset to tick zero or inspect the current world. The default seed is 12345. |
-| `world save FILE`, `world load FILE` | Write or restore a versioned JSON replay, including the seed, edit times and clock. Saving replaces the named file. |
+| `world save FILE`, `world load FILE` | Write or restore the current state of the game as versioned JSON, including rules, clock, track and trains. Saving replaces the named file. |
 | `track build X Y X2 Y2`, `track turnout X Y X2 Y2`, `track loop X Y` | Place track in integer metres using the same snapping and clearance rules as Godot. Extend from an open end to curve. |
 | `track preview build X Y X2 Y2` | Check a placement without committing. Also accepts turnout and loop with their usual coordinates. |
 | `track list`, `track undo` | List segments or remove the last edit if the track is free. |
@@ -67,7 +67,7 @@ world save test.json
 | `simulation advance MS`, `train list`, `signal list` | Advance by a nonnegative number of milliseconds or inspect current state. |
 | `map render [X Y WIDTH]` | Draw the default view or a window centered on the given coordinates. Width is in metres. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on successful completion. For example, `dotnet run --project src/Transport.CLI -- --session demo.rail.json train list` reads the last saved state. Use one writer per file. Without this option, only explicit saves persist. Godot cannot yet load CLI saves, although the session code is now in a library it can use. New saves are version 3. Versions 1 and 2 still load.
+Use `--session FILE` before a command, shell or script to open a save and write changes on successful completion. For example, `dotnet run --project src/Transport.CLI -- --session demo.rail.json train list` reads the last saved state. Use one writer per file. Without this option, only explicit saves persist. Godot cannot yet load CLI saves, although the session code is now in a library it can use. Saves use format 4. Older formats are rejected while the game is in early development.
 
 Scripts contain one command per line, double quotes for paths with spaces and # for comments. Use `--script -` for standard input. A failed script reports its line number and returns code 2 without committing the session. Explicit saves already issued remain on disk. Existing numeric seeds and preset snapshot flags still work separately.
 
@@ -85,7 +85,7 @@ The [example](examples/traffic.rail) runs three trains over two loops. At 30,000
 - A train that cannot enter yet is `Queued` and has no position. `next_ms=unknown` means the next change depends on another train.
 - Leave at least a train length between each end of the line and its nearest loop. Branches are not supported.
 - Recall or remove the trains before editing their line. Other lines stay editable.
-- Trains are simulated every millisecond. Loading a save replays it from the start, so long sessions take longer to open.
+- Trains are simulated every millisecond. Advancing by days takes a while. Loading a save does not depend on how long you have played.
 
 ## Run on Windows
 
