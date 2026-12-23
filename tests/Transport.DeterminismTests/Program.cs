@@ -234,3 +234,41 @@ Check(thresholdPlan.Place(new(-100, 70), new(-26, 70)) && !thresholdPlan.Dispatc
 Check(thresholdPlan.Place(new(-25, 70), new(20, 70)) && thresholdPlan.Active!.Line.LengthMm == 75000 &&
     thresholdPlan.LatestLengthMm == 120000 && thresholdPlan.Undo() && !thresholdPlan.Undo() &&
     thresholdPlan.LatestLengthMm == 75000, "frozen timetable and safe undo of later edits");
+
+var switches = new TrackBuilder();
+var fork = new BuildPoint(0, 60);
+Check(switches.Place(new(-100, 60), new(100, 60)) &&
+    !switches.Place(fork, new(40, 80)) &&
+    !switches.Place(fork, new(40, 60), true) &&
+    !switches.Place(new(0, 80), new(40, 100), true),
+    "turnouts require an explicit straight-track anchor and divergence");
+Check(switches.Preview(new(0, 62), new(40, 80), true).Valid &&
+    switches.Paths.Length == 1 && switches.Place(new(0, 62), new(40, 80), true) &&
+    switches.RouteCount == 2, "snap turnout to interior without mutating preview");
+Check(switches.Dispatch(500) && switches.Active!.Line.Spans.Length == 2 &&
+    switches.Active.Line.PointAt(100000) == new RailPose(0, 60, 0) &&
+    switches.Active.Line.Within(40, 80, 0.001) && !switches.Active.Line.Within(90, 60, 1) &&
+    !switches.CycleRoute() && !switches.Undo(), "lock branch route during dispatch");
+switches.Recall();
+Check(switches.CycleRoute() && switches.LatestLengthMm == 200000 && switches.Dispatch() &&
+    switches.Active!.Line.Within(100, 60, 0.001), "select through route after recall");
+switches.Recall();
+Check(switches.Place(new(40, 80), new(55, 100)) && switches.SelectedRoute!.Spans.Length == 3 &&
+    switches.Undo() && switches.Undo() && switches.RouteCount == 1 &&
+    switches.Paths.Length == 1 && !switches.CycleRoute(), "extend branch and undo back to unsplit main");
+Check(switches.Place(fork, new(-40, 80), true) &&
+    switches.SelectedRoute!.Within(100, 60, 0.001) && switches.SelectedRoute.Within(-40, 80, 0.001) &&
+    !switches.SelectedRoute.Within(-100, 60, 1), "reverse turnout uses opposite approach");
+foreach (int dir in new[] { -1, 1 })
+{
+    var reversedHost = new TrackBuilder();
+    Check(reversedHost.Place(new(10, 60), new(90, 60)) &&
+        reversedHost.Place(new(10, 60), new(-100, 60)) &&
+        reversedHost.Place(new(-40, 60), new(-40 + dir * 40, 80), true) &&
+        reversedHost.SelectedRoute!.Within(dir > 0 ? -100 : 90, 60, 0.001) &&
+        reversedHost.SelectedRoute.Within(-40 + dir * 40, 80, 0.001) &&
+        reversedHost.SelectedRoute.Spans.Length == (dir > 0 ? 2 : 3),
+        $"turnout on prepended span, travel direction {dir}");
+}
+Check(!switches.Place(new(0, 60), new(40, 80), true) &&
+    switches.RouteCount == 2, "reject a second turnout at the same point");

@@ -9,8 +9,8 @@ public readonly record struct Proposal(RailPose Start, RailPath? Path, bool Snap
     public bool Valid => Error is null && Path is not null;
 }
 
-// Session-local construction on the Pine Crossing test map. Only open ends accept extensions.
-public sealed class TrackBuilder
+// Session-local construction on the Pine Crossing test map. Turnouts attach to interiors of straight spans.
+public sealed partial class TrackBuilder
 {
     public ImmutableArray<RailPath> Paths { get; private set; } = [];
     // Each placement extends one open end. Chain IDs are indices of the first segment.
@@ -21,39 +21,12 @@ public sealed class TrackBuilder
     public bool UndoBlocked => protectedCount > 0 && Paths.Length == protectedCount;
 
     public long DispatchedAtMs { get; private set; }
-    public long LatestLengthMm { get; private set; }
-
-    private long LatestLength()
-    {
-        if (links.Count == 0) return 0;
-        long length = 0;
-        for (int i = links[^1].Chain; i < links.Count; i++)
-            if (links[i].Chain == links[^1].Chain) length += Paths[i].LengthMm;
-        return length;
-    }
-
     public bool Dispatch(long tickMs = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tickMs);
         if (Active != null || LatestLengthMm < MinimumRouteMetres * 1000) return false;
-        int chain = links[^1].Chain;
-        var ordered = new LinkedList<RailSpan>();
-        for (int i = chain; i < links.Count; i++)
-        {
-            if (links[i].Chain != chain) continue;
-            var span = Paths[i].Spans.Single();
-            if (!links[i].Reverse) ordered.AddLast(span);
-            else
-            {
-                var end = span.At(span.LengthMm);
-                ordered.AddFirst(new RailSpan(end with { Angle = end.Angle + Math.PI },
-                    span.LengthMm, -span.Curvature));
-            }
-        }
-        var route = new RailPath(ordered.First!.Value.Start,
-            ordered.Select(s => (s.LengthMm, s.Curvature)).ToArray());
         DispatchedAtMs = tickMs;
-        Active = FreightShuttle.OnBuiltLine(route, tickMs);
+        Active = FreightShuttle.OnBuiltLine(SelectedRoute!, tickMs);
         protectedCount = Paths.Length;
         return true;
     }
@@ -93,9 +66,18 @@ public sealed class TrackBuilder
         return (best, parent);
     }
 
-    public Proposal Preview(BuildPoint from, BuildPoint to)
+    public Proposal Preview(BuildPoint from, BuildPoint to, bool turnout = false)
     {
         var (start, parent) = Anchor(from);
+        if (turnout)
+        {
+            if (Active != null) return new(start, null, false, "Recall the train before adding a turnout");
+            if (FindJunction(from, to) is not { } join)
+                return new(start, null, false, "Start on a straight, 8 m from either end");
+            parent = join.Host;
+            start = Paths[parent].PointAt(join.OffsetMm);
+            if (join.Backward) start = start with { Angle = start.Angle + Math.PI };
+        }
         bool snapped = parent >= 0;
         Proposal Reject(string reason, RailPath? candidate = null) => new(start, candidate, snapped, reason);
         if (!Inside(start.X, start.Y) || !Inside(to.X, to.Y)) return Reject("Outside build area");
@@ -115,6 +97,10 @@ public sealed class TrackBuilder
         var path = new RailPath(origin, (mm, curvature));
         if (Math.Abs(curvature) > 1d / 30) return Reject("Minimum radius 30 m", path);
 
+        // Shared clearance is allowed only in the first 30 m of a diverging turnout.
+        if (turnout && (mm < 30000 || curvature == 0 || Math.Abs((1 - Math.Cos(30 * curvature)) / curvature) < 6.25))
+            return Reject("Curve farther away from the straight within 30 m", path);
+
         // A 0.5 m sample step plus 0.25 m clearance margin covers gaps between probes.
         for (long d = 0; ; d = Math.Min(mm, d + 500))
         {
@@ -124,7 +110,7 @@ public sealed class TrackBuilder
                 return Reject("Keep clear of the shuttle line", path);
             for (int i = 0; i < Paths.Length; i++)
             {
-                if (i == parent && d < 7000) continue;
+                if (i == parent && d < (turnout ? 30000 : 7000)) continue;
                 if (Paths[i].Within(p.X, p.Y, 6.25)) return Reject("Track overlap", path);
             }
             if (d == mm) break;
@@ -132,12 +118,17 @@ public sealed class TrackBuilder
         return new(origin, path, snapped, null);
     }
 
-    public bool Place(BuildPoint from, BuildPoint to)
+    public bool Place(BuildPoint from, BuildPoint to, bool turnout = false)
     {
-        var proposal = Preview(from, to);
+        var proposal = Preview(from, to, turnout);
         if (!proposal.Valid) return false;
         var (_, parent) = Anchor(from);
-        if (parent < 0) links.Add((Paths.Length, false));
+        if (parent < 0 || turnout)
+        {
+            if (turnout) junctions.Add(Paths.Length, FindJunction(from, to)!.Value);
+            roots.Add(Paths.Length);
+            links.Add((Paths.Length, false));
+        }
         else
         {
             var tip = Paths[parent].PointAt(0);
@@ -145,16 +136,21 @@ public sealed class TrackBuilder
             links.Add((links[parent].Chain, links[parent].Reverse ^ atStart));
         }
         Paths = Paths.Add(proposal.Path!);
-        LatestLengthMm = LatestLength();
+        SelectRoute(links.Count == 0 ? -1 : links[^1].Chain);
         return true;
     }
 
     public bool Undo()
     {
         if (Paths.IsEmpty || UndoBlocked) return false;
+        if (links[^1].Chain == Paths.Length - 1)
+        {
+            junctions.Remove(Paths.Length - 1);
+            roots.RemoveAt(roots.Count - 1);
+        }
         links.RemoveAt(links.Count - 1);
         Paths = Paths.RemoveAt(Paths.Length - 1);
-        LatestLengthMm = LatestLength();
+        SelectRoute(links.Count == 0 ? -1 : links[^1].Chain);
         return true;
     }
 }
