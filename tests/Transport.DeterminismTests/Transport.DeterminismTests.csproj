@@ -8,5 +8,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Transport.Presentation/Transport.Presentation.csproj" />
     <ProjectReference Include="../../src/Transport.Simulation/Transport.Simulation.csproj" />
+    <ProjectReference Include="../../src/Transport.Persistence/Transport.Persistence.csproj" />
   </ItemGroup>
 </Project>

@@ -2,6 +2,7 @@
   <Project Path="src/Transport.World/Transport.World.csproj" />
   <Project Path="src/Transport.CLI/Transport.CLI.csproj" />
   <Project Path="tests/Transport.DeterminismTests/Transport.DeterminismTests.csproj" />
+  <Project Path="src/Transport.Persistence/Transport.Persistence.csproj" />
   <Project Path="src/Transport.Presentation/Transport.Presentation.csproj" />
   <Project Path="src/Transport.Simulation/Transport.Simulation.csproj" />
 </Solution>

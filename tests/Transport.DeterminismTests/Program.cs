@@ -417,3 +417,5 @@ int minimum = checked((int)(exact.MinimumLoopMm / 1000));
 Check(exact.Place(new(0, 0), new(minimum - 1, 0)) && !exact.PreviewLoop(new(50, 0)).Valid &&
     exact.Undo() && exact.Place(new(0, 0), new(minimum, 0)) && exact.PlaceLoop(new(50, 0)) &&
     exact.DispatchPair(), "computed loop minimum is attainable and enforced");
+
+TrafficTests.Run();

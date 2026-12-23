@@ -35,6 +35,7 @@ public sealed partial class TrackBuilder
         if (Active != null) return Reject("Recall the train with T first");
         if (FindJunction(point, point) is not { } hit || Paths[hit.Host].LengthMm < MinimumLoopMm)
             return Reject($"Need a straight of {MinimumLoopMm / 1000d:g} m for this train and track profile");
+        if (InService(hit.Host)) return Reject("Recall the trains on this line first");
         var host = Paths[hit.Host];
         long middle = host.LengthMm / 2;
         long room = (host.LengthMm - Rules.RefugeMm - 2000L * Rules.EndMargin) / 4;
