@@ -13,6 +13,10 @@ Read the relevant .agents/skills/<name>/SKILL.md and its task-specific reference
 | Schematic network diagrams | node-link-and-diagram-layout |
 | Skill maintenance | find-skills, writing-skills |
 
+## Review the data and presentation boundary
+
+Use the [ownership rules](../AGENTS.md#dependency-and-ownership-rules) and [separation checks](../AGENTS.md#separation-checks) when reviewing world, simulation or client work. Report gameplay determinism, visual reproducibility and client performance separately.
+
 ## Verify the current prototype
 
 Run from the root with .NET 11. The tests use an executable runner. A successful build alone does not run the checks.
@@ -23,4 +27,4 @@ dotnet run -c Release --no-build --project tests/Transport.DeterminismTests
 dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
 ```
 
-Record failures with the seed and smallest reproducer. Compare the preview before construction and after demolition. The suite compares individual records and independent geometric expectations. It does not measure renderer performance or validate future vehicle, reservation and economy logic.
+Record failures with the seed and smallest reproducer. Compare the preview before construction and after demolition. The suite checks procedural scenery only. It compares individual records and independent geometric expectations. It does not measure renderer performance or validate future vehicle, reservation and economy logic.
