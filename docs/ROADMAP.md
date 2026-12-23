@@ -1,0 +1,55 @@
+# Transport implementation roadmap
+
+**First playable goal** — Build a freight line between a sawmill and a depot. Dispatch two trains, see why one waits, add a passing loop and observe whether extra deliveries repay construction. Reload mid-trip and get the same outcome. This is a proposed test of the game design, not a commitment to a specific industry or balance.
+
+## Starting point
+
+On 23 December 2026, main at af97deb contains a .NET 11 forest generator, straight clearance segments, text preview and 14 passing executable checks. The railway in that preview only clears vegetation. There is no track network, operating train, economy or 3D client. [PR #2](https://github.com/wgabel/ottd-clone/pull/2) separately adds agent guidance, boundary fixes and more tests. Retain its exact clearance semantics when available.
+
+Keep the [architecture contracts](../AGENTS.md). Persist seeds, meaningful edits and active state. A camera never controls simulation detail. Give every experiment a comparison, a failure condition and a stop point. Keep the simplest solution that passes. The extreme scale targets are separate stress tests, not blockers for the first playable route.
+
+## Sequence and decisions
+
+| Step | Working result | Experiment and decision |
+| --- | --- | --- |
+| 1. Local world queries | The CLI can request an area as independent chunks without scanning every remote track per chunk. | Compare direct, batched and sparse indexed queries using the [first plan](superpowers/plans/2026-12-23-world-queries.md). Stop after one bounded comparison. Continue to trains even if the index loses. |
+| 2. First moving train | Two stations and one train run headlessly. A text client can inspect distance, speed and arrival tick. | Use straight and curved paths with integer distance and time. Sample wagon offsets across a junction using actual history. Replay at different display rates, including no renderer. Require identical positions at common ticks and exact endpoint arrival. No physics engine. |
+| 3. Two trains and one conflict | Two opposing services negotiate a shared block and passing loop. Text inspection explains each wait. | Start with a fixed-tick bulk reference. Compare exclusive single-block requests with reserving a safe path to the next stopping point. Force simultaneous arrivals, long consists, mid-block stops and failed edits. Reject any double occupancy, premature rear release or avoidable deadlock. A genuinely impossible route must report why. |
+| 4. One paid delivery | A producer supplies cargo, a train loads, travels and unloads, the company gets paid. Save and resume while waiting or loading. | Add a deterministic transaction ledger and serialized command replay. Use hand-computed cases for cargo conservation and payment exactly once. Compare terminal state and intermediate ledgers with uninterrupted runs. |
+| 5. Scheduling decision | A repeatable CLI run reports throughput, tail latency, memory and identical outcomes for competing schedulers. | Compare the reference with event-driven and hybrid processing. Replay long lines, congested junctions, synchronized departures and mass reroutes at 100, 1,000 then 10,000 trains. Discard divergent results. Prefer the reference if alternatives do not deliver a repeatable advantage. Test timing wheels, SIMD or workers only after profiling. |
+| 6. Interactive 2D laboratory | Pan, zoom, build, remove, dispatch, inspect and replay the same scenario using engine commands. | Prototype free placement with snapping versus a visible construction grid over continuous coordinates. Observe first-time builders. Record invalid attempts, undo count and whether players can explain a stopped train. Keep a single tool if it supports both use cases. |
+| 7. First playable route | Players can compare the cost of a passing loop with another train or doing nothing. | Replay the same demand and time horizon. Measure deliveries, idle time, capital cost and profit. If one strategy always wins, vary demand and spacing before adding more industries. Verify a player can diagnose the bottleneck without developer overlays. |
+| 8. Cartoon 3D client | A rotating orthographic miniature railway uses the same read-only scene input. | Compare candidate clients on the same recorded scene before selecting an engine. Measure p95 frame time, peak memory, chunk stalls and implementation effort. Check signal visibility, route continuity, tree clearance and train silhouettes at station, network and overview scales. Replay must match headless state. |
+
+**Early visual discovery.** As soon as step 2 supplies poses, try one small disposable 3D scene with a bridge, forest and moving consist. Compare true scale with exaggerated vehicles and vary camera angle. Capture the same three zoom levels. This can reveal unreadable geometry early without delaying rail logic or committing to an engine.
+
+**After the first route.** Let playtests choose between richer terrain, network expansion and additional economic choices. Add road transport only after proving which network contracts transfer. Defer multiplayer, GPU vegetation and million-vehicle workloads until a measured need justifies each.
+
+## Evidence from the first experiment
+
+A 512 m square with seed 12345 produced the same 5,762 tree records in every configuration. All tracks were at least 5 km east of the origin. Direct generation filters the entire track array in each window. The experimental batch filters once for the viewport before calling the unchanged generator.
+
+| Distant tracks | Windows covering the same area | Direct ms | Batch ms |
+| ---: | ---: | ---: | ---: |
+| 0 | 64 | 0.243 | 0.241 |
+| 10,000 | 64 | 5.720 | 0.313 |
+| 100,000 | 1 | 1.023 | 1.028 |
+| 100,000 | 4 | 3.466 | 1.028 |
+| 100,000 | 16 | 13.055 | 1.027 |
+| 100,000 | 64 | 52.543 | 1.047 |
+
+Reported times are medians of three process medians, rounded to milliseconds with three decimals. Each process warmed each case 10 times and measured 41 full passes on one thread. Windows build 26300, AMD64 family 25 model 68, 16 logical processors, SDK 11.0.100, runtime 11.0.0, Release, tiered compilation disabled. The machine was not isolated. Repeat on the reference PC before adopting budgets.
+
+The batch includes filtering and temporary allocations. Both cases exclude world creation, correctness comparisons, rendering and simulation. The batch discarded every corridor in this synthetic case. It still scans all tracks once. The result justifies testing batched queries with mixed local edits. It cannot establish the best chunk size, index or frame rate.
+
+Run from the root in PowerShell with .NET 11. The probe is a standalone experiment outside the production solution.
+
+```powershell
+dotnet build -c Release
+dotnet run -c Release --no-build --project tests/Transport.DeterminismTests
+$env:DOTNET_TieredCompilation = '0'
+dotnet build benchmarks/WorldProbe -c Release
+1..3 | ForEach-Object { dotnet benchmarks/WorldProbe/bin/Release/net11.0/WorldProbe.dll }
+```
+
+Record the commit, seed, environment, median and p95, bytes allocated, failed invariants and resulting decision for every follow-up. Promote reproducible failures into the executable tests.
