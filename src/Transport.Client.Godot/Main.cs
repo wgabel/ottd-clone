@@ -21,6 +21,8 @@ public partial class Main : Node3D
     private readonly System.Diagnostics.Stopwatch clock = new();
     private readonly FreightShuttle service = FreightShuttle.PineCrossing;
     private Node3D train = null!;
+    private Node3D extra = null!;
+    private string? notice;
     private bool follow = true;
     private long lastDisplay = -1;
     private long startMs = 9000; // Open in the middle of the outbound run.
@@ -57,6 +59,9 @@ public partial class Main : Node3D
         AddChild(panel);
         train = Diorama.CreateTrain();
         AddChild(train);
+        extra = Diorama.CreateTrain();
+        extra.Name = "BuiltLine";
+        AddChild(extra);
         int count = ShowScene(true);
         var args = OS.GetCmdlineUserArgs();
         if (args is ["--at-ms", var value] && long.TryParse(value, out long tick) && tick >= 0)
@@ -64,7 +69,7 @@ public partial class Main : Node3D
         else
             clock.Start();
         Display(startMs);
-        if (args.Contains("--build-demo") || args.Contains("--smoke"))
+        if (args.Contains("--build-demo") || args.Contains("--dispatch-demo") || args.Contains("--smoke"))
         {
             void Click(int x, int z) => _UnhandledInput(new InputEventMouseButton
             {
@@ -77,9 +82,23 @@ public partial class Main : Node3D
             Click(-50, 55);
             Click(-10, 55);
             Click(30, 75);
+            if (!args.Contains("--build-demo"))
+            {
+                _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.T });
+                Display(builder.DispatchedAtMs + 1500);
+                if (builder.Active == null || !extra.Visible || building ||
+                    extra.GetChild<Node3D>(2).Position.Z <= 55)
+                {
+                    GetTree().Quit(1);
+                    return;
+                }
+                GD.Print("Built line dispatch True");
+            }
             if (args.Contains("--smoke"))
             {
-                bool built = builder.Paths.Length == 2;
+                _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.T });
+                ToggleBuilder();
+                bool built = builder.Paths.Length == 2 && builder.Active == null && !extra.Visible;
                 for (int i = 0; i < 2; i++)
                     _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.Z });
                 if (!built || !builder.Paths.IsEmpty) { GetTree().Quit(1); return; }
@@ -122,6 +141,7 @@ public partial class Main : Node3D
         if (show) snapshot = snapshot with { Built = builder.Paths };
         int count = Diorama.Build(scene, snapshot);
         train.Visible = railway;
+        extra.Visible = railway && builder.Active != null;
         lastDisplay = -1;
         return count;
     }
@@ -129,8 +149,15 @@ public partial class Main : Node3D
     private void Display(long tick)
     {
         var pose = service.At(tick);
-        var point = service.Line.PointAt(pose.CentreMm);
         Diorama.PlaceTrain(train, service.Line, pose.CentreMm);
+        var line = service.Line;
+        if (builder.Active is { } active)
+        {
+            pose = active.At(tick);
+            line = active.Line;
+            Diorama.PlaceTrain(extra, line, pose.CentreMm);
+        }
+        var point = line.PointAt(pose.CentreMm);
         if (follow && railway)
         {
             focus = new Vector3((float)point.X, 0, (float)point.Y);
@@ -141,15 +168,16 @@ public partial class Main : Node3D
         string state = !railway ? "Forest view" :
             pose.Stopped ? $"At {pose.Terminal}   •   Departing in {pose.UntilChangeMs / 1000.0:F1}s" :
             $"To {pose.Terminal}   •   {Math.Abs(pose.SpeedMmPerSecond) * 0.0036:F0} km/h   •   {pose.UntilChangeMs / 1000.0:F1}s";
-        caption.Text = $"PINE CROSSING     /     {state}\n" +
+        string title = builder.Active == null ? "PINE CROSSING" : "YOUR LINE    T recall";
+        caption.Text = $"{title}     /     {state}\n" +
             $"B build    Space {(clock.IsRunning ? "pause" : "resume")}    F follow {(follow ? "on" : "off")}    Q/E rotate    R rail    Home reset";
     }
 
     private void PositionCamera()
     {
         lastCursor = null;
-        focus.X = Mathf.Clamp(focus.X, -96, 96);
-        focus.Z = Mathf.Clamp(focus.Z, -76, 76);
+        focus.X = Mathf.Clamp(focus.X, -140, 140);
+        focus.Z = Mathf.Clamp(focus.Z, -116, 116);
         camera.Size = zoom;
         camera.Position = focus + new Vector3(0, 140, 124).Rotated(Vector3.Up, yaw);
         camera.LookAt(focus);
@@ -164,6 +192,7 @@ public partial class Main : Node3D
     private void PreviewBuild(Vector2 pixel)
     {
         if (lastCursor == pixel) return;
+        if (lastCursor != null) notice = null;
         lastCursor = pixel;
         var point = GroundPoint(pixel);
         string status;
@@ -179,11 +208,15 @@ public partial class Main : Node3D
             overlay.ShowProposal(camera, pose, null, pixel, true, parent >= 0);
             status = anchor != null ? "Move to extend" : parent >= 0 ? "Snap to endpoint" : "Click to start";
         }
-        caption.Text = $"BUILD RAIL   /   {status}\nRight click cancel    Z undo    Middle drag pan    B exit";
+        string action = builder.Active == null
+            ? $"T dispatch latest line ({builder.LatestLengthMm / 1000} m, min {TrackBuilder.MinimumRouteMetres} m)"
+            : "T recall";
+        caption.Text = $"BUILD RAIL   /   {notice ?? status}\n{action}    Right click cancel    Z undo    Middle drag pan    B exit";
     }
 
     private void ToggleBuilder()
     {
+        notice = null;
         building = !building;
         anchor = null;
         lastCursor = null;
@@ -199,6 +232,27 @@ public partial class Main : Node3D
         if (input is InputEventKey { Pressed: true, Echo: false } key)
         {
             if (key.Keycode == Key.B) { ToggleBuilder(); return true; }
+            if (key.Keycode == Key.T && (building || builder.Active != null))
+            {
+                notice = null;
+                lastCursor = null;
+                lastDisplay = -1;
+                if (builder.Active != null)
+                {
+                    builder.Recall();
+                    extra.Hide();
+                    follow = false;
+                }
+                else if (builder.Dispatch(startMs + clock.ElapsedMilliseconds))
+                {
+                    ToggleBuilder();
+                    follow = true;
+                    extra.Show();
+                    Display(builder.DispatchedAtMs);
+                }
+                else notice = $"Build a connected line of at least {TrackBuilder.MinimumRouteMetres} m";
+                return true;
+            }
             if (!building) return false;
             if (key.Keycode is Key.R or Key.F) return true;
             if (key.Keycode == Key.Escape)
@@ -211,11 +265,13 @@ public partial class Main : Node3D
             {
                 anchor = null;
                 lastCursor = null;
+                notice = builder.UndoBlocked ? "Recall the train with T before removing this track" : null;
                 if (builder.Undo()) ShowScene(true);
                 return true;
             }
         }
         if (!building || input is not InputEventMouseButton { Pressed: true } button) return false;
+        notice = null;
         if (button.ButtonIndex == MouseButton.Right) anchor = null;
         else if (button.ButtonIndex == MouseButton.Left)
         {
