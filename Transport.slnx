@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/Transport.World/Transport.World.csproj" />
+  <Project Path="src/Transport.CLI/Transport.CLI.csproj" />
+  <Project Path="tests/Transport.DeterminismTests/Transport.DeterminismTests.csproj" />
+</Solution>

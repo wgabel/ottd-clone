@@ -27,7 +27,7 @@ Build a CLI simulation laboratory before investing in graphics. Start with a sma
 Proposed CLI examples, with generated world state carried between commands via a common save or session:
 
 ```sh
-transport generate --size 4096 --seed 12345
+transport generate --extent-km 100 --seed 12345
 transport spawn --trains 100000
 transport simulate --years 10 --headless
 transport benchmark --scenario dense-junctions
@@ -44,7 +44,7 @@ Proposed responsibilities under src/ (logical modules can share a project initia
 | --- | --- |
 | Transport.Core | IDs, ticks, units, deterministic arithmetic and random streams |
 | Transport.Contracts | Commands, query types, snapshots, deltas and movement descriptions |
-| Transport.World | Terrain, sparse layers, construction and spatial indexes |
+| Transport.World | World definition, terrain queries, sparse edits, construction and spatial indexes |
 | Transport.Networks | Topology, geometry, blocks, signals and reservations |
 | Transport.Pathfinding | Routing, route sharing and invalidation |
 | Transport.Simulation | Clock, scheduler, vehicle state, jobs and commit order |
@@ -73,7 +73,7 @@ Skip empty intervals during fast-forward only up to the earliest pending command
 
 ## Rail movement without physics
 
-Separate the construction grid, routing graph, block graph, geometric paths and spatial index. Compress uninterrupted runs of tiles into graph edges. A 500-tile run can be one edge when it has no relevant internal decisions. Preserve internal speed changes, stopping points and block boundaries as explicit metadata or splits. Store distance, allowed directions, speed limits, connections, geometry references and links to occupied or reserved sections.
+Keep the routing graph, block graph, geometric paths and spatial index independent. Represent railways with points, straight segments, arcs and curves. Compress uninterrupted runs into graph edges regardless of distance. Construction snapping is optional. Preserve internal speed changes, stopping points and block boundaries as explicit metadata or splits. Store distance, allowed directions, speed limits, connections, geometry references and links to occupied or reserved sections.
 
 For each train, plan up to the next decision or constraint. Examples include a station, speed change, junction, end of movement authority or signal. A movement record needs a path version, start and end ticks, start and end distance along that path and plan revision. For constant speed, sample the following function:
 
@@ -108,21 +108,40 @@ Maintain active lists or queues so processing 500 requests does not scan 100,000
 
 Share immutable route plans between compatible vehicles, including hundreds on one service. Keep progress, orders, timing and reservations individual. Include direction, vehicle restrictions and relevant topology versions in cache validity. Separate temporary signal waits from permanent connectivity changes. Benchmark hierarchical searches for long trips and reverse shortest-path trees for common destinations. Compare cached results with fresh searches after local edits.
 
-## World storage
+## Sparse procedural world
 
-Experiment with 64 by 64 tile chunks. A candidate four-byte terrain record contains a 16-bit height, an 8-bit terrain type and 8 bits of flags. Verify actual size. Allocate roads, rail, signals, buildings, vegetation, utilities, ownership and network data independently where present. Index nearby objects by chunk. Rebuild dirty chunks and affected neighbors only.
+Keep three kinds of authoritative data. Every saved field should support gameplay or reconstruction of edits.
 
-An 8192 by 8192 map contains 67,108,864 tiles. Dense payload costs before indexes, metadata, snapshots or allocator overhead:
+1. World definition including seed, generator version and any environment parameters. Preserve older generator implementations or explicitly migrate saves. Reject unknown versions.
+2. Persistent changes including built infrastructure, custom islands, removed feature IDs, ownership and local elevation edits.
+3. Active simulation state including transport, towns, industries, money and pending events.
 
-| Bytes per tile | Memory |
-| ---: | ---: |
-| 4 | 256 MiB |
-| 8 | 512 MiB |
-| 16 | 1 GiB |
-| 32 | 2 GiB |
-| 64 | 4 GiB |
+Use integer world coordinates with explicit units. A sampling grid is a generation detail. No authoritative tile array, per-tile simulation or allocation proportional to empty area. Terrain providers can supply flat, procedural or imported heights, or empty space for headless tests. Store local terrain edits sparsely and consolidate dense edit histories into patches if profiling warrants it. Construction rules must query authoritative height and clearance independently of graphics.
 
-At 16384 by 16384 even four bytes per tile consume 1 GiB. Measure resident memory and peak temporary copies during generation, saves and edits.
+### Islands and chunks
+
+An island is a logical feature described by a point or several influence points, extent, seed and parameters. Generate irregular edges deterministically. Forests are static decoration with zero scheduled work. A productive lumber industry is a separate entity. Never split a forest, change its seed or save individual trees when building tracks. A district can similarly combine aggregate demand with generated houses and explicit exceptions for gameplay buildings.
+
+Chunks are disposable spatial windows. One island can cross many chunks. Generate only the requested portion. Query conservative bounds first, then test precise geometry. For large edit sets compare sparse spatial hashes for local objects with an R-tree or BVH for large regions. Keep routing independent. Rebuild indexes from authoritative records.
+
+Derive candidates from the world seed, feature identity, global sampling coordinates and independent random channels. Never advance a shared random stream per chunk. Use half-open bounds and a halo for features crossing boundaries. Chunk size, request order, worker count and cache eviction must preserve placement and visual variants.
+
+### Layer interactions
+
+Generate terrain, water and biomes before crops and vegetation. Derive clearance from buildings and infrastructure. Filter vegetation during chunk generation, never on a simulation tick or per frame. Respect vertical clearance for bridges, retain trees above tunnels and clear portals and embankments explicitly. Apply all overlapping exclusions. Removing the last exclusion restores exactly the original candidates. Generate sleepers, poles and ballast from path geometry with stable spacing along the path.
+
+Invalidate only windows touching the old or new footprint, including clearance margins. Discard stale asynchronous results after edits. Keep meshes, masks, trees and GPU buffers out of saves. Start with CPU generation, then benchmark instancing, LOD and optional GPU masks. Deleting all visual caches must leave the simulation unchanged.
+
+### Working forest prototype
+
+Run these commands from the repository root with .NET 11. The remaining milestone commands above describe future work.
+
+```sh
+dotnet run --project src/Transport.CLI -- 12345
+dotnet run --project tests/Transport.DeterminismTests -c Release
+```
+
+The preview samples a flat world in metres with seeded natural forests, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, terrain relief, other biomes, rendering caches and the transport simulation are future work.
 
 ## Economy
 
@@ -132,9 +151,9 @@ Use scheduled production and consumption batches for factories, passenger batche
 
 ## Presentation
 
-Publish a consistent read-only baseline plus versioned deltas for changed chunks, entity creation and removal, movement records and shared geometry. Define buffer lifetimes. A consumer that misses deltas must be able to resynchronize. Avoid full-world copies per frame. Keep simulation time independent of render frequency. UI statistics can refresh around 4 to 10 Hz while graphics may run at 30 to 240 FPS. Schedule autosaves separately.
+Publish a consistent read-only baseline plus versioned deltas for changed world bounds and descriptors, entity creation and removal, movement records and shared geometry. Define buffer lifetimes. A consumer that misses deltas must be able to resynchronize. Avoid full-world copies per frame. Keep simulation time independent of render frequency. UI statistics can refresh around 4 to 10 Hz while graphics may run at 30 to 240 FPS. Schedule autosaves separately.
 
-Aim for a miniature European railway diorama with an orthographic rotating camera, smooth zoom, chunky oversized vehicles, softly beveled tiled terrain, colorful towns, distinctive industries and a compact toolbar. Keep signals, junctions and routes legible at network scale. Use frustum culling, chunk meshes, GPU instancing and level of detail. Sample visible wagon transforms in the client. Smoke, pedestrians, machinery and water effects are cosmetic. Culling never suspends simulation.
+Aim for a miniature European railway diorama with an orthographic rotating camera, smooth zoom, chunky oversized vehicles, softly beveled terrain, colorful towns, distinctive industries and a compact toolbar. Keep signals, junctions and routes legible at network scale. Use frustum culling, chunk meshes, GPU instancing and level of detail. Sample visible wagon transforms in the client. Smoke, pedestrians, machinery and water effects are cosmetic. Culling never suspends simulation.
 
 ## Performance experiments
 
@@ -142,7 +161,7 @@ Treat every number below as an unverified engineering goal. Measure dimensions i
 
 | Metric | Initial goal | Stretch goal |
 | --- | ---: | ---: |
-| Map side in tiles | 4096 | 16384 |
+| Extra saved records per empty square kilometre | 0 | 0 |
 | Trains | 10,000 | 100,000 |
 | Road vehicles | 50,000 | 1,000,000 |
 | Industries | 10,000 | 100,000 |
@@ -154,3 +173,5 @@ Treat every number below as an unverified engineering goal. Measure dimensions i
 Define normal game time and a reference frame interval before reporting results. Also report elapsed time per simulated day, peak memory, allocation rate, event counts, queue depth, route cache hits, worker utilization and p50/p95/p99 processing times. Use release builds, warm up, repeat runs and report variation. Separate startup, steady state, rendering and save costs.
 
 Exercise long uninterrupted lines, congested stations, shared routes, simultaneous releases, blocked trains, mass rerouting, sparse terrain, synchronized industry deadlines and fast-forward. Check that no two incompatible movements occupy a block, stale events cannot revive deleted vehicles, a stopped long train retains its track, and terminal, 2D, 3D and headless runs agree at the same tick. Compare authoritative state in stable ID order, excluding visual state and implementation-specific caches.
+
+For world benchmarks vary coordinate extent independently of object count. Record infrastructure kilometres, spatial query latency, candidate counts, chunk generation and eviction costs, edit invalidation area, save size, resident memory and peak memory during edits. Compare seed-only and heavily edited regions. Test negative coordinates, seams, parallel generation, save/load, overlapping corridors, bridge and tunnel clearances and exact restoration after demolition. Keep generator compatibility fixtures when revising algorithms.
