@@ -49,17 +49,34 @@ Proposed responsibilities under src/ (logical modules can share a project initia
 | --- | --- |
 | Transport.Core | IDs, ticks, units, deterministic arithmetic and random streams |
 | Transport.Contracts | Commands, query types, snapshots, deltas and movement descriptions |
-| Transport.World | World definition, terrain queries, sparse edits, construction and spatial indexes |
-| Transport.Geometry | Shared mathematical paths, distance sampling, projection and bounds |
+| Transport.World | Authoritative world records, terrain queries, sparse edits and gameplay spatial indexes |
+| Transport.Geometry | Pure world-space path math, distance sampling, projection onto a path and bounds |
 | Transport.Networks | Topology, geometry references, blocks, signals and reservations |
 | Transport.Pathfinding | Routing, route sharing and invalidation |
 | Transport.Simulation | Clock, scheduler, vehicle state, jobs and commit order |
 | Transport.Economy | Freight production, inventory, delivery and transactions |
 | Transport.Persistence | Versioned saves, loading and command replay |
 | Transport.CLI | Generation, scripted commands, headless runs and diagnostics |
+| Transport.Presentation | Optional client-side derivation of scenery, drawing primitives and visual caches |
 | Transport.Renderer.Text, Transport.Renderer.2D, Transport.Renderer.3D | Interchangeable consumers of the same contracts |
 
 Use tests/ for Transport.UnitTests, Transport.IntegrationTests, Transport.PropertyTests and Transport.DeterminismTests. Use benchmarks/ for Transport.Benchmarks, Transport.StressTests and Transport.Scenarios. BenchmarkDotNet is a candidate for microbenchmarks. Use complete seeded runs for end-to-end comparisons.
+
+### Dependency and ownership rules
+
+Keep the following boundaries even when modules share an assembly.
+
+| Owner | Owns | Must work without |
+| --- | --- | --- |
+| World and network data | Stable IDs, alignments, terrain facts, topology and construction properties | A running clock, loaded view or graphics engine |
+| Simulation | Command validation, committed edits, time, occupancy, freight and finances | Presentation, renderer callbacks and visual assets |
+| Presentation and renderers | Camera, selection, interpolation, decorative instances, meshes and level of detail | Access to mutable world or simulation storage |
+
+- Core modules and persistence must have no direct or transitive dependency on presentation or renderers. Only the host wires clients to the command and snapshot interfaces. A headless host can omit every client, including text.
+- Clients consume versioned immutable records through Transport.Contracts. Publish immutable values or read-only memory with guaranteed lifetime. Never expose a mutable array behind a read-only property. Stable IDs and revisions link snapshots to geometry.
+- Translate input into commands with world coordinates or stable IDs. The simulation validates against the committed world even if a preview looked valid. Screen coordinates, mesh hits and visible chunks cannot determine construction legality, cost, routes or clearance.
+- Keep panning, zooming and selection local. A slow, absent or disconnected client must not delay simulation commits. Discard outdated visual work and request a fresh baseline after a revision gap. Presentation never consumes simulation randomness or schedules events.
+- Pure geometry functions can operate on both authoritative data and immutable copies. Clients own screen projection and tessellation. The simulation owns movement distance, time and occupancy. Never infer them from drawn positions, visible wagons or mesh length.
 
 ## Time, events and parallel work
 
@@ -81,7 +98,7 @@ Skip empty intervals during fast-forward only up to the earliest pending command
 
 Store a straight 100 km alignment as one geometric record with two endpoints, exactly as for 10 m. Geometry storage scales with shape complexity. Signals, stations, speed limits, electrification, switches and reservations reference positions or intervals on stable geometry IDs. Split logical edges where traffic decisions require it. A branch adds its own geometry without duplicating the through line.
 
-Prefer lines, then circular arcs, then cubic Béziers where extra flexibility is useful. Share the same path across train poses, clearance, construction, cost estimates and visual clients. Sample by distance. Use analytic distance mapping for lines and arcs and a bounded-error distance-to-parameter mapping for Béziers. Keep the vertical profile separate. Define conversion between horizontal chainage and actual distance travelled on grades. The current forest prototype uses integer metres. Changes to precision require explicit units and save compatibility tests.
+Prefer lines, then circular arcs, then cubic Béziers where extra flexibility is useful. Use the authoritative path for movement, gameplay clearance, construction and costs. Publish its immutable description for clients. Sample by distance. Use analytic distance mapping for lines and arcs and a bounded-error distance-to-parameter mapping for Béziers. Keep the vertical profile separate. Define conversion between horizontal chainage and actual distance travelled on grades. The current forest prototype uses integer metres. Changes to precision require explicit units and save compatibility tests.
 
 Render only requested intervals at the appropriate detail level. Anchor repeated details to absolute distance. Spatial indexes may use many derived interval references per path. Never serialize render subdivisions as track geometry. Preserve IDs or remap every dependent reference when coalescing compatible extensions.
 
@@ -122,25 +139,25 @@ Share immutable route plans between compatible vehicles, including hundreds on o
 
 ## Sparse procedural world
 
-Keep three kinds of authoritative data. Every saved field should support gameplay or reconstruction of edits.
+Keep three kinds of authoritative data. Save the facts needed for gameplay and reconstruction of edits. If appearance must persist, store the scenery seed, generator version and decorative edits in a separate optional section. Exclude that section from simulation state comparisons. A headless save round trip must preserve it without generating scenery.
 
 1. World definition including seed, generator version and any environment parameters. Preserve older generator implementations or explicitly migrate saves. Reject unknown versions.
-2. Persistent changes including built infrastructure, custom islands, removed feature IDs, ownership and local elevation edits.
+2. Persistent changes including built infrastructure, gameplay feature changes, ownership and local elevation edits.
 3. Active simulation state including transport, towns, industries, money and pending events.
 
 Use integer world coordinates with explicit units. A sampling grid is a generation detail. No authoritative tile array, per-tile simulation or allocation proportional to empty area. Terrain providers can supply flat, procedural or imported heights, or empty space for headless tests. Store local terrain edits sparsely and consolidate dense edit histories into patches if profiling warrants it. Construction rules must query authoritative height and clearance independently of graphics.
 
-### Islands and chunks
+### Islands and presentation chunks
 
 An island is a logical feature described by a point or several influence points, extent, seed and parameters. Generate irregular edges deterministically. Forests are static decoration with zero scheduled work. A productive lumber industry is a separate entity. Never split a forest, change its seed or save individual trees when building tracks. A district can similarly combine aggregate demand with generated houses and explicit exceptions for gameplay buildings.
 
-Chunks are disposable spatial windows. One island can cross many chunks. Generate only the requested portion. Query conservative bounds first, then test precise geometry. For large edit sets compare sparse spatial hashes for local objects with an R-tree or BVH for large regions. Keep routing independent. Rebuild indexes from authoritative records.
+Presentation chunks are disposable spatial windows. Gameplay queries cover arbitrary world bounds regardless of chunk residency. One island can cross many chunks. Generate only the requested portion. Query conservative bounds first, then test precise geometry. For large edit sets compare sparse spatial hashes for local objects with an R-tree or BVH for large regions. Keep routing independent. Rebuild indexes from authoritative records.
 
 Derive candidates from the world seed, feature identity, global sampling coordinates and independent random channels. Never advance a shared random stream per chunk. Use half-open bounds and a halo for features crossing boundaries. Chunk size, request order, worker count and cache eviction must preserve placement and visual variants.
 
 ### Layer interactions
 
-Generate terrain, water and biomes before crops and vegetation. Derive clearance from buildings and infrastructure. Filter vegetation during chunk generation, never on a simulation tick or per frame. Respect vertical clearance for bridges, retain trees above tunnels and clear portals and embankments explicitly. Apply all overlapping exclusions. Removing the last exclusion restores exactly the original candidates. Generate sleepers, poles and ballast from path geometry with stable spacing along the path.
+Clients derive scenery from world snapshots. Gameplay terrain height and water boundaries must be queryable before any visual generation. Derive decorative exclusion masks from building and infrastructure descriptions. Keep gameplay clearance checks independent of those masks. Filter vegetation during chunk generation, never on a simulation tick or per frame. Respect vertical clearance for bridges, retain trees above tunnels and clear portals and embankments explicitly. Apply all overlapping exclusions. Removing the last exclusion restores exactly the original candidates. Generate sleepers, poles and ballast from path geometry with stable spacing along the path.
 
 Invalidate only windows touching the old or new footprint, including clearance margins. Discard stale asynchronous results after edits. Keep meshes, masks, trees and GPU buffers out of saves. Start with CPU generation, then benchmark instancing, LOD and optional GPU masks. Deleting all visual caches must leave the simulation unchanged.
 
@@ -153,7 +170,7 @@ dotnet run --project src/Transport.CLI -- 12345
 dotnet run --project tests/Transport.DeterminismTests -c Release
 ```
 
-The preview samples a flat world in metres with seeded natural forests, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, terrain relief, other biomes, rendering caches and the transport simulation are future work.
+The current prototype groups Tree, ForestGenerator and mutable WorldDefinition arrays in Transport.World. This is a migration point. Isolate decorative generation behind the client boundary before connecting simulation consumers. Keep tree appearance tests separate from gameplay invariants. The preview samples a flat world in metres with seeded natural forests, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, terrain relief, other biomes, rendering caches and the transport simulation are future work.
 
 ## Economy
 
@@ -163,9 +180,18 @@ Use scheduled production and consumption batches for factories, aggregate mainte
 
 ## Presentation
 
-Publish a consistent read-only baseline plus versioned deltas for changed world bounds and descriptors, entity creation and removal, movement records and shared geometry. Define buffer lifetimes. A consumer that misses deltas must be able to resynchronize. Avoid full-world copies per frame. Keep simulation time independent of render frequency. UI statistics can refresh around 4 to 10 Hz while graphics may run at 30 to 240 FPS. Schedule autosaves separately.
+Publish a consistent read-only baseline plus versioned deltas for changed world bounds and descriptors, entity creation and removal, movement records and immutable geometry descriptions. Define buffer lifetimes. A consumer that misses deltas must be able to resynchronize. Avoid full-world copies per frame. Keep simulation time independent of render frequency. UI statistics can refresh around 4 to 10 Hz while graphics may run at 30 to 240 FPS. Schedule autosaves separately.
 
 Aim for a miniature European railway diorama with an orthographic rotating camera, smooth zoom, chunky oversized vehicles, softly beveled terrain, colorful towns, distinctive industries and a compact toolbar. Keep signals, junctions and routes legible at network scale. Use frustum culling, chunk meshes, GPU instancing and level of detail. Sample visible wagon transforms in the client. Smoke, pedestrians, machinery and water effects are cosmetic. Culling never suspends simulation.
+
+### Separation checks
+
+When implementing each boundary, add executable checks for the following cases.
+
+1. Build the headless host without client projects or graphics assets. Check project references transitively. Advance the same seed and tick-stamped commands with no consumer, a recording consumer and each available renderer.
+2. Vary display rate, view bounds, zoom, chunk size and detail. Drop snapshots, pause a consumer, clear its caches and reconnect. Verify resynchronization without stalling the simulation or mutating retained snapshots.
+3. At common ticks compare canonical world and simulation records, command outcomes, event order, occupancy, cargo, balances and save/reload continuation. Exclude caches and cosmetic metadata. Measure visual consistency separately.
+4. Attempt construction outside the view and through an obsolete preview. The same command against the same committed revision must produce the same result headlessly. Verify that changing only a visual asset or scenery seed leaves gameplay unchanged.
 
 ## Performance experiments
 
@@ -178,11 +204,11 @@ Treat every number below as an unverified engineering goal. Measure dimensions i
 | Road vehicles | 50,000 | 1,000,000 |
 | Industries | 10,000 | 100,000 |
 | Towns | 1,000 | 10,000 |
-| Normal-speed simulation CPU budget per reference frame | 4 ms | 2 ms |
+| Simulation CPU budget per 1/60 s of normal game time | 4 ms | 2 ms |
 | Steady-state managed allocations in simulation hot paths | 0 B/tick | 0 B/tick |
 | Headless speed relative to normal time | 100x | 1000x |
 
-Define normal game time and a reference frame interval before reporting results. Also report elapsed time per simulated day, peak memory, allocation rate, event counts, queue depth, route cache hits, worker utilization and p50/p95/p99 processing times. Use release builds, warm up, repeat runs and report variation. Separate startup, steady state, rendering and save costs.
+Use the fixed 1/60 s reporting window only to normalize CPU measurements. Neither display frames nor this reporting window set the simulation tick rate. Also report elapsed time per simulated day, peak memory, allocation rate, event counts, queue depth, route cache hits, worker utilization and p50/p95/p99 processing times. Use release builds, warm up, repeat runs and report variation. Separate startup, steady state, rendering and save costs.
 
 Exercise long uninterrupted lines, congested stations, shared routes, simultaneous releases, blocked trains, mass rerouting, sparse terrain, synchronized industry deadlines and fast-forward. Check that no two incompatible movements occupy a block, stale events cannot revive deleted vehicles, a stopped long train retains its track, and terminal, 2D, 3D and headless runs agree at the same tick. Compare authoritative state in stable ID order, excluding visual state and implementation-specific caches.
 

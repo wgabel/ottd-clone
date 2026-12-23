@@ -2,7 +2,7 @@
 
 **Goal** — Determine whether batching alone is enough for the first interactive map.
 
-**Architecture** — Keep ForestGenerator.Sample as the reference. Compare alternative candidate selection against the same final clearance and tree generation code. Indexes are rebuildable caches owned by a world revision.
+**Architecture** — Keep ForestGenerator.Sample as the reference. Compare alternative candidate selection against the same final clearance and tree generation code. The probe measures optional presentation work. Bind disposable indexes to an immutable snapshot revision. No simulation step may depend on a visible region, generated trees or these indexes.
 
 **Stack** — C# on .NET 11, existing executable checks and the standalone WorldProbe. Follow the [roadmap](../../ROADMAP.md) and [agent guide](../../../AGENTS.md). Use executing-plans when available. Run each failing test before the implementation, then rerun the suite and commit the passing slice.
 
@@ -17,8 +17,8 @@
 ## 2. Try one filter per dirty area
 
 - [ ] Add tests in tests/Transport.DeterminismTests/Program.cs for arbitrary splits, changed bounds, restoration after the last overlapping track is removed and a stale result arriving after an edit.
-- [ ] In src/Transport.World/WorldQuery.cs prototype Prepare(WorldDefinition world, Window bounds) returning a bounded set of descriptors preserving original order. Share conservative intersection tests with ForestGenerator.cs. Reject or requery windows outside the prepared area. Never mutate the source arrays.
-- [ ] Reuse that selection across neighboring dirty windows. Carry revision IDs with requests and discard superseded responses. Check equality against fresh samples after each edit. Commit the batch path with passing tests.
+- [ ] In benchmarks/WorldProbe/SceneryQuery.cs prototype Prepare(ScenerySnapshot snapshot, Window bounds) returning a bounded set of descriptors preserving original order. Copy the fixture into immutable records before timing. Use pure world-space intersection math. Keep camera filtering and decorative generation in the probe, then move them to Transport.Presentation if retained. Reject or requery windows outside the prepared area. Never mutate the source arrays.
+- [ ] Reuse that selection across neighboring dirty windows. Carry revision IDs with requests and discard superseded responses. Check equality against fresh samples after each edit. Verify a delayed batch cannot overwrite a newer view or write to the source records. Commit the batch path with passing tests.
 
 ## 3. Decide whether to retain an index
 
