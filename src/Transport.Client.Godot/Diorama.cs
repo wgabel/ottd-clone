@@ -33,6 +33,7 @@ internal sealed class Diorama
             }
         }
         if (snapshot.Alignment is { } path) model.Track(path);
+        foreach (var extra in snapshot.Built) model.Track(extra, false);
         Flush(root, new BoxMesh(), model.boxes);
         Flush(root, new CylinderMesh { TopRadius = 0, BottomRadius = 1, Height = 1, RadialSegments = 8 }, model.pines);
         return count;
@@ -47,7 +48,7 @@ internal sealed class Diorama
         boxes.Add((frame * new Transform3D(Basis.FromScale(new Vector3(w, h, d)), new Vector3(x, y, z)), new Color(color)));
 
     // Draw only the short preview fixture. Metre intervals are disposable client geometry.
-    private void Track(RailPath path)
+    private void Track(RailPath path, bool terminals = true)
     {
         for (long mm = 0; mm < path.LengthMm; mm += 1000)
         {
@@ -59,6 +60,7 @@ internal sealed class Diorama
             foreach (int side in new[] { -1, 1 })
                 Box(0, 0.44f, side, length + 0.025f, 0.2f, 0.2f, "aab4ba");
         }
+        if (!terminals) return;
         foreach (long end in new[] { 1000L, path.LengthMm - 1000 })
         {
             frame = Frame(path.PointAt(end));

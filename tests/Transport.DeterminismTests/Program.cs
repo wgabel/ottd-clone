@@ -172,3 +172,30 @@ for (long t = 0; t <= 18000; t += 10)
     }
 }
 Console.WriteLine("PASS 9,005 vehicle poses and symmetric return");
+
+var plan = new TrackBuilder();
+var start = new BuildPoint(-50, 55);
+var end = new BuildPoint(-10, 55);
+Check(!plan.Preview(start, start).Valid && !plan.Preview(start, new(0, -55)).Valid &&
+      !plan.Preview(start, new(999, 55)).Valid, "reject short, crossing and off-map builds");
+var first = plan.Preview(start, end);
+Check(first.Valid && plan.Paths.IsEmpty && plan.Place(start, end) && plan.Paths.Length == 1,
+    "preview is read-only and placement commits once");
+var kept = plan.Paths;
+var next = new BuildPoint(-9, 56);
+var target = new BuildPoint(30, 75);
+var bend = plan.Preview(next, target);
+Check(bend.Valid && bend.Snapped && plan.Place(next, target), "extend from snapped endpoint");
+var arc = plan.Paths[1];
+Check(arc.PointAt(0) == kept[0].PointAt(40000) &&
+    Math.Abs(arc.PointAt(arc.LengthMm).Y - 75) < 0.001 && arc.Spans[0].Curvature > 0,
+    "tangent join and arc endpoint");
+Check(!plan.Place(start, end) && !plan.Place(new(0, 40), new(0, 80)) &&
+      plan.Paths.Length == 2, "reject overlap and crossing without altering tracks");
+var planted = Preview.Scene(12345, true);
+var beforeBuild = ForestGenerator.Sample(planted, Preview.Bounds).ToArray();
+Check(ForestGenerator.Sample(planted with { Built = plan.Paths }, Preview.Bounds).Count() < beforeBuild.Length,
+    "built track clears scenery");
+Check(plan.Undo() && plan.Undo() && !plan.Undo() && kept.Length == 1 &&
+    beforeBuild.SequenceEqual(ForestGenerator.Sample(planted with { Built = plan.Paths }, Preview.Bounds)),
+    "undo restores scenery and keeps old snapshots stable");
