@@ -5,18 +5,6 @@ internal sealed class CommandLine
 {
     private Session game = new(12345);
     private bool changed;
-    private const string Usage = """
-        Transport.CLI [--session FILE] shell | --script FILE | COMMAND
-        Use --script - for stdin. Quote paths containing spaces. Distances are metres.
-        world create [--seed N] | world status | world save FILE | world load FILE
-        track build X Y X2 Y2 | track turnout X Y X2 Y2 | track loop X Y | track undo | track list
-        track preview build|turnout X Y X2 Y2 | track preview loop X Y
-        route list | route select N | route next
-        train dispatch [--pair [--delay-ms N]] | train recall | train list | signal list
-        simulation advance MS | map render [CENTER_X CENTER_Y WIDTH] | help | exit
-        Legacy snapshots: SEED or --train|--built-train|--branch|--through|--loop|--signals MS
-        """;
-
     private static bool Expected(Exception e) => e is InvalidDataException or IOException or
         UnauthorizedAccessException or FormatException or OverflowException or JsonException or ArgumentException;
 
@@ -56,7 +44,7 @@ internal sealed class CommandLine
 
     private void ReadCommands(TextReader input, bool prompt)
     {
-        if (prompt) Console.WriteLine(Usage);
+        if (prompt) Console.WriteLine(CommandHelp.Welcome);
         for (int line = 1; ; line++)
         {
             if (prompt) Console.Write($"rail[{game.Tick}]> ");
@@ -101,7 +89,8 @@ internal sealed class CommandLine
     {
         switch (args)
         {
-            case ["help" or "--help" or "-h"]: Console.WriteLine(Usage); return;
+            case ["help" or "--help" or "-h", ..]: CommandHelp.Print(args[1..]); return;
+            case [.., "--help" or "-h"]: CommandHelp.Print(args[..^1]); return;
             case ["world", "create"]:
             case ["world", "create", "--seed", _]:
                 game = new Session(args.Length == 4 ? uint.Parse(args[3]) : 12345);

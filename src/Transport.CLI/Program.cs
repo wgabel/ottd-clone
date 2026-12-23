@@ -2,6 +2,9 @@ using Transport.Presentation;
 using Transport.Simulation;
 
 System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+// Resolve help for launch options before interpreting a file path or a snapshot tick.
+if (args is [_, "--help" or "-h"] && args[0].StartsWith("--"))
+    args = ["help", args[0]];
 if (args.Length != 0 && args[0] is not ("--train" or "--built-train" or "--branch" or "--through" or "--loop" or "--signals")
     && !(args.Length == 1 && uint.TryParse(args[0], out _)))
 {

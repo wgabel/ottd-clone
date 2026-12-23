@@ -81,3 +81,25 @@ train list
     assert observed.split("train=timber")[-1] == resumed.split("train=timber")[-1]
     assert "tick_ms=1950" in resumed and "tracks=2" in resumed
     print("PASS preview, curved route and nonzero dispatch time round-trip")
+
+    full = run("help")
+    assert full == run("--help") == run("-h")
+    for topic in ("world create", "world save", "world load", "world status", "track build",
+                  "track turnout", "track loop", "track undo", "track list", "track preview build",
+                  "track preview loop", "track preview turnout", "route list", "route select",
+                  "route next", "train dispatch", "train recall", "train list", "signal list",
+                  "simulation advance", "map render", "shell", "--script", "--session", "exit",
+                  "--train", "--built-train", "--branch", "--through", "--loop", "--signals", "SEED"):
+        detail = run("help", *topic.split())
+        assert topic in detail and topic in full and len(detail.splitlines()) >= 2, topic
+    group = run("help", "track")
+    assert "track build" in group and "track preview loop" in group and "train dispatch" not in group
+    dispatch = run("train", "dispatch", "--help")
+    assert "--delay-ms" in dispatch and "milliseconds" in dispatch and "--pair" in dispatch
+    assert "12345" in run("shell", stdin="help world create\nexit\n")
+    assert "Unknown help topic" in run("help", "bogus", fail=True)
+    assert run("--signals", "--help") == run("help", "--signals")
+    before = (folder/"working.json").read_bytes()
+    assert run(*session, "help", "train", "dispatch") == dispatch
+    assert (folder/"working.json").read_bytes() == before
+    print("PASS help catalog, topics, shell, aliases and unknown topic")

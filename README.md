@@ -25,7 +25,9 @@ world save "released.rail.json"
 exit
 ```
 
-To build from scratch, run `dotnet run --project src/Transport.CLI -- shell`. Time advances only on command. Use `help` for the full list.
+To build from scratch, run `dotnet run --project src/Transport.CLI -- shell`. Time advances only on command. Type `help` for the full command reference with parameters, units, defaults and examples. Use `help track` for a group, `help train dispatch` for one command or `help track preview loop` for a nested command. You can also append `--help` or `-h` to a command.
+
+To look up a command directly from PowerShell without opening the shell, run `dotnet run --project src/Transport.CLI -- help train dispatch`.
 
 ```text
 world create --seed 12345
