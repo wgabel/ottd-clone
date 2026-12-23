@@ -1,13 +1,11 @@
-using Transport.World;
+using Transport.Presentation;
 
 uint seed = args.Length == 0 ? 12345 : uint.Parse(args[0]);
-var forest = new Forest(0, 0, 105, 58291, 80, 0);
-var world = new WorldDefinition(seed, 1, [forest], []);
-var rail = new Corridor(-144, 0, 144, 0, 8, Structure.Surface);
-var bounds = new Window(-144, -120, 144, 120);
+var bounds = Preview.Bounds;
 
-foreach (var view in new[] { world, world with { Tracks = [rail] }, world })
+foreach (bool show in new[] { false, true, false })
 {
+    var view = Preview.Scene(seed, show);
     var pixels = new char[20, 48];
     int count = 0;
     foreach (var tree in ForestGenerator.Sample(view, bounds))

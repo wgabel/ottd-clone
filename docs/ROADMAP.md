@@ -4,7 +4,7 @@
 
 ## Starting point
 
-At commit 5f0d0ea, the .NET 11 prototype has seeded forest generation, straight clearance segments, a text preview, exact boundary checks and a standalone viewport probe. The preview only clears vegetation. Track topology, operating trains, the economy and the 3D client are planned.
+The [Pine Crossing preview](../README.md) runs in Godot 4.8 .NET with Forward+ and .NET 11. The CLI and desktop client share one immutable scenery fixture. The preview renders a static timber train, batched trees and track with directional shadows, SSAO, glow and 4x MSAA. The camera and track toggle are local to the client. A Windows export, operating trains and the economy remain unverified or unimplemented.
 
 **Platform** — Windows desktop first. Godot 4 .NET with Forward+ is the selected graphical client. No browser build. Keep the simulation, CLI and text renderer independent of Godot.
 
@@ -30,7 +30,7 @@ Follow the [ownership rules](../AGENTS.md#dependency-and-ownership-rules) and [s
 | 7. First playable route | Players can compare the cost of a passing loop with another train or doing nothing. | Replay the same demand and time horizon. Measure deliveries, idle time, capital cost and profit. If one strategy always wins, vary demand and spacing before adding more industries. Verify a player can diagnose the bottleneck without developer overlays. |
 | 8. Godot Forward+ 3D client | A rotating orthographic miniature railway builds its own scene from the same immutable world and simulation records as the text and 2D clients. | Compare graphics presets on the same recorded scene and camera path. Measure p95 frame time, peak memory, chunk stalls and implementation effort. Check signal visibility, route continuity, tree clearance and train silhouettes at station, network and overview scales. Replay must match headless state. |
 
-**First Godot experiment after step 2.** Build a small standalone client under src/Transport.Client.Godot. Use [Godot 4.8 .NET](https://godotengine.org/download/windows/) and matching [Godot.NET.Sdk 4.8.0](https://www.nuget.org/packages/Godot.NET.Sdk/4.8.0) as the initial compatibility test. Verify a Windows export can consume the shared contracts before integrating a live host. Check the client target framework against the current .NET 11 projects. Keep the simulation build independent of the editor and export templates.
+**Next Godot experiment after step 2.** Replace the static scale model with read-only movement snapshots from the first train. Check an exported Windows build, compare headless replay and verify input cannot change simulation state.
 
 Replay a recorded journey across a bridge and through a forest into a station. Compare orthographic camera angles and true-scale versus exaggerated vehicles at station, network and overview zoom. Test shadows and ambient occlusion first, then antialiasing on moving rails and wires, subtle glow on lights and optional miniature blur. Check that UI and construction remain sharp. Log CPU and GPU frame times, p95 spikes during chunk streaming and memory use with effects off and on. Confirm the same commands produce identical simulation results with no client.
 
@@ -38,7 +38,7 @@ Replay a recorded journey across a bridge and through a forest into a station. C
 
 ## Evidence from the first experiment
 
-This measures client-side scenery preparation only. It does not measure simulation throughput. A 512 m square with seed 12345 produced the same 5,762 tree records in every configuration. All tracks were at least 5 km east of the origin. Direct generation filters the entire track array in each window. The experimental batch filters once for the viewport before calling the unchanged generator.
+This measures client-side scenery preparation only. It does not measure simulation throughput. These historical results precede the immutable snapshot migration. Rerun the probe before comparing changes. A 512 m square with seed 12345 produced the same 5,762 tree records in every configuration. All tracks were at least 5 km east of the origin. Direct generation filters the entire track array in each window. The experimental batch filters once for the viewport before calling the unchanged generator.
 
 | Distant tracks | Windows covering the same area | Direct ms | Batch ms |
 | ---: | ---: | ---: | ---: |

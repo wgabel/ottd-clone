@@ -1,3 +1,4 @@
+using Transport.Presentation;
 using System.Text.Json;
 using Transport.World;
 
@@ -7,9 +8,9 @@ static void Check(bool ok, string name)
     Console.WriteLine($"PASS {name}");
 }
 
-var world = new WorldDefinition(12345, 1, [new Forest(0, 0, 180, 58291, 80, 1)], []);
+var world = new ScenerySnapshot(12345, 1, [new Forest(0, 0, 180, 58291, 80, 1)], []);
 var bounds = new Window(-701, -507, 700, 609);
-Tree[] Sample(WorldDefinition d) => ForestGenerator.Sample(d, bounds).ToArray();
+Tree[] Sample(ScenerySnapshot d) => ForestGenerator.Sample(d, bounds).ToArray();
 var baseline = Sample(world);
 Check(baseline.Length > 0 && baseline.DistinctBy(t => (t.X,t.Y)).Count() == baseline.Length,
     "unique positions");
@@ -32,7 +33,7 @@ var built = world with { Tracks = [line] };
 var filtered = Sample(built);
 Check(filtered.Length < baseline.Length && filtered.SequenceEqual(baseline.Where(t => !line.Excludes(t))),
     "surface clears only corridor");
-var copy = JsonSerializer.Deserialize<WorldDefinition>(JsonSerializer.Serialize(built))!;
+var copy = JsonSerializer.Deserialize<ScenerySnapshot>(JsonSerializer.Serialize(built))!;
 Check(filtered.SequenceEqual(Sample(copy)), "save/load");
 Check(baseline.SequenceEqual(Sample(copy with { Tracks = [] })), "demolition restores forest");
 var tunnel = line with { Kind = Structure.Tunnel };
@@ -81,10 +82,10 @@ for (int seed = 0; seed < 256; seed++)
     int cut = x + rng.Next(-89, 90);
     var box = new Window(x - 90, y - 90, x + 90, y + 90);
     var island = new Forest(x, y, rng.Next(45, 170), (uint)rng.Next(), rng.Next(40, 101), 1);
-    var original = new WorldDefinition((uint)seed, 1, [island], []);
+    var original = new ScenerySnapshot((uint)seed, 1, [island], []);
     var track = new Corridor(x - 90, y, x + 90, y, rng.Next(1, 25), Structure.Surface);
     var edited = original with { Tracks = [track] };
-    var loaded = JsonSerializer.Deserialize<WorldDefinition>(JsonSerializer.Serialize(edited))!;
+    var loaded = JsonSerializer.Deserialize<ScenerySnapshot>(JsonSerializer.Serialize(edited))!;
     var before = ForestGenerator.Sample(original, box).ToArray();
     var expected = before.Where(t => Math.Abs(t.Y - y) > track.HalfWidth).ToHashSet();
     var halves = ForestGenerator.Sample(loaded, box with { Left = cut })
@@ -94,3 +95,9 @@ for (int seed = 0; seed < 256; seed++)
         throw new Exception($"Edit, split or restoration failed for seed {seed}");
 }
 Console.WriteLine("PASS 256 seeded edit, split, save/load and demolition scenarios");
+
+Check(typeof(Corridor).Assembly != typeof(ForestGenerator).Assembly &&
+    !typeof(Corridor).Assembly.GetReferencedAssemblies().Any(a => a.Name!.StartsWith("Godot") ||
+        a.Name.StartsWith("Transport.Presentation")), "world independent of scenery and Godot");
+Check(typeof(ForestGenerator).Assembly.GetReferencedAssemblies().All(a => !a.Name!.StartsWith("Godot")),
+    "presentation independent of Godot");

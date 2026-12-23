@@ -28,3 +28,5 @@ dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
 ```
 
 Record failures with the seed and smallest reproducer. Compare the preview before construction and after demolition. The suite checks procedural scenery only. It compares individual records and independent geometric expectations. It does not measure renderer performance or validate future vehicle, reservation and economy logic.
+
+Build the Godot client separately and run the [scene smoke check](../README.md#check-the-prototype) after client changes. Verify the success marker and process exit code. The executable tests also check direct assembly dependencies. They do not prove full simulation replay parity.
