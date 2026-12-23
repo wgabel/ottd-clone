@@ -1,0 +1,11 @@
+# The same passing loop and eight-second delay as the Godot signal demo.
+world create --seed 12345
+track build -180 200 180 200
+track preview loop 0 202
+track loop 0 202
+route list
+train dispatch --pair --delay-ms 8000
+simulation advance 18000
+train list
+signal list
+map render 0 210 420

@@ -2,7 +2,60 @@
 
 ![Godot Forward+ capture of the forest and a timber train](docs/pine-crossing.png)
 
-A locomotive pulls four timber wagons from the sawmill to the depot and pushes them back. Both clients read the same schedule. Each vehicle follows the S bend using its own pair of bogie positions. The 180 m journey takes 18 seconds at 36 km/h, with a 3 second stop at each end. The preview opens at 9 seconds with the train centered. Cargo is visual only. Build straight and curved track alongside the running shuttle. New track lasts until you quit. You can dispatch a single train on your own track or a pair on a passing loop. Reservations and the freight economy are still planned.
+A locomotive pulls four timber wagons from the sawmill to the depot and pushes them back. Both clients read the same schedule. Each vehicle follows the S bend using its own pair of bogie positions. The 180 m journey takes 18 seconds at 36 km/h, with a 3 second stop at each end. The preview opens at 9 seconds with the train centered. Cargo is visual only. Build straight and curved track alongside the running shuttle. Godot construction lasts until you quit. CLI sessions can be saved. You can dispatch a single train on your own track or a pair on a passing loop. Reservations and the freight economy are still planned.
+
+## Play from the terminal
+
+From the repository root with .NET 11, run a scenario and reopen the same session in an interactive shell. Godot is optional.
+
+```powershell
+dotnet run --project src/Transport.CLI -- --session demo.rail.json --script examples/signals.rail
+dotnet run --project src/Transport.CLI -- --session demo.rail.json shell
+```
+
+The [example](examples/signals.rail) creates a fresh world and leaves red waiting at 18,000 ms. Type these commands at the shell prompt. Two signals should change to CLEAR.
+
+```text
+train list
+signal list
+simulation advance 4750
+signal list
+map render 0 210 420
+world save "released.rail.json"
+exit
+```
+
+To build from scratch, run `dotnet run --project src/Transport.CLI -- shell`. Time advances only on command. Type `help` for the full command reference with parameters, units, defaults and examples. Use `help track` for a group, `help train dispatch` for one command or `help track preview loop` for a nested command. You can also append `--help` or `-h` to a command.
+
+To look up a command directly from PowerShell without opening the shell, run `dotnet run --project src/Transport.CLI -- help train dispatch`.
+
+```text
+world create --seed 12345
+track build -180 200 180 200
+track loop 0 202
+train dispatch --pair
+simulation advance 18000
+train list
+signal list
+map render
+world save test.json
+```
+
+| Command | Behavior |
+| --- | --- |
+| `world create [--seed N]`, `world status` | Reset to tick zero or inspect the current world. The default seed is 12345. |
+| `world save FILE`, `world load FILE` | Write or restore a versioned JSON replay, including the seed, edit times and clock. Saving replaces the named file. |
+| `track build X Y X2 Y2`, `track turnout X Y X2 Y2`, `track loop X Y` | Place track in integer metres using the same snapping and clearance rules as Godot. Extend from an open end to curve. |
+| `track preview build X Y X2 Y2` | Check a placement without committing. Also accepts turnout and loop with their usual coordinates. |
+| `track list`, `track undo` | List segments or remove the last edit if the track is free. |
+| `route list`, `route select N`, `route next` | Inspect paths and choose a one-based route before dispatch. |
+| `train dispatch [--pair [--delay-ms N]]`, `train recall` | Send a single train or a pair on a standalone loop. The optional delay applies to blue. Recall removes player services. |
+| `simulation advance MS`, `train list`, `signal list` | Advance by a nonnegative number of milliseconds or inspect current state. |
+| `map render [X Y WIDTH]` | Draw the entire map or a window centered on the given coordinates. Width is in metres. |
+
+Use `--session FILE` before a command, shell or script to open a save and write changes on successful completion. For example, `dotnet run --project src/Transport.CLI -- --session demo.rail.json train list` reads the last saved state. Use one writer per file. Without this option, only explicit saves persist. Godot cannot yet load CLI saves.
+
+Scripts contain one command per line, double quotes for paths with spaces and # for comments. Use `--script -` for standard input. A failed script reports its line number and returns code 2 without committing the session. Explicit saves already issued remain on disk. Existing numeric seeds and preset snapshot flags still work separately.
 
 ## Run on Windows
 
