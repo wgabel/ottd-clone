@@ -28,12 +28,17 @@ foreach (bool show in new[] { false, true, false })
         pixels[(tree.Y + 120) / 12, (tree.X + 144) / 6] = tree.Species == 0 ? '^' : 'o';
         count++;
     }
-    Console.WriteLine($"Seed {seed} | {view.Tracks.Length} rail corridors | {count} trees");
+    if (view.Alignment is { } path)
+        for (long mm = 0; mm <= path.LengthMm; mm += 500)
+        {
+            var p = path.PointAt(mm);
+            pixels[(int)((p.Y - bounds.Bottom) / 12), (int)((p.X - bounds.Left) / 6)] = '=';
+        }
+    Console.WriteLine($"Seed {seed} | {(show ? 1 : 0)} rail corridors | {count} trees");
     for (int row = 19; row >= 0; row--)
     {
         for (int col = 0; col < 48; col++)
-            Console.Write(view.Tracks.Length > 0 && row == 10 ? '=' :
-                pixels[row, col] == 0 ? ' ' : pixels[row, col]);
+            Console.Write(pixels[row, col] == 0 ? ' ' : pixels[row, col]);
         Console.WriteLine();
     }
 }

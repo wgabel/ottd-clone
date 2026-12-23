@@ -14,8 +14,3 @@ public readonly record struct RailLine(int X1, int Y1, int X2, int Y2)
         return (X1 + ((double)X2 - X1) * t, Y1 + ((double)Y2 - Y1) * t);
     }
 }
-
-public static class PineCrossing
-{
-    public static readonly RailLine Line = new(-144, 0, 144, 0);
-}

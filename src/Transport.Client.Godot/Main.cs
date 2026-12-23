@@ -69,11 +69,13 @@ public partial class Main : Node3D
             int restored = ShowScene(false);
             int repeated = ShowScene(true);
             Display(18000);
-            bool arrived = train.Position.X == 90;
+            var middle = train.GetChild<Node3D>(2);
+            bool arrived = Math.Abs(middle.Position.X - service.Line.PointAt(FreightShuttle.EastMm).X) < 0.001;
             Display(30000);
-            bool moved = arrived && train.Position.X == 0;
+            bool moved = arrived && middle.Position.Length() < 0.001f &&
+                Math.Abs(middle.Rotation.Y - train.GetChild<Node3D>(0).Rotation.Y) > 0.2f;
             GD.Print($"Train arrival and return {moved}");
-            bool ok = moved && zoomed && reset && count == 579 && restored == 655 && repeated == count;
+            bool ok = moved && zoomed && reset && count == 584 && restored == 655 && repeated == count;
             GD.Print($"Preview trees {count} / {restored} / {repeated}, zoom {zoomed}, reset {reset}");
             GetTree().Quit(ok ? 0 : 1);
         }
@@ -95,10 +97,10 @@ public partial class Main : Node3D
     {
         var pose = service.At(tick);
         var point = service.Line.PointAt(pose.CentreMm);
-        train.Position = new Vector3((float)point.X, 0, (float)point.Y);
+        Diorama.PlaceTrain(train, service.Line, pose.CentreMm);
         if (follow && railway)
         {
-            focus = train.Position;
+            focus = new Vector3((float)point.X, 0, (float)point.Y);
             PositionCamera();
         }
         if (tick / 100 == lastDisplay) return;
