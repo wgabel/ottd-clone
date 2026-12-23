@@ -5,6 +5,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/Transport.World/Transport.World.csproj" />
+    <ProjectReference Include="../../src/Transport.Presentation/Transport.Presentation.csproj" />
   </ItemGroup>
 </Project>

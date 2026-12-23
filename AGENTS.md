@@ -21,7 +21,7 @@ Consult [the skill index and verification commands](docs/AGENT_SKILLS.md) and re
 
 Follow the [implementation roadmap](docs/ROADMAP.md). Complete the bounded world-query and [rail geometry experiments](docs/superpowers/plans/2026-12-23-rail-geometry.md) before the first moving train.
 
-Build a CLI simulation laboratory before investing in graphics. Start with a small seeded rail network, two stations, a shared block, a passing loop and competing trains. Include cargo production, loading, delivery and payment. Show the same run in text and headless modes.
+Keep the CLI simulation laboratory independent of the optional [Godot preview](README.md). Start with a small seeded rail network, two stations, a shared block, a passing loop and competing trains. Include cargo production, loading, delivery and payment. Show the same run in text and headless modes.
 
 1. Implement a simple fixed-tick bulk reference model with explicit traffic rules.
 2. Run an event-driven version and a hybrid version against identical inputs. Reuse shared rules and fixtures.
@@ -171,7 +171,7 @@ dotnet run --project src/Transport.CLI -- 12345
 dotnet run --project tests/Transport.DeterminismTests -c Release
 ```
 
-The current prototype groups Tree, ForestGenerator and mutable WorldDefinition arrays in Transport.World. This is a migration point. Isolate decorative generation behind the client boundary before connecting simulation consumers. Keep tree appearance tests separate from gameplay invariants. The preview samples a flat world in metres with seeded natural forests, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, terrain relief, other biomes, rendering caches and the transport simulation are future work.
+Transport.World owns integer corridor containment and bounds. Transport.Presentation owns decorative exclusions, Tree, ForestGenerator and immutable ScenerySnapshot records. Both preview clients read the same Preview fixture. The Godot client stays outside Transport.slnx and owns meshes, lighting and input. Keep tree appearance tests separate from gameplay invariants. The preview samples a flat world in metres with seeded natural forests, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, terrain relief, other biomes, rendering caches and the transport simulation are future work.
 
 ## Economy
 

@@ -1,36 +1,18 @@
-namespace Transport.World;
+using System.Collections.Immutable;
+using Transport.World;
 
-// All distances are integer metres. Bounds include the lower edge only.
-public readonly record struct Window(int Left, int Bottom, int Right, int Top);
+namespace Transport.Presentation;
+
 public readonly record struct Forest(int X, int Y, int Radius, uint Seed, int Density, byte Species);
 public readonly record struct Tree(int X, int Y, int Height, int Rotation, byte Species, byte Tint);
-public sealed record WorldDefinition(uint Seed, int Version, Forest[] Planted, Corridor[] Tracks);
+public sealed record ScenerySnapshot(uint Seed, int Version, ImmutableArray<Forest> Planted, ImmutableArray<Corridor> Tracks);
 
-public enum Structure { Surface, Bridge, Tunnel }
-
-public readonly record struct Corridor(int X1, int Y1, int X2, int Y2,
-    int HalfWidth, Structure Kind, int Clearance = 0)
+public static class Vegetation
 {
-    // A capsule around the segment. Width includes the vegetation setback.
-    public bool Excludes(Tree tree)
-    {
-        if (Kind == Structure.Tunnel || (Kind == Structure.Bridge && tree.Height < Clearance))
-            return false;
-
-        // Compare squared distances exactly. Rounding a projection can lose boundary trees.
-        Int128 dx = (long)X2 - X1, dy = (long)Y2 - Y1;
-        Int128 x = (long)tree.X - X1, y = (long)tree.Y - Y1;
-        Int128 width2 = (Int128)HalfWidth * HalfWidth;
-        Int128 along = x * dx + y * dy;
-        if (along <= 0) return x * x + y * y <= width2;
-        Int128 length2 = dx * dx + dy * dy;
-        if (along >= length2)
-            return (x - dx) * (x - dx) + (y - dy) * (y - dy) <= width2;
-
-        // Twice the triangle area fits in 64 unsigned bits for any three int32 points.
-        UInt128 cross = (UInt128)Int128.Abs(x * dy - y * dx);
-        return cross * cross <= (UInt128)width2 * (UInt128)length2;
-    }
+    public static bool Excludes(this Corridor track, Tree tree) =>
+        track.Kind != Structure.Tunnel &&
+        (track.Kind != Structure.Bridge || tree.Height >= track.Clearance) &&
+        track.Contains(tree.X, tree.Y);
 }
 
 public static class ForestGenerator
@@ -55,7 +37,7 @@ public static class ForestGenerator
 
     static long Floor(long x, int size) => x / size - (x % size < 0 ? 1 : 0);
 
-    static IEnumerable<Forest> Nearby(WorldDefinition world, Window w)
+    static IEnumerable<Forest> Nearby(ScenerySnapshot world, Window w)
     {
         foreach (var f in world.Planted)
             if ((long)f.X + f.Radius >= w.Left && (long)f.X - f.Radius < w.Right &&
@@ -76,7 +58,7 @@ public static class ForestGenerator
         }
     }
 
-    public static IEnumerable<Tree> Sample(WorldDefinition world, Window w)
+    public static IEnumerable<Tree> Sample(ScenerySnapshot world, Window w)
     {
         if (world.Version != 1) throw new NotSupportedException("Unsupported world generator version.");
         if (w.Left >= w.Right || w.Bottom >= w.Top) throw new ArgumentException("Empty window.");
