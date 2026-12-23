@@ -28,7 +28,9 @@ If Godot is outside PATH, replace `godot` with `& 'C:\path\to\Godot_v4.8-stable_
 | B | Enter or leave construction |
 | Left click in construction | Pick a start, place a straight, then extend from its tangent |
 | Right click / Esc | End the chain. Esc again leaves construction |
-| T | Dispatch on the most recently extended line in construction mode, or recall the extra train |
+| J in construction | Pick a straight segment for a turnout |
+| C in construction | Cycle through routes while the extra train is recalled |
+| T | Dispatch on the highlighted route in construction mode, or recall the extra train |
 | Z in construction | Undo the last segment |
 | Middle drag in construction | Pan |
 | Wheel | Zoom around train in follow mode, otherwise at pointer |
@@ -42,11 +44,27 @@ Press **B** and zoom out. In open space away from the shuttle, click two points 
 
 ## Run your own train
 
-In build mode, extend one continuous line to at least 75 m. The readout shows the length of the last line you edited. Press **T** to dispatch a second train and follow it. The 65 m train runs at 36 km/h and waits three seconds before reversing at each end. Space pauses both services.
+In build mode, extend one continuous line to at least 75 m. The readout shows the length of the highlighted route. Press **T** to dispatch a second train and follow it. The 65 m train runs at 36 km/h and waits three seconds before reversing at each end. Space pauses both services.
 
-Press **T** again to recall your train. You can extend a running line, but the train keeps its original route until you recall and dispatch it again. Undo stops at track in use. The original timber shuttle stays on its own line. Junctions and switching between lines are still planned.
+Press **T** again to recall your train. You can extend a running line, but the train keeps its original route until you recall and dispatch it again. Undo stops at track in use. The original timber shuttle stays on its own line.
 
 To try a ready-made curved route, pass `-- --dispatch-demo` to Godot after the project path. For a text snapshot of the same route 1.5 seconds after dispatch, run `dotnet run --project src/Transport.CLI -- --built-train 1500`.
+
+## Add a turnout
+
+![Selected branch in the Godot client](docs/turnout.png)
+
+1. Press **B** and build a long straight of your own. Try 130 m in a clearing away from the original railway.
+2. Press **J**, then click near the middle of the straight. Stay at least 8 m from either segment end.
+3. Move about 40 m along the track and 20 m to one side. Click when the preview turns teal. The first 30 m of the curve must diverge by at least 6.25 m. You can extend the new branch like any open end.
+4. Press **C** to cycle between routes. The gold line and rings mark the selected path and its endpoints. Press **T** to dispatch. Recall with **T** before changing routes or adding another turnout.
+
+Branches start on straight sections of player-built main lines. Branches cannot yet split again or rejoin another track. To open this example, pass `-- --turnout-demo` after the Godot project path. Compare the train at the same tick on each route in the CLI.
+
+```powershell
+dotnet run --project src/Transport.CLI -- --through 4700
+dotnet run --project src/Transport.CLI -- --branch 4700
+```
 
 ## Inspect a specific moment
 
@@ -61,6 +79,6 @@ dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
 dotnet run -c Release --no-build --project src/Transport.CLI -- --train 18000
 ```
 
-After configuring the Windows launcher, run `.\Play.cmd --smoke`. Alternatively, after building the desktop client, run `godot --headless --path src/Transport.Client.Godot -- --smoke`. The output should include `Built line dispatch True`, `Construction and undo True`, `Train arrival and return True` and `584 / 655 / 584, zoom True, reset True`. This checks scene construction and camera state. Inspect the GPU output separately.
+After configuring the Windows launcher, run `.\Play.cmd --smoke`. Alternatively, after building the desktop client, run `godot --headless --path src/Transport.Client.Godot -- --smoke`. The output should include `Built line dispatch True`, `Construction and undo True`, `Turnout selection and dispatch True`, `Train arrival and return True` and `584 / 655 / 584, zoom True, reset True`. This checks scene construction and camera state. Inspect the GPU output separately.
 
 See [the roadmap](docs/ROADMAP.md) and [architecture](AGENTS.md).

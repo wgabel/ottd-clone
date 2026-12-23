@@ -10,7 +10,7 @@ public partial class Main : Node3D
     private readonly Label caption = new();
     private readonly TrackBuilder builder = new();
     private readonly BuildOverlay overlay = new() { Visible = false };
-    private bool building;
+    private bool building, turnout;
     private BuildPoint? anchor;
     private Vector2? lastCursor;
     private Node3D? scene;
@@ -69,7 +69,7 @@ public partial class Main : Node3D
         else
             clock.Start();
         Display(startMs);
-        if (args.Contains("--build-demo") || args.Contains("--dispatch-demo") || args.Contains("--smoke"))
+        if (args.Contains("--turnout-demo") || args.Contains("--build-demo") || args.Contains("--dispatch-demo") || args.Contains("--smoke"))
         {
             void Click(int x, int z) => _UnhandledInput(new InputEventMouseButton
             {
@@ -79,6 +79,24 @@ public partial class Main : Node3D
             ToggleBuilder();
             focus = new Vector3(-10, 0, 40);
             PositionCamera();
+            void Press(Key key) => _UnhandledInput(new InputEventKey { Pressed = true, Keycode = key });
+            if (args.Contains("--turnout-demo"))
+            {
+                BuildFork();
+                return;
+            }
+            void BuildFork()
+            {
+                focus = new Vector3(0, 0, 60);
+                zoom = 110;
+                PositionCamera();
+                Click(-65, 60);
+                Click(65, 60);
+                Press(Key.J);
+                Click(0, 60);
+                Click(40, 80);
+                _UnhandledInput(new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Right });
+            }
             Click(-50, 55);
             Click(-10, 55);
             Click(30, 75);
@@ -103,6 +121,24 @@ public partial class Main : Node3D
                     _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.Z });
                 if (!built || !builder.Paths.IsEmpty) { GetTree().Quit(1); return; }
                 GD.Print("Construction and undo True");
+                BuildFork();
+                Press(Key.C);
+                bool main = builder.RouteCount == 2 && !builder.IsBranch && builder.LatestLengthMm == 130000;
+                Press(Key.C);
+                Press(Key.T);
+                Display(builder.DispatchedAtMs + 4700);
+                if (!main || !builder.IsBranch || builder.Active == null || extra.GetChild<Node3D>(2).Position.Z < 61)
+                {
+                    GetTree().Quit(1);
+                    return;
+                }
+                Press(Key.T);
+                Press(Key.B);
+                Press(Key.Z);
+                Press(Key.Z);
+                if (!builder.Paths.IsEmpty) { GetTree().Quit(1); return; }
+                GD.Print("Turnout selection and dispatch True");
+                zoom = 65;
                 ToggleBuilder();
                 focus = Vector3.Zero;
                 PositionCamera();
@@ -195,12 +231,20 @@ public partial class Main : Node3D
         if (lastCursor != null) notice = null;
         lastCursor = pixel;
         var point = GroundPoint(pixel);
+        overlay.Route = builder.Active?.Line ?? builder.SelectedRoute;
         string status;
         if (anchor is { } from && from != point)
         {
-            var proposal = builder.Preview(from, point);
+            var proposal = builder.Preview(from, point, turnout);
             overlay.ShowProposal(camera, proposal.Start, proposal.Path, pixel, proposal.Valid, proposal.Snapped);
             status = proposal.Error ?? $"{proposal.Path!.LengthMm / 1000.0:F1} m   /   Click to place";
+        }
+        else if (turnout)
+        {
+            var snap = builder.TurnoutAnchor(point);
+            overlay.ShowProposal(camera, snap ?? new(point.X, point.Y, 0), null, pixel, snap != null, snap != null);
+            status = anchor != null ? "Move along the track and to one side" :
+                snap != null ? "Click to start turnout" : "Choose a straight at least 8 m from a segment end";
         }
         else
         {
@@ -208,16 +252,18 @@ public partial class Main : Node3D
             overlay.ShowProposal(camera, pose, null, pixel, true, parent >= 0);
             status = anchor != null ? "Move to extend" : parent >= 0 ? "Snap to endpoint" : "Click to start";
         }
-        string action = builder.Active == null
-            ? $"T dispatch latest line ({builder.LatestLengthMm / 1000} m, min {TrackBuilder.MinimumRouteMetres} m)"
-            : "T recall";
-        caption.Text = $"BUILD RAIL   /   {notice ?? status}\n{action}    Right click cancel    Z undo    Middle drag pan    B exit";
+        string route = builder.IsBranch ? "Branch" : "Line";
+        string choice = builder.RouteCount > 1 ? $"   C next route ({builder.RouteNumber}/{builder.RouteCount})" : "";
+        string action = builder.Active != null ? "T recall train" :
+            $"{route} {builder.LatestLengthMm / 1000} m   T dispatch (min {TrackBuilder.MinimumRouteMetres} m){choice}   J turnout";
+        caption.Text = $"{(turnout ? "TURNOUT" : "BUILD RAIL")}   /   {notice ?? status}\n{action}\nRight click cancel    Z undo    Middle drag pan    B exit";
     }
 
     private void ToggleBuilder()
     {
         notice = null;
         building = !building;
+        turnout = false;
         anchor = null;
         lastCursor = null;
         lastDisplay = -1;
@@ -255,16 +301,27 @@ public partial class Main : Node3D
             }
             if (!building) return false;
             if (key.Keycode is Key.R or Key.F) return true;
+            if (key.Keycode is Key.J or Key.C)
+            {
+                lastCursor = null;
+                anchor = null;
+                notice = null;
+                turnout = key.Keycode == Key.J && !turnout && builder.Active == null;
+                if (builder.Active != null) notice = "Recall the train with T first";
+                else if (key.Keycode == Key.C && !builder.CycleRoute()) notice = "No other route yet";
+                return true;
+            }
             if (key.Keycode == Key.Escape)
             {
-                if (anchor == null) ToggleBuilder();
-                else { anchor = null; lastCursor = null; }
+                if (anchor == null && !turnout) ToggleBuilder();
+                else { anchor = null; turnout = false; lastCursor = null; notice = null; }
                 return true;
             }
             if (key.Keycode == Key.Z)
             {
                 anchor = null;
                 lastCursor = null;
+                turnout = false;
                 notice = builder.UndoBlocked ? "Recall the train with T before removing this track" : null;
                 if (builder.Undo()) ShowScene(true);
                 return true;
@@ -272,13 +329,17 @@ public partial class Main : Node3D
         }
         if (!building || input is not InputEventMouseButton { Pressed: true } button) return false;
         notice = null;
-        if (button.ButtonIndex == MouseButton.Right) anchor = null;
+        if (button.ButtonIndex == MouseButton.Right) { anchor = null; turnout = false; }
         else if (button.ButtonIndex == MouseButton.Left)
         {
             var point = GroundPoint(button.Position);
-            if (anchor is not { } from) anchor = point;
-            else if (builder.Place(from, point))
+            if (anchor is not { } from)
             {
+                if (!turnout || builder.TurnoutAnchor(point) != null) anchor = point;
+            }
+            else if (builder.Place(from, point, turnout))
+            {
+                turnout = false;
                 ShowScene(true);
                 anchor = point;
             }
