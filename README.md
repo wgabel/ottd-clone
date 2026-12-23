@@ -2,7 +2,7 @@
 
 ![Godot Forward+ capture of the forest and a timber train](docs/pine-crossing.png)
 
-A locomotive pulls four timber wagons from the sawmill to the depot and pushes them back. Both clients read the same schedule. Each vehicle follows the S bend using its own pair of bogie positions. The 180 m journey takes 18 seconds at 36 km/h, with a 3 second stop at each end. The preview opens at 9 seconds with the train centered. Cargo is visual only. Build straight and curved track alongside the running shuttle. New track lasts until you quit. Routing trains onto it, reservations and the freight economy are still planned.
+A locomotive pulls four timber wagons from the sawmill to the depot and pushes them back. Both clients read the same schedule. Each vehicle follows the S bend using its own pair of bogie positions. The 180 m journey takes 18 seconds at 36 km/h, with a 3 second stop at each end. The preview opens at 9 seconds with the train centered. Cargo is visual only. Build straight and curved track alongside the running shuttle. New track lasts until you quit. You can dispatch one extra shuttle on your own track. Reservations and the freight economy are still planned.
 
 ## Run on Windows
 
@@ -28,6 +28,7 @@ If Godot is outside PATH, replace `godot` with `& 'C:\path\to\Godot_v4.8-stable_
 | B | Enter or leave construction |
 | Left click in construction | Pick a start, place a straight, then extend from its tangent |
 | Right click / Esc | End the chain. Esc again leaves construction |
+| T | Dispatch on the most recently extended line in construction mode, or recall the extra train |
 | Z in construction | Undo the last segment |
 | Middle drag in construction | Pan |
 | Wheel | Zoom around train in follow mode, otherwise at pointer |
@@ -38,6 +39,14 @@ If Godot is outside PATH, replace `godot` with `& 'C:\path\to\Godot_v4.8-stable_
 ## Build a curve
 
 Press **B** and zoom out. In open space away from the shuttle, click two points at least 8 m apart. Move forward and slightly sideways for the third click. Teal means you can place the track. Red shows a rejected proposal with a reason above the map. Curves need at least 30 m radius. Right-click to finish, then move within 4 m of an open end of your own line to snap to it in gold. Undoing track restores the cleared trees.
+
+## Run your own train
+
+In build mode, extend one continuous line to at least 75 m. The readout shows the length of the last line you edited. Press **T** to dispatch a second train and follow it. The 65 m train runs at 36 km/h and waits three seconds before reversing at each end. Space pauses both services.
+
+Press **T** again to recall your train. You can extend a running line, but the train keeps its original route until you recall and dispatch it again. Undo stops at track in use. The original timber shuttle stays on its own line. Junctions and switching between lines are still planned.
+
+To try a ready-made curved route, pass `-- --dispatch-demo` to Godot after the project path. For a text snapshot of the same route 1.5 seconds after dispatch, run `dotnet run --project src/Transport.CLI -- --built-train 1500`.
 
 ## Inspect a specific moment
 
@@ -52,6 +61,6 @@ dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
 dotnet run -c Release --no-build --project src/Transport.CLI -- --train 18000
 ```
 
-After configuring the Windows launcher, run `.\Play.cmd --smoke`. Alternatively, after building the desktop client, run `godot --headless --path src/Transport.Client.Godot -- --smoke`. The output should include `Construction and undo True`, `Train arrival and return True` and `584 / 655 / 584, zoom True, reset True`. This checks scene construction and camera state. Inspect the GPU output separately.
+After configuring the Windows launcher, run `.\Play.cmd --smoke`. Alternatively, after building the desktop client, run `godot --headless --path src/Transport.Client.Godot -- --smoke`. The output should include `Built line dispatch True`, `Construction and undo True`, `Train arrival and return True` and `584 / 655 / 584, zoom True, reset True`. This checks scene construction and camera state. Inspect the GPU output separately.
 
 See [the roadmap](docs/ROADMAP.md) and [architecture](AGENTS.md).

@@ -1,15 +1,24 @@
 using Transport.Presentation;
 using Transport.Simulation;
 
-if (args is ["--train", ..])
+if (args is ["--train" or "--built-train", ..])
 {
     if (args.Length != 2 || !long.TryParse(args[1], out long tick) || tick < 0)
     {
-        Console.Error.WriteLine("Usage: --train <nonnegative milliseconds>");
+        Console.Error.WriteLine("Usage: --train | --built-train <nonnegative milliseconds>");
         Environment.ExitCode = 2;
         return;
     }
-    var pose = FreightShuttle.PineCrossing.At(tick);
+    var service = FreightShuttle.PineCrossing;
+    if (args[0] == "--built-train")
+    {
+        var builder = new TrackBuilder();
+        if (!builder.Place(new(-50, 55), new(-10, 55)) ||
+            !builder.Place(new(-10, 55), new(30, 75)) || !builder.Dispatch())
+            throw new InvalidOperationException("Failed to build demo route.");
+        service = builder.Active!;
+    }
+    var pose = service.At(tick);
     Console.WriteLine($"tick_ms={tick} centre_mm={pose.CentreMm} speed_mm_s={pose.SpeedMmPerSecond} " +
         $"terminal={pose.Terminal} stopped={pose.Stopped} next_ms={pose.UntilChangeMs}");
     return;

@@ -13,6 +13,58 @@ public readonly record struct Proposal(RailPose Start, RailPath? Path, bool Snap
 public sealed class TrackBuilder
 {
     public ImmutableArray<RailPath> Paths { get; private set; } = [];
+    // Each placement extends one open end. Chain IDs are indices of the first segment.
+    private readonly List<(int Chain, bool Reverse)> links = [];
+    public FreightShuttle? Active { get; private set; }
+    public const int MinimumRouteMetres = 75;
+    private int protectedCount;
+    public bool UndoBlocked => protectedCount > 0 && Paths.Length == protectedCount;
+
+    public long DispatchedAtMs { get; private set; }
+    public long LatestLengthMm { get; private set; }
+
+    private long LatestLength()
+    {
+        if (links.Count == 0) return 0;
+        long length = 0;
+        for (int i = links[^1].Chain; i < links.Count; i++)
+            if (links[i].Chain == links[^1].Chain) length += Paths[i].LengthMm;
+        return length;
+    }
+
+    public bool Dispatch(long tickMs = 0)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(tickMs);
+        if (Active != null || LatestLengthMm < MinimumRouteMetres * 1000) return false;
+        int chain = links[^1].Chain;
+        var ordered = new LinkedList<RailSpan>();
+        for (int i = chain; i < links.Count; i++)
+        {
+            if (links[i].Chain != chain) continue;
+            var span = Paths[i].Spans.Single();
+            if (!links[i].Reverse) ordered.AddLast(span);
+            else
+            {
+                var end = span.At(span.LengthMm);
+                ordered.AddFirst(new RailSpan(end with { Angle = end.Angle + Math.PI },
+                    span.LengthMm, -span.Curvature));
+            }
+        }
+        var route = new RailPath(ordered.First!.Value.Start,
+            ordered.Select(s => (s.LengthMm, s.Curvature)).ToArray());
+        DispatchedAtMs = tickMs;
+        Active = FreightShuttle.OnBuiltLine(route, tickMs);
+        protectedCount = Paths.Length;
+        return true;
+    }
+
+    public void Recall()
+    {
+        Active = null;
+        DispatchedAtMs = 0;
+        protectedCount = 0;
+    }
+
     private const double Snap = 4;
     private static bool Inside(double x, double y) => Math.Abs(x) <= 140 && Math.Abs(y) <= 116;
 
@@ -84,14 +136,25 @@ public sealed class TrackBuilder
     {
         var proposal = Preview(from, to);
         if (!proposal.Valid) return false;
+        var (_, parent) = Anchor(from);
+        if (parent < 0) links.Add((Paths.Length, false));
+        else
+        {
+            var tip = Paths[parent].PointAt(0);
+            bool atStart = tip.X == proposal.Start.X && tip.Y == proposal.Start.Y;
+            links.Add((links[parent].Chain, links[parent].Reverse ^ atStart));
+        }
         Paths = Paths.Add(proposal.Path!);
+        LatestLengthMm = LatestLength();
         return true;
     }
 
     public bool Undo()
     {
-        if (Paths.IsEmpty) return false;
+        if (Paths.IsEmpty || UndoBlocked) return false;
+        links.RemoveAt(links.Count - 1);
         Paths = Paths.RemoveAt(Paths.Length - 1);
+        LatestLengthMm = LatestLength();
         return true;
     }
 }

@@ -199,3 +199,38 @@ Check(ForestGenerator.Sample(planted with { Built = plan.Paths }, Preview.Bounds
 Check(plan.Undo() && plan.Undo() && !plan.Undo() && kept.Length == 1 &&
     beforeBuild.SequenceEqual(ForestGenerator.Sample(planted with { Built = plan.Paths }, Preview.Bounds)),
     "undo restores scenery and keeps old snapshots stable");
+
+var network = new TrackBuilder();
+Check(!network.Dispatch() && network.Place(start, end) && !network.Dispatch(),
+    "no dispatch on empty or short track");
+Check(network.Place(new(-60, -65), new(50, -65)) && network.Place(end, target) &&
+    network.Place(start, new(-90, 75)) && network.Dispatch(), "dispatch latest connected chain");
+var working = network.Active!;
+var builtRoute = working.Line;
+Check(builtRoute.Spans.Length == 3 && builtRoute.Spans[0].Curvature == -network.Paths[^1].Spans[0].Curvature &&
+    builtRoute.Within(-90, 75, 0.001) && builtRoute.Within(30, 75, 0.001) &&
+    !builtRoute.Within(0, -65, 1), "reverse start-side arc and exclude isolated track");
+Check(!network.Dispatch() && !network.Undo(), "protect dispatched track");
+long travel = (builtRoute.LengthMm - 65000) / 10;
+Check(working.At(0).CentreMm == 32500 && working.At(travel).Stopped &&
+    working.At(travel).UntilChangeMs == 3000 && working.At(travel + 3000).SpeedMmPerSecond == -10000 &&
+    working.At(2 * (travel + 3000)) == working.At(0), "custom shuttle dwell, reversal and repeat");
+for (long t = 0; t < 2 * (travel + 3000); t++)
+{
+    var location = working.At(t);
+    if (location.CentreMm < 32500 || location.CentreMm > builtRoute.LengthMm - 32500 ||
+        location != working.At(t + 2 * (travel + 3000) * 1000000))
+        throw new Exception($"Custom route failure at {t}");
+}
+Console.WriteLine("PASS custom train bounds and fast-forward");
+network.Recall();
+Check(network.Active == null && network.Undo() && network.Dispatch() &&
+    network.Active!.Line.Spans.Length == 2, "recall, edit and dispatch updated route");
+var thresholdPlan = new TrackBuilder();
+Check(thresholdPlan.Place(new(-100, 70), new(-26, 70)) && !thresholdPlan.Dispatch() && thresholdPlan.Undo() &&
+    thresholdPlan.Place(new(-100, 70), new(-25, 70)) && thresholdPlan.LatestLengthMm == 75000 &&
+    thresholdPlan.Dispatch(9000) && thresholdPlan.Active!.At(9000).CentreMm == 32500 &&
+    thresholdPlan.Active.At(10000).Stopped, "75 m threshold and dispatch at nonzero tick");
+Check(thresholdPlan.Place(new(-25, 70), new(20, 70)) && thresholdPlan.Active!.Line.LengthMm == 75000 &&
+    thresholdPlan.LatestLengthMm == 120000 && thresholdPlan.Undo() && !thresholdPlan.Undo() &&
+    thresholdPlan.LatestLengthMm == 75000, "frozen timetable and safe undo of later edits");
