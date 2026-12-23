@@ -41,7 +41,7 @@ transport render --mode ascii
 
 ## Boundaries and code organization
 
-Use C# and .NET as the initial implementation choice. Keep the simulation usable as a standalone library. Godot, Unity and a custom 3D client remain options. Defer engine selection until the headless contract is usable. ECS is optional. Choose storage by access pattern.
+Use C# and .NET for the standalone simulation. Use Godot 4 .NET with Forward+ for the desktop graphical client. Target Windows first. Browser support is out of scope. ECS is optional. Choose storage by access pattern.
 
 Proposed responsibilities under src/ (logical modules can share a project initially):
 
@@ -58,7 +58,8 @@ Proposed responsibilities under src/ (logical modules can share a project initia
 | Transport.Persistence | Versioned saves, loading and command replay |
 | Transport.CLI | Generation, scripted commands, headless runs and diagnostics |
 | Transport.Presentation | Optional client-side derivation of scenery, drawing primitives and visual caches |
-| Transport.Renderer.Text, Transport.Renderer.2D, Transport.Renderer.3D | Interchangeable consumers of the same contracts |
+| Transport.Renderer.Text | Standalone text view with no Godot dependency |
+| Transport.Client.Godot | Desktop host, 2D map, Forward+ 3D view, UI, input and GPU resources |
 
 Use tests/ for Transport.UnitTests, Transport.IntegrationTests, Transport.PropertyTests and Transport.DeterminismTests. Use benchmarks/ for Transport.Benchmarks, Transport.StressTests and Transport.Scenarios. BenchmarkDotNet is a candidate for microbenchmarks. Use complete seeded runs for end-to-end comparisons.
 
@@ -179,6 +180,16 @@ For constant production, derive stock from the last settled amount plus elapsed 
 Use scheduled production and consumption batches for factories, aggregate maintenance, time-based depreciation, cargo age formulas and a transaction ledger. Ensure simultaneous pickups cannot spend the same stock twice. Test conservation of cargo, capacity limits, rounding and exactly-once payments.
 
 ## Presentation
+
+### Godot desktop client
+
+Keep project.godot, Godot.NET.Sdk, engine types, scenes and shaders inside the client. Keep the headless solution buildable without Godot. Map immutable snapshot values to Godot types at the adapter boundary. The 2D map and 3D scene are independent consumers. Never reconstruct the map by reading the 3D scene tree.
+
+Use the engine for presentation and input. Never run transport rules in node callbacks, derive train movement from physics bodies or use frame delta as the simulation clock. Convert world coordinates to camera-relative floats only for display. Batch repeated scenery by spatial region and material. Keep draw batches independent of persistent path geometry and gameplay entities.
+
+Prioritize clean silhouettes, stable rails in motion, beveled edges, material contrast and soft shadows. Evaluate ambient occlusion, restrained glow, tone mapping and antialiasing individually. Compare depth of field with a screen-space tilt-shift focus band for the miniature effect. Make blur optional, keep it off during construction and overview, and keep UI and signal indicators sharp. All quality presets must yield identical gameplay.
+
+### Snapshot delivery and visual direction
 
 Publish a consistent read-only baseline plus versioned deltas for changed world bounds and descriptors, entity creation and removal, movement records and immutable geometry descriptions. Define buffer lifetimes. A consumer that misses deltas must be able to resynchronize. Avoid full-world copies per frame. Keep simulation time independent of render frequency. UI statistics can refresh around 4 to 10 Hz while graphics may run at 30 to 240 FPS. Schedule autosaves separately.
 
