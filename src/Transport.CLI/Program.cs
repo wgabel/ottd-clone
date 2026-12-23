@@ -1,6 +1,26 @@
 using Transport.Presentation;
 using Transport.Simulation;
 
+if (args is ["--loop", ..])
+{
+    if (args.Length != 2 || !long.TryParse(args[1], out long tick) || tick < 0)
+    {
+        Console.Error.WriteLine("Usage: --loop <nonnegative milliseconds>");
+        Environment.ExitCode = 2;
+        return;
+    }
+    var plan = new TrackBuilder();
+    if (!plan.Place(new(-180, 200), new(180, 200)) || !plan.PlaceLoop(new(0, 202)) || !plan.DispatchPair())
+        throw new InvalidOperationException("Failed to build passing loop.");
+    foreach (var (name, train) in new[] { ("loop", plan.Active!), ("straight", plan.Opposing!) })
+    {
+        var pose = train.At(tick);
+        var point = train.Line.PointAt(pose.CentreMm);
+        Console.WriteLine(FormattableString.Invariant($"route={name} tick_ms={tick} x_m={point.X:F3} y_m={point.Y:F3} speed_mm_s={pose.SpeedMmPerSecond}"));
+    }
+    return;
+}
+
 if (args is ["--train" or "--built-train" or "--branch" or "--through", ..])
 {
     if (args.Length != 2 || !long.TryParse(args[1], out long tick) || tick < 0)

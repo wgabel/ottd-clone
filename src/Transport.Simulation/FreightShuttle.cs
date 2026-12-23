@@ -22,17 +22,19 @@ public sealed class FreightShuttle
     public RailPath Line { get; }
 
     private readonly long first, last, run, leg, departure;
+    internal long LegDurationMs => leg;
+    private readonly bool reverseFirst;
     private readonly Terminal origin, destination;
 
-    internal static FreightShuttle OnBuiltLine(RailPath line, long departure)
+    internal static FreightShuttle OnBuiltLine(RailPath line, long departure, long? pairedLeg = null)
     {
         // Round travel down to a whole millisecond, leaving at most 9 mm extra at the far end.
         long distance = line.LengthMm - 2 * HalfLengthMm;
-        return new(line, HalfLengthMm, HalfLengthMm + distance / Speed * Speed, Terminal.Start, Terminal.End, departure);
+        return new(line, HalfLengthMm, HalfLengthMm + distance / Speed * Speed, Terminal.Start, Terminal.End, departure, pairedLeg);
     }
 
     private FreightShuttle(RailPath line, long first = WestMm, long last = EastMm,
-        Terminal origin = Terminal.Sawmill, Terminal destination = Terminal.Depot, long departure = 0)
+        Terminal origin = Terminal.Sawmill, Terminal destination = Terminal.Depot, long departure = 0, long? pairedLeg = null)
     {
         if (first >= last || first < HalfLengthMm || last + HalfLengthMm > line.LengthMm)
             throw new ArgumentException("Train exceeds track limits.");
@@ -43,7 +45,9 @@ public sealed class FreightShuttle
         this.origin = origin;
         this.destination = destination;
         run = (last - first) / Speed;
-        leg = run + DwellMs;
+        reverseFirst = pairedLeg.HasValue;
+        leg = pairedLeg ?? run + DwellMs;
+        if (leg < run + DwellMs) throw new ArgumentException("Insufficient time for train to clear the line.");
     }
 
     public static long CarCentre(long centreMm, int car)
@@ -56,7 +60,7 @@ public sealed class FreightShuttle
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(tickMs, departure);
         long phase = (tickMs - departure) % (2 * leg);
-        bool outward = phase < leg;
+        bool outward = (phase < leg) != reverseFirst;
         long elapsed = phase % leg;
         int velocity = outward ? Speed : -Speed;
         long centre = (outward ? first : last) + velocity * Math.Min(elapsed, run);

@@ -5,7 +5,7 @@ namespace Transport.Simulation;
 public sealed partial class TrackBuilder
 {
     // Attach a branch to a distance along an existing straight. Keep the host intact for undo.
-    private readonly record struct Junction(int Host, long OffsetMm, bool Backward);
+    private readonly record struct Junction(int Host, long OffsetMm, bool Backward, long? RejoinMm = null);
     private readonly Dictionary<int, Junction> junctions = [];
     private readonly List<int> roots = [];
     public int RouteCount => roots.Count;
@@ -58,8 +58,20 @@ public sealed partial class TrackBuilder
                 Append(index, reverse, length);
             }
         }
-        foreach (var (index, reverse) in Ordered(root, false))
-            Append(index, reverse, Paths[index].LengthMm);
+        if (junction.RejoinMm is long exit)
+        {
+            foreach (var span in Paths[root].Spans) pieces.Add((span.LengthMm, span.Curvature));
+            var host = links[junction.Host];
+            Append(junction.Host, false, Paths[junction.Host].LengthMm - exit);
+            foreach (var (index, reverse) in Ordered(host.Chain, host.Reverse)
+                         .SkipWhile(item => item.Index != junction.Host).Skip(1))
+                Append(index, reverse, Paths[index].LengthMm);
+        }
+        else
+        {
+            foreach (var (index, reverse) in Ordered(root, false))
+                Append(index, reverse, Paths[index].LengthMm);
+        }
         SelectedRoute = new RailPath(start!.Value, pieces.ToArray());
     }
 
