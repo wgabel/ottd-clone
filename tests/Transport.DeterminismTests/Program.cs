@@ -309,7 +309,10 @@ for (long t = 700; t < 67440; t += 10)
 {
     var a = passing.At(t);
     var b = direct.At(t);
-    if (passing.At(t + 66740L * 100000) != a || direct.At(t + 66740L * 100000) != b)
+    // Dispatch is a one-off event. The repeating cycle starts with the first block exchange.
+    long steady = t + 15185;
+    if (passing.At(steady + 66740L * 100000) != passing.At(steady) ||
+        direct.At(steady + 66740L * 100000) != direct.At(steady))
         throw new Exception($"Passing cycle drift at {t}");
     for (int i = 0; i < 5; i++)
     {
@@ -320,6 +323,9 @@ for (long t = 700; t < 67440; t += 10)
     }
 }
 Console.WriteLine("PASS passing clearance and 100000-cycle fast-forward");
+Check(direct.At(15450).WaitingForSignal && direct.At(15450).UntilChangeMs == 435 &&
+    direct.At(15885).ClearedExit == Terminal.Start && passing.At(15885).ClearedExit == Terminal.End,
+    "early blue arrival waits for red at first meet");
 loops.Recall();
 Check(loops.Opposing == null && loops.CycleRoute() && loops.LatestLengthMm == 360000 &&
     loops.Undo() && loops.RouteCount == 1 && !loops.DispatchPair(), "recall and remove loop in one undo");
@@ -341,3 +347,54 @@ Check(longLoop.Place(new(130, 300), new(200, 300)) &&
     longLoop.PlaceLoop(new(0, 301)) && !longLoop.DispatchPair() &&
     longLoop.Dispatch() && longLoop.Active!.Line.Within(200, 300, 0.001) &&
     longLoop.Active.Line.Within(-180, 300, 0.001), "prepended loop keeps both terminal approaches and rejects asymmetric pair");
+
+var signals = new TrackBuilder();
+Check(signals.Place(new(-180, 200), new(180, 200)) && signals.PlaceLoop(pick) &&
+    signals.DispatchPair(500, 8000), "delayed departure with loop interlocking");
+var delayed = signals.Opposing!;
+var express = signals.Active!;
+Check(delayed.At(500).Stopped && delayed.At(8499).UntilChangeMs == 1 &&
+    delayed.At(8500).SpeedMmPerSecond == -10000, "blue train waits eight seconds before departure");
+Check(express.At(15684).SpeedMmPerSecond == 10000 &&
+    express.At(15685).WaitingForSignal && express.At(15685).UntilChangeMs == 7565 &&
+    express.At(23249).WaitingForSignal && express.At(23249).UntilChangeMs == 1 &&
+    express.At(23249).CentreMm == 184350, "red stops at loop until blue clears the shared approach");
+Check(express.At(23250).SpeedMmPerSecond == 10000 && delayed.At(23250).SpeedMmPerSecond == -10000 &&
+    express.At(23250).CentreMm == 184350 && delayed.At(23250).CentreMm == 180000,
+    "simultaneous release at the clearance tick");
+Check(express.At(63749).WaitingForSignal && express.At(63750).SpeedMmPerSecond < 0 &&
+    delayed.At(63750).SpeedMmPerSecond > 0, "return trip reverses block ownership");
+for (long t = 500; t < 81500; t += 10)
+{
+    var a = express.At(t);
+    var b = delayed.At(t);
+    long steady = t + 22750;
+    if (a.WaitingForSignal && b.WaitingForSignal || express.At(steady) != express.At(steady + 81000L * 100000) ||
+        delayed.At(steady) != delayed.At(steady + 81000L * 100000))
+        throw new Exception($"Invalid signal state at {t}");
+    for (int i = 0; i < 5; i++)
+    {
+        var car = express.Line.PointAt(FreightShuttle.CarCentre(a.CentreMm, i));
+        if (Math.Abs(car.X - (b.CentreMm / 1000d - 180)) < 39 && Math.Abs(car.Y - 200) < 7)
+            throw new Exception($"Signal conflict at {t}");
+    }
+}
+Console.WriteLine("PASS delayed pair clearance and fast-forward");
+Check(express.At(23249).ClearedExit == null && delayed.At(23249).ClearedExit == null &&
+    express.At(23250).ClearedExit == Terminal.End && delayed.At(23250).ClearedExit == Terminal.Start &&
+    express.At(30099).ClearedExit == Terminal.End && express.At(30100).ClearedExit == null &&
+    express.At(63750).ClearedExit == Terminal.Start && delayed.At(63750).ClearedExit == Terminal.End,
+    "signals clear opposing exits only and reset after rear clearance");
+signals.Recall();
+Check(!signals.DispatchPair(0, -1) && signals.Active == null && signals.Opposing == null,
+    "invalid delay leaves dispatch unchanged");
+Check(signals.DispatchPair(0, 435) &&
+    signals.Active!.At(15184).SpeedMmPerSecond == 10000 &&
+    signals.Opposing!.At(15184).SpeedMmPerSecond == -10000 &&
+    signals.Active.At(15185).ClearedExit == Terminal.End &&
+    signals.Opposing.At(15185).ClearedExit == Terminal.Start,
+    "simultaneous arrivals exchange blocks without a stop");
+Check(edgeLoop.DispatchPair(0, 8000) &&
+    edgeLoop.Active!.At(9185).WaitingForSignal && edgeLoop.Active.At(16750).ClearedExit == Terminal.End &&
+    edgeLoop.Opposing!.At(16750).ClearedExit == Terminal.Start,
+    "shortest 240 m host clears both exits after late arrival");

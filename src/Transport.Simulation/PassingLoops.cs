@@ -62,15 +62,17 @@ public sealed partial class TrackBuilder
     }
 
     // Only a centred loop on an isolated straight guarantees a symmetric meet.
-    // Equal leg durations absorb the detour at the terminal without accumulating drift.
+    // The two single-track approaches exchange owners only after both trains reach the refuge.
     public bool CanDispatchPair => IsLoop && Active == null &&
         links.Count(link => link.Chain == links[junctions[roots[RouteNumber - 1]].Host].Chain) == 1;
 
-    public bool DispatchPair(long tickMs = 0)
+    public bool DispatchPair(long tickMs = 0, int blueDelayMs = 0)
     {
-        if (!CanDispatchPair || !Dispatch(tickMs)) return false;
+        if (blueDelayMs < 0 || !CanDispatchPair) return false;
         var main = Paths[junctions[roots[RouteNumber - 1]].Host];
-        Opposing = FreightShuttle.OnBuiltLine(main, tickMs, Active!.LegDurationMs);
+        var control = new LoopInterlocking(SelectedRoute!, main, blueDelayMs);
+        if (!StartService(tickMs, control)) return false;
+        Opposing = FreightShuttle.OnBuiltLine(main, tickMs, control, blue: true);
         return true;
     }
 }
