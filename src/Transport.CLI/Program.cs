@@ -1,6 +1,14 @@
 using Transport.Presentation;
 using Transport.Simulation;
 
+System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+if (args.Length != 0 && args[0] is not ("--train" or "--built-train" or "--branch" or "--through" or "--loop" or "--signals")
+    && !(args.Length == 1 && uint.TryParse(args[0], out _)))
+{
+    Environment.ExitCode = CommandLine.Run(args);
+    return;
+}
+
 if (args is ["--loop" or "--signals", ..])
 {
     if (args.Length != 2 || !long.TryParse(args[1], out long tick) || tick < 0)

@@ -1,0 +1,103 @@
+using Transport.Presentation;
+using Transport.Simulation;
+using Transport.World;
+
+internal static class Views
+{
+    internal static void Status(Session s) =>
+        Console.WriteLine($"seed={s.Seed} tick_ms={s.Tick} tracks={s.Tracks.Paths.Length} routes={s.Tracks.RouteCount} selected={s.Tracks.RouteNumber} length_mm={s.Tracks.LatestLengthMm}");
+
+    internal static void Proposal(Proposal p) =>
+        Console.WriteLine($"valid={p.Valid} snapped={p.Snapped} start={p.Start.X:F3},{p.Start.Y:F3} length_mm={p.Path?.LengthMm ?? 0} reason={p.Error ?? "none"}");
+
+    internal static void Tracks(Session s)
+    {
+        int id = 0;
+        foreach (var path in s.Tracks.Paths)
+        {
+            var a = path.PointAt(0);
+            var b = path.PointAt(path.LengthMm);
+            Console.WriteLine($"track={++id} start={a.X:F3},{a.Y:F3} end={b.X:F3},{b.Y:F3} length_mm={path.LengthMm} spans={path.Spans.Length}");
+        }
+        if (id == 0) Console.WriteLine("tracks=0");
+    }
+
+    internal static void Routes(Session s)
+    {
+        for (int i = 1; i <= s.Tracks.RouteCount; i++)
+        {
+            var (kind, path) = s.Tracks.InspectRoute(i);
+            Console.WriteLine($"route={i} kind={kind} selected={s.Tracks.RouteNumber == i} length_mm={path.LengthMm}");
+        }
+        if (s.Tracks.RouteCount == 0) Console.WriteLine("routes=0");
+    }
+
+    private static IEnumerable<(string Name, FreightShuttle Train)> Services(Session s)
+    {
+        yield return ("timber", FreightShuttle.PineCrossing);
+        if (s.Tracks.Active != null) yield return ("red", s.Tracks.Active);
+        if (s.Tracks.Opposing != null) yield return ("blue", s.Tracks.Opposing);
+    }
+
+    internal static void Trains(Session s)
+    {
+        foreach (var (name, train) in Services(s))
+        {
+            var pose = train.At(s.Tick);
+            var p = train.Line.PointAt(pose.CentreMm);
+            Console.WriteLine($"train={name} tick_ms={s.Tick} x_m={p.X:F3} y_m={p.Y:F3} speed_mm_s={pose.SpeedMmPerSecond} terminal={pose.Terminal} waiting={pose.WaitingForSignal} next_ms={pose.UntilChangeMs}");
+        }
+    }
+
+    internal static void Signals(Session s)
+    {
+        if (s.Tracks.Opposing == null) { Console.WriteLine("signals=0"); return; }
+        foreach (var (name, train) in Services(s).Skip(1))
+        {
+            var pose = train.At(s.Tick);
+            foreach (var exit in new[] { Terminal.Start, Terminal.End })
+                Console.WriteLine($"train={name} exit={exit} aspect={(pose.ClearedExit == exit ? "CLEAR" : "STOP")}");
+        }
+    }
+
+    internal static void Map(Session s, int x, int y, int width)
+    {
+        if (width is < 10 or > 4000 || Math.Abs((long)x) > PineCrossing.HalfWidth ||
+            Math.Abs((long)y) > PineCrossing.HalfHeight)
+            throw new InvalidDataException("Choose a centre on the field and a width of 10 to 4000 m.");
+        const int rows = 40, cols = 96;
+        var grid = new char[rows, cols];
+        void Put(double px, double py, char mark)
+        {
+            int col = (int)Math.Floor(cols * (0.5 + (px - x) / width));
+            int row = (int)Math.Floor(rows / 2d + (py - y) * cols / (width * 2));
+            if (row >= 0 && row < rows && col >= 0 && col < cols) grid[row, col] = mark;
+        }
+        void Draw(RailPath path, char mark)
+        {
+            long step = Math.Max(1, width * 1000 / (cols * 2));
+            for (long d = 0; ; d = Math.Min(path.LengthMm, d + step))
+            {
+                var p = path.PointAt(d);
+                Put(p.X, p.Y, mark);
+                if (d == path.LengthMm) break;
+            }
+        }
+        var scene = Preview.Scene(s.Seed, true) with { Built = s.Tracks.Paths };
+        foreach (var tree in ForestGenerator.Sample(scene, Preview.Bounds)) Put(tree.X, tree.Y, '^');
+        Draw(PineCrossing.Line, '=');
+        foreach (var path in s.Tracks.Paths) Draw(path, '=');
+        if (s.Tracks.SelectedRoute is { } selected) Draw(selected, '*');
+        foreach (var (name, train) in Services(s))
+        {
+            var p = train.Line.PointAt(train.At(s.Tick).CentreMm);
+            Put(p.X, p.Y, char.ToUpperInvariant(name[0]));
+        }
+        Console.WriteLine($"tick_ms={s.Tick}  ^ forest  = rail  * selected  T timber  R red  B blue");
+        for (int row = rows - 1; row >= 0; row--)
+        {
+            for (int col = 0; col < cols; col++) Console.Write(grid[row, col] == 0 ? ' ' : grid[row, col]);
+            Console.WriteLine();
+        }
+    }
+}

@@ -17,6 +17,15 @@ Consult [the skill index and verification commands](docs/AGENT_SKILLS.md) and re
 - Preserve correctness under fast-forward, save/load, infrastructure edits and different worker counts. Include a reproducible scenario when fixing a simulation bug.
 - Measure performance claims. Record workload, hardware, runtime, configuration and before/after results. Distinguish estimates from observations.
 
+## Mandatory CLI parity
+
+Every gameplay feature must work through the headless engine and the CLI before integrating it into Godot. This applies to actions, parameters, validation, time progression and observable gameplay state. Camera controls, input bindings and decorative rendering are client-specific.
+
+1. Implement rules in the engine and test without Godot. Use the same mutations and read-only state for CLI and desktop clients.
+2. Expose a command or query that accepts player-selected inputs. A hard-coded demo alone does not establish parity. Keep help, README and the runnable example current.
+3. Exercise the compiled CLI in a script, checking outcomes and relevant invalid inputs. For persistent changes verify a fresh-process save/load at a nonzero tick. Keep legacy saves replayable or explicitly version and reject incompatible saves.
+4. Run the headless checks and the CLI integration suite in docs/AGENT_SKILLS.md before adding desktop controls. Report any gaps and the verification performed in the PR.
+
 ## First milestone
 
 Follow the [implementation roadmap](docs/ROADMAP.md). Complete the bounded world-query and [rail geometry experiments](docs/superpowers/plans/2026-12-23-rail-geometry.md) before the first moving train.
@@ -29,7 +38,7 @@ Keep the CLI simulation laboratory independent of the optional [Godot preview](R
 4. Scale to long routes, dense junctions and large sparse worlds. Run a century headlessly as a long-run test. Keep short deterministic cases suitable for regular test runs.
 5. Choose the production strategy from results. The leading candidate is event-driven travel plus batch processing for dense interactions and analytical position sampling.
 
-Proposed CLI examples, with generated world state carried between commands via a common save or session:
+Use the [current CLI](README.md#play-from-the-terminal) for sessions. The following large-scale benchmark commands are future proposals.
 
 ```sh
 transport generate --extent-km 100 --seed 12345

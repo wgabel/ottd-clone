@@ -14,11 +14,25 @@ public sealed partial class TrackBuilder
     public long LatestLengthMm => SelectedRoute?.LengthMm ?? 0;
     public bool IsBranch => RouteNumber > 0 && junctions.ContainsKey(roots[RouteNumber - 1]);
 
+    public bool ChooseRoute(int number)
+    {
+        if (Active != null || number < 1 || number > RouteCount) return false;
+        SelectRoute(roots[number - 1]);
+        return true;
+    }
+
+    public (string Kind, RailPath Path) InspectRoute(int number)
+    {
+        int root = roots[number - 1];
+        string kind = !junctions.TryGetValue(root, out var junction) ? "line" :
+            junction.RejoinMm.HasValue ? "loop" : "branch";
+        return (kind, BuildRoute(root));
+    }
+
     public bool CycleRoute()
     {
         if (Active != null || RouteCount < 2) return false;
-        SelectRoute(roots[RouteNumber % RouteCount]);
-        return true;
+        return ChooseRoute(RouteNumber % RouteCount + 1);
     }
 
     private IEnumerable<(int Index, bool Reverse)> Ordered(int root, bool backward)
@@ -33,7 +47,11 @@ public sealed partial class TrackBuilder
     private void SelectRoute(int root)
     {
         RouteNumber = roots.IndexOf(root) + 1;
-        if (root < 0) { SelectedRoute = null; return; }
+        SelectedRoute = root < 0 ? null : BuildRoute(root);
+    }
+
+    private RailPath BuildRoute(int root)
+    {
         RailPose? start = null;
         var pieces = new List<(long, double)>();
         void Append(int index, bool reverse, long length)
@@ -72,7 +90,7 @@ public sealed partial class TrackBuilder
             foreach (var (index, reverse) in Ordered(root, false))
                 Append(index, reverse, Paths[index].LengthMm);
         }
-        SelectedRoute = new RailPath(start!.Value, pieces.ToArray());
+        return new RailPath(start!.Value, pieces.ToArray());
     }
 
     private Junction? FindJunction(BuildPoint point, BuildPoint target)
