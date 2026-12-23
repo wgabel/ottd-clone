@@ -2,6 +2,7 @@ using Godot;
 using System.Collections.Generic;
 using Transport.Presentation;
 using Transport.World;
+using Transport.Simulation;
 
 // Meshes are disposable. No Godot objects or material data enter the world model.
 internal sealed class Diorama
@@ -12,7 +13,7 @@ internal sealed class Diorama
     {
         var model = new Diorama();
         var bounds = Preview.Bounds;
-        model.Box(0, -2, 0, bounds.Right - bounds.Left, 4, bounds.Top - bounds.Bottom, "93bd57");
+        model.Box(0, -2, 0, bounds.Right - bounds.Left + 96, 4, bounds.Top - bounds.Bottom, "93bd57");
         int count = 0;
         var dark = new Color("126453");
         var light = new Color("61aa55");
@@ -34,14 +35,13 @@ internal sealed class Diorama
         foreach (var track in snapshot.Tracks) model.StraightPreview(track);
         Flush(root, new BoxMesh(), model.boxes);
         Flush(root, new CylinderMesh { TopRadius = 0, BottomRadius = 1, Height = 1, RadialSegments = 8 }, model.pines);
-        Flush(root, new CylinderMesh { TopRadius = 1, BottomRadius = 1, Height = 1, RadialSegments = 10 }, model.logs);
         return count;
     }
 
     private void Box(float x, float y, float z, float w, float h, float d, string color) =>
         boxes.Add((new Transform3D(Basis.FromScale(new Vector3(w, h, d)), new Vector3(x, y, z)), new Color(color)));
 
-    // The preview fixture contains one horizontal surface track. The consist is a static scale study.
+    // The preview fixture contains one horizontal surface track.
     private void StraightPreview(Corridor c)
     {
         float length = c.X2 - c.X1, mid = c.X1 + length / 2;
@@ -49,11 +49,57 @@ internal sealed class Diorama
         for (int i = 0; i < length; i++)
             Box(c.X1 + i + 0.5f, 0.26f, c.Y1, 0.45f, 0.18f, 3.8f, "604633");
         foreach (int side in new[] { -1, 1 })
-            Box(mid, 0.44f, c.Y1 + side, length, 0.2f, 0.2f, "aab4ba");
-
-        for (int car = 0; car < 5; car++)
         {
-            float x = mid + 21 - car * 13;
+            Box(mid, 0.44f, c.Y1 + side, length, 0.2f, 0.2f, "aab4ba");
+            float end = mid + side * (length / 2 - 1);
+            Box(end, 1, 0, 0.6f, 1.5f, 3, "343b43");
+            Box(end, 1.8f, 0, 0.8f, 0.6f, 3.6f, "d83928");
+            Box(end, 1.8f, 0, 0.9f, 0.62f, 1.2f, "fff4cd");
+        }
+
+        Platform((float)PineCrossing.Line.PointAt(FreightShuttle.WestMm).X, "be452e");
+        Platform((float)PineCrossing.Line.PointAt(FreightShuttle.EastMm).X, "167777");
+    }
+
+    private void Platform(float x, string roof)
+    {
+        Box(x, 0.6f, -5.3f, 68, 1.2f, 4.8f, "b9ac92");
+        Box(x, 1.23f, -3.2f, 68, 0.08f, 0.3f, "ffd561");
+        for (int dx = -24; dx <= 24; dx += 6)
+            Box(x + dx, 3.2f, -5.5f, 0.3f, 4, 0.3f, "353d4c");
+        Box(x, 5.3f, -5.5f, 52, 0.48f, 5, roof);
+        Box(x, 5.6f, -5.5f, 52, 0.25f, 2.8f, roof);
+        // Raised signal cabin with windows on both sides of the platform.
+        Box(x, 4.5f, -5.5f, 9, 6.6f, 4.3f, "f6d697");
+        Box(x, 6.7f, -5.5f, 9.1f, 1.7f, 4.4f, "244754");
+        for (int i = -4; i <= 4; i += 2)
+            Box(x + i, 6.7f, -5.5f, 0.24f, 1.75f, 4.54f, "fff0c8");
+        Box(x, 7.9f, -5.5f, 10.2f, 0.5f, 5.4f, roof);
+        Box(x, 8.3f, -5.5f, 9.6f, 0.4f, 3.6f, roof);
+        Box(x + 3, 8.8f, -5.5f, 1, 1.8f, 1, "914636");
+        for (int i = 0; i < 3; i++)
+        {
+            float stack = x + 27 + i * 2.4f;
+            Box(stack, 2.25f, -5.4f, 2.2f, 2.1f, 2.2f, "d99548");
+            Box(stack, 2.25f, -5.4f, 0.3f, 2.15f, 2.25f, "704832");
+        }
+    }
+
+    public static Node3D CreateTrain()
+    {
+        var root = new Node3D { Name = "Freight" };
+        var model = new Diorama();
+        model.Consist();
+        Flush(root, new BoxMesh(), model.boxes);
+        Flush(root, new CylinderMesh { TopRadius = 1, BottomRadius = 1, Height = 1, RadialSegments = 10 }, model.logs);
+        return root;
+    }
+
+    private void Consist()
+    {
+        for (int car = 0; car < FreightShuttle.Cars; car++)
+        {
+            float x = ((FreightShuttle.Cars - 1) / 2f - car) * FreightShuttle.PitchMm / 1000f;
             Box(x, 1.48f, 0, 12.5f, 0.6f, 3.4f, "283843");
             foreach (int end in new[] { -1, 1 })
                 Box(x + 4 * end, 0.93f, 0, 3, 0.78f, 3.1f, "192431");

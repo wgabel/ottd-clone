@@ -1,3 +1,4 @@
+using Transport.Simulation;
 using Transport.Presentation;
 using System.Text.Json;
 using Transport.World;
@@ -101,3 +102,24 @@ Check(typeof(Corridor).Assembly != typeof(ForestGenerator).Assembly &&
         a.Name.StartsWith("Transport.Presentation")), "world independent of scenery and Godot");
 Check(typeof(ForestGenerator).Assembly.GetReferencedAssemblies().All(a => !a.Name!.StartsWith("Godot")),
     "presentation independent of Godot");
+
+var route = FreightShuttle.PineCrossing;
+Check(route.At(0).CentreMm == 54000 && route.At(9000).CentreMm == 144000, "constant speed outbound");
+Check(route.At(18000).Stopped && route.At(20999).CentreMm == 234000 &&
+      route.At(21000).SpeedMmPerSecond == -10000, "east dwell and reverse");
+Check(route.At(39000).Stopped && route.At(41999).CentreMm == 54000 &&
+      route.At(42000) == route.At(0), "west dwell and restart");
+Check(route.At(42000L * 100000000 + 9000) == route.At(9000), "direct fast-forward");
+Check(new RailLine(0, 0, 60000, 80000).LengthMm == 100000000 &&
+      new RailLine(0, 0, 60000, 80000).PointAt(50000000) == (30000d, 40000d) &&
+      System.Runtime.InteropServices.Marshal.SizeOf<RailLine>() == 16, "100 km line, 16 bytes");
+for (long t = 0; t < 42000; t++)
+{
+    var pose = route.At(t);
+    if (pose.CentreMm + FreightShuttle.HalfLengthMm > route.Line.LengthMm ||
+        pose.CentreMm < FreightShuttle.HalfLengthMm ||
+        route.At(t + 1).CentreMm - pose.CentreMm != pose.SpeedMmPerSecond / 1000)
+        throw new Exception($"Invalid shuttle pose at {t}");
+}
+Check(route.At(17999).UntilChangeMs == 1 && route.At(18000).UntilChangeMs == 3000,
+    "42,000 tick continuity and countdown");

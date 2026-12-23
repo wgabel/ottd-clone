@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Transport.Presentation/Transport.Presentation.csproj" />
+    <ProjectReference Include="../../src/Transport.Simulation/Transport.Simulation.csproj" />
   </ItemGroup>
 </Project>

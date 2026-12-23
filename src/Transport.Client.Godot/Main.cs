@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Linq;
 using Transport.Presentation;
+using Transport.Simulation;
 
 public partial class Main : Node3D
 {
@@ -12,6 +13,12 @@ public partial class Main : Node3D
     private float yaw = -0.57f, zoom = 65;
     private Vector3 focus;
     private const uint Seed = 12345;
+    private readonly System.Diagnostics.Stopwatch clock = new();
+    private readonly FreightShuttle service = FreightShuttle.PineCrossing;
+    private Node3D train = null!;
+    private bool follow = true;
+    private long lastDisplay = -1;
+    private long startMs = 9000; // Open in the middle of the outbound run.
 
     public override void _Ready()
     {
@@ -42,8 +49,16 @@ public partial class Main : Node3D
         });
         panel.AddChild(caption);
         AddChild(panel);
+        train = Diorama.CreateTrain();
+        AddChild(train);
         int count = ShowScene(true);
-        if (OS.GetCmdlineUserArgs().Contains("--smoke"))
+        var args = OS.GetCmdlineUserArgs();
+        if (args is ["--at-ms", var value] && long.TryParse(value, out long tick) && tick >= 0)
+            startMs = tick % FreightShuttle.CycleMs;
+        else
+            clock.Start();
+        Display(startMs);
+        if (args.Contains("--smoke"))
         {
             var savedPose = camera.Transform;
             _UnhandledInput(new InputEventMouseButton { Pressed = true, Position = new Vector2(400, 250),
@@ -53,7 +68,12 @@ public partial class Main : Node3D
             bool reset = camera.Transform.IsEqualApprox(savedPose) && camera.Size == 65;
             int restored = ShowScene(false);
             int repeated = ShowScene(true);
-            bool ok = zoomed && reset && count == 579 && restored == 655 && repeated == count;
+            Display(18000);
+            bool arrived = train.Position.X == 90;
+            Display(30000);
+            bool moved = arrived && train.Position.X == 0;
+            GD.Print($"Train arrival and return {moved}");
+            bool ok = moved && zoomed && reset && count == 579 && restored == 655 && repeated == count;
             GD.Print($"Preview trees {count} / {restored} / {repeated}, zoom {zoomed}, reset {reset}");
             GetTree().Quit(ok ? 0 : 1);
         }
@@ -66,9 +86,28 @@ public partial class Main : Node3D
         scene = new Node3D();
         AddChild(scene);
         int count = Diorama.Build(scene, Preview.Scene(Seed, show));
-        caption.Text = $"PINE CROSSING     /     {count} trees     /     Seed {Seed}\n" +
-            "Drag to pan    Wheel to zoom    Q/E rotate    R rail    Home reset";
+        train.Visible = railway;
+        lastDisplay = -1;
         return count;
+    }
+
+    private void Display(long tick)
+    {
+        var pose = service.At(tick);
+        var point = service.Line.PointAt(pose.CentreMm);
+        train.Position = new Vector3((float)point.X, 0, (float)point.Y);
+        if (follow && railway)
+        {
+            focus = train.Position;
+            PositionCamera();
+        }
+        if (tick / 100 == lastDisplay) return;
+        lastDisplay = tick / 100;
+        string state = !railway ? "Forest view" :
+            pose.Stopped ? $"At {pose.Terminal}   •   Departing in {pose.UntilChangeMs / 1000.0:F1}s" :
+            $"To {pose.Terminal}   •   {Math.Abs(pose.SpeedMmPerSecond) * 0.0036:F0} km/h   •   {pose.UntilChangeMs / 1000.0:F1}s";
+        caption.Text = $"PINE CROSSING     /     {state}\n" +
+            $"Space {(clock.IsRunning ? "pause" : "resume")}    F follow {(follow ? "on" : "off")}    Q/E rotate    R rail    Home reset";
     }
 
     private void PositionCamera()
@@ -90,19 +129,29 @@ public partial class Main : Node3D
     public override void _UnhandledInput(InputEvent input)
     {
         if (input is InputEventMouseMotion motion && motion.ButtonMask.HasFlag(MouseButtonMask.Left))
+        {
+            follow = false;
+            lastDisplay = -1;
             focus += Ground(motion.Position - motion.Relative) - Ground(motion.Position);
+        }
         else if (input is InputEventMouseButton { Pressed: true } button &&
                  button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
         {
             var anchor = Ground(button.Position);
             zoom = Mathf.Clamp(zoom * (button.ButtonIndex == MouseButton.WheelUp ? 0.88f : 1 / 0.88f), 24, 230);
             camera.Size = zoom;
-            focus += anchor - Ground(button.Position);
+            if (!follow || !railway) focus += anchor - Ground(button.Position);
         }
         else if (input is InputEventKey { Pressed: true, Echo: false } key)
         {
             if (key.Keycode == Key.R) ShowScene(!railway);
-            if (key.Keycode == Key.Home) { focus = Vector3.Zero; yaw = -0.57f; zoom = 65; }
+            if (key.Keycode == Key.F) follow = !follow;
+            if (key.Keycode == Key.Space)
+            {
+                if (clock.IsRunning) clock.Stop(); else clock.Start();
+            }
+            if (key.Keycode == Key.Home) { follow = false; focus = Vector3.Zero; yaw = -0.57f; zoom = 65; }
+            lastDisplay = -1;
         }
         else return;
         PositionCamera();
@@ -110,6 +159,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        Display(startMs + clock.ElapsedMilliseconds);
         int turn = (Input.IsKeyPressed(Key.E) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) ? 1 : 0);
         if (turn == 0) return;
         yaw += turn * (float)delta;

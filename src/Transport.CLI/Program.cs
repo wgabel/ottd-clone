@@ -1,4 +1,19 @@
 using Transport.Presentation;
+using Transport.Simulation;
+
+if (args is ["--train", ..])
+{
+    if (args.Length != 2 || !long.TryParse(args[1], out long tick) || tick < 0)
+    {
+        Console.Error.WriteLine("Usage: --train <nonnegative milliseconds>");
+        Environment.ExitCode = 2;
+        return;
+    }
+    var pose = FreightShuttle.PineCrossing.At(tick);
+    Console.WriteLine($"tick_ms={tick} centre_mm={pose.CentreMm} speed_mm_s={pose.SpeedMmPerSecond} " +
+        $"terminal={pose.Terminal} stopped={pose.Stopped} next_ms={pose.UntilChangeMs}");
+    return;
+}
 
 uint seed = args.Length == 0 ? 12345 : uint.Parse(args[0]);
 var bounds = Preview.Bounds;
