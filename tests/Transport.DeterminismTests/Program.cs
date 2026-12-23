@@ -173,7 +173,7 @@ for (long t = 0; t <= 18000; t += 10)
 }
 Console.WriteLine("PASS 9,005 vehicle poses and symmetric return");
 
-var plan = new TrackBuilder();
+var plan = new TrackBuilder(RailScenario.Legacy);
 var start = new BuildPoint(-50, 55);
 var end = new BuildPoint(-10, 55);
 Check(!plan.Preview(start, start).Valid && !plan.Preview(start, new(0, -55)).Valid &&
@@ -200,7 +200,7 @@ Check(plan.Undo() && plan.Undo() && !plan.Undo() && kept.Length == 1 &&
     beforeBuild.SequenceEqual(ForestGenerator.Sample(planted with { Built = plan.Paths }, Preview.Bounds)),
     "undo restores scenery and keeps old snapshots stable");
 
-var network = new TrackBuilder();
+var network = new TrackBuilder(RailScenario.Legacy);
 Check(!network.Dispatch() && network.Place(start, end) && !network.Dispatch(),
     "no dispatch on empty or short track");
 Check(network.Place(new(-60, -65), new(50, -65)) && network.Place(end, target) &&
@@ -226,7 +226,7 @@ Console.WriteLine("PASS custom train bounds and fast-forward");
 network.Recall();
 Check(network.Active == null && network.Undo() && network.Dispatch() &&
     network.Active!.Line.Spans.Length == 2, "recall, edit and dispatch updated route");
-var thresholdPlan = new TrackBuilder();
+var thresholdPlan = new TrackBuilder(RailScenario.Legacy);
 Check(thresholdPlan.Place(new(-100, 70), new(-26, 70)) && !thresholdPlan.Dispatch() && thresholdPlan.Undo() &&
     thresholdPlan.Place(new(-100, 70), new(-25, 70)) && thresholdPlan.LatestLengthMm == 75000 &&
     thresholdPlan.Dispatch(9000) && thresholdPlan.Active!.At(9000).CentreMm == 32500 &&
@@ -235,7 +235,7 @@ Check(thresholdPlan.Place(new(-25, 70), new(20, 70)) && thresholdPlan.Active!.Li
     thresholdPlan.LatestLengthMm == 120000 && thresholdPlan.Undo() && !thresholdPlan.Undo() &&
     thresholdPlan.LatestLengthMm == 75000, "frozen timetable and safe undo of later edits");
 
-var switches = new TrackBuilder();
+var switches = new TrackBuilder(RailScenario.Legacy);
 var fork = new BuildPoint(0, 60);
 Check(switches.Place(new(-100, 60), new(100, 60)) &&
     !switches.Place(fork, new(40, 80)) &&
@@ -261,7 +261,7 @@ Check(switches.Place(fork, new(-40, 80), true) &&
     !switches.SelectedRoute.Within(-100, 60, 1), "reverse turnout uses opposite approach");
 foreach (int dir in new[] { -1, 1 })
 {
-    var reversedHost = new TrackBuilder();
+    var reversedHost = new TrackBuilder(RailScenario.Legacy);
     Check(reversedHost.Place(new(10, 60), new(90, 60)) &&
         reversedHost.Place(new(10, 60), new(-100, 60)) &&
         reversedHost.Place(new(-40, 60), new(-40 + dir * 40, 80), true) &&
@@ -273,12 +273,12 @@ foreach (int dir in new[] { -1, 1 })
 Check(!switches.Place(new(0, 60), new(40, 80), true) &&
     switches.RouteCount == 2, "reject a second turnout at the same point");
 
-var sandbox = new TrackBuilder();
+var sandbox = new TrackBuilder(RailScenario.Legacy);
 Check(sandbox.Place(new(-600, 300), new(600, 300)) &&
     sandbox.LatestLengthMm == 1200000 && sandbox.Paths.Length == 1 &&
     sandbox.Place(new(400, 300), new(440, 320), true) && sandbox.Dispatch() &&
     sandbox.Active!.Line.Within(440, 320, 0.001), "1.2 km straight and turnout outside original field");
-var perimeter = new TrackBuilder();
+var perimeter = new TrackBuilder(RailScenario.Legacy);
 Check(perimeter.Place(new(500, -480), new(500, 480)) &&
     !perimeter.Place(new(550, -481), new(550, 0)) &&
     !perimeter.Place(new(-601, 240), new(-300, 240)) &&
@@ -290,7 +290,7 @@ Check(centreTrees.Length == 584 && ForestGenerator.Sample(curvedScene, Preview.B
     .Where(t => t.X >= -144 && t.X < 144 && t.Y >= -120 && t.Y < 120).SequenceEqual(centreTrees),
     "wider map preserves the original seeded forest");
 
-var loops = new TrackBuilder();
+var loops = new TrackBuilder(RailScenario.Legacy);
 var pick = new BuildPoint(0, 202);
 Check(!loops.PlaceLoop(pick) && loops.Place(new(-180, 200), new(180, 200)) &&
     loops.PreviewLoop(pick).Valid && loops.Paths.Length == 1 && loops.PlaceLoop(pick),
@@ -329,26 +329,26 @@ Check(direct.At(15450).WaitingForSignal && direct.At(15450).UntilChangeMs == 435
 loops.Recall();
 Check(loops.Opposing == null && loops.CycleRoute() && loops.LatestLengthMm == 360000 &&
     loops.Undo() && loops.RouteCount == 1 && !loops.DispatchPair(), "recall and remove loop in one undo");
-var edgeLoop = new TrackBuilder();
+var edgeLoop = new TrackBuilder(RailScenario.Legacy);
 Check(edgeLoop.Place(new(-120, 470), new(120, 470)) &&
     !edgeLoop.PlaceLoop(new(0, 472)) && edgeLoop.PlaceLoop(new(0, 468)) &&
     edgeLoop.SelectedRoute!.Within(0, 450, 0.01), "flip loop away from map edge");
-var shortLoop = new TrackBuilder();
+var shortLoop = new TrackBuilder(RailScenario.Legacy);
 Check(shortLoop.Place(new(-120, 300), new(119, 300)) &&
     !shortLoop.PlaceLoop(new(0, 301)), "reject 239 m host");
-var blockedLoop = new TrackBuilder();
+var blockedLoop = new TrackBuilder(RailScenario.Legacy);
 Check(blockedLoop.Place(new(-180, 300), new(180, 300)) &&
     blockedLoop.Place(new(-50, 320), new(50, 320)) &&
     !blockedLoop.PlaceLoop(new(0, 302)) && blockedLoop.Paths.Length == 2,
     "reject blocked loop without partial edits");
-var longLoop = new TrackBuilder();
+var longLoop = new TrackBuilder(RailScenario.Legacy);
 Check(longLoop.Place(new(130, 300), new(200, 300)) &&
     longLoop.Place(new(130, 300), new(-180, 300)) &&
     longLoop.PlaceLoop(new(0, 301)) && !longLoop.DispatchPair() &&
     longLoop.Dispatch() && longLoop.Active!.Line.Within(200, 300, 0.001) &&
     longLoop.Active.Line.Within(-180, 300, 0.001), "prepended loop keeps both terminal approaches and rejects asymmetric pair");
 
-var signals = new TrackBuilder();
+var signals = new TrackBuilder(RailScenario.Legacy);
 Check(signals.Place(new(-180, 200), new(180, 200)) && signals.PlaceLoop(pick) &&
     signals.DispatchPair(500, 8000), "delayed departure with loop interlocking");
 var delayed = signals.Opposing!;
@@ -398,3 +398,22 @@ Check(edgeLoop.DispatchPair(0, 8000) &&
     edgeLoop.Active!.At(9185).WaitingForSignal && edgeLoop.Active.At(16750).ClearedExit == Terminal.End &&
     edgeLoop.Opposing!.At(16750).ClearedExit == Terminal.Start,
     "shortest 240 m host clears both exits after late arrival");
+
+var openWorld = new TrackBuilder();
+Check(openWorld.Place(new(-50000, 0), new(50000, 0)) && openWorld.LatestLengthMm == 100000000,
+    "empty world has no demo line or demo boundaries");
+var adaptable = new TrackBuilder();
+Check(adaptable.Place(new(-100, 800), new(100, 800)) && adaptable.PlaceLoop(new(0, 802)) &&
+    adaptable.SelectedRoute!.Within(100, 800, 0.001) && adaptable.DispatchPair(),
+    "shorter host fits a tangent loop with enough refuge for both trains");
+var custom = new TrackBuilder(new RailScenario { Cars = 2, SpeedMps = 5, DwellMs = 700, Width = 100, Height = 200 });
+Check(!custom.Place(new(-51, 0), new(0, 0)) && custom.Place(new(-50, 0), new(0, 0)) &&
+    custom.Dispatch() && custom.Active!.At(0).CentreMm == 13000 && custom.Active.At(4800).UntilChangeMs == 700,
+    "bounded world and custom train length, speed and dwell");
+Check(!openWorld.Preview(new(1234, -50000), new(1234, 50000)).Valid,
+    "long sparse construction still detects a remote crossing");
+var exact = new TrackBuilder();
+int minimum = checked((int)(exact.MinimumLoopMm / 1000));
+Check(exact.Place(new(0, 0), new(minimum - 1, 0)) && !exact.PreviewLoop(new(50, 0)).Valid &&
+    exact.Undo() && exact.Place(new(0, 0), new(minimum, 0)) && exact.PlaceLoop(new(50, 0)) &&
+    exact.DispatchPair(), "computed loop minimum is attainable and enforced");

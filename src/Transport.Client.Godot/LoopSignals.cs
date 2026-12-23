@@ -39,7 +39,7 @@ internal partial class LoopSignals : Node3D
         Hide();
     }
 
-    public void PositionPosts(RailPath loop, RailPath main)
+    public void PositionPosts(RailPath loop, RailPath main, long signalOffsetMm)
     {
         var mid = main.PointAt(main.LengthMm / 2);
         var offset = mid.Offset(1);
@@ -49,7 +49,7 @@ internal partial class LoopSignals : Node3D
         {
             var path = i < 2 ? loop : main;
             int direction = i % 2 == 0 ? -1 : 1;
-            var p = path.PointAt(path.LengthMm / 2 + direction * FreightShuttle.SignalOffsetMm)
+            var p = path.PointAt(path.LengthMm / 2 + direction * signalOffsetMm)
                 .Offset((i < 2 ? side : -side) * 4);
             var post = GetChild<Node3D>(i);
             post.Position = new((float)p.X, 0, (float)p.Y);

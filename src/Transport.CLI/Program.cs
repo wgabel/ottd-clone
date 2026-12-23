@@ -20,7 +20,7 @@ if (args is ["--loop" or "--signals", ..])
         Environment.ExitCode = 2;
         return;
     }
-    var plan = new TrackBuilder();
+    var plan = new TrackBuilder(RailScenario.Legacy);
     if (!plan.Place(new(-180, 200), new(180, 200)) || !plan.PlaceLoop(new(0, 202)) || !plan.DispatchPair(0, args[0] == "--signals" ? 8000 : 0))
         throw new InvalidOperationException("Failed to build passing loop.");
     foreach (var (name, train) in new[] { ("loop", plan.Active!), ("straight", plan.Opposing!) })
@@ -43,7 +43,7 @@ if (args is ["--train" or "--built-train" or "--branch" or "--through", ..])
     var service = FreightShuttle.PineCrossing;
     if (args[0] == "--built-train")
     {
-        var builder = new TrackBuilder();
+        var builder = new TrackBuilder(RailScenario.Legacy);
         if (!builder.Place(new(-50, 55), new(-10, 55)) ||
             !builder.Place(new(-10, 55), new(30, 75)) || !builder.Dispatch())
             throw new InvalidOperationException("Failed to build demo route.");
@@ -51,7 +51,7 @@ if (args is ["--train" or "--built-train" or "--branch" or "--through", ..])
     }
     if (args[0] is "--branch" or "--through")
     {
-        var builder = new TrackBuilder();
+        var builder = new TrackBuilder(RailScenario.Legacy);
         if (!builder.Place(new(-65, 60), new(65, 60)) ||
             !builder.Place(new(0, 60), new(40, 80), true) ||
             (args[0] == "--through" && !builder.CycleRoute()) || !builder.Dispatch())

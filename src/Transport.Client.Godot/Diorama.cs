@@ -9,11 +9,10 @@ internal sealed class Diorama
 {
     private readonly List<(Transform3D Pose, Color Tint)> boxes = new(), pines = new(), logs = new();
 
-    public static int Build(Node3D root, ScenerySnapshot snapshot)
+    public static int Build(Node3D root, ScenerySnapshot snapshot, Transport.World.Window bounds)
     {
         var model = new Diorama();
-        var bounds = Preview.Bounds;
-        model.Box(0, -2, 0, bounds.Right - bounds.Left, 4, bounds.Top - bounds.Bottom, "93bd57");
+        model.Box((bounds.Left + bounds.Right) / 2f, -2, (bounds.Bottom + bounds.Top) / 2f, bounds.Right - bounds.Left, 4, bounds.Top - bounds.Bottom, "93bd57");
         int count = 0;
         var dark = new Color("126453");
         var light = new Color("61aa55");
@@ -32,8 +31,8 @@ internal sealed class Diorama
                     tint.Lightened(layer * 0.055f)));
             }
         }
-        if (snapshot.Alignment is { } path) model.Track(path);
-        foreach (var extra in snapshot.Built) model.Track(extra, false);
+        if (snapshot.Alignment is { } path) model.Track(path, bounds);
+        foreach (var extra in snapshot.Built) model.Track(extra, bounds, false);
         Flush(root, new BoxMesh(), model.boxes);
         Flush(root, new CylinderMesh { TopRadius = 0, BottomRadius = 1, Height = 1, RadialSegments = 8 }, model.pines);
         return count;
@@ -48,10 +47,12 @@ internal sealed class Diorama
         boxes.Add((frame * new Transform3D(Basis.FromScale(new Vector3(w, h, d)), new Vector3(x, y, z)), new Color(color)));
 
     // Draw only the short preview fixture. Metre intervals are disposable client geometry.
-    private void Track(RailPath path, bool terminals = true)
+    private void Track(RailPath path, Transport.World.Window bounds, bool terminals = true)
     {
-        for (long mm = 0; mm < path.LengthMm; mm += 1000)
+        foreach (long mm in Preview.Samples(path, 1000, (bounds.Left + bounds.Right) / 2d,
+                     (bounds.Top + bounds.Bottom) / 2d, System.Math.Max(bounds.Right - bounds.Left, bounds.Top - bounds.Bottom) / 2d + 4))
         {
+            if (mm == path.LengthMm) break;
             long end = System.Math.Min(mm + 1000, path.LengthMm);
             frame = Frame(path.PointAt((mm + end) / 2));
             float length = (end - mm) / 1000f;
@@ -97,10 +98,10 @@ internal sealed class Diorama
         }
     }
 
-    public static Node3D CreateTrain(bool opposing = false)
+    public static Node3D CreateTrain(RailScenario rules, bool opposing = false)
     {
         var root = new Node3D { Name = "Freight" };
-        for (int car = 0; car < FreightShuttle.Cars; car++)
+        for (int car = 0; car < rules.Cars; car++)
         {
             var body = new Node3D();
             root.AddChild(body);
@@ -112,12 +113,12 @@ internal sealed class Diorama
         return root;
     }
 
-    public static void PlaceTrain(Node3D root, RailPath line, long centreMm, bool opposing = false)
+    public static void PlaceTrain(Node3D root, FreightShuttle service, long centreMm, bool opposing = false)
     {
-        for (int car = 0; car < FreightShuttle.Cars; car++)
+        for (int car = 0; car < service.Rules.Cars; car++)
         {
-            int slot = opposing ? FreightShuttle.Cars - 1 - car : car;
-            var pose = VehiclePlacement.At(line, FreightShuttle.CarCentre(centreMm, slot));
+            int slot = opposing ? service.Rules.Cars - 1 - car : car;
+            var pose = VehiclePlacement.At(service.Line, service.VehicleCentre(centreMm, slot));
             root.GetChild<Node3D>(car).Transform = Frame(opposing ? pose with { Angle = pose.Angle + System.Math.PI } : pose);
         }
     }

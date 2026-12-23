@@ -9,7 +9,8 @@ public partial class Main : Node3D
 {
     private readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Far = 4000 };
     private readonly Label caption = new();
-    private readonly TrackBuilder builder = new();
+    private readonly TrackBuilder builder = new(new RailScenario { TimberLine = true });
+    private Transport.World.Window scenery = Preview.Bounds;
     private readonly BuildOverlay overlay = new() { Visible = false };
     private bool building, turnout, loopTool, openedConstruction;
     private BuildPoint? anchor;
@@ -60,12 +61,12 @@ public partial class Main : Node3D
         panel.AddChild(caption);
         AddChild(overlay);
         AddChild(panel);
-        train = Diorama.CreateTrain();
+        train = Diorama.CreateTrain(service.Rules);
         AddChild(train);
-        extra = Diorama.CreateTrain();
+        extra = Diorama.CreateTrain(builder.Rules);
         extra.Name = "BuiltLine";
         AddChild(extra);
-        opposite = Diorama.CreateTrain(true);
+        opposite = Diorama.CreateTrain(builder.Rules, true);
         opposite.Name = "Opposing";
         AddChild(opposite);
         AddChild(posts);
@@ -187,7 +188,14 @@ public partial class Main : Node3D
                 Click(550, 300);
                 if (builder.LatestLengthMm != 1100000) { GetTree().Quit(1); return; }
                 Press(Key.Z);
-                GD.Print("Map overview and long track True");
+                focus = new Vector3(3000, 0, 1200);
+                PositionCamera();
+                Click(2900, 1200);
+                Click(3100, 1200);
+                if (builder.LatestLengthMm != 200000 || scenery.Left <= 600) { GetTree().Quit(1); return; }
+                Press(Key.Z);
+                Press(Key.M);
+                GD.Print("Map overview, long track and remote construction True");
                 BuildLoop();
                 Display(builder.DispatchedAtMs + 15000);
                 if (builder.Opposing == null || !opposite.Visible || building ||
@@ -253,7 +261,7 @@ public partial class Main : Node3D
         AddChild(scene);
         var snapshot = Preview.Scene(Seed, show);
         if (show) snapshot = snapshot with { Built = builder.Paths };
-        int count = Diorama.Build(scene, snapshot);
+        int count = Diorama.Build(scene, snapshot, scenery);
         train.Visible = railway;
         posts.Visible = railway && builder.Opposing != null;
         opposite.Visible = railway && builder.Opposing != null;
@@ -265,19 +273,19 @@ public partial class Main : Node3D
     private void Display(long tick)
     {
         var pose = service.At(tick);
-        Diorama.PlaceTrain(train, service.Line, pose.CentreMm);
+        Diorama.PlaceTrain(train, service, pose.CentreMm);
         var line = service.Line;
         if (builder.Active is { } active)
         {
             pose = active.At(tick);
             line = active.Line;
-            Diorama.PlaceTrain(extra, line, pose.CentreMm);
+            Diorama.PlaceTrain(extra, active, pose.CentreMm);
         }
         TrainPose blue = default;
         if (builder.Opposing is { } other)
         {
             blue = other.At(tick);
-            Diorama.PlaceTrain(opposite, other.Line, blue.CentreMm, true);
+            Diorama.PlaceTrain(opposite, other, blue.CentreMm, true);
             posts.Display(pose, blue);
         }
         var point = line.PointAt(pose.CentreMm);
@@ -309,8 +317,20 @@ public partial class Main : Node3D
     private void PositionCamera()
     {
         lastCursor = null;
-        focus.X = Mathf.Clamp(focus.X, -PineCrossing.HalfWidth, PineCrossing.HalfWidth);
-        focus.Z = Mathf.Clamp(focus.Z, -PineCrossing.HalfHeight, PineCrossing.HalfHeight);
+        // Rebuild scenery in coarse steps without constraining the construction coordinates.
+        int x = (int)Math.Round(focus.X / 600) * 600;
+        int y = (int)Math.Round(focus.Z / 480) * 480;
+        var viewport = GetViewport().GetVisibleRect().Size;
+        float reach = zoom * 0.5f * new Vector2(viewport.X / viewport.Y, 1.35f).Length();
+        int padding = Math.Max(0, (int)Math.Ceiling((reach - 240) / 256)) * 256;
+        var home = Preview.Bounds;
+        var next = new Transport.World.Window(x + home.Left - padding, y + home.Bottom - padding,
+            x + home.Right + padding, y + home.Top + padding);
+        if (next != scenery)
+        {
+            scenery = next;
+            if (scene != null) ShowScene(railway);
+        }
         camera.Size = zoom;
         // Back away at wide orthographic zoom so the near plane stays above the ground.
         camera.Position = focus + new Vector3(0, 140, 124).Rotated(Vector3.Up, yaw) * Mathf.Max(1f, zoom / 240f);
@@ -348,7 +368,7 @@ public partial class Main : Node3D
             var snap = builder.TurnoutAnchor(point);
             overlay.ShowProposal(camera, snap ?? new(point.X, point.Y, 0), null, pixel, snap != null, snap != null);
             status = anchor != null ? "Move along the track and to one side" :
-                snap != null ? "Click to start turnout" : "Choose a straight at least 8 m from a segment end";
+                snap != null ? "Click to start turnout" : $"Choose a straight at least {builder.Rules.MinTrack} m from a segment end";
         }
         else
         {
@@ -359,7 +379,7 @@ public partial class Main : Node3D
         string route = builder.IsLoop ? "Loop" : builder.IsBranch ? "Branch" : "Line";
         string choice = builder.RouteCount > 1 ? $"   C next route ({builder.RouteNumber}/{builder.RouteCount})" : "";
         string action = builder.Active != null ? "T recall train" :
-            $"{route} {builder.LatestLengthMm / 1000} m   T dispatch (min {TrackBuilder.MinimumRouteMetres} m){choice}   J turnout   L loop";
+            $"{route} {builder.LatestLengthMm / 1000} m   T dispatch (min {builder.Rules.MinimumRouteMm / 1000d:g} m){choice}   J turnout   L loop";
         if (builder.CanDispatchPair) action += "   P pair   Shift+P delay blue";
         caption.Text = $"{(loopTool ? "PASSING LOOP" : turnout ? "TURNOUT" : "BUILD RAIL")}   /   {notice ?? status}\n{action}\nRight click cancel    Z undo    Middle drag pan    M map    B exit";
     }
@@ -418,12 +438,12 @@ public partial class Main : Node3D
                     opposite.Visible = pair;
                     if (pair)
                     {
-                        posts.PositionPosts(builder.Active!.Line, builder.Opposing!.Line);
+                        posts.PositionPosts(builder.Active!.Line, builder.Opposing!.Line, builder.Rules.SignalMm);
                         posts.Show();
                     }
                     Display(builder.DispatchedAtMs);
                 }
-                else notice = $"Build a connected line of at least {TrackBuilder.MinimumRouteMetres} m";
+                else notice = $"Build a connected line of at least {builder.Rules.MinimumRouteMm / 1000d:g} m";
                 return true;
             }
             if (!building) return false;

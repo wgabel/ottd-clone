@@ -39,9 +39,10 @@ public partial class BuildOverlay : Node2D
             foreach (var span in route.Spans)
             {
                 var previous = Screen(span.Start);
-                for (long d = 0; d < span.LengthMm; d += 2000)
+                long stride = span.Curvature == 0 ? span.LengthMm : System.Math.Max(2000, span.LengthMm / 4096);
+                for (long d = 0; d < span.LengthMm; d += stride)
                 {
-                    var next = Screen(span.At(System.Math.Min(d + 2000, span.LengthMm)));
+                    var next = Screen(span.At(System.Math.Min(d + stride, span.LengthMm)));
                     DrawLine(previous, next, ink, 5, true);
                     DrawLine(previous, next, guide, 2, true);
                     previous = next;
@@ -58,7 +59,8 @@ public partial class BuildOverlay : Node2D
         var end = cursor;
         if (path != null)
         {
-            int steps = (int)(path.LengthMm / 1000) + 1;
+            int steps = path.Spans.Length == 1 && path.Spans[0].Curvature == 0 ? 1 :
+                (int)System.Math.Min(4096, path.LengthMm / 1000 + 1);
             var points = new Vector2[steps + 1];
             for (int i = 0; i <= steps; i++)
                 points[i] = Screen(path.PointAt(path.LengthMm * i / steps));

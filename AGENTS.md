@@ -4,6 +4,12 @@ Build an original transport management game inspired by OpenTTD. Start with a da
 
 This document describes the intended architecture. The commands, project layout and performance targets below are proposals. Check the repository for actual implementations before claiming that anything works. Keep this guide current as decisions are tested.
 
+## Keep fixtures out of engine rules
+
+Demo maps, smoke-test coordinates, test train timings and camera windows belong to the scenario, test or client that uses them. Never use them as global construction, routing or simulation restrictions. A fresh builder must work without Pine Crossing. Keep presets explicit.
+
+Give each restriction an owner and a reason. Derive geometric and operational limits from the active scenario and train data. Document representation limits separately. Keep the CLI, Godot feedback and validation on the same rules. Persist rules needed for deterministic replay and cover legacy saves. Test at least one alternate configuration and both sides of any derived threshold. Include construction beyond the demo view when changing world queries.
+
 ## Rules for every change
 
 Consult [the skill index and verification commands](docs/AGENT_SKILLS.md) and read the relevant local guides before substantive work. Follow the project contracts below. Report fresh results and untested areas.
