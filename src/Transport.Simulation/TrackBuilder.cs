@@ -39,7 +39,7 @@ public sealed partial class TrackBuilder
     }
 
     private const double Snap = 4;
-    private static bool Inside(double x, double y) => Math.Abs(x) <= 140 && Math.Abs(y) <= 116;
+    private static bool Inside(double x, double y) => Math.Abs(x) <= PineCrossing.HalfWidth && Math.Abs(y) <= PineCrossing.HalfHeight;
 
     public (RailPose Pose, int Parent) Anchor(BuildPoint point)
     {

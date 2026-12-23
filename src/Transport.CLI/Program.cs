@@ -38,26 +38,30 @@ if (args is ["--train" or "--built-train" or "--branch" or "--through", ..])
 uint seed = args.Length == 0 ? 12345 : uint.Parse(args[0]);
 var bounds = Preview.Bounds;
 
+const int rows = 20, columns = 48;
+int Row(double y) => (int)((y - bounds.Bottom) * rows / (bounds.Top - bounds.Bottom));
+int Column(double x) => (int)((x - bounds.Left) * columns / (bounds.Right - bounds.Left));
+
 foreach (bool show in new[] { false, true, false })
 {
     var view = Preview.Scene(seed, show);
-    var pixels = new char[20, 48];
+    var pixels = new char[rows, columns];
     int count = 0;
     foreach (var tree in ForestGenerator.Sample(view, bounds))
     {
-        pixels[(tree.Y + 120) / 12, (tree.X + 144) / 6] = tree.Species == 0 ? '^' : 'o';
+        pixels[Row(tree.Y), Column(tree.X)] = tree.Species == 0 ? '^' : 'o';
         count++;
     }
     if (view.Alignment is { } path)
         for (long mm = 0; mm <= path.LengthMm; mm += 500)
         {
             var p = path.PointAt(mm);
-            pixels[(int)((p.Y - bounds.Bottom) / 12), (int)((p.X - bounds.Left) / 6)] = '=';
+            pixels[Row(p.Y), Column(p.X)] = '=';
         }
     Console.WriteLine($"Seed {seed} | {(show ? 1 : 0)} rail corridors | {count} trees");
-    for (int row = 19; row >= 0; row--)
+    for (int row = rows - 1; row >= 0; row--)
     {
-        for (int col = 0; col < 48; col++)
+        for (int col = 0; col < columns; col++)
             Console.Write(pixels[row, col] == 0 ? ' ' : pixels[row, col]);
         Console.WriteLine();
     }

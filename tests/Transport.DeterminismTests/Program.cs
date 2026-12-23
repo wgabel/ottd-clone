@@ -272,3 +272,20 @@ foreach (int dir in new[] { -1, 1 })
 }
 Check(!switches.Place(new(0, 60), new(40, 80), true) &&
     switches.RouteCount == 2, "reject a second turnout at the same point");
+
+var sandbox = new TrackBuilder();
+Check(sandbox.Place(new(-600, 300), new(600, 300)) &&
+    sandbox.LatestLengthMm == 1200000 && sandbox.Paths.Length == 1 &&
+    sandbox.Place(new(400, 300), new(440, 320), true) && sandbox.Dispatch() &&
+    sandbox.Active!.Line.Within(440, 320, 0.001), "1.2 km straight and turnout outside original field");
+var perimeter = new TrackBuilder();
+Check(perimeter.Place(new(500, -480), new(500, 480)) &&
+    !perimeter.Place(new(550, -481), new(550, 0)) &&
+    !perimeter.Place(new(-601, 240), new(-300, 240)) &&
+    !perimeter.Place(new(350, 240), new(601, 240)) &&
+    !perimeter.Place(new(-300, 450), new(-300, 481)), "expanded field accepts edges and rejects overflow");
+var centreWindow = new Window(-144, -120, 144, 120);
+var centreTrees = ForestGenerator.Sample(curvedScene, centreWindow).ToArray();
+Check(centreTrees.Length == 584 && ForestGenerator.Sample(curvedScene, Preview.Bounds)
+    .Where(t => t.X >= -144 && t.X < 144 && t.Y >= -120 && t.Y < 120).SequenceEqual(centreTrees),
+    "wider map preserves the original seeded forest");

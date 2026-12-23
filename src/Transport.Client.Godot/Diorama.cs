@@ -13,7 +13,7 @@ internal sealed class Diorama
     {
         var model = new Diorama();
         var bounds = Preview.Bounds;
-        model.Box(0, -2, 0, bounds.Right - bounds.Left + 96, 4, bounds.Top - bounds.Bottom, "93bd57");
+        model.Box(0, -2, 0, bounds.Right - bounds.Left, 4, bounds.Top - bounds.Bottom, "93bd57");
         int count = 0;
         var dark = new Color("126453");
         var light = new Color("61aa55");
