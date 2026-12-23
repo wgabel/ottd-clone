@@ -2,15 +2,15 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Transport.Simulation;
 
-// Version 1 stores only successful gameplay edits and their simulation times.
+// Version 2 saves scenario rules alongside the timed gameplay edits.
 // Replaying never invokes the shell, opens files or executes presentation commands.
-internal sealed class Session(uint seed)
+internal sealed class Session(uint seed, RailScenario? scenario = null)
 {
     internal uint Seed => seed;
-    internal TrackBuilder Tracks { get; } = new();
+    internal TrackBuilder Tracks { get; } = new(scenario);
     internal long Tick { get; private set; }
     private sealed record Edit(long At, string[] Args);
-    private sealed record Save(int Version, uint Seed, long Tick, List<Edit> Edits);
+    private sealed record Save(int Version, uint Seed, long Tick, List<Edit> Edits, RailScenario? Rules = null);
     private readonly List<Edit> edits = [];
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -18,6 +18,38 @@ internal sealed class Session(uint seed)
         RespectRequiredConstructorParameters = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
+
+    internal static Session Create(string[] options)
+    {
+        uint worldSeed = 12345;
+        var rules = new RailScenario();
+        var seen = new HashSet<string>();
+        for (int i = 0; i < options.Length; i++)
+        {
+            string key = options[i];
+            if (!seen.Add(key)) throw new InvalidDataException($"Duplicate option {key}.");
+            if (key == "--pine-crossing") { rules = rules with { TimberLine = true }; continue; }
+            if (++i == options.Length) throw new InvalidDataException($"Missing value for {key}.");
+            if (key == "--seed") { worldSeed = uint.Parse(options[i]); continue; }
+            int value = int.Parse(options[i]);
+            rules = key switch
+            {
+                "--width" => rules with { Width = value },
+                "--height" => rules with { Height = value },
+                "--min-track" => rules with { MinTrack = value },
+                "--min-radius" => rules with { MinRadius = value },
+                "--snap" => rules with { Snap = value },
+                "--clearance" => rules with { Clearance = value },
+                "--junction-lead" => rules with { JunctionLead = value },
+                "--loop-straight" => rules with { LoopStraight = value },
+                "--cars" => rules with { Cars = value },
+                "--speed-mps" => rules with { SpeedMps = value },
+                "--dwell-ms" => rules with { DwellMs = value },
+                _ => throw new InvalidDataException($"Unknown world option {key}. Type help world create.")
+            };
+        }
+        return new Session(worldSeed, rules);
+    }
 
     internal void Advance(long ms)
     {
@@ -54,7 +86,7 @@ internal sealed class Session(uint seed)
                 Require(Tracks.ChooseRoute(int.Parse(id)), "Unknown route or train in service.");
                 break;
             case ["train", "dispatch"]:
-                Require(Tracks.Dispatch(Tick), $"Recall trains and select at least {TrackBuilder.MinimumRouteMetres} m of track.");
+                Require(Tracks.Dispatch(Tick), $"Recall trains and select at least {Tracks.Rules.MinimumRouteMm / 1000d:g} m of track.");
                 break;
             case ["train", "dispatch", "--pair"]:
             case ["train", "dispatch", "--pair", "--delay-ms", _]:
@@ -78,7 +110,7 @@ internal sealed class Session(uint seed)
         try
         {
             using (var stream = File.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                JsonSerializer.Serialize(stream, new Save(1, Seed, Tick, edits), Options);
+                JsonSerializer.Serialize(stream, new Save(2, Seed, Tick, edits, Tracks.Rules), Options);
             File.Move(temp, path, true);
         }
         finally { File.Delete(temp); }
@@ -88,9 +120,11 @@ internal sealed class Session(uint seed)
     {
         using var stream = File.OpenRead(path);
         var save = JsonSerializer.Deserialize<Save>(stream, Options);
-        if (save is not { Version: 1, Tick: >= 0, Edits: not null })
+        if (save is not { Version: 1 or 2, Tick: >= 0, Edits: not null })
             throw new InvalidDataException("Invalid or unsupported save.");
-        var game = new Session(save.Seed);
+        var rules = save.Version == 1 ? RailScenario.Legacy : save.Rules ??
+            throw new InvalidDataException("Missing scenario rules.");
+        var game = new Session(save.Seed, rules);
         foreach (var edit in save.Edits)
         {
             if (edit?.Args == null || edit.Args.Any(a => a == null) || edit.At < game.Tick || edit.At > save.Tick)

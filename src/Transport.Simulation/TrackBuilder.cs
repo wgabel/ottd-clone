@@ -9,14 +9,20 @@ public readonly record struct Proposal(RailPose Start, RailPath? Path, bool Snap
     public bool Valid => Error is null && Path is not null;
 }
 
-// Session-local construction on the Pine Crossing test map. Turnouts attach to interiors of straight spans.
+// Construction in world coordinates. Turnouts attach to interiors of straight spans.
 public sealed partial class TrackBuilder
 {
     public ImmutableArray<RailPath> Paths { get; private set; } = [];
     // Each placement extends one open end. Chain IDs are indices of the first segment.
     private readonly List<(int Chain, bool Reverse)> links = [];
     public FreightShuttle? Active { get; private set; }
-    public const int MinimumRouteMetres = 75;
+    public RailScenario Rules { get; }
+    private readonly RailPath? protectedLine;
+    public TrackBuilder(RailScenario? scenario = null)
+    {
+        Rules = (scenario ?? new RailScenario()).Validate();
+        protectedLine = Rules.TimberLine ? PineCrossing.Line : null;
+    }
     private int protectedCount;
     public bool UndoBlocked => protectedCount > 0 && Paths.Length == protectedCount;
 
@@ -26,9 +32,9 @@ public sealed partial class TrackBuilder
     private bool StartService(long tickMs, LoopInterlocking? control)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tickMs);
-        if (Active != null || LatestLengthMm < MinimumRouteMetres * 1000) return false;
+        if (Active != null || LatestLengthMm < Rules.MinimumRouteMm) return false;
         DispatchedAtMs = tickMs;
-        Active = FreightShuttle.OnBuiltLine(SelectedRoute!, tickMs, control);
+        Active = FreightShuttle.OnBuiltLine(SelectedRoute!, tickMs, Rules, control);
         protectedCount = Paths.Length;
         return true;
     }
@@ -41,14 +47,15 @@ public sealed partial class TrackBuilder
         protectedCount = 0;
     }
 
-    private const double Snap = 4;
-    private static bool Inside(double x, double y) => Math.Abs(x) <= PineCrossing.HalfWidth && Math.Abs(y) <= PineCrossing.HalfHeight;
+    private bool Inside(double x, double y) =>
+        (Rules.Width is int w ? Math.Abs(x) <= w / 2d : x is >= int.MinValue and <= int.MaxValue) &&
+        (Rules.Height is int h ? Math.Abs(y) <= h / 2d : y is >= int.MinValue and <= int.MaxValue);
 
     public (RailPose Pose, int Parent) Anchor(BuildPoint point)
     {
         RailPose best = new(point.X, point.Y, 0);
         int parent = -1;
-        double limit = Snap;
+        double limit = Rules.Snap;
         for (int i = 0; i < Paths.Length; i++)
         {
             if (junctions.TryGetValue(i, out var join) && join.RejoinMm.HasValue) continue;
@@ -77,7 +84,7 @@ public sealed partial class TrackBuilder
         {
             if (Active != null) return new(start, null, false, "Recall the train before adding a turnout");
             if (FindJunction(from, to) is not { } join)
-                return new(start, null, false, "Start on a straight, 8 m from either end");
+                return new(start, null, false, $"Start on a straight, {Rules.MinTrack} m from either end");
             parent = join.Host;
             start = Paths[parent].PointAt(join.OffsetMm);
             if (join.Backward) start = start with { Angle = start.Angle + Math.PI };
@@ -87,7 +94,7 @@ public sealed partial class TrackBuilder
         if (!Inside(start.X, start.Y) || !Inside(to.X, to.Y)) return Reject("Outside build area");
         double dx = to.X - start.X, dy = to.Y - start.Y;
         double chord = double.Hypot(dx, dy);
-        if (chord < 8) return Reject("Minimum length 8 m");
+        if (chord < Rules.MinTrack) return Reject($"Minimum length {Rules.MinTrack} m");
 
         // For a circular arc the chord bisects the initial and final tangent angles.
         double heading = Math.Atan2(dy, dx);
@@ -99,13 +106,14 @@ public sealed partial class TrackBuilder
         if (Math.Abs(curvature) * mm / 1000 > Math.PI) mm--;
         var origin = snapped ? start : start with { Angle = heading };
         var path = new RailPath(origin, (mm, curvature));
-        if (Math.Abs(curvature) > 1d / 30) return Reject("Minimum radius 30 m", path);
+        if (Math.Abs(curvature) > 1d / Rules.MinRadius) return Reject($"Minimum radius {Rules.MinRadius} m", path);
 
-        // Shared clearance is allowed only in the first 30 m of a diverging turnout.
-        if (turnout && (mm < 30000 || curvature == 0 || Math.Abs((1 - Math.Cos(30 * curvature)) / curvature) < 6.25))
-            return Reject("Curve farther away from the straight within 30 m", path);
+        long lead = Rules.JunctionLead * 1000L;
+        if (turnout && (mm < lead || curvature == 0 ||
+            Math.Abs((1 - Math.Cos(Rules.JunctionLead * curvature)) / curvature) < Rules.TrackSpacing))
+            return Reject($"Curve farther from the straight within {Rules.JunctionLead} m", path);
 
-        return ValidatePath(path, parent, turnout ? 30000 : 7000);
+        return ValidatePath(path, parent, turnout ? lead : (Rules.Clearance + 1L) * 1000);
     }
 
     private Proposal ValidatePath(RailPath path, int parent, long sharedStart, long sharedEnd = 0)
@@ -113,22 +121,42 @@ public sealed partial class TrackBuilder
         long mm = path.LengthMm;
         var origin = path.PointAt(0);
         bool snapped = parent >= 0;
-        Proposal Reject(string reason, RailPath candidate) => new(origin, candidate, snapped, reason);
-        // A 0.5 m sample step plus 0.25 m clearance margin covers gaps between probes.
-        for (long d = 0; ; d = Math.Min(mm, d + 500))
+        var end = path.PointAt(mm);
+        bool straightInside = path.Spans.Length == 1 && path.Spans[0].Curvature == 0 &&
+            Inside(origin.X, origin.Y) && Inside(end.X, end.Y);
+
+        // Arc length bounds displacement. Skip a whole interval only if every point is safe.
+        // Retain the original half-metre probe grid and endpoint near possible conflicts.
+        string? Check(long first, long last)
         {
-            var p = path.PointAt(d);
-            if (!Inside(p.X, p.Y)) return Reject("Outside build area", path);
-            if (PineCrossing.Line.Within(p.X, p.Y, 11.25))
-                return Reject("Keep clear of the shuttle line", path);
-            for (int i = 0; i < Paths.Length; i++)
+            long mid = (first + last) / 2;
+            var centre = path.PointAt(Math.Min(mm, mid * 500));
+            double reach = (last - mid) * 0.5;
+            bool safe = straightInside || (Inside(centre.X - reach, centre.Y - reach) &&
+                Inside(centre.X + reach, centre.Y + reach));
+            if (safe && protectedLine?.Within(centre.X, centre.Y, Rules.TimberClearance + 0.25 + reach) == true)
+                safe = false;
+            for (int i = 0; safe && i < Paths.Length; i++)
+                safe = !Paths[i].Within(centre.X, centre.Y, Rules.TrackSpacing + reach);
+            if (safe) return null;
+            if (last - first > 32) return Check(first, mid) ?? Check(mid + 1, last);
+
+            for (long index = first; index <= last; index++)
             {
-                if (i == parent && (d < sharedStart || mm - d < sharedEnd)) continue;
-                if (Paths[i].Within(p.X, p.Y, 6.25)) return Reject("Track overlap", path);
+                long d = Math.Min(mm, index * 500);
+                var p = path.PointAt(d);
+                if (!Inside(p.X, p.Y)) return "Outside build area";
+                if (protectedLine?.Within(p.X, p.Y, Rules.TimberClearance + 0.25) == true)
+                    return "Keep clear of the shuttle line";
+                for (int i = 0; i < Paths.Length; i++)
+                {
+                    if (i == parent && (d < sharedStart || mm - d < sharedEnd)) continue;
+                    if (Paths[i].Within(p.X, p.Y, Rules.TrackSpacing)) return "Track overlap";
+                }
             }
-            if (d == mm) break;
+            return null;
         }
-        return new(origin, path, snapped, null);
+        return new(origin, path, snapped, Check(0, (mm + 499) / 500));
     }
 
     public bool Place(BuildPoint from, BuildPoint to, bool turnout = false)

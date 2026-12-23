@@ -1,14 +1,14 @@
 using Transport.World;
-using static Transport.Simulation.FreightShuttle;
+
 
 namespace Transport.Simulation;
 
 // Two opposing services on a single centered loop. Each train owns its approach
-// until its entire 65 m consist fits inside the 90 m parallel section.
+// until its entire consist fits inside the parallel section.
 // Compute the release events directly, so queries never advance a mutable clock.
 internal sealed class LoopInterlocking
 {
-    private readonly record struct Journey(long Run, long Delay)
+    private readonly record struct Journey(long Run, long Delay, int DwellMs)
     {
         public long Approach => Run / 2;
         public long Exit => Run - Approach;
@@ -16,13 +16,18 @@ internal sealed class LoopInterlocking
         public long Turnaround => Run + DwellMs + Delay;
     }
 
+    private readonly int Speed;
+    private readonly long HalfLengthMm, SignalOffsetMm;
     private readonly Journey red, blue;
     private readonly long firstRelease, interval;
 
-    public LoopInterlocking(RailPath loop, RailPath straight, int blueDelayMs)
+    public LoopInterlocking(RailPath loop, RailPath straight, int blueDelayMs, RailScenario rules)
     {
-        red = new((loop.LengthMm - 2 * HalfLengthMm) / Speed, 0);
-        blue = new((straight.LengthMm - 2 * HalfLengthMm) / Speed, blueDelayMs);
+        Speed = rules.SpeedMps;
+        HalfLengthMm = rules.HalfTrainMm;
+        SignalOffsetMm = rules.SignalMm;
+        red = new((loop.LengthMm - 2 * HalfLengthMm) / Speed, 0, rules.DwellMs);
+        blue = new((straight.LengthMm - 2 * HalfLengthMm) / Speed, blueDelayMs, rules.DwellMs);
         firstRelease = Math.Max(red.FirstArrival, blue.FirstArrival);
         interval = Math.Max(red.Turnaround, blue.Turnaround);
     }

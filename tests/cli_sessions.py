@@ -78,7 +78,7 @@ train list
     observed = run("--script", "-", stdin=curved)
     assert "valid=True" in observed
     resumed = run("--script", "-", stdin="world load curve.json\ntrain list\n")
-    assert observed.split("train=timber")[-1] == resumed.split("train=timber")[-1]
+    assert observed.split("train=red")[-1] == resumed.split("train=red")[-1]
     assert "tick_ms=1950" in resumed and "tracks=2" in resumed
     print("PASS preview, curved route and nonzero dispatch time round-trip")
 
@@ -103,3 +103,33 @@ train list
     assert run(*session, "help", "train", "dispatch") == dispatch
     assert (folder/"working.json").read_bytes() == before
     print("PASS help catalog, topics, shell, aliases and unknown topic")
+    open_world = run("--script", "-", stdin="""world create
+world status
+track build -50000 0 50000 0
+track list
+""")
+    assert "width_m=open height_m=open timber=False" in open_world
+    custom = run("--script", "-", stdin="""world create --width 100 --cars 2 --dwell-ms 700 --speed-mps 5 --snap 2 --min-track 4 --min-radius 15
+track build -50 10000 0 10000
+train dispatch
+simulation advance 4800
+world save custom.json
+world status
+train list
+""")
+    saved = ("--session", "custom.json")
+    assert run(*saved, "world", "status").strip() in custom
+    assert "next_ms=700" in custom
+    assert "26.005 m" in run(*saved, "help", "train", "dispatch")
+    assert "min_route_mm=26005" in custom and "snap_m=2 min_track_m=4" in custom
+    assert "Outside" in run(*saved, "track", "build", "0", "10000", "51", "10000", fail=True)
+    assert "positive" in run("world", "create", "--cars", "0", fail=True)
+    run("--script", "-", stdin="""world create --loop-straight 50 --cars 2
+track build -80 1500 80 1500
+track loop 0 1502
+train dispatch --pair
+""")
+    (folder/"old.json").write_text(json.dumps(dict(Version=1, Seed=12345, Tick=0, Edits=[])))
+    old = run("--session", "old.json", "world", "status")
+    assert "timber=True" in old and "min_loop_mm=240000" in old
+    print("PASS open world, custom rules, short loop and legacy replay")

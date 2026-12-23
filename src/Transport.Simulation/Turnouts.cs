@@ -101,9 +101,9 @@ public sealed partial class TrackBuilder
             if (span.Curvature != 0 || junctions.ContainsKey(links[i].Chain)) continue;
             var (sin, cos) = Math.SinCos(span.Start.Angle);
             long mm = (long)Math.Round(1000 * ((point.X - span.Start.X) * cos + (point.Y - span.Start.Y) * sin));
-            if (mm < 8000 || mm > span.LengthMm - 8000) continue;
+            if (mm < Rules.MinTrack * 1000L || mm > span.LengthMm - Rules.MinTrack * 1000L) continue;
             var pose = span.At(mm);
-            if (double.Hypot(point.X - pose.X, point.Y - pose.Y) > Snap) continue;
+            if (double.Hypot(point.X - pose.X, point.Y - pose.Y) > Rules.Snap) continue;
             bool backward = (target.X - pose.X) * cos + (target.Y - pose.Y) * sin < 0;
             return new(i, mm, backward);
         }

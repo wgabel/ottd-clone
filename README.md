@@ -25,6 +25,18 @@ world save "released.rail.json"
 exit
 ```
 
+New CLI worlds start empty. Both axes are open within signed 32-bit whole-metre coordinates. Godot starts with the Pine Crossing scenery and timber shuttle. Use `world create --pine-crossing` in the CLI for that setup. Add `--width 1200 --height 960` only if you want the old centered test boundaries. Each dimension is optional.
+
+```text
+world create --cars 2 --loop-straight 50
+track build -80 1500 80 1500
+track loop 0 1502
+train dispatch --pair
+world status
+```
+
+Use `help world create` for track geometry, speed and dwell options. `world status` reports the active limits. A route must fit the whole train plus one millisecond of travel. A loop needs a safe parallel section, four bends and end margins. The required straight varies with the train and track settings. Version 2 saves include these settings. Version 1 saves replay with their original bounded map, timber line and fixed layout.
+
 To build from scratch, run `dotnet run --project src/Transport.CLI -- shell`. Time advances only on command. Type `help` for the full command reference with parameters, units, defaults and examples. Use `help track` for a group, `help train dispatch` for one command or `help track preview loop` for a nested command. You can also append `--help` or `-h` to a command.
 
 To look up a command directly from PowerShell without opening the shell, run `dotnet run --project src/Transport.CLI -- help train dispatch`.
@@ -43,7 +55,7 @@ world save test.json
 
 | Command | Behavior |
 | --- | --- |
-| `world create [--seed N]`, `world status` | Reset to tick zero or inspect the current world. The default seed is 12345. |
+| `world create [--seed N] [OPTIONS]`, `world status` | Reset to tick zero or inspect the current world. The default seed is 12345. |
 | `world save FILE`, `world load FILE` | Write or restore a versioned JSON replay, including the seed, edit times and clock. Saving replaces the named file. |
 | `track build X Y X2 Y2`, `track turnout X Y X2 Y2`, `track loop X Y` | Place track in integer metres using the same snapping and clearance rules as Godot. Extend from an open end to curve. |
 | `track preview build X Y X2 Y2` | Check a placement without committing. Also accepts turnout and loop with their usual coordinates. |
@@ -51,7 +63,7 @@ world save test.json
 | `route list`, `route select N`, `route next` | Inspect paths and choose a one-based route before dispatch. |
 | `train dispatch [--pair [--delay-ms N]]`, `train recall` | Send a single train or a pair on a standalone loop. The optional delay applies to blue. Recall removes player services. |
 | `simulation advance MS`, `train list`, `signal list` | Advance by a nonnegative number of milliseconds or inspect current state. |
-| `map render [X Y WIDTH]` | Draw the entire map or a window centered on the given coordinates. Width is in metres. |
+| `map render [X Y WIDTH]` | Draw the default view or a window centered on the given coordinates. Width is in metres. |
 
 Use `--session FILE` before a command, shell or script to open a save and write changes on successful completion. For example, `dotnet run --project src/Transport.CLI -- --session demo.rail.json train list` reads the last saved state. Use one writer per file. Without this option, only explicit saves persist. Godot cannot yet load CLI saves.
 
@@ -92,12 +104,12 @@ If Godot is outside PATH, replace `godot` with `& 'C:\path\to\Godot_v4.8-stable_
 | Wheel | Zoom around train in follow mode, otherwise at pointer |
 | Q / E | Rotate |
 | R | Toggle the rail fixture and forest clearance |
-| M | Fit the whole test field on screen and leave follow mode |
+| M | Fit the original demo area on screen and leave follow mode |
 | Home | Reset to a fixed camera |
 
-## Explore the test field
+## Explore the world
 
-The buildable area spans 1,200 × 960 m. Press **B** for construction, then **M** for the whole field. Zoom in with the wheel over the open ground to the right of the original railway. Middle-drag to pan while building. **Home** returns to the original close-up. The first time you enter construction, the camera pulls back to give you room to lay longer track.
+Press **B** for construction, then **M** for an overview of the original 1,200 × 960 m demo area. You can pan and build beyond it. Zoom in with the wheel over the open ground to the right of the original railway. Middle-drag to pan while building. **Home** returns to the original close-up. The first time you enter construction, the camera pulls back to give you room to lay longer track.
 
 ## Build a curve
 
@@ -105,7 +117,7 @@ Press **B** and zoom out. In open space away from the shuttle, click two points 
 
 ## Run your own train
 
-In build mode, extend one continuous line to at least 75 m. The readout shows the length of the highlighted route. Press **T** to dispatch a second train and follow it. The 65 m train runs at 36 km/h and waits three seconds before reversing at each end. Space pauses both services.
+In build mode, build a continuous line longer than the train (66 m is enough with the default settings). The readout shows the length of the highlighted route. Press **T** to dispatch a second train and follow it. The 65 m train runs at 36 km/h and waits three seconds before reversing at each end. Space pauses both services.
 
 Press **T** again to recall your train. You can extend a running line, but the train keeps its original route until you recall and dispatch it again. Undo stops at track in use. The original timber shuttle stays on its own line.
 
@@ -117,7 +129,7 @@ From the repository root, run `.\Play.cmd --loop` for a ready-made example. The 
 
 ![Red and blue timber trains passing in Godot](docs/passing-loop.png)
 
-1. Press **B** and build a single straight segment at least 240 m long. Leave about 25 m of clear space beside it.
+1. Press **B** and build a single straight segment at least 182 m long with the default settings. Leave about 25 m of clear space beside it.
 2. Press **L** and hover over the straight. Move a little to either side of the rail to flip the preview. Click once to place both turnouts and the 90 m parallel section. **Z** undoes the entire loop.
 3. Press **P** while the loop is selected. The red train uses the detour and the blue train takes the straight. **T** recalls both.
 

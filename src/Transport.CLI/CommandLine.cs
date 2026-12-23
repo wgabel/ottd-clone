@@ -89,18 +89,17 @@ internal sealed class CommandLine
     {
         switch (args)
         {
-            case ["help" or "--help" or "-h", ..]: CommandHelp.Print(args[1..]); return;
-            case [.., "--help" or "-h"]: CommandHelp.Print(args[..^1]); return;
-            case ["world", "create"]:
-            case ["world", "create", "--seed", _]:
-                game = new Session(args.Length == 4 ? uint.Parse(args[3]) : 12345);
+            case ["help" or "--help" or "-h", ..]: CommandHelp.Print(args[1..], game.Tracks); return;
+            case [.., "--help" or "-h"]: CommandHelp.Print(args[..^1], game.Tracks); return;
+            case ["world", "create", ..]:
+                game = Session.Create(args[2..]);
                 break;
             case ["world", "save", var file]:
                 game.Write(file);
                 Console.WriteLine($"saved={file}");
                 return;
             case ["world", "load", var path]: game = Session.Read(path); break;
-            case ["world", "status"]: Views.Status(game); return;
+            case ["world", "status"]: Views.Status(game); Views.Rules(game); return;
             case ["simulation", "advance", var ms]: game.Advance(long.Parse(ms)); break;
             case ["track", "preview", "build" or "turnout", var ax, var ay, var bx, var by]:
                 Views.Proposal(game.Tracks.Preview(new(int.Parse(ax), int.Parse(ay)),

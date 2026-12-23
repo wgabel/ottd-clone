@@ -14,15 +14,16 @@ public readonly record struct TrainPose(long CentreMm, int SpeedMmPerSecond, Ter
 // Queries have no side effects. One cycle is two journeys and two terminal stops.
 public sealed class FreightShuttle
 {
-    public static FreightShuttle PineCrossing { get; } = new(Transport.World.PineCrossing.Line);
-    public const int Cars = 5, PitchMm = 13000, HalfLengthMm = Cars * PitchMm / 2;
+    // Compatibility accessors describe the built-in timber service only.
+    public const int PitchMm = 13000;
     public const long WestMm = 54000, EastMm = 234000;
-    internal const int Speed = 10; // mm per millisecond
-    public const int SignalOffsetMm = 36000;
-    internal const int DwellMs = 3000;
-    private const long RunMs = (EastMm - WestMm) / Speed;
-    private const long LegMs = RunMs + DwellMs;
-    public const long CycleMs = 2 * LegMs;
+    public static FreightShuttle PineCrossing { get; } =
+        new(Transport.World.PineCrossing.Line, RailScenario.Legacy, WestMm, EastMm);
+    public static int Cars => RailScenario.Legacy.Cars;
+    public static long HalfLengthMm => RailScenario.Legacy.HalfTrainMm;
+    public static long SignalOffsetMm => RailScenario.Legacy.SignalMm;
+    public static long CycleMs => PineCrossing.leg * 2;
+    public RailScenario Rules { get; }
     public RailPath Line { get; }
 
     private readonly long first, last, run, leg, departure;
@@ -30,34 +31,37 @@ public sealed class FreightShuttle
     private readonly bool blue;
     private readonly Terminal origin, destination;
 
-    internal static FreightShuttle OnBuiltLine(RailPath line, long departure, LoopInterlocking? control = null, bool blue = false)
+    internal static FreightShuttle OnBuiltLine(RailPath line, long departure, RailScenario rules, LoopInterlocking? control = null, bool blue = false)
     {
-        // Round travel down to a whole millisecond, leaving at most 9 mm extra at the far end.
-        long distance = line.LengthMm - 2 * HalfLengthMm;
-        return new(line, HalfLengthMm, HalfLengthMm + distance / Speed * Speed, Terminal.Start, Terminal.End, departure, control, blue);
+        // Round travel down to a whole millisecond so the consist fits at both ends.
+        long distance = line.LengthMm - 2 * rules.HalfTrainMm;
+        return new(line, rules, rules.HalfTrainMm, rules.HalfTrainMm + distance / rules.SpeedMps * rules.SpeedMps, Terminal.Start, Terminal.End, departure, control, blue);
     }
 
-    private FreightShuttle(RailPath line, long first = WestMm, long last = EastMm,
+    private FreightShuttle(RailPath line, RailScenario rules, long first, long last,
         Terminal origin = Terminal.Sawmill, Terminal destination = Terminal.Depot, long departure = 0, LoopInterlocking? control = null, bool blue = false)
     {
-        if (first >= last || first < HalfLengthMm || last + HalfLengthMm > line.LengthMm)
+        if (first >= last || first < rules.HalfTrainMm || last + rules.HalfTrainMm > line.LengthMm)
             throw new ArgumentException("Train exceeds track limits.");
+        Rules = rules;
         Line = line;
         this.departure = departure;
         this.first = first;
         this.last = last;
         this.origin = origin;
         this.destination = destination;
-        run = (last - first) / Speed;
+        run = (last - first) / rules.SpeedMps;
         this.control = control;
         this.blue = blue;
-        leg = run + DwellMs;
+        leg = run + rules.DwellMs;
     }
 
-    public static long CarCentre(long centreMm, int car)
+    public static long CarCentre(long centreMm, int car) => PineCrossing.VehicleCentre(centreMm, car);
+
+    public long VehicleCentre(long centreMm, int car)
     {
-        if ((uint)car >= Cars) throw new ArgumentOutOfRangeException(nameof(car));
-        return centreMm + (Cars / 2 - car) * PitchMm;
+        if ((uint)car >= Rules.Cars) throw new ArgumentOutOfRangeException(nameof(car));
+        return centreMm + (Rules.Cars - 1L - 2L * car) * PitchMm / 2;
     }
 
     public TrainPose At(long tickMs)
@@ -67,7 +71,7 @@ public sealed class FreightShuttle
         long phase = (tickMs - departure) % (2 * leg);
         bool outward = phase < leg;
         long elapsed = phase % leg;
-        int velocity = outward ? Speed : -Speed;
+        int velocity = outward ? Rules.SpeedMps : -Rules.SpeedMps;
         long centre = (outward ? first : last) + velocity * Math.Min(elapsed, run);
         bool moving = elapsed < run;
         return new(centre, moving ? velocity * 1000 : 0,

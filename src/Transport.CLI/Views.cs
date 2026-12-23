@@ -7,6 +7,13 @@ internal static class Views
     internal static void Status(Session s) =>
         Console.WriteLine($"seed={s.Seed} tick_ms={s.Tick} tracks={s.Tracks.Paths.Length} routes={s.Tracks.RouteCount} selected={s.Tracks.RouteNumber} length_mm={s.Tracks.LatestLengthMm}");
 
+    internal static void Rules(Session s)
+    {
+        var r = s.Tracks.Rules;
+        Console.WriteLine($"width_m={r.Width?.ToString() ?? "open"} height_m={r.Height?.ToString() ?? "open"} timber={r.TimberLine} cars={r.Cars} speed_mps={r.SpeedMps} dwell_ms={r.DwellMs}");
+        Console.WriteLine($"snap_m={r.Snap} min_track_m={r.MinTrack} min_radius_m={r.MinRadius} clearance_m={r.Clearance} junction_lead_m={r.JunctionLead} refuge_mm={r.RefugeMm} min_loop_mm={s.Tracks.MinimumLoopMm} min_route_mm={r.MinimumRouteMm}");
+    }
+
     internal static void Proposal(Proposal p) =>
         Console.WriteLine($"valid={p.Valid} snapped={p.Snapped} start={p.Start.X:F3},{p.Start.Y:F3} length_mm={p.Path?.LengthMm ?? 0} reason={p.Error ?? "none"}");
 
@@ -34,7 +41,7 @@ internal static class Views
 
     private static IEnumerable<(string Name, FreightShuttle Train)> Services(Session s)
     {
-        yield return ("timber", FreightShuttle.PineCrossing);
+        if (s.Tracks.Rules.TimberLine) yield return ("timber", FreightShuttle.PineCrossing);
         if (s.Tracks.Active != null) yield return ("red", s.Tracks.Active);
         if (s.Tracks.Opposing != null) yield return ("blue", s.Tracks.Opposing);
     }
@@ -52,7 +59,7 @@ internal static class Views
     internal static void Signals(Session s)
     {
         if (s.Tracks.Opposing == null) { Console.WriteLine("signals=0"); return; }
-        foreach (var (name, train) in Services(s).Skip(1))
+        foreach (var (name, train) in Services(s).Where(service => service.Name != "timber"))
         {
             var pose = train.At(s.Tick);
             foreach (var exit in new[] { Terminal.Start, Terminal.End })
@@ -62,32 +69,38 @@ internal static class Views
 
     internal static void Map(Session s, int x, int y, int width)
     {
-        if (width is < 10 or > 4000 || Math.Abs((long)x) > PineCrossing.HalfWidth ||
-            Math.Abs((long)y) > PineCrossing.HalfHeight)
-            throw new InvalidDataException("Choose a centre on the field and a width of 10 to 4000 m.");
+        if (width <= 0) throw new InvalidDataException("View width must be positive.");
         const int rows = 40, cols = 96;
         var grid = new char[rows, cols];
         void Put(double px, double py, char mark)
         {
             int col = (int)Math.Floor(cols * (0.5 + (px - x) / width));
-            int row = (int)Math.Floor(rows / 2d + (py - y) * cols / (width * 2));
+            int row = (int)Math.Floor(rows / 2d + (py - y) * cols / (width * 2d));
             if (row >= 0 && row < rows && col >= 0 && col < cols) grid[row, col] = mark;
         }
         void Draw(RailPath path, char mark)
         {
-            long step = Math.Max(1, width * 1000 / (cols * 2));
-            for (long d = 0; ; d = Math.Min(path.LengthMm, d + step))
+            long step = Math.Max(1, width * 1000L / (cols * 2));
+            foreach (long d in Preview.Samples(path, step, x, y, width / 2d))
             {
                 var p = path.PointAt(d);
                 Put(p.X, p.Y, mark);
-                if (d == path.LengthMm) break;
             }
         }
-        var scene = Preview.Scene(s.Seed, true) with { Built = s.Tracks.Paths };
-        foreach (var tree in ForestGenerator.Sample(scene, Preview.Bounds)) Put(tree.X, tree.Y, '^');
-        Draw(PineCrossing.Line, '=');
+        // Detail is a view choice. Never enumerate the entire world to draw a terminal map.
+        if (width <= 4000)
+        {
+            int Clip(long value) => (int)Math.Clamp(value, int.MinValue, int.MaxValue);
+            long half = width / 2L + 1;
+            var window = new Window(Clip(x - half), Clip(y - half), Clip(x + half), Clip(y + half));
+            var scene = s.Tracks.Rules.TimberLine ? Preview.Scene(s.Seed, true) :
+                new ScenerySnapshot(s.Seed, 1, [], []);
+            foreach (var tree in ForestGenerator.Sample(scene with { Built = s.Tracks.Paths }, window))
+                Put(tree.X, tree.Y, '^');
+        }
+        if (s.Tracks.Rules.TimberLine) Draw(PineCrossing.Line, '=');
         foreach (var path in s.Tracks.Paths) Draw(path, '=');
-        if (s.Tracks.SelectedRoute is { } selected) Draw(selected, '*');
+        if ((s.Tracks.Active?.Line ?? s.Tracks.SelectedRoute) is { } selected) Draw(selected, '*');
         foreach (var (name, train) in Services(s))
         {
             var p = train.Line.PointAt(train.At(s.Tick).CentreMm);
