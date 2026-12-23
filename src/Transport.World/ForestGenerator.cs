@@ -17,13 +17,19 @@ public readonly record struct Corridor(int X1, int Y1, int X2, int Y2,
         if (Kind == Structure.Tunnel || (Kind == Structure.Bridge && tree.Height < Clearance))
             return false;
 
-        double dx = (double)X2 - X1, dy = (double)Y2 - Y1;
-        double x = (double)tree.X - X1, y = (double)tree.Y - Y1;
-        double lengthSquared = dx * dx + dy * dy;
-        double t = lengthSquared == 0 ? 0 : Math.Clamp((x * dx + y * dy) / lengthSquared, 0, 1);
-        x -= t * dx;
-        y -= t * dy;
-        return x * x + y * y <= (double)HalfWidth * HalfWidth;
+        // Compare squared distances exactly. Rounding a projection can lose boundary trees.
+        Int128 dx = (long)X2 - X1, dy = (long)Y2 - Y1;
+        Int128 x = (long)tree.X - X1, y = (long)tree.Y - Y1;
+        Int128 width2 = (Int128)HalfWidth * HalfWidth;
+        Int128 along = x * dx + y * dy;
+        if (along <= 0) return x * x + y * y <= width2;
+        Int128 length2 = dx * dx + dy * dy;
+        if (along >= length2)
+            return (x - dx) * (x - dx) + (y - dy) * (y - dy) <= width2;
+
+        // Twice the triangle area fits in 64 unsigned bits for any three int32 points.
+        UInt128 cross = (UInt128)Int128.Abs(x * dy - y * dx);
+        return cross * cross <= (UInt128)width2 * (UInt128)length2;
     }
 }
 

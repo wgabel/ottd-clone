@@ -1,0 +1,26 @@
+# Agent skills
+
+The 13 imported skill directories are pinned in [the source manifest](agent-skill-sources.json). Preserve their supporting files, executable modes and licenses in .agents/vendor-licenses and find-skills/LICENSE. The five transport-* skills are local guidance inspired by Loomwork's motion, interface review, visual direction, polish and design system workflows. They use this repository's requirements.
+
+Read the relevant .agents/skills/<name>/SKILL.md and its task-specific references. These resources are development aids. They do not ship with the game. No native hooks are installed. Optional Impeccable live tools require a compatible external binary. Review optional scripts before execution.
+
+| Task | Skills |
+| --- | --- |
+| New behavior or architectural change | brainstorming, writing-plans, executing-plans |
+| Generation, geometry, saves or regressions | property-based-testing, test-driven-development, systematic-debugging |
+| Review and handoff | requesting-code-review, receiving-code-review, verification-before-completion |
+| Interfaces and camera | impeccable and applicable transport-* guides |
+| Schematic network diagrams | node-link-and-diagram-layout |
+| Skill maintenance | find-skills, writing-skills |
+
+## Verify the current prototype
+
+Run from the root with .NET 11. The tests use an executable runner. A successful build alone does not run the checks.
+
+```sh
+dotnet build -c Release
+dotnet run -c Release --no-build --project tests/Transport.DeterminismTests
+dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
+```
+
+Record failures with the seed and smallest reproducer. Compare the preview before construction and after demolition. The suite compares individual records and independent geometric expectations. It does not measure renderer performance or validate future vehicle, reservation and economy logic.
