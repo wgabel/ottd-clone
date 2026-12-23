@@ -15,49 +15,26 @@ public sealed partial class TrackBuilder
     public ImmutableArray<RailPath> Paths { get; private set; } = [];
     // Each placement extends one open end. Chain IDs are indices of the first segment.
     private readonly List<(int Chain, bool Reverse)> links = [];
-    public FreightShuttle? Active { get; private set; }
     public RailScenario Rules { get; }
     public RailTraffic Traffic { get; }
-    private readonly RailPath? protectedLine;
     public TrackBuilder(RailScenario? scenario = null)
     {
         Rules = (scenario ?? new RailScenario()).Validate();
-        protectedLine = Rules.TimberLine ? PineCrossing.Line : null;
         Traffic = new(this);
     }
-    private int protectedCount;
-    public bool UndoBlocked => protectedCount > 0 && Paths.Length == protectedCount ||
-        !Paths.IsEmpty && InService(Paths.Length - 1);
+    public bool UndoBlocked => !Paths.IsEmpty && InService(Paths.Length - 1);
 
-    public long DispatchedAtMs { get; private set; }
-    public bool Dispatch(long tickMs = 0) => StartService(tickMs);
-    private int pairDelayMs;
-
-    private bool StartService(long tickMs, RailPath? opposing = null, int blueDelayMs = 0)
+    // Lays the railway of the Pine Crossing world as ordinary track, one segment per span.
+    public void LayPineCrossing()
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(tickMs);
-        if (Active != null || !Traffic.IsEmpty || LatestLengthMm < Rules.MinimumRouteMm) return false;
-        protectedCount = Paths.Length;
-        Run(SelectedRoute!, opposing, tickMs, blueDelayMs);
-        return true;
-    }
-
-    private void Run(RailPath line, RailPath? opposing, long tickMs, int blueDelayMs)
-    {
-        var control = opposing == null ? null : new LoopInterlocking(line, opposing, blueDelayMs, Rules);
-        DispatchedAtMs = tickMs;
-        pairDelayMs = blueDelayMs;
-        Active = FreightShuttle.OnBuiltLine(line, tickMs, Rules, control);
-        Opposing = opposing == null ? null : FreightShuttle.OnBuiltLine(opposing, tickMs, Rules, control, blue: true);
-    }
-
-    public void Recall()
-    {
-        Active = null;
-        Opposing = null;
-        DispatchedAtMs = 0;
-        pairDelayMs = 0;
-        protectedCount = 0;
+        if (!Paths.IsEmpty) throw new InvalidOperationException("Lay Pine Crossing in an empty world.");
+        foreach (var span in PineCrossing.Line.Spans)
+        {
+            links.Add((0, false));
+            Paths = Paths.Add(new RailPath(span.Start, (span.LengthMm, span.Curvature)));
+        }
+        roots.Add(0);
+        SelectRoute(0);
     }
 
     private bool Inside(double x, double y) =>
@@ -95,7 +72,6 @@ public sealed partial class TrackBuilder
         var (start, parent) = Anchor(from);
         if (turnout)
         {
-            if (Active != null) return new(start, null, false, "Recall the train before adding a turnout");
             if (FindJunction(from, to) is not { } join)
                 return new(start, null, false, $"Start on a straight, {Rules.MinTrack} m from either end");
             parent = join.Host;
@@ -148,8 +124,6 @@ public sealed partial class TrackBuilder
             double reach = (last - mid) * 0.5;
             bool safe = straightInside || (Inside(centre.X - reach, centre.Y - reach) &&
                 Inside(centre.X + reach, centre.Y + reach));
-            if (safe && protectedLine?.Within(centre.X, centre.Y, Rules.TimberClearance + 0.25 + reach) == true)
-                safe = false;
             for (int i = 0; safe && i < Paths.Length; i++)
                 safe = !Paths[i].Within(centre.X, centre.Y, Rules.TrackSpacing + reach);
             if (safe) return null;
@@ -160,8 +134,6 @@ public sealed partial class TrackBuilder
                 long d = Math.Min(mm, index * 500);
                 var p = path.PointAt(d);
                 if (!Inside(p.X, p.Y)) return "Outside build area";
-                if (protectedLine?.Within(p.X, p.Y, Rules.TimberClearance + 0.25) == true)
-                    return "Keep clear of the shuttle line";
                 for (int i = 0; i < Paths.Length; i++)
                 {
                     if (i == parent && (d < sharedStart || mm - d < sharedEnd)) continue;

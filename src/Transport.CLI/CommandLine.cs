@@ -101,7 +101,7 @@ internal sealed class CommandLine
                 return;
             case ["world", "load", var path]: game = Session.Read(path); break;
             case ["world", "status"]: Views.Status(game); Views.Rules(game); return;
-            case ["simulation", "advance", var ms]: game.Advance(long.Parse(ms)); break;
+            case ["simulation", "run", var ticks]: game.Run(long.Parse(ticks)); break;
             case ["track", "preview", "build" or "turnout", var ax, var ay, var bx, var by]:
                 Views.Proposal(game.Tracks.Preview(new(int.Parse(ax), int.Parse(ay)),
                     new(int.Parse(bx), int.Parse(by)), args[2] == "turnout"));

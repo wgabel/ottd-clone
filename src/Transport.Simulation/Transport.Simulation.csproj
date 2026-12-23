@@ -7,7 +7,4 @@
   <ItemGroup>
     <ProjectReference Include="../Transport.World/Transport.World.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <InternalsVisibleTo Include="Transport.DeterminismTests" />
-  </ItemGroup>
 </Project>

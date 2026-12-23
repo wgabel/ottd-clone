@@ -8,7 +8,7 @@ Verify each construction milestone in an empty open world and an explicitly boun
 
 ## Starting point
 
-The [Pine Crossing preview](../README.md) runs in Godot 4.8 .NET with Forward+ and .NET 11. The CLI and desktop client share one immutable scenery fixture. The preview renders a moving timber shuttle, batched trees and track with directional shadows, SSAO, glow and 4x MSAA. The camera and track toggle are local to the client. The 288 m alignment combines two 90 m straights and two 54 m circular arcs of radius 72 m. Both clients use the same path and timetable. The CLI supports custom commands, scripts and versioned saves of the current state. Godot offers session-only placement and undo using headless line and tangent arc validation. Benchmark the current linear clearance scan and full scene rebuild before scaling the map. One extra shuttle can use a through route or a diverging branch from a straight main line. The simulation stores a turnout as a host segment and offset, with direction. Dispatch fixes the selected route until recall. A centered passing loop also supports two opposing trains on an isolated straight, with two approach blocks. The early arrival waits for both trains to clear their approaches. The CLI and Godot can delay blue departures by eight seconds. Release times are computed directly for this fixed layout. Test arbitrary delays, multiple loops and conflicting requests before generalizing the interlocking. Loading CLI saves in Godot (the shared `Transport.Persistence` library is ready), nested branches, arbitrary merges, network-wide reservations, the economy and Windows export verification remain open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and grade comparisons remain pending.
+The [Pine Crossing preview](../README.md) runs in Godot 4.8 .NET with Forward+ and .NET 11. The CLI and desktop client run the same `Transport.Persistence.Session`, with one tick clock and one save format. The client renders any number of trains, batched trees and track with directional shadows, SSAO, glow and 4x MSAA. Camera and track visibility are local to the client. The 288 m starting line combines two 90 m straights and two 54 m circular arcs of radius 72 m. It is ordinary track. The simulation stores a turnout as a host segment and offset, with direction. Benchmark the current linear clearance scan and full scene rebuild before scaling the map. Nested branches, arbitrary merges, the economy and Windows export verification remain open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and grade comparisons remain pending.
 
 **Platform** — Windows desktop first. Godot 4 .NET with Forward+ is the selected graphical client. No browser build. Keep the simulation, CLI and text renderer independent of Godot.
 
@@ -18,13 +18,17 @@ Keep the [architecture contracts](../AGENTS.md). Persist seeds, meaningful edits
 
 ## Fixed-tick traffic reference
 
-`Transport.Simulation.RailTraffic` is the bulk reference for step 3. One tick is one millisecond. Each tick moves trains, releases blocks behind the last wagon, then grants departures by longest wait and lowest train number. A train reserves the single track ahead and its next refuge together, or nothing. Trains keep to one track per direction, so they circulate around the terminals and refuges of a line. Admitting one train fewer than there are places prevents deadlock.
+`Transport.Simulation.RailTraffic` is the only train model and the bulk reference for step 3. It runs at 20 ticks per second, with speeds in whole millimetres per tick. The former closed-form timetable and its two-train interlocking are gone.
 
-With the timetable's release policy the model equals `LoopInterlocking` in position, speed, signals and waiting at every millisecond of seven scenarios. Normal traffic releases track earlier, so its meets are shorter than the timetable's. Further checks cover hour-long runs of three trains on one loop, three and five trains on two loops, tied requests, 60 seeded networks, split advances and reload mid-journey.
+Each tick moves trains, releases blocks behind the last wagon, then grants departures by longest wait and lowest train number. A train reserves the single track ahead and its next refuge together, or nothing. Trains keep to one track per direction, so they circulate around the ends and refuges of a line. A main line and its branches form one network. Each branch adds a block. `RailNetwork.Limit` admits fewer trains than there are places in any circle that could block itself for good.
 
-On one Linux container (.NET 11, Release, one unrepeated run, machine not isolated) a simulated day of three trains took 5.9 s. This is an observation for planning, not a benchmark. Saves hold the current state, so loading does not repeat that work. Adopt event-driven processing before relying on long fast-forwards.
+Reserving all or nothing can leave a train behind forever while others keep taking parts of what it needs. Seeded branch layouts showed this. A train therefore gives way to an older waiter that needs the same track, unless that waiter depends on it. Without the exception, giving way could itself block the line.
 
-Open: branches and networks shared by several lines, choosing the track at a loop dynamically, editing a line in service, and numbered trains in Godot. `train dispatch` and Godot still use the timetable.
+Checks cover hand-computed journeys, tied requests, hour-long runs of three trains on one loop and five on two, branches on either side of loops, 120 seeded networks, split runs and reload mid-journey.
+
+The model visits every train on every tick. In one unrepeated run on a shared Linux container (.NET 11, Release), a simulated day of three trains took 0.4 s including startup. At one tick per millisecond it took 5.9 s. This is an observation, not a benchmark. Larger fleets have not been measured. Adopt event-driven processing when measurements call for it.
+
+Open: networks of several joined lines, choosing the track at a loop dynamically, and editing a line in service.
 
 ## Separation required at every step
 

@@ -6,7 +6,7 @@ namespace Transport.Simulation;
 // Saved records hold only facts that cannot be derived from the others. Adding gameplay state means adding it here.
 // Track numbers are zero-based positions in Paths.
 public sealed record RailState(RailScenario Rules, ImmutableArray<RailPath> Paths, ImmutableArray<LinkState> Links,
-    ImmutableArray<JunctionState> Junctions, int SelectedRoute, ServiceState? Service);
+    ImmutableArray<JunctionState> Junctions, int SelectedRoute);
 
 // Chain is the first segment of a connected line. Reverse marks segments that extend its initial end.
 public readonly record struct LinkState(int Chain, bool Reverse);
@@ -14,22 +14,19 @@ public readonly record struct LinkState(int Chain, bool Reverse);
 // Track is the first segment of a branch or a whole loop that leaves Host at OffsetMm. Loops also rejoin it.
 public readonly record struct JunctionState(int Track, int Host, long OffsetMm, bool Backward, long? RejoinMm);
 
-// Train dispatch follows a fixed timetable on the route chosen at departure, even if that route is extended later.
-public sealed record ServiceState(long DispatchedAtMs, int ProtectedTracks, RailPath Line, RailPath? Opposing, int BlueDelayMs);
-
 public sealed record TrafficState(int LastId, ImmutableArray<TrainRecord> Trains);
 
-// Line is the chain of the main line. SinceMs is the due tick or the start of a wait, depending on State.
+// Track is the first segment of the train's main line or branch. Since is the due tick or the start of a wait, depending on State.
 // Reserved track follows from position, direction and next stop.
-public readonly record struct TrainRecord(int Id, int Line, TrainState State, bool ToEnd, int Stop, long CentreMm,
-    long SinceMs, int DelayMs, int Trips);
+public readonly record struct TrainRecord(int Id, int Track, TrainState State, bool ToEnd, int Stop, long CentreMm,
+    long Since, int Delay, int Trips);
 
 public sealed partial class TrackBuilder
 {
     public (RailState Tracks, TrafficState Traffic) Capture() =>
         (new(Rules, Paths, [.. links.Select(l => new LinkState(l.Chain, l.Reverse))],
             [.. junctions.OrderBy(j => j.Key).Select(j => new JunctionState(j.Key, j.Value.Host, j.Value.OffsetMm, j.Value.Backward, j.Value.RejoinMm))],
-            RouteNumber, Active == null ? null : new(DispatchedAtMs, protectedCount, Active.Line, Opposing?.Line, pairDelayMs)),
+            RouteNumber),
          Traffic.Capture());
 
     // Rebuilds the exact network. Placement rules are not applied again, so changing them never invalidates a saved line.
@@ -91,14 +88,6 @@ public sealed partial class TrackBuilder
         builder.Paths = state.Paths;
         Require(count == 0 ? state.SelectedRoute == 0 : state.SelectedRoute >= 1 && state.SelectedRoute <= builder.RouteCount, "selected route");
         if (count > 0) builder.SelectRoute(builder.roots[state.SelectedRoute - 1]);
-        if (state.Service is { } service)
-        {
-            Require(traffic.Trains.IsEmpty, "trains, both timetabled and numbered trains are running");
-            Require(service.DispatchedAtMs >= 0 && service.DispatchedAtMs <= tick && service.BlueDelayMs >= 0 &&
-                service.ProtectedTracks > 0 && service.ProtectedTracks <= count, "dispatched train");
-            builder.protectedCount = service.ProtectedTracks;
-            builder.Run(service.Line, service.Opposing, service.DispatchedAtMs, service.BlueDelayMs);
-        }
         builder.Traffic.Restore(traffic, tick, Require);
         return builder;
 
@@ -106,10 +95,20 @@ public sealed partial class TrackBuilder
     }
 }
 
+public sealed partial class TrackBuilder
+{
+    // Main line of a track that trains can be assigned to, or null for loops, extensions and unknown numbers.
+    internal int? TrainChain(int track)
+    {
+        if (!roots.Contains(track) || junctions.TryGetValue(track, out var j) && j.RejoinMm.HasValue) return null;
+        return MainChain(track);
+    }
+}
+
 public sealed partial class RailTraffic
 {
     internal TrafficState Capture() => new(lastId, [.. trains.Select(t => new TrainRecord(
-        t.Id, t.Line.Chain, t.State, t.ToEnd, t.Stop, t.Centre, t.Since, t.DelayMs, t.Trips))]);
+        t.Id, t.Route.Root, t.State, t.ToEnd, t.Stop, t.Centre, t.Since, t.Delay, t.Trips))]);
 
     internal void Restore(TrafficState state, long tick, Action<bool, string> require)
     {
@@ -117,30 +116,30 @@ public sealed partial class RailTraffic
         foreach (var saved in state.Trains)
         {
             string name = $"train {saved.Id}";
-            require(saved.Id > lastId && saved.Id <= state.LastId && saved.DelayMs >= 0 && saved.Trips >= 0 && tick <= long.MaxValue / 2, name);
+            require(saved.Id > lastId && saved.Id <= state.LastId && saved.Delay >= 0 && saved.Trips >= 0 && tick <= long.MaxValue / 2, name);
             lastId = saved.Id;
-            var line = lines.Find(l => l.Chain == saved.Line);
-            if (line == null)
-            {
-                require(builder.IsMainLine(saved.Line), name);
-                lines.Add(line = builder.CompileLine(saved.Line));
-            }
-            require(trains.Count(t => t.Line == line) < line.Capacity && saved.Stop >= 0 && saved.Stop <= line.LastStop, name);
+            require(builder.TrainChain(saved.Track) is int, name);
+            int chain = builder.TrainChain(saved.Track)!.Value;
+            var network = networks.Find(n => n.Chain == chain);
+            if (network == null) networks.Add(network = builder.CompileNetwork(chain));
+            var route = network.Routes.First(r => r.Root == saved.Track);
+            require(route.Outward.Path.LengthMm >= builder.Rules.MinimumRouteMm && Refusal(network, route) == null &&
+                saved.Stop >= 0 && saved.Stop <= route.LastStop, name);
             var train = new Train
             {
-                Id = saved.Id, Line = line, DelayMs = saved.DelayMs, Outward = line.Straight, Return = line.Detour, ToEnd = saved.ToEnd,
-                State = saved.State, Stop = saved.Stop, Centre = saved.CentreMm, Since = saved.SinceMs, Trips = saved.Trips
+                Id = saved.Id, Network = network, Route = route, Delay = saved.Delay, ToEnd = saved.ToEnd,
+                State = saved.State, Stop = saved.Stop, Centre = saved.CentreMm, Since = saved.Since, Trips = saved.Trips
             };
             var stops = train.Passage.Stops;
-            bool atTerminal = saved.Stop == (saved.ToEnd ? line.LastStop : 0);
-            long due = saved.State == TrainState.Stopped ? tick + builder.Rules.DwellMs + saved.DelayMs : tick;
+            bool atTerminal = saved.Stop == (saved.ToEnd ? route.LastStop : 0);
+            long due = saved.State == TrainState.Stopped ? tick + builder.Rules.DwellTicks + saved.Delay : tick;
             int previous = saved.Stop - (saved.ToEnd ? 1 : -1);
             require(saved.State switch
             {
-                TrainState.Queued => atTerminal && saved.CentreMm == 0 && saved.SinceMs <= due,
-                TrainState.Stopped => atTerminal && saved.CentreMm == stops[saved.Stop] && saved.SinceMs > tick && saved.SinceMs <= due,
-                TrainState.Waiting => !atTerminal && saved.CentreMm == stops[saved.Stop] && saved.SinceMs <= due,
-                TrainState.Moving => previous >= 0 && previous <= line.LastStop && saved.CentreMm != stops[saved.Stop] &&
+                TrainState.Queued => atTerminal && saved.CentreMm == 0 && saved.Since <= due,
+                TrainState.Stopped => atTerminal && saved.CentreMm == stops[saved.Stop] && saved.Since > tick && saved.Since <= due,
+                TrainState.Waiting => !atTerminal && saved.CentreMm == stops[saved.Stop] && saved.Since <= due,
+                TrainState.Moving => previous >= 0 && previous <= route.LastStop && saved.CentreMm != stops[saved.Stop] &&
                     saved.CentreMm >= Math.Min(stops[previous], stops[saved.Stop]) && saved.CentreMm <= Math.Max(stops[previous], stops[saved.Stop]),
                 _ => false
             }, name);
@@ -148,15 +147,9 @@ public sealed partial class RailTraffic
             if (train.State == TrainState.Queued) continue;
             train.Target = stops[train.Stop];
             train.Origin = train.State == TrainState.Moving ? stops[previous] : train.Centre;
-            // A train holds the track under it and everything up to its next stop.
-            long half = builder.Rules.HalfTrainMm;
-            long low = Math.Min(train.Centre, train.Target) - half, high = Math.Max(train.Centre, train.Target) + half;
-            foreach (var span in train.Passage.Spans)
-            {
-                if (span.ToMm <= low || span.FromMm >= high) continue;
-                require(line.Holders[span.Block] == 0, $"trains, {line.Holders[span.Block]} and {train.Id} hold the same track");
-                line.Holders[span.Block] = train.Id;
-            }
+            int other = Obstacle(train, train.Centre, train.Target);
+            require(other < 0, $"trains, {(other < 0 ? 0 : network.Holders[other])} and {train.Id} hold the same track");
+            Hold(train);
         }
         require(state.LastId >= lastId, "last train number");
         lastId = state.LastId;

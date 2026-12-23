@@ -7,11 +7,9 @@ public sealed partial class TrackBuilder
     // Scale a tangent S bend. The original template projects 30 m from a 32.175 m arc.
     private const double ArcRatio = 32175d / 30000;
     private static readonly double BendAngle = SolveAngle(ArcRatio);
-    private long MinimumBendM => Rules.FixedLoop ? Rules.PreferredBend :
-        (long)Math.Ceiling(Math.Max(Rules.MinRadius * Math.Sin(BendAngle),
+    private long MinimumBendM => (long)Math.Ceiling(Math.Max(Rules.MinRadius * Math.Sin(BendAngle),
             Rules.TrackSpacing / Math.Tan(BendAngle / 2)) + 0.001);
     public long MinimumLoopMm => Rules.RefugeMm + (4 * MinimumBendM + 2L * Rules.EndMargin) * 1000;
-    public FreightShuttle? Opposing { get; private set; }
     public bool IsLoop => IsBranch && junctions[roots[RouteNumber - 1]].RejoinMm.HasValue;
 
     private static double SolveAngle(double ratio)
@@ -32,7 +30,6 @@ public sealed partial class TrackBuilder
     {
         junction = default;
         Proposal Reject(string message) => new(new(point.X, point.Y, 0), null, false, message);
-        if (Active != null) return Reject("Recall the train with T first");
         if (FindJunction(point, point) is not { } hit || Paths[hit.Host].LengthMm < MinimumLoopMm)
             return Reject($"Need a straight of {MinimumLoopMm / 1000d:g} m for this train and track profile");
         if (InService(hit.Host)) return Reject("Recall the trains on this line first");
@@ -68,16 +65,5 @@ public sealed partial class TrackBuilder
         Paths = Paths.Add(proposal.Path!);
         SelectRoute(root);
         return true;
-    }
-
-    // Only a centred loop on an isolated straight guarantees a symmetric meet.
-    // The two single-track approaches exchange owners only after both trains reach the refuge.
-    public bool CanDispatchPair => IsLoop && Active == null &&
-        links.Count(link => link.Chain == links[junctions[roots[RouteNumber - 1]].Host].Chain) == 1;
-
-    public bool DispatchPair(long tickMs = 0, int blueDelayMs = 0)
-    {
-        if (blueDelayMs < 0 || !CanDispatchPair) return false;
-        return StartService(tickMs, Paths[junctions[roots[RouteNumber - 1]].Host], blueDelayMs);
     }
 }

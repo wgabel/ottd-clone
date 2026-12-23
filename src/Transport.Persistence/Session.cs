@@ -9,7 +9,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 4;
+    public const int SaveVersion = 5;
     public uint Seed { get; }
     public TrackBuilder Tracks { get; }
     public long Tick { get; private set; }
@@ -36,7 +36,7 @@ public sealed class Session
         {
             string key = options[i];
             if (!seen.Add(key)) throw new InvalidDataException($"Duplicate option {key}.");
-            if (key == "--pine-crossing") { rules = rules with { TimberLine = true }; continue; }
+            if (key == "--pine-crossing") { rules = rules with { PineForest = true }; continue; }
             if (++i == options.Length) throw new InvalidDataException($"Missing value for {key}.");
             if (key == "--seed") { worldSeed = uint.Parse(options[i]); continue; }
             int value = int.Parse(options[i]);
@@ -52,18 +52,27 @@ public sealed class Session
                 "--loop-straight" => rules with { LoopStraight = value },
                 "--cars" => rules with { Cars = value },
                 "--speed-mps" => rules with { SpeedMps = value },
-                "--dwell-ms" => rules with { DwellMs = value },
+                "--dwell-ticks" => rules with { DwellTicks = value },
                 _ => throw new InvalidDataException($"Unknown world option {key}. Type help world create.")
             };
         }
-        return new Session(worldSeed, rules);
+        return rules.PineForest ? PineCrossing(worldSeed, rules) : new Session(worldSeed, rules);
     }
 
-    public void Advance(long ms)
+    // The starting world of the desktop client. Its railway and train are ordinary ones that players can change.
+    public static Session PineCrossing(uint seed = 12345, RailScenario? rules = null)
     {
-        if (ms < 0 || ms > long.MaxValue - Tick) throw new InvalidDataException("Invalid time increment.");
-        Tracks.Traffic.AdvanceTo(Tick + ms);
-        Tick += ms;
+        var session = new Session(seed, (rules ?? new()) with { PineForest = true });
+        session.Tracks.LayPineCrossing();
+        if (session.Tracks.Traffic.Add(false) is { } error) throw new InvalidDataException(error);
+        return session;
+    }
+
+    public void Run(long ticks)
+    {
+        if (ticks < 0 || ticks > long.MaxValue - Tick) throw new InvalidDataException("Invalid number of ticks.");
+        Tracks.Traffic.Run(ticks);
+        Tick += ticks;
     }
 
     public void Apply(string[] args)
@@ -89,23 +98,17 @@ public sealed class Session
                 Require(Tracks.Undo(), Tracks.UndoBlocked ? "Recall trains before removing track." : "Nothing to undo.");
                 break;
             case ["route", "next"]:
-                Require(Tracks.CycleRoute(), "Need another route and recalled trains.");
+                Require(Tracks.CycleRoute(), "No other route.");
                 break;
             case ["route", "select", var id]:
-                Require(Tracks.ChooseRoute(int.Parse(id)), "Unknown route or train in service.");
-                break;
-            case ["train", "dispatch"]:
-                Require(Tracks.Dispatch(Tick), $"Recall trains and select at least {Tracks.Rules.MinimumRouteMm / 1000d:g} m of track.");
-                break;
-            case ["train", "dispatch", "--pair"]:
-            case ["train", "dispatch", "--pair", "--delay-ms", _]:
-                Require(Tracks.DispatchPair(Tick, args.Length == 5 ? int.Parse(args[4]) : 0),
-                    "Select a standalone loop, recall trains and use a nonnegative delay.");
+                Require(Tracks.ChooseRoute(int.Parse(id)), "Unknown route.");
                 break;
             case ["train", "recall"]:
-                Require(Tracks.Active != null || !Tracks.Traffic.IsEmpty, "No player trains to recall.");
-                Tracks.Recall();
+                Require(!Tracks.Traffic.IsEmpty, "No trains to recall.");
                 Tracks.Traffic.Clear();
+                break;
+            case ["train", "recall", "--selected"]:
+                Require(Tracks.Traffic.ClearSelected() > 0, "No trains on the selected line.");
                 break;
             case ["train", "add", ..]:
                 AddTrain(args[2..]);
@@ -129,7 +132,7 @@ public sealed class Session
             if (!seen.Add(key)) throw new InvalidDataException($"Duplicate option {key}.");
             if (i + 1 == options.Length) throw new InvalidDataException($"Missing value for {key}.");
             string value = options[i + 1];
-            if (key == "--delay-ms") delay = int.Parse(value);
+            if (key == "--delay-ticks") delay = int.Parse(value);
             else if (key == "--at")
                 atEnd = value switch
                 {
