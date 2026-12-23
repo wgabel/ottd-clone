@@ -16,7 +16,7 @@ public sealed partial class TrackBuilder
 
     public bool ChooseRoute(int number)
     {
-        if (Active != null || number < 1 || number > RouteCount) return false;
+        if (number < 1 || number > RouteCount) return false;
         SelectRoute(roots[number - 1]);
         return true;
     }
@@ -31,7 +31,7 @@ public sealed partial class TrackBuilder
 
     public bool CycleRoute()
     {
-        if (Active != null || RouteCount < 2) return false;
+        if (RouteCount < 2) return false;
         return ChooseRoute(RouteNumber % RouteCount + 1);
     }
 

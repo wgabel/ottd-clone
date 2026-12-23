@@ -27,11 +27,12 @@ dotnet run -c Release --no-build --project tests/Transport.DeterminismTests
 dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
 dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/signals.rail
 dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/traffic.rail
+dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/branch.rail
 python3 tests/cli_sessions.py
 ```
 
-The CLI suite uses Python 3 standard library only. On Windows use `py -3 tests/cli_sessions.py`. It launches the Release CLI in separate processes and checks persistence, script errors, route selection and replay.
+The CLI suite uses Python 3 standard library only. On Windows use `py -3 tests/cli_sessions.py`. It launches the Release CLI in separate processes and checks persistence, script errors, route selection and rejected saves.
 
-Record failures with the seed and smallest reproducer. Compare the preview before construction and after demolition. The suite checks procedural scenery, line geometry and the reversible shuttle schedule. It compares individual records and independent geometric expectations. It checks the fixed-tick traffic model against the loop timetable, then checks clearance, progress and replay with more trains. The suite takes about 20 seconds. It does not measure renderer performance or validate branches in scheduled traffic or future economy logic.
+Record failures with the seed and smallest reproducer. Compare the preview before construction and after demolition. The suite checks procedural scenery and line geometry. It compares individual records and independent geometric expectations. It checks the traffic model against journeys worked out by hand, then checks clearance, progress and reloads on 120 seeded railways with loops and branches. Random games are saved and reloaded after every command and must continue identically. The suite takes about 20 seconds. It does not measure renderer performance or validate future economy logic. After changing traffic rules, also run other seeds: rare layouts have exposed trains that never moved again.
 
-Build the Godot client separately and run the [scene smoke check](../README.md#check-the-prototype) after client changes. Verify the success marker and process exit code. The executable tests also check direct assembly dependencies. Replay parity is checked for the CLI session library, not for Godot, which does not use it yet.
+Build the Godot client separately and run the [scene smoke check](../README.md#check-the-prototype) after client changes. Verify the success marker and process exit code. The executable tests also check direct assembly dependencies. The smoke check also saves and opens a game through the shared session library.

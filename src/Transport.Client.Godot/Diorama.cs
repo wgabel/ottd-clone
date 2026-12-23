@@ -9,7 +9,7 @@ internal sealed class Diorama
 {
     private readonly List<(Transform3D Pose, Color Tint)> boxes = new(), pines = new(), logs = new();
 
-    public static int Build(Node3D root, ScenerySnapshot snapshot, Transport.World.Window bounds)
+    public static int Build(Node3D root, ScenerySnapshot snapshot, Transport.World.Window bounds, long? stationMm)
     {
         var model = new Diorama();
         model.Box((bounds.Left + bounds.Right) / 2f, -2, (bounds.Bottom + bounds.Top) / 2f, bounds.Right - bounds.Left, 4, bounds.Top - bounds.Bottom, "93bd57");
@@ -31,8 +31,8 @@ internal sealed class Diorama
                     tint.Lightened(layer * 0.055f)));
             }
         }
-        if (snapshot.Alignment is { } path) model.Track(path, bounds);
-        foreach (var extra in snapshot.Built) model.Track(extra, bounds, false);
+        foreach (var path in snapshot.Built) model.Track(path, bounds);
+        if (stationMm is { } stop) model.Stations(PineCrossing.Line, stop);
         Flush(root, new BoxMesh(), model.boxes);
         Flush(root, new CylinderMesh { TopRadius = 0, BottomRadius = 1, Height = 1, RadialSegments = 8 }, model.pines);
         return count;
@@ -46,8 +46,8 @@ internal sealed class Diorama
     private void Box(float x, float y, float z, float w, float h, float d, string color) =>
         boxes.Add((frame * new Transform3D(Basis.FromScale(new Vector3(w, h, d)), new Vector3(x, y, z)), new Color(color)));
 
-    // Draw only the short preview fixture. Metre intervals are disposable client geometry.
-    private void Track(RailPath path, Transport.World.Window bounds, bool terminals = true)
+    // Metre intervals inside the window are disposable client geometry.
+    private void Track(RailPath path, Transport.World.Window bounds)
     {
         foreach (long mm in Preview.Samples(path, 1000, (bounds.Left + bounds.Right) / 2d,
                      (bounds.Top + bounds.Bottom) / 2d, System.Math.Max(bounds.Right - bounds.Left, bounds.Top - bounds.Bottom) / 2d + 4))
@@ -61,19 +61,24 @@ internal sealed class Diorama
             foreach (int side in new[] { -1, 1 })
                 Box(0, 0.44f, side, length + 0.025f, 0.2f, 0.2f, "aab4ba");
         }
-        if (!terminals) return;
-        foreach (long end in new[] { 1000L, path.LengthMm - 1000 })
+    }
+
+    // Decoration for the starting line. Trains stop with their centre at the given distance from each end.
+    private void Stations(RailPath path, long stop)
+    {
+        foreach (var (end, outside) in new[] { (0L, -1.2f), (path.LengthMm, 1.2f) })
         {
             frame = Frame(path.PointAt(end));
-            Box(0, 1, 0, 0.6f, 1.5f, 3, "343b43");
-            Box(0, 1.8f, 0, 0.8f, 0.6f, 3.6f, "d83928");
-            Box(0, 1.8f, 0, 0.9f, 0.62f, 1.2f, "fff4cd");
+            Box(outside, 1, 0, 0.6f, 1.5f, 3, "343b43");
+            Box(outside, 1.8f, 0, 0.8f, 0.6f, 3.6f, "d83928");
+            Box(outside, 1.8f, 0, 0.9f, 0.62f, 1.2f, "fff4cd");
         }
-        frame = Frame(path.PointAt(FreightShuttle.WestMm));
+        frame = Frame(path.PointAt(stop));
         Platform(0, "be452e");
-        frame = Frame(path.PointAt(FreightShuttle.EastMm));
+        frame = Frame(path.PointAt(path.LengthMm - stop));
         Platform(0, "167777");
     }
+
     private void Platform(float x, string roof)
     {
         Box(x, 0.6f, -5.3f, 68, 1.2f, 4.8f, "b9ac92");
@@ -98,32 +103,39 @@ internal sealed class Diorama
         }
     }
 
-    public static Node3D CreateTrain(RailScenario rules, bool opposing = false)
+    // Body and roof colors repeat after the last pair. The number above the engine identifies a train.
+    private static readonly (string Body, string Roof)[] Liveries =
+        [("d83928", "cb3322"), ("1874bf", "13578d"), ("e0a21b", "b87f0c"), ("7b4bb0", "5d3489"), ("1f8f7a", "146b5b")];
+
+    public static Node3D CreateTrain(int id, int cars)
     {
-        var root = new Node3D { Name = "Freight" };
-        for (int car = 0; car < rules.Cars; car++)
+        var root = new Node3D { Name = $"Train{id}" };
+        for (int car = 0; car < cars; car++)
         {
             var body = new Node3D();
             root.AddChild(body);
             var model = new Diorama();
-            model.Vehicle(car, opposing);
+            model.Vehicle(car, Liveries[(id - 1) % Liveries.Length]);
             Flush(body, new BoxMesh(), model.boxes);
             Flush(body, new CylinderMesh { TopRadius = 1, BottomRadius = 1, Height = 1, RadialSegments = 10 }, model.logs);
         }
+        // Fixed on-screen size keeps numbers readable at any zoom.
+        root.GetChild<Node3D>(0).AddChild(new Label3D
+        {
+            Text = id.ToString(), Position = new Vector3(0, 11, 0), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            FixedSize = true, PixelSize = 0.0012f, FontSize = 40, OutlineSize = 14, NoDepthTest = true,
+            Modulate = new Color("fff4cd"), OutlineModulate = new Color("142638")
+        });
         return root;
     }
 
-    public static void PlaceTrain(Node3D root, FreightShuttle service, long centreMm, bool opposing = false)
+    public static void PlaceTrain(Node3D root, RailScenario rules, RailPath path, long centreMm)
     {
-        for (int car = 0; car < service.Rules.Cars; car++)
-        {
-            int slot = opposing ? service.Rules.Cars - 1 - car : car;
-            var pose = VehiclePlacement.At(service.Line, service.VehicleCentre(centreMm, slot));
-            root.GetChild<Node3D>(car).Transform = Frame(opposing ? pose with { Angle = pose.Angle + System.Math.PI } : pose);
-        }
+        for (int car = 0; car < rules.Cars; car++)
+            root.GetChild<Node3D>(car).Transform = Frame(VehiclePlacement.At(path, rules.VehicleCentre(centreMm, car)));
     }
 
-    private void Vehicle(int car, bool opposing)
+    private void Vehicle(int car, (string Body, string Roof) livery)
     {
         const float x = 0;
         Box(x, 1.48f, 0, 12.5f, 0.6f, 3.4f, "283843");
@@ -131,11 +143,11 @@ internal sealed class Diorama
             Box(x + 4 * end, 0.93f, 0, 3, 0.78f, 3.1f, "192431");
         if (car == 0)
         {
-            Box(x, 2.75f, 0, 12, 2, 3.6f, opposing ? "1874bf" : "d83928");
+            Box(x, 2.75f, 0, 12, 2, 3.6f, livery.Body);
             Box(x, 2.52f, 0, 12.1f, 0.44f, 3.66f, "ffe2a0");
             Box(x + 2.5f, 4.45f, 0, 4.5f, 1.5f, 3.65f, "ffdb92");
             Box(x + 2.5f, 4.47f, 0, 4.55f, 1, 3.72f, "1b3946");
-            Box(x + 2.5f, 5.32f, 0, 5, 0.32f, 4, opposing ? "13578d" : "cb3322");
+            Box(x + 2.5f, 5.32f, 0, 5, 0.32f, 4, livery.Roof);
             for (int i = 0; i < 6; i++)
                 Box(x - 5 + i * 0.7f, 3.8f, 0, 0.38f, 0.18f, 2.4f, "3b4851");
             foreach (int side in new[] { -1, 1 })

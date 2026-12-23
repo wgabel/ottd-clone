@@ -15,26 +15,29 @@ with tempfile.TemporaryDirectory() as tmp:
     commands = """world create --seed 12345
 track build -180 200 180 200
 track loop 0 202
-train dispatch --pair --delay-ms 8000
-simulation advance 18000
+train add
+train add --at end --delay-ticks 160
+simulation run 360
 train list
 signal list
 map render 0 210 420
 world save "copy one.json"
 """
     output = run(*session, "--script", "-", stdin=commands)
-    assert "waiting=True" in output and "4750" in output and "STOP" in output
-    assert "red" in output and "blue" in output
+    assert "state=Waiting" in output and 'reason="end-approach held by train 2"' in output and output.count("STOP") == 2
     snapshot = run(*session, "train", "list")
     assert snapshot in output
-    run(*session, "simulation", "advance", "4750")
-    assert run(*session, "signal", "list").count("CLEAR") == 2
+    # Train 2 stops in the loop 104 ticks later. Its last wagon frees the single track 25 ticks before that.
+    run(*session, "simulation", "run", "78")
+    assert run(*session, "signal", "list").count("CLEAR") == 0
+    run(*session, "simulation", "run", "1")
+    assert run(*session, "signal", "list").count("CLEAR") == 1
     run(*session, "world", "load", "copy one.json")
     assert run(*session, "train", "list") == snapshot
     before = (folder/"working.json").read_bytes()
     run(*session, "track", "undo", fail=True)
-    run(*session, "simulation", "advance", "-1", fail=True)
-    run(*session, "simulation", "advance", str(2**63-1), fail=True)
+    run(*session, "simulation", "run", "-1", fail=True)
+    run(*session, "simulation", "run", str(2**63-1), fail=True)
     (folder/"bad.json").write_text('{"Version":999}')
     run(*session, "world", "load", "bad.json", fail=True)
     assert before == (folder/"working.json").read_bytes()
@@ -49,59 +52,54 @@ track build -100 60 100 60
 track turnout 0 60 40 80
 route list
 route select 1
-train dispatch
-simulation advance 4700
+train add
+simulation run 94
 train list
 """)
     assert "x_m=-20.500" in run("--script", str(scenario))
     assert "line 2" in run("--script", "-", stdin="world create\ntrack build 0 0 0 0\n", fail=True)
     assert "seed=46" in run("shell", stdin="world create --seed 46\nworld status\nexit\n")
     print("PASS custom construction, route selection, script errors and shell")
-    # A save is a closed set of gameplay edits. Never execute arbitrary script commands from it.
-    saved = json.loads((folder/"copy one.json").read_text())
-    saved["Edits"][0]["Args"] = ["world", "save", "unexpected.json"]
-    (folder/"unsafe.json").write_text(json.dumps(saved))
-    run("world", "load", "unsafe.json", fail=True)
-    assert not (folder/"unexpected.json").exists()
     run(*session, "--script", "-", stdin="world create\ntrack build 0 0 0 0\n", fail=True)
     assert "routes=1" in run(*session, "world", "status")
-    print("PASS restricted replay and failed script rollback")
+    print("PASS failed script rollback")
     curved = """world create --seed 334
 track build -50 55 -10 55
 track preview build -10 55 30 75
 track build -10 55 30 75
-simulation advance 450
-train dispatch
-simulation advance 1500
+simulation run 9
+train add
+simulation run 30
 world save curve.json
 train list
 """
     observed = run("--script", "-", stdin=curved)
     assert "valid=True" in observed
     resumed = run("--script", "-", stdin="world load curve.json\ntrain list\n")
-    assert observed.split("train=red")[-1] == resumed.split("train=red")[-1]
-    assert "tick_ms=1950" in resumed and "tracks=2" in resumed
-    print("PASS preview, curved route and nonzero dispatch time round-trip")
+    assert observed.split("train=1")[-1] == resumed.split("train=1")[-1] and "train=1" in resumed
+    assert "tick=39" in resumed and "tracks=2" in resumed
+    print("PASS preview, curved route and nonzero start tick round-trip")
 
     full = run("help")
     assert full == run("--help") == run("-h")
     for topic in ("world create", "world save", "world load", "world status", "track build",
                   "track turnout", "track loop", "track undo", "track list", "track preview build",
                   "track preview loop", "track preview turnout", "route list", "route select",
-                  "route next", "train dispatch", "train recall", "train list", "signal list",
-                  "simulation advance", "map render", "shell", "--script", "--session", "exit",
-                  "--train", "--built-train", "--branch", "--through", "--loop", "--signals", "SEED"):
+                  "route next", "train add", "train remove", "train recall", "train list", "block list", "signal list",
+                  "simulation run", "map render", "shell", "--script", "--session", "exit", "SEED"):
         detail = run("help", *topic.split())
         assert topic in detail and topic in full and len(detail.splitlines()) >= 2, topic
     group = run("help", "track")
-    assert "track build" in group and "track preview loop" in group and "train dispatch" not in group
-    dispatch = run("train", "dispatch", "--help")
-    assert "--delay-ms" in dispatch and "milliseconds" in dispatch and "--pair" in dispatch
+    assert "track build" in group and "track preview loop" in group and "train add" not in group
+    adding = run("train", "add", "--help")
+    assert "--delay-ticks" in adding and "--at start|end" in adding and "20 ticks" in run("help", "simulation", "run")
     assert "12345" in run("shell", stdin="help world create\nexit\n")
     assert "Unknown help topic" in run("help", "bogus", fail=True)
-    assert run("--signals", "--help") == run("help", "--signals")
+    # Commands of the former timetable are gone.
+    for old in (("train", "dispatch"), ("simulation", "advance", "1000"), ("--signals", "18000"), ("--train", "0")):
+        assert run(*old, fail=True).strip()
     before = (folder/"working.json").read_bytes()
-    assert run(*session, "help", "train", "dispatch") == dispatch
+    assert run(*session, "help", "train", "add") == adding
     assert (folder/"working.json").read_bytes() == before
     print("PASS help catalog, topics, shell, aliases and unknown topic")
     open_world = run("--script", "-", stdin="""world create
@@ -109,31 +107,35 @@ world status
 track build -50000 0 50000 0
 track list
 """)
-    assert "width_m=open height_m=open timber=False" in open_world
-    custom = run("--script", "-", stdin="""world create --width 100 --cars 2 --dwell-ms 700 --speed-mps 5 --snap 2 --min-track 4 --min-radius 15
+    assert "width_m=open height_m=open pine_forest=False" in open_world
+    custom = run("--script", "-", stdin="""world create --width 100 --cars 2 --dwell-ticks 14 --speed-mps 5 --snap 2 --min-track 4 --min-radius 15
 track build -50 10000 0 10000
-train dispatch
-simulation advance 4800
+train add
+simulation run 96
 world save custom.json
 world status
 train list
 """)
     saved = ("--session", "custom.json")
     assert run(*saved, "world", "status").strip() in custom
-    assert "next_ms=700" in custom
-    assert "26.005 m" in run(*saved, "help", "train", "dispatch")
-    assert "min_route_mm=26005" in custom and "snap_m=2 min_track_m=4" in custom
-    assert "Outside" in run(*saved, "track", "build", "0", "10000", "51", "10000", fail=True)
+    assert "next_ticks=14" in custom
+    assert "26.25 m" in run(*saved, "help", "train", "add")
+    assert "min_route_mm=26250" in custom and "snap_m=2 min_track_m=4" in custom
+    assert "Outside" in run(*saved, "track", "build", "20", "10040", "51", "10040", fail=True)
     assert "positive" in run("world", "create", "--cars", "0", fail=True)
     run("--script", "-", stdin="""world create --loop-straight 50 --cars 2
-track build -80 1500 80 1500
+track build -112 1500 112 1500
 track loop 0 1502
-train dispatch --pair
+train add
+train add --at end
 """)
-    (folder/"old.json").write_text(json.dumps(dict(Version=1, Seed=12345, Tick=0, Edits=[])))
-    old = run("--session", "old.json", "world", "status")
-    assert "timber=True" in old and "min_loop_mm=240000" in old
-    print("PASS open world, custom rules, short loop and legacy replay")
+    for version in (1, 2, 3, 4):
+        (folder/"old.json").write_text(json.dumps(dict(Version=version, Seed=12345, Tick=0, Edits=[])))
+        assert f"format {version}" in run("--session", "old.json", "world", "status", fail=True)
+    for text in ("", "[]", "{", "{}", "null"):
+        (folder/"junk.json").write_text(text)
+        assert run("--session", "junk.json", "world", "status", fail=True).strip()
+    print("PASS open world, custom rules, short loop and rejected old or broken saves")
 
     # Three numbered trains on two loops. The example must stay runnable.
     example = run("--script", str(root/"examples/traffic.rail"))
@@ -144,10 +146,10 @@ track build 600 0 1200 0
 track loop 300 2
 track loop 900 2
 train add
-train add --at end --delay-ms 2500
-simulation advance 30000
+train add --at end --delay-ticks 50
+simulation run 600
 train add
-simulation advance 47123
+simulation run 943
 world save traffic.json
 train list
 block list
@@ -158,34 +160,45 @@ signal list
     for query in (("train", "list"), ("block", "list"), ("signal", "list")):
         observed = run(*fleet, *query)
         assert observed and observed in live
-    assert json.loads((folder/"traffic.json").read_text())["Version"] == 3
+    assert json.loads((folder/"traffic.json").read_text())["Version"] == 5
     before = (folder/"traffic.json").read_bytes()
-    for bad, reason in ((("add", "--at", "middle"), "--at start"), (("add", "--delay-ms", "-1"), "nonnegative"),
-                        (("add", "--delay-ms"), "Missing value"), (("add", "--at", "end", "--at", "end"), "Duplicate"),
+    for bad, reason in ((("add", "--at", "middle"), "--at start"), (("add", "--delay-ticks", "-1"), "nonnegative"),
+                        (("add", "--delay-ticks"), "Missing value"), (("add", "--at", "end", "--at", "end"), "Duplicate"),
                         (("add", "--speed", "1"), "Unknown train option"), (("remove", "9"), "Unknown train"),
-                        (("dispatch",), "Recall")):
+                        (("recall", "--all"), "Unknown command")):
         assert reason in run(*fleet, "train", *bad, fail=True)
     assert "Recall" in run(*fleet, "track", "undo", fail=True)
     assert "Recall" in run(*fleet, "track", "build", "1200", "0", "1300", "0", fail=True)
     assert (folder/"traffic.json").read_bytes() == before
     # One long run and two processes must agree.
-    straight = run("--script", "-", stdin="world load traffic.json\nsimulation advance 600000\ntrain list\nblock list\n")
-    run(*fleet, "simulation", "advance", "250000")
-    run(*fleet, "simulation", "advance", "350000")
+    straight = run("--script", "-", stdin="world load traffic.json\nsimulation run 12000\ntrain list\nblock list\n")
+    run(*fleet, "simulation", "run", "5000")
+    run(*fleet, "simulation", "run", "7000")
     assert run(*fleet, "train", "list") + run(*fleet, "block", "list") in straight
     run(*fleet, "train", "remove", "2")
     assert "train=2 " not in run(*fleet, "train", "list") and "train=2" not in run(*fleet, "block", "list")
     run(*fleet, "train", "recall")
     assert "blocks=0" in run(*fleet, "block", "list")
-    assert "at most 1 " in run("--script", "-", stdin="track build 0 0 400 0\ntrain add\ntrain add\n", fail=True)
-    print("PASS numbered trains, waits, blocks, invalid input, version 3 saves and split advances")
+    assert "no passing loop" in run("--script", "-", stdin="track build 0 0 400 0\ntrain add\ntrain add\n", fail=True)
+    print("PASS numbered trains, waits, blocks, invalid input, saves and split runs")
 
-    # A version 2 file keeps its rules and paired service.
-    old = json.loads((folder/"custom.json").read_text())
-    old["Version"] = 2
-    (folder/"v2.json").write_text(json.dumps(old))
-    assert run("--session", "v2.json", "train", "list") == run("--session", "custom.json", "train", "list")
-    old["Version"] = 4
-    (folder/"v4.json").write_text(json.dumps(old))
-    assert "unsupported" in run("--session", "v4.json", "world", "status", fail=True)
-    print("PASS version 2 saves load and unknown versions are rejected")
+    # A branch and the main line share one loop. The example must stay runnable.
+    branch = run("--script", str(root/"examples/branch.rail"))
+    assert "route=3 trips" in branch and "route=1 trips" in branch and "block=branch3" in branch
+    run("--script", "-", stdin=(root/"examples/branch.rail").read_text() + "world save branch.json\n")
+    both = ("--session", "branch.json")
+    run(*both, "simulation", "run", "36000")
+    assert all(int(line.split("trips=")[1].split()[0]) > 5 for line in run(*both, "train", "list").splitlines() if line.startswith("train="))
+    run(*both, "train", "recall", "--selected")
+    assert "trains=0" in run(*both, "train", "list")
+    assert "No trains" in run(*both, "train", "recall", "--selected", fail=True)
+
+    # The desktop client's starting world is an ordinary game.
+    pine = ("--session", "pine.json")
+    run(*pine, "world", "create", "--pine-crossing")
+    run(*pine, "simulation", "run", "446")
+    assert "state=Stopped heading=End next_ticks=60" in run(*pine, "train", "list")
+    assert "Recall" in run(*pine, "track", "undo", fail=True)
+    run(*pine, "train", "recall")
+    assert "tracks=3" in run(*pine, "track", "undo")
+    print("PASS branch traffic, recall by line and the Pine Crossing world")

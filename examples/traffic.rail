@@ -9,7 +9,8 @@ train add --at start
 train add --at end
 # Train 2 queues until train 1 has cleared the approach to the first loop.
 train list
-simulation advance 30000
+# 30 seconds at 20 ticks per second.
+simulation run 600
 # One train now holds the single track between the loops. The others explain what they wait for.
 train list
 block list

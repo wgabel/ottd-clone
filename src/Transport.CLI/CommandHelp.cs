@@ -3,8 +3,7 @@ using Transport.World;
 
 internal static class CommandHelp
 {
-    internal const string Welcome = "Type help for all commands, help track for a group, or help train dispatch for details.";
-    private const string Time = "MS is the elapsed time in whole milliseconds, starting at zero.";
+    internal const string Welcome = "Type help for all commands, help track for a group, or help train add for details.";
     private const string Seed = "SEED ranges from 0 to 4294967295. Default 12345.";
     private const string Points = "X Y is the start and X2 Y2 is the destination, in whole metres.";
 
@@ -22,55 +21,50 @@ internal static class CommandHelp
         ("World and saves", [
             new("world create", "[--seed SEED] [OPTIONS]", "Reset the world and clock. " + Seed +
                 "\n--width M, --height M set centered extents independently. Omit for open axes." +
-                "\n--pine-crossing adds the timber railway and its forest. Default is an empty network." +
+                "\n--pine-crossing starts with a timber line, one train and a forest, as in the desktop client. Default is an empty network." +
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +
                 $"\n--junction-lead M ({Defaults.JunctionLead}), --loop-straight M ({Defaults.LoopStraight}, extended for train clearance)." +
-                $"\n--cars N ({Defaults.Cars}), --speed-mps N ({Defaults.SpeedMps}), --dwell-ms N ({Defaults.DwellMs}). Positive integers, snap and dwell may be zero.", "world create --seed 12345"),
-            new("world status", "", "Show seed, elapsed milliseconds, track and route counts, selected route, length in mm and active scenario rules."),
+                $"\n--cars N ({Defaults.Cars}), --speed-mps N ({Defaults.SpeedMps}), --dwell-ticks N ({Defaults.DwellTicks}). Positive integers, snap and dwell may be zero.", "world create --seed 12345"),
+            new("world status", "", "Show seed, elapsed ticks, track and route counts, selected route, length in mm and active scenario rules."),
             new("world save", "FILE", "Write the session to a JSON path, replacing an existing file.", "world save \"my railway.json\""),
             new("world load", "FILE", "Replace the session with the saved world and clock from FILE.", "world load \"my railway.json\"")
         ]),
         ("Construction", [
             new("track build", "X Y X2 Y2", Points + $"\nSnap within {builder.Rules.Snap} m of an open end. Minimum length {builder.Rules.MinTrack} m, radius {builder.Rules.MinRadius} m.", "track build -180 200 180 200"),
-            new("track turnout", "X Y X2 Y2", Points + $"\nStart on a main straight at least {builder.Rules.MinTrack} m from a segment end.\nDiverge by {builder.Rules.TrackSpacing} m or more within {builder.Rules.JunctionLead} m. Recall trains first.", "track turnout 0 200 40 220"),
+            new("track turnout", "X Y X2 Y2", Points + $"\nStart on a main straight at least {builder.Rules.MinTrack} m from a segment end.\nDiverge by {builder.Rules.TrackSpacing} m or more within {builder.Rules.JunctionLead} m. Recall trains on that line first.", "track turnout 0 200 40 220"),
             new("track loop", "X Y", $"Pick a point on a main straight at least {builder.MinimumLoopMm / 1000d:g} m long.\nThe loop is centered on that segment. Offset the point slightly to pick a side.", "track loop 0 202"),
             new("track preview build", "X Y X2 Y2", "Check a build from X Y to X2 Y2 without placing track.", "track preview build -180 200 180 200"),
             new("track preview turnout", "X Y X2 Y2", "Check a branch from X Y to X2 Y2 without changing the route.", "track preview turnout 0 200 40 220"),
             new("track preview loop", "X Y", "Check loop placement near X Y without committing it.", "track preview loop 0 202"),
             new("track list", "", "List player-built segments with endpoints, length in mm and span count."),
-            new("track undo", "", "Remove the latest construction edit. Recall trains if the track is protected.")
+            new("track undo", "", "Remove the latest construction edit. Recall the trains on its line first.")
         ]),
         ("Routes", [
-            new("route list", "", "Show numbered routes, type, selection and length in mm."),
-            new("route select", "N", "Select route N from route list. Numbers start at 1. Recall trains first.", "route select 1"),
-            new("route next", "", "Cycle to the next route. Requires at least two routes and no player trains running.")
+            new("route list", "", "Show numbered routes, type, selection, length in mm and the positions of their start and end."),
+            new("route select", "N", "Select route N from route list. Numbers start at 1. Recall trains on that line first.", "route select 1"),
+            new("route next", "", "Cycle to the next route. Requires at least two routes.")
         ]),
         ("Trains, signals and time", [
-            new("train dispatch", "[--pair [--delay-ms N]]", $"Run one train on the selected route (at least {builder.Rules.MinimumRouteMm / 1000d:g} m).\n--pair runs opposing trains on a selected loop on a standalone straight.\n--delay-ms adds N milliseconds to each blue departure (0 to 2147483647, default 0).", "train dispatch --pair --delay-ms 8000"),
-            new("train add", "[--at start|end] [--delay-ms N]", "Add a numbered train to the selected line, entering at its start (default) or end." +
+            new("train add", "[--at start|end] [--delay-ticks N]", "Add a numbered train to the selected route, entering at its start (default) or end." +
+                $"\nThe route needs at least {builder.Rules.MinimumRouteMm / 1000d:g} m." +
                 "\nTrains run back and forth, reserve track up to their next stop and wait when another train holds it." +
-                "\nWith K passing loops a line takes 2K + 1 trains, or one without a loop. A queued train enters when its terminal is free." +
-                $"\nLeave a train length ({2 * builder.Rules.HalfTrainMm / 1000d:g} m) between each end and its nearest loop. Branches are not supported." +
-                "\n--delay-ms adds N milliseconds before each departure (0 to 2147483647, default 0)." +
-                "\nA line cannot be edited while its trains run. Cannot be combined with train dispatch.", "train add --at end"),
+                "\nWith K passing loops a line takes 2K + 1 trains, or one without a loop. Branches that leave before the first loop take fewer." +
+                "\nA queued train enters when its end of the route is free." +
+                $"\nTo share a line, leave a train length ({2 * builder.Rules.HalfTrainMm / 1000d:g} m) between each end and its nearest loop and make branches at least {2 * builder.Rules.HalfTrainMm / 1000d + builder.Rules.JunctionLead:g} m long." +
+                "\n--delay-ticks adds N ticks before each departure (0 to 2147483647, default 0)." +
+                "\nA line cannot be edited while its trains run.", "train add --at end"),
             new("train remove", "N", "Remove train N from train list and free its track. Numbers are not reused.", "train remove 2"),
-            new("block list", "", "Show each track section on lines used by numbered trains, its length in mm and the train holding it."),
-            new("train recall", "", "Recall all player trains. The timber shuttle keeps running if present."),
-            new("train list", "", "Show positions in metres, speed in mm/s, terminal, waiting state and time to next change.\nNumbered trains also show trips and the reason for a wait. next_ms=unknown means it depends on another train."),
-            new("signal list", "", "Show STOP or CLEAR for each loop exit during paired service or for numbered trains."),
-            new("simulation advance", "MS", "Advance by MS nonnegative whole milliseconds. Use 1000 for one second.\nThe resulting tick must fit a signed 64-bit integer.\nNumbered trains are simulated every millisecond, so long intervals and loading long sessions take time.", "simulation advance 18000")
+            new("train recall", "[--selected]", "Remove all trains, or only those on the selected line and its branches."),
+            new("train list", "", "Show positions in metres, state, heading, ticks to the next change, trips and the reason for a wait.\nHeading is an end of the train's route. next_ticks=unknown means it depends on another train."),
+            new("block list", "", "Show each track section on lines in use, its length in mm and the train holding it."),
+            new("signal list", "", "Show STOP or CLEAR for the exit of each loop track on lines in use."),
+            new("simulation run", "TICKS", $"Run the game for a nonnegative number of ticks. {GameTime.TicksPerSecond} ticks make one second.\nThe resulting tick must fit a signed 64-bit integer.", "simulation run 200")
         ]),
         ("Map", [
             new("map render", "[CENTER_X CENTER_Y WIDTH]", "Draw the default view or supply all three values in metres.\nCENTER_X and CENTER_Y select the center. WIDTH must be positive. Above 4000 m trees are omitted.\nDefault view is 0 0 1280.", "map render 0 210 420")
         ]),
         ("Standalone snapshots (outside the shell)", [
-            new("SEED", "", "Print terrain before, during and after railway clearance. " + Seed, "12345"),
-            new("--train", "MS", "Inspect the original timber shuttle. " + Time, "--train 9000"),
-            new("--built-train", "MS", "Inspect the predefined curved route. " + Time, "--built-train 1500"),
-            new("--branch", "MS", "Inspect the turnout demo on its branch. " + Time, "--branch 4700"),
-            new("--through", "MS", "Inspect the turnout demo on its main line. " + Time, "--through 4700"),
-            new("--loop", "MS", "Inspect both trains on the passing loop. " + Time, "--loop 15000"),
-            new("--signals", "MS", "Inspect the loop with blue delayed eight seconds. " + Time, "--signals 18000")
+            new("SEED", "", "Print terrain before, during and after railway clearance. " + Seed, "12345")
         ])
     ];
 
@@ -81,7 +75,7 @@ internal static class CommandHelp
             "quit" => "exit",
             "-h" or "--help" => "help",
             "--seed" => "world create",
-            "--pair" or "--delay-ms" => "train dispatch",
+            "--delay-ticks" => "train add",
             var name => name
         };
         bool all = topic.Length == 0;
