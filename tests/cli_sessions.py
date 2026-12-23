@@ -1,6 +1,7 @@
 """Black-box checks. Run after dotnet build -c Release from the repository root."""
 import pathlib, subprocess, tempfile, json
 
+root = pathlib.Path.cwd()
 dll = pathlib.Path("src/Transport.CLI/bin/Release/net11.0/Transport.CLI.dll").resolve()
 
 def run(*args, stdin="", fail=False):
@@ -133,3 +134,58 @@ train dispatch --pair
     old = run("--session", "old.json", "world", "status")
     assert "timber=True" in old and "min_loop_mm=240000" in old
     print("PASS open world, custom rules, short loop and legacy replay")
+
+    # Three numbered trains on two loops. The example must stay runnable.
+    example = run("--script", str(root/"examples/traffic.rail"))
+    assert "reason=\"loop1-loop2 held by train" in example and "state=Queued" in example
+    traffic = """world create
+track build 0 0 600 0
+track build 600 0 1200 0
+track loop 300 2
+track loop 900 2
+train add
+train add --at end --delay-ms 2500
+simulation advance 30000
+train add
+simulation advance 47123
+world save traffic.json
+train list
+block list
+signal list
+"""
+    live = run("--script", "-", stdin=traffic)
+    fleet = ("--session", "traffic.json")
+    for query in (("train", "list"), ("block", "list"), ("signal", "list")):
+        observed = run(*fleet, *query)
+        assert observed and observed in live
+    assert json.loads((folder/"traffic.json").read_text())["Version"] == 3
+    before = (folder/"traffic.json").read_bytes()
+    for bad, reason in ((("add", "--at", "middle"), "--at start"), (("add", "--delay-ms", "-1"), "nonnegative"),
+                        (("add", "--delay-ms"), "Missing value"), (("add", "--at", "end", "--at", "end"), "Duplicate"),
+                        (("add", "--speed", "1"), "Unknown train option"), (("remove", "9"), "Unknown train"),
+                        (("dispatch",), "Recall")):
+        assert reason in run(*fleet, "train", *bad, fail=True)
+    assert "Recall" in run(*fleet, "track", "undo", fail=True)
+    assert "Recall" in run(*fleet, "track", "build", "1200", "0", "1300", "0", fail=True)
+    assert (folder/"traffic.json").read_bytes() == before
+    # One long run and two processes must agree.
+    straight = run("--script", "-", stdin="world load traffic.json\nsimulation advance 600000\ntrain list\nblock list\n")
+    run(*fleet, "simulation", "advance", "250000")
+    run(*fleet, "simulation", "advance", "350000")
+    assert run(*fleet, "train", "list") + run(*fleet, "block", "list") in straight
+    run(*fleet, "train", "remove", "2")
+    assert "train=2 " not in run(*fleet, "train", "list") and "train=2" not in run(*fleet, "block", "list")
+    run(*fleet, "train", "recall")
+    assert "blocks=0" in run(*fleet, "block", "list")
+    assert "at most 1 " in run("--script", "-", stdin="track build 0 0 400 0\ntrain add\ntrain add\n", fail=True)
+    print("PASS numbered trains, waits, blocks, invalid input, version 3 saves and split advances")
+
+    # A version 2 file keeps its rules and paired service.
+    old = json.loads((folder/"custom.json").read_text())
+    old["Version"] = 2
+    (folder/"v2.json").write_text(json.dumps(old))
+    assert run("--session", "v2.json", "train", "list") == run("--session", "custom.json", "train", "list")
+    old["Version"] = 4
+    (folder/"v4.json").write_text(json.dumps(old))
+    assert "unsupported" in run("--session", "v4.json", "world", "status", fail=True)
+    print("PASS version 2 saves load and unknown versions are rejected")

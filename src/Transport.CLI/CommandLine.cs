@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Transport.Persistence;
 
 internal sealed class CommandLine
 {
@@ -111,6 +112,7 @@ internal sealed class CommandLine
             case ["track", "list"]: Views.Tracks(game); return;
             case ["route", "list"]: Views.Routes(game); return;
             case ["train", "list"]: Views.Trains(game); return;
+            case ["block", "list"]: Views.Blocks(game); return;
             case ["signal", "list"]: Views.Signals(game); return;
             case ["map", "render"]: Views.Map(game, 0, 0, 1280); return;
             case ["map", "render", var x, var y, var width]:

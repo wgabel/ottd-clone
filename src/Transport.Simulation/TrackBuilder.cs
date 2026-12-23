@@ -17,14 +17,17 @@ public sealed partial class TrackBuilder
     private readonly List<(int Chain, bool Reverse)> links = [];
     public FreightShuttle? Active { get; private set; }
     public RailScenario Rules { get; }
+    public RailTraffic Traffic { get; }
     private readonly RailPath? protectedLine;
     public TrackBuilder(RailScenario? scenario = null)
     {
         Rules = (scenario ?? new RailScenario()).Validate();
         protectedLine = Rules.TimberLine ? PineCrossing.Line : null;
+        Traffic = new(this);
     }
     private int protectedCount;
-    public bool UndoBlocked => protectedCount > 0 && Paths.Length == protectedCount;
+    public bool UndoBlocked => protectedCount > 0 && Paths.Length == protectedCount ||
+        !Paths.IsEmpty && InService(Paths.Length - 1);
 
     public long DispatchedAtMs { get; private set; }
     public bool Dispatch(long tickMs = 0) => StartService(tickMs, null);
@@ -32,7 +35,7 @@ public sealed partial class TrackBuilder
     private bool StartService(long tickMs, LoopInterlocking? control)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tickMs);
-        if (Active != null || LatestLengthMm < Rules.MinimumRouteMm) return false;
+        if (Active != null || !Traffic.IsEmpty || LatestLengthMm < Rules.MinimumRouteMm) return false;
         DispatchedAtMs = tickMs;
         Active = FreightShuttle.OnBuiltLine(SelectedRoute!, tickMs, Rules, control);
         protectedCount = Paths.Length;
@@ -91,6 +94,7 @@ public sealed partial class TrackBuilder
         }
         bool snapped = parent >= 0;
         Proposal Reject(string reason, RailPath? candidate = null) => new(start, candidate, snapped, reason);
+        if (snapped && InService(parent)) return Reject("Recall the trains on this line first");
         if (!Inside(start.X, start.Y) || !Inside(to.X, to.Y)) return Reject("Outside build area");
         double dx = to.X - start.X, dy = to.Y - start.Y;
         double chord = double.Hypot(dx, dy);

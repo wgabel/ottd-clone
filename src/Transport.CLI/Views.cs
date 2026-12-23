@@ -1,3 +1,4 @@
+using Transport.Persistence;
 using Transport.Presentation;
 using Transport.Simulation;
 using Transport.World;
@@ -54,10 +55,27 @@ internal static class Views
             var p = train.Line.PointAt(pose.CentreMm);
             Console.WriteLine($"train={name} tick_ms={s.Tick} x_m={p.X:F3} y_m={p.Y:F3} speed_mm_s={pose.SpeedMmPerSecond} terminal={pose.Terminal} waiting={pose.WaitingForSignal} next_ms={pose.UntilChangeMs}");
         }
+        foreach (var train in s.Tracks.Traffic.Trains)
+        {
+            string x = "none", y = "none";
+            if (train.Path?.PointAt(train.CentreMm) is { } p) (x, y) = ($"{p.X:F3}", $"{p.Y:F3}");
+            Console.WriteLine($"train={train.Id} tick_ms={s.Tick} x_m={x} y_m={y} speed_mm_s={train.SpeedMmPerSecond} terminal={train.Heading} waiting={train.State == TrainState.Waiting} next_ms={train.UntilChangeMs?.ToString() ?? "unknown"} state={train.State} line={train.Line} trips={train.Trips} reason=\"{train.Reason}\"");
+        }
+    }
+
+    internal static void Blocks(Session s)
+    {
+        foreach (var block in s.Tracks.Traffic.Blocks)
+            Console.WriteLine($"line={block.Line} block={block.Name} length_mm={block.LengthMm} train={(block.Holder == 0 ? "none" : block.Holder)}");
+        if (s.Tracks.Traffic.IsEmpty) Console.WriteLine("blocks=0");
     }
 
     internal static void Signals(Session s)
     {
+        foreach (var train in s.Tracks.Traffic.Trains)
+            foreach (var exit in new[] { Terminal.Start, Terminal.End })
+                Console.WriteLine($"train={train.Id} exit={exit} aspect={(train.ClearedExit == exit ? "CLEAR" : "STOP")}");
+        if (!s.Tracks.Traffic.IsEmpty) return;
         if (s.Tracks.Opposing == null) { Console.WriteLine("signals=0"); return; }
         foreach (var (name, train) in Services(s).Where(service => service.Name != "timber"))
         {
@@ -106,7 +124,9 @@ internal static class Views
             var p = train.Line.PointAt(train.At(s.Tick).CentreMm);
             Put(p.X, p.Y, char.ToUpperInvariant(name[0]));
         }
-        Console.WriteLine($"tick_ms={s.Tick}  ^ forest  = rail  * selected  T timber  R red  B blue");
+        foreach (var train in s.Tracks.Traffic.Trains)
+            if (train.Path?.PointAt(train.CentreMm) is { } p) Put(p.X, p.Y, (char)('0' + train.Id % 10));
+        Console.WriteLine($"tick_ms={s.Tick}  ^ forest  = rail  * selected  T timber  R red  B blue  0-9 last digit of train number");
         for (int row = rows - 1; row >= 0; row--)
         {
             for (int col = 0; col < cols; col++) Console.Write(grid[row, col] == 0 ? ' ' : grid[row, col]);

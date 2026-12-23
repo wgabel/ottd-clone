@@ -1,0 +1,16 @@
+# Three trains share a line with two passing loops.
+world create --seed 12345
+track build 0 0 600 0
+track build 600 0 1200 0
+track loop 300 2
+track loop 900 2
+train add --at start
+train add --at start
+train add --at end
+# Train 2 queues until train 1 has cleared the approach to the first loop.
+train list
+simulation advance 30000
+# One train now holds the single track between the loops. The others explain what they wait for.
+train list
+block list
+map render 600 0 1300

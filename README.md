@@ -2,7 +2,7 @@
 
 ![Godot Forward+ capture of the forest and a timber train](docs/pine-crossing.png)
 
-A locomotive pulls four timber wagons from the sawmill to the depot and pushes them back. Both clients read the same schedule. Each vehicle follows the S bend using its own pair of bogie positions. The 180 m journey takes 18 seconds at 36 km/h, with a 3 second stop at each end. The preview opens at 9 seconds with the train centered. Cargo is visual only. Build straight and curved track alongside the running shuttle. Godot construction lasts until you quit. CLI sessions can be saved. You can dispatch a single train on your own track or a pair on a passing loop. Reservations and the freight economy are still planned.
+A locomotive pulls four timber wagons from the sawmill to the depot and pushes them back. Both clients read the same schedule. Each vehicle follows the S bend using its own pair of bogie positions. The 180 m journey takes 18 seconds at 36 km/h, with a 3 second stop at each end. The preview opens at 9 seconds with the train centered. Cargo is visual only. Build straight and curved track alongside the running shuttle. Godot construction lasts until you quit. CLI sessions can be saved. You can dispatch a single train on your own track or a pair on a passing loop. In the CLI, several numbered trains can share a line with block reservations. The freight economy is still planned.
 
 ## Play from the terminal
 
@@ -61,13 +61,31 @@ world save test.json
 | `track preview build X Y X2 Y2` | Check a placement without committing. Also accepts turnout and loop with their usual coordinates. |
 | `track list`, `track undo` | List segments or remove the last edit if the track is free. |
 | `route list`, `route select N`, `route next` | Inspect paths and choose a one-based route before dispatch. |
+| `train add [--at start\|end] [--delay-ms N]`, `train remove N` | Run any number of trains the selected line can hold. See [several trains](#run-several-trains). |
+| `block list` | Show each track section used by numbered trains and which train holds it. |
 | `train dispatch [--pair [--delay-ms N]]`, `train recall` | Send a single train or a pair on a standalone loop. The optional delay applies to blue. Recall removes player services. |
 | `simulation advance MS`, `train list`, `signal list` | Advance by a nonnegative number of milliseconds or inspect current state. |
 | `map render [X Y WIDTH]` | Draw the default view or a window centered on the given coordinates. Width is in metres. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on successful completion. For example, `dotnet run --project src/Transport.CLI -- --session demo.rail.json train list` reads the last saved state. Use one writer per file. Without this option, only explicit saves persist. Godot cannot yet load CLI saves.
+Use `--session FILE` before a command, shell or script to open a save and write changes on successful completion. For example, `dotnet run --project src/Transport.CLI -- --session demo.rail.json train list` reads the last saved state. Use one writer per file. Without this option, only explicit saves persist. Godot cannot yet load CLI saves, although the session code is now in a library it can use. New saves are version 3. Versions 1 and 2 still load.
 
 Scripts contain one command per line, double quotes for paths with spaces and # for comments. Use `--script -` for standard input. A failed script reports its line number and returns code 2 without committing the session. Explicit saves already issued remain on disk. Existing numeric seeds and preset snapshot flags still work separately.
+
+## Run several trains
+
+`train dispatch` runs one train, or two on a single loop. `train add` puts numbered trains on a main line with any number of passing loops. Each train reserves the track up to its next stopping place, waits if another train holds it, and frees each section once its last wagon has left. CLI only for now.
+
+```powershell
+dotnet run --project src/Transport.CLI -- --script examples/traffic.rail
+```
+
+The [example](examples/traffic.rail) runs three trains over two loops. At 30,000 ms `train list` explains each wait, for example `reason="loop1-loop2 held by train 1"`.
+
+- A line without a loop takes one train. With K loops it takes 2K + 1, which leaves one free place so the trains cannot block each other for good. The CLI rejects one more and says why.
+- A train that cannot enter yet is `Queued` and has no position. `next_ms=unknown` means the next change depends on another train.
+- Leave at least a train length between each end of the line and its nearest loop. Branches are not supported.
+- Recall or remove the trains before editing their line. Other lines stay editable.
+- Trains are simulated every millisecond. Loading a save replays it from the start, so long sessions take longer to open.
 
 ## Run on Windows
 

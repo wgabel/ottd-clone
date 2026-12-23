@@ -2,13 +2,16 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Transport.Simulation;
 
-// Version 2 saves scenario rules alongside the timed gameplay edits.
+namespace Transport.Persistence;
+
+// Shared by every client. Accepts gameplay commands, owns the clock and reads or writes replays.
+// Version 2 added scenario rules to the timed gameplay edits. Version 3 added scheduled trains.
 // Replaying never invokes the shell, opens files or executes presentation commands.
-internal sealed class Session(uint seed, RailScenario? scenario = null)
+public sealed class Session(uint seed, RailScenario? scenario = null)
 {
-    internal uint Seed => seed;
-    internal TrackBuilder Tracks { get; } = new(scenario);
-    internal long Tick { get; private set; }
+    public uint Seed => seed;
+    public TrackBuilder Tracks { get; } = new(scenario);
+    public long Tick { get; private set; }
     private sealed record Edit(long At, string[] Args);
     private sealed record Save(int Version, uint Seed, long Tick, List<Edit> Edits, RailScenario? Rules = null);
     private readonly List<Edit> edits = [];
@@ -19,7 +22,7 @@ internal sealed class Session(uint seed, RailScenario? scenario = null)
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 
-    internal static Session Create(string[] options)
+    public static Session Create(string[] options)
     {
         uint worldSeed = 12345;
         var rules = new RailScenario();
@@ -51,13 +54,19 @@ internal sealed class Session(uint seed, RailScenario? scenario = null)
         return new Session(worldSeed, rules);
     }
 
-    internal void Advance(long ms)
+    public void Advance(long ms)
     {
         if (ms < 0 || ms > long.MaxValue - Tick) throw new InvalidDataException("Invalid time increment.");
-        Tick += ms;
+        AdvanceTo(Tick + ms);
     }
 
-    internal void Apply(string[] args)
+    private void AdvanceTo(long tick)
+    {
+        Tracks.Traffic.AdvanceTo(tick);
+        Tick = tick;
+    }
+
+    public void Apply(string[] args)
     {
         static void Require(bool valid, string message)
         {
@@ -94,8 +103,15 @@ internal sealed class Session(uint seed, RailScenario? scenario = null)
                     "Select a standalone loop, recall trains and use a nonnegative delay.");
                 break;
             case ["train", "recall"]:
-                Require(Tracks.Active != null, "No player trains to recall.");
+                Require(Tracks.Active != null || !Tracks.Traffic.IsEmpty, "No player trains to recall.");
                 Tracks.Recall();
+                Tracks.Traffic.Clear();
+                break;
+            case ["train", "add", ..]:
+                AddTrain(args[2..]);
+                break;
+            case ["train", "remove", var number]:
+                Require(Tracks.Traffic.Remove(int.Parse(number)), "Unknown train. See train list for numbers.");
                 break;
             default:
                 throw new InvalidDataException("Unknown command or invalid arguments. Type help for usage.");
@@ -103,24 +119,48 @@ internal sealed class Session(uint seed, RailScenario? scenario = null)
         edits.Add(new(Tick, args));
     }
 
-    internal void Write(string file)
+    private void AddTrain(string[] options)
+    {
+        bool atEnd = false;
+        int delay = 0;
+        var seen = new HashSet<string>();
+        for (int i = 0; i < options.Length; i += 2)
+        {
+            string key = options[i];
+            if (!seen.Add(key)) throw new InvalidDataException($"Duplicate option {key}.");
+            if (i + 1 == options.Length) throw new InvalidDataException($"Missing value for {key}.");
+            string value = options[i + 1];
+            if (key == "--delay-ms") delay = int.Parse(value);
+            else if (key == "--at")
+                atEnd = value switch
+                {
+                    "start" => false,
+                    "end" => true,
+                    _ => throw new InvalidDataException("Choose --at start or --at end.")
+                };
+            else throw new InvalidDataException($"Unknown train option {key}. Type help train add.");
+        }
+        if (Tracks.Traffic.Add(atEnd, delay) is { } error) throw new InvalidDataException(error);
+    }
+
+    public void Write(string file)
     {
         string path = Path.GetFullPath(file);
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             using (var stream = File.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                JsonSerializer.Serialize(stream, new Save(2, Seed, Tick, edits, Tracks.Rules), Options);
+                JsonSerializer.Serialize(stream, new Save(3, Seed, Tick, edits, Tracks.Rules), Options);
             File.Move(temp, path, true);
         }
         finally { File.Delete(temp); }
     }
 
-    internal static Session Read(string path)
+    public static Session Read(string path)
     {
         using var stream = File.OpenRead(path);
         var save = JsonSerializer.Deserialize<Save>(stream, Options);
-        if (save is not { Version: 1 or 2, Tick: >= 0, Edits: not null })
+        if (save is not { Version: 1 or 2 or 3, Tick: >= 0, Edits: not null })
             throw new InvalidDataException("Invalid or unsupported save.");
         var rules = save.Version == 1 ? RailScenario.Legacy : save.Rules ??
             throw new InvalidDataException("Missing scenario rules.");
@@ -129,10 +169,10 @@ internal sealed class Session(uint seed, RailScenario? scenario = null)
         {
             if (edit?.Args == null || edit.Args.Any(a => a == null) || edit.At < game.Tick || edit.At > save.Tick)
                 throw new InvalidDataException("Invalid replay entry.");
-            game.Tick = edit.At;
+            game.AdvanceTo(edit.At);
             game.Apply(edit.Args);
         }
-        game.Tick = save.Tick;
+        game.AdvanceTo(save.Tick);
         return game;
     }
 }

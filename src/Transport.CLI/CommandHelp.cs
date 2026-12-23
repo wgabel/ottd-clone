@@ -47,10 +47,18 @@ internal static class CommandHelp
         ]),
         ("Trains, signals and time", [
             new("train dispatch", "[--pair [--delay-ms N]]", $"Run one train on the selected route (at least {builder.Rules.MinimumRouteMm / 1000d:g} m).\n--pair runs opposing trains on a selected loop on a standalone straight.\n--delay-ms adds N milliseconds to each blue departure (0 to 2147483647, default 0).", "train dispatch --pair --delay-ms 8000"),
+            new("train add", "[--at start|end] [--delay-ms N]", "Add a numbered train to the selected line, entering at its start (default) or end." +
+                "\nTrains run back and forth, reserve track up to their next stop and wait when another train holds it." +
+                "\nWith K passing loops a line takes 2K + 1 trains, or one without a loop. A queued train enters when its terminal is free." +
+                $"\nLeave a train length ({2 * builder.Rules.HalfTrainMm / 1000d:g} m) between each end and its nearest loop. Branches are not supported." +
+                "\n--delay-ms adds N milliseconds before each departure (0 to 2147483647, default 0)." +
+                "\nA line cannot be edited while its trains run. Cannot be combined with train dispatch.", "train add --at end"),
+            new("train remove", "N", "Remove train N from train list and free its track. Numbers are not reused.", "train remove 2"),
+            new("block list", "", "Show each track section on lines used by numbered trains, its length in mm and the train holding it."),
             new("train recall", "", "Recall all player trains. The timber shuttle keeps running if present."),
-            new("train list", "", "Show positions in metres, speed in mm/s, terminal, waiting state and time to next change."),
-            new("signal list", "", "Show STOP or CLEAR for each loop exit during paired service."),
-            new("simulation advance", "MS", "Advance by MS nonnegative whole milliseconds. Use 1000 for one second.\nThe resulting tick must fit a signed 64-bit integer.", "simulation advance 18000")
+            new("train list", "", "Show positions in metres, speed in mm/s, terminal, waiting state and time to next change.\nNumbered trains also show trips and the reason for a wait. next_ms=unknown means it depends on another train."),
+            new("signal list", "", "Show STOP or CLEAR for each loop exit during paired service or for numbered trains."),
+            new("simulation advance", "MS", "Advance by MS nonnegative whole milliseconds. Use 1000 for one second.\nThe resulting tick must fit a signed 64-bit integer.\nNumbered trains are simulated every millisecond, so long intervals and loading long sessions take time.", "simulation advance 18000")
         ]),
         ("Map", [
             new("map render", "[CENTER_X CENTER_Y WIDTH]", "Draw the default view or supply all three values in metres.\nCENTER_X and CENTER_Y select the center. WIDTH must be positive. Above 4000 m trees are omitted.\nDefault view is 0 0 1280.", "map render 0 210 420")
