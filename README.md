@@ -29,6 +29,7 @@ If Godot is outside PATH, replace `godot` with `& 'C:\path\to\Godot_v4.8-stable_
 | Left click in construction | Pick a start, place a straight, then extend from its tangent |
 | Right click / Esc | End the chain. Esc again leaves construction |
 | L in construction | Preview a passing loop on a straight |
+| Shift+P in construction | Dispatch the pair with an eight-second delay for blue at each departure |
 | P in construction | Dispatch two opposing trains on a selected standalone loop |
 | J in construction | Pick a straight segment for a turnout |
 | C in construction | Cycle through routes while the extra train is recalled |
@@ -67,9 +68,19 @@ From the repository root, run `.\Play.cmd --loop` for a ready-made example. The 
 2. Press **L** and hover over the straight. Move a little to either side of the rail to flip the preview. Click once to place both turnouts and the 90 m parallel section. **Z** undoes the entire loop.
 3. Press **P** while the loop is selected. The red train uses the detour and the blue train takes the straight. **T** recalls both.
 
-The loop is centered on the segment. Paired dispatch requires a standalone straight so that trains meet in the middle on every trip. The blue train waits an extra 870 ms at each end to match the longer route. For longer chains, use **C** and **T** to run a single train. This experiment uses a fixed timetable. General traffic signals and block reservations are still planned.
+The loop is centered on the segment. Paired dispatch requires a standalone straight so that trains meet in the middle on every trip. The first train to arrive waits inside the loop until the other train has cleared the shared approach. For longer chains, use **C** and **T** to run a single train. The two approach blocks use a fixed pair of routes. General network reservations are still planned.
 
 Run `dotnet run --project src/Transport.CLI -- --loop 15000` to print both positions 15 seconds after dispatch.
+
+## Watch a train wait at a signal
+
+Run `.\Play.cmd --signals` to open a ready-made loop shortly before the blue train arrives. For your own loop, use **Shift+P** instead of **P**. This adds eight seconds to each blue departure. **T** recalls both trains.
+
+![Red train waiting for blue to clear the shared track](docs/loop-signals.png)
+
+A horizontal arm and red lamp mean stop. Once both trains are fully inside their separate tracks, the two exit arms rise and their lamps turn green. Each returns to red after the last wagon passes. The top panel names the waiting train and counts down to release.
+
+Compare `dotnet run --project src/Transport.CLI -- --signals 18000` and `dotnet run --project src/Transport.CLI -- --signals 22750`. Red has 4,750 ms left to wait at the first tick. At the second, both trains can leave in opposite directions.
 
 ## Add a turnout
 
@@ -100,6 +111,6 @@ dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
 dotnet run -c Release --no-build --project src/Transport.CLI -- --train 18000
 ```
 
-After configuring the Windows launcher, run `.\Play.cmd --smoke`. Alternatively, after building the desktop client, run `godot --headless --path src/Transport.Client.Godot -- --smoke`. The output should include `Passing loop and opposing trains True`, `Built line dispatch True`, `Construction and undo True`, `Turnout selection and dispatch True`, `Train arrival and return True`, `Map overview and long track True` and `3092 / 3163 / 3092, zoom True, reset True`. This checks scene construction and camera state. Inspect the GPU output separately.
+After configuring the Windows launcher, run `.\Play.cmd --smoke`. Alternatively, after building the desktop client, run `godot --headless --path src/Transport.Client.Godot -- --smoke`. The output should include `Signal stop and release True`, `Passing loop and opposing trains True`, `Built line dispatch True`, `Construction and undo True`, `Turnout selection and dispatch True`, `Train arrival and return True`, `Map overview and long track True` and `3092 / 3163 / 3092, zoom True, reset True`. This checks scene construction and camera state. Inspect the GPU output separately.
 
 See [the roadmap](docs/ROADMAP.md) and [architecture](AGENTS.md).

@@ -23,6 +23,7 @@ public partial class Main : Node3D
     private readonly FreightShuttle service = FreightShuttle.PineCrossing;
     private Node3D train = null!;
     private Node3D extra = null!;
+    private readonly LoopSignals posts = new();
     private Node3D opposite = null!;
     private string? notice;
     private bool follow = true;
@@ -67,6 +68,8 @@ public partial class Main : Node3D
         opposite = Diorama.CreateTrain(true);
         opposite.Name = "Opposing";
         AddChild(opposite);
+        AddChild(posts);
+        posts.Setup();
         int count = ShowScene(true);
         var args = OS.GetCmdlineUserArgs();
         if (args is ["--at-ms", var value] && long.TryParse(value, out long tick) && tick >= 0)
@@ -76,7 +79,8 @@ public partial class Main : Node3D
         Display(startMs);
         if (args.Contains("--overview"))
             _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.M });
-        if (args.Contains("--loop-demo") || args.Contains("--turnout-demo") || args.Contains("--build-demo") || args.Contains("--dispatch-demo") || args.Contains("--smoke"))
+        bool signalDemo = args.Contains("--signals-demo");
+        if (signalDemo || args.Contains("--loop-demo") || args.Contains("--turnout-demo") || args.Contains("--build-demo") || args.Contains("--dispatch-demo") || args.Contains("--smoke"))
         {
             void Click(int x, int z) => _UnhandledInput(new InputEventMouseButton
             {
@@ -87,7 +91,7 @@ public partial class Main : Node3D
             focus = new Vector3(-10, 0, 40);
             PositionCamera();
             void Press(Key key) => _UnhandledInput(new InputEventKey { Pressed = true, Keycode = key });
-            void BuildLoop()
+            void BuildLoop(bool delay = false)
             {
                 focus = new Vector3(0, 0, 210);
                 yaw = -0.24f;
@@ -97,12 +101,13 @@ public partial class Main : Node3D
                 Click(180, 200);
                 Press(Key.L);
                 Click(0, 202);
-                Press(Key.P);
+                _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.P, ShiftPressed = delay });
             }
-            if (args.Contains("--loop-demo"))
+            if (signalDemo || args.Contains("--loop-demo"))
             {
-                BuildLoop();
-                startMs += 13500;
+                BuildLoop(signalDemo);
+                startMs = builder.DispatchedAtMs + (signalDemo ? 17500 : 13500);
+                clock.Restart();
                 zoom = 120;
                 PositionCamera();
                 Display(startMs + clock.ElapsedMilliseconds);
@@ -198,6 +203,19 @@ public partial class Main : Node3D
                 Press(Key.Z);
                 if (!builder.Paths.IsEmpty || opposite.Visible) { GetTree().Quit(1); return; }
                 GD.Print("Passing loop and opposing trains True");
+                BuildLoop(true);
+                Display(builder.DispatchedAtMs + 18000);
+                bool held = posts.Visible && caption.Text.Contains("Red waiting") &&
+                    Math.Abs(extra.GetChild<Node3D>(2).Position.X) < 0.01f;
+                Display(builder.DispatchedAtMs + 23750);
+                bool released = caption.Text.Contains("Exits clear") &&
+                    Math.Abs(extra.GetChild<Node3D>(2).Position.X - 10) < 0.01f;
+                Press(Key.T);
+                Press(Key.B);
+                Press(Key.Z);
+                Press(Key.Z);
+                if (!held || !released || posts.Visible) { GetTree().Quit(1); return; }
+                GD.Print("Signal stop and release True");
                 Press(Key.Home);
                 ToggleBuilder();
                 focus = Vector3.Zero;
@@ -237,6 +255,7 @@ public partial class Main : Node3D
         if (show) snapshot = snapshot with { Built = builder.Paths };
         int count = Diorama.Build(scene, snapshot);
         train.Visible = railway;
+        posts.Visible = railway && builder.Opposing != null;
         opposite.Visible = railway && builder.Opposing != null;
         extra.Visible = railway && builder.Active != null;
         lastDisplay = -1;
@@ -254,8 +273,13 @@ public partial class Main : Node3D
             line = active.Line;
             Diorama.PlaceTrain(extra, line, pose.CentreMm);
         }
+        TrainPose blue = default;
         if (builder.Opposing is { } other)
-            Diorama.PlaceTrain(opposite, other.Line, other.At(tick).CentreMm, true);
+        {
+            blue = other.At(tick);
+            Diorama.PlaceTrain(opposite, other.Line, blue.CentreMm, true);
+            posts.Display(pose, blue);
+        }
         var point = line.PointAt(pose.CentreMm);
         if (follow && railway)
         {
@@ -267,6 +291,16 @@ public partial class Main : Node3D
         string state = !railway ? "Forest view" :
             pose.Stopped ? $"At {pose.Terminal}   •   Departing in {pose.UntilChangeMs / 1000.0:F1}s" :
             $"To {pose.Terminal}   •   {Math.Abs(pose.SpeedMmPerSecond) * 0.0036:F0} km/h   •   {pose.UntilChangeMs / 1000.0:F1}s";
+        if (railway && builder.Opposing != null)
+        {
+            if (pose.WaitingForSignal || blue.WaitingForSignal)
+            {
+                string reason = pose.WaitingForSignal ? "Red waiting for blue" : "Blue waiting for red";
+                long wait = pose.WaitingForSignal ? pose.UntilChangeMs : blue.UntilChangeMs;
+                state = $"{reason} to clear the line    {wait / 1000.0:F1}s";
+            }
+            else if (pose.ClearedExit != null) state = "Exits clear   /   Both trains passing";
+        }
         string title = builder.Opposing != null ? "PASSING LOOP    T recall both" : builder.Active == null ? "PINE CROSSING" : "YOUR LINE    T recall";
         caption.Text = $"{title}     /     {state}\n" +
             $"B build    Space {(clock.IsRunning ? "pause" : "resume")}    F follow {(follow ? "on" : "off")}    Q/E rotate    R rail    M map    Home reset";
@@ -326,7 +360,7 @@ public partial class Main : Node3D
         string choice = builder.RouteCount > 1 ? $"   C next route ({builder.RouteNumber}/{builder.RouteCount})" : "";
         string action = builder.Active != null ? "T recall train" :
             $"{route} {builder.LatestLengthMm / 1000} m   T dispatch (min {TrackBuilder.MinimumRouteMetres} m){choice}   J turnout   L loop";
-        if (builder.CanDispatchPair) action += "   P pass trains";
+        if (builder.CanDispatchPair) action += "   P pair   Shift+P delay blue";
         caption.Text = $"{(loopTool ? "PASSING LOOP" : turnout ? "TURNOUT" : "BUILD RAIL")}   /   {notice ?? status}\n{action}\nRight click cancel    Z undo    Middle drag pan    M map    B exit";
     }
 
@@ -372,15 +406,21 @@ public partial class Main : Node3D
                     builder.Recall();
                     extra.Hide();
                     opposite.Hide();
+                    posts.Hide();
                     follow = false;
                 }
-                else if (pair ? builder.DispatchPair(startMs + clock.ElapsedMilliseconds) :
+                else if (pair ? builder.DispatchPair(startMs + clock.ElapsedMilliseconds, key.ShiftPressed ? 8000 : 0) :
                          builder.Dispatch(startMs + clock.ElapsedMilliseconds))
                 {
                     ToggleBuilder();
                     follow = true;
                     extra.Show();
                     opposite.Visible = pair;
+                    if (pair)
+                    {
+                        posts.PositionPosts(builder.Active!.Line, builder.Opposing!.Line);
+                        posts.Show();
+                    }
                     Display(builder.DispatchedAtMs);
                 }
                 else notice = $"Build a connected line of at least {TrackBuilder.MinimumRouteMetres} m";

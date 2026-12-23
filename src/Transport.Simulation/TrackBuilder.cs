@@ -21,12 +21,14 @@ public sealed partial class TrackBuilder
     public bool UndoBlocked => protectedCount > 0 && Paths.Length == protectedCount;
 
     public long DispatchedAtMs { get; private set; }
-    public bool Dispatch(long tickMs = 0)
+    public bool Dispatch(long tickMs = 0) => StartService(tickMs, null);
+
+    private bool StartService(long tickMs, LoopInterlocking? control)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tickMs);
         if (Active != null || LatestLengthMm < MinimumRouteMetres * 1000) return false;
         DispatchedAtMs = tickMs;
-        Active = FreightShuttle.OnBuiltLine(SelectedRoute!, tickMs);
+        Active = FreightShuttle.OnBuiltLine(SelectedRoute!, tickMs, control);
         protectedCount = Paths.Length;
         return true;
     }

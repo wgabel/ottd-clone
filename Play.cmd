@@ -24,7 +24,9 @@ if /i "%~1"=="--smoke" (
 )
 if not exist "%APPDATA%\PineCrossing" mkdir "%APPDATA%\PineCrossing"
 >"%APPDATA%\PineCrossing\editor.txt" echo(!editor!
-if /i "%~1"=="--loop" (
+if /i "%~1"=="--signals" (
+    "!editor!" --path "%client%" -- --signals-demo
+) else if /i "%~1"=="--loop" (
     "!editor!" --path "%client%" -- --loop-demo
 ) else (
     "!editor!" --path "%client%"
