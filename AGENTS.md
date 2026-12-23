@@ -6,6 +6,8 @@ This document describes the intended architecture. The commands, project layout 
 
 ## Rules for every change
 
+Consult [the skill index and verification commands](docs/AGENT_SKILLS.md) and read the relevant local guides before substantive work. Follow the project contracts below. Report fresh results and untested areas.
+
 - Keep authoritative simulation code independent of graphics engines, scene objects, cameras, audio, input devices and wall-clock frame times. Headless runs must work without graphics initialization.
 - Use commands for mutations and read-only views for consumers. Route player, CLI and AI actions through the same validation and scheduling code.
 - Use integer simulation ticks. Define units, rounding and tie-breaking explicitly. Seed randomness reproducibly. Reading state or changing the camera must never change outcomes.

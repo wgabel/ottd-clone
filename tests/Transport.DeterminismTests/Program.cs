@@ -48,3 +48,49 @@ try
 }
 catch (NotSupportedException) { Console.WriteLine("PASS version guard"); }
 Check(baseline.Length == 6387 && baseline[0] == new Tree(-638, -507, 7, 153, 0, 161), "v1 reference");
+
+var diagonal = new Corridor(0, 0, 69, 92, 5, Structure.Surface);
+var boundary = new Tree(67, 81, 10, 0, 0, 0);
+Check(diagonal.Excludes(boundary) && new Corridor(69, 92, 0, 0, 5, Structure.Surface).Excludes(boundary),
+    "inclusive diagonal boundary in either direction");
+
+var extreme = new Corridor(int.MinValue, int.MinValue, int.MaxValue, int.MaxValue, int.MaxValue, Structure.Surface);
+Check(!extreme.Excludes(boundary with { X = int.MinValue, Y = int.MaxValue }) &&
+      extreme.Excludes(boundary with { X = 0, Y = 0 }), "full coordinate range");
+
+// Integer 3-4-5 triangles provide a known normal distance without reusing the sampler.
+for (int length = 2; length <= 80; length++)
+for (int step = 1; step < length; step++)
+{
+    var edge = new Corridor(0, 0, 3 * length, 4 * length, 5, Structure.Surface);
+    var reverse = new Corridor(edge.X2, edge.Y2, 0, 0, 5, Structure.Surface);
+    for (int offset = -2; offset <= 2; offset++)
+    {
+        var p = boundary with { X = 3 * step + 4 * offset, Y = 4 * step - 3 * offset };
+        bool expected = Math.Abs(offset) <= 1;
+        if (edge.Excludes(p) != expected || reverse.Excludes(p) != expected)
+            throw new Exception($"Clearance length={length}, step={step}, offset={offset}");
+    }
+}
+Console.WriteLine("PASS 15,800 diagonal cases in both directions");
+
+for (int seed = 0; seed < 256; seed++)
+{
+    var rng = new Random(seed);
+    int x = rng.Next(-4096, 4096), y = rng.Next(-4096, 4096);
+    int cut = x + rng.Next(-89, 90);
+    var box = new Window(x - 90, y - 90, x + 90, y + 90);
+    var island = new Forest(x, y, rng.Next(45, 170), (uint)rng.Next(), rng.Next(40, 101), 1);
+    var original = new WorldDefinition((uint)seed, 1, [island], []);
+    var track = new Corridor(x - 90, y, x + 90, y, rng.Next(1, 25), Structure.Surface);
+    var edited = original with { Tracks = [track] };
+    var loaded = JsonSerializer.Deserialize<WorldDefinition>(JsonSerializer.Serialize(edited))!;
+    var before = ForestGenerator.Sample(original, box).ToArray();
+    var expected = before.Where(t => Math.Abs(t.Y - y) > track.HalfWidth).ToHashSet();
+    var halves = ForestGenerator.Sample(loaded, box with { Left = cut })
+        .Concat(ForestGenerator.Sample(loaded, box with { Right = cut })).ToArray();
+    if (halves.Length != expected.Count || !expected.SetEquals(halves) ||
+        !before.SequenceEqual(ForestGenerator.Sample(loaded with { Tracks = [] }, box)))
+        throw new Exception($"Edit, split or restoration failed for seed {seed}");
+}
+Console.WriteLine("PASS 256 seeded edit, split, save/load and demolition scenarios");

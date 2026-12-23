@@ -1,0 +1,56 @@
+{
+  "installed": [
+    "property-based-testing",
+    "test-driven-development",
+    "systematic-debugging",
+    "verification-before-completion",
+    "writing-plans",
+    "executing-plans",
+    "requesting-code-review",
+    "receiving-code-review",
+    "brainstorming",
+    "find-skills",
+    "writing-skills",
+    "impeccable",
+    "node-link-and-diagram-layout"
+  ],
+  "upstream": [
+    {
+      "name": "find-skills",
+      "repository": "https://github.com/vercel-labs/skills",
+      "commit": "1c51a11654c2a8eded1b2ab21f48c76d18795ab2",
+      "license": "MIT",
+      "upstreamPath": "skills/find-skills"
+    },
+    {
+      "name": "superpowers",
+      "repository": "https://github.com/obra/superpowers",
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "license": "MIT",
+      "upstreamPath": "skills/"
+    },
+    {
+      "name": "impeccable",
+      "repository": "https://github.com/pbakaus/impeccable",
+      "commit": "ecf7424fc08556a0f51dd58c92332def5bd6d68c",
+      "license": "Apache-2.0",
+      "upstreamPath": ".agents/skills/impeccable/"
+    },
+    {
+      "name": "node-link-and-diagram-layout",
+      "repository": "https://github.com/openai/plugins",
+      "commit": "535d6314a63d393be38c2c2f5d7dc1e642486cfd",
+      "license": "MIT (declared by upstream plugin manifest)",
+      "upstreamPath": "plugins/build-web-data-visualization/skills/node-link-and-diagram-layout/"
+    },
+    {
+      "name": "property-based-testing",
+      "repository": "https://github.com/trailofbits/skills",
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "license": "CC-BY-SA-4.0",
+      "upstreamPath": "plugins/property-based-testing/skills/property-based-testing/"
+    }
+  ],
+  "source": "https://github.com/wgabel/loomwork",
+  "revision": "12f6eed167dce57215c33dbc2d08c6b45eaad84e"
+}
