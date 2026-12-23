@@ -8,6 +8,7 @@ This document describes the intended architecture. The commands, project layout 
 
 Consult [the skill index and verification commands](docs/AGENT_SKILLS.md) and read the relevant local guides before substantive work. Follow the project contracts below. Report fresh results and untested areas.
 
+- Keep the simulation lightweight and freight-only. Exclude passenger entities, passenger batches, passenger demand generation and passenger routing. Decorative people, if present, remain client-only.
 - Keep authoritative simulation code independent of graphics engines, scene objects, cameras, audio, input devices and wall-clock frame times. Headless runs must work without graphics initialization.
 - Use commands for mutations and read-only views for consumers. Route player, CLI and AI actions through the same validation and scheduling code.
 - Use integer simulation ticks. Define units, rounding and tie-breaking explicitly. Seed randomness reproducibly. Reading state or changing the camera must never change outcomes.
@@ -17,6 +18,8 @@ Consult [the skill index and verification commands](docs/AGENT_SKILLS.md) and re
 - Measure performance claims. Record workload, hardware, runtime, configuration and before/after results. Distinguish estimates from observations.
 
 ## First milestone
+
+Follow the [implementation roadmap](docs/ROADMAP.md). Complete the bounded world-query and [rail geometry experiments](docs/superpowers/plans/2026-12-23-rail-geometry.md) before the first moving train.
 
 Build a CLI simulation laboratory before investing in graphics. Start with a small seeded rail network, two stations, a shared block, a passing loop and competing trains. Include cargo production, loading, delivery and payment. Show the same run in text and headless modes.
 
@@ -47,10 +50,11 @@ Proposed responsibilities under src/ (logical modules can share a project initia
 | Transport.Core | IDs, ticks, units, deterministic arithmetic and random streams |
 | Transport.Contracts | Commands, query types, snapshots, deltas and movement descriptions |
 | Transport.World | World definition, terrain queries, sparse edits, construction and spatial indexes |
-| Transport.Networks | Topology, geometry, blocks, signals and reservations |
+| Transport.Geometry | Shared mathematical paths, distance sampling, projection and bounds |
+| Transport.Networks | Topology, geometry references, blocks, signals and reservations |
 | Transport.Pathfinding | Routing, route sharing and invalidation |
 | Transport.Simulation | Clock, scheduler, vehicle state, jobs and commit order |
-| Transport.Economy | Industries, passengers, cargo, town growth and transactions |
+| Transport.Economy | Freight production, inventory, delivery and transactions |
 | Transport.Persistence | Versioned saves, loading and command replay |
 | Transport.CLI | Generation, scripted commands, headless runs and diagnostics |
 | Transport.Renderer.Text, Transport.Renderer.2D, Transport.Renderer.3D | Interchangeable consumers of the same contracts |
@@ -75,7 +79,13 @@ Skip empty intervals during fast-forward only up to the earliest pending command
 
 ## Rail movement without physics
 
-Keep the routing graph, block graph, geometric paths and spatial index independent. Represent railways with points, straight segments, arcs and curves. Compress uninterrupted runs into graph edges regardless of distance. Construction snapping is optional. Preserve internal speed changes, stopping points and block boundaries as explicit metadata or splits. Store distance, allowed directions, speed limits, connections, geometry references and links to occupied or reserved sections.
+Store a straight 100 km alignment as one geometric record with two endpoints, exactly as for 10 m. Geometry storage scales with shape complexity. Signals, stations, speed limits, electrification, switches and reservations reference positions or intervals on stable geometry IDs. Split logical edges where traffic decisions require it. A branch adds its own geometry without duplicating the through line.
+
+Prefer lines, then circular arcs, then cubic Béziers where extra flexibility is useful. Share the same path across train poses, clearance, construction, cost estimates and visual clients. Sample by distance. Use analytic distance mapping for lines and arcs and a bounded-error distance-to-parameter mapping for Béziers. Keep the vertical profile separate. Define conversion between horizontal chainage and actual distance travelled on grades. The current forest prototype uses integer metres. Changes to precision require explicit units and save compatibility tests.
+
+Render only requested intervals at the appropriate detail level. Anchor repeated details to absolute distance. Spatial indexes may use many derived interval references per path. Never serialize render subdivisions as track geometry. Preserve IDs or remap every dependent reference when coalescing compatible extensions.
+
+Keep the routing graph, block graph, geometric paths and spatial index independent. Compress uninterrupted runs into graph edges regardless of distance. Construction snapping is optional. Preserve internal speed changes, stopping points and block boundaries as explicit metadata or splits. Store distance, allowed directions, speed limits, connections, geometry references and links to occupied or reserved sections.
 
 For each train, plan up to the next decision or constraint. Examples include a station, speed change, junction, end of movement authority or signal. A movement record needs a path version, start and end ticks, start and end distance along that path and plan revision. For constant speed, sample the following function:
 
@@ -149,7 +159,7 @@ The preview samples a flat world in metres with seeded natural forests, an expli
 
 For constant production, derive stock from the last settled amount plus elapsed ticks times rate, capped at capacity. Preserve fractional remainders consistently and define behavior at capacity. Settle the prior interval before changing a rate, transferring cargo or changing capacity. A UI query may project stock without settling it. Schedule thresholds when other systems depend on them.
 
-Use scheduled production and consumption batches for factories, passenger batches, distributed town growth deadlines, aggregate maintenance, time-based depreciation, cargo age formulas and a transaction ledger. Ensure simultaneous pickups cannot spend the same stock twice. Test conservation of cargo, capacity limits, rounding and exactly-once payments.
+Use scheduled production and consumption batches for factories, aggregate maintenance, time-based depreciation, cargo age formulas and a transaction ledger. Ensure simultaneous pickups cannot spend the same stock twice. Test conservation of cargo, capacity limits, rounding and exactly-once payments.
 
 ## Presentation
 
