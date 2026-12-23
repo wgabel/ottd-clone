@@ -7,6 +7,7 @@ public readonly record struct Forest(int X, int Y, int Radius, uint Seed, int De
 public readonly record struct Tree(int X, int Y, int Height, int Rotation, byte Species, byte Tint);
 public sealed record ScenerySnapshot(uint Seed, int Version, ImmutableArray<Forest> Planted, ImmutableArray<Corridor> Tracks)
 {
+    public ImmutableArray<RailPath> Built { get; init; } = [];
     public RailPath? Alignment { get; init; }
     public double Setback { get; init; } = 8;
 }
@@ -96,6 +97,8 @@ public static class ForestGenerator
                 bool hidden = false;
                 foreach (var track in tracks)
                     if (track.Excludes(tree)) { hidden = true; break; }
+                foreach (var path in world.Built)
+                    if (path.Within(x, y, world.Setback)) { hidden = true; break; }
                 if (!hidden && world.Alignment?.Within(x, y, world.Setback) != true) yield return tree;
                 break;
             }

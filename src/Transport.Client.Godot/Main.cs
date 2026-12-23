@@ -8,6 +8,11 @@ public partial class Main : Node3D
 {
     private readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Far = 800 };
     private readonly Label caption = new();
+    private readonly TrackBuilder builder = new();
+    private readonly BuildOverlay overlay = new() { Visible = false };
+    private bool building;
+    private BuildPoint? anchor;
+    private Vector2? lastCursor;
     private Node3D? scene;
     private bool railway = true;
     private float yaw = -0.57f, zoom = 65;
@@ -48,6 +53,7 @@ public partial class Main : Node3D
             CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10
         });
         panel.AddChild(caption);
+        AddChild(overlay);
         AddChild(panel);
         train = Diorama.CreateTrain();
         AddChild(train);
@@ -58,6 +64,31 @@ public partial class Main : Node3D
         else
             clock.Start();
         Display(startMs);
+        if (args.Contains("--build-demo") || args.Contains("--smoke"))
+        {
+            void Click(int x, int z) => _UnhandledInput(new InputEventMouseButton
+            {
+                Pressed = true, ButtonIndex = MouseButton.Left,
+                Position = camera.UnprojectPosition(new Vector3(x, 0, z))
+            });
+            ToggleBuilder();
+            focus = new Vector3(-10, 0, 40);
+            PositionCamera();
+            Click(-50, 55);
+            Click(-10, 55);
+            Click(30, 75);
+            if (args.Contains("--smoke"))
+            {
+                bool built = builder.Paths.Length == 2;
+                for (int i = 0; i < 2; i++)
+                    _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.Z });
+                if (!built || !builder.Paths.IsEmpty) { GetTree().Quit(1); return; }
+                GD.Print("Construction and undo True");
+                ToggleBuilder();
+                focus = Vector3.Zero;
+                PositionCamera();
+            }
+        }
         if (args.Contains("--smoke"))
         {
             var savedPose = camera.Transform;
@@ -87,7 +118,9 @@ public partial class Main : Node3D
         if (scene != null) { RemoveChild(scene); scene.QueueFree(); }
         scene = new Node3D();
         AddChild(scene);
-        int count = Diorama.Build(scene, Preview.Scene(Seed, show));
+        var snapshot = Preview.Scene(Seed, show);
+        if (show) snapshot = snapshot with { Built = builder.Paths };
+        int count = Diorama.Build(scene, snapshot);
         train.Visible = railway;
         lastDisplay = -1;
         return count;
@@ -103,22 +136,101 @@ public partial class Main : Node3D
             focus = new Vector3((float)point.X, 0, (float)point.Y);
             PositionCamera();
         }
-        if (tick / 100 == lastDisplay) return;
+        if (building || tick / 100 == lastDisplay) return;
         lastDisplay = tick / 100;
         string state = !railway ? "Forest view" :
             pose.Stopped ? $"At {pose.Terminal}   •   Departing in {pose.UntilChangeMs / 1000.0:F1}s" :
             $"To {pose.Terminal}   •   {Math.Abs(pose.SpeedMmPerSecond) * 0.0036:F0} km/h   •   {pose.UntilChangeMs / 1000.0:F1}s";
         caption.Text = $"PINE CROSSING     /     {state}\n" +
-            $"Space {(clock.IsRunning ? "pause" : "resume")}    F follow {(follow ? "on" : "off")}    Q/E rotate    R rail    Home reset";
+            $"B build    Space {(clock.IsRunning ? "pause" : "resume")}    F follow {(follow ? "on" : "off")}    Q/E rotate    R rail    Home reset";
     }
 
     private void PositionCamera()
     {
+        lastCursor = null;
         focus.X = Mathf.Clamp(focus.X, -96, 96);
         focus.Z = Mathf.Clamp(focus.Z, -76, 76);
         camera.Size = zoom;
         camera.Position = focus + new Vector3(0, 140, 124).Rotated(Vector3.Up, yaw);
         camera.LookAt(focus);
+    }
+
+    private BuildPoint GroundPoint(Vector2 pixel)
+    {
+        var p = Ground(pixel);
+        return new(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Z));
+    }
+
+    private void PreviewBuild(Vector2 pixel)
+    {
+        if (lastCursor == pixel) return;
+        lastCursor = pixel;
+        var point = GroundPoint(pixel);
+        string status;
+        if (anchor is { } from && from != point)
+        {
+            var proposal = builder.Preview(from, point);
+            overlay.ShowProposal(camera, proposal.Start, proposal.Path, pixel, proposal.Valid, proposal.Snapped);
+            status = proposal.Error ?? $"{proposal.Path!.LengthMm / 1000.0:F1} m   /   Click to place";
+        }
+        else
+        {
+            var (pose, parent) = builder.Anchor(point);
+            overlay.ShowProposal(camera, pose, null, pixel, true, parent >= 0);
+            status = anchor != null ? "Move to extend" : parent >= 0 ? "Snap to endpoint" : "Click to start";
+        }
+        caption.Text = $"BUILD RAIL   /   {status}\nRight click cancel    Z undo    Middle drag pan    B exit";
+    }
+
+    private void ToggleBuilder()
+    {
+        building = !building;
+        anchor = null;
+        lastCursor = null;
+        lastDisplay = -1;
+        if (!building) { overlay.Hide(); return; }
+        follow = false;
+        if (!railway) ShowScene(true);
+        PreviewBuild(GetViewport().GetMousePosition());
+    }
+
+    private bool BuildInput(InputEvent input)
+    {
+        if (input is InputEventKey { Pressed: true, Echo: false } key)
+        {
+            if (key.Keycode == Key.B) { ToggleBuilder(); return true; }
+            if (!building) return false;
+            if (key.Keycode is Key.R or Key.F) return true;
+            if (key.Keycode == Key.Escape)
+            {
+                if (anchor == null) ToggleBuilder();
+                else { anchor = null; lastCursor = null; }
+                return true;
+            }
+            if (key.Keycode == Key.Z)
+            {
+                anchor = null;
+                lastCursor = null;
+                if (builder.Undo()) ShowScene(true);
+                return true;
+            }
+        }
+        if (!building || input is not InputEventMouseButton { Pressed: true } button) return false;
+        if (button.ButtonIndex == MouseButton.Right) anchor = null;
+        else if (button.ButtonIndex == MouseButton.Left)
+        {
+            var point = GroundPoint(button.Position);
+            if (anchor is not { } from) anchor = point;
+            else if (builder.Place(from, point))
+            {
+                ShowScene(true);
+                anchor = point;
+            }
+        }
+        else return false;
+        lastCursor = null;
+        PreviewBuild(button.Position);
+        return true;
     }
 
     private Vector3 Ground(Vector2 pixel)
@@ -130,7 +242,9 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (input is InputEventMouseMotion motion && motion.ButtonMask.HasFlag(MouseButtonMask.Left))
+        if (BuildInput(input)) return;
+        if (input is InputEventMouseMotion motion &&
+            motion.ButtonMask.HasFlag(building ? MouseButtonMask.Middle : MouseButtonMask.Left))
         {
             follow = false;
             lastDisplay = -1;
@@ -162,6 +276,7 @@ public partial class Main : Node3D
     public override void _Process(double delta)
     {
         Display(startMs + clock.ElapsedMilliseconds);
+        if (building) PreviewBuild(GetViewport().GetMousePosition());
         int turn = (Input.IsKeyPressed(Key.E) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) ? 1 : 0);
         if (turn == 0) return;
         yaw += turn * (float)delta;
