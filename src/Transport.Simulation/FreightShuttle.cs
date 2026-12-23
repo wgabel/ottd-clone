@@ -19,13 +19,19 @@ public sealed class FreightShuttle
     private const long RunMs = (EastMm - WestMm) / Speed, DwellMs = 3000;
     private const long LegMs = RunMs + DwellMs;
     public const long CycleMs = 2 * LegMs;
-    public RailLine Line { get; }
+    public RailPath Line { get; }
 
-    private FreightShuttle(RailLine line)
+    private FreightShuttle(RailPath line)
     {
         if (WestMm < HalfLengthMm || EastMm + HalfLengthMm > line.LengthMm)
             throw new ArgumentException("Train exceeds track limits.");
         Line = line;
+    }
+
+    public static long CarCentre(long centreMm, int car)
+    {
+        if ((uint)car >= Cars) throw new ArgumentOutOfRangeException(nameof(car));
+        return centreMm + (Cars / 2 - car) * PitchMm;
     }
 
     public TrainPose At(long tickMs)

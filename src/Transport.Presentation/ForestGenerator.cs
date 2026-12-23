@@ -5,7 +5,11 @@ namespace Transport.Presentation;
 
 public readonly record struct Forest(int X, int Y, int Radius, uint Seed, int Density, byte Species);
 public readonly record struct Tree(int X, int Y, int Height, int Rotation, byte Species, byte Tint);
-public sealed record ScenerySnapshot(uint Seed, int Version, ImmutableArray<Forest> Planted, ImmutableArray<Corridor> Tracks);
+public sealed record ScenerySnapshot(uint Seed, int Version, ImmutableArray<Forest> Planted, ImmutableArray<Corridor> Tracks)
+{
+    public RailPath? Alignment { get; init; }
+    public double Setback { get; init; } = 8;
+}
 
 public static class Vegetation
 {
@@ -92,7 +96,7 @@ public static class ForestGenerator
                 bool hidden = false;
                 foreach (var track in tracks)
                     if (track.Excludes(tree)) { hidden = true; break; }
-                if (!hidden) yield return tree;
+                if (!hidden && world.Alignment?.Within(x, y, world.Setback) != true) yield return tree;
                 break;
             }
         }

@@ -123,3 +123,52 @@ for (long t = 0; t < 42000; t++)
 }
 Check(route.At(17999).UntilChangeMs == 1 && route.At(18000).UntilChangeMs == 3000,
     "42,000 tick continuity and countdown");
+
+var path = route.Line;
+Check(path.LengthMm == 288000 && path.Spans.Length == 4, "four compact spans");
+foreach (long join in new long[] { 90000, 144000, 198000 })
+{
+    var a = path.PointAt(join - 1);
+    var b = path.PointAt(join + 1);
+    Check(Math.Abs(double.Hypot(b.X - a.X, b.Y - a.Y) - 0.002) < 1e-8 &&
+          Math.Abs(a.Angle - b.Angle) < 0.00004, $"tangent continuity {join}");
+}
+Check(Math.Abs(path.PointAt(144000).Angle) > 0.6 && Math.Abs(path.PointAt(144000).X) < 1e-9,
+    "centre of S bend");
+for (long s = 0; s <= path.LengthMm; s += 125)
+{
+    var p = path.PointAt(s);
+    foreach (double offset in new[] { -8.01, -7.99, 0, 7.99, 8.01 })
+    {
+        bool hit = path.Within(p.X - Math.Sin(p.Angle) * offset, p.Y + Math.Cos(p.Angle) * offset, 8);
+        if (hit != (Math.Abs(offset) <= 8)) throw new Exception($"clearance at {s} / {offset}");
+    }
+}
+Check(!path.Within(path.PointAt(0).X - 9, path.PointAt(0).Y, 8), "bounded arc and line clearance");
+var curvedScene = Preview.Scene(12345, true);
+var clearTrees = ForestGenerator.Sample(Preview.Scene(12345, false), Preview.Bounds);
+Check(ForestGenerator.Sample(curvedScene, Preview.Bounds).SequenceEqual(
+    clearTrees.Where(t => !path.Within(t.X, t.Y, 8))), "forest follows curved path");
+var roundTrip = JsonSerializer.Deserialize<ScenerySnapshot>(JsonSerializer.Serialize(curvedScene))!;
+Check(roundTrip.Alignment!.Spans.SequenceEqual(path.Spans) &&
+    ForestGenerator.Sample(roundTrip, Preview.Bounds).SequenceEqual(ForestGenerator.Sample(curvedScene, Preview.Bounds)),
+    "curved scenery round trip");
+for (long t = 0; t <= 18000; t += 10)
+{
+    var outbound = route.At(t);
+    var inbound = route.At(39000 - t);
+    if (outbound.CentreMm != inbound.CentreMm) throw new Exception($"Asymmetric journey at {t}");
+    for (int car = 0; car < FreightShuttle.Cars; car++)
+    {
+        long offset = FreightShuttle.CarCentre(outbound.CentreMm, car);
+        var body = VehiclePlacement.At(path, offset);
+        foreach (int side in new[] { -1, 1 })
+        {
+            var pivot = path.PointAt(offset + side * 4000);
+            if (double.Hypot(pivot.X - body.X - side * 4 * Math.Cos(body.Angle),
+                             pivot.Y - body.Y - side * 4 * Math.Sin(body.Angle)) > 0.003)
+                throw new Exception($"Axle mismatch at {t} for car {car}");
+        }
+    }
+}
+Console.WriteLine("PASS 9,005 vehicle poses and symmetric return");
