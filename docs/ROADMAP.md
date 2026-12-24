@@ -18,7 +18,7 @@ Keep the [architecture contracts](../AGENTS.md). Persist seeds, meaningful edits
 
 ## Next traffic model
 
-The [approved traffic rules](GAME_DESIGN.md#4-railway-traffic) replace the model below. They add depots, player-placed signals, blocks and a choice of free track at each junction. They remove the train limit, reserving track up to the next refuge, and giving way to trains that have waited longer. Each implementation stage needs its own [approval](../AGENTS.md#approval-before-implementation).
+The [approved traffic rules](GAME_DESIGN.md#4-railway-traffic) replace the model below. They add depots, orders, a game log, player-placed signals, blocks and a choice of free track at each junction. Trains only move forward, so construction must support turning loops. They remove reversing at stations, the train limit, reserving track up to the next refuge, and giving way to trains that have waited longer. Each implementation stage needs its own [approval](../AGENTS.md#approval-before-implementation).
 
 ## Current traffic model
 

@@ -127,7 +127,7 @@ Skip empty intervals during fast-forward only up to the earliest pending command
 
 ## Rail movement without physics
 
-The [approved traffic rules](docs/GAME_DESIGN.md#4-railway-traffic) define trains, depots, blocks, signals and choosing a way at junctions. They take precedence over this section and the scheduling notes above. Trains know nothing about each other. Do not add waiting priorities, train limits or detection of blocked trains.
+The [approved traffic rules](docs/GAME_DESIGN.md#4-railway-traffic) define trains, depots, blocks, signals and choosing a way at junctions. They take precedence over this section and the scheduling notes above. Trains know nothing about each other and never reverse. Do not add waiting priorities, train limits or detection of blocked trains.
 
 Store a straight 100 km alignment as one geometric record with two endpoints, exactly as for 10 m. Geometry storage scales with shape complexity. Signals, stations, speed limits, electrification, switches and reservations reference positions or intervals on stable geometry IDs. Split logical edges where traffic decisions require it. A branch adds its own geometry without duplicating the through line.
 

@@ -42,6 +42,7 @@ Approved by the project owner on 2026-12-24. Not implemented yet. The current pr
 - A depot is already on the map as an actor, or the player builds it.
 - The player creates a train in a depot as an abstract object, then adds or removes locomotives and wagons. Trains can be changed and upgraded only in a depot.
 - A train without a locomotive still exists but cannot leave the depot.
+- Locomotives differ in statistics such as speed, acceleration and power. A more powerful one can pull more tonnes of cargo.
 - A train inside a depot occupies no track. It leaves when the first block is free.
 
 ### Track, blocks and signals
@@ -59,27 +60,49 @@ A train knows its destination and the blocks it occupies. It knows nothing about
 1. Before a signal it asks whether the next block is free. If so, it occupies the block and continues. Otherwise it stops.
 2. At a junction it takes the shortest free way that leads to its destination, however long. If no way is free, it waits before the junction.
 3. It frees a block once its last wagon has left. A long train can occupy several blocks.
-4. At its final station it turns back.
+4. It only moves forward and never reverses. Track must be laid so that trains can turn round. The simplest way is a turning loop at the end of the line.
 
 Trains are processed one after another in order of their number. If two ask for the same block on the same tick, the first occupies it and the second finds it occupied. There is no priority for waiting longer, so a train can wait a long time in heavy traffic.
 
-Trains move at one speed in both directions and stop at once. A waiting train shows which block it is waiting for and for how long.
+The player can stop a train at any moment. A waiting train shows which block it is waiting for and for how long.
+
+### Orders
+
+- A train has a list of orders and can visit many stations. The player clicks a train to see and change its orders.
+- An order says how much to load and how long to wait. The train can wait for a full load or for a set time.
+- Loading time is a variable that depends on the cargo type, the actor and global upgrades.
+- The player can order a train to return to a depot. It tries to get there.
+- If no track leads to the destination, because the track was changed or the destination was demolished, the train logs this, goes to the nearest station and stops there. The same rule applies to a station and to a depot.
+
+### Stations and areas of effect
+
+- A station can stand by any map actor that is next to track.
+- Every actor has an area of effect and can act within it. A sawmill with trees in its area can produce wood. A station built by the player within reach of that sawmill can accept its wood for loading.
+
+### Game log
+
+The game keeps a list of messages for the player, each with a level: info, warning or error. All systems report through it.
 
 ### Passing loops and blocked trains
 
 A passing loop needs signals at both ends of both tracks. Otherwise the junctions join the two tracks into one block and only one train can enter.
 
-Trains can block each other. This follows from the track layout and is for the player to solve. The game does not detect, predict or prevent it, does not warn about it and does not limit the number of trains. The player can order a train to turn back.
+Trains can block each other. This follows from the track layout and is for the player to solve. The game does not detect, predict or prevent it, does not warn about it and does not limit the number of trains.
 
 ### Not decided
 
 Ask the project owner before implementing any of these.
 
-- Whether a train visits two stations or a longer list, and whether stations can stand along a line as well as at its end.
-- What a train does when no track leads to its destination.
-- When the player can order a train to turn back, and how a train returns to a depot.
-- How long loading and unloading take, and whether a train waits for a full load.
-- What different locomotives change, and whether a train can have more than one.
+- How the player clears trains that block each other head-on, since trains cannot reverse.
+- What a train does when it cannot reach any station either, and whether it resumes its orders once a way exists again.
+- Whether trains brake gradually as well as accelerate.
+- Whether a train that enters a depot at the end of a line can leave it facing the other way.
+- Whether a train passes through stations that are not in its orders.
+- What happens when a train is too heavy for its locomotive, and whether a train can have more than one.
+- Whether a station stores cargo itself or loads directly from actors in reach.
+- How trees that a sawmill uses are represented and whether they run out. Forests are decoration today.
+
+Idea for later: an order that waits for another train to unload before loading. Waiting until the station has the cargo would give a similar result without trains knowing about each other.
 
 ## 5. Resources, inventories and storage
 
