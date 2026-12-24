@@ -42,6 +42,8 @@ internal static class CommandHelp
         ("Signals, blocks and ways", [
             new("signal add", "X Y [--towards X2 Y2]", $"Place a signal on track within {railway.Rules.Snap} m of X Y. It divides the track into blocks." +
                 "\nTrains may pass from both sides. With --towards they may pass only when heading to the side of X2 Y2.", "signal add 0 200 --towards 100 200"),
+            new("signal turn", "X Y", $"Change the direction of the signal nearest to X Y, within {railway.Rules.Snap} m. It stays where it is." +
+                "\nA two-way signal becomes one-way, then one-way for the other direction, then two-way again.", "signal turn 0 200"),
             new("signal remove", "X Y", $"Remove the signal nearest to X Y, within {railway.Rules.Snap} m.", "signal remove 0 200"),
             new("signal list", "", "List signals with their position, track and permitted direction."),
             new("block list", "", "List blocks. A block is all connected track up to the nearest signals.\nNumbers can change when you build."),
