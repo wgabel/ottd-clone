@@ -14,7 +14,10 @@ Give each restriction an owner and a reason. Derive geometric and operational li
 
 Consult [the skill index and verification commands](docs/AGENT_SKILLS.md) and read the relevant local guides before substantive work. Follow the project contracts below. Report fresh results and untested areas.
 
-- Keep the simulation lightweight and freight-only. Exclude passenger entities, passenger batches, passenger demand generation and passenger routing. Decorative people, if present, remain client-only.
+- Keep the simulation lightweight. Trains carry cargo and passengers. A passenger is a person or an animal. Count passengers in groups with the same load, unload and permission rules as cargo. People are a resource of cities and their total is conserved. Do not simulate individual citizens, commuting or passengers who choose their own route. People drawn as decoration remain client-only.
+- The place decides who owns goods. Loaded into a player's train or unloaded into their warehouse, goods are the player's. Unloaded into a map actor's warehouse they are that actor's and the player cannot take them back. An actor must allow unloading, through a contract, a trade or its own operating need.
+- Never reserve goods and never track customer-owned cargo on a train. Lost cargo is the player's loss and leaves the contract unchanged.
+- There is no money. Trade, rewards and penalties use goods, services, access or trust.
 - Keep authoritative simulation code independent of graphics engines, scene objects, cameras, audio, input devices and wall-clock frame times. Headless runs must work without graphics initialization.
 - Use commands for mutations and read-only views for consumers. Route player, CLI and AI actions through the same validation and scheduling code.
 - Use integer simulation ticks at 20 per second (`GameTime.TicksPerSecond`). This is the only game clock. Never add a second one or a formula that moves trains outside it. Define units, rounding and tie-breaking explicitly. Seed randomness reproducibly. Reading state or changing the camera must never change outcomes.
@@ -88,7 +91,7 @@ Proposed responsibilities under src/ (logical modules can share a project initia
 | Transport.Networks | Topology, geometry references, blocks, signals and reservations |
 | Transport.Pathfinding | Routing, route sharing and invalidation |
 | Transport.Simulation | Clock, scheduler, vehicle state, jobs and commit order |
-| Transport.Economy | Freight production, inventory, delivery and transactions |
+| Transport.Economy | Production, inventories, passengers, barter and contracts |
 | Transport.Persistence | Versioned saves of current state and loading |
 | Transport.CLI | Generation, scripted commands, headless runs and diagnostics |
 | Transport.Presentation | Optional client-side derivation of scenery, drawing primitives and visual caches |
@@ -104,7 +107,7 @@ Keep the following boundaries even when modules share an assembly.
 | Owner | Owns | Must work without |
 | --- | --- | --- |
 | World and network data | Stable IDs, alignments, terrain facts, topology and construction properties | A running clock, loaded view or graphics engine |
-| Simulation | Command validation, committed edits, time, occupancy, freight and finances | Presentation, renderer callbacks and visual assets |
+| Simulation | Command validation, committed edits, time, occupancy, inventories and contracts | Presentation, renderer callbacks and visual assets |
 | Presentation and renderers | Camera, selection, interpolation, decorative instances, meshes and level of detail | Access to mutable world or simulation storage |
 
 - Core modules and persistence must have no direct or transitive dependency on presentation or renderers. Only the host wires clients to the command and snapshot interfaces. A headless host can omit every client, including text.
@@ -119,7 +122,7 @@ Maintain a command buffer ordered by simulation tick and stable sequence. At eac
 
 1. Validate and apply due commands in a documented order. Invalidate affected plans.
 2. Collect due events, reject stale records and group compatible operations.
-3. Compute independent route queries, movement proposals, production and financial calculations from a consistent view. Partition jobs by data ownership.
+3. Compute independent route queries, movement proposals, production and trade calculations from a consistent view. Partition jobs by data ownership.
 4. Resolve conflicts such as simultaneous requests for one block using stable ordering. Trains are processed in order of their number. Commit changes deterministically.
 5. Schedule follow-up work and publish changed records. Define same-tick phases so a release can wake a waiting train without an infinite rescheduling loop.
 
@@ -180,7 +183,7 @@ Keep three kinds of authoritative data. Save the facts needed for gameplay and r
 
 1. World definition including seed, generator version and any environment parameters. Preserve older generator implementations or explicitly migrate saves. Reject unknown versions.
 2. Persistent changes including built infrastructure, gameplay feature changes, ownership and local elevation edits.
-3. Active simulation state including transport, towns, industries, inventories and pending events.
+3. Active simulation state including transport, towns, industries, inventories, contracts and pending events.
 
 Use integer world coordinates with explicit units. A sampling grid is a generation detail. No authoritative tile array, per-tile simulation or allocation proportional to empty area. Terrain providers can supply flat, procedural or imported heights, or empty space for headless tests. Store local terrain edits sparsely and consolidate dense edit histories into patches if profiling warrants it. Construction rules must query authoritative height and clearance independently of graphics.
 
@@ -215,7 +218,7 @@ Transport.World owns integer corridor containment and bounds. Transport.Presenta
 
 For constant production, derive stock from the last settled amount plus elapsed ticks times rate, capped at capacity. Preserve fractional remainders consistently and define behavior at capacity. Settle the prior interval before changing a rate, transferring cargo or changing capacity. A UI query may project stock without settling it. Schedule thresholds when other systems depend on them.
 
-Use scheduled production and consumption batches for factories, aggregate maintenance, time-based depreciation, cargo age formulas and a transaction ledger. Ensure simultaneous pickups cannot spend the same stock twice. Test conservation of cargo, capacity limits, rounding and exactly-once compensation. The game has no currency.
+Use scheduled production and consumption batches for factories, aggregate maintenance, time-based depreciation, cargo age formulas and a record of transfers. Serve simultaneous pickups in a fixed order so that they cannot spend the same stock twice. Test conservation of cargo and passengers, capacity limits, rounding, refused unloading, ownership after each transfer, replacement of lost cargo, penalties and exactly-once rewards.
 
 ## Presentation
 
@@ -239,7 +242,7 @@ When implementing each boundary, add executable checks for the following cases.
 
 1. Build the headless host without client projects or graphics assets. Check project references transitively. Advance the same seed and tick-stamped commands with no consumer, a recording consumer and each available renderer.
 2. Vary display rate, view bounds, zoom, chunk size and detail. Drop snapshots, pause a consumer, clear its caches and reconnect. Verify resynchronization without stalling the simulation or mutating retained snapshots.
-3. At common ticks compare canonical world and simulation records, command outcomes, event order, occupancy, cargo, balances and save/reload continuation. Exclude caches and cosmetic metadata. Measure visual consistency separately.
+3. At common ticks compare canonical world and simulation records, command outcomes, event order, occupancy, cargo, inventories and save/reload continuation. Exclude caches and cosmetic metadata. Measure visual consistency separately.
 4. Attempt construction outside the view and through an obsolete preview. The same command against the same committed revision must produce the same result headlessly. Verify that changing only a visual asset or scenery seed leaves gameplay unchanged.
 
 ## Performance experiments
