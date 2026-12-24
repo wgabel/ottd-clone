@@ -1,0 +1,19 @@
+# A passing loop made of ordinary track and signals.
+world create --seed 12345
+track build 0 0 600 0
+
+# Second track beside the first. It leaves at x = 150 and joins again at x = 450.
+track build 150 0 190 14
+track build 190 14 230 28
+track build 230 28 370 28
+track build 370 28 450 0
+block list
+
+# A signal at both ends of both tracks. One block becomes four.
+signal add 200 0
+signal add 400 0
+signal add 235 28
+signal add 365 28
+block list
+route find 0 0 600 0
+map render 300 0 640

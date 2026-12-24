@@ -9,11 +9,11 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 5;
+    public const int SaveVersion = 6;
     public uint Seed { get; }
-    public TrackBuilder Tracks { get; }
+    public Railway Railway { get; }
     public long Tick { get; private set; }
-    private sealed record Save(int Version, uint Seed, long Tick, RailState Tracks, TrafficState Traffic);
+    private sealed record Save(int Version, uint Seed, long Tick, RailState Railway);
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
@@ -23,9 +23,9 @@ public sealed class Session
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
     };
 
-    public Session(uint seed, RailScenario? scenario = null) : this(seed, new TrackBuilder(scenario), 0) { }
+    public Session(uint seed, RailScenario? scenario = null) : this(seed, new Railway(scenario), 0) { }
 
-    private Session(uint seed, TrackBuilder tracks, long tick) => (Seed, Tracks, Tick) = (seed, tracks, tick);
+    private Session(uint seed, Railway railway, long tick) => (Seed, Railway, Tick) = (seed, railway, tick);
 
     public static Session Create(string[] options)
     {
@@ -49,100 +49,39 @@ public sealed class Session
                 "--snap" => rules with { Snap = value },
                 "--clearance" => rules with { Clearance = value },
                 "--junction-lead" => rules with { JunctionLead = value },
-                "--loop-straight" => rules with { LoopStraight = value },
-                "--cars" => rules with { Cars = value },
-                "--speed-mps" => rules with { SpeedMps = value },
-                "--dwell-ticks" => rules with { DwellTicks = value },
                 _ => throw new InvalidDataException($"Unknown world option {key}. Type help world create.")
             };
         }
         return rules.PineForest ? PineCrossing(worldSeed, rules) : new Session(worldSeed, rules);
     }
 
-    // The starting world of the desktop client. Its railway and train are ordinary ones that players can change.
+    // The starting world of the desktop client. Its railway is ordinary track that players can change.
     public static Session PineCrossing(uint seed = 12345, RailScenario? rules = null)
     {
         var session = new Session(seed, (rules ?? new()) with { PineForest = true });
-        session.Tracks.LayPineCrossing();
-        if (session.Tracks.Traffic.Add(false) is { } error) throw new InvalidDataException(error);
+        session.Railway.LayPineCrossing();
         return session;
     }
 
     public void Run(long ticks)
     {
         if (ticks < 0 || ticks > long.MaxValue - Tick) throw new InvalidDataException("Invalid number of ticks.");
-        Tracks.Traffic.Run(ticks);
         Tick += ticks;
     }
 
     public void Apply(string[] args)
     {
-        static void Require(bool valid, string message)
+        static BuildPoint Point(string x, string y) => new(int.Parse(x), int.Parse(y));
+        string? error = args switch
         {
-            if (!valid) throw new InvalidDataException(message);
-        }
-        switch (args)
-        {
-            case ["track", "build" or "turnout", var x, var y, var u, var v]:
-                var start = new BuildPoint(int.Parse(x), int.Parse(y));
-                var end = new BuildPoint(int.Parse(u), int.Parse(v));
-                bool branch = args[1] == "turnout";
-                if (!Tracks.Place(start, end, branch))
-                    throw new InvalidDataException(Tracks.Preview(start, end, branch).Error);
-                break;
-            case ["track", "loop", var a, var b]:
-                var point = new BuildPoint(int.Parse(a), int.Parse(b));
-                if (!Tracks.PlaceLoop(point)) throw new InvalidDataException(Tracks.PreviewLoop(point).Error);
-                break;
-            case ["track", "undo"]:
-                Require(Tracks.Undo(), Tracks.UndoBlocked ? "Recall trains before removing track." : "Nothing to undo.");
-                break;
-            case ["route", "next"]:
-                Require(Tracks.CycleRoute(), "No other route.");
-                break;
-            case ["route", "select", var id]:
-                Require(Tracks.ChooseRoute(int.Parse(id)), "Unknown route.");
-                break;
-            case ["train", "recall"]:
-                Require(!Tracks.Traffic.IsEmpty, "No trains to recall.");
-                Tracks.Traffic.Clear();
-                break;
-            case ["train", "recall", "--selected"]:
-                Require(Tracks.Traffic.ClearSelected() > 0, "No trains on the selected line.");
-                break;
-            case ["train", "add", ..]:
-                AddTrain(args[2..]);
-                break;
-            case ["train", "remove", var number]:
-                Require(Tracks.Traffic.Remove(int.Parse(number)), "Unknown train. See train list for numbers.");
-                break;
-            default:
-                throw new InvalidDataException("Unknown command or invalid arguments. Type help for usage.");
-        }
-    }
-
-    private void AddTrain(string[] options)
-    {
-        bool atEnd = false;
-        int delay = 0;
-        var seen = new HashSet<string>();
-        for (int i = 0; i < options.Length; i += 2)
-        {
-            string key = options[i];
-            if (!seen.Add(key)) throw new InvalidDataException($"Duplicate option {key}.");
-            if (i + 1 == options.Length) throw new InvalidDataException($"Missing value for {key}.");
-            string value = options[i + 1];
-            if (key == "--delay-ticks") delay = int.Parse(value);
-            else if (key == "--at")
-                atEnd = value switch
-                {
-                    "start" => false,
-                    "end" => true,
-                    _ => throw new InvalidDataException("Choose --at start or --at end.")
-                };
-            else throw new InvalidDataException($"Unknown train option {key}. Type help train add.");
-        }
-        if (Tracks.Traffic.Add(atEnd, delay) is { } error) throw new InvalidDataException(error);
+            ["track", "build", var x, var y, var u, var v] => Railway.Place(Point(x, y), Point(u, v)),
+            ["track", "undo"] => Railway.Undo(),
+            ["signal", "add", var x, var y] => Railway.AddSignal(Point(x, y)),
+            ["signal", "add", var x, var y, "--towards", var u, var v] => Railway.AddSignal(Point(x, y), Point(u, v)),
+            ["signal", "remove", var x, var y] => Railway.RemoveSignal(Point(x, y)),
+            _ => "Unknown command or invalid arguments. Type help for usage."
+        };
+        if (error != null) throw new InvalidDataException(error);
     }
 
     public void Write(string file)
@@ -162,8 +101,7 @@ public sealed class Session
 
     public string ToJson()
     {
-        var (tracks, traffic) = Tracks.Capture();
-        return JsonSerializer.Serialize(new Save(SaveVersion, Seed, Tick, tracks, traffic), Options);
+        return JsonSerializer.Serialize(new Save(SaveVersion, Seed, Tick, Railway.Capture()), Options);
     }
 
     public static Session FromJson(string text)
@@ -180,7 +118,8 @@ public sealed class Session
                     throw new InvalidDataException($"This save uses format {version.GetRawText()}. This build only opens format {SaveVersion}. Start a new world.");
             }
             var save = JsonSerializer.Deserialize<Save>(text, Options)!;
-            return new(save.Seed, TrackBuilder.Restore((save.Tracks, save.Traffic), save.Tick), save.Tick);
+            if (save.Tick < 0) throw new InvalidDataException("The save is damaged. Invalid clock.");
+            return new(save.Seed, Railway.Restore(save.Railway), save.Tick);
         }
         catch (Exception e) when (e is JsonException or ArgumentException or OverflowException)
         {

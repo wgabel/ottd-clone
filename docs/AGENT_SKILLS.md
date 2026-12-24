@@ -25,14 +25,13 @@ Run from the root with .NET 11. The tests use an executable runner. A successful
 dotnet build -c Release
 dotnet run -c Release --no-build --project tests/Transport.DeterminismTests
 dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
-dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/signals.rail
-dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/traffic.rail
-dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/branch.rail
+dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/passing-loop.rail
+dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/turning-loop.rail
 python3 tests/cli_sessions.py
 ```
 
 The CLI suite uses Python 3 standard library only. On Windows use `py -3 tests/cli_sessions.py`. It launches the Release CLI in separate processes and checks persistence, script errors, route selection and rejected saves.
 
-Record failures with the seed and smallest reproducer. Compare the preview before construction and after demolition. The suite checks procedural scenery and line geometry. It compares individual records and independent geometric expectations. It checks the traffic model against journeys worked out by hand, then checks clearance, progress and reloads on 120 seeded railways with loops and branches. Random games are saved and reloaded after every command and must continue identically. The suite takes about 20 seconds. It does not measure renderer performance or validate future economy logic. After changing traffic rules, also run other seeds: rare layouts have exposed trains that never moved again.
+Record failures with the seed and smallest reproducer. Compare the preview before construction and after demolition. The suite checks procedural scenery and line geometry. It compares individual records and independent geometric expectations. It checks track, signals, blocks and ways on small layouts worked out by hand, then on 150 random railways against slower independent calculations. Every random railway is saved and reloaded. The suite takes about 10 seconds. It does not measure renderer performance or validate future economy logic.
 
-Build the Godot client separately and run the [scene smoke check](../README.md#check-the-prototype) after client changes. Verify the success marker and process exit code. The executable tests also check direct assembly dependencies. The smoke check also saves and opens a game through the shared session library.
+The Godot client does not build until it is moved to the new railway model. After that, build the Godot client separately and run the [scene smoke check](../README.md#check-the-prototype) after client changes. Verify the success marker and process exit code. The executable tests also check direct assembly dependencies. The smoke check also saves and opens a game through the shared session library.
