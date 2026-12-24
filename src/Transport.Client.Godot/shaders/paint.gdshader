@@ -57,7 +57,11 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	EMISSION = shade;
-	if (layer_paint) LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4((vec3(b, s, noise(p * 2.0)) - 0.5) * 0.5, 0.0)).xyz;
+	if (layer_paint) {
+		// Brushed borders of shadows. The point moves along the surface and never into it, or the surface would shade itself.
+		vec3 off = (VIEW_MATRIX * vec4((vec3(b, s, noise(p * 2.0)) - 0.5) * 0.5, 0.0)).xyz;
+		LIGHT_VERTEX = VERTEX + off - n * dot(off, n) + n * 0.03;
+	}
 }
 
 void light() {

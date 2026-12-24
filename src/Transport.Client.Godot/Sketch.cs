@@ -178,7 +178,7 @@ internal sealed class Sketch(int seed)
     // For a whole model. The second mesh is for views from far away and has only the main edges as plain lines.
     public (ArrayMesh Near, ArrayMesh Far) Both(bool standing)
     {
-        var (paint, ink) = (Ink.Paint(standing), Ink.Strokes(standing));
+        var (paint, ink) = (standing ? Ink.Paint(true) : Ink.Carried(), Ink.Strokes(standing));
         var main = lines.Where(l => l.Kind is 1 or 2 && l.Width >= 0.085f).Select(l => l with { Taper = 3 }).ToList();
         return (Pen(Paint(new(), paint), ink, lines, Rows), Pen(Paint(new(), paint), ink, main, 1));
     }

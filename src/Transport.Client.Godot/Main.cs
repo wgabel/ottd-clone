@@ -11,7 +11,12 @@ using Transport.World;
 // Playable client. Demos and the smoke check are in Demos.cs.
 public partial class Main : Node3D
 {
-    private readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Far = 4000 };
+    // One shadow map without splits. PositionCamera fits it to the view.
+    private readonly DirectionalLight3D sun = new()
+    {
+        ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowFadeStart = 1
+    };
+    private readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal };
     private readonly Label caption = new();
     private Session game = Session.PineCrossing(Seed);
     private Railway railway => game.Railway;
@@ -59,7 +64,6 @@ public partial class Main : Node3D
         camera.Current = true;
         PositionCamera();
         // The shaders decide the colors of light and shade. The lamp only tells them where shadows fall.
-        var sun = new DirectionalLight3D { ShadowEnabled = true, DirectionalShadowMaxDistance = 360, ShadowBlur = 0.6f };
         AddChild(sun);
         sun.LookAt(-Ink.Sun);
         AddChild(new WorldEnvironment { Environment = new Godot.Environment
@@ -231,6 +235,12 @@ public partial class Main : Node3D
         // Back away at wide orthographic zoom so the near plane stays above the ground.
         camera.Position = focus + new Vector3(0, 140, 124).Rotated(Vector3.Up, yaw) * Mathf.Max(1f, zoom / 240f);
         camera.LookAt(focus);
+        // Shadows keep their shape only when the map behind them is fine. For this kind of camera Godot stretches the
+        // map from the near to the far plane, so both stay close to the tallest things and the ground in the picture.
+        float away = camera.Position.DistanceTo(focus), half = zoom * 0.45f;
+        camera.Near = Mathf.Max(0.05f, away - half - 40);
+        camera.Far = sun.DirectionalShadowMaxDistance = away + half + 10;
+        sun.ShadowEnabled = zoom <= 800;
     }
 
     private BuildPoint GroundPoint(Vector2 pixel)
