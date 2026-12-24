@@ -4,7 +4,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using Transport.Simulation;
 
-// One post per loop exit. The raised arm also communicates clearance without relying on color.
+// One post per exit of a passing place. The raised arm also communicates clearance without relying on color.
 internal partial class LoopSignals : Node3D
 {
     private readonly List<(Node3D Post, Node3D Arm, MeshInstance3D Lamp)> posts = new();
@@ -22,11 +22,8 @@ internal partial class LoopSignals : Node3D
         EmissionEnergyMultiplier = 1.8f
     };
 
-    // Signals come in pairs, one for each track of a loop.
-    public void Display(ImmutableArray<SignalView> signals, long signalMm)
+    public void Display(ImmutableArray<SignalView> signals)
     {
-        bool moved = signals.Length != shown.Length ||
-            Enumerable.Range(0, signals.Length).Any(i => signals[i].AtMm != shown[i].AtMm || !ReferenceEquals(signals[i].Path, shown[i].Path));
         while (posts.Count < signals.Length) Add();
         for (int i = 0; i < posts.Count; i++)
         {
@@ -34,7 +31,13 @@ internal partial class LoopSignals : Node3D
             post.Visible = i < signals.Length;
             if (!post.Visible) continue;
             var signal = signals[i];
-            if (moved) Place(post, signal, signals[i ^ 1], signalMm);
+            if (i >= shown.Length || shown[i].Pose != signal.Pose)
+            {
+                // Trains keep right, so the parallel track is always on the left.
+                var p = signal.Pose.Offset(4);
+                post.Position = new((float)p.X, 0, (float)p.Y);
+                post.Rotation = new(0, -(float)p.Angle, 0);
+            }
             var target = signal.Clear ? go : stop;
             if (lamp.MaterialOverride == target) continue;
             lamp.MaterialOverride = target;
@@ -60,18 +63,5 @@ internal partial class LoopSignals : Node3D
 
         void Box(Node3D root, Vector3 position, Vector3 size, Material material) =>
             root.AddChild(new MeshInstance3D { Mesh = cube, Position = position, Scale = size, MaterialOverride = material });
-    }
-
-    // Stand outside the loop, away from the parallel track.
-    private static void Place(Node3D post, SignalView signal, SignalView pair, long signalMm)
-    {
-        static int Direction(SignalView s) => s.Exit == Terminal.End ? 1 : -1;
-        var mid = signal.Path.PointAt(signal.AtMm - Direction(signal) * signalMm);
-        var other = pair.Path.PointAt(pair.AtMm - Direction(pair) * signalMm);
-        var offset = mid.Offset(1);
-        int side = (offset.X - mid.X) * (other.X - mid.X) + (offset.Y - mid.Y) * (other.Y - mid.Y) > 0 ? -1 : 1;
-        var p = signal.Path.PointAt(signal.AtMm).Offset(side * 4);
-        post.Position = new((float)p.X, 0, (float)p.Y);
-        post.Rotation = new(0, -(float)p.Angle + (Direction(signal) < 0 ? Mathf.Pi : 0), 0);
     }
 }

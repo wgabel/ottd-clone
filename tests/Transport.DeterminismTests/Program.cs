@@ -163,9 +163,9 @@ var bounded = new RailScenario { Width = 1200, Height = 960 };
 var pine = Session.PineCrossing(12345, bounded);
 var plan = pine.Tracks;
 Check(plan.Paths.Length == 4 && plan.LatestLengthMm == 288000 && plan.SelectedRoute!.Spans.SequenceEqual(path.Spans) &&
-    pine.Tracks.Traffic.Trains.Length == 1 && plan.UndoBlocked, "Pine Crossing is ordinary track with an ordinary train");
+    pine.Tracks.Traffic.Trains.Length == 1 && plan.Undo() != null, "Pine Crossing is ordinary track with an ordinary train");
 pine.Tracks.Traffic.Clear();
-Check(plan.Undo() && plan.Paths.Length == 3 && !new Session(1).Tracks.UndoBlocked, "demo track can be changed");
+Check(plan.Undo() == null && plan.Paths.Length == 3, "demo track can be changed");
 pine = Session.PineCrossing(12345, bounded);
 plan = pine.Tracks;
 var start = new BuildPoint(-50, 55);
@@ -190,25 +190,25 @@ var planted = Preview.Scene(12345, true);
 var beforeBuild = ForestGenerator.Sample(planted, Preview.Bounds).ToArray();
 Check(ForestGenerator.Sample(planted with { Built = plan.Paths }, Preview.Bounds).Count() < beforeBuild.Length,
     "built track clears scenery");
-Check(plan.Undo() && plan.Undo() && !plan.Undo() && kept.Length == 5 &&
+Check(plan.Undo() == null && plan.Undo() == null && plan.Undo() != null && kept.Length == 5 &&
     beforeBuild.SequenceEqual(ForestGenerator.Sample(planted with { Built = plan.Paths }, Preview.Bounds)),
     "undo restores scenery and keeps old snapshots stable");
 
 var network = new TrackBuilder(bounded);
-Check(network.Traffic.Add(false) != null && network.Place(start, end) && network.Traffic.Add(false) != null,
+Check(network.AddTrain(false) != null && network.Place(start, end) && network.AddTrain(false) != null,
     "no trains on empty or short track");
 Check(network.Place(new(-60, -65), new(50, -65)) && network.Place(end, target) &&
-    network.Place(start, new(-90, 75)) && network.Traffic.Add(false) == null, "run on the latest connected chain");
+    network.Place(start, new(-90, 75)) && network.AddTrain(false) == null, "run on the latest connected chain");
 var builtRoute = network.Traffic.Trains[0].Path!;
-Check(builtRoute.Spans.Length == 3 && builtRoute.Spans[0].Curvature == -network.Paths[^1].Spans[0].Curvature &&
+Check(builtRoute.Spans.Length == 3 && builtRoute.Spans[^1].Curvature == network.Paths[^1].Spans[0].Curvature &&
     builtRoute.Within(-90, 75, 0.001) && builtRoute.Within(30, 75, 0.001) &&
     !builtRoute.Within(0, -65, 1), "reverse start-side arc and exclude isolated track");
 network.Traffic.Clear();
-Check(network.Undo() && network.Traffic.Add(false) == null && network.Traffic.Trains[0].Path!.Spans.Length == 2,
+Check(network.Undo() == null && network.AddTrain(false) == null && network.Traffic.Trains[0].Path.Spans.Length == 2,
     "recall, edit and run the updated route");
 var thresholdPlan = new TrackBuilder(bounded);
-Check(thresholdPlan.Place(new(-100, 70), new(-35, 70)) && thresholdPlan.Traffic.Add(false) is { } tooShort && tooShort.Contains("65.5 m") &&
-    thresholdPlan.Undo() && thresholdPlan.Place(new(-100, 70), new(-34, 70)) && thresholdPlan.Traffic.Add(false) == null,
+Check(thresholdPlan.Place(new(-100, 70), new(-35, 70)) && thresholdPlan.AddTrain(false) is { } tooShort && tooShort.Contains("65.5 m") &&
+    thresholdPlan.Undo() == null && thresholdPlan.Place(new(-100, 70), new(-34, 70)) && thresholdPlan.AddTrain(false) == null,
     "route must fit the train and one tick of travel");
 
 var switches = new TrackBuilder(bounded);
@@ -221,15 +221,15 @@ Check(switches.Place(new(-100, 60), new(100, 60)) &&
 Check(switches.Preview(new(0, 62), new(40, 80), true).Valid &&
     switches.Paths.Length == 1 && switches.Place(new(0, 62), new(40, 80), true) &&
     switches.RouteCount == 2, "snap turnout to interior without mutating preview");
-Check(switches.Traffic.Add(false) == null && switches.Traffic.Trains[0].Path is { Spans.Length: 2 } branchPath &&
+Check(switches.AddTrain(false) == null && switches.Traffic.Trains[0].Path is { Spans.Length: 2 } branchPath &&
     branchPath.PointAt(100000) == new RailPose(0, 60, 0) &&
-    branchPath.Within(40, 80, 0.001) && !branchPath.Within(90, 60, 1) && !switches.Undo(), "one train may use a short branch");
+    branchPath.Within(40, 80, 0.001) && !branchPath.Within(90, 60, 1) && switches.Undo() != null, "one train may use a short branch");
 switches.Traffic.Clear();
-Check(switches.CycleRoute() && switches.LatestLengthMm == 200000 && switches.Traffic.Add(false) == null &&
+Check(switches.CycleRoute() && switches.LatestLengthMm == 200000 && switches.AddTrain(false) == null &&
     switches.Traffic.Trains[0].Path!.Within(100, 60, 0.001), "select through route after recall");
 switches.Traffic.Clear();
 Check(switches.Place(new(40, 80), new(55, 100)) && switches.SelectedRoute!.Spans.Length == 3 &&
-    switches.Undo() && switches.Undo() && switches.RouteCount == 1 &&
+    switches.Undo() == null && switches.Undo() == null && switches.RouteCount == 1 &&
     switches.Paths.Length == 1 && !switches.CycleRoute(), "extend branch and undo back to unsplit main");
 Check(switches.Place(fork, new(-40, 80), true) &&
     switches.SelectedRoute!.Within(100, 60, 0.001) && switches.SelectedRoute.Within(-40, 80, 0.001) &&
@@ -251,7 +251,7 @@ Check(!switches.Place(new(0, 60), new(40, 80), true) &&
 var sandbox = new TrackBuilder(bounded);
 Check(sandbox.Place(new(-600, 300), new(600, 300)) &&
     sandbox.LatestLengthMm == 1200000 && sandbox.Paths.Length == 1 &&
-    sandbox.Place(new(400, 300), new(440, 320), true) && sandbox.Traffic.Add(false) == null &&
+    sandbox.Place(new(400, 300), new(440, 320), true) && sandbox.AddTrain(false) == null &&
     sandbox.Traffic.Trains[0].Path!.Within(440, 320, 0.001), "1.2 km straight and turnout outside original field");
 var perimeter = new TrackBuilder(bounded);
 Check(perimeter.Place(new(500, -480), new(500, 480)) &&
@@ -271,15 +271,15 @@ Check(!loops.PlaceLoop(pick) && loops.Place(new(-180, 200), new(180, 200)) &&
     loops.PreviewLoop(pick).Valid && loops.Paths.Length == 1 && loops.PlaceLoop(pick),
     "preview and place passing loop on a straight");
 var bypass = loops.SelectedRoute!;
-Check(loops.IsLoop && loops.RouteCount == 2 && bypass.Spans.Length == 7 &&
-    bypass.Within(0, 220, 0.01) && bypass.Within(180, 200, 0.001) &&
+Check(loops.RouteCount == 1 && bypass.Spans.Length == 7 &&
+    loops.Paths[1].Within(0, 220, 0.01) && bypass.Within(180, 200, 0.001) &&
     Math.Abs(bypass.PointAt(bypass.LengthMm).Angle) < 1e-10 &&
-    !loops.PlaceLoop(pick), "loop rejoins original track tangentially and rejects duplicate");
-Check(loops.CycleRoute() && loops.LatestLengthMm == 360000 && loops.Undo() && loops.RouteCount == 1, "remove loop in one undo");
+    Math.Abs(loops.Paths[1].PointAt(loops.Paths[1].LengthMm).Angle) < 1e-10 && !loops.PlaceLoop(pick), "loop rejoins original track tangentially and rejects duplicate");
+Check(!loops.CycleRoute() && loops.Undo() == null && loops.LatestLengthMm == 360000 && loops.RouteCount == 1, "remove loop in one undo");
 var edgeLoop = new TrackBuilder(bounded);
 Check(edgeLoop.Place(new(-120, 470), new(120, 470)) &&
     !edgeLoop.PlaceLoop(new(0, 472)) && edgeLoop.PlaceLoop(new(0, 468)) &&
-    edgeLoop.SelectedRoute!.Within(0, 450, 0.01), "flip loop away from map edge");
+    edgeLoop.Paths[1].Within(0, 450, 0.01), "flip loop away from map edge");
 var blockedLoop = new TrackBuilder(bounded);
 Check(blockedLoop.Place(new(-180, 300), new(180, 300)) &&
     blockedLoop.Place(new(-50, 320), new(50, 320)) &&
@@ -300,7 +300,7 @@ Check(adaptable.Place(new(-100, 800), new(100, 800)) && adaptable.PlaceLoop(new(
     "shorter host fits a tangent loop");
 var custom = new TrackBuilder(new RailScenario { Cars = 2, SpeedMps = 5, DwellTicks = 14, Width = 100, Height = 200 });
 Check(!custom.Place(new(-51, 0), new(0, 0)) && custom.Place(new(-50, 0), new(0, 0)) &&
-    custom.Traffic.Add(false) == null && custom.Traffic.Trains[0] is { CentreMm: 13000, UntilChange: 96 } && After(custom, 96) is
+    custom.AddTrain(false) == null && custom.Traffic.Trains[0] is { CentreMm: 13000, UntilChange: 96 } && After(custom, 96) is
         { State: TrainState.Stopped, CentreMm: 37000, UntilChange: 14 },
     "bounded world and custom train length, speed and dwell");
 Check(!openWorld.Preview(new(1234, -50000), new(1234, 50000)).Valid,
@@ -308,6 +308,6 @@ Check(!openWorld.Preview(new(1234, -50000), new(1234, 50000)).Valid,
 var exact = new TrackBuilder();
 int minimum = checked((int)(exact.MinimumLoopMm / 1000));
 Check(exact.Place(new(0, 0), new(minimum - 1, 0)) && !exact.PreviewLoop(new(50, 0)).Valid &&
-    exact.Undo() && exact.Place(new(0, 0), new(minimum, 0)) && exact.PlaceLoop(new(50, 0)), "computed loop minimum is attainable and enforced");
+    exact.Undo() == null && exact.Place(new(0, 0), new(minimum, 0)) && exact.PlaceLoop(new(50, 0)), "computed loop minimum is attainable and enforced");
 
-TrafficTests.Run();
+TrafficTests.Run(args);

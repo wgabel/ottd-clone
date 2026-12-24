@@ -9,7 +9,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 5;
+    public const int SaveVersion = 6;
     public uint Seed { get; }
     public TrackBuilder Tracks { get; }
     public long Tick { get; private set; }
@@ -64,7 +64,7 @@ public sealed class Session
     {
         var session = new Session(seed, (rules ?? new()) with { PineForest = true });
         session.Tracks.LayPineCrossing();
-        if (session.Tracks.Traffic.Add(false) is { } error) throw new InvalidDataException(error);
+        if (session.Tracks.AddTrain(false) is { } error) throw new InvalidDataException(error);
         return session;
     }
 
@@ -81,6 +81,10 @@ public sealed class Session
         {
             if (!valid) throw new InvalidDataException(message);
         }
+        static void Explain(string? error)
+        {
+            if (error != null) throw new InvalidDataException(error);
+        }
         switch (args)
         {
             case ["track", "build" or "turnout", var x, var y, var u, var v]:
@@ -95,7 +99,10 @@ public sealed class Session
                 if (!Tracks.PlaceLoop(point)) throw new InvalidDataException(Tracks.PreviewLoop(point).Error);
                 break;
             case ["track", "undo"]:
-                Require(Tracks.Undo(), Tracks.UndoBlocked ? "Recall trains before removing track." : "Nothing to undo.");
+                Explain(Tracks.Undo());
+                break;
+            case ["track", "remove", var track]:
+                Explain(Tracks.Remove(int.Parse(track)));
                 break;
             case ["route", "next"]:
                 Require(Tracks.CycleRoute(), "No other route.");
@@ -108,10 +115,25 @@ public sealed class Session
                 Tracks.Traffic.Clear();
                 break;
             case ["train", "recall", "--selected"]:
-                Require(Tracks.Traffic.ClearSelected() > 0, "No trains on the selected line.");
+                Require(Tracks.ClearSelected() > 0, "No trains on track connected to the selected route.");
                 break;
             case ["train", "add", ..]:
                 AddTrain(args[2..]);
+                break;
+            case ["train", "stop", "all"]:
+                Require(Tracks.Traffic.StopAll() > 0, "No running trains.");
+                break;
+            case ["train", "start", "all"]:
+                Require(Tracks.Traffic.StartAll() > 0, "No stopped trains.");
+                break;
+            case ["train", "stop", var stop]:
+                Require(Tracks.Traffic.Stop(int.Parse(stop)), "Unknown train, or it is already stopped.");
+                break;
+            case ["train", "start", var go]:
+                Require(Tracks.Traffic.Start(int.Parse(go)), "Unknown train, or it is not stopped.");
+                break;
+            case ["train", "assign", var assigned]:
+                Explain(Tracks.AssignTrain(int.Parse(assigned)));
                 break;
             case ["train", "remove", var number]:
                 Require(Tracks.Traffic.Remove(int.Parse(number)), "Unknown train. See train list for numbers.");
@@ -142,7 +164,7 @@ public sealed class Session
                 };
             else throw new InvalidDataException($"Unknown train option {key}. Type help train add.");
         }
-        if (Tracks.Traffic.Add(atEnd, delay) is { } error) throw new InvalidDataException(error);
+        if (Tracks.AddTrain(atEnd, delay) is { } error) throw new InvalidDataException(error);
     }
 
     public void Write(string file)

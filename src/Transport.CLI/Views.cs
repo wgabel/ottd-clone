@@ -20,14 +20,14 @@ internal static class Views
 
     internal static void Tracks(Session s)
     {
-        int id = 0;
-        foreach (var path in s.Tracks.Paths)
+        static string End(TrackLink? link) => link is not { } l ? "none" : $"{(l.IsSwitch ? "switch" : "end")}-on-{l.Track}";
+        foreach (var (id, path, start, end) in s.Tracks.Segments)
         {
             var a = path.PointAt(0);
             var b = path.PointAt(path.LengthMm);
-            Console.WriteLine($"track={++id} start={a.X:F3},{a.Y:F3} end={b.X:F3},{b.Y:F3} length_mm={path.LengthMm} spans={path.Spans.Length}");
+            Console.WriteLine($"track={id} start={a.X:F3},{a.Y:F3} end={b.X:F3},{b.Y:F3} length_mm={path.LengthMm} spans={path.Spans.Length} start_joins={End(start)} end_joins={End(end)}");
         }
-        if (id == 0) Console.WriteLine("tracks=0");
+        if (s.Tracks.Segments.IsEmpty) Console.WriteLine("tracks=0");
     }
 
     private static string Point(RailPath path, long mm) => path.PointAt(mm) is var p ? $"{p.X:F3},{p.Y:F3}" : "";
@@ -36,19 +36,22 @@ internal static class Views
     {
         for (int i = 1; i <= s.Tracks.RouteCount; i++)
         {
-            var (kind, path) = s.Tracks.InspectRoute(i);
-            Console.WriteLine($"route={i} kind={kind} selected={s.Tracks.RouteNumber == i} length_mm={path.LengthMm} start={Point(path, 0)} end={Point(path, path.LengthMm)}");
+            var path = s.Tracks.RoutePath(i);
+            Console.WriteLine($"route={i} selected={s.Tracks.RouteNumber == i} length_mm={path.LengthMm} start={Point(path, 0)} end={Point(path, path.LengthMm)}");
         }
         if (s.Tracks.RouteCount == 0) Console.WriteLine("routes=0");
     }
+
+    // Orders may name an end whose track has since been removed.
+    private static string End(Session s, TrackEnd end) => s.Tracks.Segments.FirstOrDefault(t => t.Id == end.Track) is { } track ?
+        Point(track.Path, end.AtEnd ? track.Path.LengthMm : 0) : "removed";
 
     internal static void Trains(Session s)
     {
         foreach (var train in s.Tracks.Traffic.Trains)
         {
-            string x = "none", y = "none";
-            if (train.Path?.PointAt(train.CentreMm) is { } p) (x, y) = ($"{p.X:F3}", $"{p.Y:F3}");
-            Console.WriteLine($"train={train.Id} tick={s.Tick} x_m={x} y_m={y} state={train.State} heading={train.Heading} next_ticks={train.UntilChange?.ToString() ?? "unknown"} route={train.Route} trips={train.Trips} reason=\"{train.Reason}\"");
+            var p = train.Path.PointAt(train.CentreMm);
+            Console.WriteLine($"train={train.Id} tick={s.Tick} x_m={p.X:F3} y_m={p.Y:F3} state={train.State} to={End(s, train.To)} next_ticks={train.UntilChange?.ToString() ?? "unknown"} trips={train.Trips} jammed={train.Jammed} reason=\"{train.Reason}\"");
         }
         if (s.Tracks.Traffic.IsEmpty) Console.WriteLine("trains=0");
     }
@@ -56,15 +59,15 @@ internal static class Views
     internal static void Blocks(Session s)
     {
         foreach (var block in s.Tracks.Traffic.Blocks)
-            Console.WriteLine($"line={block.Line} block={block.Name} length_mm={block.LengthMm} train={(block.Holder == 0 ? "none" : block.Holder)}");
-        if (s.Tracks.Traffic.IsEmpty) Console.WriteLine("blocks=0");
+            Console.WriteLine($"block={block.Name} length_mm={block.LengthMm} train={(block.Holder == 0 ? "none" : block.Holder)}");
+        if (s.Tracks.Traffic.Blocks.IsEmpty) Console.WriteLine("blocks=0");
     }
 
     internal static void Signals(Session s)
     {
         var signals = s.Tracks.Traffic.Signals;
         foreach (var signal in signals)
-            Console.WriteLine($"line={signal.Line} signal={signal.Block} exit={signal.Exit} aspect={(signal.Clear ? "CLEAR" : "STOP")}");
+            Console.WriteLine($"signal={signal.Block} x_m={signal.Pose.X:F3} y_m={signal.Pose.Y:F3} aspect={(signal.Clear ? "CLEAR" : "STOP")}");
         if (signals.IsEmpty) Console.WriteLine("signals=0");
     }
 
@@ -101,9 +104,9 @@ internal static class Views
         foreach (var path in s.Tracks.Paths) Draw(path, '=');
         if (s.Tracks.SelectedRoute is { } selected) Draw(selected, '*');
         foreach (var train in s.Tracks.Traffic.Trains)
-            if (train.Path?.PointAt(train.CentreMm) is { } p) Put(p.X, p.Y, (char)('0' + train.Id % 10));
+            if (train.Path.PointAt(train.CentreMm) is var p) Put(p.X, p.Y, (char)('0' + train.Id % 10));
         Console.WriteLine($"tick={s.Tick}  ^ forest  = rail  * selected  0-9 last digit of train number");
-        for (int row = rows - 1; row >= 0; row--)
+        for (int row = 0; row < rows; row++)
         {
             for (int col = 0; col < cols; col++) Console.Write(grid[row, col] == 0 ? ' ' : grid[row, col]);
             Console.WriteLine();

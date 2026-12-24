@@ -39,6 +39,11 @@ public partial class Main : Node3D
     private string? notice;
     private ulong noticeUntil;
     private bool follow = true;
+    // Whether the player has done anything in this game, and whether that is saved.
+    private bool touched, edited;
+    private long keptTick;
+    private readonly ConfirmationDialog confirm = new() { Title = "Unsaved game", OkButtonText = "Continue without saving" };
+    private Action? leaving;
     private ulong captionDue;
 
     public override void _Ready()
@@ -69,11 +74,15 @@ public partial class Main : Node3D
         AddChild(bar);
         bar.PauseToggled += () => paused = !paused;
         bar.SpeedChosen += chosen => { speed = chosen; paused = false; };
-        bar.OpenRequested += () => AskForFile(false);
+        bar.OpenRequested += AskToOpen;
+        bar.TrainToggled += ToggleTrain;
         bar.SaveRequested += () => AskForFile(true);
         files = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, Filters = ["*.rail.json;Railway saves", "*.json;JSON files"], UseNativeDialog = true };
         files.FileSelected += file => { if (files.FileMode == FileDialog.FileModeEnum.SaveFile) SaveGame(file); else OpenGame(file); };
         AddChild(files);
+        AddChild(confirm);
+        confirm.Confirmed += () => leaving?.Invoke();
+        GetTree().AutoAcceptQuit = false;
         // Open in the middle of the first journey.
         game.Run(223);
         int count = ShowScene(true);
@@ -108,7 +117,7 @@ public partial class Main : Node3D
                 Click(-180, 200);
                 Click(180, 200);
                 Press(Key.L);
-                Click(0, 202);
+                Click(0, 198);
             }
             if (signalDemo || args.Contains("--loop-demo"))
             {
@@ -200,7 +209,7 @@ public partial class Main : Node3D
                 if (!Passed("Train on a built line", builder.Paths.Length == 6 && trains.Length == 2 && building &&
                     Train(2).State == TrainState.Moving && Middle(2).Position.Z > 55)) return false;
                 Press(Key.Z);
-                bool locked = builder.Paths.Length == 6 && notice != null;
+                bool locked = Unsaved && builder.Paths.Length == 6 && notice != null;
                 Press(Key.X);
                 Press(Key.Z);
                 Press(Key.Z);
@@ -208,11 +217,12 @@ public partial class Main : Node3D
                 BuildFork();
                 Press(Key.C);
                 Press(Key.C);
-                bool main = builder.RouteCount == 3 && !builder.IsBranch && builder.LatestLengthMm == 130000;
+                bool main = builder.RouteCount == 3 && builder.LatestLengthMm == 130000;
                 Press(Key.C);
+                bool branch = builder.LatestLengthMm < 120000;
                 Press(Key.T);
                 Advance(94);
-                if (!Passed("Train on a branch", main && builder.IsBranch && trains.Length == 2 && Middle(3).Position.Z > 61)) return false;
+                if (!Passed("Train on a branch", main && branch && trains.Length == 2 && Middle(3).Position.Z > 61)) return false;
                 Press(Key.X);
                 Press(Key.Z);
                 Press(Key.Z);
@@ -240,16 +250,31 @@ public partial class Main : Node3D
                 BuildLoop();
                 Apply("train", "add");
                 Apply("train", "add", "--at", "end", "--delay-ticks", "160");
-                Apply("train", "add");
-                bool queued = trains.Length == 4 && !models[6].Visible;
-                bool full = !Apply("train", "add") && notice!.Contains("at most 3 trains");
+                bool full = trains.Length == 3 && !Apply("train", "add") && notice!.Contains("in the way");
                 // Train 4 needs 147.5 m, or 295 ticks, to the middle of the loop.
                 Advance(295);
                 bool held = posts.Showing == 2 && posts.Clear == 0 && Train(4).State == TrainState.Waiting &&
-                    Math.Abs(Middle(4).Position.X) < 0.01f && Math.Abs(Middle(4).Position.Z - 200) < 0.01f && models[6].Visible;
+                    Math.Abs(Middle(4).Position.X) < 0.01f && Math.Abs(Middle(4).Position.Z - 200) < 0.01f;
                 while (Train(4).State == TrainState.Waiting && game.Tick < 5000) Advance(1);
-                bool released = posts.Clear == 1 && Middle(5).Position.Z > 210;
-                if (!Passed("Several trains, waiting and signals", queued && full && held && released)) return false;
+                bool released = posts.Clear == 1 && Middle(5).Position.Z < 190;
+                if (!Passed("Several trains, waiting and signals", full && held && released)) return false;
+
+                // Stop a train, build around it and send it over the longer railway.
+                (followed, follow) = (4, false);
+                Press(Key.S);
+                var parked = Middle(4).Position;
+                Advance(400);
+                bool stays = Train(4).State == TrainState.Held && Middle(4).Position == parked;
+                Click(180, 200);
+                Click(300, 200);
+                bool grown = builder.LatestLengthMm == 480000 && builder.Paths.Length == 7;
+                Press(Key.G);
+                Press(Key.S);
+                Advance(60);
+                bool sent = Train(4).State != TrainState.Held && Train(4).Path.LengthMm > 250000;
+                Apply("train", "remove", "5");
+                Advance(3000);
+                if (!Passed("Stop a train, build around it and send it on", stays && grown && sent && Train(4).Trips > 0)) return false;
 
                 // The same file format as the CLI, opened over a different game.
                 string file = Path.Combine(Path.GetTempPath(), $"smoke-{Guid.NewGuid():N}.rail.json");
@@ -259,9 +284,9 @@ public partial class Main : Node3D
                     string expected = game.ToJson();
                     Press(Key.X);
                     Advance(50);
-                    bool changed = trains.Length == 1 && posts.Showing == 0;
+                    bool changed = trains.Length == 1 && Unsaved;
                     OpenGame(file);
-                    bool restored = game.ToJson() == expected && trains.Length == 4 && posts.Clear == 1 && paused && models[4].Visible;
+                    bool restored = game.ToJson() == expected && trains.Length == 2 && !Unsaved && paused && models[4].Visible;
                     File.WriteAllText(file, "{}");
                     OpenGame(file);
                     captionDue = 0;
@@ -356,16 +381,15 @@ public partial class Main : Node3D
                 models.Add(train.Id, model = Diorama.CreateTrain(train.Id, builder.Rules.Cars));
                 AddChild(model);
             }
-            // A queued train has not entered the map yet.
-            model.Visible = railway && train.Path != null;
-            if (train.Path != null) Diorama.PlaceTrain(model, builder.Rules, train.Path, train.CentreAt(fraction));
+            model.Visible = railway;
+            Diorama.PlaceTrain(model, builder.Rules, train.Path, train.CentreAt(fraction));
         }
-        posts.Display(builder.Traffic.Signals, builder.Rules.SignalMm);
+        posts.Display(builder.Traffic.Signals);
         posts.Visible = railway;
-        bar.Display(paused, speed, game.Tick);
-        if (follow && railway && trains.FirstOrDefault(t => t.Id == followed) is { Path: { } path } target)
+        bar.Display(paused, speed, game.Tick, trains.FirstOrDefault(t => t.Id == followed)?.State);
+        if (follow && railway && trains.FirstOrDefault(t => t.Id == followed) is { } target)
         {
-            var point = path.PointAt(target.CentreAt(fraction));
+            var point = target.Path.PointAt(target.CentreAt(fraction));
             focus = new Vector3((float)point.X, 0, (float)point.Y);
             PositionCamera();
         }
@@ -382,18 +406,21 @@ public partial class Main : Node3D
         if (!railway) state = "Forest view";
         else if (trains.FirstOrDefault(t => t.Id == followed) is { } train)
         {
+            string place = train.To is var end && builder.Segments.FirstOrDefault(t => t.Id == end.Track) is { } track &&
+                track.Path.PointAt(end.AtEnd ? track.Path.LengthMm : 0) is var tip ? $"{tip.X:F0}, {tip.Y:F0}" : "a removed station";
             string seconds = $"{(train.UntilChange ?? 0) / (double)GameTime.TicksPerSecond:F1}s";
             state = $"Train {train.Id}   /   " + train.State switch
             {
-                TrainState.Stopped => $"At its {train.Heading.ToString().ToLowerInvariant()} station   /   Departs in {seconds}",
-                TrainState.Moving => $"To its {train.Heading.ToString().ToLowerInvariant()} station   /   {builder.Rules.SpeedMps * 3.6:F0} km/h   /   {seconds}",
-                TrainState.Queued => $"Waiting to enter   /   {train.Reason}",
+                TrainState.Stopped => $"At a station   /   Departs in {seconds}",
+                TrainState.Moving => $"To {place}   /   {builder.Rules.SpeedMps * 3.6:F0} km/h   /   {seconds}",
+                TrainState.Held => "Stopped by you   /   S to start",
+                _ when train.Jammed => $"Jammed   /   {train.Reason}   /   Add a loop or remove a train",
                 _ => $"Waiting   /   {train.Reason}"
             };
         }
         else if (trains.Length > 0) state = $"{trains.Length} trains   /   Tab to choose one";
         caption.Text = $"{notice ?? state}\n" +
-            $"B build    Tab next train    F follow {(follow ? "on" : "off")}    Q/E rotate    R rail    M map    Home reset";
+            $"B build    Tab next train    S stop or start    F follow {(follow ? "on" : "off")}    Q/E rotate    R rail    M map    Home reset";
     }
 
     private void Tell(string message)
@@ -409,8 +436,37 @@ public partial class Main : Node3D
     {
         try { game.Apply(command); }
         catch (InvalidDataException e) { Tell(e.Message); return false; }
+        touched = edited = true;
         Refresh();
         return true;
+    }
+
+    // Time passing in the untouched starting world is nothing to lose.
+    private bool Unsaved => touched && (edited || game.Tick != keptTick);
+
+    private void Kept() => (touched, edited, keptTick) = (true, false, game.Tick);
+
+    // Runs the action at once, or after the player agrees to lose what is not saved.
+    private void Leave(string question, Action action)
+    {
+        if (!Unsaved) { action(); return; }
+        leaving = action;
+        confirm.DialogText = $"{question}\nEverything since the last save will be lost.";
+        confirm.PopupCentered();
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest) Leave("Quit without saving?", () => GetTree().Quit());
+    }
+
+    private void AskToOpen() => Leave("Open another game?", () => AskForFile(false));
+
+    private void ToggleTrain()
+    {
+        if (trains.FirstOrDefault(t => t.Id == followed) is not { } train) { Tell("Tab chooses a train"); return; }
+        bool start = train.State == TrainState.Held;
+        if (Apply("train", start ? "start" : "stop", $"{followed}")) Tell(start ? $"Train {followed} continues" : $"Train {followed} stopped. You can build around it");
     }
 
     private void AskForFile(bool save)
@@ -426,6 +482,7 @@ public partial class Main : Node3D
         try
         {
             game.Write(file);
+            Kept();
             Tell($"Saved {Path.GetFileName(file)}");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Tell($"Could not save. {e.Message}"); }
@@ -443,11 +500,12 @@ public partial class Main : Node3D
         }
         if (building) ToggleBuilder();
         game = opened;
+        Kept();
         fraction = 0;
         paused = true;
         foreach (var model in models.Values) model.QueueFree();
         models.Clear();
-        var first = builder.Traffic.Trains.FirstOrDefault(t => t.Path != null);
+        var first = builder.Traffic.Trains.FirstOrDefault();
         (followed, follow) = (first?.Id ?? 0, first != null);
         if (first == null && builder.SelectedRoute is { } route && route.PointAt(route.LengthMm / 2) is var middle)
         {
@@ -516,14 +574,13 @@ public partial class Main : Node3D
         }
         else
         {
-            var (pose, parent) = builder.Anchor(point);
-            overlay.ShowProposal(camera, pose, null, pixel, true, parent >= 0);
-            status = anchor != null ? "Move to extend" : parent >= 0 ? "Snap to endpoint" : "Click to start";
+            var (pose, snapped) = builder.Anchor(point);
+            overlay.ShowProposal(camera, pose, null, pixel, true, snapped);
+            status = anchor != null ? "Move to extend" : snapped ? "Snap to endpoint" : "Click to start";
         }
-        string route = builder.IsLoop ? "Loop" : builder.IsBranch ? "Branch" : "Line";
         string choice = builder.RouteCount > 1 ? $"   C next route ({builder.RouteNumber}/{builder.RouteCount})" : "";
-        string action = $"{route} {builder.LatestLengthMm / 1000} m   T add train   Shift+T add at far end   X recall trains{choice}   J turnout   L loop";
-        caption.Text = $"{(loopTool ? "PASSING LOOP" : turnout ? "TURNOUT" : "BUILD RAIL")}   /   {notice ?? status}\n{action}\nRight click cancel    Z undo    Middle drag pan    M map    B exit";
+        string action = $"Route {builder.LatestLengthMm / 1000} m   T add train   Shift+T add at far end   G send train {followed} here   X recall trains{choice}   J turnout   L loop";
+        caption.Text = $"{(loopTool ? "PASSING LOOP" : turnout ? "TURNOUT" : "BUILD RAIL")}   /   {notice ?? status}\n{action}\nRight click cancel    Z undo    Del remove track    S stop or start train {followed}    Middle drag pan    M map    B exit";
     }
 
     private void ToggleBuilder()
@@ -559,13 +616,25 @@ public partial class Main : Node3D
                 notice = null;
                 if (key.Keycode == Key.X)
                 {
-                    if (Apply("train", "recall", "--selected")) Tell("Recalled the trains on this line");
+                    if (Apply("train", "recall", "--selected")) Tell("Recalled the trains on this railway");
                 }
                 else if (Apply("train", "add", "--at", key.ShiftPressed ? "end" : "start"))
                 {
                     followed = trains[^1].Id;
-                    Tell(trains[^1].State == TrainState.Queued ? $"Train {followed} enters when the station is free" : $"Added train {followed}");
+                    Tell($"Added train {followed}");
                 }
+                return true;
+            }
+            if (key.Keycode == Key.G)
+            {
+                if (Apply("train", "assign", $"{followed}")) Tell($"Train {followed} now runs on the marked route");
+                return true;
+            }
+            if (key.Keycode == Key.Delete)
+            {
+                var spot = GroundPoint(GetViewport().GetMousePosition());
+                if (builder.TrackAt(spot) is not { } track) Tell("Point at the track to remove");
+                else if (Apply("track", "remove", $"{track}")) ShowScene(true);
                 return true;
             }
             if (key.Keycode is Key.J or Key.C or Key.L)
@@ -575,7 +644,7 @@ public partial class Main : Node3D
                 notice = null;
                 loopTool = key.Keycode == Key.L && !loopTool;
                 turnout = key.Keycode == Key.J && !turnout;
-                if (key.Keycode == Key.C && !builder.CycleRoute()) Tell("No other route yet");
+                if (key.Keycode == Key.C) Apply("route", "next");
                 return true;
             }
             if (key.Keycode == Key.Escape)
@@ -590,8 +659,7 @@ public partial class Main : Node3D
                 lastCursor = null;
                 loopTool = turnout = false;
                 notice = null;
-                if (builder.UndoBlocked) Tell("Recall the trains on this line with X before removing track");
-                if (builder.Undo()) ShowScene(true);
+                if (Apply("track", "undo")) ShowScene(true);
                 return true;
             }
         }
@@ -603,7 +671,7 @@ public partial class Main : Node3D
             var point = GroundPoint(button.Position);
             if (loopTool)
             {
-                if (builder.PlaceLoop(point))
+                if (Apply("track", "loop", $"{point.X}", $"{point.Y}"))
                 {
                     loopTool = false;
                     ShowScene(true);
@@ -613,7 +681,7 @@ public partial class Main : Node3D
             {
                 if (!turnout || builder.TurnoutAnchor(point) != null) anchor = point;
             }
-            else if (builder.Place(from, point, turnout))
+            else if (Apply("track", turnout ? "turnout" : "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}"))
             {
                 loopTool = turnout = false;
                 ShowScene(true);
@@ -636,8 +704,9 @@ public partial class Main : Node3D
     // These work the same while building.
     private bool PlaybackInput(InputEventKey key)
     {
-        if (key.CtrlPressed && key.Keycode is (Key.S or Key.O)) AskForFile(key.Keycode == Key.S);
+        if (key.CtrlPressed && key.Keycode is (Key.S or Key.O)) { if (key.Keycode == Key.S) AskForFile(true); else AskToOpen(); }
         else if (key.Keycode == Key.Space) paused = !paused;
+        else if (key.Keycode == Key.S) ToggleTrain();
         else if (key.Keycode is >= Key.Key1 and <= Key.Key4)
         {
             speed = GameBar.Speeds[key.Keycode - Key.Key1];
@@ -674,7 +743,7 @@ public partial class Main : Node3D
             if (key.Keycode == Key.Tab && trains.Length > 0)
             {
                 followed = (trains.FirstOrDefault(t => t.Id > followed) ?? trains[0]).Id;
-                follow = true;
+                follow = !building;
             }
             if (key.Keycode == Key.M)
             {

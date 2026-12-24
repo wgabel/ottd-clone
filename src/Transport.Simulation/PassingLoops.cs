@@ -10,7 +10,6 @@ public sealed partial class TrackBuilder
     private long MinimumBendM => (long)Math.Ceiling(Math.Max(Rules.MinRadius * Math.Sin(BendAngle),
             Rules.TrackSpacing / Math.Tan(BendAngle / 2)) + 0.001);
     public long MinimumLoopMm => Rules.RefugeMm + (4 * MinimumBendM + 2L * Rules.EndMargin) * 1000;
-    public bool IsLoop => IsBranch && junctions[roots[RouteNumber - 1]].RejoinMm.HasValue;
 
     private static double SolveAngle(double ratio)
     {
@@ -24,21 +23,22 @@ public sealed partial class TrackBuilder
         return high;
     }
 
-    public Proposal PreviewLoop(BuildPoint point) => PlanLoop(point, out _);
+    public Proposal PreviewLoop(BuildPoint point) => PlanLoop(point, out _, out _);
 
-    private Proposal PlanLoop(BuildPoint point, out Junction junction)
+    // Centres the loop on the chosen point, or as near to it as the straight allows.
+    private Proposal PlanLoop(BuildPoint point, out TrackLink entryLink, out TrackLink exitLink)
     {
-        junction = default;
+        entryLink = exitLink = default;
         Proposal Reject(string message) => new(new(point.X, point.Y, 0), null, false, message);
-        if (FindJunction(point, point) is not { } hit || Paths[hit.Host].LengthMm < MinimumLoopMm)
+        if (FindSwitch(point, point.X, point.Y) is not { } hit || network.Segment(hit.Link.Track).Path.LengthMm < MinimumLoopMm)
             return Reject($"Need a straight of {MinimumLoopMm / 1000d:g} m for this train and track profile");
-        if (InService(hit.Host)) return Reject("Recall the trains on this line first");
-        var host = Paths[hit.Host];
-        long middle = host.LengthMm / 2;
-        long room = (host.LengthMm - Rules.RefugeMm - 2000L * Rules.EndMargin) / 4;
+        var host = network.Segment(hit.Link.Track).Path;
+        long margin = 1000L * Rules.EndMargin;
+        long room = (host.LengthMm - Rules.RefugeMm - 2 * margin) / 4;
         long projected = Math.Min(room, 1000L * Math.Max(MinimumBendM, Rules.PreferredBend));
         long bend = (long)Math.Round(projected * ArcRatio);
         long half = 2 * projected + Rules.RefugeMm / 2;
+        long middle = Math.Clamp(hit.Link.AtMm, margin + half, Math.Max(margin + half, host.LengthMm - margin - half));
         long entry = middle - half;
         var start = host.PointAt(entry);
         var (sin, cos) = Math.SinCos(start.Angle);
@@ -47,23 +47,17 @@ public sealed partial class TrackBuilder
         double k = (lateral < -0.001 ? -1 : 1) * angle * 1000 / bend;
         var path = new RailPath(start, (bend, k), (bend, -k), (Rules.RefugeMm, 0),
             (bend, -k), (bend, k));
-        junction = new(hit.Host, entry, false, middle + half);
-        if (junctions.Values.Any(j => j.Host == hit.Host && j.RejoinMm.HasValue))
-            return Reject("This straight already has a loop");
+        entryLink = new(hit.Link.Track, entry, true, 2 * bend, 2 * projected);
+        exitLink = new(hit.Link.Track, middle + half, false, 2 * bend, 2 * projected);
         if (Math.Abs(k) > 1d / Rules.MinRadius) return Reject("Loop exceeds the track curvature limit");
-        return ValidatePath(path, hit.Host, bend, bend);
+        return Check(path, entryLink, exitLink);
     }
 
     public bool PlaceLoop(BuildPoint point)
     {
-        var proposal = PlanLoop(point, out var junction);
+        var proposal = PlanLoop(point, out var entry, out var exit);
         if (!proposal.Valid) return false;
-        int root = Paths.Length;
-        junctions.Add(root, junction);
-        roots.Add(root);
-        links.Add((root, false));
-        Paths = Paths.Add(proposal.Path!);
-        SelectRoute(root);
+        Lay(proposal.Path!, entry, exit);
         return true;
     }
 }

@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace Transport.World;
 
-// Horizontal coordinates in metres, headings in radians. Positive curvature turns toward +Y.
+// Horizontal coordinates in metres, headings in radians. Every view shows +X to the east and +Y to the south.
+// Positive curvature turns toward +Y.
 public readonly record struct RailPose(double X, double Y, double Angle)
 {
     public RailPose Offset(double lateral) =>
@@ -39,19 +41,20 @@ public readonly record struct RailSpan(RailPose Start, long LengthMm, double Cur
     }
 }
 
+public readonly record struct RailPiece(long LengthMm, double Curvature);
+
+// Saved as a start and its pieces. The pose of every later span follows from them, so a save never holds
+// calculated positions that another computer would round differently.
 public sealed class RailPath
 {
-    public ImmutableArray<RailSpan> Spans { get; }
-    [System.Text.Json.Serialization.JsonIgnore]
-    public long LengthMm { get; }
+    [JsonIgnore] public ImmutableArray<RailSpan> Spans { get; }
+    [JsonIgnore] public long LengthMm { get; }
+    public RailPose Start => Spans[0].Start;
+    public ImmutableArray<RailPiece> Pieces => [.. Spans.Select(s => new RailPiece(s.LengthMm, s.Curvature))];
 
-    [System.Text.Json.Serialization.JsonConstructor]
-    public RailPath(ImmutableArray<RailSpan> spans)
-        : this(spans.IsDefaultOrEmpty ? throw new ArgumentException("Empty path.") : spans[0].Start,
-               spans.Select(s => (s.LengthMm, s.Curvature)).ToArray())
-    {
-        if (!Spans.SequenceEqual(spans)) throw new ArgumentException("Disconnected alignment.");
-    }
+    [JsonConstructor]
+    public RailPath(RailPose start, ImmutableArray<RailPiece> pieces)
+        : this(start, pieces.IsDefault ? [] : [.. pieces.Select(p => (p.LengthMm, p.Curvature))]) { }
 
     public RailPath(RailPose start, params (long LengthMm, double Curvature)[] pieces)
     {
@@ -70,6 +73,34 @@ public sealed class RailPath
         }
         Spans = spans.MoveToImmutable();
     }
+
+    private RailPath(ImmutableArray<RailSpan> spans)
+    {
+        Spans = spans;
+        foreach (var span in spans) LengthMm = checked(LengthMm + span.LengthMm);
+    }
+
+    // Joins existing track end to end. Each span keeps its own position, so rounding never adds up along a long journey.
+    public static RailPath Join(IEnumerable<RailSpan> spans) => new([.. spans]);
+
+    // The spans met between two distances, in travel order. Travel backwards when from is larger.
+    public IEnumerable<RailSpan> Slice(long from, long to)
+    {
+        long low = Math.Min(from, to), high = Math.Max(from, to), at = 0;
+        var found = new List<RailSpan>();
+        foreach (var span in Spans)
+        {
+            long a = Math.Max(low, at) - at, b = Math.Min(high, at + span.LengthMm) - at;
+            at += span.LengthMm;
+            if (a >= b) continue;
+            var end = span.At(b);
+            found.Add(from < to ? new(span.At(a), b - a, span.Curvature) : new(end with { Angle = end.Angle + Math.PI }, b - a, -span.Curvature));
+        }
+        if (from > to) found.Reverse();
+        return found;
+    }
+
+    public RailPath Reversed() => Join(Slice(LengthMm, 0));
 
     public RailPose PointAt(long mm)
     {

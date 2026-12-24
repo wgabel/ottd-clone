@@ -1,7 +1,7 @@
 # Two trains share a loop. One serves a branch, the other the main line.
 world create
 track build 0 0 600 0
-track loop 300 2
+track loop 300 -2
 track turnout 450 0 490 20
 track build 490 20 550 100
 route list

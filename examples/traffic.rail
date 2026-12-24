@@ -2,15 +2,16 @@
 world create --seed 12345
 track build 0 0 600 0
 track build 600 0 1200 0
-track loop 300 2
-track loop 900 2
-train add --at start
+track loop 300 -2
+track loop 900 -2
 train add --at start
 train add --at end
-# Train 2 queues until train 1 has cleared the approach to the first loop.
+# The start is free again once train 1 has passed the first switch.
+simulation run 400
+train add --at start
 train list
-# 30 seconds at 20 ticks per second.
-simulation run 600
+# 10 seconds at 20 ticks per second.
+simulation run 200
 # One train now holds the single track between the loops. The others explain what they wait for.
 train list
 block list

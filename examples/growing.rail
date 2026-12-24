@@ -1,0 +1,20 @@
+# Stop a train, rebuild the railway around it and join a second line.
+world create
+track build 0 0 600 0
+train add
+simulation run 300
+# The train keeps only the track under it. Without this, the loop is refused.
+train stop 1
+track loop 400 -2
+# A second line, then the piece that joins the two.
+track build 800 80 1100 80
+track build 600 0 800 80
+track list
+route list
+# Send the train over the whole railway and let another one meet it.
+train assign 1
+train start 1
+train add --at end
+simulation run 4000
+train list
+map render 550 40 1300

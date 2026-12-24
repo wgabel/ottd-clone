@@ -6,11 +6,11 @@ using Transport.Simulation;
 internal partial class GameBar : PanelContainer
 {
     public static readonly int[] Speeds = [1, 2, 5, 10];
-    public event Action? PauseToggled, OpenRequested, SaveRequested;
+    public event Action? PauseToggled, OpenRequested, SaveRequested, TrainToggled;
     public event Action<int>? SpeedChosen;
     private readonly Label time = new() { CustomMinimumSize = new Vector2(76, 0), HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Button[] speeds = new Button[Speeds.Length];
-    private Button pause = null!;
+    private Button pause = null!, train = null!;
 
     public static StyleBoxFlat Panel(string color, int horizontal = 16, int vertical = 10, int radius = 10)
     {
@@ -38,6 +38,7 @@ internal partial class GameBar : PanelContainer
             speeds[i] = Add($"{speed}x", $"Run at {speed} times normal speed ({i + 1})", 48, () => SpeedChosen?.Invoke(speed));
         }
         row.AddChild(time);
+        train = Add("Stop train", "Stop or start the chosen train (S). Tab chooses another", 112, () => TrainToggled?.Invoke());
         Add("Open", "Open a saved game (Ctrl+O)", 68, () => OpenRequested?.Invoke());
         Add("Save", "Save this game (Ctrl+S)", 68, () => SaveRequested?.Invoke());
 
@@ -58,8 +59,10 @@ internal partial class GameBar : PanelContainer
         }
     }
 
-    public void Display(bool paused, int speed, long tick)
+    public void Display(bool paused, int speed, long tick, TrainState? chosen)
     {
+        train.Disabled = chosen == null;
+        train.Text = chosen == TrainState.Held ? "Start train" : "Stop train";
         // The chosen speed stays marked while paused. The button text always names what it will do.
         pause.Text = paused ? "Resume" : "Pause";
         for (int i = 0; i < speeds.Length; i++) Mark(speeds[i], Speeds[i] == speed);

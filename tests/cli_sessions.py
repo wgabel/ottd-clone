@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory() as tmp:
     session = ("--session", "working.json")
     commands = """world create --seed 12345
 track build -180 200 180 200
-track loop 0 202
+track loop 0 198
 train add
 train add --at end --delay-ticks 160
 simulation run 360
@@ -24,7 +24,7 @@ map render 0 210 420
 world save "copy one.json"
 """
     output = run(*session, "--script", "-", stdin=commands)
-    assert "state=Waiting" in output and 'reason="end-approach held by train 2"' in output and output.count("STOP") == 2
+    assert "state=Waiting" in output and 'held by train 2"' in output and output.count("STOP") == 2
     snapshot = run(*session, "train", "list")
     assert snapshot in output
     # Train 2 stops in the loop 104 ticks later. Its last wagon frees the single track 25 ticks before that.
@@ -83,9 +83,9 @@ train list
     full = run("help")
     assert full == run("--help") == run("-h")
     for topic in ("world create", "world save", "world load", "world status", "track build",
-                  "track turnout", "track loop", "track undo", "track list", "track preview build",
+                  "track turnout", "track loop", "track undo", "track remove", "track list", "track preview build",
                   "track preview loop", "track preview turnout", "route list", "route select",
-                  "route next", "train add", "train remove", "train recall", "train list", "block list", "signal list",
+                  "route next", "train add", "train remove", "train recall", "train stop", "train start", "train assign", "train list", "block list", "signal list",
                   "simulation run", "map render", "shell", "--script", "--session", "exit", "SEED"):
         detail = run("help", *topic.split())
         assert topic in detail and topic in full and len(detail.splitlines()) >= 2, topic
@@ -129,7 +129,7 @@ track loop 0 1502
 train add
 train add --at end
 """)
-    for version in (1, 2, 3, 4):
+    for version in (1, 2, 3, 4, 5):
         (folder/"old.json").write_text(json.dumps(dict(Version=version, Seed=12345, Tick=0, Edits=[])))
         assert f"format {version}" in run("--session", "old.json", "world", "status", fail=True)
     for text in ("", "[]", "{", "{}", "null"):
@@ -139,12 +139,12 @@ train add --at end
 
     # Three numbered trains on two loops. The example must stay runnable.
     example = run("--script", str(root/"examples/traffic.rail"))
-    assert "reason=\"loop1-loop2 held by train" in example and "state=Queued" in example
+    assert "held by train" in example and example.count("train=3 ") == 2
     traffic = """world create
 track build 0 0 600 0
 track build 600 0 1200 0
-track loop 300 2
-track loop 900 2
+track loop 300 -2
+track loop 900 -2
 train add
 train add --at end --delay-ticks 50
 simulation run 600
@@ -160,15 +160,17 @@ signal list
     for query in (("train", "list"), ("block", "list"), ("signal", "list")):
         observed = run(*fleet, *query)
         assert observed and observed in live
-    assert json.loads((folder/"traffic.json").read_text())["Version"] == 5
+    assert json.loads((folder/"traffic.json").read_text())["Version"] == 6
     before = (folder/"traffic.json").read_bytes()
     for bad, reason in ((("add", "--at", "middle"), "--at start"), (("add", "--delay-ticks", "-1"), "nonnegative"),
                         (("add", "--delay-ticks"), "Missing value"), (("add", "--at", "end", "--at", "end"), "Duplicate"),
                         (("add", "--speed", "1"), "Unknown train option"), (("remove", "9"), "Unknown train"),
                         (("recall", "--all"), "Unknown command")):
         assert reason in run(*fleet, "train", *bad, fail=True)
-    assert "Recall" in run(*fleet, "track", "undo", fail=True)
-    assert "Recall" in run(*fleet, "track", "build", "1200", "0", "1300", "0", fail=True)
+    assert "Train " in run(*fleet, "track", "remove", "1", fail=True)
+    assert "Unknown track" in run(*fleet, "track", "remove", "9", fail=True)
+    for bad in (("stop", "9"), ("start", "1"), ("assign", "9"), ("stop", "x")):
+        assert run(*fleet, "train", *bad, fail=True).strip()
     assert (folder/"traffic.json").read_bytes() == before
     # One long run and two processes must agree.
     straight = run("--script", "-", stdin="world load traffic.json\nsimulation run 12000\ntrain list\nblock list\n")
@@ -178,13 +180,13 @@ signal list
     run(*fleet, "train", "remove", "2")
     assert "train=2 " not in run(*fleet, "train", "list") and "train=2" not in run(*fleet, "block", "list")
     run(*fleet, "train", "recall")
-    assert "blocks=0" in run(*fleet, "block", "list")
-    assert "no passing loop" in run("--script", "-", stdin="track build 0 0 400 0\ntrain add\ntrain add\n", fail=True)
+    assert run(*fleet, "block", "list").count("train=none") == len(run(*fleet, "block", "list").splitlines())
+    assert "Add a passing loop" in run("--script", "-", stdin="track build 0 0 400 0\ntrain add\ntrain add\n", fail=True)
     print("PASS numbered trains, waits, blocks, invalid input, saves and split runs")
 
     # A branch and the main line share one loop. The example must stay runnable.
     branch = run("--script", str(root/"examples/branch.rail"))
-    assert "route=3 trips" in branch and "route=1 trips" in branch and "block=branch3" in branch
+    assert "to=550.000,100.000" in branch and "to=0.000,0.000" in branch and "block=switch3" in branch
     run("--script", "-", stdin=(root/"examples/branch.rail").read_text() + "world save branch.json\n")
     both = ("--session", "branch.json")
     run(*both, "simulation", "run", "36000")
@@ -197,8 +199,28 @@ signal list
     pine = ("--session", "pine.json")
     run(*pine, "world", "create", "--pine-crossing")
     run(*pine, "simulation", "run", "446")
-    assert "state=Stopped heading=End next_ticks=60" in run(*pine, "train", "list")
-    assert "Recall" in run(*pine, "track", "undo", fail=True)
+    assert "next_ticks=60 trips=1" in run(*pine, "train", "list")
+    assert "Train 1" in run(*pine, "track", "undo", fail=True)
     run(*pine, "train", "recall")
     assert "tracks=3" in run(*pine, "track", "undo")
     print("PASS branch traffic, recall by line and the Pine Crossing world")
+
+    # Stop a train, build around it and join two lines. The example must stay runnable.
+    growing = run("--script", str(root/"examples/growing.rail"))
+    assert "routes=2 " in growing and "routes=1 " in growing and "jammed=True" not in growing
+    assert all(int(line.split("trips=")[1].split()[0]) > 0 for line in growing.splitlines() if line.startswith("train="))
+    grow = ("--session", "grow.json")
+    run(*grow, "--script", "-", stdin="track build 0 0 600 0\ntrain add\nsimulation run 300\n")
+    assert "Stop it" in run(*grow, "track", "loop", "400", "-2", fail=True)
+    run(*grow, "train", "stop", "1")
+    assert "state=Held" in run(*grow, "train", "list") and "already stopped" in run(*grow, "train", "stop", "1", fail=True)
+    held = run(*grow, "train", "list").split("x_m=")[1].split()[0]
+    run(*grow, "simulation", "run", "500")
+    assert held == run(*grow, "train", "list").split("x_m=")[1].split()[0]
+    run(*grow, "track", "loop", "400", "-2")
+    assert "Train 1" in run(*grow, "track", "remove", "1", fail=True)
+    run(*grow, "track", "remove", "2")
+    run(*grow, "train", "start", "all")
+    run(*grow, "simulation", "run", "1000")
+    assert "trips=1 " in run(*grow, "train", "list")
+    print("PASS stop, build around a train, join lines and demolish")

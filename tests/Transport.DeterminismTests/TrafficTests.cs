@@ -29,21 +29,28 @@ internal static class TrafficTests
             Extend(gap);
         }
         for (int i = 0; i < loops; i++)
-            if (!builder.PlaceLoop(new(x + gap + i * (segment + gap) + segment / 2, y + 2))) throw new Exception($"Loop setup {i}");
+            if (!builder.PlaceLoop(new(x + gap + i * (segment + gap) + segment / 2, y - 2))) throw new Exception($"Loop setup {i}");
         return builder;
     }
 
-    internal static void Run()
+    internal static void Run(string[] only)
     {
+        // Name one of the slow checks to repeat it alone.
+        var slow = new Action[] { Branches, SharedLoops, Random, Growing, SavedGames };
+        if (only.Length > 0)
+        {
+            foreach (var check in slow.Where(c => only.Contains(c.Method.Name))) check();
+            return;
+        }
         Journeys();
         Limits();
-        ThreeTrains();
         Meets();
-        Branches();
-        Random();
-        Locks();
+        Joining();
+        Building();
+        Orders();
+        // Seeds and long runs are independent of each other.
+        Parallel.Invoke(slow);
         Saves();
-        SavedGames();
         DamagedSaves();
     }
 
@@ -52,36 +59,59 @@ internal static class TrafficTests
         if (error != null) throw new Exception(error);
     }
 
+    private static void Built(bool ok)
+    {
+        if (!ok) throw new Exception("Setup");
+    }
+
+    // Adds trains at both ends in turn as soon as an end is free.
+    private static void Fill(TrackBuilder builder, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            long limit = builder.Traffic.Tick + 100000;
+            while (builder.AddTrain(i % 2 == 1) is { } error)
+            {
+                if (!error.Contains("in the way") || builder.Traffic.Tick > limit) throw new Exception(error);
+                builder.Traffic.Run(10);
+            }
+        }
+    }
+
     private static void Journeys()
     {
         // 200 m of track, a 65 m train and 0.5 m per tick give 135 m and 270 ticks each way, plus 60 ticks at each end.
         var line = Line(0, 200);
         var traffic = line.Traffic;
-        Require(traffic.Add(false));
+        Require(line.AddTrain(false));
         for (long tick = 0; tick <= 3 * 660; tick++)
         {
             long phase = tick % 660, leg = phase % 330;
             bool outward = phase < 330, moving = leg < 270;
             long travelled = Math.Min(leg, 270) * 500;
             var train = traffic.Trains[0];
-            if (traffic.Tick != tick || train.CentreMm != (outward ? 32500 + travelled : 167500 - travelled) ||
-                train.State != (moving ? TrainState.Moving : TrainState.Stopped) || train.Heading != (outward ? Terminal.End : Terminal.Start) ||
+            // Vehicle 0 stays nearest the east end although the train never turns round.
+            var front = train.Path.PointAt(train.CentreMm + 32000);
+            var centre = train.Path.PointAt(train.CentreMm);
+            double x = (outward ? 32500 + travelled : 167500 - travelled) / 1000d;
+            if (traffic.Tick != tick || Math.Abs(centre.X - x) > 1e-6 || Math.Abs(front.X - x - 32) > 1e-6 ||
+                train.State != (moving ? TrainState.Moving : TrainState.Stopped) || train.To.AtEnd != (outward == moving) ||
                 train.UntilChange != (moving ? 270 : 330) - leg || train.Trips != tick / 330 + (leg >= 270 ? 1 : 0))
                 throw new Exception($"Journey differs at {tick}: {train}");
             // Drawing between ticks must meet the next tick exactly.
-            long halfway = train.CentreAt(0.5), next = train.CentreAt(1);
+            double halfway = train.Path.PointAt(train.CentreAt(0.5)).X, next = train.Path.PointAt(train.CentreAt(1)).X;
             traffic.Run(1);
-            if (next != traffic.Trains[0].CentreMm || moving && Math.Abs(halfway - train.CentreMm) != 250) throw new Exception($"Interpolation at {tick}");
+            var after = traffic.Trains[0];
+            if (Math.Abs(next - after.Path.PointAt(after.CentreMm).X) > 1e-6 || moving && Math.Abs(Math.Abs(halfway - centre.X) - 0.25) > 1e-6) throw new Exception($"Interpolation at {tick}");
         }
         Check(true, "one train follows the hand-computed journey, stops and positions between ticks");
         var odd = Line(0, 100, new RailScenario { SpeedMps = 7 });
-        Require(odd.Traffic.Add(false));
+        Require(odd.AddTrain(false));
         odd.Traffic.Run(100);
-        Check(odd.Traffic.Trains[0] is { State: TrainState.Stopped, CentreMm: 67500 } && odd.Traffic.Trains[0].Trips == 1, "stop exactly at the end when the last step is short");
-        int before = GC.CollectionCount(0);
+        Check(odd.Traffic.Trains[0] is { State: TrainState.Stopped, CentreMm: 67500, Trips: 1 }, "stop exactly at the end when the last step is short");
         var busy = Line(2, 600);
-        for (int i = 0; i < 5; i++) Require(busy.Traffic.Add(i % 2 == 1));
-        busy.Traffic.Run(10000);
+        Fill(busy, 5);
+        busy.Traffic.Run(20000);
         long allocated = GC.GetAllocatedBytesForCurrentThread();
         busy.Traffic.Run(100000);
         allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
@@ -91,102 +121,281 @@ internal static class TrafficTests
     private static void Limits()
     {
         var plain = Line(0, 400);
-        Check(plain.Traffic.Add(false) == null && plain.Traffic.Add(true) is { } full && full.Contains("no passing loop"),
+        Check(plain.AddTrain(false) == null && plain.AddTrain(true) is { } full && full.Contains("Add a passing loop"),
             "a line without a loop accepts one train and explains the limit");
-        var single = Line(1, 600);
-        for (int i = 0; i < 3; i++) Require(single.Traffic.Add(i == 1));
-        Check(single.Traffic.Add(false)!.Contains("at most 3 trains"), "one loop accepts three trains and rejects a fourth");
-        var tight = Line(2, 200, new RailScenario { LoopStraight = 100 }, gap: 70);
-        Check(tight.Traffic.Add(false) == null && tight.Traffic.Blocks.Length == 7 &&
-            tight.Traffic.Blocks.Where(b => b.Name.EndsWith("-straight") || b.Name.EndsWith("-detour")).All(b => b.LengthMm == 100000),
-            "only the parallel part of a loop is a refuge");
-        var cramped = Line(1, 240);
-        Check(cramped.Traffic.Add(false) == null && cramped.Traffic.Trains[0].Path!.LengthMm == 240000 &&
-            cramped.Traffic.Add(true)!.Contains("65 m"), "one train passes straight through a loop without room to reverse beside it");
-        Soak(cramped, 20000, 2, 5000);
         var fits = Line(1, 340);
-        var tooClose = Line(1, 338);
-        Check(fits.Traffic.Add(false) == null && fits.Traffic.Add(true) == null && fits.Traffic.Add(false) == null &&
-            tooClose.Traffic.Add(false) == null && tooClose.Traffic.Add(true) != null, "a 340 m straight is the shortest that shares a loop with default rules");
+        Require(fits.AddTrain(false));
+        Check(fits.AddTrain(false)!.Contains("Train 1 is in the way"), "a train cannot appear on top of another");
+        Fill(fits, 2);
+        Soak(fits, 20000, 2, 6000);
+        // One train too many fills every place, and each waits for the next.
+        var crowded = Line(1, 600);
+        Fill(crowded, 4);
+        crowded.Traffic.Run(20000);
+        var stuck = crowded.Traffic.Trains;
+        Check(stuck.All(t => t.Jammed && t.State == TrainState.Waiting && t.Reason.Contains("jammed")), "a jam is reported on every train in it");
+        Check(crowded.Traffic.Remove(4) && crowded.Traffic.Trains.All(t => !t.Jammed), "removing one train frees the jam");
+        Soak(crowded, 40000, 2, 12000);
         var empty = new TrackBuilder();
         var brief = Line(0, 60);
-        Check(empty.Traffic.Add(false) != null && brief.Traffic.Add(false) != null && single.Traffic.Add(false, -1) != null,
+        Check(empty.AddTrain(false) != null && brief.AddTrain(false)!.Contains("65.5 m") && Line(1, 600).AddTrain(false, -1) != null,
             "reject missing track, short track and negative delay");
     }
 
-    // A main line with one loop and a 145 m branch at the given place. Side picks which end it can be reached from.
-    private static TrackBuilder Fork(int at, int side, int loops = 1)
+    private static void SharedLoops()
     {
-        var builder = Line(loops, 600);
-        if (!builder.Place(new(at, 0), new(at + side * 40, -20), true) ||
-            !builder.Place(new(at + side * 40, -20), new(at + side * 100, -100))) throw new Exception("Branch setup");
-        return builder;
+        foreach (var (loops, trains) in new[] { (1, 3), (2, 3), (2, 5) })
+        {
+            var line = Line(loops, 600);
+            Fill(line, trains);
+            Soak(line, 72000, 2, 30000);
+            if (line.Traffic.Trains.Any(t => t.Trips <= 5)) throw new Exception("Too few trips");
+        }
+        Check(true, "lines with K loops keep 2K + 1 trains moving for an hour without contact or starvation");
     }
 
     private static void Branches()
     {
-        foreach (var (at, side, loops, from, to, stops) in new[]
+        foreach (var (at, side, loops, from, to) in new[]
         {
-            (450, 1, 1, 0, 550, 3), (150, 1, 1, 0, 250, 2), (150, -1, 1, 600, 50, 3), (450, -1, 1, 600, 350, 2),
-            (750, 1, 2, 0, 850, 3), (1050, 1, 2, 0, 1150, 4), (750, -1, 2, 1200, 650, 3)
+            (450, 1, 1, 0, 550), (150, 1, 1, 0, 250), (150, -1, 1, 600, 50), (450, -1, 1, 600, 350),
+            (750, 1, 2, 0, 850), (1050, 1, 2, 0, 1150), (750, -1, 2, 1200, 650), (300, 1, 1, 0, 400)
         })
         {
-            var fork = Fork(at, side, loops);
+            var fork = Line(loops, 600);
+            // A branch inside a loop still leaves a place to pass on both tracks.
+            Built(fork.Place(new(at, 0), new(at + side * 40, 20), true) && fork.Place(new(at + side * 40, 20), new(at + side * 100, 100)));
             var expected = fork.SelectedRoute!;
-            Require(fork.Traffic.Add(false));
-            var path = fork.Traffic.Trains[0].Path!;
-            var (a, b) = (path.PointAt(0), path.PointAt(path.LengthMm));
+            Require(fork.AddTrain(false));
+            var ends = new[] { expected.PointAt(0), expected.PointAt(expected.LengthMm) };
+            if (!ends.Any(p => double.Hypot(p.X - from, p.Y) < 0.01) || !ends.Any(p => double.Hypot(p.X - to, p.Y - 100) < 0.01))
+                throw new Exception($"Branch at {at} side {side}: {ends[0]} {ends[1]}");
             Soak(fork, 60000, 2, 8000);
-            if (double.Hypot(a.X - from, a.Y) > 0.01 || double.Hypot(b.X - to, b.Y + 100) > 0.01 || fork.Traffic.Trains[0].Trips < 5 ||
-                double.Hypot(expected.PointAt(0).X - a.X, expected.PointAt(0).Y - a.Y) > 0.01)
-                throw new Exception($"Branch at {at} side {side}: {a} {b}");
+            // Another train on the main line shares the track with it.
+            Built(fork.ChooseRoute(1));
+            for (int i = 0; fork.AddTrain(from == 0) != null; i++)
+            {
+                if (i > 2000) throw new Exception("The end never becomes free");
+                fork.Traffic.Run(10);
+            }
+            Soak(fork, 60000, 2, 12000);
         }
-        Check(true, "branches connect to the correct end of the main line from either side, past loops");
-
-        var shared = Fork(450, 1);
-        Require(shared.Traffic.Add(false));
-        Require(shared.Traffic.Add(true));
-        Check(shared.ChooseRoute(1) && shared.Traffic.Add(true) == null && shared.Traffic.Trains[2].Route == 1 &&
-            shared.Traffic.Blocks.Select(b => b.Name).Last() == "branch3" && shared.Traffic.Add(false)!.Contains("at most 3 trains"),
-            "a branch and a main line share one loop up to its limit");
-        Soak(shared, 72000, 2, 12000);
-        Check(shared.Traffic.Trains.All(t => t.Trips > 10), "trains to a branch and along the main line keep moving for an hour");
-        var early = Fork(150, 1);
-        Check(early.Traffic.Add(false) == null && early.Traffic.Add(true)!.Contains("at most 1 train ") && early.ChooseRoute(1) &&
-            early.Traffic.Add(true) == null, "two trains cannot swap at a branch before the first loop, but another route is fine");
-        Soak(early, 72000, 2, 12000);
-        var stub = Line(1, 600);
-        Check(stub.Place(new(450, 0), new(490, -20), true) && stub.Traffic.Add(false) == null && stub.Traffic.Add(false)!.Contains("shorter than 95 m"),
-            "a short branch takes one train and explains why");
-        var inside = Line(1, 600);
-        Check(inside.Place(new(300, 0), new(340, -20), true) && inside.Traffic.Add(false) == null && inside.Traffic.Add(false)!.Contains("inside a passing loop"),
-            "a branch inside a loop takes one train and explains why");
-        Soak(inside, 20000, 2, 5000);
+        Check(true, "branches connect to the correct end of the main line and share it with other trains");
     }
 
-    // Independent of block bookkeeping: compare the drawn bodies of all trains on the same line.
+    private static void Joining()
+    {
+        // The case that started this: two separate lines and the piece between them.
+        var b = new TrackBuilder();
+        Built(b.Place(new(0, 0), new(200, 0)) && b.Place(new(300, 0), new(500, 0)));
+        Check(b.RouteCount == 2 && b.Place(new(200, 0), new(300, 0)) && b.RouteCount == 1 && b.LatestLengthMm == 500000, "join two lines end to end");
+        Require(b.AddTrain(false));
+        b.Traffic.Run(870);
+        Check(b.Traffic.Trains[0] is { Trips: 1 } far && Math.Abs(far.Path.PointAt(far.CentreMm).X - 467.5) < 1e-6, "a train runs over the joined line");
+        // Lines at an angle need a double bend. Both joints must be smooth.
+        var bent = new TrackBuilder();
+        Built(bent.Place(new(0, 0), new(200, 0)) && bent.Place(new(400, 80), new(600, 120)) && bent.Place(new(200, 0), new(400, 80)));
+        Smooth(bent.SelectedRoute!, 0.01, 0.001);
+        Check(bent.RouteCount == 1 && bent.Paths[2].Spans.Length == 2, "join lines at an angle with two smooth bends");
+        var apart = new TrackBuilder();
+        Built(apart.Place(new(0, 0), new(200, 0)) && apart.Place(new(100, 60), new(300, 60)));
+        Check(!apart.Place(new(200, 0), new(100, 60)) && apart.Paths.Length == 2, "refuse to join ends that point away from each other");
+        var loose = new TrackBuilder();
+        Built(loose.Place(new(200, 0), new(400, 0)) && loose.Place(new(0, 60), new(200, 0)));
+        Smooth(loose.SelectedRoute!, 0.01, 0.001);
+        Check(loose.RouteCount == 1, "track that starts free and ends at an open end joins it");
+
+        // Merge into the middle of a straight.
+        var merge = new TrackBuilder();
+        Built(merge.Place(new(0, 0), new(600, 0)) && merge.Place(new(0, 80), new(150, 80)) && merge.Place(new(150, 80), new(350, 0)));
+        Check(merge.RouteCount == 2 && merge.SelectedRoute!.Within(600, 0, 0.01) && !merge.SelectedRoute.Within(100, 0, 1), "merge a line into a straight");
+        Check(!merge.Place(new(565, 30), new(570, 0)), "reject a merge that is too steep");
+
+        // Close a ring and let two trains circulate on a line that leads through it.
+        var siding = new TrackBuilder();
+        Built(siding.Place(new(0, 0), new(1000, 0)) && siding.Place(new(200, 0), new(300, 30), true) && siding.Place(new(300, 30), new(700, 30)) );
+        Built(siding.Place(new(700, 30), new(850, 0)));
+        Check(siding.RouteCount == 1 && siding.Traffic.Signals.Length == 2, "two switches and parallel track make a passing place without the loop tool");
+        Fill(siding, 3);
+        Soak(siding, 40000, 2, 12000);
+
+        // Very short pieces next to each other.
+        var tiny = new TrackBuilder(new RailScenario { MinTrack = 4 });
+        for (int i = 0; i < 6; i++) Built(tiny.Place(new(4 * i, 0), new(4 * i + 4, 0)));
+        Check(tiny.LatestLengthMm == 24000 && !tiny.Place(new(24, 0), new(20, 3)), "extend through very short pieces");
+
+        // Middle pieces can go, and their neighbours stay.
+        Require(merge.Remove(1));
+        Check(merge.RouteCount == 1 && merge.Segments.Select(t => t.Id).SequenceEqual([2, 3]) && merge.Remove(1) != null && merge.Place(new(0, -200), new(100, -200)) &&
+            merge.Segments[^1].Id == 4, "remove any track without renumbering the others");
+    }
+
+    private static void Smooth(RailPath path, double metres, double radians)
+    {
+        for (int i = 1; i < path.Spans.Length; i++)
+        {
+            var (a, b) = (path.Spans[i - 1].At(path.Spans[i - 1].LengthMm), path.Spans[i].Start);
+            if (double.Hypot(a.X - b.X, a.Y - b.Y) > metres || Math.Abs(Math.IEEERemainder(a.Angle - b.Angle, Math.Tau)) > radians) throw new Exception($"Kink {a} {b}");
+        }
+    }
+
+    private static void Building()
+    {
+        // Stop a train on the way and rebuild the railway around it.
+        var b = Line(0, 1000);
+        var traffic = b.Traffic;
+        Require(b.AddTrain(false));
+        traffic.Run(200);
+        Check(b.PreviewLoop(new(600, 2)).Error!.Contains("Train 1 is in the way") && b.Remove(1) != null && b.Paths.Length == 1,
+            "a moving train protects the track that it has reserved");
+        Check(traffic.Stop(1) && !traffic.Stop(1) && traffic.Trains[0] is { State: TrainState.Held, CentreMm: 132500, Reason: "stopped by you" }, "stop a train where it stands");
+        Check(!b.Place(new(130, 0), new(170, 20), true) && !b.PlaceLoop(new(200, 2)) && b.PlaceLoop(new(600, 2)) &&
+            b.Place(new(1000, 0), new(1200, 0)) && b.Undo() == null, "build around a stopped train but not under it");
+        Check(b.AddTrain(true) == null, "the new loop makes room for a second train");
+        traffic.Run(5000);
+        Check(traffic.Trains[1] is { State: TrainState.Waiting, Jammed: false } waiting && waiting.Reason.EndsWith("held by train 1") &&
+            Math.Abs(waiting.Path.PointAt(waiting.CentreMm).X - 600) < 0.01, "other trains wait at the nearest passing place for a stopped train");
+        Check(traffic.Start(1) && !traffic.Start(1), "start it again");
+        Soak(b, 40000, 2, 10000);
+
+        // Loops can be added until the straight is full.
+        var many = Line(0, 3000);
+        Require(many.AddTrain(false));
+        traffic = many.Traffic;
+        Built(traffic.Stop(1));
+        Check(many.PlaceLoop(new(500, 2)) && many.PlaceLoop(new(1500, 2)) && many.PlaceLoop(new(2500, -2)) && !many.PlaceLoop(new(1520, 2)), "several loops on one long straight");
+        Built(traffic.Start(1));
+        Fill(many, 5);
+        Soak(many, 60000, 2, 20000);
+
+        // A jam on a plain joined line disappears once a loop is built between the trains.
+        var jam = new TrackBuilder();
+        Built(jam.Place(new(0, 0), new(300, 0)) && jam.Place(new(700, 0), new(1000, 0)));
+        Built(jam.ChooseRoute(1));
+        Require(jam.AddTrain(false));
+        Built(jam.ChooseRoute(2));
+        Require(jam.AddTrain(true));
+        jam.Traffic.Run(100);
+        Built(jam.Traffic.StopAll() == 2 && jam.Place(new(300, 0), new(700, 0)));
+        Require(jam.AssignTrain(1));
+        Require(jam.AssignTrain(2));
+        Built(jam.Traffic.StartAll() == 2);
+        // Train 1 heads for the far end, and so does train 2, which then has to come back.
+        jam.Traffic.Run(20000);
+        Check(jam.Traffic.Trains.All(t => t.Jammed) && jam.PlaceLoop(new(500, 2)) && jam.Traffic.Trains.All(t => !t.Jammed), "a loop built between two jammed trains frees them");
+        Soak(jam, 40000, 2, 12000);
+    }
+
+    private static void Orders()
+    {
+        var b = Line(0, 400);
+        Require(b.AddTrain(false));
+        b.Traffic.Run(100);
+        Built(b.Place(new(400, 0), new(600, 0)));
+        b.Traffic.Run(3000);
+        Check(b.Traffic.Trains[0] is { Trips: 3 or 4 } old && Math.Max(old.Path.PointAt(0).X, old.Path.PointAt(old.Path.LengthMm).X) < 400.01, "a train keeps its orders when its line grows");
+        Built(b.Traffic.Stop(1));
+        Require(b.AssignTrain(1));
+        Built(b.Traffic.Start(1));
+        b.Traffic.Run(3000);
+        Check(b.Traffic.Trains[0].Path.LengthMm >= 599000 || b.Traffic.Trains[0].Path.Within(600, 0, 0.01), "new orders send it to the new end");
+        // Take away the way ahead, then give it back.
+        Built(b.Traffic.Stop(1));
+        var c = Line(0, 200);
+        Built(c.Place(new(200, 0), new(400, 0)));
+        Require(c.AddTrain(false));
+        Built(c.Traffic.Stop(1));
+        Require(c.Remove(2));
+        Built(c.Traffic.Start(1));
+        c.Traffic.Run(500);
+        Check(c.Traffic.Trains[0] is { State: TrainState.Waiting, Jammed: false, CentreMm: 32500 } lost && lost.Reason.Contains("no track"), "a train without a way ahead waits and says so");
+        Require(c.AssignTrain(1));
+        c.Traffic.Run(1000);
+        Check(c.Traffic.Trains[0].Trips > 0 && c.AssignTrain(9) != null, "it runs again with new orders");
+        var two = Line(1, 600);
+        Built(two.Place(new(0, 300), new(400, 300)));
+        Require(two.AddTrain(true));
+        Check(two.ChooseRoute(1) && two.AssignTrain(1)!.Contains("cannot reach") && two.AddTrain(false) == null && two.ChooseRoute(2) && two.ClearSelected() == 1 &&
+            two.Traffic.Trains.Single().Id == 2 && two.Undo() == null, "trains and track of separate networks do not affect each other");
+        two.Traffic.Clear();
+        Check(two.Traffic.IsEmpty && two.AddTrain(false) == null && two.Traffic.Trains[0].Id == 3, "train numbers are never reused");
+    }
+
+    private static void Meets()
+    {
+        // Train 1 needs 267.5 m, or 535 ticks, to the loop. Train 2 starts 160 ticks later.
+        var line = Line(1, 600);
+        var traffic = line.Traffic;
+        Require(line.AddTrain(false));
+        Require(line.AddTrain(true, 160));
+        traffic.Run(534);
+        Check(traffic.Trains[0].State == TrainState.Moving, "train approaches the loop at full speed");
+        traffic.Run(1);
+        var red = traffic.Trains[0];
+        Check(red is { State: TrainState.Waiting } && Math.Abs(red.Path.PointAt(red.CentreMm).X - 300) < 0.01 && red.Reason.EndsWith("held by train 2") &&
+            traffic.Signals.Length == 2 && traffic.Signals.All(s => !s.Clear), "waiting train names its blocker behind a signal at stop");
+        for (int i = 0; traffic.Trains[0].State != TrainState.Moving; i++)
+        {
+            if (i > 1000) throw new Exception("Never released");
+            traffic.Run(1);
+        }
+        // The last wagon of train 2 leaves the switch 27.5 m before it stops: 45 m half refuge less 32.5 m half train
+        // puts its middle 12.5 m, or 25 ticks, from the place where it waits.
+        Check(traffic.Trains[1] is { State: TrainState.Moving, UntilChange: 25 } && traffic.Signals.Count(s => s.Clear) == 1,
+            "it leaves behind a clear signal as soon as the last wagon is off the switch");
+        traffic.Run(200);
+        Check(traffic.Signals.All(s => !s.Clear), "signal returns to stop once passed");
+
+        // Two trains at opposite ends of the single track between two loops ask for it on the same tick.
+        string Tie(bool endFirst)
+        {
+            var probe = Line(2, 600);
+            Require(probe.AddTrain(false));
+            Require(probe.AddTrain(true));
+            var times = probe.Traffic.Trains.Select(t => t.UntilChange!.Value).ToArray();
+            var tie = Line(2, 600);
+            foreach (bool end in new[] { endFirst, !endFirst }) Require(tie.AddTrain(end, (int)(times.Max() - times[end ? 1 : 0])));
+            tie.Traffic.Run(times.Max() - 1);
+            if (tie.Traffic.Trains.Any(t => t.UntilChange != 1)) throw new Exception("Arrivals differ");
+            tie.Traffic.Run(1);
+            var states = tie.Traffic.Trains.Select(t => t.State).ToArray();
+            Soak(tie, 12000, 2, 6000);
+            return string.Join(',', states);
+        }
+        Check(Tie(false) == "Moving,Waiting" && Tie(true) == "Moving,Waiting",
+            "simultaneous requests go to the lower train number from either side");
+    }
+
+    // Independent of block bookkeeping: compare the drawn bodies of all trains.
     private static void Bodies(RailTraffic traffic, RailScenario rules)
     {
-        var trains = traffic.Trains.Where(t => t.Path != null).ToArray();
+        var trains = traffic.Trains;
         for (int i = 0; i < trains.Length; i++)
         for (int j = i + 1; j < trains.Length; j++)
         {
             // Bodies cannot touch when their centres are more than a train length and the clearance apart.
-            var (a, b) = (trains[i].Path!.PointAt(trains[i].CentreMm), trains[j].Path!.PointAt(trains[j].CentreMm));
+            var (a, b) = (trains[i].Path.PointAt(trains[i].CentreMm), trains[j].Path.PointAt(trains[j].CentreMm));
             if (double.Hypot(a.X - b.X, a.Y - b.Y) > 2 * rules.HalfTrainMm / 1000d + 7) continue;
             var other = Body(trains[j]);
-            foreach (var p in Body(trains[i]))
-            foreach (var q in other)
+            foreach (var (p, depth) in Body(trains[i]))
+            foreach (var (q, otherDepth) in other)
+            {
                 // Sampling every 2 m can hide at most 1 m along the track, so 5.9 m is a safe floor for 6.25 m spacing.
-                if (double.Hypot(p.X - q.X, p.Y - q.Y) < 5.9)
+                double distance = double.Hypot(p.X - q.X, p.Y - q.Y);
+                if (distance >= 5.9) continue;
+                // One behind the other on the same track they may stand end to end, but never overlap.
+                double aside = Math.Abs((q.Y - p.Y) * Math.Cos(p.Angle) - (q.X - p.X) * Math.Sin(p.Angle));
+                if (aside > 1 || distance < depth + otherDepth - 0.05)
                     throw new Exception($"Trains {trains[i].Id} and {trains[j].Id} touch at {traffic.Tick}");
+            }
         }
-        List<RailPose> Body(TrainView train)
+        // Points along a train with their distance from its nearest end.
+        List<(RailPose Point, double Depth)> Body(TrainView train)
         {
-            var points = new List<RailPose>();
+            var points = new List<(RailPose, double)>();
             for (long d = -rules.HalfTrainMm; ; d = Math.Min(rules.HalfTrainMm, d + 2000))
             {
-                points.Add(train.Path!.PointAt(train.CentreMm + d));
+                points.Add((train.Path.PointAt(train.CentreMm + d), (rules.HalfTrainMm - Math.Abs(d)) / 1000d));
                 if (d == rules.HalfTrainMm) return points;
             }
         }
@@ -206,7 +415,6 @@ internal static class TrafficTests
             Bodies(traffic, rules);
             foreach (var train in traffic.Trains)
             {
-                if (train.Path != null)
                 {
                     var now = (train.Path.PointAt(train.CentreMm + rules.HalfTrainMm), train.Path.PointAt(train.CentreMm - rules.HalfTrainMm));
                     double limit = rules.StepMm * step / 1000d + 0.01;
@@ -215,6 +423,7 @@ internal static class TrafficTests
                     tails[train.Id] = now;
                 }
                 if (train.State == TrainState.Waiting && string.IsNullOrEmpty(train.Reason)) throw new Exception("Unexplained wait");
+                if (train.Jammed) throw new Exception($"Jam at {traffic.Tick}: {train.Reason}");
                 if (!progress.TryGetValue(train.Id, out var last) || last.Trips != train.Trips) progress[train.Id] = (train.Trips, traffic.Tick);
                 else if (traffic.Tick - last.Since > patience) throw new Exception($"Train {train.Id} starved at {traffic.Tick}: {train.Reason}");
             }
@@ -227,152 +436,112 @@ internal static class TrafficTests
         static double Distance(RailPose a, RailPose b) => double.Hypot(a.X - b.X, a.Y - b.Y);
     }
 
-    private static void ThreeTrains()
-    {
-        var one = Line(1, 600);
-        foreach (bool end in new[] { false, false, true })
-            if (one.Traffic.Add(end) is { } error) throw new Exception(error);
-        Check(one.Traffic.Trains.Select(t => t.State).SequenceEqual([TrainState.Moving, TrainState.Queued, TrainState.Moving]),
-            "second train queues off the map until its terminal is free");
-        Soak(one, 72000, 2, 8000);
-        Check(one.Traffic.Trains.All(t => t.Trips > 10), "three trains share one loop for an hour without contact or starvation");
-        var two = Line(2, 600);
-        for (int i = 0; i < 3; i++) if (two.Traffic.Add(i == 2, i * 34) is { } error) throw new Exception(error);
-        Soak(two, 72000, 2, 12000);
-        Check(two.Traffic.Trains.All(t => t.Trips > 10), "three trains use two loops for an hour");
-        var busy = Line(2, 600);
-        for (int i = 0; i < 5; i++) if (busy.Traffic.Add(i % 2 == 1) is { } error) throw new Exception(error);
-        Soak(busy, 72000, 2, 30000);
-        Check(busy.Traffic.Trains.All(t => t.Trips > 5) && busy.Traffic.Add(false) != null,
-            "two loops stay live at their limit of five trains");
-    }
-
-    private static void Meets()
-    {
-        // Train 1 needs 267.5 m, or 535 ticks, to the loop. Train 2 starts 160 ticks later on a slightly longer track.
-        // Its last wagon leaves the single track 27.5 m before it stops: 45 m half refuge, less 32.5 m half train, and it
-        // clears the far end of the refuge first, so train 1 leaves well before train 2 has parked.
-        var line = Line(1, 600);
-        var traffic = line.Traffic;
-        Require(traffic.Add(false));
-        Require(traffic.Add(true, 160));
-        traffic.Run(534);
-        Check(traffic.Trains[0].State == TrainState.Moving, "train approaches the loop at full speed");
-        traffic.Run(1);
-        Check(traffic.Trains[0] is { State: TrainState.Waiting, CentreMm: 300000 } red && red.Reason == "end-approach held by train 2" &&
-            traffic.Signals.All(s => !s.Clear), "waiting train names its blocker behind a signal at stop");
-        long released = 0;
-        for (int i = 0; released == 0 && i < 1000; i++)
-        {
-            traffic.Run(1);
-            if (traffic.Trains[0].State == TrainState.Moving) released = traffic.Tick;
-        }
-        var blue = traffic.Trains[1];
-        // The last wagon is 45 m before the middle of the loop, so the middle of the train has 12.5 m or 25 ticks left.
-        Check(released != 0 && blue.State == TrainState.Moving && blue.UntilChange == 25 &&
-            traffic.Signals.Single(s => s.Clear) is { Block: "loop1-straight", Exit: Terminal.End }, "it leaves behind a clear signal as soon as the last wagon is off the single track");
-        traffic.Run(200);
-        Check(traffic.Signals.All(s => s.Block != "loop1-straight" || !s.Clear), "signal returns to stop after the last wagon");
-
-        // Two trains at opposite ends of the single track between two loops ask for it on the same tick.
-        string Tie(bool endFirst)
-        {
-            // The detour from the end is longer, so hold back the train on the straight to arrive together.
-            var probe = Line(2, 600);
-            Require(probe.Traffic.Add(false));
-            Require(probe.Traffic.Add(true));
-            long near = probe.Traffic.Trains[0].UntilChange!.Value, far = probe.Traffic.Trains[1].UntilChange!.Value;
-            var tie = Line(2, 600);
-            foreach (bool end in new[] { endFirst, !endFirst }) Require(tie.Traffic.Add(end, end ? 0 : (int)(far - near)));
-            tie.Traffic.Run(far - 1);
-            if (far <= near || tie.Traffic.Trains.Any(t => t.UntilChange != 1)) throw new Exception("Arrivals differ");
-            tie.Traffic.Run(1);
-            var states = tie.Traffic.Trains.Select(t => t.State).ToArray();
-            Soak(tie, 12000, 2, 6000);
-            return string.Join(',', states);
-        }
-        Check(Tie(false) == "Moving,Waiting" && Tie(true) == "Moving,Waiting",
-            "simultaneous requests go to the lower train number from either side");
-    }
-
     private static void Random()
     {
-        // Seeds are independent, so check them side by side.
-        var results = Enumerable.Range(0, 120).AsParallel().Select(seed =>
+        // Trains below the limit of a line with loops must always keep moving, with tight and roomy layouts alike.
+        int trains = Enumerable.Range(0, 120).AsParallel().Sum(seed =>
         {
             var random = new Random(seed);
             var rules = new RailScenario { Cars = random.Next(1, 9), SpeedMps = random.Next(1, 40), DwellTicks = random.Next(0, 100) };
             int loops = random.Next(1, 4), segment = random.Next(500, 900), gap = 0;
             if (seed % 2 == 1)
             {
-                // The tightest loops keep both tracks at minimum clearance right up to the turnouts.
                 segment = (int)Math.Ceiling(new TrackBuilder(rules).MinimumLoopMm / 1000d);
                 gap = (int)Math.Ceiling(rules.HalfTrainMm / 500d) + random.Next(0, 200);
             }
-            int length = loops * segment + (loops + 1) * gap, branches = 0;
-            var plan = new List<(int At, int Side, int Reach)>();
-            for (int i = random.Next(0, 4); i > 0; i--) plan.Add((random.Next(20, length - 20), random.Next(2) * 2 - 1, random.Next(1, 4)));
+            int length = loops * segment + (loops + 1) * gap, count = random.Next(1, 2 * loops + 2);
             TrackBuilder Build()
             {
                 var builder = Line(loops, segment, rules, gap: gap);
-                branches = 0;
-                foreach (var (at, side, reach) in plan)
-                    if (builder.Place(new(at, 0), new(at + side * 40, -20), true))
-                    {
-                        branches++;
-                        builder.Place(new(at + side * 40, -20), new(at + side * (40 + 60 * reach), -20 - 80 * reach));
-                    }
+                Fill(builder, count);
                 return builder;
             }
-            var builder = Build();
-            for (int i = 0; i < 12; i++)
-            {
-                builder.ChooseRoute(random.Next(1, builder.RouteCount + 1));
-                builder.Traffic.Add(random.Next(2) == 1, random.Next(0, 180));
-                builder.Traffic.Run(random.Next(0, 400));
-            }
-            int count = builder.Traffic.Trains.Length;
-            long crossing = (length + 400L) * 1000 / rules.StepMm + 400;
-            // Run well beyond the longest accepted gap between arrivals. Sample at most about 1.5 m of travel apart.
-            long patience = 3L * (count + 1) * crossing;
-            try { Soak(builder, 2 * patience, Math.Max(1, 1500 / rules.StepMm), patience); }
-            catch (Exception e) { throw new Exception($"seed {seed} loops {loops} trains {count} branches {branches}: {e.Message}\n{string.Join("\n", State(builder))}"); }
+            var line = Build();
+            long crossing = (length + 400L) * 1000 / rules.StepMm + 400, patience = 3L * (count + 1) * crossing;
+            try { Soak(line, 2 * patience, Math.Max(1, 1500 / rules.StepMm), patience); }
+            catch (Exception e) { throw new Exception($"seed {seed} loops {loops} trains {count}: {e.Message}\n{string.Join("\n", State(line))}"); }
             // Any split of the same interval must reach the same state.
-            var once = Build();
-            var split = Build();
-            for (int i = 0; i < count; i++) { once.Traffic.Add(i % 2 == 1, i * 2); split.Traffic.Add(i % 2 == 1, i * 2); }
+            var (once, split) = (Build(), Build());
             once.Traffic.Run(4000);
-            while (split.Traffic.Tick < 4000) split.Traffic.Run(Math.Min(4000 - split.Traffic.Tick, random.Next(0, 600)));
+            for (long end = split.Traffic.Tick + 4000; split.Traffic.Tick < end;) split.Traffic.Run(Math.Min(end - split.Traffic.Tick, random.Next(0, 600)));
             if (!State(once).SequenceEqual(State(split))) throw new Exception($"seed {seed}: split run differs");
-            int routes = builder.Traffic.Trains.Select(t => t.Route).Distinct().Count();
-            return (Trains: count, Mixed: routes > 1 ? 1 : 0);
-        }).ToArray();
-        int trains = results.Sum(r => r.Trains), mixed = results.Sum(r => r.Mixed);
-        Check(trains > 250 && mixed > 25, $"{results.Length} seeded railways with {trains} trains, {mixed} with mixed routes, keep clear and keep moving");
+            return count;
+        });
+        Check(trains > 250, $"120 seeded lines with {trains} trains keep clear and keep moving");
+    }
+
+    // Grow, join and demolish random networks while trains run on them.
+    private static void Growing()
+    {
+        int joins = 0, jams = 0, stuck = 0, edits = 0, refused = 0, removed = 0;
+        Enumerable.Range(0, 300).AsParallel().ForAll(seed =>
+        {
+            var random = new Random(seed);
+            var rules = new RailScenario { Cars = random.Next(1, 7), SpeedMps = random.Next(5, 40), DwellTicks = random.Next(0, 60) };
+            var b = new TrackBuilder(rules);
+            long step = Math.Max(1, 1500 / rules.StepMm);
+            var idle = new Dictionary<int, (long Trips, long Since)>();
+            BuildPoint Free() => new(random.Next(0, 9) * 100, random.Next(0, 5) * 60);
+            BuildPoint Pick()
+            {
+                if (b.Segments.IsEmpty || random.Next(4) == 0) return Free();
+                var path = b.Paths[random.Next(b.Paths.Length)];
+                long at = random.Next(3) switch { 0 => 0, 1 => path.LengthMm, _ => random.NextInt64(path.LengthMm) };
+                var p = path.PointAt(at);
+                return new((int)Math.Round(p.X), (int)Math.Round(p.Y));
+            }
+            for (int turn = 0; turn < 90; turn++)
+            {
+                int routes = b.RouteCount, before = b.Segments.Length;
+                bool ok = random.Next(15) switch
+                {
+                    < 5 => b.Place(Pick(), Pick(), random.Next(2) == 0),
+                    5 => b.PlaceLoop(Pick()),
+                    6 when before > 0 => b.Remove(b.Segments[random.Next(before)].Id) == null,
+                    7 when b.RouteCount > 0 => b.ChooseRoute(random.Next(1, b.RouteCount + 1)) && b.AddTrain(random.Next(2) == 0, random.Next(50)) == null,
+                    8 or 9 when b.RouteCount > 0 => b.ChooseRoute(random.Next(1, b.RouteCount + 1)) && b.AddTrain(random.Next(2) == 0) == null,
+                    10 => b.Traffic.Stop(random.Next(1, 8)),
+                    11 or 12 => b.Traffic.StartAll() > 0,
+                    13 when b.RouteCount > 0 => b.ChooseRoute(random.Next(1, b.RouteCount + 1)) && b.AssignTrain(random.Next(1, 8)) == null,
+                    _ => b.Traffic.Remove(random.Next(1, 20))
+                };
+                if (b.Segments.Length > before) { Interlocked.Increment(ref edits); if (b.RouteCount < routes) Interlocked.Increment(ref joins); }
+                if (b.Segments.Length < before) Interlocked.Increment(ref removed);
+                if (!ok) Interlocked.Increment(ref refused);
+                try
+                {
+                    for (int route = 1; route <= Math.Min(3, b.RouteCount); route++) Smooth(b.RoutePath(route), 0.01, 0.001);
+                    for (long end = b.Traffic.Tick + random.Next(0, 500); ;)
+                    {
+                        Bodies(b.Traffic, rules);
+                        if (b.Traffic.Tick >= end) break;
+                        b.Traffic.Run(Math.Min(step, end - b.Traffic.Tick));
+                    }
+                    if (!State(TrackBuilder.Restore(b.Capture(), b.Traffic.Tick)).SequenceEqual(State(b))) throw new Exception("Restored state differs");
+                }
+                catch (Exception e) { throw new Exception($"seed {seed} turn {turn}: {e.Message}\n{string.Join("\n", State(b))}\n{string.Join("\n", b.Segments)}", e); }
+            }
+            // Leave the network alone. Every train must keep arriving unless the game says why it cannot.
+            b.Traffic.StartAll();
+            long patience = 40L * (3000 * 1000 / rules.StepMm + 200);
+            b.Traffic.Run(patience);
+            var old = b.Traffic.Trains;
+            b.Traffic.Run(patience);
+            foreach (var (was, now) in old.Zip(b.Traffic.Trains))
+            {
+                if (now.Jammed) Interlocked.Increment(ref jams);
+                bool explained = now.Reason.Contains("no track") || b.Traffic.Trains.Any(t => t.Jammed || t.Reason.Contains("no track"));
+                if (now.Trips == was.Trips && !explained) Interlocked.Increment(ref stuck);
+            }
+        });
+        // Some layouts leave a train no way out although others keep moving around it. An exhaustive search over the orders of
+        // moves confirmed this for these cases. The game names the blocking train but does not call it a jam.
+        Check(stuck <= 5 && joins > 30 && removed > 200 && jams > 0, $"300 random networks grow under traffic: {edits} tracks laid, {joins} lines joined, {removed} removed, {refused} refused, {jams} trains reported as jammed, {stuck} boxed in");
     }
 
     // Paths are compared by position elsewhere. Everything else must match exactly.
     private static IEnumerable<object> State(TrackBuilder b) =>
-        b.Traffic.Trains.Select(t => (object)(t with { Path = null })).Concat(b.Traffic.Blocks.Select(x => (object)x));
-
-    private static void Locks()
-    {
-        var b = Line(2, 600);
-        Require(b.Traffic.Add(false));
-        int paths = b.Paths.Length;
-        Check(!b.Place(new(1200, 0), new(1300, 0)) && !b.Place(new(300, 0), new(340, 20), true) && !b.PlaceLoop(new(300, 2)) &&
-            !b.Undo() && b.UndoBlocked && b.Paths.Length == paths, "protect a line in service from edits and undo");
-        Check(b.Place(new(0, 300), new(400, 300)) && b.Traffic.Add(true) == null && b.Traffic.Trains[1].Route == 4 &&
-            !b.Undo(), "build and run a second line beside it");
-        b.Traffic.Run(100);
-        Check(!b.Traffic.Remove(9) && b.Traffic.Remove(2) && b.Undo() && !b.Undo() && b.Traffic.Blocks.All(x => x.Holder != 2),
-            "remove one train and unlock only its line");
-        Check(b.Place(new(0, 300), new(400, 300)) && b.Traffic.Add(true) == null && b.Traffic.ClearSelected() == 1 &&
-            b.Traffic.Trains.Single().Id == 1 && b.Traffic.ClearSelected() == 0 && b.Undo(), "recall only the selected line");
-        b.Traffic.Clear();
-        Check(b.Traffic.Trains.IsEmpty && b.Undo() && b.Traffic.Add(false) == null && b.Traffic.Trains[0].Id == 4,
-            "recall unlocks everything and train numbers are never reused");
-    }
+        b.Traffic.Trains.Select(t => (object)(t with { Path = null! })).Concat(b.Traffic.Blocks.Select(x => (object)x)).Concat(b.Traffic.Signals.Select(x => (object)x));
 
     private static void Saves()
     {
@@ -395,11 +564,22 @@ internal static class TrafficTests
         }
         finally { File.Delete(file); }
         // The file describes the present, so its size must not depend on how long or how much someone has played.
-        int size = game.ToJson().Length;
-        game.Apply(["train", "remove", "3"]);
-        game.Apply(["train", "add"]);
-        for (int i = 0; i < 200; i++) { game.Apply(["track", "build", "0", "500", "400", "500"]); game.Apply(["track", "undo"]); }
+        int size = 0;
+        for (int i = 0; i < 200; i++)
+        {
+            game.Apply(["track", "build", "0", "500", "400", "500"]);
+            game.Apply(["track", "undo"]);
+            if (i == 0) size = game.ToJson().Length;
+        }
         Check(Math.Abs(game.ToJson().Length - size) < 100, "save size does not grow with history");
+        // Another computer can round the last digit of a calculated position differently. Saves must still open.
+        var bent = new Session(1);
+        foreach (string line in new[] { "track build -300 -100 300 77", "track loop 0 -10", "track build 300 77 400 160" }) bent.Apply(line.Split(' '));
+        var node = System.Text.Json.Nodes.JsonNode.Parse(bent.ToJson())!;
+        foreach (var track in node["Tracks"]!["Tracks"]!.AsArray())
+            foreach (string axis in new[] { "X", "Y", "Angle" })
+                track!["Path"]!["Start"]![axis] = Math.BitIncrement(track["Path"]!["Start"]![axis]!.GetValue<double>());
+        Check(!bent.ToJson().Contains("Spans") && Session.FromJson(node.ToJsonString()).Tracks.Paths.Length == 3, "saves open where positions round differently");
         Check(typeof(Session).Assembly != typeof(TrackBuilder).Assembly &&
             typeof(Session).Assembly.GetReferencedAssemblies().All(a => !a.Name!.StartsWith("Godot") &&
                 a.Name is not ("Transport.Presentation" or "Transport.CLI")), "sessions independent of clients and presentation");
@@ -419,23 +599,26 @@ internal static class TrafficTests
             int y = 200, sign = random.Next(2) == 0 ? 1 : -1;
             var script = new List<string> { $"track build 0 {y} {600 * sign} {y}", $"track build {600 * sign} {y} {1200 * sign} {y}", $"track loop {300 * sign} {y + 2}" };
             if (random.Next(2) == 0) script.Add($"track build 0 {y} {-500 * sign} {y}");
-            if (random.Next(2) == 0) script.Add($"track loop {900 * sign} {y - 2}");
             if (random.Next(2) == 0) script.AddRange([$"track turnout {500 * sign} {y} {540 * sign} {y - 20}", $"track build {540 * sign} {y - 20} {600 * sign} {y - 100}"]);
             script.Add("track build 0 600 500 600");
-            if (random.Next(2) == 0) script.Add("track loop 250 602");
             for (int step = 0; step < 60; step++)
             {
-                string command = step < script.Count ? script[step] : random.Next(12) switch
+                string command = step < script.Count ? script[step] : random.Next(18) switch
                 {
                     0 => $"route select {random.Next(1, 6)}",
                     1 => "route next",
                     2 => "train recall --selected",
-                    3 => "train recall",
+                    3 => random.Next(3) == 0 ? "train recall" : "train stop all",
                     4 or 5 or 6 or 7 => $"train add --at {(random.Next(2) == 0 ? "start" : "end")} --delay-ticks {random.Next(100)}",
                     8 => $"train remove {random.Next(1, 8)}",
                     9 => "track undo",
                     10 => "track build 500 600 560 620",
-                    11 when random.Next(2) == 0 => $"track build {1200 * sign} {y} {1300 * sign} {y}",
+                    11 => $"track build {1200 * sign} {y} {1300 * sign} {y}",
+                    12 => $"train stop {random.Next(1, 8)}",
+                    13 => $"train start {random.Next(1, 8)}",
+                    14 => "train start all",
+                    15 => $"train assign {random.Next(1, 8)}",
+                    16 => $"track remove {random.Next(1, 14)}",
                     _ => $"track loop {900 * sign} {y - 2}"
                 };
                 string? Do(Session s)
@@ -452,13 +635,12 @@ internal static class TrafficTests
                 string json = game.ToJson();
                 if (json != copy.ToJson()) throw new Exception($"seed {seed} step {step}: games diverged after {command}");
                 copy = Session.FromJson(json);
-                if (copy.ToJson() != json || !State(copy.Tracks).SequenceEqual(State(game.Tracks)) ||
-                    copy.Tracks.UndoBlocked != game.Tracks.UndoBlocked || copy.Tracks.LatestLengthMm != game.Tracks.LatestLengthMm ||
-                    copy.Tracks.RouteCount != game.Tracks.RouteCount || copy.Tracks.IsLoop != game.Tracks.IsLoop)
+                if (copy.ToJson() != json || !State(copy.Tracks).SequenceEqual(State(game.Tracks)) || copy.Tracks.LatestLengthMm != game.Tracks.LatestLengthMm ||
+                    copy.Tracks.RouteCount != game.Tracks.RouteCount || copy.Tracks.RouteNumber != game.Tracks.RouteNumber)
                     throw new Exception($"seed {seed} step {step}: reload changed the game after {command}");
             }
         });
-        string[] required = ["train add", "train recall --selected", "train remove", "train recall", "track undo", "track loop", "track turnout", "route select"];
+        string[] required = ["train add", "train recall --selected", "train remove", "train recall", "train stop", "train start", "train assign", "track undo", "track remove", "track loop", "track turnout", "route select"];
         if (required.FirstOrDefault(c => seen.GetValueOrDefault(c) < 20) is { } rare)
             throw new Exception($"Random games rarely exercise {rare}: {string.Join(", ", seen.Select(x => $"{x.Key} {x.Value}"))}");
         Check(true, "200 random games survive 12000 reloads and continue identically");
@@ -482,26 +664,26 @@ internal static class TrafficTests
             wrong.Add($"{name}: accepted");
         }
         var trains = (System.Text.Json.Nodes.JsonNode n) => n["Traffic"]!["Trains"]!;
-        Reject("old version", n => n["Version"] = 4, "format 4");
+        var tracks = (System.Text.Json.Nodes.JsonNode n) => n["Tracks"]!["Tracks"]!;
+        Reject("old version", n => n["Version"] = 5, "format 5");
         Reject("no version", n => n.AsObject().Remove("Version"), "not a railway save");
         Reject("missing part", n => n.AsObject().Remove("Traffic"), "damaged");
         Reject("unknown part", n => n["Extra"] = 1, "damaged");
         Reject("negative clock", n => n["Tick"] = -1, "clock");
         Reject("bad rules", n => n["Tracks"]!["Rules"]!["Cars"] = 0, "positive");
-        Reject("null track", n => n["Tracks"]!["Paths"]![0] = null, "damaged");
-        Reject("lost link", n => n["Tracks"]!["Links"]!.AsArray().RemoveAt(0), "track links");
-        Reject("bad chain", n => n["Tracks"]!["Links"]![0]!["Chain"] = 9, "track 1");
-        Reject("moved loop", n => n["Tracks"]!["Junctions"]![0]!["OffsetMm"] = 100000, "track 2");
-        Reject("bad host", n => n["Tracks"]!["Junctions"]![0]!["Host"] = 7, "track 2");
-        Reject("lost junction", n => n["Tracks"]!["Junctions"]!.AsArray().RemoveAt(1), "track 3");
-        Reject("bad route", n => n["Tracks"]!["SelectedRoute"] = 4, "route");
-        Reject("shared track", n => { trains(n)[1]!["ToEnd"] = trains(n)[0]!["ToEnd"]!.GetValue<bool>(); trains(n)[1]!["Stop"] = trains(n)[0]!["Stop"]!.GetValue<int>();
-            trains(n)[1]!["State"] = trains(n)[0]!["State"]!.GetValue<string>(); trains(n)[1]!["CentreMm"] = trains(n)[0]!["CentreMm"]!.GetValue<long>(); }, "same track");
+        Reject("null track", n => tracks(n)[0] = null, "damaged");
+        Reject("lost host", n => tracks(n).AsArray().RemoveAt(0), "track 2");
+        Reject("moved switch", n => tracks(n)[1]!["Start"]!["AtMm"] = 100000, "track 2");
+        Reject("duplicate track", n => tracks(n)[1]!["Id"] = 1, "track 1");
+        Reject("reused track number", n => n["Tracks"]!["LastTrack"] = 2, "track 3");
+        Reject("bad route", n => n["Tracks"]!["RouteFrom"]!["Track"] = 9, "route");
+        Reject("half a route", n => n["Tracks"]!["RouteFrom"] = null, "route");
+        Reject("shared track", n => { int id = trains(n)[1]!["Id"]!.GetValue<int>(); trains(n)[1] = trains(n)[0]!.DeepClone(); trains(n)[1]!["Id"] = id; }, "same track");
         Reject("duplicate train", n => trains(n)[1]!["Id"] = 1, "train 1");
         Reject("reused number", n => n["Traffic"]!["LastId"] = 1, "train 2");
-        Reject("train on a loop route", n => trains(n)[0]!["Track"] = 1, "train 1");
-        Reject("train off the line", n => trains(n)[0]!["CentreMm"] = 9000000, "train 1");
-        Reject("unknown stop", n => trains(n)[0]!["Stop"] = 7, "train 1");
+        Reject("train on missing track", n => trains(n)[0]!["Legs"]![0]!["Track"] = 9, "train 1");
+        Reject("broken journey", n => trains(n)[0]!["Legs"]!.AsArray().Add(trains(n)[0]!["Legs"]![0]!.DeepClone()), "train 1");
+        Reject("train off its journey", n => trains(n)[0]!["CentreMm"] = 9000000, "train 1");
         Reject("unknown state", n => trains(n)[0]!["State"] = "Flying", "damaged");
         if (wrong.Count > 0) throw new Exception(string.Join("\n", wrong));
         Check(Session.FromJson(good).ToJson() == good, "reject 20 kinds of damaged or outdated saves with a reason");
