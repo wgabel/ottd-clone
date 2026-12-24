@@ -1,0 +1,294 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+
+// The drawings themselves. Trains face positive x.
+internal static class Models
+{
+    private const string Dark = "2d2430", Cream = "dcc8a0", Rust = "a8583c", Rust2 = "84473a", Sheet = "a59a90", Sheet2 = "8b8788",
+        Wood = "97795f", Wood2 = "7a6153", Stone = "bfae98", Brick = "a85c4c", Teal = "5d7f80", Glow = "ffd873", Bark = "bfa596";
+
+    // A vehicle fills 12.5 of its 13 metres.
+    private static Sketch Vehicle(int seed) => new(seed) { Wobble = 0.025f, Frame = new(Basis.FromScale(new(1.18f, 1.2f, 1.42f)), Vector3.Zero) };
+
+    private static void Bogie(Sketch s, float x)
+    {
+        s.Box(x, 0.62f, 0, 2.3f, 0.3f, 1.7f, Dark, inked: 0.7f);
+        foreach (int side in new[] { -1, 1 })
+        {
+            foreach (float q in new[] { -0.75f, 0.75f })
+            {
+                s.Tube(Sketch.At(x + q, 0.5f, side * 0.8f, tilt: Mathf.Pi / 2), 0.44f, 0.44f, 0.16f, Dark, sides: 12, width: 0.08f);
+                s.Tube(Sketch.At(x + q, 0.5f, side * 0.84f, tilt: Mathf.Pi / 2), 0.16f, 0.16f, 0.2f, Rust, sides: 6, width: 0.05f);
+            }
+            s.Box(x, 0.62f, side * 0.95f, 1.9f, 0.18f, 0.1f, Rust2);
+        }
+    }
+
+    public static (ArrayMesh Near, ArrayMesh Far) Engine(string body, string roof)
+    {
+        var s = Vehicle(40);
+        Bogie(s, -3);
+        Bogie(s, 3);
+        s.Box(0, 1.05f, 0, 10.4f, 0.35f, 2.5f, Dark, width: 0.13f);
+        s.Box(0, 1.32f, 0, 10.4f, 0.22f, 2.56f, Cream);
+        s.Box(1.9f, 2.3f, 0, 6, 1.75f, 1.8f, body, Stuff.Rust, 0.15f);
+        s.Box(1.9f, 3.24f, 0, 5.6f, 0.16f, 1.5f, body);
+        foreach (int side in new[] { -1, 1 })
+        {
+            for (int i = 0; i < 7; i++)
+            {
+                float x = -0.55f + i * 0.8f;
+                s.Box(x, 2.25f, side * 0.92f, 0.66f, 1.3f, 0.05f, body, Stuff.Rust, 0.06f);
+                for (int j = 0; j < 5 && i % 2 == 1; j++) s.Stroke(new(x - 0.2f, 1.95f + j * 0.14f, side * 0.97f), new(x + 0.2f, 1.95f + j * 0.14f, side * 0.97f), 0.07f);
+            }
+            s.Box(-3.05f, 3.35f, side * 1.21f, 0.85f, 0.85f, 0.06f, Glow, Stuff.Glow);
+            s.Box(-1.95f, 3.35f, side * 1.21f, 0.8f, 0.85f, 0.06f, Dark);
+            s.Box(-1.95f, 2.2f, side * 1.22f, 0.7f, 1.1f, 0.05f, body, width: 0.07f);
+            s.Box(-1.22f, 3.45f, side * 0.65f, 0.06f, 0.8f, 0.75f, Dark);
+            for (int i = 0; i < 8; i++) s.Stroke(new(-1 + i * 0.85f, 1.4f, side * 1.22f), new(-1 + i * 0.85f, 2.2f, side * 1.22f), 0.09f);
+            s.Stroke(new(-1.1f, 2.2f, side * 1.22f), new(2.2f, 2.2f, side * 1.22f), 0.09f);
+            s.Stroke(new(2.1f, 2.2f, side * 1.22f), new(5.1f, 2.2f, side * 1.22f), 0.09f);
+            s.Tube(Sketch.At(4.97f, 2.75f, side * 0.5f, roll: Mathf.Pi / 2), 0.17f, 0.17f, 0.14f, Glow, Stuff.Glow, 9);
+            s.Tube(Sketch.At(5.4f, 1.1f, side * 0.8f, roll: Mathf.Pi / 2), 0.2f, 0.2f, 0.25f, Dark, sides: 9);
+        }
+        s.Box(-2.5f, 2.8f, 0, 2.5f, 2.75f, 2.4f, body, Stuff.Rust, 0.15f);
+        s.Box(-2.5f, 4.25f, 0, 3, 0.2f, 2.75f, roof, width: 0.14f);
+        s.Box(-4.4f, 2.1f, 0, 1.4f, 1.35f, 1.7f, body, Stuff.Rust, 0.13f);
+        s.Tube(Sketch.At(3.1f, 3.65f, 0), 0.26f, 0.22f, 0.8f, Dark, sides: 9);
+        s.Tube(Sketch.At(0.4f, 3.4f, 0), 0.32f, 0.32f, 0.3f, Dark, sides: 9);
+        s.Box(1.7f, 3.4f, 0, 1, 0.3f, 0.9f, Dark);
+        s.Box(5.2f, 0.95f, 0, 0.2f, 0.7f, 2.5f, Rust);
+        return s.Both(false);
+    }
+
+    // An empty flat wagon, as there is no cargo yet.
+    public static (ArrayMesh Near, ArrayMesh Far) Wagon()
+    {
+        var s = Vehicle(41);
+        Bogie(s, -3.4f);
+        Bogie(s, 3.4f);
+        s.Box(0, 1.05f, 0, 10.4f, 0.32f, 2.3f, Dark, width: 0.13f);
+        for (float x = -5.1f; x < 5.2f; x += 0.46f)
+            s.Box(Sketch.At(x + s.Next(-0.03f, 0.03f), 1.3f + s.Next(0, 0.05f), s.Next(-0.05f, 0.05f), s.Next(-0.02f, 0.02f)), new(0.42f, 0.14f, 2.5f), s.Pick(Wood, Wood, "ab8c6c", Wood2), Stuff.Wood, 0.06f, 0.8f);
+        foreach (int side in new[] { -1, 1 })
+        {
+            for (int i = -2; i <= 2; i++) s.Box(Sketch.At(i * 2.4f, 1.9f, side * 1.22f, roll: s.Next(-0.05f, 0.05f)), new(0.16f, 1.3f, 0.13f), Rust2, Stuff.Rust, 0.08f);
+            s.Box(side * 5.1f, 1.85f, 0, 0.14f, 1.1f, 2.4f, Rust, Stuff.Rust, 0.12f);
+        }
+        return s.Both(false);
+    }
+
+    // Fifteen metres long and open towards positive x, where trains come out.
+    public static (ArrayMesh Near, ArrayMesh Far) Shed()
+    {
+        var s = new Sketch(12) { Wobble = 0.07f };
+        const float half = 3.5f, wall = 5.4f, rise = 2.5f, reach = 4.3f;
+        float slope = MathF.Atan2(rise, half), long2 = MathF.Sqrt(half * half + rise * rise) * reach / half;
+        foreach (int side in new[] { -1, 1 })
+        {
+            s.Box(0, 0.35f, side * half, 15.2f, 0.8f, 0.9f, Stone, Stuff.Plaster, 0.12f);
+            Planks(15, 0, Sketch.At(0, 0.6f, side * half, side < 0 ? Mathf.Pi : 0));
+            foreach (float x in new[] { -4.6f, 0, 4.6f }) Window(Sketch.At(x, 3.2f, side * (half + 0.1f), side < 0 ? Mathf.Pi : 0), x == 0);
+            // Boards under the sheets show where one is missing.
+            s.Box(Sketch.At(0, 0.6f + wall + rise / 2 - 0.35f, side * reach / 2, tilt: side * slope), new(15.6f, 0.12f, long2), Wood2, Stuff.Wood, 0.12f, 0.6f);
+            for (int i = 0; i < 9; i++)
+                for (int row = 0; row < 2; row++)
+                {
+                    if (s.Chance(0.1)) continue;
+                    float t = row == 0 ? 0.74f : 0.27f;
+                    var pose = new Transform3D(new Basis(new Vector3(side, 0, 0), new Vector3(0, MathF.Sin(slope), -side * MathF.Cos(slope)), new Vector3(0, MathF.Cos(slope), side * MathF.Sin(slope))),
+                        new Vector3(-7 + i * 1.75f + s.Next(-0.1f, 0.1f), 0.6f + wall + rise - rise * reach / half * (1 - t) + 0.02f + (1 - row) * 0.09f + s.Next(0, 0.06f), side * reach * (1 - t)));
+                    s.Sheet(pose, 1.95f, long2 / 2 + 0.3f, s.Pick(Sheet, Sheet2, Rust, Sheet), s.Chance(0.3) ? 0.3f : 0.05f);
+                }
+            // The gate has a frame but no doors.
+            s.Box(Sketch.At(7.5f, 3, side * 2.9f), new(0.5f, 5.2f, 0.5f), Cream, Stuff.Wood, 0.13f);
+        }
+        Planks(half * 2, rise, Sketch.At(-7.4f, 0.6f, 0, -Mathf.Pi / 2));
+        s.Box(7.5f, 5.7f, 0, 0.5f, 0.6f, 6.4f, Cream, Stuff.Wood, 0.13f);
+        s.Within(Sketch.At(7.4f, 6, 0, Mathf.Pi / 2), () => Boards(half * 2, 0, rise));
+        s.Box(0, 0.6f + wall + rise + 0.12f, 0, 15.8f, 0.2f, 0.5f, Rust2, Stuff.Rust, 0.12f);
+        s.Box(-3.5f, 9.1f, -1.4f, 1.1f, 2.4f, 1.1f, Brick, Stuff.Brick, 0.12f);
+        s.Box(-3.5f, 10.4f, -1.4f, 1.4f, 0.25f, 1.4f, Stone);
+        return s.Both(true);
+
+        void Planks(float width, float gable, Transform3D pose) => s.Within(pose, () =>
+        {
+            Boards(width, wall, gable);
+            // Darkness behind the gaps.
+            s.Box(0, wall / 2, -0.16f, width - 0.2f, wall, 0.08f, Dark, inked: 0);
+        });
+
+        void Boards(float width, float height, float gable)
+        {
+            for (float x = -width / 2; x < width / 2 - 0.1f;)
+            {
+                float w = Math.Min(s.Next(0.5f, 0.95f), width / 2 - x), middle = x + w / 2;
+                float h = height + gable * (1 - MathF.Abs(middle) / (width / 2)) + s.Next(-0.08f, 0.1f);
+                x += w;
+                if (h < 0.2f || height > 0 && s.Chance(0.03)) continue;
+                s.Box(Sketch.At(middle, h / 2, s.Next(-0.03f, 0.04f), roll: s.Next(-0.01f, 0.01f)), new(w - 0.03f, h, 0.14f), s.Pick(Wood, Wood, Wood, Wood2, "8a6c58"), Stuff.Wood, 0.07f, 0.8f);
+            }
+        }
+
+        void Window(Transform3D pose, bool lit) => s.Within(pose, () =>
+        {
+            s.Box(0, 0, 0.1f, 1.8f, 2, 0.08f, lit ? Glow : Dark, lit ? Stuff.Glow : Stuff.Plain, inked: 0);
+            foreach (int e in new[] { -1, 1 })
+            {
+                s.Box(e * 0.9f, 0, 0.17f, 0.2f, 2.4f, 0.2f, Cream, Stuff.Wood, 0.09f);
+                s.Box(0, e, 0.18f, 2.3f, 0.2f, 0.22f, Cream, Stuff.Wood, 0.09f);
+            }
+            s.Box(0, 0, 0.16f, 0.12f, 2, 0.14f, Cream, width: 0.07f);
+            s.Box(0, 0.1f, 0.16f, 1.8f, 0.1f, 0.14f, Cream, width: 0.07f);
+            for (int i = 0; i < 2 && !lit; i++)
+                s.Box(Sketch.At(s.Next(-0.1f, 0.1f), s.Next(-0.6f, 0.6f), 0.33f, roll: s.Next(-0.3f, 0.3f)), new(s.Next(2.1f, 2.6f), 0.34f, 0.1f), Wood, Stuff.Wood, 0.09f);
+        });
+    }
+
+    // A signal without lamps. The board points along positive x.
+    public static ArrayMesh SignalPost()
+    {
+        var s = new Sketch(5);
+        s.Box(0, 0.6f, 0, 1.6f, 1.2f, 1.6f, Stone, Stuff.Plaster, 0.13f);
+        s.Box(0, 3, 0, 0.55f, 6, 0.55f, Cream, width: 0.12f);
+        s.Box(0, 6.4f, 0, 1.7f, 1.7f, 1.7f, Dark, width: 0.14f);
+        return s.Both(true).Near;
+    }
+
+    public static ArrayMesh SignalBoard()
+    {
+        var s = new Sketch(6) { Wobble = 0.03f };
+        s.Box(1.4f, 4.2f, 0, 2, 0.8f, 0.8f, Cream, width: 0.12f);
+        Vector3 a = new(2, 3.3f, 0.4f), b = new(2, 5.1f, 0.4f), c = new(4.6f, 4.2f, 0.4f), z = new(0, 0, -0.8f);
+        s.Faces([a, c, b, a + z, b + z, c + z, a, b + z, a + z, a, b, b + z, b, c, c + z, b, c + z, b + z, c, a, a + z, c, a + z, c + z], Cream, width: 0.13f);
+        return s.Both(true).Near;
+    }
+
+    // Unit pieces that scenery scales. Strokes keep their width when a piece is stretched.
+    public static Sketch Sleeper()
+    {
+        var s = new Sketch(7) { Wobble = 0, Rows = 2 };
+        s.Box(0, 0, 0, 1, 1, 1, Wood2, Stuff.Wood, 0.08f, 0.8f);
+        return s;
+    }
+
+    public static Sketch Bed()
+    {
+        var s = new Sketch(8) { Wobble = 0 };
+        s.Box(0, 0, 0, 1, 1, 1, "5e4f5c", Stuff.Bed, inked: 0);
+        return s;
+    }
+
+    public static Sketch Rail()
+    {
+        var s = new Sketch(9) { Wobble = 0 };
+        s.Box(0, 0, 0, 1, 1, 1, "d8cbbd", inked: 0);
+        foreach (int side in new[] { -1, 1 }) s.Stroke(new(-0.51f, 0.4f, side * 0.6f), new(0.51f, 0.4f, side * 0.6f), 0.1f, 3);
+        // Drawn over the shade, so that track stays easy to follow.
+        s.Stroke(new(-0.51f, 0.6f, 0), new(0.51f, 0.6f, 0), 0.13f, 3, 0, "e9dccb");
+        return s;
+    }
+
+    // Trees are one metre high.
+    public static Sketch Pine(int kind)
+    {
+        var s = new Sketch(20 + kind) { Wobble = 0, Rows = 2 };
+        string color = new[] { "75564f", "5f5a52", "66605a" }[kind];
+        s.Limb(Vector3.Zero, new(0, 0.3f, 0), 0.03f, 0.025f, Wood2, sides: 4, width: 0.09f);
+        const int sides = 7, layers = 4;
+        for (int i = 0; i < layers; i++)
+        {
+            float t = (float)i / layers, r = 0.25f * (1 - t * 0.8f), low = 0.13f + t * 0.72f, spin = s.Next(0, 6);
+            var rim = new Vector3[sides];
+            for (int j = 0; j < sides; j++)
+            {
+                float k = s.Next(0.72f, 1.25f), a = spin + Mathf.Tau * j / sides;
+                rim[j] = new(MathF.Cos(a) * r * k, low - (k - 1) * 0.1f, MathF.Sin(a) * r * k);
+            }
+            var top = new Vector3(s.Next(-0.008f, 0.008f), low + 0.34f, 0);
+            var corners = new List<Vector3>();
+            for (int j = 0; j < sides; j++) corners.AddRange([rim[j], top, rim[(j + 1) % sides]]);
+            s.Faces(corners, color, Stuff.Leaf, 0.13f, 1, true, 100);
+        }
+        return s;
+    }
+
+    public static Sketch DeadTree()
+    {
+        var s = new Sketch(33) { Wobble = 0 };
+        void Grow(Vector3 from, Vector3 way, float length, float radius, int left)
+        {
+            var end = from + way * length;
+            s.Limb(from, end, radius, radius * 0.68f, Bark, sides: 5, width: 0.1f);
+            for (int i = 0; i < (left == 0 ? 2 : 3); i++)
+            {
+                if (left == 0) { s.Stroke(end, end + new Vector3(s.Next(-0.12f, 0.12f), s.Next(0.02f, 0.15f), s.Next(-0.12f, 0.12f)), 0.09f, 1, s.Next(-0.15f, 0.15f)); continue; }
+                Grow(from + way * length * s.Next(0.75f, 1), new Vector3(way.X * 0.7f + s.Next(-0.85f, 0.85f), way.Y * 0.75f + s.Next(0.05f, 0.5f), way.Z * 0.7f + s.Next(-0.85f, 0.85f)).Normalized(),
+                    length * s.Next(0.55f, 0.8f), radius * 0.6f, left - 1);
+            }
+        }
+        Grow(new(0, -0.02f, 0), new Vector3(0.08f, 1, 0.03f).Normalized(), 0.42f, 0.045f, 2);
+        return s;
+    }
+
+    // Grass is ink alone. One clump is a few metres wide.
+    public static Sketch Grass(int kind)
+    {
+        var s = new Sketch(60 + kind) { Wobble = 0, Rows = 2 };
+        for (int n = 0; n < 5; n++)
+        {
+            float x = s.Next(-2.6f, 2.6f), z = s.Next(-1.1f, 1.1f), size = s.Next(0.8f, 1.7f), spin = s.Next(0, 6);
+            string color = n < 3 ? Sketch.Black : s.Pick("8f9a5e", "a39a68", "54727a", "b98d7c");
+            int blades = n < 3 ? 7 : 5;
+            for (int i = 0; i < blades; i++)
+            {
+                float t = (i / (blades - 1f) - 0.5f) * 2, a = spin + i * 2.4f, h = size * (1.1f - MathF.Abs(t) * 0.55f) * s.Next(0.7f, 1.2f);
+                s.Stroke(new(x + MathF.Cos(a) * size * 0.14f, -0.05f, z + MathF.Sin(a) * size * 0.14f),
+                    new(x + MathF.Cos(a) * MathF.Abs(t) * size * 0.75f, h, z + MathF.Sin(a) * size * 0.6f), size * 0.12f, 1, -t * 0.16f, color);
+            }
+        }
+        for (int n = 0; n < 2; n++)
+        {
+            float x = s.Next(-3, 1), z = s.Next(-1.4f, 1.4f);
+            for (int i = 0; i < 5; i++)
+            {
+                float h = s.Next(0.5f, 1);
+                s.Stroke(new(x + i * 0.3f, 0, z), new(x + i * 0.3f + 0.4f, h, z), 0.1f, 2);
+            }
+        }
+        return s;
+    }
+
+    public static Sketch Fern()
+    {
+        var s = new Sketch(70) { Wobble = 0 };
+        const int leaves = 7, steps = 6;
+        for (int i = 0; i < leaves; i++)
+        {
+            float a = Mathf.Tau * i / leaves + s.Next(0, 0.8f), length = s.Next(1.2f, 2), up = s.Next(0.7f, 1.3f);
+            var side = new Vector3(-MathF.Sin(a), 0, MathF.Cos(a));
+            Vector3 P(float t) => new(MathF.Cos(a) * length * t, up * MathF.Sin(t * 2.3f), MathF.Sin(a) * length * t);
+            var corners = new List<Vector3>();
+            for (int j = 1; j < steps; j++)
+                foreach (int q in new[] { -1, 1 })
+                {
+                    float t = (float)j / steps, l = 0.62f * MathF.Sin((1 - t) * 2.6f + 0.25f);
+                    var tip = P(Math.Min(1, t + 0.18f)) + side * q * l + Vector3.Down * 0.08f;
+                    corners.AddRange(q > 0 ? [P(t), tip, P(t + 0.11f)] : [P(t), P(t + 0.11f), tip]);
+                }
+            s.Faces(corners, i % 3 == 0 ? "8fa866" : "5a8478", Stuff.Leaf, 0.06f, 0.2f);
+            s.Stroke(P(0), P(0.5f), 0.09f);
+            s.Stroke(P(0.5f), P(1), 0.09f, 1);
+        }
+        return s;
+    }
+
+    public static Sketch Rock()
+    {
+        var s = new Sketch(80) { Wobble = 0.22f };
+        s.Tube(Sketch.At(0, 0.2f, 0), 1.15f, 0.95f, 0.5f, Stone, Stuff.Plaster, 7, 0.12f, 1, false);
+        s.Tube(Sketch.At(0, 0.65f, 0), 0.95f, 0.35f, 0.4f, Stone, Stuff.Plaster, 7, 0.12f);
+        return s;
+    }
+}

@@ -15,7 +15,7 @@ public partial class Main : Node3D
     private readonly Label caption = new();
     private Session game = Session.PineCrossing(Seed);
     private Railway railway => game.Railway;
-    private readonly SceneryTiles scenery = new();
+    private readonly SceneryTiles scenery;
     private (RailMap? Map, bool Shown, ImmutableArray<RailPath> Paths) rails = (null, true, []);
     private readonly BuildOverlay overlay = new() { Visible = false };
     private enum Tool { Track, Signals, Depots }
@@ -32,9 +32,10 @@ public partial class Main : Node3D
     private double fraction;
     private bool paused;
     private int speed = 1;
-    private readonly SignalPosts posts = new();
+    private readonly SignalPosts posts;
     private readonly GameBar bar = new();
-    private readonly TrainModels models = new();
+    private readonly TrainModels models;
+    private readonly FrameMeter meter = new();
     private readonly Inspector inspector = new();
     // Read again only after the game has changed.
     private ImmutableArray<TrainView> trains = [];
@@ -46,25 +47,27 @@ public partial class Main : Node3D
     private ulong noticeUntil;
     private ulong captionDue;
 
+    public Main()
+    {
+        Ink.Register();
+        (scenery, posts, models) = (new(), new(), new());
+    }
+
     public override void _Ready()
     {
         AddChild(camera);
         camera.Current = true;
         PositionCamera();
-        var sun = new DirectionalLight3D
-        {
-            RotationDegrees = new Vector3(-44, 62, 0), ShadowEnabled = true,
-            LightColor = new Color("ffe6bf"), LightEnergy = 1.35f, DirectionalShadowMaxDistance = 360
-        };
+        // The shaders decide the colors of light and shade. The lamp only tells them where shadows fall.
+        var sun = new DirectionalLight3D { ShadowEnabled = true, DirectionalShadowMaxDistance = 360, ShadowBlur = 0.6f };
         AddChild(sun);
+        sun.LookAt(-Ink.Sun);
         AddChild(new WorldEnvironment { Environment = new Godot.Environment
         {
-            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color("c6e5ec"),
-            AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color("dceaff"), AmbientLightEnergy = 0.37f,
-            SsaoEnabled = true, SsaoRadius = 1.6f, GlowEnabled = true,
-            TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = 0.62f
+            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color("75646f"),
+            AmbientLightSource = Godot.Environment.AmbientSource.Disabled, ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled
         }});
+        AddChild(Ink.Contact());
         var panel = new PanelContainer { Position = new Vector2(18, 18) };
         panel.AddThemeStyleboxOverride("panel", GameBar.Panel("142638ed"));
         panel.AddChild(caption);
@@ -74,6 +77,7 @@ public partial class Main : Node3D
         AddChild(models);
         AddChild(scenery);
         AddChild(bar);
+        AddChild(meter);
         AddChild(inspector);
         inspector.Order = Apply;
         inspector.Created += () => inspector.Choose(trains[^1].Id, null);
@@ -221,6 +225,8 @@ public partial class Main : Node3D
     {
         lastCursor = null;
         camera.Size = zoom;
+        scenery.Zoom(zoom);
+        models.Zoom(zoom);
         // Back away at wide orthographic zoom so the near plane stays above the ground.
         camera.Position = focus + new Vector3(0, 140, 124).Rotated(Vector3.Up, yaw) * Mathf.Max(1f, zoom / 240f);
         camera.LookAt(focus);
@@ -386,6 +392,12 @@ public partial class Main : Node3D
         {
             speed = GameBar.Speeds[key.Keycode - Key.Key1];
             paused = false;
+        }
+        else if (key.Keycode is >= Key.F1 and <= Key.F4)
+        {
+            int layer = (int)(key.Keycode - Key.F1);
+            bool on = Ink.Toggle(layer);
+            Tell($"{new[] { "Brushed paint", "Ambient occlusion", "Ink", "Grain" }[layer]} {(on ? "on" : "off")}");
         }
         else return false;
         Refresh();

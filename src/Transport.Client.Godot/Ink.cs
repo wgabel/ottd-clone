@@ -1,0 +1,86 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public enum Stuff { Plain, Rust, Wood, Brick, Plaster, Leaf, Bed, Glow }
+
+// Materials and layer switches of the comic look. Everything here is presentation and holds no game state.
+internal static class Ink
+{
+    public static readonly string[] Layers = ["layer_paint", "layer_contact", "layer_ink", "layer_grain"];
+    private static readonly bool[] on = [true, true, true, true];
+    // Direction towards the sun.
+    public static readonly Vector3 Sun = new Vector3(-0.72f, 0.70f, 0.12f).Normalized();
+    private const float Span = 96, Reach = 9;
+    private static ImageTexture? dabs;
+
+    public static ShaderMaterial Paint(bool standing) => Material("paint", 0, ("standing", standing), ("sun", Sun));
+    public static ShaderMaterial Strokes(bool standing) => Material("ink", -4, ("standing", standing));
+    public static ShaderMaterial Ground() => Material("ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach));
+
+    // A sheet over the whole view that darkens places where surfaces meet.
+    public static MeshInstance3D Contact() => new()
+    {
+        Mesh = new QuadMesh { Size = new(2, 2) }, ExtraCullMargin = 16384, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        MaterialOverride = Material("contact", -8, ("dabs", Dabs()), ("span", Span))
+    };
+
+    // Must run before the first material is made.
+    public static void Register()
+    {
+        foreach (string layer in Layers) RenderingServer.GlobalShaderParameterAdd(layer, RenderingServer.GlobalShaderParameterType.Bool, true);
+    }
+
+    public static bool Toggle(int layer)
+    {
+        on[layer] = !on[layer];
+        RenderingServer.GlobalShaderParameterSet(Layers[layer], on[layer]);
+        return on[layer];
+    }
+
+    private static ShaderMaterial Material(string shader, int order, params (string Name, Variant Value)[] values)
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader"), RenderPriority = order };
+        foreach (var (name, value) in values) material.SetShaderParameter(name, value);
+        return material;
+    }
+
+    // Overlapping brush dabs on a repeating square. Red and green lead to the middle of the dab, blue and alpha are random.
+    private static ImageTexture Dabs()
+    {
+        if (dabs != null) return dabs;
+        const int size = 2048;
+        const float scale = size / Span;
+        var data = new byte[size * size * 4];
+        var random = new Random(3);
+        float Next(float a, float b) => a + random.NextSingle() * (b - a);
+        foreach (var (count, length, width) in new[] { (3000, 11f, 2.6f), (5200, 6f, 1.2f), (3600, 2.8f, 0.4f) })
+            for (int n = 0; n < count; n++)
+            {
+                float x = Next(0, Span), y = Next(0, Span), l = length * Next(0.5f, 1.2f) / 2, w = width * Next(0.7f, 1.2f) / 2;
+                float turn = Next(-0.62f, 0.12f), bend = Next(-0.12f, 0.12f) * l;
+                var (sin, cos) = MathF.SinCos(turn);
+                var (own, rare) = ((byte)random.Next(256), (byte)random.Next(256));
+                // Each hair of the brush starts and stops on its own.
+                var hairs = Enumerable.Range(0, 9).Select(_ => (From: -Next(0.6f, 1), To: Next(0.55f, 1))).ToArray();
+                float box = MathF.Min(l + w + MathF.Abs(bend), Reach);
+                for (int v = (int)((y - box) * scale); v <= (y + box) * scale; v++)
+                    for (int u = (int)((x - box) * scale); u <= (x + box) * scale; u++)
+                    {
+                        float dx = u / scale - x, dy = v / scale - y;
+                        float a = (dx * cos + dy * sin) / l, b = (-dx * sin + dy * cos - bend * (1 - a * a)) / w;
+                        if (b is <= -1 or >= 1) continue;
+                        var hair = hairs[Math.Min(8, (int)((b + 1) * 4.5f))];
+                        if (a < hair.From || a > hair.To) continue;
+                        int at = ((v % size + size) % size * size + (u % size + size) % size) * 4;
+                        data[at] = (byte)Math.Clamp((0.5f - dx / Reach / 2) * 255 + 0.5f, 0, 255);
+                        data[at + 1] = (byte)Math.Clamp((0.5f - dy / Reach / 2) * 255 + 0.5f, 0, 255);
+                        (data[at + 2], data[at + 3]) = (own, rare);
+                    }
+            }
+        var image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, data);
+        image.GenerateMipmaps();
+        return dabs = ImageTexture.CreateFromImage(image);
+    }
+}

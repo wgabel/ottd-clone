@@ -13,7 +13,10 @@ using Transport.World;
 internal partial class SceneryTiles : Node3D
 {
     private const int Size = 256, Spare = 2, Running = 8;
-    private sealed record Content(float[] Boxes, float[] Pines, int Trees);
+    private const int Pines = 3, Grasses = 3;
+    // The order of the pieces below and of the batches of a tile.
+    private const int Bed = 0, Sleeper = 1, Rail = 2, Pine = 3, Dead = Pine + Pines, Grass = Dead + 1, Fern = Grass + Grasses, Rock = Fern + 1, Kinds = Rock + 1;
+    private sealed record Content(float[][] Batches, int Trees);
     private sealed class Tile
     {
         public ImmutableArray<RailPath> Paths;
@@ -23,16 +26,17 @@ internal partial class SceneryTiles : Node3D
         public int Trees;
     }
 
+    // Paint and ink are drawn separately, because ink disappears from high above. Far is the widest view that still shows it.
+    private sealed record Piece(ArrayMesh? Paint, ArrayMesh? Ink, float Far, bool Shadow);
+    private readonly Piece[] pieces;
+    private float width;
+
     private readonly Dictionary<(long X, long Y), Tile> tiles = new();
-    private readonly BoxMesh box = new() { Material = Painted() };
-    // Straight sides need no rings between the ends.
-    private readonly CylinderMesh cone = new() { TopRadius = 0, BottomRadius = 1, Height = 1, RadialSegments = 8, Rings = 0, Material = Painted() };
     private Node3D ground = null!;
     private (uint Seed, bool Pine) world;
     private ImmutableArray<RailPath> built = [];
     private (long Left, long Bottom, long Right, long Top) range;
 
-    private static StandardMaterial3D Painted() => new() { VertexColorUseAsAlbedo = true, Roughness = 0.8f };
     private static long Cell(double metres) => (long)Math.Floor(metres / Size);
 
     public int Trees => tiles.Values.Sum(t => t.Trees);
@@ -41,25 +45,52 @@ internal partial class SceneryTiles : Node3D
     public Transport.World.Window Bounds =>
         new((int)range.Left * Size, (int)range.Bottom * Size, (int)(range.Right + 1) * Size, (int)(range.Top + 1) * Size);
 
-    // One box moves with the camera, so there is ground even where trees are still being prepared.
-    public override void _Ready()
+    public SceneryTiles()
     {
-        var slab = new Batch();
-        slab.Add(new(Basis.FromScale(new(16000, 4, 16000)), Vector3.Zero), new("93bd57"));
-        AddChild(ground = Instances(box, slab.ToArray()));
+        Material paint = Ink.Paint(true), ink = Ink.Strokes(true);
+        Piece Make(Sketch s, float far, bool shadow) => new(s.Painted(paint), s.Inked(ink), far, shadow);
+        pieces =
+        [
+            Make(Models.Bed(), 0, false), Make(Models.Sleeper(), 200, false), Make(Models.Rail(), float.PositiveInfinity, true),
+            .. Enumerable.Range(0, Pines).Select(i => Make(Models.Pine(i), 330, true)), Make(Models.DeadTree(), 330, true),
+            .. Enumerable.Range(0, Grasses).Select(i => Make(Models.Grass(i), 300, false)),
+            Make(Models.Fern(), 200, true), Make(Models.Rock(), 330, true)
+        ];
     }
 
-    private static MultiMeshInstance3D Instances(Mesh mesh, float[] buffer) => new() { Multimesh = new MultiMesh
+    // One plane moves with the camera, so there is ground even where trees are still being prepared.
+    public override void _Ready() =>
+        AddChild(ground = new MeshInstance3D { Mesh = new PlaneMesh { Size = new(16000, 16000), Material = Ink.Ground() }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+
+    private static MultiMeshInstance3D Instances(Mesh mesh, float[] buffer, bool shadow) => new()
     {
-        TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh,
-        InstanceCount = buffer.Length / Batch.Stride, Buffer = buffer
-    }};
+        CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
+        Multimesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh,
+            InstanceCount = buffer.Length / Batch.Stride, Buffer = buffer
+        }
+    };
+
+    // Hides strokes that would be too fine to see. The camera is orthographic, so one height fits the whole picture.
+    public void Zoom(float metres)
+    {
+        if (width == metres) return;
+        width = metres;
+        foreach (var tile in tiles.Values) if (tile.Node != null) Sharpen(tile.Node);
+    }
+
+    private void Sharpen(Node3D node)
+    {
+        foreach (var child in node.GetChildren().OfType<MultiMeshInstance3D>())
+            if (child.HasMeta("far")) child.Visible = width <= (float)child.GetMeta("far");
+    }
 
     // Says what should be visible. Keeps every tile whose content is still right.
     public void Aim(uint seed, bool pineForest, ImmutableArray<RailPath> paths, Rect2 view)
     {
         var centre = view.GetCenter();
-        ground.Position = new(centre.X, -2, centre.Y);
+        ground.Position = new(centre.X, 0, centre.Y);
         var next = (Cell(view.Position.X), Cell(view.Position.Y), Cell(view.End.X), Cell(view.End.Y));
         bool other = world != (seed, pineForest), edited = other || paths != built;
         if (!edited && next == range && tiles.Count > 0) return;
@@ -139,38 +170,49 @@ internal partial class SceneryTiles : Node3D
         tile.Node?.QueueFree();
         AddChild(tile.Node = new Node3D());
         tile.Trees = content.Trees;
-        if (content.Boxes.Length > 0) tile.Node.AddChild(Instances(box, content.Boxes));
-        if (content.Pines.Length > 0) tile.Node.AddChild(Instances(cone, content.Pines));
+        for (int i = 0; i < Kinds; i++)
+        {
+            var (batch, piece) = (content.Batches[i], pieces[i]);
+            if (batch.Length == 0) continue;
+            if (piece.Paint != null) tile.Node.AddChild(Instances(piece.Paint, batch, piece.Shadow));
+            if (piece.Ink == null) continue;
+            var ink = Instances(piece.Ink, batch, false);
+            ink.SetMeta("far", piece.Far);
+            tile.Node.AddChild(ink);
+        }
+        Sharpen(tile.Node);
     }
 
     // Runs on a worker. Uses only its arguments and plain values.
     private static Content Generate(ScenerySnapshot snapshot, Transport.World.Window bounds)
     {
-        Batch boxes = new(), pines = new();
+        var batches = Enumerable.Range(0, Kinds).Select(_ => new Batch()).ToArray();
         int count = 0;
-        Color dark = new("126453"), light = new("61aa55"), trunk = new("754432");
         foreach (var tree in ForestGenerator.Sample(snapshot, bounds))
         {
             count++;
-            float h = tree.Height * 0.7f;
-            var tint = dark.Lerp(light, tree.Tint / 255f);
-            boxes.Add(new(Basis.FromScale(new(0.65f, h * 0.36f, 0.65f)), new(tree.X, h * 0.18f, tree.Y)), trunk);
-            for (int layer = 0; layer < 3; layer++)
-            {
-                float radius = h * (0.25f - layer * 0.043f);
-                var basis = Basis.FromScale(new Vector3(radius, h * 0.46f, radius))
-                    .Rotated(Vector3.Up, Mathf.DegToRad(tree.Rotation));
-                pines.Add(new(basis, new Vector3(tree.X, h * (0.41f + layer * 0.18f), tree.Y)), tint.Lightened(layer * 0.055f));
-            }
+            // A few trees are dead. The tint of a tree chooses its kind and how dark it is.
+            bool dead = tree.Tint % 19 == 0;
+            float h = tree.Height * (dead ? 0.6f : 0.85f), shade = 0.82f + tree.Tint / 255f * 0.3f;
+            batches[dead ? Dead : Pine + tree.Tint % Pines].Add(Upright(tree.X, tree.Y, h, tree.Rotation), dead ? Colors.White : new(shade, shade, shade));
         }
-        foreach (var path in snapshot.Built) Track(boxes, path, bounds);
-        return new(boxes.ToArray(), pines.ToArray(), count);
+        foreach (var plant in Undergrowth.Sample(snapshot, bounds))
+        {
+            // Clumps of grass lie roughly along one direction, like hatching.
+            bool grass = plant.Kind == PlantKind.Grass;
+            int kind = grass ? Grass + plant.Rotation % Grasses : plant.Kind == PlantKind.Fern ? Fern : Rock;
+            batches[kind].Add(Upright(plant.X, plant.Y, (float)plant.Size, grass ? plant.Rotation % 50 : plant.Rotation), Colors.White);
+        }
+        foreach (var path in snapshot.Built) Track(batches, path, bounds);
+        return new([.. batches.Select(b => b.ToArray())], count);
+
+        static Transform3D Upright(double x, double y, float size, int degrees) =>
+            new(new Basis(Vector3.Up, Mathf.DegToRad(degrees)) * Basis.FromScale(Vector3.One * size), new((float)x, 0, (float)y));
     }
 
     // Every metre of track belongs to the tile that holds its middle.
-    private static void Track(Batch boxes, RailPath path, Transport.World.Window bounds)
+    private static void Track(Batch[] batches, RailPath path, Transport.World.Window bounds)
     {
-        Color ballast = new("998f7d"), sleeper = new("604633"), rail = new("aab4ba");
         foreach (long mm in Preview.Samples(path, 1000, (bounds.Left + (double)bounds.Right) / 2,
                      (bounds.Top + (double)bounds.Bottom) / 2, Size / 2 + 2))
         {
@@ -180,17 +222,17 @@ internal partial class SceneryTiles : Node3D
             if (p.X < bounds.Left || p.X >= bounds.Right || p.Y < bounds.Bottom || p.Y >= bounds.Top) continue;
             var frame = new Transform3D(new Basis(Vector3.Up, -(float)p.Angle), new Vector3((float)p.X, 0, (float)p.Y));
             float length = (end - mm) / 1000f;
-            Box(0.08f, 0, length + 0.05f, 0.2f, 5, ballast);
-            Box(0.26f, 0, 0.45f, 0.18f, 3.8f, sleeper);
-            Box(0.44f, -1, length + 0.025f, 0.2f, 0.2f, rail);
-            Box(0.44f, 1, length + 0.025f, 0.2f, 0.2f, rail);
+            Box(0.08f, 0, length + 0.05f, 0.2f, 5.6f, Bed);
+            Box(0.26f, 0, 0.45f, 0.18f, 3.8f, Sleeper);
+            Box(0.44f, -1, length + 0.025f, 0.2f, 0.22f, Rail);
+            Box(0.44f, 1, length + 0.025f, 0.2f, 0.22f, Rail);
 
-            void Box(float y, float z, float w, float h, float d, Color color) =>
-                boxes.Add(frame * new Transform3D(Basis.FromScale(new Vector3(w, h, d)), new Vector3(0, y, z)), color);
+            void Box(float y, float z, float w, float h, float d, int kind) =>
+                batches[kind].Add(frame * new Transform3D(Basis.FromScale(new Vector3(w, h, d)), new Vector3(0, y, z)), Colors.White);
         }
     }
 
-    // Instance data in the layout of MultiMesh.Buffer, three rows of the transform followed by a linear color.
+    // Instance data in the layout of MultiMesh.Buffer, three rows of the transform followed by a tint.
     private sealed class Batch
     {
         public const int Stride = 16;
@@ -198,7 +240,7 @@ internal partial class SceneryTiles : Node3D
 
         public void Add(Transform3D pose, Color tint)
         {
-            var (b, o, c) = (pose.Basis, pose.Origin, tint.SrgbToLinear());
+            var (b, o, c) = (pose.Basis, pose.Origin, tint);
             values.AddRange([b.Row0.X, b.Row0.Y, b.Row0.Z, o.X, b.Row1.X, b.Row1.Y, b.Row1.Z, o.Y,
                 b.Row2.X, b.Row2.Y, b.Row2.Z, o.Z, c.R, c.G, c.B, c.A]);
         }
