@@ -67,6 +67,8 @@ Trains are processed one after another in order of their number. If two ask for 
 
 Trains accelerate and brake gradually. If blocks are too short for a train to stop in time, it passes the red signal and can collide with another train. That is the result of the player's track layout. The game does not prevent it.
 
+A collision destroys the trains and their cargo and leaves wreckage. The player has to clear it with the tool for removing objects and gets nothing in return, so a collision is always a loss.
+
 The player can stop a train at any moment and start it again with a button. A waiting train shows which block it is waiting for and for how long.
 
 ### Orders
@@ -102,7 +104,7 @@ As a temporary solution, the player can remove a train from the map together wit
 Ask the project owner before implementing any of these.
 
 - What replaces removing a train that is blocked head-on. The leading idea is that trains can reverse very slowly, back to the previous station, so the player can build a way around. This would change the forward-only rule.
-- What happens to the trains, their cargo and the track after a collision.
+- Whether wreckage keeps its blocks occupied until it is cleared, and whether a collision damages the track.
 - What happens when a train is too heavy for its locomotive, and whether a train can have more than one.
 - Whether a station stores cargo itself or loads directly from actors in reach.
 - How trees that a sawmill uses are represented and whether they run out. Forests are decoration today.
