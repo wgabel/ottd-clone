@@ -1,9 +1,9 @@
 using Godot;
 
-// What happens to the finished picture: bloom around lamps and lit windows, and smoothing of edges.
+// What happens to the finished picture: soft light with a glow around lamps and lit windows, and smoothing of edges.
 internal static class Lens
 {
-    // Light sources are this many times brighter than white paper while bloom is on. Only what is brighter than white glows.
+    // Light sources are this many times brighter than white paper in soft light. Only what is brighter than white glows.
     private const float Bright = 1.6f;
     private static readonly (string Name, Viewport.Msaa Edges, Viewport.ScreenSpaceAAEnum Picture, float Scale)[] Smoothing =
     [
@@ -14,26 +14,25 @@ internal static class Lens
         ("supersampling 1.5x", Viewport.Msaa.Disabled, Viewport.ScreenSpaceAAEnum.Smaa, 1.5f)
     ];
     private static int smoothing = 3;
-    private static readonly (string Name, float Bright, float Soft)[] Glows = [("around lamps", Bright, 0), ("soft light", Bright, 1), ("off", 1, 0)];
-    private static int glow;
+    private static bool soft = true;
 
-    public static string NextGlow(Godot.Environment picture, SignalPosts posts)
+    public static bool ToggleLight(Godot.Environment picture, SignalPosts posts)
     {
-        glow = (glow + 1) % Glows.Length;
-        return Glow(picture, posts);
+        soft = !soft;
+        Light(picture, posts);
+        return soft;
     }
 
-    public static string Glow(Godot.Environment picture, SignalPosts posts)
+    public static void Light(Godot.Environment picture, SignalPosts posts)
     {
-        var (name, bright, soft) = Glows[glow];
-        picture.GlowEnabled = bright > 1;
+        picture.GlowEnabled = soft;
         picture.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive;
-        // Soft light also spreads a little of the whole picture.
-        (picture.GlowIntensity, picture.GlowBloom, picture.GlowHdrThreshold, picture.GlowHdrScale) = (0.7f, soft * 0.05f, 1, 0.2f);
+        // Bloom spreads a little of the whole picture, not only of the lamps.
+        (picture.GlowIntensity, picture.GlowBloom, picture.GlowHdrThreshold, picture.GlowHdrScale) = (0.7f, 0.05f, 1, 0.2f);
+        float bright = soft ? Bright : 1;
         posts.Shine(bright);
         RenderingServer.GlobalShaderParameterSet("glow", bright);
-        RenderingServer.GlobalShaderParameterSet("soft", soft);
-        return name;
+        RenderingServer.GlobalShaderParameterSet("soft", soft ? 1f : 0f);
     }
 
     public static string NextSmoothing(Viewport view)

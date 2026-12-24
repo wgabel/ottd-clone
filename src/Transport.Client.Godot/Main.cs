@@ -73,7 +73,7 @@ public partial class Main : Node3D
         sun.LookAt(-Ink.Sun);
         AddChild(new WorldEnvironment { Environment = picture });
         Lens.Smooth(GetViewport());
-        Lens.Glow(picture, posts);
+        Lens.Light(picture, posts);
         AddChild(Ink.Contact());
         AddChild(Ink.Haze());
         var panel = new PanelContainer { Position = new Vector2(18, 18) };
@@ -409,12 +409,12 @@ public partial class Main : Node3D
             paused = false;
         }
         else if (key.Keycode == Key.F5) Tell($"Wind {(Ink.ToggleWind() ? "on" : "off")}");
-        else if (key.Keycode == Key.F6) Tell($"Glow {Lens.NextGlow(picture, posts)}");
+        else if (key.Keycode == Key.F6) Tell($"Soft light {(Lens.ToggleLight(picture, posts) ? "on" : "off")}");
         else if (key.Keycode == Key.F7) Tell($"Anti-aliasing {Lens.NextSmoothing(GetViewport())}");
-        else if (key.Keycode == Key.F1) Tell($"Paint {Ink.NextBrush()}");
-        else if (key.Keycode == Key.F2) Tell($"Ambient occlusion {(Ink.Toggle(0) ? "on" : "off")}");
+        else if (key.Keycode == Key.F1) Tell($"Brushed paint {(Ink.Toggle(0) ? "on" : "off")}");
+        else if (key.Keycode == Key.F2) Tell($"Ambient occlusion {(Ink.Toggle(1) ? "on" : "off")}");
         else if (key.Keycode == Key.F3) Tell($"Ink {Ink.NextOutline()}");
-        else if (key.Keycode == Key.F4) Tell($"Grain {(Ink.Toggle(1) ? "on" : "off")}");
+        else if (key.Keycode == Key.F4) Tell($"Grain {(Ink.Toggle(2) ? "on" : "off")}");
         else return false;
         Refresh();
         return true;
