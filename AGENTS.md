@@ -23,6 +23,17 @@ Consult [the skill index and verification commands](docs/AGENT_SKILLS.md) and re
 - Preserve correctness under fast-forward, save/load, infrastructure edits and different worker counts. Include a reproducible scenario when fixing a simulation bug.
 - Measure performance claims. Record workload, hardware, runtime, configuration and before/after results. Distinguish estimates from observations.
 
+## Approval before implementation
+
+Never start coding a new system or gameplay feature until the project owner has approved a description of how it will work.
+
+1. Describe the feature to the owner first, in the language they are using. Assume they do not remember the code or earlier discussions. Give the context: what the game does today, what problem the feature solves, and how it fits [the game design](docs/GAME_DESIGN.md).
+2. Explain the behavior from the player's point of view with a concrete example. Cover the rules, edge cases, what is out of scope and any open decisions, each with a recommendation.
+3. Stop and wait for explicit approval. A question, a comment or a partial answer is not approval. Revise the description and ask again. Reading code to prepare the description is fine.
+4. Implement only what was approved. If the behavior has to change during the work, stop, explain why and get approval for the change.
+
+This applies to every agent and to changes of existing gameplay behavior. Fixes that restore already approved behavior do not need a new description.
+
 ## Mandatory CLI parity
 
 Every gameplay feature must work through the headless engine and the CLI before integrating it into Godot. This applies to actions, parameters, validation, time progression and observable gameplay state. Camera controls, input bindings and decorative rendering are client-specific.
