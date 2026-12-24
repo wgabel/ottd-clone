@@ -32,6 +32,10 @@ Never start coding a new system or gameplay feature until the project owner has 
 3. Stop and wait for explicit approval. A question, a comment or a partial answer is not approval. Revise the description and ask again. Reading code to prepare the description is fine.
 4. Implement only what was approved. If the behavior has to change during the work, stop, explain why and get approval for the change.
 
+Never invent rules. If something has not been decided, ask the owner. Mark your own ideas as proposals and do not write them into the documents as decisions. Do not reintroduce ideas the owner has rejected.
+
+Design with the implementation in mind. Keep each system simple, clearly defined and consistent with good programming practice. Tell the owner when a system is too complicated, needs odd exceptions or contradicts its own idea.
+
 This applies to every agent and to changes of existing gameplay behavior. Fixes that restore already approved behavior do not need a new description.
 
 ## Mandatory CLI parity
@@ -47,11 +51,11 @@ Every gameplay feature must work through the headless engine and the CLI before 
 
 Follow the [implementation roadmap](docs/ROADMAP.md). Complete the bounded world-query and [rail geometry experiments](docs/superpowers/plans/2026-12-23-rail-geometry.md) before the first moving train.
 
-Keep the CLI simulation laboratory independent of the optional [Godot preview](README.md). Start with a small seeded rail network, two stations, a shared block, a passing loop and competing trains. Include cargo production, loading, delivery and payment. Show the same run in text and headless modes.
+Keep the CLI simulation laboratory independent of the optional [Godot preview](README.md). Start with a small seeded rail network, two stations, a shared block, a passing loop and competing trains. Include cargo production, loading, delivery and physical compensation. Show the same run in text and headless modes.
 
 1. Implement a simple fixed-tick bulk reference model with explicit traffic rules.
 2. Run an event-driven version and a hybrid version against identical inputs. Reuse shared rules and fixtures.
-3. Compare canonical state at common ticks, including intermediate occupancy, deliveries and balances. Resolve disagreements before comparing speed.
+3. Compare canonical state at common ticks, including intermediate occupancy, deliveries and inventories. Resolve disagreements before comparing speed.
 4. Scale to long routes, dense junctions and large sparse worlds. Run a century headlessly as a long-run test. Keep short deterministic cases suitable for regular test runs.
 5. Choose the production strategy from results. The leading candidate is event-driven travel plus batch processing for dense interactions and analytical position sampling.
 
@@ -112,7 +116,7 @@ Maintain a command buffer ordered by simulation tick and stable sequence. At eac
 1. Validate and apply due commands in a documented order. Invalidate affected plans.
 2. Collect due events, reject stale records and group compatible operations.
 3. Compute independent route queries, movement proposals, production and financial calculations from a consistent view. Partition jobs by data ownership.
-4. Resolve conflicts such as simultaneous requests for one block using stable ordering and an explicit waiting policy. Commit changes deterministically.
+4. Resolve conflicts such as simultaneous requests for one block using stable ordering. Trains are processed in order of their number. Commit changes deterministically.
 5. Schedule follow-up work and publish changed records. Define same-tick phases so a release can wake a waiting train without an infinite rescheduling loop.
 
 Start with a single-threaded implementation. Parallelize measured bottlenecks. Worker completion order, dictionary iteration and thread counts must never decide who gets a track. Keep a reproducible single-worker mode.
@@ -122,6 +126,8 @@ A compact event can hold a long due tick, entity handle including generation, pl
 Skip empty intervals during fast-forward only up to the earliest pending command, event, periodic deadline or requested stop tick. Save enough state to restore ordering, pending work, reservations, randomness and partial production exactly. Test replay from a mid-journey save. These contracts also support future network clients.
 
 ## Rail movement without physics
+
+The [approved traffic rules](docs/GAME_DESIGN.md#4-railway-traffic) define trains, depots, blocks, signals and choosing a way at junctions. They take precedence over this section and the scheduling notes above. Trains know nothing about each other. Do not add waiting priorities, train limits or detection of blocked trains.
 
 Store a straight 100 km alignment as one geometric record with two endpoints, exactly as for 10 m. Geometry storage scales with shape complexity. Signals, stations, speed limits, electrification, switches and reservations reference positions or intervals on stable geometry IDs. Split logical edges where traffic decisions require it. A branch adds its own geometry without duplicating the through line.
 
@@ -170,7 +176,7 @@ Keep three kinds of authoritative data. Save the facts needed for gameplay and r
 
 1. World definition including seed, generator version and any environment parameters. Preserve older generator implementations or explicitly migrate saves. Reject unknown versions.
 2. Persistent changes including built infrastructure, gameplay feature changes, ownership and local elevation edits.
-3. Active simulation state including transport, towns, industries, money and pending events.
+3. Active simulation state including transport, towns, industries, inventories and pending events.
 
 Use integer world coordinates with explicit units. A sampling grid is a generation detail. No authoritative tile array, per-tile simulation or allocation proportional to empty area. Terrain providers can supply flat, procedural or imported heights, or empty space for headless tests. Store local terrain edits sparsely and consolidate dense edit histories into patches if profiling warrants it. Construction rules must query authoritative height and clearance independently of graphics.
 
@@ -205,7 +211,7 @@ Transport.World owns integer corridor containment and bounds. Transport.Presenta
 
 For constant production, derive stock from the last settled amount plus elapsed ticks times rate, capped at capacity. Preserve fractional remainders consistently and define behavior at capacity. Settle the prior interval before changing a rate, transferring cargo or changing capacity. A UI query may project stock without settling it. Schedule thresholds when other systems depend on them.
 
-Use scheduled production and consumption batches for factories, aggregate maintenance, time-based depreciation, cargo age formulas and a transaction ledger. Ensure simultaneous pickups cannot spend the same stock twice. Test conservation of cargo, capacity limits, rounding and exactly-once payments.
+Use scheduled production and consumption batches for factories, aggregate maintenance, time-based depreciation, cargo age formulas and a transaction ledger. Ensure simultaneous pickups cannot spend the same stock twice. Test conservation of cargo, capacity limits, rounding and exactly-once compensation. The game has no currency.
 
 ## Presentation
 
