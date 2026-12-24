@@ -9,10 +9,8 @@ internal partial class SignalPosts : Node3D
 {
     // Lateral distance from the middle of the track.
     private const double Aside = 4;
-    private readonly StandardMaterial3D go = Light("0fae4a", "12d65a"), stop = Light("c4211b", "ff3226");
-    private readonly StandardMaterial3D dark = new() { AlbedoColor = new Color("192936") }, pale = new() { AlbedoColor = new Color("fff3cf") };
-    private readonly BoxMesh cube = new();
-    private readonly PrismMesh arrow = new();
+    private readonly StandardMaterial3D go = Light("25e06a"), stop = Light("ff3426");
+    private readonly ArrayMesh pole = Models.SignalPost(), pointer = Models.SignalBoard();
     private readonly SphereMesh lens = new() { RadialSegments = 12, Rings = 6 };
     private readonly List<(Node3D Post, Node3D Ahead, Node3D Behind, MeshInstance3D AheadLens, MeshInstance3D BehindLens)> posts = new();
     private RailMap? shown;
@@ -21,9 +19,16 @@ internal partial class SignalPosts : Node3D
     public int Red => posts.Where(p => p.Post.Visible).Sum(p => Shows(p.Ahead, p.AheadLens) + Shows(p.Behind, p.BehindLens));
     private int Shows(Node3D board, MeshInstance3D lens) => board.Visible && lens.MaterialOverride == stop ? 1 : 0;
 
-    private static StandardMaterial3D Light(string albedo, string glow) => new()
+    // Lamps are the only pure red and green in the picture. They are drawn after the shade and ignore light and grain.
+    private static StandardMaterial3D Light(string color) => new()
     {
-        AlbedoColor = new Color(albedo), EmissionEnabled = true, Emission = new Color(glow), EmissionEnergyMultiplier = 0.6f
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(color), RenderPriority = 2,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha, DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Always,
+        NextPass = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(Sketch.Black), RenderPriority = 1,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Front, Grow = true, GrowAmount = 0.12f
+        }
     };
 
     public void Display(Railway railway)
@@ -70,28 +75,20 @@ internal partial class SignalPosts : Node3D
     {
         var post = new Node3D();
         AddChild(post);
-        Part(post, cube, new(0, 0.6f, 0), new(1.6f, 1.2f, 1.6f), dark);
-        Part(post, cube, new(0, 3, 0), new(0.55f, 6, 0.55f), pale);
-        Part(post, cube, new(0, 6.4f, 0), new(1.7f, 1.7f, 1.7f), dark);
+        post.AddChild(new MeshInstance3D { Mesh = pole });
         var ((ahead, aheadLens), (behind, behindLens)) = (Board(1), Board(-1));
         posts.Add((post, ahead, behind, aheadLens, behindLens));
 
-        // The prism points up. Turned on its side it points along the track. Each lamp hangs on the side of the block it
-        // describes.
+        // Each lamp hangs on the side of the block it describes.
         (Node3D, MeshInstance3D) Board(int direction)
         {
             var board = new Node3D();
             post.AddChild(board);
-            Part(board, cube, new(1.4f * direction, 4.2f, 0), new(2, 0.8f, 0.8f), pale);
-            Part(board, arrow, new(3.3f * direction, 4.2f, 0), new(2.6f, 1.8f, 0.8f), pale).Rotation = new(0, 0, -Mathf.Pi / 2 * direction);
-            return (board, Part(board, lens, new(1.35f * direction, 7.4f, 0), Vector3.One * 2.25f, go));
-        }
-
-        static MeshInstance3D Part(Node3D root, Mesh mesh, Vector3 position, Vector3 size, Material material)
-        {
-            var part = new MeshInstance3D { Mesh = mesh, Position = position, Scale = size, MaterialOverride = material };
-            root.AddChild(part);
-            return part;
+            board.AddChild(new MeshInstance3D { Mesh = pointer, Rotation = new(0, direction > 0 ? 0 : Mathf.Pi, 0) });
+            var lamp = new MeshInstance3D { Mesh = lens, Position = new(1.35f * direction, 7.4f, 0), Scale = Vector3.One * 2.25f, MaterialOverride = go };
+            lamp.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            board.AddChild(lamp);
+            return (board, lamp);
         }
     }
 }

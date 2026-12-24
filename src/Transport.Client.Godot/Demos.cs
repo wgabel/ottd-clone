@@ -25,7 +25,8 @@ public partial class Main
 
     private void RunArguments(string[] args)
     {
-        if (args is ["--open", var saved]) OpenGame(saved);
+        int open = Array.IndexOf(args, "--open");
+        if (open >= 0) OpenGame(args[open + 1]);
         if (args.Contains("--overview")) Press(Key.M);
         if (args.Contains("--loop-demo"))
         {
@@ -34,6 +35,10 @@ public partial class Main
             SignalLoop();
         }
         if (args.Contains("--train-demo")) TrainDemo();
+        if (args.Contains("--crowd")) Crowd();
+        // For pictures of one place: --view X Z HEIGHT.
+        int view = Array.IndexOf(args, "--view");
+        if (view >= 0) Look(int.Parse(args[view + 1]), int.Parse(args[view + 2]), float.Parse(args[view + 3], System.Globalization.CultureInfo.InvariantCulture));
         if (!args.Contains("--smoke")) return;
         bool ok = Smoke();
         GD.Print($"Smoke check {(ok ? "passed" : "failed")}");
@@ -74,6 +79,27 @@ public partial class Main
         Look(30, 190, 270);
         Assemble(railway.Depots[^2].Id, 2);
         Assemble(railway.Depots[^1].Id, 2);
+    }
+
+    // Fifty trains at once, to measure how fast a busy place is drawn.
+    private void Crowd()
+    {
+        for (int i = 0; i < 50; i++)
+        {
+            string z = $"{300 + i * 12}";
+            foreach (var (x, u) in new[] { ("-1000", "0"), ("0", "1000") }) Apply("track", "build", x, z, u, z);
+            Apply("depot", "add", "-1000", z);
+            Apply("depot", "add", "1000", z);
+            string from = $"{railway.Depots[^2].Id}", to = $"{railway.Depots[^1].Id}";
+            Apply("train", "create", from);
+            string id = $"{railway.Trains[^1].Id}";
+            Apply("train", "attach", id, "locomotive");
+            Apply("train", "attach", id, "wagon", "8");
+            Apply("train", "send", id, to);
+        }
+        // Everything is already moving when the view opens.
+        Advance(600);
+        Look(-860, 600, 270);
     }
 
     private bool Assemble(int depot, int wagons)
@@ -127,6 +153,18 @@ public partial class Main
         focus = Vector3.Zero;
         PositionCamera();
         if (!Passed("Scenery is rebuilt only where it changed", kept)) return false;
+
+        // Switching a layer of the picture never touches the game.
+        string untouched = game.ToJson();
+        bool switched = true;
+        foreach (var key in new[] { Key.F1, Key.F2, Key.F3, Key.F4 })
+        {
+            Press(key);
+            switched &= notice!.EndsWith("off");
+            Press(key);
+            switched &= notice!.EndsWith("on");
+        }
+        if (!Passed("Layers of the picture switch off and on", switched && game.ToJson() == untouched)) return false;
 
         // One second at normal speed is twenty ticks and at 10x two hundred. A long stall is dropped.
         Elapse(0.5);

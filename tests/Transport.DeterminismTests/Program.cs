@@ -156,5 +156,19 @@ Check(centreTrees.Length == 584 && ForestGenerator.Sample(curvedScene, Preview.B
     .Where(t => t.X >= -144 && t.X < 144 && t.Y >= -120 && t.Y < 120).SequenceEqual(centreTrees),
     "wider map preserves the original seeded forest");
 
+// Undergrowth is decoration, but it must not depend on how the view is cut up and must keep off the track.
+var plants = Undergrowth.Sample(world, bounds).ToArray();
+var plantTiles = new List<Window>();
+for (int y = bounds.Bottom; y < bounds.Top; y += 97)
+for (int x = bounds.Left; x < bounds.Right; x += 97)
+    plantTiles.Add(new Window(x, y, Math.Min(bounds.Right, x + 97), Math.Min(bounds.Top, y + 97)));
+var pieces = plantTiles.AsParallel().SelectMany(w => Undergrowth.Sample(world, w)).ToArray();
+Check(plants.Length > 1000 && pieces.Length == plants.Length && pieces.ToHashSet().SetEquals(plants) &&
+    !plants.SequenceEqual(Undergrowth.Sample(world with { Seed = 44 }, bounds)), "undergrowth does not depend on tiles");
+var bed = PineCrossing.Line;
+var cleared = Undergrowth.Sample(world with { Built = [bed] }, bounds).ToArray();
+Check(cleared.Length < plants.Length && cleared.SequenceEqual(plants.Where(p => !bed.Within(p.X, p.Y, 3.6))),
+    "undergrowth keeps off the track and grows back");
+
 RailwayTests.Run();
 TrainTests.Run();

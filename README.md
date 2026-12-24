@@ -10,7 +10,7 @@ See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved ru
 
 ## Play on the desktop
 
-On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once. `Play.cmd --trains` starts with two trains on a passing loop. `Play.cmd --loop` opens the loop without trains.
+On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once. `Play.cmd --trains` starts with two trains on a passing loop. `Play.cmd --loop` opens the loop without trains. `Play.cmd --crowd` sends fifty trains at once, to see how fast your computer draws a busy place.
 
 To run your first train:
 
@@ -32,7 +32,10 @@ To run your first train:
 | Drag, wheel, `Q`, `E` | Pan, zoom and rotate. Use the middle button to pan while building. |
 | `M`, `Home`, `R` | Show the whole map, reset the view, hide the railway. |
 | `Space`, `1` to `4` | Pause and choose the speed. |
+| `F1` to `F4` | Switch brushed paint, ambient occlusion, ink and grain off or on. Turn off ambient occlusion or ink first if the game runs slowly. |
 | `Ctrl+S`, `Ctrl+O` | Save and open. The terminal uses the same files. |
+
+The meter above the playback buttons shows frames per second, the time for one frame and the time the graphics card needs for it.
 
 Each lamp on a signal hangs on the side of the block it describes. Green means free. The number above a train turns orange while it waits and red after a crash or when it has no way.
 
