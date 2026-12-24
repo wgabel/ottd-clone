@@ -158,19 +158,19 @@ public partial class Main
         // Switching a layer of the picture never touches the game.
         string untouched = game.ToJson();
         bool switched = true;
-        foreach (var key in new[] { Key.F1, Key.F2, Key.F4, Key.F5, Key.F6 })
+        foreach (var key in new[] { Key.F2, Key.F4, Key.F5 })
         {
             Press(key);
             switched &= notice!.EndsWith("off");
             Press(key);
             switched &= notice!.EndsWith("on");
         }
-        // These two step through five choices and come back to the first.
-        foreach (var key in new[] { Key.F3, Key.F7 })
+        // These step through several choices and come back to the first.
+        foreach (var (key, choices) in new[] { (Key.F1, 3), (Key.F3, 7), (Key.F6, 3), (Key.F7, 5) })
         {
             var kinds = new List<string>();
-            for (int i = 0; i < 10; i++) { Press(key); kinds.Add(notice!); }
-            switched &= kinds.Distinct().Count() == 5 && kinds.Take(5).SequenceEqual(kinds.Skip(5));
+            for (int i = 0; i < choices * 2; i++) { Press(key); kinds.Add(notice!); }
+            switched &= kinds.Distinct().Count() == choices && kinds.Take(choices).SequenceEqual(kinds.Skip(choices));
         }
         if (!Passed("Layers of the picture switch off and on", switched && game.ToJson() == untouched)) return false;
 
