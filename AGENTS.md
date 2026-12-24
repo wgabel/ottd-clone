@@ -2,7 +2,7 @@
 
 Build an original transport management game inspired by OpenTTD. Start with a data-oriented, headless simulation that can handle large maps. Make the cost of advancing time depend primarily on what changes in the world. The same saved world, seed and command stream must produce identical outcomes in a terminal, a 2D map, a cartoon 3D view and a run with no display.
 
-This document describes the intended architecture. The commands, project layout and performance targets below are proposals. Check the repository for actual implementations before claiming that anything works. Keep this guide current as decisions are tested.
+The [game design](docs/GAME_DESIGN.md) says what the game should be. This document describes the intended architecture. When they disagree about gameplay, the design wins and this guide must be corrected. The commands, project layout and performance targets below are proposals. Check the repository for actual implementations before claiming that anything works. Keep this guide current as decisions are tested.
 
 ## Keep fixtures out of engine rules
 
@@ -14,7 +14,10 @@ Give each restriction an owner and a reason. Derive geometric and operational li
 
 Consult [the skill index and verification commands](docs/AGENT_SKILLS.md) and read the relevant local guides before substantive work. Follow the project contracts below. Report fresh results and untested areas.
 
-- Keep the simulation lightweight and freight-only. Exclude passenger entities, passenger batches, passenger demand generation and passenger routing. Decorative people, if present, remain client-only.
+- Keep the simulation lightweight. Trains carry cargo and passengers. A passenger is a person or an animal. Count passengers in groups with the same load, unload and permission rules as cargo. People are a resource of cities and their total is conserved. Do not simulate individual citizens, commuting or passengers who choose their own route. People drawn as decoration remain client-only.
+- The place decides who owns goods. Loaded into a player's train or unloaded into their depot, goods are the player's. Unloaded into a map actor's depot they are that actor's and the player cannot take them back. An actor must allow unloading, through a contract, a trade or its own operating need.
+- Never reserve goods and never track customer-owned cargo on a train. Lost cargo is the player's loss and leaves the contract unchanged. Only track is reserved.
+- There is no money. Trade, rewards and penalties use goods, services, access or trust.
 - Keep authoritative simulation code independent of graphics engines, scene objects, cameras, audio, input devices and wall-clock frame times. Headless runs must work without graphics initialization.
 - Use commands for mutations and read-only views for consumers. Route player, CLI and AI actions through the same validation and scheduling code.
 - Use integer simulation ticks at 20 per second (`GameTime.TicksPerSecond`). This is the only game clock. Never add a second one or a formula that moves trains outside it. Define units, rounding and tie-breaking explicitly. Seed randomness reproducibly. Reading state or changing the camera must never change outcomes.
@@ -36,11 +39,11 @@ Every gameplay feature must work through the headless engine and the CLI before 
 
 Follow the [implementation roadmap](docs/ROADMAP.md). Complete the bounded world-query and [rail geometry experiments](docs/superpowers/plans/2026-12-23-rail-geometry.md) before the first moving train.
 
-Keep the CLI simulation laboratory independent of the optional [Godot preview](README.md). Start with a small seeded rail network, two stations, a shared block, a passing loop and competing trains. Include cargo production, loading, delivery and payment. Show the same run in text and headless modes.
+Keep the CLI simulation laboratory independent of the optional [Godot preview](README.md). Start with a small seeded rail network, two stations, a shared block, a passing loop and competing trains. Include cargo production, loading, delivery and payment in goods. Show the same run in text and headless modes.
 
 1. Implement a simple fixed-tick bulk reference model with explicit traffic rules.
 2. Run an event-driven version and a hybrid version against identical inputs. Reuse shared rules and fixtures.
-3. Compare canonical state at common ticks, including intermediate occupancy, deliveries and balances. Resolve disagreements before comparing speed.
+3. Compare canonical state at common ticks, including intermediate occupancy, deliveries and stocks. Resolve disagreements before comparing speed.
 4. Scale to long routes, dense junctions and large sparse worlds. Run a century headlessly as a long-run test. Keep short deterministic cases suitable for regular test runs.
 5. Choose the production strategy from results. The leading candidate is event-driven travel plus batch processing for dense interactions and analytical position sampling.
 
@@ -69,7 +72,7 @@ Proposed responsibilities under src/ (logical modules can share a project initia
 | Transport.Networks | Topology, geometry references, blocks, signals and reservations |
 | Transport.Pathfinding | Routing, route sharing and invalidation |
 | Transport.Simulation | Clock, scheduler, vehicle state, jobs and commit order |
-| Transport.Economy | Freight production, inventory, delivery and transactions |
+| Transport.Economy | Production, inventories, passengers, barter and contracts |
 | Transport.Persistence | Versioned saves of current state and loading |
 | Transport.CLI | Generation, scripted commands, headless runs and diagnostics |
 | Transport.Presentation | Optional client-side derivation of scenery, drawing primitives and visual caches |
@@ -85,7 +88,7 @@ Keep the following boundaries even when modules share an assembly.
 | Owner | Owns | Must work without |
 | --- | --- | --- |
 | World and network data | Stable IDs, alignments, terrain facts, topology and construction properties | A running clock, loaded view or graphics engine |
-| Simulation | Command validation, committed edits, time, occupancy, freight and finances | Presentation, renderer callbacks and visual assets |
+| Simulation | Command validation, committed edits, time, occupancy, inventories and contracts | Presentation, renderer callbacks and visual assets |
 | Presentation and renderers | Camera, selection, interpolation, decorative instances, meshes and level of detail | Access to mutable world or simulation storage |
 
 - Core modules and persistence must have no direct or transitive dependency on presentation or renderers. Only the host wires clients to the command and snapshot interfaces. A headless host can omit every client, including text.
@@ -100,7 +103,7 @@ Maintain a command buffer ordered by simulation tick and stable sequence. At eac
 
 1. Validate and apply due commands in a documented order. Invalidate affected plans.
 2. Collect due events, reject stale records and group compatible operations.
-3. Compute independent route queries, movement proposals, production and financial calculations from a consistent view. Partition jobs by data ownership.
+3. Compute independent route queries, movement proposals, production and trade calculations from a consistent view. Partition jobs by data ownership.
 4. Resolve conflicts such as simultaneous requests for one block using stable ordering and an explicit waiting policy. Commit changes deterministically.
 5. Schedule follow-up work and publish changed records. Define same-tick phases so a release can wake a waiting train without an infinite rescheduling loop.
 
@@ -159,7 +162,7 @@ Keep three kinds of authoritative data. Save the facts needed for gameplay and r
 
 1. World definition including seed, generator version and any environment parameters. Preserve older generator implementations or explicitly migrate saves. Reject unknown versions.
 2. Persistent changes including built infrastructure, gameplay feature changes, ownership and local elevation edits.
-3. Active simulation state including transport, towns, industries, money and pending events.
+3. Active simulation state including transport, towns, industries, inventories, contracts and pending events.
 
 Use integer world coordinates with explicit units. A sampling grid is a generation detail. No authoritative tile array, per-tile simulation or allocation proportional to empty area. Terrain providers can supply flat, procedural or imported heights, or empty space for headless tests. Store local terrain edits sparsely and consolidate dense edit histories into patches if profiling warrants it. Construction rules must query authoritative height and clearance independently of graphics.
 
@@ -185,16 +188,28 @@ Run these commands from the repository root with .NET 11. The remaining mileston
 dotnet run --project src/Transport.CLI -- 12345
 dotnet run --project src/Transport.CLI -- --script examples/traffic.rail
 dotnet run --project src/Transport.CLI -- --script examples/branch.rail
+dotnet run --project src/Transport.CLI -- --script examples/growing.rail
 dotnet run --project tests/Transport.DeterminismTests -c Release
 ```
 
-Transport.World owns integer corridor containment and bounds. Transport.Presentation owns decorative exclusions, Tree, ForestGenerator and immutable ScenerySnapshot records. Both clients derive scenery from the same Preview.World. The Godot client stays outside Transport.slnx and owns meshes, lighting and input. Keep tree appearance tests separate from gameplay invariants. The preview samples a flat world in metres with seeded natural forests, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, terrain relief, other biomes, rendering caches and network operations are future work. Transport.Simulation provides RailTraffic, a fixed-tick reference for any number of trains with block reservations on main lines, loops and branches. Keep it simple. Optimized schedulers must reproduce it. Transport.Persistence owns Session, the gameplay command and save entry point shared by clients. Transport.Simulation defines the saved records in Snapshots.cs. Use command scripts, not saves, for reproducible scenarios. Use ticks and integer millimetres for movement, and convert to world metres for display. A client turns elapsed real time into whole ticks and uses the remainder only to draw between them (`TrainView.CentreAt`). Playback controls stay in the client. RailPath stores connected straight and constant-curvature spans. Sample by distance for the text preview, rail meshes and scenery exclusion. Use the two bogie pivots to place each rigid car. Never advance wagons independently in the simulation.
+Transport.World owns integer corridor containment and bounds. Transport.Presentation owns decorative exclusions, Tree, ForestGenerator and immutable ScenerySnapshot records. Both clients derive scenery from the same Preview.World. The Godot client stays outside Transport.slnx and owns meshes, lighting and input. Keep tree appearance tests separate from gameplay invariants. The preview samples a flat world in metres with seeded natural forests, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, terrain relief, other biomes, rendering caches and network operations are future work. Transport.Simulation provides RailTraffic, a fixed-tick reference for any number of trains. Keep it simple. Optimized schedulers must reproduce it. See [Track and traffic model](#track-and-traffic-model). Transport.Persistence owns Session, the gameplay command and save entry point shared by clients. Transport.Simulation defines the saved records in Snapshots.cs. Use command scripts, not saves, for reproducible scenarios. Use ticks and integer millimetres for movement, and convert to world metres for display. A client turns elapsed real time into whole ticks and uses the remainder only to draw between them (`TrainView.CentreAt`). Playback controls stay in the client. RailPath stores a start and connected straight and constant-curvature pieces. Saves hold only those and derive the rest, because the last digit of a sine differs between operating systems. Sample by distance for the text preview, rail meshes and scenery exclusion. Use the two bogie pivots to place each rigid car. Never advance wagons independently in the simulation.
+
+### Track and traffic model
+
+Every placed piece is a `TrackSegment` with a permanent number that is never reused. Either end can be open, joined end to end to another track, or merged into a straight through a switch (`TrackLink`). No track is a main line or a branch. An edit never moves, splits or renumbers existing track. `RailNetwork` is a read-only view compiled from the segments after each edit. It holds blocks, passing places and shortest routes and is never saved.
+
+- A train protects only the track it stands on or has reserved. Construction and removal elsewhere are allowed while trains run. A train that has been stopped gives back the track ahead of it.
+- After an edit every train plans again from where it stands and keeps its destinations. New orders are explicit. A train without a way ahead waits and says so.
+- A train reserves everything up to its next waiting place or nothing. It waits only where it blocks no switch. Trains keep right where two tracks of similar length join the same two switches.
+- A layout may jam. Detect it and name the trains. Do not forbid the layout or limit the number of trains.
+- Refuse an edit that would put two trains in one block.
+- Random networks that grow under traffic are the main test. Check clearance after every tick and compare against a reload.
 
 ## Economy
 
 For constant production, derive stock from the last settled amount plus elapsed ticks times rate, capped at capacity. Preserve fractional remainders consistently and define behavior at capacity. Settle the prior interval before changing a rate, transferring cargo or changing capacity. A UI query may project stock without settling it. Schedule thresholds when other systems depend on them.
 
-Use scheduled production and consumption batches for factories, aggregate maintenance, time-based depreciation, cargo age formulas and a transaction ledger. Ensure simultaneous pickups cannot spend the same stock twice. Test conservation of cargo, capacity limits, rounding and exactly-once payments.
+Use scheduled production and consumption batches for factories, aggregate maintenance, time-based depreciation, cargo age formulas and a record of transfers. Serve simultaneous pickups in a fixed order so that they cannot spend the same stock twice. Test conservation of cargo and passengers, capacity limits, rounding, refused unloading, ownership after each transfer, replacement of lost cargo, penalties and exactly-once rewards.
 
 ## Presentation
 
@@ -210,7 +225,7 @@ Prioritize clean silhouettes, stable rails in motion, beveled edges, material co
 
 Publish a consistent read-only baseline plus versioned deltas for changed world bounds and descriptors, entity creation and removal, movement records and immutable geometry descriptions. Define buffer lifetimes. A consumer that misses deltas must be able to resynchronize. Avoid full-world copies per frame. Keep simulation time independent of render frequency. UI statistics can refresh around 4 to 10 Hz while graphics may run at 30 to 240 FPS. Schedule autosaves separately.
 
-Aim for a miniature European railway diorama with an orthographic rotating camera, smooth zoom, chunky oversized vehicles, softly beveled terrain, colorful towns, distinctive industries and a compact toolbar. Keep signals, junctions and routes legible at network scale. Use frustum culling, chunk meshes, GPU instancing and level of detail. Sample visible wagon transforms in the client. Smoke, pedestrians, machinery and water effects are cosmetic. Culling never suspends simulation.
+Aim for a miniature railway diorama of a grimdark world after a collapse: ruins, rust, bare industry and weak light. Restored places gain light, smoke, repaired buildings and color, so progress is visible from afar. Use an orthographic rotating camera, smooth zoom, chunky oversized vehicles, distinctive industries and a compact toolbar. The bright meadow of the current prototype is a placeholder. Keep signals, junctions and routes legible at network scale. Use frustum culling, chunk meshes, GPU instancing and level of detail. Sample visible wagon transforms in the client. Smoke, pedestrians, machinery and water effects are cosmetic. Culling never suspends simulation.
 
 ### Separation checks
 
@@ -218,7 +233,7 @@ When implementing each boundary, add executable checks for the following cases.
 
 1. Build the headless host without client projects or graphics assets. Check project references transitively. Advance the same seed and tick-stamped commands with no consumer, a recording consumer and each available renderer.
 2. Vary display rate, view bounds, zoom, chunk size and detail. Drop snapshots, pause a consumer, clear its caches and reconnect. Verify resynchronization without stalling the simulation or mutating retained snapshots.
-3. At common ticks compare canonical world and simulation records, command outcomes, event order, occupancy, cargo, balances and save/reload continuation. Exclude caches and cosmetic metadata. Measure visual consistency separately.
+3. At common ticks compare canonical world and simulation records, command outcomes, event order, occupancy, cargo, stocks and save/reload continuation. Exclude caches and cosmetic metadata. Measure visual consistency separately.
 4. Attempt construction outside the view and through an obsolete preview. The same command against the same committed revision must produce the same result headlessly. Verify that changing only a visual asset or scenery seed leaves gameplay unchanged.
 
 ## Performance experiments

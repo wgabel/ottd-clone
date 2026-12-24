@@ -31,8 +31,8 @@ internal static class CommandHelp
         ]),
         ("Construction", [
             new("track build", "X Y X2 Y2", Points + $"\nEither end joins an open end within {builder.Rules.Snap} m. X2 Y2 also merges into a straight, at least {builder.Rules.MinTrack} m from its ends.\nThis is how separate lines become one network. Minimum length {builder.Rules.MinTrack} m, radius {builder.Rules.MinRadius} m.", "track build -180 200 180 200"),
-            new("track turnout", "X Y X2 Y2", Points + $"\nStart on a main straight at least {builder.Rules.MinTrack} m from a segment end.\nDiverge by {builder.Rules.TrackSpacing} m or more within {builder.Rules.JunctionLead} m.\nNo train may stand on the switch or have reserved it. Stop trains with train stop to build around them.", "track turnout 0 200 40 220"),
-            new("track loop", "X Y", $"Pick a point on a main straight at least {builder.MinimumLoopMm / 1000d:g} m long.\nThe loop is centered there, or as near as the straight allows. Offset the point slightly to pick a side.", "track loop 0 202"),
+            new("track turnout", "X Y X2 Y2", Points + $"\nStart on a straight, at least {builder.Rules.MinTrack} m from its ends.\nThe switch is as long as the curve needs to get clear of the straight. A gentler curve needs a longer straight.\nNo train may stand on the switch or have reserved it. Stop trains with train stop to build around them.", "track turnout 0 200 40 220"),
+            new("track loop", "X Y", $"Pick a point on a straight at least {builder.MinimumLoopMm / 1000d:g} m long.\nThe loop is centered there, or as near as the straight allows. Offset the point slightly to pick a side.", "track loop 0 202"),
             new("track preview build", "X Y X2 Y2", "Check a build from X Y to X2 Y2 without placing track.", "track preview build -180 200 180 200"),
             new("track preview turnout", "X Y X2 Y2", "Check a branch from X Y to X2 Y2 without changing the route.", "track preview turnout 0 200 40 220"),
             new("track preview loop", "X Y", "Check loop placement near X Y without committing it.", "track preview loop 0 202"),
