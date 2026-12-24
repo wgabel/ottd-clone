@@ -411,6 +411,7 @@ public partial class Main : Node3D
         else if (key.Keycode == Key.F5) Tell($"Wind {(Ink.ToggleWind() ? "on" : "off")}");
         else if (key.Keycode == Key.F6) Tell($"Soft light {(Lens.ToggleLight(picture, posts) ? "on" : "off")}");
         else if (key.Keycode == Key.F7) Tell($"Anti-aliasing {Lens.NextSmoothing(GetViewport())}");
+        else if (key.Keycode == Key.F8) Tell($"Highlights {Ink.NextHighlight()}");
         else if (key.Keycode == Key.F1) Tell($"Brushed paint {(Ink.Toggle(0) ? "on" : "off")}");
         else if (key.Keycode == Key.F2) Tell($"Ambient occlusion {(Ink.Toggle(1) ? "on" : "off")}");
         else if (key.Keycode == Key.F3) Tell($"Ink {Ink.NextOutline()}");
