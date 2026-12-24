@@ -28,6 +28,7 @@ internal static class Models
     public static (ArrayMesh Near, ArrayMesh Far) Engine(string body, string roof)
     {
         var s = Vehicle(40);
+        s.Own = body;
         Bogie(s, -3);
         Bogie(s, 3);
         s.Box(0, 1.05f, 0, 10.4f, 0.35f, 2.5f, Dark, width: 0.13f);
@@ -216,7 +217,7 @@ internal static class Models
 
     public static Sketch DeadTree()
     {
-        var s = new Sketch(33) { Wobble = 0 };
+        var s = new Sketch(33) { Wobble = 0, Own = Bark };
         void Grow(Vector3 from, Vector3 way, float length, float radius, int left)
         {
             var end = from + way * length;
@@ -235,11 +236,11 @@ internal static class Models
     // Grass is ink alone. One clump is a few metres wide.
     public static Sketch Grass(int kind)
     {
-        var s = new Sketch(60 + kind) { Wobble = 0, Rows = 2 };
+        var s = new Sketch(60 + kind) { Wobble = 0, Rows = 2, Own = "6f6b3e" };
         for (int n = 0; n < 5; n++)
         {
             float x = s.Next(-2.6f, 2.6f), z = s.Next(-1.1f, 1.1f), size = s.Next(0.8f, 1.7f), spin = s.Next(0, 6);
-            string color = n < 3 ? Sketch.Black : s.Pick("8f9a5e", "a39a68", "54727a", "b98d7c");
+            string? color = n < 3 ? null : s.Pick("8f9a5e", "a39a68", "54727a", "b98d7c");
             int blades = n < 3 ? 7 : 5;
             for (int i = 0; i < blades; i++)
             {
@@ -262,7 +263,7 @@ internal static class Models
 
     public static Sketch Fern()
     {
-        var s = new Sketch(70) { Wobble = 0 };
+        var s = new Sketch(70) { Wobble = 0, Own = "5a8478" };
         const int leaves = 7, steps = 6;
         for (int i = 0; i < leaves; i++)
         {

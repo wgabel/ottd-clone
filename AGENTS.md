@@ -240,7 +240,8 @@ Aim for an inked comic book about a ruined industrial world, with an orthographi
 - Outlines are short separate pen strokes with their own width, bend and gaps. Never draw continuous straight lines along mesh edges. Outer edges are heavy, inner ones thin or missing. `Sketch` makes the strokes from the edges of a model.
 - Color is flat paint in two tones, peach in the sun and violet in the shade. Gradients are made of brush dabs. Ambient occlusion is painted in violet steps, never as a soft gray blur.
 - Keep pure red and green for signals. Lamps and the bright line on each rail are drawn above shade and grain.
-- Only lamps and lit windows glow. Paint never gets brighter than white.
+- `F1`, `F3` and `F6` hold variants the owner is comparing: flowing strokes, colored ink and soft light. Remove the ones not chosen.
+- Only lamps and lit windows glow, except in soft light. Paint never gets brighter than white.
 - Wind bends plants in the shader only. It ignores pause and game speed and never reaches the simulation. Paint and ink share one function in `wind.gdshaderinc`.
 - Brush marks, shade and shadows on a vehicle travel with it. Never take their pattern from the map or the screen. The camera's near and far planes also set how fine the shadow map is, so keep them tight.
 - Strokes thin out with zoom and the ground gets calmer, so that the network stays readable on the whole map.

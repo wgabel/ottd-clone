@@ -14,16 +14,26 @@ internal static class Lens
         ("supersampling 1.5x", Viewport.Msaa.Disabled, Viewport.ScreenSpaceAAEnum.Smaa, 1.5f)
     ];
     private static int smoothing = 3;
+    private static readonly (string Name, float Bright, float Soft)[] Glows = [("around lamps", Bright, 0), ("soft light", Bright, 1), ("off", 1, 0)];
+    private static int glow;
 
-    public static bool ToggleBloom(Godot.Environment picture, SignalPosts posts)
+    public static string NextGlow(Godot.Environment picture, SignalPosts posts)
     {
-        picture.GlowEnabled = !picture.GlowEnabled;
+        glow = (glow + 1) % Glows.Length;
+        return Glow(picture, posts);
+    }
+
+    public static string Glow(Godot.Environment picture, SignalPosts posts)
+    {
+        var (name, bright, soft) = Glows[glow];
+        picture.GlowEnabled = bright > 1;
         picture.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive;
-        (picture.GlowIntensity, picture.GlowBloom, picture.GlowHdrThreshold, picture.GlowHdrScale) = (0.7f, 0, 1, 0.2f);
-        float strength = picture.GlowEnabled ? Bright : 1;
-        posts.Shine(strength);
-        RenderingServer.GlobalShaderParameterSet("glow", strength);
-        return picture.GlowEnabled;
+        // Soft light also spreads a little of the whole picture.
+        (picture.GlowIntensity, picture.GlowBloom, picture.GlowHdrThreshold, picture.GlowHdrScale) = (0.7f, soft * 0.05f, 1, 0.2f);
+        posts.Shine(bright);
+        RenderingServer.GlobalShaderParameterSet("glow", bright);
+        RenderingServer.GlobalShaderParameterSet("soft", soft);
+        return name;
     }
 
     public static string NextSmoothing(Viewport view)
