@@ -33,6 +33,7 @@ public partial class Main
             BuildLoop();
             SignalLoop();
         }
+        if (args.Contains("--train-demo")) TrainDemo();
         if (!args.Contains("--smoke")) return;
         bool ok = Smoke();
         GD.Print($"Smoke check {(ok ? "passed" : "failed")}");
@@ -58,6 +59,37 @@ public partial class Main
     {
         Press(Key.S);
         foreach (var (x, z) in new[] { (-75, 200), (75, 200), (-45, 228), (45, 228) }) Click(x, z);
+    }
+
+    // Two trains that meet on the loop. Everything happens through the tools and buttons of the player.
+    private void TrainDemo()
+    {
+        ToggleBuilder();
+        BuildLoop();
+        SignalLoop();
+        Press(Key.D);
+        Click(-180, 200);
+        Click(180, 200);
+        ToggleBuilder();
+        Look(30, 190, 270);
+        Assemble(railway.Depots[^2].Id, 2);
+        Assemble(railway.Depots[^1].Id, 2);
+    }
+
+    private bool Assemble(int depot, int wagons)
+    {
+        bool Do(string button) { bool found = inspector.Press(button); Refresh(); return found; }
+        inspector.Choose(null, depot);
+        Refresh();
+        bool ok = Do("New train") && Do("Add");
+        for (int i = 0; i < wagons; i++) ok &= Do("+1");
+        return ok && Do("Go");
+    }
+
+    private void Release(int x, int z)
+    {
+        Click(x, z);
+        _UnhandledInput(new InputEventMouseButton { Pressed = false, ButtonIndex = MouseButton.Left, Position = camera.UnprojectPosition(new Vector3(x, 0, z)) });
     }
 
     private bool Smoke()
@@ -169,8 +201,12 @@ public partial class Main
         ClickLast();
         if (!Passed("Track with a signal cannot be undone", locked && railway.Signals.Length == 4)) return false;
 
+        if (!SmokeTrains(Hover, Passed)) return false;
+
         // Construction does not depend on the scenery around the starting line.
         Press(Key.Escape);
+        Press(Key.Escape);
+        ToggleBuilder();
         Press(Key.M);
         var screen = GetViewport().GetVisibleRect();
         foreach (int x in new[] { -PineCrossing.HalfWidth, PineCrossing.HalfWidth })
@@ -194,9 +230,9 @@ public partial class Main
         {
             SaveGame(file);
             string expected = game.ToJson();
-            game = Session.PineCrossing(Seed);
+            (game, stale) = (Session.PineCrossing(Seed), true);
             Refresh();
-            bool changed = posts.Showing == 0;
+            bool changed = posts.Showing == 0 && models.Vehicles == 0;
             OpenGame(file);
             bool restored = game.ToJson() == expected && posts.Showing == 4 && paused && !building;
             File.WriteAllText(file, "{}");
@@ -212,5 +248,75 @@ public partial class Main
         bool reset = camera.Transform.IsEqualApprox(home) && camera.Size == 65;
         _UnhandledInput(new InputEventMouseButton { Pressed = true, Position = new Vector2(400, 250), ButtonIndex = MouseButton.WheelUp });
         return Passed("Zoom and reset", reset && camera.Size < 65);
+    }
+
+    // Starts and ends in the builder with the loop from BuildLoop and no depots.
+    private bool SmokeTrains(Action<int, int> hover, Func<string, bool, bool> passed)
+    {
+        string before = game.ToJson();
+        if (tool != Tool.Depots) Press(Key.D);
+        hover(0, 200);
+        bool placed = caption.Text.Contains("open end") && overlay.MarksShown == railway.OpenEnds.Count() && overlay.MarksShown >= 2;
+        hover(-180, 200);
+        placed &= caption.Text.Contains("Click to place a depot") && game.ToJson() == before;
+        Click(-180, 200);
+        Click(180, 200);
+        hover(180, 200);
+        placed &= railway.Depots.Length == 2 && models.Sheds == 2 && caption.Text.Contains("Click to remove it");
+        Click(180, 200);
+        placed &= railway.Depots.Length == 1 && models.Sheds == 1;
+        Click(180, 200);
+        ToggleBuilder();
+        if (!passed("Place and remove depots", placed && railway.Depots.Length == 2 && models.Sheds == 2)) return false;
+
+        // A click opens a depot, a drag does not.
+        Look(0, 214, 260);
+        Release(-174, 200);
+        int west = railway.Depots[0].Id, east = railway.Depots[1].Id;
+        bool opened = inspector.Depot == west && inspector.Visible && inspector.Text.Contains("Empty");
+        Release(0, 120);
+        opened &= inspector.Depot == null && !inspector.Visible;
+        bool sent = Assemble(west, 2) && Assemble(east, 2);
+        int first = trains[^2].Id, second = trains[^1].Id;
+        if (!passed("Assemble and send trains", opened && sent && trains.All(t => t is { Mode: TrainMode.Running, Locomotive: true, Wagons: 2 }))) return false;
+
+        // The picture follows the trains, between ticks as well, and never moves them.
+        Advance(500);
+        var view = trains.Single(t => t.Id == first);
+        bool shown = models.Vehicles == 6 && posts.Red > 0 && inspector.Train == second && inspector.Text.Contains("km/h");
+        string still = game.ToJson();
+        var spot = railway.PoseInTrain(first, 6500)!.Value;
+        Release((int)Math.Round(spot.X), (int)Math.Round(spot.Y));
+        shown &= inspector.Train == first && game.ToJson() == still && view.SpeedUm > 0;
+        shown &= inspector.Press("Stop");
+        Advance(400);
+        shown &= inspector.Text.Contains("Stopped") && trains.Single(t => t.Id == first).SpeedUm == 0;
+        Press(Key.B);
+        Press(Key.S);
+        Click(75, 200);
+        shown &= notice != null && notice.Contains("occupies") && railway.Signals.Length == 4;
+        Press(Key.B);
+        inspector.Choose(first, null);
+        Refresh();
+        shown &= inspector.Press("Start");
+        Advance(4000);
+        if (!passed("Trains move, stop, continue and arrive", shown && models.Vehicles == 0 && posts.Red == 0 &&
+            trains.Single(t => t.Id == first).Depot == east && trains.Single(t => t.Id == second).Depot == west)) return false;
+
+        // Removing asks twice.
+        foreach (int id in new[] { first, second })
+        {
+            inspector.Choose(id, null);
+            Refresh();
+            bool asked = inspector.Press("Remove train") && trains.Any(t => t.Id == id);
+            Refresh();
+            if (!asked || !inspector.Press("Remove for good?")) return passed("Remove trains", false);
+        }
+        Press(Key.B);
+        Press(Key.D);
+        Click(-180, 200);
+        Click(180, 200);
+        Press(Key.S);
+        return passed("Remove trains and depots", railway.TrainCount == 0 && railway.Depots.IsEmpty && !inspector.Visible && models.Sheds == 0);
     }
 }

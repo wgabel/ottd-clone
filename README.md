@@ -2,15 +2,22 @@
 
 A railway simulation that runs without graphics. The player builds with two tools, track and signals. Junctions, passing loops and turning loops are ways of laying track, not separate objects.
 
-> **Trains run only in the terminal so far.** The traffic model is being replaced in stages. The desktop game has track, signals and blocks. Depots and trains come to it next, then stations and cargo.
+> **There are no stations or cargo yet.** Trains run between depots, and each trip is sent by hand.
 
-![A passing loop with four signals. Each color is one block](docs/passing-loop.png)
+![Two trains pass each other on a loop](docs/two-trains.png)
 
 See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved rules.
 
 ## Play on the desktop
 
-On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once. `Play.cmd --loop` opens a finished passing loop.
+On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once. `Play.cmd --trains` starts with two trains on a passing loop. `Play.cmd --loop` opens the loop without trains.
+
+To run your first train:
+
+1. Press `B` and click twice to lay track.
+2. Press `D`. Rings mark the open ends of track. Click two of them to place depots.
+3. Press `B` to stop building, then click a depot and choose **New train**.
+4. Add a locomotive and wagons, choose the other depot and press **Go**.
 
 | Input | Action |
 | --- | --- |
@@ -18,14 +25,16 @@ On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for
 | Left click | Choose where track starts, then where it ends. The next piece continues from there. Green can be built and red shows why not. |
 | `S` | Switch between laying track and placing signals. |
 | Left click with signals | Place a two-way signal. Click it again to make it one-way, to turn it round and to remove it. |
-| Right click, `Esc` | Cancel the piece, then the signal tool. `Esc` then stops building. |
-| `Z` | Remove the latest track. Remove the signals on it first. |
+| `D` | Switch between laying track and placing depots. Click a depot to remove it. |
+| Right click, `Esc` | Cancel the piece, then the tool. `Esc` then stops building. |
+| Left click while not building | Open a depot or a train, to change, send, stop or remove it. |
+| `Z` | Remove the latest track. Remove the signals and depots on it first. |
 | Drag, wheel, `Q`, `E` | Pan, zoom and rotate. Use the middle button to pan while building. |
 | `M`, `Home`, `R` | Show the whole map, reset the view, hide the railway. |
-| `Space`, `1` to `4` | Pause and choose the speed. Nothing moves yet. |
+| `Space`, `1` to `4` | Pause and choose the speed. |
 | `Ctrl+S`, `Ctrl+O` | Save and open. The terminal uses the same files. |
 
-The desktop game does not show depots, trains or red signals yet, even if a save from the terminal has them.
+Each lamp on a signal hangs on the side of the block it describes. Green means free. The number above a train turns orange while it waits and red after a crash or when it has no way.
 
 ## Play from the terminal
 
@@ -78,6 +87,8 @@ The limits are options of `world create`.
 ## Divide track into blocks
 
 A block is all connected track, including junctions, up to the nearest signals. A signal in the middle of a line makes two blocks. The game sets no minimum distance between signals. A signal cannot stand exactly on a junction or at an end of track.
+
+![A passing loop with four signals. Each color is one block](docs/passing-loop.png)
 
 A passing loop needs a signal at both ends of both tracks, as in the [example](examples/passing-loop.rail). Without them the junctions join both tracks into one block.
 

@@ -43,19 +43,26 @@ internal partial class GameBar : PanelContainer
 
         Button Add(string text, string hint, int width, Action action)
         {
-            // Buttons never take focus, so Space always means pause.
-            var button = new Button
-            {
-                Text = text, TooltipText = hint, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(width, 34)
-            };
-            button.AddThemeStyleboxOverride("normal", Panel("26405a", 10, 5, 6));
-            button.AddThemeStyleboxOverride("hover", Panel("35587a", 10, 5, 6));
-            button.AddThemeStyleboxOverride("pressed", Panel("ffda66", 10, 5, 6));
-            button.AddThemeColorOverride("font_pressed_color", new Color("142638"));
-            button.Pressed += action;
+            var button = Button(text, hint, width, action);
             row.AddChild(button);
             return button;
         }
+    }
+
+    // Buttons never take focus, so Space always means pause.
+    public static Button Button(string text, string hint, int width, Action action)
+    {
+        var button = new Button
+        {
+            Text = text, TooltipText = hint, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(width, 34)
+        };
+        button.AddThemeStyleboxOverride("normal", Panel("26405a", 10, 5, 6));
+        button.AddThemeStyleboxOverride("hover", Panel("35587a", 10, 5, 6));
+        button.AddThemeStyleboxOverride("pressed", Panel("ffda66", 10, 5, 6));
+        button.AddThemeStyleboxOverride("disabled", Panel("1c3044", 10, 5, 6));
+        button.AddThemeColorOverride("font_pressed_color", new Color("142638"));
+        button.Pressed += action;
+        return button;
     }
 
     public void Display(bool paused, int speed, long tick)

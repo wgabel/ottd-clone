@@ -47,6 +47,7 @@ public sealed partial class Railway
         public long WayLength;
         // The answer to a question stays the same until a block becomes free or the map changes.
         public long RefusedAt = -1;
+        public int RefusedBlock;
     }
     private readonly record struct Leg(int State, TrainLeg Part, bool AfterSignal)
     {
@@ -76,17 +77,28 @@ public sealed partial class Railway
 
     private TrainView View(Train t)
     {
-        int? block = t.Mode == TrainMode.Running && t.WaitSince != null && Decide(t) is { Verdict: Verdict.Wait } d ? d.Block : null;
+        int? block = null;
+        if (t.Mode == TrainMode.Running && t.WaitSince != null)
+            block = t.RefusedAt == revision ? t.RefusedBlock : Decide(t) is { Verdict: Verdict.Wait } d ? d.Block : null;
         return new(t.Id, t.Locomotive, t.Wagons, LengthOf(t) / Um, t.Mode, t.Depot, t.Destination, t.Speed, [.. t.Blocks],
             block, block != null ? now - t.WaitSince!.Value : 0);
     }
 
     // Point on the track under a train, measured back from its front, or null inside a depot. Faces the direction of travel.
+    // Just behind the last wagon the track may no longer be known, so it continues straight.
     public RailPose? PoseInTrain(int id, long behindMm)
     {
         if (Find(id) is not { Way.Count: > 0 } t) return null;
         long at = t.Front / Um - behindMm;
-        if (at < 0) return null;
+        if (at < 0)
+        {
+            var (first, start, next) = t.Way[0].Part;
+            var origin = Place(first, start);
+            if (Depots.Any(d => d.At == origin)) return null;
+            var p = PoseAt(new(first, start));
+            if (start > next) p = p.Reversed;
+            return new(p.X + Math.Cos(p.Angle) * at / 1000, p.Y + Math.Sin(p.Angle) * at / 1000, p.Angle);
+        }
         foreach (var leg in t.Way)
         {
             var (track, from, to) = leg.Part;
@@ -100,23 +112,38 @@ public sealed partial class Railway
 
     // Depots ---------------------------------------------------------------------------------------------------------
 
-    public string? AddDepot(BuildPoint point)
+    // Depot within snapping distance, or null.
+    public Depot? DepotNear(BuildPoint point) => Depots
+        .Select(d => (Depot: d, Pose: PoseAt(d.At)))
+        .Select(d => (d.Depot, Distance: double.Hypot(d.Pose.X - point.X, d.Pose.Y - point.Y)))
+        .Where(d => d.Distance <= Rules.Snap).OrderBy(d => d.Distance).Select(d => d.Depot).FirstOrDefault();
+
+    // Ends of track that join nothing, in the order of tracks. A depot may already stand there.
+    public IEnumerable<TrackPoint> OpenEnds => Tracks
+        .SelectMany((t, i) => new TrackPoint[] { new(i, 0), new(i, t.Path.LengthMm) })
+        .Select(at => RailMap.Resolve(Tracks, at)).Where(IsOpenEnd);
+
+    // Where a depot would stand, and why it cannot.
+    public (TrackPoint? At, string? Error) PreviewDepot(BuildPoint point)
     {
         TrackPoint? found = null;
         double limit = Rules.Snap;
-        for (int i = 0; i < Tracks.Length; i++)
-            foreach (long mm in new[] { 0L, Tracks[i].Path.LengthMm })
-            {
-                var at = RailMap.Resolve(Tracks, new(i, mm));
-                if (!IsOpenEnd(at)) continue;
-                var p = PoseAt(at);
-                double distance = double.Hypot(p.X - point.X, p.Y - point.Y);
-                if (distance > limit || found != null && distance >= limit) continue;
-                (found, limit) = (at, distance);
-            }
-        if (found is not { } place) return $"No open end of track within {Rules.Snap} m.";
-        if (Depots.Any(d => d.At == place)) return "There is already a depot here.";
-        Depots = Depots.Add(new(nextDepot++, place));
+        foreach (var at in OpenEnds)
+        {
+            var p = PoseAt(at);
+            double distance = double.Hypot(p.X - point.X, p.Y - point.Y);
+            if (distance > limit || found != null && distance >= limit) continue;
+            (found, limit) = (at, distance);
+        }
+        if (found is not { } place) return (null, $"No open end of track within {Rules.Snap} m.");
+        return (place, Depots.Any(d => d.At == place) ? "There is already a depot here." : null);
+    }
+
+    public string? AddDepot(BuildPoint point)
+    {
+        var (at, error) = PreviewDepot(point);
+        if (error != null) return error;
+        Depots = Depots.Add(new(nextDepot++, at!.Value));
         revision++;
         return null;
     }
@@ -370,7 +397,7 @@ public sealed partial class Railway
 
     private void Refuse(Train t, Decision d)
     {
-        t.RefusedAt = revision;
+        (t.RefusedAt, t.RefusedBlock) = (revision, d.Block);
         if (d.Verdict == Verdict.NoWay) (t.Mode, t.WaitSince) = (TrainMode.Lost, null);
         else if (t.Depot != null) t.WaitSince ??= now;
     }

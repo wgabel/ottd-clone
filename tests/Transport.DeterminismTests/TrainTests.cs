@@ -84,6 +84,12 @@ internal static class TrainTests
             ["track build 0 0 5000 0", "depot add 0 0", "depot add 5000 0", .. NewTrain(1, 1, 0), "train send 1 2"]);
         fast.Run(800);
         Check(Train(fast, 1).SpeedUm == 2000000 && X(fast, 1) == 801000 && Train(fast, 1).LengthMm == 20000, "other train settings");
+        // The way starts at the signal once the tail has passed it. Track behind that goes on straight, but not out of a depot.
+        var signal = Game("", ["track build 0 0 900 0", "signal add 300 0", "depot add 0 0", "depot add 900 0", .. NewTrain(1, 1, 1), "train send 1 2"]);
+        while (X(signal, 1) < 326000) signal.Run(1);
+        Check(Math.Abs(signal.Railway.PoseInTrain(1, 30000)!.Value.X - (X(signal, 1) / 1000.0 - 30)) < 0.002 &&
+            signal.Railway.OpenEnds.Count() == 2 && signal.Railway.DepotNear(new(898, 1))?.Id == 2 && signal.Railway.DepotNear(new(890, 0)) == null,
+            "places behind a train and near a depot");
         new RailScenario { Speed = 129 }.Validate();
         try { new RailScenario { Speed = 130 }.Validate(); throw new Exception("too fast"); } catch (ArgumentException) { }
         Console.WriteLine("PASS trains are too slow to pass through each other");

@@ -22,8 +22,14 @@ public partial class BuildOverlay : Node2D
 
     // Lines of the current blocks in world space. Projected again whenever the view moves.
     private RailMap? map;
+    private ImmutableArray<Vector3> marks = [];
+    public int MarksShown => marks.Length;
+
+    // Places where the chosen tool can work.
+    public void Mark(IEnumerable<RailPose> places) => marks = [.. places.Select(Lift)];
+    private Railway railway = null!;
     private ImmutableArray<(Vector3[] Line, int Color)> lines = [];
-    private ImmutableArray<(Vector3 At, Vector3 Ahead, SignalWay Way)> signals = [];
+    private ImmutableArray<(Vector3 At, Vector3 Ahead, RailSignal Signal)> signals = [];
     public int ColorsShown => lines.Select(l => l.Color).Distinct().Count();
 
     // Start is null when there is nothing to point at yet.
@@ -31,6 +37,7 @@ public partial class BuildOverlay : Node2D
         Vector2 mouse, bool allowed, bool attached)
     {
         camera = view;
+        this.railway = railway;
         (start, path, cursor, valid, snapped) = (from, candidate, mouse, allowed, attached);
         if (!ReferenceEquals(map, railway.Map)) Trace(railway);
         Show();
@@ -48,7 +55,7 @@ public partial class BuildOverlay : Node2D
         signals = [.. railway.Signals.Select(s =>
         {
             var pose = railway.PoseAt(s.At);
-            return (Lift(pose), Lift(new(pose.X + Math.Cos(pose.Angle), pose.Y + Math.Sin(pose.Angle), 0)), s.Way);
+            return (Lift(pose), Lift(new(pose.X + Math.Cos(pose.Angle), pose.Y + Math.Sin(pose.Angle), 0)), s);
         })];
     }
 
@@ -105,16 +112,32 @@ public partial class BuildOverlay : Node2D
         // All outlines first, so that none covers the color of a joined track.
         foreach (var (points, _) in drawn) DrawPolyline(points, Ink, 7, true);
         foreach (var (points, color) in drawn) DrawPolyline(points, BlockColors[color], 4, true);
-        foreach (var (at, ahead, way) in signals)
+        foreach (var (at, ahead, signal) in signals)
         {
             var centre = camera.UnprojectPosition(at);
             DrawCircle(centre, 9, Ink);
-            if (way == SignalWay.Both) { DrawCircle(centre, 5, Allowed); continue; }
-            var along = (camera.UnprojectPosition(ahead) - centre).Normalized() * (way == SignalWay.Backward ? -1 : 1);
+            var along = (camera.UnprojectPosition(ahead) - centre).Normalized();
+            if (signal.Way == SignalWay.Both)
+            {
+                // Each half shows the light for trains that head that way.
+                DrawArc(centre, 3.5f, along.Angle() - Mathf.Pi / 2, along.Angle() + Mathf.Pi / 2, 12, Light(signal, true), 6);
+                DrawArc(centre, 3.5f, along.Angle() + Mathf.Pi / 2, along.Angle() + Mathf.Pi * 3 / 2, 12, Light(signal, false), 6);
+                continue;
+            }
+            bool forward = signal.Way == SignalWay.Forward;
+            if (!forward) along = -along;
             var across = along.Orthogonal();
-            DrawColoredPolygon([centre + along * 7, centre - along * 4 + across * 5, centre - along * 4 - across * 5], Allowed);
+            DrawColoredPolygon([centre + along * 7, centre - along * 4 + across * 5, centre - along * 4 - across * 5], Light(signal, forward));
         }
 
+        Color Light(RailSignal signal, bool forward) => railway.IsGreen(signal, forward) ? Allowed : Refused;
+
+        foreach (var place in marks)
+        {
+            var centre = camera.UnprojectPosition(place);
+            DrawArc(centre, 13, 0, Mathf.Tau, 32, Ink, 6, true);
+            DrawArc(centre, 13, 0, Mathf.Tau, 32, Joined, 3, true);
+        }
         if (start is not { } anchor) return;
         var line = valid ? Allowed : Refused;
         var origin = Screen(anchor);
