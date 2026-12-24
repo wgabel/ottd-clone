@@ -1,7 +1,5 @@
 using Godot;
 using System;
-using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using Transport.Persistence;
@@ -9,36 +7,33 @@ using Transport.Presentation;
 using Transport.Simulation;
 using Transport.World;
 
+// Playable client. Demos and the smoke check are in Demos.cs.
 public partial class Main : Node3D
 {
     private readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Far = 4000 };
     private readonly Label caption = new();
     private Session game = Session.PineCrossing(Seed);
-    private TrackBuilder builder => game.Tracks;
+    private Railway railway => game.Railway;
     private Transport.World.Window scenery = Preview.Bounds;
     private readonly BuildOverlay overlay = new() { Visible = false };
-    private bool building, turnout, loopTool, openedConstruction;
+    private bool building, signalTool, openedConstruction;
     private BuildPoint? anchor;
     private Vector2? lastCursor;
     private Node3D? scene;
-    private bool railway = true;
+    private bool showRails = true;
     private float yaw = -0.57f, zoom = 65;
     private Vector3 focus;
     private const uint Seed = 12345;
-    // Elapsed real time becomes whole ticks. The remainder only places trains between two ticks for drawing.
+    // Elapsed real time becomes whole ticks. The remainder waits for the next frame.
     private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
     private double fraction;
     private bool paused;
     private int speed = 1;
-    private ImmutableArray<TrainView> trains = [];
-    private readonly Dictionary<int, Node3D> models = new();
-    private readonly LoopSignals posts = new();
+    private readonly SignalPosts posts = new();
     private readonly GameBar bar = new();
     private FileDialog files = null!;
-    private int followed = 1;
     private string? notice;
     private ulong noticeUntil;
-    private bool follow = true;
     private ulong captionDue;
 
     public override void _Ready()
@@ -74,250 +69,18 @@ public partial class Main : Node3D
         files = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, Filters = ["*.rail.json;Railway saves", "*.json;JSON files"], UseNativeDialog = true };
         files.FileSelected += file => { if (files.FileMode == FileDialog.FileModeEnum.SaveFile) SaveGame(file); else OpenGame(file); };
         AddChild(files);
-        // Open in the middle of the first journey.
-        game.Run(223);
-        int count = ShowScene(true);
-        var args = OS.GetCmdlineUserArgs();
-        if (args is ["--open", var saved]) OpenGame(saved);
-        if (args is ["--at-tick", var value] && long.TryParse(value, out long tick) && tick >= 0)
-        {
-            game = Session.PineCrossing(Seed);
-            paused = true;
-            Advance(tick);
-        }
-        if (args.Contains("--overview"))
-            _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.M });
-        bool signalDemo = args.Contains("--signals-demo");
-        if (signalDemo || args.Contains("--loop-demo") || args.Contains("--turnout-demo") || args.Contains("--build-demo") || args.Contains("--dispatch-demo") || args.Contains("--smoke"))
-        {
-            void Click(int x, int z) => _UnhandledInput(new InputEventMouseButton
-            {
-                Pressed = true, ButtonIndex = MouseButton.Left,
-                Position = camera.UnprojectPosition(new Vector3(x, 0, z))
-            });
-            ToggleBuilder();
-            focus = new Vector3(-10, 0, 40);
-            PositionCamera();
-            void Press(Key key) => _UnhandledInput(new InputEventKey { Pressed = true, Keycode = key });
-            void BuildLoop()
-            {
-                focus = new Vector3(0, 0, 210);
-                yaw = -0.24f;
-                zoom = 250;
-                PositionCamera();
-                Click(-180, 200);
-                Click(180, 200);
-                Press(Key.L);
-                Click(0, 202);
-            }
-            if (signalDemo || args.Contains("--loop-demo"))
-            {
-                BuildLoop();
-                Apply("train", "add");
-                int first = game.Tracks.Traffic.Trains[^1].Id;
-                if (signalDemo) Apply("train", "add", "--at", "end", "--delay-ticks", "160");
-                else Apply("train", "add", "--at", "end");
-                Press(Key.B);
-                (followed, follow) = (first, true);
-                zoom = 120;
-                Advance(signalDemo ? 350 : 270);
-                return;
-            }
-            if (args.Contains("--turnout-demo"))
-            {
-                BuildFork();
-                return;
-            }
-            void BuildFork()
-            {
-                focus = new Vector3(0, 0, 60);
-                zoom = 110;
-                PositionCamera();
-                Click(-65, 60);
-                Click(65, 60);
-                Press(Key.J);
-                Click(0, 60);
-                Click(40, 80);
-                _UnhandledInput(new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Right });
-            }
-            Click(-50, 55);
-            Click(-10, 55);
-            Click(30, 75);
-            if (args.Contains("--build-demo")) return;
-            if (args.Contains("--dispatch-demo"))
-            {
-                Press(Key.T);
-                Press(Key.B);
-                follow = true;
-                return;
-            }
-            if (!Smoke()) { GetTree().Quit(1); return; }
-
-            bool Smoke()
-            {
-                bool Passed(string name, bool ok) { GD.Print($"{name} {ok}"); return ok; }
-                Node3D Middle(int id) => models[id].GetChild<Node3D>(2);
-                TrainView Train(int id) => trains.Single(t => t.Id == id);
-                paused = true;
-                fraction = 0;
-                var steady = models[1].GetChild<Node3D>(2).Position;
-                _Process(0.5);
-                if (!Passed("Pause stops every tick", game.Tick == 223 && Middle(1).Position == steady)) return false;
-
-                // Drawing between ticks moves the picture and nothing else.
-                string before = game.ToJson();
-                fraction = 0.5;
-                Refresh();
-                float half = Middle(1).Position.DistanceTo(steady);
-                bool interpolated = Math.Abs(half - 0.25f) < 0.01f && game.ToJson() == before;
-                fraction = 0;
-                Advance(1);
-                interpolated &= Math.Abs(Middle(1).Position.DistanceTo(steady) - 0.5f) < 0.01f;
-                if (!Passed("Smooth movement between ticks", interpolated)) return false;
-
-                // One second at normal speed is twenty ticks and at 10x two hundred.
-                long start = game.Tick;
-                paused = false;
-                Elapse(0.2);
-                bool paced = game.Tick - start == 4;
-                Press(Key.Key4);
-                Elapse(0.2);
-                paced &= game.Tick - start == 44 && speed == 10;
-                // A long stall is dropped instead of being simulated in one frame.
-                Elapse(100);
-                paced &= game.Tick - start == 44 + 50;
-                Press(Key.Space);
-                Elapse(0.2);
-                paced &= paused && game.Tick - start == 94;
-                Press(Key.Key1);
-                Press(Key.Space);
-                fraction = 0;
-                if (!Passed("Speed controls", paced && paused && speed == 1)) return false;
-
-                // A 118 m line with a second train.
-                Press(Key.T);
-                Advance(30);
-                if (!Passed("Train on a built line", builder.Paths.Length == 6 && trains.Length == 2 && building &&
-                    Train(2).State == TrainState.Moving && Middle(2).Position.Z > 55)) return false;
-                Press(Key.Z);
-                bool locked = builder.Paths.Length == 6 && notice != null;
-                Press(Key.X);
-                Press(Key.Z);
-                Press(Key.Z);
-                if (!Passed("Construction, recall and undo", locked && builder.Paths.Length == 4 && models.Count == 1)) return false;
-                BuildFork();
-                Press(Key.C);
-                Press(Key.C);
-                bool main = builder.RouteCount == 3 && !builder.IsBranch && builder.LatestLengthMm == 130000;
-                Press(Key.C);
-                Press(Key.T);
-                Advance(94);
-                if (!Passed("Train on a branch", main && builder.IsBranch && trains.Length == 2 && Middle(3).Position.Z > 61)) return false;
-                Press(Key.X);
-                Press(Key.Z);
-                Press(Key.Z);
-                Press(Key.M);
-                var screen = GetViewport().GetVisibleRect();
-                foreach (int x in new[] { -PineCrossing.HalfWidth, PineCrossing.HalfWidth })
-                foreach (int z in new[] { -PineCrossing.HalfHeight, PineCrossing.HalfHeight })
-                {
-                    var corner = new Vector3(x, 0, z);
-                    if (!screen.HasPoint(camera.UnprojectPosition(corner)) || camera.IsPositionBehind(corner)) return false;
-                }
-                Click(-550, 300);
-                Click(550, 300);
-                bool long1 = builder.LatestLengthMm == 1100000;
-                Press(Key.Z);
-                focus = new Vector3(3000, 0, 1200);
-                PositionCamera();
-                Click(2900, 1200);
-                Click(3100, 1200);
-                bool remote = builder.LatestLengthMm == 200000 && scenery.Left > 600;
-                Press(Key.Z);
-                Press(Key.M);
-                if (!Passed("Map overview, long track and remote construction", long1 && remote && builder.Paths.Length == 4)) return false;
-
-                BuildLoop();
-                Apply("train", "add");
-                Apply("train", "add", "--at", "end", "--delay-ticks", "160");
-                Apply("train", "add");
-                bool queued = trains.Length == 4 && !models[6].Visible;
-                bool full = !Apply("train", "add") && notice!.Contains("at most 3 trains");
-                // Train 4 needs 147.5 m, or 295 ticks, to the middle of the loop.
-                Advance(295);
-                bool held = posts.Showing == 2 && posts.Clear == 0 && Train(4).State == TrainState.Waiting &&
-                    Math.Abs(Middle(4).Position.X) < 0.01f && Math.Abs(Middle(4).Position.Z - 200) < 0.01f && models[6].Visible;
-                while (Train(4).State == TrainState.Waiting && game.Tick < 5000) Advance(1);
-                bool released = posts.Clear == 1 && Middle(5).Position.Z > 210;
-                if (!Passed("Several trains, waiting and signals", queued && full && held && released)) return false;
-
-                // The same file format as the CLI, opened over a different game.
-                string file = Path.Combine(Path.GetTempPath(), $"smoke-{Guid.NewGuid():N}.rail.json");
-                try
-                {
-                    SaveGame(file);
-                    string expected = game.ToJson();
-                    Press(Key.X);
-                    Advance(50);
-                    bool changed = trains.Length == 1 && posts.Showing == 0;
-                    OpenGame(file);
-                    bool restored = game.ToJson() == expected && trains.Length == 4 && posts.Clear == 1 && paused && models[4].Visible;
-                    File.WriteAllText(file, "{}");
-                    OpenGame(file);
-                    captionDue = 0;
-                    _Process(0);
-                    bool told = paused && caption.Text.Contains("not a railway save");
-                    if (!Passed("Save, open and reject a broken file", changed && restored && game.ToJson() == expected && told)) return false;
-                }
-                finally { File.Delete(file); }
-                game = Session.PineCrossing(Seed);
-                (followed, follow) = (1, false);
-                notice = null;
-                ShowScene(true);
-                if (building) Press(Key.B);
-                Press(Key.Home);
-                return true;
-            }
-        }
-        if (args.Contains("--smoke"))
-        {
-            var savedPose = camera.Transform;
-            _UnhandledInput(new InputEventMouseButton { Pressed = true, Position = new Vector2(400, 250),
-                ButtonIndex = MouseButton.WheelUp });
-            bool zoomed = camera.Size < 65;
-            _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.Home });
-            bool reset = camera.Transform.IsEqualApprox(savedPose) && camera.Size == 65;
-            int restored = ShowScene(false);
-            int repeated = ShowScene(true);
-            // The 223 m journey takes 446 ticks, followed by 60 at the platform.
-            var middle = models[1].GetChild<Node3D>(2);
-            Advance(446);
-            bool arrived = trains[0].State == TrainState.Stopped &&
-                Math.Abs(middle.Position.X - PineCrossing.Line.PointAt(255500).X) < 0.001;
-            captionDue = 0;
-            _Process(0);
-            arrived &= caption.Text.Contains("Departs in 3.0s");
-            Advance(60 + 223);
-            bool moved = arrived && middle.Position.Length() < 0.001f &&
-                Math.Abs(middle.Rotation.Y - models[1].GetChild<Node3D>(0).Rotation.Y) > 0.2f;
-            GD.Print($"Train arrival and return {moved}");
-            bool ok = moved && zoomed && reset && count == 3092 && restored == 3163 && repeated == count;
-            GD.Print($"Preview trees {count} / {restored} / {repeated}, zoom {zoomed}, reset {reset}");
-            GetTree().Quit(ok ? 0 : 1);
-        }
+        ShowScene(true);
+        RunArguments(OS.GetCmdlineUserArgs());
     }
 
     private int ShowScene(bool show)
     {
-        railway = show;
+        showRails = show;
         if (scene != null) { RemoveChild(scene); scene.QueueFree(); }
         scene = new Node3D();
         AddChild(scene);
-        var world = Preview.World(game.Seed, builder.Rules.PineForest, show ? builder.Paths : []);
-        // Platforms belong to the starting line and disappear with it.
-        bool station = show && builder.Rules.PineForest && builder.Paths.Length >= PineCrossing.Line.Spans.Length &&
-            builder.Paths.Take(PineCrossing.Line.Spans.Length).Select(p => p.Spans[0]).SequenceEqual(PineCrossing.Line.Spans);
-        int count = Diorama.Build(scene, world, scenery, station ? builder.Rules.HalfTrainMm : null);
+        var world = Preview.World(game.Seed, railway.Rules.PineForest, show ? [.. railway.Tracks.Select(t => t.Path)] : []);
+        int count = Diorama.Build(scene, world, scenery);
         Refresh();
         return count;
     }
@@ -325,7 +88,7 @@ public partial class Main : Node3D
     // Turns real time into whole ticks. A frame never makes up for more than a quarter of a second.
     private void Elapse(double seconds)
     {
-        // The panel and trains still answer to the player while the game is paused.
+        // The panel still answers to the player while the game is paused.
         if (paused) { Refresh(); return; }
         fraction += Math.Min(seconds, 0.25) * speed * GameTime.TicksPerSecond;
         // Tolerate binary rounding so that 0.2 s is exactly four ticks.
@@ -343,32 +106,9 @@ public partial class Main : Node3D
     // Matches the picture to the game. Reads only.
     private void Refresh()
     {
-        trains = builder.Traffic.Trains;
-        foreach (int id in models.Keys.Where(id => trains.All(t => t.Id != id)).ToArray())
-        {
-            models[id].QueueFree();
-            models.Remove(id);
-        }
-        foreach (var train in trains)
-        {
-            if (!models.TryGetValue(train.Id, out var model))
-            {
-                models.Add(train.Id, model = Diorama.CreateTrain(train.Id, builder.Rules.Cars));
-                AddChild(model);
-            }
-            // A queued train has not entered the map yet.
-            model.Visible = railway && train.Path != null;
-            if (train.Path != null) Diorama.PlaceTrain(model, builder.Rules, train.Path, train.CentreAt(fraction));
-        }
-        posts.Display(builder.Traffic.Signals, builder.Rules.SignalMm);
-        posts.Visible = railway;
+        posts.Display(railway);
+        posts.Visible = showRails;
         bar.Display(paused, speed, game.Tick);
-        if (follow && railway && trains.FirstOrDefault(t => t.Id == followed) is { Path: { } path } target)
-        {
-            var point = path.PointAt(target.CentreAt(fraction));
-            focus = new Vector3((float)point.X, 0, (float)point.Y);
-            PositionCamera();
-        }
         if (!building) ShowStatus();
     }
 
@@ -378,22 +118,14 @@ public partial class Main : Node3D
         else if (notice == null) noticeUntil = 0;
         if (Time.GetTicksMsec() < captionDue) return;
         captionDue = Time.GetTicksMsec() + 100;
-        string state = "No trains yet   /   B to build and add one";
-        if (!railway) state = "Forest view";
-        else if (trains.FirstOrDefault(t => t.Id == followed) is { } train)
-        {
-            string seconds = $"{(train.UntilChange ?? 0) / (double)GameTime.TicksPerSecond:F1}s";
-            state = $"Train {train.Id}   /   " + train.State switch
-            {
-                TrainState.Stopped => $"At its {train.Heading.ToString().ToLowerInvariant()} station   /   Departs in {seconds}",
-                TrainState.Moving => $"To its {train.Heading.ToString().ToLowerInvariant()} station   /   {builder.Rules.SpeedMps * 3.6:F0} km/h   /   {seconds}",
-                TrainState.Queued => $"Waiting to enter   /   {train.Reason}",
-                _ => $"Waiting   /   {train.Reason}"
-            };
-        }
-        else if (trains.Length > 0) state = $"{trains.Length} trains   /   Tab to choose one";
-        caption.Text = $"{notice ?? state}\n" +
-            $"B build    Tab next train    F follow {(follow ? "on" : "off")}    Q/E rotate    R rail    M map    Home reset";
+        string state = showRails ? $"Railway   /   {Counts()}" : "Forest view";
+        caption.Text = $"{notice ?? state}\nB build    Q/E rotate    R rail    M map    Home reset";
+    }
+
+    private string Counts()
+    {
+        static string Count(int n, string name) => $"{n} {name}{(n == 1 ? "" : "s")}";
+        return $"{Count(railway.Tracks.Length, "track")}   {Count(railway.Signals.Length, "signal")}   {Count(railway.Map.BlockCount, "block")}";
     }
 
     private void Tell(string message)
@@ -445,17 +177,15 @@ public partial class Main : Node3D
         game = opened;
         fraction = 0;
         paused = true;
-        foreach (var model in models.Values) model.QueueFree();
-        models.Clear();
-        var first = builder.Traffic.Trains.FirstOrDefault(t => t.Path != null);
-        (followed, follow) = (first?.Id ?? 0, first != null);
-        if (first == null && builder.SelectedRoute is { } route && route.PointAt(route.LengthMm / 2) is var middle)
+        if (!railway.Tracks.IsEmpty)
         {
+            var path = railway.Tracks[0].Path;
+            var middle = path.PointAt(path.LengthMm / 2);
             focus = new Vector3((float)middle.X, 0, (float)middle.Y);
             PositionCamera();
         }
         ShowScene(true);
-        Tell($"Opened {Path.GetFileName(file)}. Press Space to start.");
+        Tell($"Opened {Path.GetFileName(file)}. Press Space to run time.");
     }
 
     private void PositionCamera()
@@ -473,7 +203,7 @@ public partial class Main : Node3D
         if (next != scenery)
         {
             scenery = next;
-            if (scene != null) ShowScene(railway);
+            if (scene != null) ShowScene(showRails);
         }
         camera.Size = zoom;
         // Back away at wide orthographic zoom so the near plane stays above the ground.
@@ -493,56 +223,70 @@ public partial class Main : Node3D
         if (noticeUntil < Time.GetTicksMsec()) notice = null;
         lastCursor = pixel;
         var point = GroundPoint(pixel);
-        overlay.Route = builder.SelectedRoute;
-        string status;
-        if (loopTool)
+        string status = signalTool ? PreviewSignal(point, pixel) : PreviewTrack(point, pixel);
+        string tools = signalTool ? "S lay track" : "S signals";
+        caption.Text = $"{(signalTool ? "SIGNALS" : "BUILD TRACK")}   /   {notice ?? status}\n{Counts()}   Each color is one block\n" +
+            $"{tools}    Right click cancel    Z undo track    Middle drag pan    M map    B exit";
+    }
+
+    private string PreviewTrack(BuildPoint point, Vector2 pixel)
+    {
+        if (anchor is { } from && from != point)
         {
-            var proposal = builder.PreviewLoop(point);
-            overlay.ShowProposal(camera, proposal.Start, proposal.Path, pixel, proposal.Valid, proposal.Snapped);
-            status = proposal.Error ?? "Click to place   /   Move across rail to flip side";
+            var proposal = railway.Preview(from, point);
+            overlay.ShowProposal(camera, railway, Pose(proposal.Start, from), proposal.Path, pixel, proposal.Valid, proposal.Start != null);
+            string joins = proposal.End != null ? "   /   Joins track" : "";
+            return proposal.Error ?? $"{proposal.Path!.LengthMm / 1000.0:F1} m{joins}   /   Click to place";
         }
-        else if (anchor is { } from && from != point)
+        var place = railway.Locate(anchor ?? point);
+        overlay.ShowProposal(camera, railway, Pose(place, anchor ?? point), null, pixel, true, place != null);
+        return anchor != null ? "Move to extend" : place != null ? "Click to join this track" : "Click to start";
+
+        RailPose Pose(TrackPoint? at, BuildPoint open) => at is { } p ? railway.PoseAt(p) : new(open.X, open.Y, 0);
+    }
+
+    private string PreviewSignal(BuildPoint point, Vector2 pixel)
+    {
+        int near = railway.SignalNear(point);
+        if (near >= 0)
         {
-            var proposal = builder.Preview(from, point, turnout);
-            overlay.ShowProposal(camera, proposal.Start, proposal.Path, pixel, proposal.Valid, proposal.Snapped);
-            status = proposal.Error ?? $"{proposal.Path!.LengthMm / 1000.0:F1} m   /   Click to place";
+            overlay.ShowProposal(camera, railway, railway.PoseAt(railway.Signals[near].At), null, pixel, true, true);
+            return railway.Signals[near].Way switch
+            {
+                SignalWay.Both => "Two-way signal   /   Click to make it one-way",
+                SignalWay.Forward => "One-way signal   /   Click to turn it round",
+                _ => "One-way signal   /   Click to remove it"
+            };
         }
-        else if (turnout)
-        {
-            var snap = builder.TurnoutAnchor(point);
-            overlay.ShowProposal(camera, snap ?? new(point.X, point.Y, 0), null, pixel, snap != null, snap != null);
-            status = anchor != null ? "Move along the track and to one side" :
-                snap != null ? "Click to start turnout" : $"Choose a straight at least {builder.Rules.MinTrack} m from a segment end";
-        }
-        else
-        {
-            var (pose, parent) = builder.Anchor(point);
-            overlay.ShowProposal(camera, pose, null, pixel, true, parent >= 0);
-            status = anchor != null ? "Move to extend" : parent >= 0 ? "Snap to endpoint" : "Click to start";
-        }
-        string route = builder.IsLoop ? "Loop" : builder.IsBranch ? "Branch" : "Line";
-        string choice = builder.RouteCount > 1 ? $"   C next route ({builder.RouteNumber}/{builder.RouteCount})" : "";
-        string action = $"{route} {builder.LatestLengthMm / 1000} m   T add train   Shift+T add at far end   X recall trains{choice}   J turnout   L loop";
-        caption.Text = $"{(loopTool ? "PASSING LOOP" : turnout ? "TURNOUT" : "BUILD RAIL")}   /   {notice ?? status}\n{action}\nRight click cancel    Z undo    Middle drag pan    M map    B exit";
+        var (at, error) = railway.PreviewSignal(point);
+        overlay.ShowProposal(camera, railway, at is { } p ? railway.PoseAt(p) : null, null, pixel, error == null, false);
+        return at == null ? "Point at track" : error ?? "Click to place a signal";
+    }
+
+    // Each click on a signal moves it on to the next kind. The last one removes it.
+    private void ClickSignal(BuildPoint point)
+    {
+        int near = railway.SignalNear(point);
+        string action = near < 0 ? "add" : railway.Signals[near].Way == SignalWay.Backward ? "remove" : "turn";
+        Apply("signal", action, $"{point.X}", $"{point.Y}");
     }
 
     private void ToggleBuilder()
     {
         notice = null;
         building = !building;
-        loopTool = turnout = false;
+        signalTool = false;
         anchor = null;
         lastCursor = null;
         captionDue = 0;
         if (!building) { overlay.Hide(); return; }
-        follow = false;
         if (!openedConstruction)
         {
             openedConstruction = true;
             zoom = Mathf.Max(zoom, 230f);
             PositionCamera();
         }
-        if (!railway) ShowScene(true);
+        if (!showRails) ShowScene(true);
         PreviewBuild(GetViewport().GetMousePosition());
     }
 
@@ -552,70 +296,31 @@ public partial class Main : Node3D
         {
             if (key.Keycode == Key.B) { ToggleBuilder(); return true; }
             if (!building) return false;
-            if (key.Keycode is Key.R or Key.F) return true;
-            if (key.Keycode is Key.T or Key.X)
-            {
-                lastCursor = null;
-                notice = null;
-                if (key.Keycode == Key.X)
-                {
-                    if (Apply("train", "recall", "--selected")) Tell("Recalled the trains on this line");
-                }
-                else if (Apply("train", "add", "--at", key.ShiftPressed ? "end" : "start"))
-                {
-                    followed = trains[^1].Id;
-                    Tell(trains[^1].State == TrainState.Queued ? $"Train {followed} enters when the station is free" : $"Added train {followed}");
-                }
-                return true;
-            }
-            if (key.Keycode is Key.J or Key.C or Key.L)
-            {
-                lastCursor = null;
-                anchor = null;
-                notice = null;
-                loopTool = key.Keycode == Key.L && !loopTool;
-                turnout = key.Keycode == Key.J && !turnout;
-                if (key.Keycode == Key.C && !builder.CycleRoute()) Tell("No other route yet");
-                return true;
-            }
-            if (key.Keycode == Key.Escape)
-            {
-                if (anchor == null && !turnout && !loopTool) ToggleBuilder();
-                else { anchor = null; loopTool = turnout = false; lastCursor = null; notice = null; }
-                return true;
-            }
-            if (key.Keycode == Key.Z)
-            {
-                anchor = null;
-                lastCursor = null;
-                loopTool = turnout = false;
-                notice = null;
-                if (builder.UndoBlocked) Tell("Recall the trains on this line with X before removing track");
-                if (builder.Undo()) ShowScene(true);
-                return true;
-            }
+            if (key.Keycode == Key.R) return true;
+            if (key.Keycode is not (Key.S or Key.Escape or Key.Z)) return false;
+            if (key.Keycode == Key.Escape && anchor == null && !signalTool) { ToggleBuilder(); return true; }
+            bool undo = key.Keycode == Key.Z;
+            if (!undo) signalTool = key.Keycode == Key.S && !signalTool;
+            anchor = null;
+            lastCursor = null;
+            notice = null;
+            if (undo && Apply("track", "undo")) ShowScene(true);
+            return true;
         }
         if (!building || input is not InputEventMouseButton { Pressed: true } button) return false;
         notice = null;
-        if (button.ButtonIndex == MouseButton.Right) { anchor = null; loopTool = turnout = false; }
+        if (button.ButtonIndex == MouseButton.Right)
+        {
+            if (anchor == null) signalTool = false;
+            anchor = null;
+        }
         else if (button.ButtonIndex == MouseButton.Left)
         {
             var point = GroundPoint(button.Position);
-            if (loopTool)
+            if (signalTool) ClickSignal(point);
+            else if (anchor is not { } from) anchor = point;
+            else if (Apply("track", "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}"))
             {
-                if (builder.PlaceLoop(point))
-                {
-                    loopTool = false;
-                    ShowScene(true);
-                }
-            }
-            else if (anchor is not { } from)
-            {
-                if (!turnout || builder.TurnoutAnchor(point) != null) anchor = point;
-            }
-            else if (builder.Place(from, point, turnout))
-            {
-                loopTool = turnout = false;
                 ShowScene(true);
                 anchor = point;
             }
@@ -655,7 +360,6 @@ public partial class Main : Node3D
         if (input is InputEventMouseMotion motion &&
             motion.ButtonMask.HasFlag(building ? MouseButtonMask.Middle : MouseButtonMask.Left))
         {
-            follow = false;
             captionDue = 0;
             focus += Ground(motion.Position - motion.Relative) - Ground(motion.Position);
         }
@@ -665,26 +369,19 @@ public partial class Main : Node3D
             var anchor = Ground(button.Position);
             zoom = Mathf.Clamp(zoom * (button.ButtonIndex == MouseButton.WheelUp ? 0.88f : 1 / 0.88f), 24, 1600);
             camera.Size = zoom;
-            if (!follow || !railway) focus += anchor - Ground(button.Position);
+            focus += anchor - Ground(button.Position);
         }
         else if (input is InputEventKey { Pressed: true, Echo: false } key)
         {
-            if (key.Keycode == Key.R) ShowScene(!railway);
-            if (key.Keycode == Key.F) follow = !follow;
-            if (key.Keycode == Key.Tab && trains.Length > 0)
-            {
-                followed = (trains.FirstOrDefault(t => t.Id > followed) ?? trains[0]).Id;
-                follow = true;
-            }
+            if (key.Keycode == Key.R) ShowScene(!showRails);
             if (key.Keycode == Key.M)
             {
-                follow = false;
                 focus = Vector3.Zero;
                 yaw = 0;
                 var size = GetViewport().GetVisibleRect().Size;
                 zoom = 1.15f * Mathf.Max(2 * PineCrossing.HalfWidth * size.Y / size.X, 2 * PineCrossing.HalfHeight);
             }
-            if (key.Keycode == Key.Home) { follow = false; focus = Vector3.Zero; yaw = -0.57f; zoom = 65; }
+            if (key.Keycode == Key.Home) { focus = Vector3.Zero; yaw = -0.57f; zoom = 65; }
             captionDue = 0;
         }
         else return;

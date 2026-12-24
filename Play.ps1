@@ -27,8 +27,7 @@ Set-Content -LiteralPath $cache -Value $GodotPath -Encoding UTF8
 if ($Smoke) {
     $log = & $GodotPath --headless --path $client --quit-after 10 -- --smoke | Out-String
     Write-Output $log
-    if ($LASTEXITCODE -ne 0 -or $log -notmatch 'Train arrival and return True' -or
-        $log -notmatch '3092 / 3163 / 3092, zoom True, reset True') { throw 'Godot smoke test failed.' }
+    if ($LASTEXITCODE -ne 0 -or $log -notmatch 'Smoke check passed') { throw 'Godot smoke test failed.' }
 } else {
     & $GodotPath --path $client
 }

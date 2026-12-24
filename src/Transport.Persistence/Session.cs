@@ -78,6 +78,7 @@ public sealed class Session
             ["track", "undo"] => Railway.Undo(),
             ["signal", "add", var x, var y] => Railway.AddSignal(Point(x, y)),
             ["signal", "add", var x, var y, "--towards", var u, var v] => Railway.AddSignal(Point(x, y), Point(u, v)),
+            ["signal", "turn", var x, var y] => Railway.TurnSignal(Point(x, y)),
             ["signal", "remove", var x, var y] => Railway.RemoveSignal(Point(x, y)),
             _ => "Unknown command or invalid arguments. Type help for usage."
         };

@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as tmp:
                             ("track build 1 2 3", "Unknown command"), ("track build a b c d", ""),
                             ("signal add 200 0", "already a signal"), ("signal add 150 0", "beside the junction"),
                             ("signal add 100 50", "No track"), ("signal add 100 0 --towards 100 50", "ahead or behind"),
-                            ("signal remove 50 0", "No signal"), ("route find 0 0 0 90", "destination"),
+                            ("signal remove 50 0", "No signal"), ("signal turn 50 0", "No signal"), ("route find 0 0 0 90", "destination"),
                             ("route find 100 0 50 0 --towards 600 0", "without reversing"),
                             ("simulation run -1", "ticks"), (f"simulation run {2**63 - 1}", "ticks"),
                             # Tools of the former model are gone.
@@ -63,6 +63,11 @@ with tempfile.TemporaryDirectory() as tmp:
     run(*session, "track", "build", "600", "0", "700", "30")
     run(*session, "signal", "add", "650", "8", "--towards", "700", "30")
     assert "way=one-way heading_deg=1" in run(*session, "signal", "list")
+    heading = int(run(*session, "signal", "list").split("heading_deg=")[1].split()[0])
+    run(*session, "signal", "turn", "650", "8")
+    assert f"way=one-way heading_deg={(heading + 180) % 360}\n" in run(*session, "signal", "list")
+    run(*session, "signal", "turn", "650", "8")
+    assert "one-way" not in run(*session, "signal", "list")
     assert "Remove the signals" in run(*session, "track", "undo", fail=True)
     run(*session, "signal", "remove", "650", "8")
     run(*session, "track", "undo")
@@ -72,7 +77,7 @@ with tempfile.TemporaryDirectory() as tmp:
     full = run("help")
     assert full == run("--help") == run("-h")
     for topic in ("world create", "world save", "world load", "world status", "track build", "track preview",
-                  "track undo", "track list", "signal add", "signal remove", "signal list", "block list", "route find",
+                  "track undo", "track list", "signal add", "signal turn", "signal remove", "signal list", "block list", "route find",
                   "simulation run", "map render", "shell", "--script", "--session", "exit", "SEED"):
         detail = run("help", *topic.split())
         assert topic in detail and topic in full and len(detail.splitlines()) >= 2, topic

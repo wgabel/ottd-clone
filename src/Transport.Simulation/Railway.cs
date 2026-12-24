@@ -173,12 +173,20 @@ public sealed partial class Railway
         return null;
     }
 
+    // Where a new signal would stand, or why it cannot. Changes nothing.
+    public (TrackPoint? At, string? Error) PreviewSignal(BuildPoint point)
+    {
+        if (Nearest(point) is not { } at) return (null, $"No track within {Rules.Snap} m.");
+        if (Map.Sides(at) != null)
+            return (at, Signals.Any(s => s.At == at) ? "There is already a signal here." : "Place the signal beside the junction or end of track, not on it.");
+        return (at, null);
+    }
+
     // Places a signal at the nearest point of track. Towards makes it one-way, for trains heading to that side.
     public string? AddSignal(BuildPoint point, BuildPoint? towards = null)
     {
-        if (Nearest(point) is not { } at) return $"No track within {Rules.Snap} m.";
-        if (Map.Sides(at) != null)
-            return Signals.Any(s => s.At == at) ? "There is already a signal here." : "Place the signal beside the junction or end of track, not on it.";
+        var (place, error) = PreviewSignal(point);
+        if (error != null || place is not { } at) return error;
         var way = SignalWay.Both;
         if (towards is { } goal)
         {
@@ -191,7 +199,32 @@ public sealed partial class Railway
         return null;
     }
 
+    // Changes the permitted direction of the nearest signal in place. Two-way, then along the track as it was built,
+    // then against it, then two-way again.
+    public string? TurnSignal(BuildPoint point)
+    {
+        int found = SignalNear(point);
+        if (found < 0) return $"No signal within {Rules.Snap} m.";
+        var way = Signals[found].Way switch
+        {
+            SignalWay.Both => SignalWay.Forward,
+            SignalWay.Forward => SignalWay.Backward,
+            _ => SignalWay.Both
+        };
+        Change(Tracks, Signals.SetItem(found, Signals[found] with { Way = way }));
+        return null;
+    }
+
     public string? RemoveSignal(BuildPoint point)
+    {
+        int found = SignalNear(point);
+        if (found < 0) return $"No signal within {Rules.Snap} m.";
+        Change(Tracks, Signals.RemoveAt(found));
+        return null;
+    }
+
+    // Position in Signals of the signal that a chosen point refers to, or -1.
+    public int SignalNear(BuildPoint point)
     {
         int found = -1;
         double limit = Rules.Snap;
@@ -202,9 +235,7 @@ public sealed partial class Railway
             if (distance > limit || found >= 0 && distance >= limit) continue;
             (found, limit) = (i, distance);
         }
-        if (found < 0) return $"No signal within {Rules.Snap} m.";
-        Change(Tracks, Signals.RemoveAt(found));
-        return null;
+        return found;
     }
 
     // Unlike Locate this never jumps to a nearby end.

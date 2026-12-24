@@ -1,80 +1,138 @@
 using Godot;
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
 using Transport.Simulation;
 using Transport.World;
 
 // A screen-space guide remains visible over trees. Only the simulation approves placement.
 public partial class BuildOverlay : Node2D
 {
+    // Free of the green and red that mark a proposal. Neighbouring blocks never share a color while one is left.
+    private static readonly Color[] BlockColors =
+        [new("ffda66"), new("5aa9ff"), new("ff7ad9"), new("ff9a3c"), new("b48cff"), new("f4f4f4"), new("46d6ee")];
+    private static readonly Color Ink = new("112536"), Allowed = new("63f56b"), Refused = new("ff5a4a"), Joined = new("ffce56");
+
     private Camera3D camera = null!;
-    private RailPose start;
+    private RailPose? start;
     private RailPath? path;
-    public RailPath? Route { get; set; }
     private Vector2 cursor;
     private bool valid, snapped;
 
-    public void ShowProposal(Camera3D view, RailPose anchor, RailPath? candidate,
+    // Lines of the current blocks in world space. Projected again whenever the view moves.
+    private RailMap? map;
+    private ImmutableArray<(Vector3[] Line, int Color)> lines = [];
+    private ImmutableArray<(Vector3 At, Vector3 Ahead, SignalWay Way)> signals = [];
+    public int ColorsShown => lines.Select(l => l.Color).Distinct().Count();
+
+    // Start is null when there is nothing to point at yet.
+    public void ShowProposal(Camera3D view, Railway railway, RailPose? from, RailPath? candidate,
         Vector2 mouse, bool allowed, bool attached)
     {
         camera = view;
-        start = anchor;
-        path = candidate;
-        cursor = mouse;
-        valid = allowed;
-        snapped = attached;
+        (start, path, cursor, valid, snapped) = (from, candidate, mouse, allowed, attached);
+        if (!ReferenceEquals(map, railway.Map)) Trace(railway);
         Show();
         QueueRedraw();
     }
 
-    private Vector2 Screen(RailPose p) =>
-        camera.UnprojectPosition(new Vector3((float)p.X, 0.55f, (float)p.Y));
+    private static Vector3 Lift(RailPose p) => new((float)p.X, 0.55f, (float)p.Y);
+    private Vector2 Screen(RailPose p) => camera.UnprojectPosition(Lift(p));
+
+    private void Trace(Railway railway)
+    {
+        map = railway.Map;
+        int[] colors = Colors(railway);
+        lines = [.. map.Pieces.Select(p => (Line(railway.Tracks[p.Track].Path, p.FromMm, p.ToMm), colors[p.Block]))];
+        signals = [.. railway.Signals.Select(s =>
+        {
+            var pose = railway.PoseAt(s.At);
+            return (Lift(pose), Lift(new(pose.X + Math.Cos(pose.Angle), pose.Y + Math.Sin(pose.Angle), 0)), s.Way);
+        })];
+    }
+
+    // Each block takes the color of its number, or the next one that no neighbour behind a signal uses.
+    private static int[] Colors(Railway railway)
+    {
+        var map = railway.Map;
+        var beside = Enumerable.Range(0, map.BlockCount).Select(_ => new HashSet<int>()).ToArray();
+        var at = railway.Signals.Select(s => s.At).ToHashSet();
+        var last = new Dictionary<TrackPoint, int>();
+        foreach (var piece in map.Pieces)
+            foreach (long mm in new[] { piece.FromMm, piece.ToMm })
+            {
+                var point = new TrackPoint(piece.Track, mm);
+                if (!at.Contains(point)) continue;
+                if (last.TryGetValue(point, out int other) && other != piece.Block)
+                {
+                    beside[other].Add(piece.Block);
+                    beside[piece.Block].Add(other);
+                }
+                last[point] = piece.Block;
+            }
+        var colors = new int[map.BlockCount];
+        for (int block = 0; block < colors.Length; block++)
+        {
+            var taken = beside[block].Where(b => b < block).Select(b => colors[b]).ToHashSet();
+            colors[block] = Enumerable.Range(block, BlockColors.Length).Select(c => c % BlockColors.Length)
+                .Where(c => !taken.Contains(c)).DefaultIfEmpty(block % BlockColors.Length).First();
+        }
+        return colors;
+    }
+
+    // Straights need only their ends, however long they are.
+    private static Vector3[] Line(RailPath path, long from, long to)
+    {
+        var points = new List<Vector3>();
+        long before = 0;
+        foreach (var span in path.Spans)
+        {
+            long first = Math.Max(from - before, 0), last = Math.Min(to - before, span.LengthMm);
+            before += span.LengthMm;
+            if (first >= last) continue;
+            long steps = span.Curvature == 0 ? 1 : Math.Clamp((last - first) / 2000 + 1, 1, 4096);
+            for (long i = points.Count == 0 ? 0 : 1; i <= steps; i++)
+                points.Add(Lift(span.At(first + (last - first) * i / steps)));
+        }
+        return [.. points];
+    }
 
     public override void _Draw()
     {
         if (camera == null) return;
-        Color ink = new("112536"), line = new(valid ? "51ffe2" : "ff6550");
-        if (Route is { } route)
+        var drawn = lines.Select(l => (Points: l.Line.Select(p => camera.UnprojectPosition(p)).ToArray(), l.Color)).ToArray();
+        // All outlines first, so that none covers the color of a joined track.
+        foreach (var (points, _) in drawn) DrawPolyline(points, Ink, 7, true);
+        foreach (var (points, color) in drawn) DrawPolyline(points, BlockColors[color], 4, true);
+        foreach (var (at, ahead, way) in signals)
         {
-            // Trace the selected service independently of the uncommitted construction preview.
-            var guide = new Color("ffda66");
-            foreach (var span in route.Spans)
-            {
-                var previous = Screen(span.Start);
-                long stride = span.Curvature == 0 ? span.LengthMm : System.Math.Max(2000, span.LengthMm / 4096);
-                for (long d = 0; d < span.LengthMm; d += stride)
-                {
-                    var next = Screen(span.At(System.Math.Min(d + stride, span.LengthMm)));
-                    DrawLine(previous, next, ink, 5, true);
-                    DrawLine(previous, next, guide, 2, true);
-                    previous = next;
-                }
-            }
-            foreach (var at in new[] { 0L, route.LengthMm })
-            {
-                var tip = Screen(route.PointAt(at));
-                DrawCircle(tip, 8, ink);
-                DrawArc(tip, 5, 0, Mathf.Tau, 24, guide, 3, true);
-            }
+            var centre = camera.UnprojectPosition(at);
+            DrawCircle(centre, 9, Ink);
+            if (way == SignalWay.Both) { DrawCircle(centre, 5, Allowed); continue; }
+            var along = (camera.UnprojectPosition(ahead) - centre).Normalized() * (way == SignalWay.Backward ? -1 : 1);
+            var across = along.Orthogonal();
+            DrawColoredPolygon([centre + along * 7, centre - along * 4 + across * 5, centre - along * 4 - across * 5], Allowed);
         }
-        var origin = Screen(start);
+
+        if (start is not { } anchor) return;
+        var line = valid ? Allowed : Refused;
+        var origin = Screen(anchor);
         var end = cursor;
         if (path != null)
         {
-            int steps = path.Spans.Length == 1 && path.Spans[0].Curvature == 0 ? 1 :
-                (int)System.Math.Min(4096, path.LengthMm / 1000 + 1);
-            var points = new Vector2[steps + 1];
-            for (int i = 0; i <= steps; i++)
-                points[i] = Screen(path.PointAt(path.LengthMm * i / steps));
-            DrawPolyline(points, ink, 8, true);
-            DrawPolyline(points, line, 4, true);
+            var points = Line(path, 0, path.LengthMm).Select(p => camera.UnprojectPosition(p)).ToArray();
+            DrawPolyline(points, Ink, 9, true);
+            DrawPolyline(points, line, 5, true);
             end = points[^1];
         }
         else if (!valid) DrawDashedLine(origin, end, line, 3, 7);
-        DrawCircle(origin, 9, ink);
-        DrawCircle(origin, 6, snapped ? new Color("ffce56") : line);
-        if (snapped) DrawArc(origin, 12, 0, Mathf.Tau, 32, ink, 2, true);
+        DrawCircle(origin, 9, Ink);
+        DrawCircle(origin, 6, snapped ? Joined : line);
+        if (snapped) DrawArc(origin, 12, 0, Mathf.Tau, 32, Ink, 2, true);
         if (path != null || !valid)
         {
-            DrawCircle(end, 8, ink);
+            DrawCircle(end, 8, Ink);
             DrawCircle(end, 5, line);
         }
     }

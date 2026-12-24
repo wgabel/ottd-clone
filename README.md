@@ -2,9 +2,30 @@
 
 A railway simulation that runs without graphics. The player builds with two tools, track and signals. Junctions, passing loops and turning loops are ways of laying track, not separate objects.
 
-> **This version has no trains and no desktop client.** The traffic model is being replaced in stages. This is stage 1, with track, signals and blocks. Trains, depots and stations come next, then the Godot client. The client in `src/Transport.Client.Godot` still expects the former model and does not build here. The earlier playable version is on `main` until trains work again.
+> **This version has no trains.** The traffic model is being replaced in stages. This is stage 1, with track, signals and blocks, in the terminal and the desktop game. Trains, depots and stations come next.
+
+![A passing loop with four signals. Each color is one block](docs/passing-loop.png)
 
 See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved rules.
+
+## Play on the desktop
+
+On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once. `Play.cmd --loop` opens a finished passing loop.
+
+| Input | Action |
+| --- | --- |
+| `B` | Start or stop building. Each block has its own color while you build. |
+| Left click | Choose where track starts, then where it ends. The next piece continues from there. Green can be built and red shows why not. |
+| `S` | Switch between laying track and placing signals. |
+| Left click with signals | Place a two-way signal. Click it again to make it one-way, to turn it round and to remove it. |
+| Right click, `Esc` | Cancel the piece, then the signal tool. `Esc` then stops building. |
+| `Z` | Remove the latest track. Remove the signals on it first. |
+| Drag, wheel, `Q`, `E` | Pan, zoom and rotate. Use the middle button to pan while building. |
+| `M`, `Home`, `R` | Show the whole map, reset the view, hide the railway. |
+| `Space`, `1` to `4` | Pause and choose the speed. Nothing moves yet. |
+| `Ctrl+S`, `Ctrl+O` | Save and open. The terminal uses the same files. |
+
+Signals are always green, because every block is free while there are no trains.
 
 ## Play from the terminal
 
@@ -26,6 +47,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `track preview X Y X2 Y2` | Check track without placing it. |
 | `track list`, `track undo` | List track or remove the latest piece. |
 | `signal add X Y [--towards X2 Y2]` | Place a two-way signal, or a one-way signal for trains heading to the side of X2 Y2. |
+| `signal turn X Y` | Change the nearest signal from two-way to one-way, then to the other direction, then back. |
 | `signal remove X Y`, `signal list` | Remove the nearest signal or list all of them. |
 | `block list` | List the blocks that track and signals make. |
 | `route find X Y X2 Y2 [--towards X3 Y3]` | Show the shortest way for a train that only moves forward. |
@@ -63,6 +85,6 @@ dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
 python3 tests/cli_sessions.py
 ```
 
-On Windows use `py -3 tests/cli_sessions.py`.
+On Windows use `py -3 tests/cli_sessions.py`. Check the desktop game with `.\Play.ps1 -Smoke`. It plays through the building tools without a window and ends with `Smoke check passed`.
 
 See [the roadmap](docs/ROADMAP.md) and [architecture](AGENTS.md).

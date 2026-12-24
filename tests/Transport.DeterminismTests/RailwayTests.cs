@@ -183,6 +183,23 @@ internal static class RailwayTests
         Signal(reversed, 100, 0, (200, 0));
         Check(reversed.Signals[0].Way == SignalWay.Backward && Length(reversed, 0, 0, 200, 0) == 200000 && Length(reversed, 200, 0, 0, 0) == null,
             "one-way signals do not depend on how track was built");
+
+        // Turning changes the direction only. The signal keeps its exact place, however the point was chosen.
+        var turned = Build((0, 0, 200, 70));
+        Signal(turned, 100, 35);
+        var place = turned.Signals[0].At;
+        string Ways() => $"{Length(turned, 0, 0, 200, 70) != null} {Length(turned, 200, 70, 0, 0) != null}";
+        var seen = new List<string>();
+        for (int i = 0; i < 4; i++)
+        {
+            seen.Add(Ways());
+            Check(turned.TurnSignal(new(102, 37)) == null && turned.Signals.Single().At == place && turned.Map.BlockCount == 2, $"turn signal {i + 1}");
+        }
+        Check(seen.SequenceEqual(["True True", "True False", "False True", "True True"]), "two-way, one way, the other way and two-way again");
+        Check(turned.TurnSignal(new(50, 0)) != null && turned.SignalNear(new(50, 0)) < 0, "turning needs a signal nearby");
+        var before = turned.Map;
+        Check(turned.PreviewSignal(new(50, 17)) is { At: not null, Error: null } && turned.PreviewSignal(new(0, 0)) is { At: not null, Error: not null } &&
+            turned.PreviewSignal(new(50, 90)) is { At: null, Error: not null } && ReferenceEquals(before, turned.Map), "read-only signal preview");
     }
 
     private static void Saves()
@@ -269,7 +286,7 @@ internal static class RailwayTests
                 var (a, b) = (Any(), Any());
                 int action = rng.Next(20);
                 string? error = action < 15 ? railway.Place(a, b) : action < 17 ? railway.AddSignal(a) :
-                    action < 19 ? railway.AddSignal(a, b) : rng.Next(2) == 0 ? railway.RemoveSignal(a) : railway.Undo();
+                    action < 19 ? railway.AddSignal(a, b) : rng.Next(3) switch { 0 => railway.RemoveSignal(a), 1 => railway.TurnSignal(a), _ => railway.Undo() };
                 if (error != null && session.ToJson() != before) throw new Exception($"Seed {seed} step {i}: refused change altered the railway");
             }
             string json = session.ToJson();

@@ -8,7 +8,7 @@ Verify each construction milestone in an empty open world and an explicitly boun
 
 ## Starting point
 
-The CLI runs the headless `Transport.Persistence.Session` with one tick clock and one save format. The traffic model is being replaced, see [below](#traffic-model). The Godot client on `main` renders the former model and has to be moved to the new one. Benchmark the linear clearance scan and rebuilding the whole map after each edit before scaling the world. The economy and Windows export verification remain open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and grade comparisons remain pending.
+The CLI runs the headless `Transport.Persistence.Session` with one tick clock and one save format. The traffic model is being replaced, see [below](#traffic-model). The Godot client shows and builds track, signals and blocks. It has no trains. Benchmark the linear clearance scan and rebuilding the whole map after each edit before scaling the world. The economy and Windows export verification remain open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and grade comparisons remain pending.
 
 **Platform** — Windows desktop first. Godot 4 .NET with Forward+ is the selected graphical client. No browser build. Keep the simulation, CLI and text renderer independent of Godot.
 
@@ -20,8 +20,8 @@ Keep the [architecture contracts](../AGENTS.md). Persist seeds, meaningful edits
 
 The [approved rules](GAME_DESIGN.md#4-railway-traffic) replace the former model, which reserved track up to the next refuge, reversed trains and limited their number. That code was removed in stage 1. Each stage needs its own [approval](../AGENTS.md#approval-before-implementation).
 
-1. **Track, signals and blocks.** Implemented headlessly and in the CLI. `Railway` holds two lists, track and signals. A track keeps its shape and the places where its ends join earlier track, so a junction never splits stored geometry. `RailMap` is an immutable view derived from both lists. It holds connections and blocks and finds the shortest way for a train that never reverses. It is rebuilt after each edit and never saved.
-2. **Trains and depots.** Not described or approved yet. Work stays off `main` until trains run again.
+1. **Track, signals and blocks.** Implemented headlessly, in the CLI and in the Godot client. `Railway` holds two lists, track and signals. A track keeps its shape and the places where its ends join earlier track, so a junction never splits stored geometry. `RailMap` is an immutable view derived from both lists. It holds connections and blocks and finds the shortest way for a train that never reverses. It is rebuilt after each edit and never saved.
+2. **Trains and depots.** Not described or approved yet.
 
 New track is a straight, an arc or two arcs that meet smoothly. Checks cover hand-computed layouts, 20,000 random curves and 150 random railways whose blocks and ways are compared with independent calculations.
 
