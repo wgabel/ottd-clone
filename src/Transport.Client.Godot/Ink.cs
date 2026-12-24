@@ -8,8 +8,11 @@ public enum Stuff { Plain, Rust, Wood, Brick, Plaster, Leaf, Bed, Glow }
 // Materials and layer switches of the comic look. Everything here is presentation and holds no game state.
 internal static class Ink
 {
-    public static readonly string[] Layers = ["layer_paint", "layer_contact", "layer_ink", "layer_grain"];
-    private static readonly bool[] on = [true, true, true, true];
+    public static readonly string[] Layers = ["layer_paint", "layer_contact", "layer_grain"];
+    private static readonly bool[] on = [true, true, true];
+    private static readonly (string Name, Vector2 Look)[] Outlines =
+        [("full", new(1, 1)), ("medium", new(0.7f, 0.85f)), ("light", new(0.5f, 0.65f)), ("faint", new(0.4f, 0.4f)), ("off", new(0, 0))];
+    private static int outline;
     private static bool windy = true;
     private static float metres;
     // Direction towards the sun.
@@ -40,8 +43,16 @@ internal static class Ink
     public static void Register()
     {
         foreach (string layer in Layers) RenderingServer.GlobalShaderParameterAdd(layer, RenderingServer.GlobalShaderParameterType.Bool, true);
+        RenderingServer.GlobalShaderParameterAdd("ink", RenderingServer.GlobalShaderParameterType.Vec2, Outlines[outline].Look);
         RenderingServer.GlobalShaderParameterAdd("wind", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("glow", RenderingServer.GlobalShaderParameterType.Float, 1f);
+    }
+
+    public static string NextOutline()
+    {
+        outline = (outline + 1) % Outlines.Length;
+        RenderingServer.GlobalShaderParameterSet("ink", Outlines[outline].Look);
+        return Outlines[outline].Name;
     }
 
     public static bool ToggleWind()
