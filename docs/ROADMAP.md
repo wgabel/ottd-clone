@@ -8,7 +8,7 @@ Verify each construction milestone in an empty open world and an explicitly boun
 
 ## Starting point
 
-The CLI runs the headless `Transport.Persistence.Session` with one tick clock and one save format. The traffic model is being replaced, see [below](#traffic-model). The Godot client shows and builds track, signals and blocks. It has no trains. Benchmark the linear clearance scan and rebuilding the whole map after each edit before scaling the world. The economy and Windows export verification remain open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and grade comparisons remain pending.
+The CLI runs the headless `Transport.Persistence.Session` with one tick clock and one save format. The traffic model is being replaced, see [below](#traffic-model). The Godot client shows and builds track, signals and blocks. It has no trains. It draws trees and rails in 256 m tiles that workers prepare, so moving the camera does not rebuild the scene. Benchmark the linear clearance scan and rebuilding the whole map after each edit before scaling the world. The economy and Windows export verification remain open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and grade comparisons remain pending.
 
 **Platform** — Windows desktop first. Godot 4 .NET with Forward+ is the selected graphical client. No browser build. Keep the simulation, CLI and text renderer independent of Godot.
 
