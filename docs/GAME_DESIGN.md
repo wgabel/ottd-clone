@@ -33,7 +33,88 @@ The player controls a railway organization, its infrastructure, vehicles and res
 
 Use the same validated actions for player and autonomous organizations. Competing railway AI is optional future scope, not required for a living world. No tactical RTS or individual citizen simulation is required.
 
-## 4. Resources, inventories and storage
+## 4. Railway traffic
+
+Approved by the project owner on 2026-12-24. Not implemented yet. The current prototype follows different rules, described in the [roadmap](ROADMAP.md#current-traffic-model). The block and signal principles follow OpenTTD.
+
+### Trains and depots
+
+- A depot is already on the map as an actor, or the player builds it.
+- The player creates a train in a depot as an abstract object, then adds or removes locomotives and wagons. Trains can be changed and upgraded only in a depot.
+- A train without a locomotive still exists but cannot leave the depot.
+- Locomotives differ in statistics such as speed, acceleration and power. A more powerful one can pull more tonnes of cargo.
+- A train inside a depot occupies no track. It leaves when the first block is free. It always leaves front first, so a depot at the end of a line also lets trains turn round.
+
+### Track, blocks and signals
+
+- **Track** is a map of connections between junctions, stations and depots. It changes only through construction. There is no stored list of every possible route, because the number of routes doubles with each passing loop in a row.
+- A **block** is all connected track, including junctions, up to the nearest signals. It is either free or occupied. Track without signals is one block. A signal in the middle of a line divides it into two.
+- A **signal** is a boundary between blocks. It is green when the block behind it is free and red otherwise. It makes no decisions.
+- A **one-way signal** is the same signal, but trains cannot pass it from the other side.
+- Track and signals can be changed only in a free block.
+- Track and signals are the only building tools. Passing loops, turning loops and larger layouts are not separate objects. The player makes them from track and signals.
+
+### Train movement
+
+A train knows its destination and the blocks it occupies. It knows nothing about other trains.
+
+1. It asks whether the block behind the next signal is free. If so, it occupies the block and continues. Otherwise it brakes to stop before the signal.
+2. At a junction it takes the shortest free way that leads to its destination, however long. If no way is free, it waits before the junction.
+3. It frees a block once its last wagon has left. A long train can occupy several blocks.
+4. It only moves forward and never reverses. Track must be laid so that trains can turn round. The simplest way is a turning loop at the end of the line.
+
+Trains are processed one after another in order of their number. If two ask for the same block on the same tick, the first occupies it and the second finds it occupied. There is no priority for waiting longer, so a train can wait a long time in heavy traffic.
+
+Trains accelerate and brake gradually. If blocks are too short for a train to stop in time, it passes the red signal and can collide with another train. That is the result of the player's track layout. The game does not prevent it.
+
+A collision destroys the trains and their cargo and leaves wreckage. The player has to clear it with the tool for removing objects and gets nothing in return, so a collision is always a loss.
+
+The player can stop a train at any moment and start it again with a button. A waiting train shows which block it is waiting for and for how long.
+
+### Orders
+
+- A train has a list of orders and can visit many stations. The player clicks a train to see and change its orders.
+- An order says how much to load and how long to wait. The train can wait for a full load or for a set time.
+- Loading time is a variable that depends on the cargo type, the actor and global upgrades.
+- The player can order a train to return to a depot. It tries to get there.
+- If no track leads to the destination, because the track was changed or the destination was demolished, the train logs this, goes to the nearest station and stops there. The same rule applies to a station and to a depot.
+- If it cannot reach any station either, it stops and logs an error.
+- A train stopped for lack of a way does not resume by itself, even if a way exists again. The player starts it with the button.
+- A train ignores stations where it has no order to stop and passes through them.
+
+### Stations and areas of effect
+
+- A station can stand by any map actor that is next to track.
+- Every actor has an area of effect and can act within it. A sawmill with trees in its area can produce wood. A station built by the player within reach of that sawmill can accept its wood for loading.
+
+### Game log
+
+The game keeps a list of messages for the player, each with a level: info, warning or error. All systems report through it.
+
+### Passing loops and blocked trains
+
+A passing loop is an ordinary layout of track and signals. It needs signals at both ends of both tracks. Otherwise the junctions join the two tracks into one block and only one train can enter.
+
+Trains can block each other. This follows from the track layout and is for the player to solve. The game does not detect, predict or prevent it, does not warn about it and does not limit the number of trains.
+
+As a temporary solution, the player can remove a train from the map together with its cargo. This is to be replaced by something better. See the idea of slow reversing below.
+
+### Not decided
+
+Ask the project owner before implementing any of these.
+
+- What replaces removing a train that is blocked head-on. The leading idea is that trains can reverse very slowly, back to the previous station, so the player can build a way around. This would change the forward-only rule.
+- Whether wreckage keeps its blocks occupied until it is cleared, and whether a collision damages the track.
+- What happens when a train is too heavy for its locomotive, and whether a train can have more than one.
+- Whether a station stores cargo itself or loads directly from actors in reach.
+- How trees that a sawmill uses are represented and whether they run out. Forests are decoration today.
+
+Ideas for later:
+
+- Track placed close to other track can snap beside it, so that layouts look tidy.
+- An order that waits for another train to unload before loading. Waiting until the station has the cargo would give a similar result without trains knowing about each other.
+
+## 5. Resources, inventories and storage
 
 No global teleporting inventory. Every stockable resource quantity has a type, unit, owner, physical container/location and optional reservation. Ownership and custody are independent: a train may carry municipal cargo and player-owned cargo simultaneously. An aggregate inventory overview is a query, not a storage location.
 
@@ -47,7 +128,7 @@ Example: a player acquires 100 t coal, delivers 80 t against a procurement contr
 
 Physical stock, available stock, reserved stock, capacity, current and potential production/consumption rates, forecast depletion and trade availability must be inspectable.
 
-## 5. Unified operational supply and production
+## 6. Unified operational supply and production
 
 Use one data-driven operational process model rather than separate production engines for raw materials, workforce, energy or industrial support. A process defines input requirements, output quantities/rates, capacity, condition, operating modes, availability and time. Requirements can be consumed, retained/allocated while operating, or supplied as a local flow; these are properties of the same model, not distinct production subsystems.
 
@@ -72,7 +153,7 @@ A process cannot consume nonexistent supplies, double-allocate workforce or ener
 
 Production/consumption should be calculated over simulation time with explicit units and rounding. Settle elapsed activity before changing rates or inventories; preserve fractional remainders. Schedule depletion, capacity, delivery and other relevant boundaries instead of polling every actor each frame. A query must not mutate authoritative state.
 
-## 6. Needs, autonomy and settlement development
+## 7. Needs, autonomy and settlement development
 
 Actors derive needs from operating processes, population, reserves, projects and opportunities. Desired stock is distinct from actual stock and consumption. An actor can have several needs and products simultaneously. Expose both current shortages and potential gains from supplying a need.
 
@@ -80,7 +161,7 @@ Settlements use the same actor/process/inventory model as other sites, with aggr
 
 Player investment supplies resources, equipment or services to another actor, potentially in exchange for future output or access. Natural consequences (e.g. coal enables electricity, electricity enables workshop output) are not scripted rewards.
 
-## 7. Barter and trade
+## 8. Barter and trade
 
 No universal currency or disguised global trade credits. Actors exchange physical resources, equipment, services, access or information. Local valuation depends on their own stock, desired reserves, production needs and opportunities. Exact valuation/negotiation algorithm is open; start with understandable configured offers before introducing dynamic negotiation. Respect diminishing utility and capacity.
 
@@ -88,7 +169,7 @@ Trade offers advertise willingness to exchange. Accepted trade agreements establ
 
 Persistent agreements and standing freight instructions avoid negotiation per wagon. Ordinary trade, voluntary deliveries, storage, construction and investment remain available without public contracts.
 
-## 8. Contracts
+## 9. Contracts
 
 A contract is an optional offered commitment to achieve an outcome in exchange for specified compensation or world changes. Contracts are not the economy and must not be required for ordinary economic activity. The economy must operate when contract generation is disabled.
 
@@ -116,7 +197,7 @@ Rewards may include physical resources, locomotive parts, vehicles, workshop acc
 
 Example: a governor requests delivery of security equipment to an outpost. Delivery can restore its capability and cause raiders to retreat through normal threat behavior. An authored outcome may instead explicitly defeat/remove a designated threat or danger zone if the narrative warrants it. The governor grants access to a new region and reveals survey information. These are separate effects from the physical delivery.
 
-## 9. Projects and capabilities
+## 10. Projects and capabilities
 
 Construction, restoration, expansion and modernization require materials and simulation time. Projects specify location, owner, reserved supplies, required capabilities, work capacity, stages and completion effects. Deliver materials to local stockpiles; consume them according to defined stages. Construction may pause for shortages. Cancelled projects release unused reservations and account for consumed materials.
 
@@ -124,13 +205,13 @@ Rail construction can advance from reachable supply points using an aggregate lo
 
 Capabilities arise from operational infrastructure, knowledge, installed equipment and access. Distinguish knowing how to perform an activity, having the capacity to perform it and having current supplies. Capabilities may be local or network-scoped and can be lost when supporting infrastructure fails.
 
-## 10. Events and decisions
+## 11. Events and decisions
 
 A shared event framework supports systemic, narrative and physical occurrences. Authored definitions specify eligibility, context, evaluation interval or trigger, state-dependent probability, severity, cooldown, choices, effects and follow-ups. Scheduled random events use simulation time and reproducible random streams; physical encounters may be triggered by spatial conditions instead.
 
 Example: refugees arrive at a city suffering labor shortages. The responsible actor can accept, assist or refuse them; effects change actual population, food, housing and relationships. Player choices apply only where the player has authority or a meaningful investment decision; other actors resolve events autonomously. Events must persist through saves and have defined behavior if unanswered, including pause/deadline policy (open). Avoid popup spam and arbitrary disasters. Events and contracts may create one another but remain separate systems.
 
-## 11. Threats, damage and defense
+## 12. Threats, damage and defense
 
 Roaming raider bands and other threat sources are persistent map actors with position, mobility, awareness, strength, objectives and behavior. Encounters become eligible through proximity and other configured conditions, not arbitrary spawning beside trains. Threats can move, retreat, be defeated or change regional risk. Floods, landslides and accidents can use the same event/effect framework where appropriate.
 
@@ -138,13 +219,13 @@ Train condition is generic: wear and discrete damage can affect locomotive perfo
 
 Defense options include armor, security wagons, escorts, safer routes, local security facilities and negotiated passage. Protection costs resources, capacity, weight or time. Resolve encounters abstractly using configured capabilities and seeded outcomes; no tactical combat or individual soldiers initially. Detailed damage, detection, combat resolution and recovery rules remain open.
 
-## 12. Player experience and progression
+## 13. Player experience and progression
 
 The map is the main interface. Regional views show actors, trade, shortages, threats and opportunities; local views show stockpiles, facilities, freight and visible reconstruction; entity inspection explains rates, bottlenecks, reservations, contract terms and available actions. Show why a train waits, a factory stops or a contract cannot progress. Avoid requiring a spreadsheet to understand the world.
 
 A player may follow contracts or independently identify opportunities, trade, construct, distribute resources and observe consequences. Both are valid. Progress naturally moves from salvage to sustainable production, regional integration and advanced reconstruction, with different regions at different stages. Campaign milestones may include first connection, restored services, new territory, second settlement, sustainable manufacturing and a major infrastructure restoration. They are illustrative, not mandatory gates. Late-game constraints arise from finite production, storage, transport capacity and competing investments rather than artificial scaling.
 
-## 13. Implementation boundaries and approach
+## 14. Implementation boundaries and approach
 
 The selected approach is a shared autonomous simulation with optional contracts layered over it. A mission-only economy would undermine sandbox freedom; a global inventory/currency would undermine physical logistics; separate bespoke production systems would increase solo-development cost. Use composable data-driven processes and actor policies, without committing to a particular class hierarchy or ECS.
 
@@ -152,7 +233,7 @@ Keep the existing deterministic C# headless engine, CLI-first workflow, immutabl
 
 The existing roadmap remains an engineering sequence, not evidence that these gameplay systems exist. Its paid-delivery milestone should use physical compensation for the target design; legacy money examples are experiments, not a target currency system. Before implementation, update affected architecture/roadmap details explicitly.
 
-## 14. Incremental validation scope
+## 15. Incremental validation scope
 
 1. Generic actors and finite inventories: transfers, ownership, reservations, capacity upgrades, conservation.
 2. Unified processes: baseline/enhanced mine, food depletion, steel transformation, finite salvage and local energy; aggregate workforce allocation.
@@ -165,7 +246,7 @@ The existing roadmap remains an engineering sequence, not evidence that these ga
 
 Each gameplay increment must expose configurable CLI commands and read-only queries before Godot integration. Test invalid inputs, alternate scenarios, nonzero-tick save/load, split advances, deterministic replay and headless execution. Required cases include full output storage, exhausted food, competing supply allocations, workforce conservation, multiple-source 80 t procurement, transport-only ownership, reward exactly once, no-contract play, unseen actor evolution, and damage without premature block release. Use the repository verification commands when implementing code.
 
-## 15. Open decisions and scope limits
+## 16. Open decisions and scope limits
 
 Confirmed direction: grimdark reconstruction; autonomous scenario-independent world; hybrid railway ownership/municipal investment; barter without universal currency; gradual decline; procedural world plus authored discoveries; material/time construction; sandbox milestones; optional contracts; unified operational supply; capped upgradeable stockpiles; basic starting resources; events and roaming threats with damage/defense.
 
