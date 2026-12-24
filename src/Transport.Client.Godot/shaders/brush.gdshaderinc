@@ -1,8 +1,6 @@
 // Shared by everything that is painted. Colors stay in display space until the last step.
 global uniform bool layer_paint;
 global uniform bool layer_grain;
-// Long curved strokes that follow the shape of things, instead of noise.
-global uniform bool flow;
 // Soft light: wide warm and cold patches on the land, and haze.
 global uniform float soft;
 

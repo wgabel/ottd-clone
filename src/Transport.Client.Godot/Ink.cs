@@ -8,13 +8,9 @@ public enum Stuff { Plain, Rust, Wood, Brick, Plaster, Leaf, Bed, Glow }
 // Materials and layer switches of the comic look. Everything here is presentation and holds no game state.
 internal static class Ink
 {
-    public static readonly string[] Layers = ["layer_contact", "layer_grain"];
-    private static readonly bool[] on = [true, true];
-    private static readonly (string Name, bool Paint, bool Flow)[] Brushes = [("brushed", true, false), ("flowing strokes", true, true), ("off", false, false)];
-    private static int brush;
-    private static readonly (string Name, Vector3 Look)[] Outlines =
-        [("full", new(1, 1, 0)), ("medium", new(0.7f, 0.85f, 0)), ("light", new(0.5f, 0.65f, 0)), ("faint", new(0.4f, 0.4f, 0)),
-            ("colored", new(0.9f, 0.9f, 1)), ("colored, thin", new(0.6f, 0.75f, 1)), ("off", new(0, 0, 0))];
+    public static readonly string[] Layers = ["layer_paint", "layer_contact", "layer_grain"];
+    private static readonly bool[] on = [true, true, true];
+    private static readonly (string Name, Vector2 Look)[] Outlines = [("full", new(0.9f, 0.9f)), ("medium", new(0.6f, 0.75f)), ("off", new(0, 0))];
     private static int outline;
     private static bool windy = true;
     private static float metres;
@@ -23,7 +19,7 @@ internal static class Ink
     private const float Span = 96, Reach = 9;
     private static ImageTexture? dabs;
 
-    public static ShaderMaterial Paint(bool standing, Vector3 sway = default) => Material("paint", 0, ("standing", standing), ("sun", Sun), ("sway", sway), ("dabs", Dabs()), ("span", Span), ("reach", Reach));
+    public static ShaderMaterial Paint(bool standing, Vector3 sway = default) => Material("paint", 0, ("standing", standing), ("sun", Sun), ("sway", sway));
     // Paint for things that move. It carries its own ambient occlusion, drawn just before that of the map.
     public static ShaderMaterial Carried()
     {
@@ -50,20 +46,10 @@ internal static class Ink
     public static void Register()
     {
         foreach (string layer in Layers) RenderingServer.GlobalShaderParameterAdd(layer, RenderingServer.GlobalShaderParameterType.Bool, true);
-        RenderingServer.GlobalShaderParameterAdd("ink", RenderingServer.GlobalShaderParameterType.Vec3, Outlines[outline].Look);
-        RenderingServer.GlobalShaderParameterAdd("layer_paint", RenderingServer.GlobalShaderParameterType.Bool, true);
-        RenderingServer.GlobalShaderParameterAdd("flow", RenderingServer.GlobalShaderParameterType.Bool, false);
-        RenderingServer.GlobalShaderParameterAdd("soft", RenderingServer.GlobalShaderParameterType.Float, 0f);
+        RenderingServer.GlobalShaderParameterAdd("ink", RenderingServer.GlobalShaderParameterType.Vec2, Outlines[outline].Look);
+        RenderingServer.GlobalShaderParameterAdd("soft", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("wind", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("glow", RenderingServer.GlobalShaderParameterType.Float, 1f);
-    }
-
-    public static string NextBrush()
-    {
-        brush = (brush + 1) % Brushes.Length;
-        RenderingServer.GlobalShaderParameterSet("layer_paint", Brushes[brush].Paint);
-        RenderingServer.GlobalShaderParameterSet("flow", Brushes[brush].Flow);
-        return Brushes[brush].Name;
     }
 
     public static string NextOutline()

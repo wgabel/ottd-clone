@@ -3,15 +3,13 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform, fog_disabled;
 // Width and opacity of the lines along edges. Grass, twigs and rails keep their own. Zero opacity hides everything.
-// The third value draws ink in a dark shade of what it belongs to instead of black.
-global uniform vec3 ink;
+global uniform vec2 ink;
 #include "wind.gdshaderinc"
 // Copies that stand still each get their own gaps. Moving ones would flicker.
 uniform bool standing = false;
 varying flat float seed;
 varying flat float width;
 varying flat float opacity;
-varying flat float edge;
 varying vec2 along;
 
 float h(float x) { return fract(sin(x * 91.7) * 4375.5); }
@@ -33,7 +31,6 @@ void vertex() {
 	float pixels = abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5;
 	bool on = ink.y > 0.0, outline = false;
 	opacity = 1.0;
-	edge = step(0.5, kind);
 	if (kind > 0.5) { w *= ink.x; opacity = ink.y; }
 	if (kind > 2.5) on = on && (s1 > 0.0 || dot(CUSTOM1.xyz, CUSTOM1.xyz) == 0.0);
 	else if (kind > 0.5) {
@@ -67,12 +64,6 @@ void fragment() {
 	float r = noise(vec2(along.x * 9.0 + seed * 50.0, along.y * 1.5));
 	if (width > 2.2 && abs(along.y) > 0.72 + r * 0.5) discard;
 	if (width > 4.0 && along.x > 0.72 && noise(vec2(along.x * 5.0, along.y * 5.0 + seed * 90.0)) > 0.72) discard;
-	// Ink has no alpha and carries the color of its model. Light strokes are drawn as they are.
-	vec3 c = COLOR.rgb;
-	if (COLOR.a < 0.5) {
-		vec3 own = max(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.4), 0.0) * mix(0.42, 0.3, edge);
-		c = mix(vec3(0.078, 0.035, 0.047), own, ink.z);
-	}
-	ALBEDO = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+	ALBEDO = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
 	ALPHA = opacity;
 }

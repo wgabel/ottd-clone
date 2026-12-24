@@ -7,9 +7,16 @@ using System.Linq;
 internal sealed class Sketch(int seed)
 {
     public const string Black = "14090c";
-    // What strokes without a color of their own belong to. The shader makes ink of it, black or a dark shade.
+    // The color of what is drawn. Strokes without a color of their own get a dark shade of it.
     public string Own = "6b5a55";
-    private static Color Tint(string color) => new(color) { A = 0 };
+    // Ink is darker and stronger than the paint beside it, and darkest along edges.
+    private static Color Shade(string color, int kind)
+    {
+        var c = new Color(color);
+        float gray = c.R * 0.3f + c.G * 0.6f + c.B * 0.1f, dark = kind == 0 ? 0.42f : 0.3f;
+        float Part(float v) => Math.Max(0, gray + (v - gray) * 1.4f) * dark;
+        return new(Part(c.R), Part(c.G), Part(c.B));
+    }
     private readonly Random random = new(seed);
     private readonly record struct Line(Vector3 A, Vector3 B, float Width, int Taper, float Bow, Color Color, int Kind, Vector3 N, Vector3 Other, float Seed);
     private readonly List<Vector3> points = [], normals = [];
@@ -36,7 +43,7 @@ internal sealed class Sketch(int seed)
     // Taper 0 is a pen stroke, 1 thins towards the end, 2 swells in the middle and 3 has constant width.
     // Kind 0 is always drawn, 1 is a hard edge, 2 only an outline and 3 a mark on the face that n belongs to.
     public void Stroke(Vector3 a, Vector3 b, float width, int taper = 0, float bow = 0, string? color = null, int kind = 0, Vector3 n = default, Vector3 other = default) =>
-        Add(Frame * a, Frame * b, width, taper, bow, color == null ? Tint(Own) : new Color(color), kind, (Frame.Basis * n).Normalized(), (Frame.Basis * other).Normalized());
+        Add(Frame * a, Frame * b, width, taper, bow, color == null ? Shade(Own, kind) : new Color(color), kind, (Frame.Basis * n).Normalized(), (Frame.Basis * other).Normalized());
 
     private void Add(Vector3 a, Vector3 b, float width, int taper, float bow, Color color, int kind, Vector3 n, Vector3 other) =>
         lines.Add(new(a, b, width, taper, bow, color, kind, n, other, random.NextSingle()));
@@ -80,7 +87,7 @@ internal sealed class Sketch(int seed)
             for (int i = 0; i < pieces; i++)
             {
                 float to = i == pieces - 1 ? 1 : (i + Next(0.8f, 1.05f)) / pieces, gap = length > 1.4f ? Next(-0.02f, 0.05f) / pieces : 0;
-                Add(a.Lerp(b, from + gap), a.Lerp(b, Math.Min(1.02f, to)), width * Next(0.75f, 1.3f), 0, Next(-0.012f, 0.012f), Tint(color), kind, n, m);
+                Add(a.Lerp(b, from + gap), a.Lerp(b, Math.Min(1.02f, to)), width * Next(0.75f, 1.3f), 0, Next(-0.012f, 0.012f), Shade(color, kind), kind, n, m);
                 from = to + (length > 2.4f && Chance(0.3) ? Next(0.02f, 0.1f) / pieces : 0);
             }
             if (kind != 1 || other == null || length < 1.2f || width < 0.08f) continue;
@@ -107,7 +114,7 @@ internal sealed class Sketch(int seed)
         for (int i = 0, count = random.Next(3, 8); i < count; i++)
         {
             var p = a.Lerp(b, Math.Min(0.98f, start + i * 0.19f / length)) + shaded * 0.02f;
-            Add(p, p + into * Next(0.25f, 0.8f) + run * 0.15f, 0.07f, 1, 0, Tint(color), 3, shaded, shaded);
+            Add(p, p + into * Next(0.25f, 0.8f) + run * 0.15f, 0.07f, 1, 0, Shade(color, 3), 3, shaded, shaded);
         }
     }
 
