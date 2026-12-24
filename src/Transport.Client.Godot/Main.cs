@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using Transport.Persistence;
@@ -14,12 +15,12 @@ public partial class Main : Node3D
     private readonly Label caption = new();
     private Session game = Session.PineCrossing(Seed);
     private Railway railway => game.Railway;
-    private Transport.World.Window scenery = Preview.Bounds;
+    private readonly SceneryTiles scenery = new();
+    private (RailMap? Map, bool Shown, ImmutableArray<RailPath> Paths) rails = (null, true, []);
     private readonly BuildOverlay overlay = new() { Visible = false };
     private bool building, signalTool, openedConstruction;
     private BuildPoint? anchor;
     private Vector2? lastCursor;
-    private Node3D? scene;
     private bool showRails = true;
     private float yaw = -0.57f, zoom = 65;
     private Vector3 focus;
@@ -61,6 +62,7 @@ public partial class Main : Node3D
         AddChild(overlay);
         AddChild(panel);
         AddChild(posts);
+        AddChild(scenery);
         AddChild(bar);
         bar.PauseToggled += () => paused = !paused;
         bar.SpeedChosen += chosen => { speed = chosen; paused = false; };
@@ -69,20 +71,22 @@ public partial class Main : Node3D
         files = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, Filters = ["*.rail.json;Railway saves", "*.json;JSON files"], UseNativeDialog = true };
         files.FileSelected += file => { if (files.FileMode == FileDialog.FileModeEnum.SaveFile) SaveGame(file); else OpenGame(file); };
         AddChild(files);
-        ShowScene(true);
         RunArguments(OS.GetCmdlineUserArgs());
+        ShowScenery(true);
     }
 
-    private int ShowScene(bool show)
+    // Follows the camera, the track and the R key. Cheap when nothing changed, so it runs every frame.
+    private void ShowScenery(bool wait = false)
     {
-        showRails = show;
-        if (scene != null) { RemoveChild(scene); scene.QueueFree(); }
-        scene = new Node3D();
-        AddChild(scene);
-        var world = Preview.World(game.Seed, railway.Rules.PineForest, show ? [.. railway.Tracks.Select(t => t.Path)] : []);
-        int count = Diorama.Build(scene, world, scenery);
-        Refresh();
-        return count;
+        if (!ReferenceEquals(rails.Map, railway.Map) || rails.Shown != showRails)
+            rails = (railway.Map, showRails, showRails ? [.. railway.Tracks.Select(t => t.Path)] : []);
+        var size = GetViewport().GetVisibleRect().Size;
+        var corners = new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(Ground).Select(p => new Vector2(p.X, p.Z)).ToArray();
+        var view = new Rect2(corners[0], Vector2.Zero);
+        foreach (var corner in corners) view = view.Expand(corner);
+        // Trees just outside the picture still cast shadows into it.
+        scenery.Aim(game.Seed, railway.Rules.PineForest, rails.Paths, view.Grow(64));
+        if (wait) scenery.Finish(); else scenery.Advance(3);
     }
 
     // Turns real time into whole ticks. A frame never makes up for more than a quarter of a second.
@@ -184,27 +188,15 @@ public partial class Main : Node3D
             focus = new Vector3((float)middle.X, 0, (float)middle.Y);
             PositionCamera();
         }
-        ShowScene(true);
+        showRails = true;
+        Refresh();
+        ShowScenery(true);
         Tell($"Opened {Path.GetFileName(file)}. Press Space to run time.");
     }
 
     private void PositionCamera()
     {
         lastCursor = null;
-        // Rebuild scenery in coarse steps without constraining the construction coordinates.
-        int x = (int)Math.Round(focus.X / 600) * 600;
-        int y = (int)Math.Round(focus.Z / 480) * 480;
-        var viewport = GetViewport().GetVisibleRect().Size;
-        float reach = zoom * 0.5f * new Vector2(viewport.X / viewport.Y, 1.35f).Length();
-        int padding = Math.Max(0, (int)Math.Ceiling((reach - 240) / 256)) * 256;
-        var home = Preview.Bounds;
-        var next = new Transport.World.Window(x + home.Left - padding, y + home.Bottom - padding,
-            x + home.Right + padding, y + home.Top + padding);
-        if (next != scenery)
-        {
-            scenery = next;
-            if (scene != null) ShowScene(showRails);
-        }
         camera.Size = zoom;
         // Back away at wide orthographic zoom so the near plane stays above the ground.
         camera.Position = focus + new Vector3(0, 140, 124).Rotated(Vector3.Up, yaw) * Mathf.Max(1f, zoom / 240f);
@@ -286,7 +278,7 @@ public partial class Main : Node3D
             zoom = Mathf.Max(zoom, 230f);
             PositionCamera();
         }
-        if (!showRails) ShowScene(true);
+        showRails = true;
         PreviewBuild(GetViewport().GetMousePosition());
     }
 
@@ -304,7 +296,7 @@ public partial class Main : Node3D
             anchor = null;
             lastCursor = null;
             notice = null;
-            if (undo && Apply("track", "undo")) ShowScene(true);
+            if (undo) Apply("track", "undo");
             return true;
         }
         if (!building || input is not InputEventMouseButton { Pressed: true } button) return false;
@@ -320,10 +312,7 @@ public partial class Main : Node3D
             if (signalTool) ClickSignal(point);
             else if (anchor is not { } from) anchor = point;
             else if (Apply("track", "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}"))
-            {
-                ShowScene(true);
                 anchor = point;
-            }
         }
         else return false;
         lastCursor = null;
@@ -373,7 +362,7 @@ public partial class Main : Node3D
         }
         else if (input is InputEventKey { Pressed: true, Echo: false } key)
         {
-            if (key.Keycode == Key.R) ShowScene(!showRails);
+            if (key.Keycode == Key.R) showRails = !showRails;
             if (key.Keycode == Key.M)
             {
                 focus = Vector3.Zero;
@@ -393,6 +382,7 @@ public partial class Main : Node3D
         double elapsed = clock.Elapsed.TotalSeconds;
         clock.Restart();
         Elapse(elapsed);
+        ShowScenery();
         if (building) PreviewBuild(GetViewport().GetMousePosition());
         int turn = (Input.IsKeyPressed(Key.E) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) ? 1 : 0);
         if (turn == 0) return;

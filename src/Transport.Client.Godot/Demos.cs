@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Transport.Persistence;
+using Transport.Presentation;
 using Transport.Simulation;
 using Transport.World;
 
@@ -66,10 +67,34 @@ public partial class Main
         paused = true;
         var home = camera.Transform;
 
-        // The same view with and without the railway.
-        int trees = ShowScene(true), forest = ShowScene(false);
-        if (!Passed($"Trees {trees} with the railway and {forest} without",
-            trees == 3092 && forest == 3163 && ShowScene(true) == trees && railway.Tracks.Length == tracks)) return false;
+        // Tiles together hold exactly the trees of one large sample, with and without the railway.
+        bool Matches()
+        {
+            ShowScenery(true);
+            var paths = showRails ? railway.Tracks.Select(t => t.Path) : [];
+            return scenery.Trees == ForestGenerator.Sample(Preview.World(game.Seed, true, [.. paths]), scenery.Bounds).Count();
+        }
+        bool tiled = Matches();
+        int trees = scenery.Trees;
+        Press(Key.R);
+        tiled &= Matches() && scenery.Trees > trees;
+        Press(Key.R);
+        if (!Passed("Scenery tiles match one large sample", tiled && Matches() && scenery.Trees == trees && railway.Tracks.Length == tracks)) return false;
+
+        // A small move keeps what is there. An edit replaces only the tiles it touches.
+        int built = scenery.Builds;
+        focus += new Vector3(1, 0, 0);
+        PositionCamera();
+        ShowScenery(true);
+        bool kept = scenery.Builds == built;
+        Apply("track", "build", "0", "60", "20", "60");
+        ShowScenery(true);
+        kept &= scenery.Builds > built && scenery.Builds - built <= 4;
+        Apply("track", "undo");
+        kept &= Matches() && scenery.Trees == trees;
+        focus = Vector3.Zero;
+        PositionCamera();
+        if (!Passed("Scenery is rebuilt only where it changed", kept)) return false;
 
         // One second at normal speed is twenty ticks and at 10x two hundred. A long stall is dropped.
         Elapse(0.5);
@@ -136,13 +161,13 @@ public partial class Main
         void ClickLast() => Click((int)Math.Round(spot.X), (int)Math.Round(spot.Y));
         ClickLast();
         int count = railway.Tracks.Length;
-        bool kept = railway.Signals.Length == 5;
+        bool locked = railway.Signals.Length == 5;
         Press(Key.Z);
-        kept &= railway.Tracks.Length == count && notice!.Contains("Remove the signals");
+        locked &= railway.Tracks.Length == count && notice!.Contains("Remove the signals");
         ClickLast();
         ClickLast();
         ClickLast();
-        if (!Passed("Track with a signal cannot be undone", kept && railway.Signals.Length == 4)) return false;
+        if (!Passed("Track with a signal cannot be undone", locked && railway.Signals.Length == 4)) return false;
 
         // Construction does not depend on the scenery around the starting line.
         Press(Key.Escape);
@@ -158,7 +183,8 @@ public partial class Main
         Look(3000, 1200, 260);
         Click(2900, 1200);
         Click(3100, 1200);
-        far &= railway.Tracks[^1].Path.LengthMm == 200000 && scenery.Left > 600;
+        ShowScenery(true);
+        far &= railway.Tracks[^1].Path.LengthMm == 200000 && scenery.Bounds.Left > 600;
         Press(Key.Z);
         if (!Passed("Map overview, long track and remote construction", far && railway.Tracks.Length == count)) return false;
 
@@ -169,7 +195,7 @@ public partial class Main
             SaveGame(file);
             string expected = game.ToJson();
             game = Session.PineCrossing(Seed);
-            ShowScene(true);
+            Refresh();
             bool changed = posts.Showing == 0;
             OpenGame(file);
             bool restored = game.ToJson() == expected && posts.Showing == 4 && paused && !building;
