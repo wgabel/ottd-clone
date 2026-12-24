@@ -52,6 +52,7 @@ Approved by the project owner on 2026-12-24. Not implemented yet. The current pr
 - A **signal** is a boundary between blocks. It is green when the block behind it is free and red otherwise. It makes no decisions.
 - A **one-way signal** is the same signal, but trains cannot pass it from the other side.
 - Track and signals can be changed only in a free block.
+- Track and signals are the only building tools. Passing loops, turning loops and larger layouts are not separate objects. The player makes them from track and signals.
 
 ### Train movement
 
@@ -90,21 +91,26 @@ The game keeps a list of messages for the player, each with a level: info, warni
 
 ### Passing loops and blocked trains
 
-A passing loop needs signals at both ends of both tracks. Otherwise the junctions join the two tracks into one block and only one train can enter.
+A passing loop is an ordinary layout of track and signals. It needs signals at both ends of both tracks. Otherwise the junctions join the two tracks into one block and only one train can enter.
 
 Trains can block each other. This follows from the track layout and is for the player to solve. The game does not detect, predict or prevent it, does not warn about it and does not limit the number of trains.
+
+As a temporary solution, the player can remove a train from the map together with its cargo. This is to be replaced by something better. See the idea of slow reversing below.
 
 ### Not decided
 
 Ask the project owner before implementing any of these.
 
-- How the player clears trains that block each other head-on, since trains cannot reverse.
+- What replaces removing a train that is blocked head-on. The leading idea is that trains can reverse very slowly, back to the previous station, so the player can build a way around. This would change the forward-only rule.
 - What happens to the trains, their cargo and the track after a collision.
 - What happens when a train is too heavy for its locomotive, and whether a train can have more than one.
 - Whether a station stores cargo itself or loads directly from actors in reach.
 - How trees that a sawmill uses are represented and whether they run out. Forests are decoration today.
 
-Idea for later: an order that waits for another train to unload before loading. Waiting until the station has the cargo would give a similar result without trains knowing about each other.
+Ideas for later:
+
+- Track placed close to other track can snap beside it, so that layouts look tidy.
+- An order that waits for another train to unload before loading. Waiting until the station has the cargo would give a similar result without trains knowing about each other.
 
 ## 5. Resources, inventories and storage
 
