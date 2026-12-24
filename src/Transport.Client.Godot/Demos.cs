@@ -157,7 +157,7 @@ public partial class Main
         // Switching a layer of the picture never touches the game.
         string untouched = game.ToJson();
         bool switched = true;
-        foreach (var key in new[] { Key.F1, Key.F2, Key.F3, Key.F4 })
+        foreach (var key in new[] { Key.F1, Key.F2, Key.F3, Key.F4, Key.F5 })
         {
             Press(key);
             switched &= notice!.EndsWith("off");

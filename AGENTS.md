@@ -240,6 +240,7 @@ Aim for an inked comic book about a ruined industrial world, with an orthographi
 - Outlines are short separate pen strokes with their own width, bend and gaps. Never draw continuous straight lines along mesh edges. Outer edges are heavy, inner ones thin or missing. `Sketch` makes the strokes from the edges of a model.
 - Color is flat paint in two tones, peach in the sun and violet in the shade. Gradients are made of brush dabs. Ambient occlusion is painted in violet steps, never as a soft gray blur.
 - Keep pure red and green for signals. Lamps and the bright line on each rail are drawn above shade and grain.
+- Wind bends plants in the shader only. It ignores pause and game speed and never reaches the simulation. Paint and ink share one function in `wind.gdshaderinc`.
 - Strokes thin out with zoom and the ground gets calmer, so that the network stays readable on the whole map.
 
  Keep signals, junctions and routes legible at network scale. Use frustum culling, chunk meshes, GPU instancing and level of detail. Sample visible wagon transforms in the client. Smoke, pedestrians, machinery and water effects are cosmetic. Culling never suspends simulation.
