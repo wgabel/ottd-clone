@@ -2,7 +2,7 @@
 
 A railway simulation that runs without graphics. The player builds with two tools, track and signals. Junctions, passing loops and turning loops are ways of laying track, not separate objects.
 
-> **This version has no trains.** The traffic model is being replaced in stages. This is stage 1, with track, signals and blocks, in the terminal and the desktop game. Trains, depots and stations come next.
+> **Trains run only in the terminal so far.** The traffic model is being replaced in stages. The desktop game has track, signals and blocks. Depots and trains come to it next, then stations and cargo.
 
 ![A passing loop with four signals. Each color is one block](docs/passing-loop.png)
 
@@ -25,7 +25,7 @@ On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for
 | `Space`, `1` to `4` | Pause and choose the speed. Nothing moves yet. |
 | `Ctrl+S`, `Ctrl+O` | Save and open. The terminal uses the same files. |
 
-Signals are always green, because every block is free while there are no trains.
+The desktop game does not show depots, trains or red signals yet, even if a save from the terminal has them.
 
 ## Play from the terminal
 
@@ -34,6 +34,7 @@ From the repository root with .NET 11, run an example or open an interactive ses
 ```powershell
 dotnet run --project src/Transport.CLI -- --script examples/passing-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/turning-loop.rail
+dotnet run --project src/Transport.CLI -- --script examples/two-trains.rail
 dotnet run --project src/Transport.CLI -- --session demo.rail.json shell
 ```
 
@@ -48,13 +49,20 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `track list`, `track undo` | List track or remove the latest piece. |
 | `signal add X Y [--towards X2 Y2]` | Place a two-way signal, or a one-way signal for trains heading to the side of X2 Y2. |
 | `signal turn X Y` | Change the nearest signal from two-way to one-way, then to the other direction, then back. |
-| `signal remove X Y`, `signal list` | Remove the nearest signal or list all of them. |
-| `block list` | List the blocks that track and signals make. |
+| `signal remove X Y`, `signal list` | Remove the nearest signal or list all of them with their lights. |
+| `block list` | List the blocks and the trains that occupy them. |
+| `depot add X Y`, `depot remove N`, `depot list` | Place a depot at an open end of track, remove an empty one or list all. |
+| `train create DEPOT` | Create an empty train in a depot. |
+| `train attach N locomotive\|wagon [COUNT]`, `train detach ...` | Change a train parked in a depot. |
+| `train send N DEPOT` | Send a parked train to another depot. |
+| `train stop N`, `train start N` | Brake to a stop, or continue. |
+| `train remove N` | Take a train off the map. |
+| `train list` | Show each train, its speed and blocks, and what it waits for. |
 | `route find X Y X2 Y2 [--towards X3 Y3]` | Show the shortest way for a train that only moves forward. |
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
 | `map render [X Y WIDTH]` | Draw the map. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 6. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 7. Older formats are rejected while the game is in early development.
 
 ## Lay track
 
@@ -62,7 +70,8 @@ Either end of new track can lie in open ground, at the end of other track or any
 
 - Curves need a radius of at least 30 m and track needs a length of at least 8 m.
 - Track keeps 6.25 m from other track. Joined tracks may run closer within 30 m of their junction, so a branch has to curve away by then.
-- `track undo` removes track in reverse order. Remove the signals on it first.
+- `track undo` removes track in reverse order. Remove the signals and depots on it first.
+- Track and signals in a block that a train occupies cannot be changed.
 
 The limits are options of `world create`.
 
@@ -75,6 +84,18 @@ A passing loop needs a signal at both ends of both tracks, as in the [example](e
 ## Turn trains round
 
 Trains only move forward. `route find` therefore never reverses. In the [turning loop example](examples/turning-loop.rail) a train heading right from x = 50 reaches x = 10 behind it after going round the loop.
+
+## Run trains
+
+A train belongs to a depot, which stands at an open end of track. Give the train a locomotive and any number of wagons, then send it to another depot. Each trip is sent by hand. The [example](examples/two-trains.rail) runs two trains past each other.
+
+- The locomotive reaches 36 km/h in 20 seconds and stops within 50 m. Each vehicle takes up 13 m.
+- A train asks for the block behind a signal at the last moment it can still brake. If the block is occupied, it stops at the signal.
+- At a junction it takes the shortest way whose next block is free and occupies that block at once. If there is none, it waits before the junction.
+- A block is free once the last wagon has left it. When several trains want one block, the lowest number gets it.
+- If the way to the destination is gone, the train stops and reports `lost`. Use `train start` once there is a way again.
+- If a block is shorter than the braking distance, a train can pass a red signal. Trains that touch have crashed. They stay on the track until you remove them.
+- Trains can block each other. Remove one to clear the way.
 
 ## Check the prototype
 

@@ -8,7 +8,7 @@ Verify each construction milestone in an empty open world and an explicitly boun
 
 ## Starting point
 
-The CLI runs the headless `Transport.Persistence.Session` with one tick clock and one save format. The traffic model is being replaced, see [below](#traffic-model). The Godot client shows and builds track, signals and blocks. It has no trains. It draws trees and rails in 256 m tiles that workers prepare, so moving the camera does not rebuild the scene. Benchmark the linear clearance scan and rebuilding the whole map after each edit before scaling the world. The economy and Windows export verification remain open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and grade comparisons remain pending.
+The CLI runs the headless `Transport.Persistence.Session` with one tick clock and one save format. The traffic model is being replaced, see [below](#traffic-model). The Godot client shows and builds track, signals and blocks. It does not show depots and trains yet. It draws trees and rails in 256 m tiles that workers prepare, so moving the camera does not rebuild the scene. Benchmark the linear clearance scan and rebuilding the whole map after each edit before scaling the world. The economy and Windows export verification remain open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and grade comparisons remain pending.
 
 **Platform** — Windows desktop first. Godot 4 .NET with Forward+ is the selected graphical client. No browser build. Keep the simulation, CLI and text renderer independent of Godot.
 
@@ -21,11 +21,16 @@ Keep the [architecture contracts](../AGENTS.md). Persist seeds, meaningful edits
 The [approved rules](GAME_DESIGN.md#4-railway-traffic) replace the former model, which reserved track up to the next refuge, reversed trains and limited their number. That code was removed in stage 1. Each stage needs its own [approval](../AGENTS.md#approval-before-implementation).
 
 1. **Track, signals and blocks.** Implemented headlessly, in the CLI and in the Godot client. `Railway` holds two lists, track and signals. A track keeps its shape and the places where its ends join earlier track, so a junction never splits stored geometry. `RailMap` is an immutable view derived from both lists. It holds connections and blocks and finds the shortest way for a train that never reverses. It is rebuilt after each edit and never saved.
-2. **Trains and depots.** Not described or approved yet.
+2. **Trains and depots (2a).** Approved on 2026-12-24. Implemented headlessly and in the CLI. The Godot client follows. A train stores the pieces of track from its last wagon to its next decision. Its blocks and signal lights are derived from them. Every moving train is visited on every tick, in order of its number, which is the simple reference model of the first milestone. Nothing runs while no train moves or can change its mind.
+3. **Wreckage and damage (2b).** Not described or approved yet. Until then crashed trains hold the track until the player removes them.
 
 New track is a straight, an arc or two arcs that meet smoothly. Checks cover hand-computed layouts, 20,000 random curves and 150 random railways whose blocks and ways are compared with independent calculations.
 
-Open: editing only free blocks once trains occupy them, showing which blocks are occupied, and removing any track rather than only the latest.
+Trains are checked against distances worked out by hand and with random traffic on 120 random railways. The random test compares occupied blocks with the track under each train, and tick-by-tick runs with long runs that reload midway.
+
+One rough measurement on 2026-12-24 (one core of a Xeon at 2.10 GHz, Release, .NET 11, 50 and 200 trains of nine vehicles on separate 20 km lines with a signal every 500 m) took 50 to 140 ns per train and tick and allocated about 10 bytes per train and tick. It did not cover congestion or dense junctions.
+
+Open: removing any track rather than only the latest, changing the destination of a train under way, and dense traffic measurements.
 
 ## Separation required at every step
 

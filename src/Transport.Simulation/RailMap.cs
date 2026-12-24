@@ -23,6 +23,9 @@ public readonly record struct TrackPiece(int Track, long FromMm, long ToMm, int 
 public readonly record struct RouteLeg(int Track, long FromMm, long ToMm, int Block);
 public sealed record RailRoute(ImmutableArray<RouteLeg> Legs, long LengthMm);
 
+// What a train meets at the far end of a piece. Through means that there is exactly one way on and no signal.
+internal enum Ahead { Through, Junction, Signal, End }
+
 // Connections and blocks derived from track and signals. Immutable, so any reader may keep it. Never saved.
 //
 // Every place where pieces meet is a node with two sides. A train that arrives from one side leaves on the other,
@@ -222,6 +225,78 @@ public sealed class RailMap
         return new([.. found.Where(f => f.From != f.To).Select(f => (Piece: Pieces[f.State / 2], f.From, f.To))
             .Select(f => new RouteLeg(f.Piece.Track, f.Piece.FromMm + f.From, f.Piece.FromMm + f.To, f.Piece.Block))], best);
     }
+
+    // The rest serves trains. A state is twice the number of a piece, plus one for travel against its track.
+
+    private (Node Node, bool After) FarEnd(int state) => state % 2 == 0 ? ends[state / 2] : starts[state / 2];
+    private static List<int> Enter(List<Contact> contacts) => [.. contacts.Select(c => 2 * c.Piece + (c.AtEnd ? 1 : 0))];
+
+    internal int BlockOf(int state) => Pieces[state / 2].Block;
+    internal bool StartsAtSignal(int state) => FarEnd(state ^ 1).Node.Signal != null;
+    internal IEnumerable<int> BlocksAt(TrackPoint point) => At(point).Select(p => Pieces[p.Piece].Block).Distinct();
+    internal int BlockBeside(TrackPoint signal, bool after) => Pieces[nodes[signal].Side(after)[0].Piece].Block;
+
+    internal int? StateOf(TrainLeg leg)
+    {
+        if (leg.Track < 0 || leg.Track >= tracks.Length) return null;
+        for (int i = firstPiece[leg.Track]; i < firstPiece[leg.Track + 1]; i++)
+            if (Pieces[i].FromMm == Math.Min(leg.FromMm, leg.ToMm) && Pieces[i].ToMm == Math.Max(leg.FromMm, leg.ToMm))
+                return 2 * i + (leg.FromMm < leg.ToMm ? 0 : 1);
+        return null;
+    }
+
+    internal Ahead AheadOf(int state)
+    {
+        var (node, after) = FarEnd(state);
+        return node.Signal != null ? Ahead.Signal : node.Side(!after).Count switch { 0 => Ahead.End, 1 => Ahead.Through, _ => Ahead.Junction };
+    }
+
+    // States a train may enter after this one, or on leaving an open end of track.
+    internal List<int> Exits(int state)
+    {
+        var (node, after) = FarEnd(state);
+        return node.Signal is { } way && way == (after ? SignalWay.Forward : SignalWay.Backward) ? [] : Enter(node.Side(!after));
+    }
+    internal List<int> Exits(TrackPoint end) => Enter([.. nodes[end].Before, .. nodes[end].After]);
+
+    // Shortest way from one of the given states to an end of track. With free, the first signal on the way must lead
+    // into a block for which it returns true. Ties resolve by the order of pieces.
+    internal List<int>? FindWay(List<int> from, TrackPoint to, Func<int, bool>? free = null)
+    {
+        var goal = nodes[to];
+        // Each state counts twice, before and after the first signal.
+        var cost = new Dictionary<int, long>();
+        var previous = new Dictionary<int, int>();
+        var queue = new PriorityQueue<int, (long, int)>();
+        void Visit(int state, bool behindSignal, long spent, int origin)
+        {
+            int key = 2 * state + (behindSignal ? 1 : 0);
+            spent += Pieces[state / 2].LengthMm;
+            if (cost.TryGetValue(key, out long known) && known <= spent) return;
+            (cost[key], previous[key]) = (spent, origin);
+            queue.Enqueue(key, (spent, key));
+        }
+        foreach (int state in from) Visit(state, free == null, 0, -1);
+        while (queue.TryDequeue(out int key, out var order))
+        {
+            if (order.Item1 != cost[key]) continue;
+            int state = key / 2;
+            if (FarEnd(state).Node == goal)
+            {
+                var way = new List<int>();
+                for (; key >= 0; key = previous[key]) way.Add(key / 2);
+                way.Reverse();
+                return way;
+            }
+            bool behind = key % 2 == 1, signal = AheadOf(state) == Ahead.Signal;
+            foreach (int next in Exits(state))
+                if (behind || !signal || free!(BlockOf(next))) Visit(next, behind || signal, order.Item1, key);
+        }
+        return null;
+    }
+
+    // Block behind the first signal on a way.
+    internal int NextBlock(List<int> way) => BlockOf(way.Skip(1).FirstOrDefault(StartsAtSignal, way[^1]));
 
     // Distance along connected track from a point to the nearest part of each track, in any direction, up to a limit.
     internal Dictionary<int, long> Reach(TrackPoint from, long limitMm)

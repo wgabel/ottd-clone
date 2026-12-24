@@ -35,14 +35,16 @@ Use the same validated actions for player and autonomous organizations. Competin
 
 ## 4. Railway traffic
 
-Approved by the project owner on 2026-12-24. Track, signals, blocks and finding a way are [implemented](ROADMAP.md#traffic-model). Trains, depots, stations, orders and the game log are not. The block and signal principles follow OpenTTD.
+Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and trains are [implemented](ROADMAP.md#traffic-model), trains in the terminal only. Stations, orders, wreckage and the game log are not. The block and signal principles follow OpenTTD.
 
 ### Trains and depots
 
 - A depot is already on the map as an actor, or the player builds it.
 - The player creates a train in a depot as an abstract object, then adds or removes locomotives and wagons. Trains can be changed and upgraded only in a depot.
+- A train has at most one locomotive for now.
 - A train without a locomotive still exists but cannot leave the depot.
-- Locomotives differ in statistics such as speed, acceleration and power. A more powerful one can pull more tonnes of cargo.
+- Locomotives differ in statistics such as speed, acceleration and power. A more powerful one can pull more tonnes of cargo. The first locomotive reaches 36 km/h in 20 seconds and brakes within 50 m. Weight does not matter yet.
+- A depot stands at an open end of track and holds any number of trains. It can be removed only when empty. Depots and trains cost nothing yet.
 - A train inside a depot occupies no track. It leaves when the first block is free. It always leaves front first, so a depot at the end of a line also lets trains turn round.
 
 ### Track, blocks and signals
@@ -68,6 +70,8 @@ Trains are processed one after another in order of their number. If two ask for 
 Trains accelerate and brake gradually. If blocks are too short for a train to stop in time, it passes the red signal and can collide with another train. That is the result of the player's track layout. The game does not prevent it.
 
 A collision destroys the trains and their cargo and leaves wreckage. The player has to clear it with the tool for removing objects and gets nothing in return, so a collision is always a loss.
+
+Until wreckage is implemented, trains that collide stop for good and block the track until the player removes them.
 
 The player can stop a train at any moment and start it again with a button. A waiting train shows which block it is waiting for and for how long.
 
@@ -105,7 +109,7 @@ Ask the project owner before implementing any of these.
 
 - What replaces removing a train that is blocked head-on. The leading idea is that trains can reverse very slowly, back to the previous station, so the player can build a way around. This would change the forward-only rule.
 - Whether wreckage keeps its blocks occupied until it is cleared, and whether a collision damages the track.
-- What happens when a train is too heavy for its locomotive, and whether a train can have more than one.
+- What happens when a train is too heavy for its locomotive, and whether a train can later have more than one.
 - Whether a station stores cargo itself or loads directly from actors in reach.
 - How trees that a sawmill uses are represented and whether they run out. Forests are decoration today.
 

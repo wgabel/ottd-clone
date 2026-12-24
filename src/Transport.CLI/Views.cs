@@ -6,13 +6,14 @@ using Transport.World;
 internal static class Views
 {
     internal static void Status(Session s) =>
-        Console.WriteLine($"seed={s.Seed} tick={s.Tick} tracks={s.Railway.Tracks.Length} signals={s.Railway.Signals.Length} blocks={s.Railway.Map.BlockCount}");
+        Console.WriteLine($"seed={s.Seed} tick={s.Tick} tracks={s.Railway.Tracks.Length} signals={s.Railway.Signals.Length} blocks={s.Railway.Map.BlockCount} depots={s.Railway.Depots.Length} trains={s.Railway.TrainCount}");
 
     internal static void Rules(Session s)
     {
         var r = s.Railway.Rules;
         Console.WriteLine($"width_m={r.Width?.ToString() ?? "open"} height_m={r.Height?.ToString() ?? "open"} pine_forest={r.PineForest} ticks_per_second={GameTime.TicksPerSecond}");
         Console.WriteLine($"snap_m={r.Snap} min_track_m={r.MinTrack} min_radius_m={r.MinRadius} clearance_m={r.Clearance} junction_lead_m={r.JunctionLead}");
+        Console.WriteLine($"vehicle_length_m={r.VehicleLength} speed_mps={r.Speed} acceleration_cmps2={r.Acceleration} braking_cmps2={r.Braking}");
     }
 
     private static string Metres(long mm) => $"{mm / 1000m:F3}";
@@ -38,15 +39,69 @@ internal static class Views
             // Heading of permitted travel, counterclockwise from the positive x axis.
             double degrees = Math.Round((pose.Angle + (signal.Way == SignalWay.Backward ? Math.PI : 0)) * 180 / Math.PI);
             string way = signal.Way == SignalWay.Both ? "both" : $"one-way heading_deg={((degrees % 360) + 360) % 360:F0}";
-            Console.WriteLine($"signal at={Point(pose)} track={signal.At.Track + 1} way={way}");
+            Console.WriteLine($"signal at={Point(pose)} track={signal.At.Track + 1} way={way} light={Lights(signal)}");
         }
         if (s.Railway.Signals.IsEmpty) Console.WriteLine("signals=0");
+
+        // Along the track as it was built, then against it.
+        string Lights(RailSignal signal)
+        {
+            string Light(bool forward) => s.Railway.IsGreen(signal, forward) ? "green" : "red";
+            return signal.Way == SignalWay.Both ? $"{Light(true)},{Light(false)}" : Light(signal.Way == SignalWay.Forward);
+        }
     }
+
+    internal static void Depots(Session s)
+    {
+        foreach (var depot in s.Railway.Depots)
+        {
+            var inside = s.Railway.Trains.Where(t => t.Depot == depot.Id).Select(t => t.Id).ToArray();
+            Console.WriteLine($"depot={depot.Id} at={Point(s.Railway.PoseAt(depot.At))} track={depot.At.Track + 1} trains={(inside.Length == 0 ? "none" : string.Join(',', inside))}");
+        }
+        if (s.Railway.Depots.IsEmpty) Console.WriteLine("depots=0");
+    }
+
+    internal static void Trains(Session s)
+    {
+        var trains = s.Railway.Trains;
+        foreach (var t in trains)
+        {
+            string state = t switch
+            {
+                { Mode: TrainMode.Crashed } => "crashed",
+                { Mode: TrainMode.Lost } => "lost",
+                { WaitingBlock: not null } => "waiting",
+                { Mode: TrainMode.Running, Depot: not null } => "leaving",
+                { Mode: TrainMode.Running } => "running",
+                { Depot: not null } => "parked",
+                { SpeedUm: > 0 } => "stopping",
+                _ => "stopped"
+            };
+            // The front is out of sight once it has entered the destination.
+            string at = t.Depot is { } d ? $"depot{d}" : s.Railway.PoseInTrain(t.Id, 0) is { } p ? Point(p) : $"depot{t.Destination}";
+            string wait = t.WaitingBlock is not { } block ? "" : $" waiting_for_block={block + 1} held_by_train={Holders(trains, block)}" +
+                $" waiting_s={t.WaitTicks / (decimal)GameTime.TicksPerSecond:F1}";
+            string reason = t.Mode switch
+            {
+                TrainMode.Lost => " reason=\"No way to the destination. Start the train again once there is one.\"",
+                TrainMode.Crashed => " reason=\"Crashed. Remove the train to clear the track.\"",
+                _ => ""
+            };
+            Console.WriteLine($"train={t.Id} state={state} at={at} destination={(t.Destination is { } goal ? $"depot{goal}" : "none")} locomotive={(t.Locomotive ? 1 : 0)} wagons={t.Wagons}" +
+                $" length_m={Metres(t.LengthMm)} speed_kmh={t.SpeedUm * GameTime.TicksPerSecond * 36 / 10_000_000m:F1}" +
+                $" blocks={(t.Blocks.IsEmpty ? "none" : string.Join(',', t.Blocks.Select(b => b + 1)))}{wait}{reason}");
+        }
+        if (trains.IsEmpty) Console.WriteLine("trains=0");
+    }
+
+    private static string Holders(IEnumerable<TrainView> trains, int block) =>
+        string.Join(',', trains.Where(t => t.Blocks.Contains(block)).Select(t => t.Id));
 
     internal static void Blocks(Session s)
     {
+        var trains = s.Railway.Trains;
         foreach (var block in s.Railway.Map.Pieces.GroupBy(p => p.Block).OrderBy(g => g.Key))
-            Console.WriteLine($"block={block.Key + 1} length_m={Metres(block.Sum(p => p.LengthMm))} parts={string.Join(' ', block.Select(p => $"track{p.Track + 1}:{Metres(p.FromMm)}-{Metres(p.ToMm)}"))}");
+            Console.WriteLine($"block={block.Key + 1} length_m={Metres(block.Sum(p => p.LengthMm))} parts={string.Join(' ', block.Select(p => $"track{p.Track + 1}:{Metres(p.FromMm)}-{Metres(p.ToMm)}"))} occupied_by={(Holders(trains, block.Key) is { Length: > 0 } held ? $"train{held}" : "none")}");
         if (s.Railway.Map.BlockCount == 0) Console.WriteLine("blocks=0");
     }
 
@@ -94,7 +149,12 @@ internal static class Views
             var p = s.Railway.PoseAt(signal.At);
             Put(p.X, p.Y, signal.Way == SignalWay.Both ? '!' : '1');
         }
-        Console.WriteLine($"tick={s.Tick}  ^ forest  = rail  ! signal  1 one-way signal");
+        foreach (var depot in s.Railway.Depots) Put(s.Railway.PoseAt(depot.At).X, s.Railway.PoseAt(depot.At).Y, 'D');
+        foreach (var train in s.Railway.Trains)
+            // One mark per vehicle at its middle, the front one last.
+            for (int car = train.Wagons; car >= 0; car--)
+                if (s.Railway.PoseInTrain(train.Id, (2 * car + 1) * s.Railway.Rules.VehicleLength * 500L) is { } p) Put(p.X, p.Y, car == 0 ? '@' : 'o');
+        Console.WriteLine($"tick={s.Tick}  ^ forest  = rail  ! signal  1 one-way signal  D depot  @ locomotive  o wagon");
         for (int row = rows - 1; row >= 0; row--)
         {
             for (int col = 0; col < cols; col++) Console.Write(grid[row, col] == 0 ? ' ' : grid[row, col]);
