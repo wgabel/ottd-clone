@@ -32,7 +32,7 @@ To run your first train:
 | Drag, wheel, `Q`, `E` | Pan, zoom and rotate. Use the middle button to pan while building. |
 | `M`, `Home`, `R` | Show the whole map, reset the view, hide the railway. |
 | `Space`, `1` to `4` | Pause and choose the speed. |
-| `F1` to `F4` | Switch brushed paint, ambient occlusion, ink and grain off or on. Turn off ambient occlusion or ink first if the game runs slowly. |
+| `F1` to `F5` | Switch brushed paint, ambient occlusion, ink, grain and wind off or on. Turn off ambient occlusion or ink first if the game runs slowly. |
 | `Ctrl+S`, `Ctrl+O` | Save and open. The terminal uses the same files. |
 
 The meter above the playback buttons shows frames per second, the time for one frame and the time the graphics card needs for it.

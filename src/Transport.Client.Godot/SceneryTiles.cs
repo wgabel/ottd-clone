@@ -47,14 +47,16 @@ internal partial class SceneryTiles : Node3D
 
     public SceneryTiles()
     {
-        Material paint = Ink.Paint(true), ink = Ink.Strokes(true);
-        Piece Make(Sketch s, float far, bool shadow) => new(s.Painted(paint), s.Inked(ink), far, shadow);
+        // Sway is described in wind.gdshaderinc. Only plants have it.
+        static Piece Make(Sketch s, float far, bool shadow, Vector3 sway = default) =>
+            new(s.Painted(Ink.Paint(true, sway)), s.Inked(Ink.Strokes(true, sway)), far, shadow);
+        Vector3 tree = new(0.035f, 1, 0.002f), dead = new(0.015f, 1, 0.002f), grass = new(0.45f, 1.5f, 0.09f), fern = new(0.28f, 1.3f, 0.06f);
         pieces =
         [
             Make(Models.Bed(), 0, false), Make(Models.Sleeper(), 200, false), Make(Models.Rail(), float.PositiveInfinity, true),
-            .. Enumerable.Range(0, Pines).Select(i => Make(Models.Pine(i), 330, true)), Make(Models.DeadTree(), 330, true),
-            .. Enumerable.Range(0, Grasses).Select(i => Make(Models.Grass(i), 300, false)),
-            Make(Models.Fern(), 200, true), Make(Models.Rock(), 330, true)
+            .. Enumerable.Range(0, Pines).Select(i => Make(Models.Pine(i), 330, true, tree)), Make(Models.DeadTree(), 330, true, dead),
+            .. Enumerable.Range(0, Grasses).Select(i => Make(Models.Grass(i), 300, false, grass)),
+            Make(Models.Fern(), 200, true, fern), Make(Models.Rock(), 330, true)
         ];
     }
 
@@ -64,6 +66,8 @@ internal partial class SceneryTiles : Node3D
 
     private static MultiMeshInstance3D Instances(Mesh mesh, float[] buffer, bool shadow) => new()
     {
+        // Wind bends plants a little past the bounds of the mesh.
+        ExtraCullMargin = 1,
         CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
         Multimesh = new MultiMesh
         {

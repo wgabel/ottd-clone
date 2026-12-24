@@ -226,6 +226,7 @@ public partial class Main : Node3D
         lastCursor = null;
         camera.Size = zoom;
         scenery.Zoom(zoom);
+        Ink.Zoom(zoom);
         models.Zoom(zoom);
         // Back away at wide orthographic zoom so the near plane stays above the ground.
         camera.Position = focus + new Vector3(0, 140, 124).Rotated(Vector3.Up, yaw) * Mathf.Max(1f, zoom / 240f);
@@ -393,6 +394,7 @@ public partial class Main : Node3D
             speed = GameBar.Speeds[key.Keycode - Key.Key1];
             paused = false;
         }
+        else if (key.Keycode == Key.F5) Tell($"Wind {(Ink.ToggleWind() ? "on" : "off")}");
         else if (key.Keycode is >= Key.F1 and <= Key.F4)
         {
             int layer = (int)(key.Keycode - Key.F1);

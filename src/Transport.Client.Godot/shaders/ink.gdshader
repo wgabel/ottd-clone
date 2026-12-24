@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform, fog_disabled;
 global uniform bool layer_ink;
+#include "wind.gdshaderinc"
 // Copies that stand still each get their own gaps. Moving ones would flicker.
 uniform bool standing = false;
 varying flat float seed;
@@ -20,7 +21,7 @@ void vertex() {
 	// CUSTOM0 is the far end and a seed. CUSTOM1 and 2 are the faces on both sides, the kind of edge and the width.
 	mat3 m = mat3(MODELVIEW_MATRIX);
 	vec3 size = vec3(dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz), dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz), dot(MODEL_MATRIX[2].xyz, MODEL_MATRIX[2].xyz));
-	vec3 a = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, b = (MODELVIEW_MATRIX * vec4(CUSTOM0.xyz, 1.0)).xyz;
+	vec3 a = (MODELVIEW_MATRIX * vec4(blown(VERTEX, MODEL_MATRIX, TIME), 1.0)).xyz, b = (MODELVIEW_MATRIX * vec4(blown(CUSTOM0.xyz, MODEL_MATRIX, TIME), 1.0)).xyz;
 	float s1 = (m * (CUSTOM1.xyz / size)).z, s2 = (m * (CUSTOM2.xyz / size)).z;
 	float kind = CUSTOM1.w, w = CUSTOM2.w, bow = UV2.x, taper = UV2.y, t = UV.x;
 	seed = CUSTOM0.w;

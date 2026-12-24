@@ -2,6 +2,7 @@
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 #include "brush.gdshaderinc"
+#include "wind.gdshaderinc"
 uniform vec3 sun;
 // Standing things take their texture from the ground they stand on. Moving ones carry it along.
 uniform bool standing = false;
@@ -17,6 +18,8 @@ void vertex() {
 	facing = NORMAL;
 	at = standing ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz : VERTEX * size;
 	if (standing) facing = normalize(MODEL_MATRIX[0].xyz * NORMAL.x / (size.x * size.x) + MODEL_MATRIX[1].xyz * NORMAL.y / (size.y * size.y) + MODEL_MATRIX[2].xyz * NORMAL.z / (size.z * size.z));
+	// Last, so that the texture bends with the plant.
+	VERTEX = blown(VERTEX, MODEL_MATRIX, TIME);
 }
 
 void fragment() {

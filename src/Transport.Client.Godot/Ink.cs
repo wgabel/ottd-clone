@@ -10,13 +10,15 @@ internal static class Ink
 {
     public static readonly string[] Layers = ["layer_paint", "layer_contact", "layer_ink", "layer_grain"];
     private static readonly bool[] on = [true, true, true, true];
+    private static bool windy = true;
+    private static float metres;
     // Direction towards the sun.
     public static readonly Vector3 Sun = new Vector3(-0.72f, 0.70f, 0.12f).Normalized();
     private const float Span = 96, Reach = 9;
     private static ImageTexture? dabs;
 
-    public static ShaderMaterial Paint(bool standing) => Material("paint", 0, ("standing", standing), ("sun", Sun));
-    public static ShaderMaterial Strokes(bool standing) => Material("ink", -4, ("standing", standing));
+    public static ShaderMaterial Paint(bool standing, Vector3 sway = default) => Material("paint", 0, ("standing", standing), ("sun", Sun), ("sway", sway));
+    public static ShaderMaterial Strokes(bool standing, Vector3 sway = default) => Material("ink", -4, ("standing", standing), ("sway", sway));
     public static ShaderMaterial Ground() => Material("ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach));
 
     // A sheet over the whole view that darkens places where surfaces meet.
@@ -30,6 +32,21 @@ internal static class Ink
     public static void Register()
     {
         foreach (string layer in Layers) RenderingServer.GlobalShaderParameterAdd(layer, RenderingServer.GlobalShaderParameterType.Bool, true);
+        RenderingServer.GlobalShaderParameterAdd("wind", RenderingServer.GlobalShaderParameterType.Float, 1f);
+    }
+
+    public static bool ToggleWind()
+    {
+        windy = !windy;
+        Zoom(metres);
+        return windy;
+    }
+
+    // Wind fades out where swaying would be too small to see.
+    public static void Zoom(float height)
+    {
+        metres = height;
+        RenderingServer.GlobalShaderParameterSet("wind", windy ? 1 - Mathf.SmoothStep(180, 300, metres) : 0f);
     }
 
     public static bool Toggle(int layer)
