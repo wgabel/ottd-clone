@@ -35,7 +35,7 @@ Use the same validated actions for player and autonomous organizations. Competin
 
 ## 4. Railway traffic
 
-Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and trains are [implemented](ROADMAP.md#traffic-model), trains in the terminal only. Stations, orders, wreckage and the game log are not. The block and signal principles follow OpenTTD.
+Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and trains are [implemented](ROADMAP.md#traffic-model). Stations, orders, wreckage and the game log are not. The block and signal principles follow OpenTTD.
 
 ### Trains and depots
 

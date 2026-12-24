@@ -26,6 +26,8 @@ if not exist "%APPDATA%\PineCrossing" mkdir "%APPDATA%\PineCrossing"
 >"%APPDATA%\PineCrossing\editor.txt" echo(!editor!
 if /i "%~1"=="--loop" (
     "!editor!" --path "%client%" -- --loop-demo
+) else if /i "%~1"=="--trains" (
+    "!editor!" --path "%client%" -- --train-demo
 ) else (
     "!editor!" --path "%client%"
 )

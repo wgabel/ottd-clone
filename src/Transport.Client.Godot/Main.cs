@@ -18,7 +18,9 @@ public partial class Main : Node3D
     private readonly SceneryTiles scenery = new();
     private (RailMap? Map, bool Shown, ImmutableArray<RailPath> Paths) rails = (null, true, []);
     private readonly BuildOverlay overlay = new() { Visible = false };
-    private bool building, signalTool, openedConstruction;
+    private enum Tool { Track, Signals, Depots }
+    private Tool tool;
+    private bool building, openedConstruction;
     private BuildPoint? anchor;
     private Vector2? lastCursor;
     private bool showRails = true;
@@ -32,6 +34,13 @@ public partial class Main : Node3D
     private int speed = 1;
     private readonly SignalPosts posts = new();
     private readonly GameBar bar = new();
+    private readonly TrainModels models = new();
+    private readonly Inspector inspector = new();
+    // Read again only after the game has changed.
+    private ImmutableArray<TrainView> trains = [];
+    private bool stale = true;
+    // Where the left button went down. A click chooses something, a drag moves the view.
+    private Vector2? pressed;
     private FileDialog files = null!;
     private string? notice;
     private ulong noticeUntil;
@@ -62,8 +71,12 @@ public partial class Main : Node3D
         AddChild(overlay);
         AddChild(panel);
         AddChild(posts);
+        AddChild(models);
         AddChild(scenery);
         AddChild(bar);
+        AddChild(inspector);
+        inspector.Order = Apply;
+        inspector.Created += () => inspector.Choose(trains[^1].Id, null);
         bar.PauseToggled += () => paused = !paused;
         bar.SpeedChosen += chosen => { speed = chosen; paused = false; };
         bar.OpenRequested += () => AskForFile(false);
@@ -103,15 +116,22 @@ public partial class Main : Node3D
 
     private void Advance(long ticks)
     {
-        if (ticks > 0) game.Run(ticks);
+        if (ticks > 0) { game.Run(ticks); stale = true; }
         Refresh();
     }
 
     // Matches the picture to the game. Reads only.
     private void Refresh()
     {
-        posts.Display(railway);
-        posts.Visible = showRails;
+        if (stale)
+        {
+            stale = false;
+            trains = railway.Trains;
+            posts.Display(railway);
+        }
+        models.Display(railway, trains, fraction, inspector.Train, inspector.Depot);
+        posts.Visible = models.Visible = showRails;
+        inspector.Display(railway, trains);
         bar.Display(paused, speed, game.Tick);
         if (!building) ShowStatus();
     }
@@ -123,13 +143,13 @@ public partial class Main : Node3D
         if (Time.GetTicksMsec() < captionDue) return;
         captionDue = Time.GetTicksMsec() + 100;
         string state = showRails ? $"Railway   /   {Counts()}" : "Forest view";
-        caption.Text = $"{notice ?? state}\nB build    Q/E rotate    R rail    M map    Home reset";
+        caption.Text = $"{notice ?? state}\n{(railway.Depots.IsEmpty ? "Press B, then D, to place a depot" : "Click a depot or a train to open it")}\nB build    Q/E rotate    R rail    M map    Home reset";
     }
 
     private string Counts()
     {
         static string Count(int n, string name) => $"{n} {name}{(n == 1 ? "" : "s")}";
-        return $"{Count(railway.Tracks.Length, "track")}   {Count(railway.Signals.Length, "signal")}   {Count(railway.Map.BlockCount, "block")}";
+        return $"{Count(railway.Tracks.Length, "track")}   {Count(railway.Signals.Length, "signal")}   {Count(railway.Map.BlockCount, "block")}   {Count(railway.Depots.Length, "depot")}   {Count(railway.TrainCount, "train")}";
     }
 
     private void Tell(string message)
@@ -145,6 +165,7 @@ public partial class Main : Node3D
     {
         try { game.Apply(command); }
         catch (InvalidDataException e) { Tell(e.Message); return false; }
+        stale = true;
         Refresh();
         return true;
     }
@@ -179,6 +200,8 @@ public partial class Main : Node3D
         }
         if (building) ToggleBuilder();
         game = opened;
+        inspector.Choose(null, null);
+        stale = true;
         fraction = 0;
         paused = true;
         if (!railway.Tracks.IsEmpty)
@@ -215,9 +238,15 @@ public partial class Main : Node3D
         if (noticeUntil < Time.GetTicksMsec()) notice = null;
         lastCursor = pixel;
         var point = GroundPoint(pixel);
-        string status = signalTool ? PreviewSignal(point, pixel) : PreviewTrack(point, pixel);
-        string tools = signalTool ? "S lay track" : "S signals";
-        caption.Text = $"{(signalTool ? "SIGNALS" : "BUILD TRACK")}   /   {notice ?? status}\n{Counts()}   Each color is one block\n" +
+        overlay.Mark(tool != Tool.Depots ? [] : railway.OpenEnds.Where(e => railway.Depots.All(d => d.At != e)).Select(railway.PoseAt));
+        string status = tool switch
+        {
+            Tool.Signals => PreviewSignal(point, pixel),
+            Tool.Depots => PreviewDepot(point, pixel),
+            _ => PreviewTrack(point, pixel)
+        };
+        string tools = $"{(tool == Tool.Signals ? "S lay track" : "S signals")}    {(tool == Tool.Depots ? "D lay track" : "D depots")}";
+        caption.Text = $"{(tool switch { Tool.Signals => "SIGNALS", Tool.Depots => "DEPOTS", _ => "BUILD TRACK" })}   /   {notice ?? status}\n{Counts()}   Each color is one block\n" +
             $"{tools}    Right click cancel    Z undo track    Middle drag pan    M map    B exit";
     }
 
@@ -255,6 +284,24 @@ public partial class Main : Node3D
         return at == null ? "Point at track" : error ?? "Click to place a signal";
     }
 
+    private string PreviewDepot(BuildPoint point, Vector2 pixel)
+    {
+        if (railway.DepotNear(point) is { } near)
+        {
+            overlay.ShowProposal(camera, railway, railway.PoseAt(near.At), null, pixel, true, true);
+            return $"Depot {near.Id}   /   Click to remove it";
+        }
+        var (at, error) = railway.PreviewDepot(point);
+        overlay.ShowProposal(camera, railway, at is { } p ? railway.PoseAt(p) : null, null, pixel, error == null, false);
+        return at == null ? railway.OpenEnds.Any() ? "Click an open end of track, marked with a ring" : "Lay track first. A depot stands at an open end" : error ?? "Click to place a depot";
+    }
+
+    private void ClickDepot(BuildPoint point)
+    {
+        if (railway.DepotNear(point) is { } near) Apply("depot", "remove", $"{near.Id}");
+        else Apply("depot", "add", $"{point.X}", $"{point.Y}");
+    }
+
     // Each click on a signal moves it on to the next kind. The last one removes it.
     private void ClickSignal(BuildPoint point)
     {
@@ -267,7 +314,8 @@ public partial class Main : Node3D
     {
         notice = null;
         building = !building;
-        signalTool = false;
+        tool = Tool.Track;
+        inspector.Choose(null, null);
         anchor = null;
         lastCursor = null;
         captionDue = 0;
@@ -289,10 +337,11 @@ public partial class Main : Node3D
             if (key.Keycode == Key.B) { ToggleBuilder(); return true; }
             if (!building) return false;
             if (key.Keycode == Key.R) return true;
-            if (key.Keycode is not (Key.S or Key.Escape or Key.Z)) return false;
-            if (key.Keycode == Key.Escape && anchor == null && !signalTool) { ToggleBuilder(); return true; }
+            if (key.Keycode is not (Key.S or Key.D or Key.Escape or Key.Z)) return false;
+            if (key.Keycode == Key.Escape && anchor == null && tool == Tool.Track) { ToggleBuilder(); return true; }
             bool undo = key.Keycode == Key.Z;
-            if (!undo) signalTool = key.Keycode == Key.S && !signalTool;
+            var wanted = key.Keycode switch { Key.S => Tool.Signals, Key.D => Tool.Depots, _ => Tool.Track };
+            if (!undo) tool = tool == wanted ? Tool.Track : wanted;
             anchor = null;
             lastCursor = null;
             notice = null;
@@ -303,13 +352,14 @@ public partial class Main : Node3D
         notice = null;
         if (button.ButtonIndex == MouseButton.Right)
         {
-            if (anchor == null) signalTool = false;
+            if (anchor == null) tool = Tool.Track;
             anchor = null;
         }
         else if (button.ButtonIndex == MouseButton.Left)
         {
             var point = GroundPoint(button.Position);
-            if (signalTool) ClickSignal(point);
+            if (tool == Tool.Signals) ClickSignal(point);
+            else if (tool == Tool.Depots) ClickDepot(point);
             else if (anchor is not { } from) anchor = point;
             else if (Apply("track", "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}"))
                 anchor = point;
@@ -346,6 +396,18 @@ public partial class Main : Node3D
     {
         if (input is InputEventKey { Pressed: true, Echo: false } press && PlaybackInput(press)) return;
         if (BuildInput(input)) return;
+        if (!building && input is InputEventMouseButton { ButtonIndex: MouseButton.Left } left)
+        {
+            if (left.Pressed) pressed = left.Position;
+            else if (pressed is { } from && from.DistanceTo(left.Position) < 6 && showRails)
+            {
+                var (train, depot) = models.Pick(camera, left.Position);
+                inspector.Choose(train, depot);
+                Refresh();
+            }
+            return;
+        }
+        if (input is InputEventKey { Pressed: true, Keycode: Key.Escape }) { inspector.Choose(null, null); return; }
         if (input is InputEventMouseMotion motion &&
             motion.ButtonMask.HasFlag(building ? MouseButtonMask.Middle : MouseButtonMask.Left))
         {
