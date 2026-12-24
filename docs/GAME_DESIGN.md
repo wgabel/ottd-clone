@@ -35,7 +35,7 @@ Use the same validated actions for player and autonomous organizations. Competin
 
 ## 4. Railway traffic
 
-Approved by the project owner on 2026-12-24. Not implemented yet. The current prototype follows different rules, described in the [roadmap](ROADMAP.md#current-traffic-model). The block and signal principles follow OpenTTD.
+Approved by the project owner on 2026-12-24. Track, signals, blocks and finding a way are [implemented](ROADMAP.md#traffic-model). Trains, depots, stations, orders and the game log are not. The block and signal principles follow OpenTTD.
 
 ### Trains and depots
 

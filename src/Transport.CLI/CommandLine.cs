@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Transport.Persistence;
+using Transport.Simulation;
 
 internal sealed class CommandLine
 {
@@ -86,12 +87,14 @@ internal sealed class CommandLine
         return words.ToArray();
     }
 
+    private static BuildPoint Point(string x, string y) => new(int.Parse(x), int.Parse(y));
+
     private void Execute(string[] args)
     {
         switch (args)
         {
-            case ["help" or "--help" or "-h", ..]: CommandHelp.Print(args[1..], game.Tracks); return;
-            case [.., "--help" or "-h"]: CommandHelp.Print(args[..^1], game.Tracks); return;
+            case ["help" or "--help" or "-h", ..]: CommandHelp.Print(args[1..], game.Railway); return;
+            case [.., "--help" or "-h"]: CommandHelp.Print(args[..^1], game.Railway); return;
             case ["world", "create", ..]:
                 game = Session.Create(args[2..]);
                 break;
@@ -102,18 +105,16 @@ internal sealed class CommandLine
             case ["world", "load", var path]: game = Session.Read(path); break;
             case ["world", "status"]: Views.Status(game); Views.Rules(game); return;
             case ["simulation", "run", var ticks]: game.Run(long.Parse(ticks)); break;
-            case ["track", "preview", "build" or "turnout", var ax, var ay, var bx, var by]:
-                Views.Proposal(game.Tracks.Preview(new(int.Parse(ax), int.Parse(ay)),
-                    new(int.Parse(bx), int.Parse(by)), args[2] == "turnout"));
-                return;
-            case ["track", "preview", "loop", var lx, var ly]:
-                Views.Proposal(game.Tracks.PreviewLoop(new(int.Parse(lx), int.Parse(ly))));
+            case ["track", "preview", var ax, var ay, var bx, var by]:
+                Views.Proposal(game.Railway, game.Railway.Preview(Point(ax, ay), Point(bx, by)));
                 return;
             case ["track", "list"]: Views.Tracks(game); return;
-            case ["route", "list"]: Views.Routes(game); return;
-            case ["train", "list"]: Views.Trains(game); return;
-            case ["block", "list"]: Views.Blocks(game); return;
             case ["signal", "list"]: Views.Signals(game); return;
+            case ["block", "list"]: Views.Blocks(game); return;
+            case ["route", "find", var ax, var ay, var bx, var by]:
+                Views.Route(game.Railway.FindRoute(Point(ax, ay), Point(bx, by))); return;
+            case ["route", "find", var ax, var ay, var bx, var by, "--towards", var tx, var ty]:
+                Views.Route(game.Railway.FindRoute(Point(ax, ay), Point(bx, by), Point(tx, ty))); return;
             case ["map", "render"]: Views.Map(game, 0, 0, 1280); return;
             case ["map", "render", var x, var y, var width]:
                 Views.Map(game, int.Parse(x), int.Parse(y), int.Parse(width)); return;

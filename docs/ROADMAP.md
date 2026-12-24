@@ -8,7 +8,7 @@ Verify each construction milestone in an empty open world and an explicitly boun
 
 ## Starting point
 
-The [Pine Crossing preview](../README.md) runs in Godot 4.8 .NET with Forward+ and .NET 11. The CLI and desktop client run the same `Transport.Persistence.Session`, with one tick clock and one save format. The client renders any number of trains, batched trees and track with directional shadows, SSAO, glow and 4x MSAA. Camera and track visibility are local to the client. The 288 m starting line combines two 90 m straights and two 54 m circular arcs of radius 72 m. It is ordinary track. The simulation stores a turnout as a host segment and offset, with direction. Benchmark the current linear clearance scan and full scene rebuild before scaling the map. Nested branches, arbitrary merges, the economy and Windows export verification remain open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and grade comparisons remain pending.
+The CLI runs the headless `Transport.Persistence.Session` with one tick clock and one save format. The traffic model is being replaced, see [below](#traffic-model). The Godot client on `main` renders the former model and has to be moved to the new one. Benchmark the linear clearance scan and rebuilding the whole map after each edit before scaling the world. The economy and Windows export verification remain open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and grade comparisons remain pending.
 
 **Platform** — Windows desktop first. Godot 4 .NET with Forward+ is the selected graphical client. No browser build. Keep the simulation, CLI and text renderer independent of Godot.
 
@@ -16,25 +16,16 @@ The [Pine Crossing preview](../README.md) runs in Godot 4.8 .NET with Forward+ a
 
 Keep the [architecture contracts](../AGENTS.md). Persist seeds, meaningful edits and active state. A camera never controls simulation detail. Give every experiment a comparison, a failure condition and a stop point. Keep the simplest solution that passes. The extreme scale targets are separate stress tests, not blockers for the first playable route.
 
-## Next traffic model
+## Traffic model
 
-The [approved traffic rules](GAME_DESIGN.md#4-railway-traffic) replace the model below. They add depots, orders, a game log, player-placed signals, blocks and a choice of free track at each junction. Trains only move forward, so track must be able to rejoin other track and form loops. The separate passing loop and turnout tools go away, because track and signals are the only building tools. They remove reversing at stations, the train limit, reserving track up to the next refuge, and giving way to trains that have waited longer. Each implementation stage needs its own [approval](../AGENTS.md#approval-before-implementation).
+The [approved rules](GAME_DESIGN.md#4-railway-traffic) replace the former model, which reserved track up to the next refuge, reversed trains and limited their number. That code was removed in stage 1. Each stage needs its own [approval](../AGENTS.md#approval-before-implementation).
 
-## Current traffic model
+1. **Track, signals and blocks.** Implemented headlessly and in the CLI. `Railway` holds two lists, track and signals. A track keeps its shape and the places where its ends join earlier track, so a junction never splits stored geometry. `RailMap` is an immutable view derived from both lists. It holds connections and blocks and finds the shortest way for a train that never reverses. It is rebuilt after each edit and never saved.
+2. **Trains and depots.** Not described or approved yet. Work stays off `main` until trains run again.
 
-This section describes the code as it works today, until the new rules are implemented.
+New track is a straight, an arc or two arcs that meet smoothly. Checks cover hand-computed layouts, 20,000 random curves and 150 random railways whose blocks and ways are compared with independent calculations.
 
-`Transport.Simulation.RailTraffic` is the only train model and the bulk reference for step 3. It runs at 20 ticks per second, with speeds in whole millimetres per tick. The former closed-form timetable and its two-train interlocking are gone.
-
-Each tick moves trains, releases blocks behind the last wagon, then grants departures by longest wait and lowest train number. A train reserves the single track ahead and its next refuge together, or nothing. Trains keep to one track per direction, so they circulate around the ends and refuges of a line. A main line and its branches form one network. Each branch adds a block. `RailNetwork.Limit` admits fewer trains than there are places in any circle that could block itself for good.
-
-Reserving all or nothing can leave a train behind forever while others keep taking parts of what it needs. Seeded branch layouts showed this. A train therefore gives way to an older waiter that needs the same track, unless that waiter depends on it. Without the exception, giving way could itself block the line.
-
-Checks cover hand-computed journeys, tied requests, hour-long runs of three trains on one loop and five on two, branches on either side of loops, 120 seeded networks, split runs and reload mid-journey.
-
-The model visits every train on every tick. In one unrepeated run on a shared Linux container (.NET 11, Release), a simulated day of three trains took 0.4 s including startup. At one tick per millisecond it took 5.9 s. This is an observation, not a benchmark. Larger fleets have not been measured. Adopt event-driven processing when measurements call for it.
-
-Open: networks of several joined lines, choosing the track at a loop dynamically, and editing a line in service.
+Open: editing only free blocks once trains occupy them, showing which blocks are occupied, and removing any track rather than only the latest.
 
 ## Separation required at every step
 

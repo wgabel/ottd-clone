@@ -7,6 +7,9 @@ public readonly record struct RailPose(double X, double Y, double Angle)
 {
     public RailPose Offset(double lateral) =>
         new(X - Math.Sin(Angle) * lateral, Y + Math.Cos(Angle) * lateral, Angle);
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public RailPose Reversed => this with { Angle = Angle + Math.PI };
 }
 
 public readonly record struct RailSpan(RailPose Start, long LengthMm, double Curvature)
@@ -36,6 +39,18 @@ public readonly record struct RailSpan(RailPose Start, long LengthMm, double Cur
         double r = 1 / Curvature;
         return projected >= 0 && projected <= LengthMm / 1000d &&
                Math.Abs(double.Hypot(along, side - r) - Math.Abs(r)) <= radius;
+    }
+
+    // Whole millimetre on this span closest to a point.
+    public long Nearest(double x, double y)
+    {
+        var (sin, cos) = Math.SinCos(Start.Angle);
+        double along = (x - Start.X) * cos + (y - Start.Y) * sin;
+        double side = (y - Start.Y) * cos - (x - Start.X) * sin;
+        double projected = Curvature == 0 ? along : Math.Atan2(along * Curvature, 1 - side * Curvature) / Curvature;
+        if (projected >= 0 && projected <= LengthMm / 1000d) return Math.Min(LengthMm, (long)Math.Round(projected * 1000));
+        var end = At(LengthMm);
+        return double.Hypot(x - Start.X, y - Start.Y) <= double.Hypot(x - end.X, y - end.Y) ? 0 : LengthMm;
     }
 }
 
@@ -80,6 +95,25 @@ public sealed class RailPath
         }
         throw new ArgumentOutOfRangeException(nameof(mm));
     }
+
+    // Closest whole millimetre along the path and its distance from the point in metres.
+    public (long Mm, double Distance) Nearest(double x, double y)
+    {
+        long before = 0;
+        (long Mm, double Distance) best = (0, double.PositiveInfinity);
+        foreach (var span in Spans)
+        {
+            long mm = span.Nearest(x, y);
+            var p = span.At(mm);
+            double distance = double.Hypot(p.X - x, p.Y - y);
+            if (distance < best.Distance) best = (before + mm, distance);
+            before += span.LengthMm;
+        }
+        return best;
+    }
+
+    public RailPath Reversed() => new(PointAt(LengthMm).Reversed,
+        Spans.Reverse().Select(s => (s.LengthMm, -s.Curvature)).ToArray());
 
     public bool Within(double x, double y, double radius)
     {

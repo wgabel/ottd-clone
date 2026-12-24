@@ -6,66 +6,56 @@ using Transport.World;
 internal static class Views
 {
     internal static void Status(Session s) =>
-        Console.WriteLine($"seed={s.Seed} tick={s.Tick} tracks={s.Tracks.Paths.Length} routes={s.Tracks.RouteCount} selected={s.Tracks.RouteNumber} length_mm={s.Tracks.LatestLengthMm}");
+        Console.WriteLine($"seed={s.Seed} tick={s.Tick} tracks={s.Railway.Tracks.Length} signals={s.Railway.Signals.Length} blocks={s.Railway.Map.BlockCount}");
 
     internal static void Rules(Session s)
     {
-        var r = s.Tracks.Rules;
-        Console.WriteLine($"width_m={r.Width?.ToString() ?? "open"} height_m={r.Height?.ToString() ?? "open"} pine_forest={r.PineForest} cars={r.Cars} speed_mps={r.SpeedMps} dwell_ticks={r.DwellTicks} ticks_per_second={GameTime.TicksPerSecond}");
-        Console.WriteLine($"snap_m={r.Snap} min_track_m={r.MinTrack} min_radius_m={r.MinRadius} clearance_m={r.Clearance} junction_lead_m={r.JunctionLead} refuge_mm={r.RefugeMm} min_loop_mm={s.Tracks.MinimumLoopMm} min_route_mm={r.MinimumRouteMm}");
+        var r = s.Railway.Rules;
+        Console.WriteLine($"width_m={r.Width?.ToString() ?? "open"} height_m={r.Height?.ToString() ?? "open"} pine_forest={r.PineForest} ticks_per_second={GameTime.TicksPerSecond}");
+        Console.WriteLine($"snap_m={r.Snap} min_track_m={r.MinTrack} min_radius_m={r.MinRadius} clearance_m={r.Clearance} junction_lead_m={r.JunctionLead}");
     }
 
-    internal static void Proposal(Proposal p) =>
-        Console.WriteLine($"valid={p.Valid} snapped={p.Snapped} start={p.Start.X:F3},{p.Start.Y:F3} length_mm={p.Path?.LengthMm ?? 0} reason={p.Error ?? "none"}");
+    private static string Metres(long mm) => $"{mm / 1000m:F3}";
+    private static string Point(RailPose p) => $"{p.X:F3},{p.Y:F3}";
+    private static string Joint(TrackPoint? at) => at is { } j ? $"track{j.Track + 1}@{Metres(j.AtMm)}" : "none";
+
+    internal static void Proposal(Railway railway, Proposal p) =>
+        Console.WriteLine($"valid={p.Valid} length_m={Metres(p.Path?.LengthMm ?? 0)} joins_start={Joint(p.Start)} joins_end={Joint(p.End)} reason=\"{p.Error ?? "none"}\"");
 
     internal static void Tracks(Session s)
     {
         int id = 0;
-        foreach (var path in s.Tracks.Paths)
-        {
-            var a = path.PointAt(0);
-            var b = path.PointAt(path.LengthMm);
-            Console.WriteLine($"track={++id} start={a.X:F3},{a.Y:F3} end={b.X:F3},{b.Y:F3} length_mm={path.LengthMm} spans={path.Spans.Length}");
-        }
+        foreach (var (path, start, end) in s.Railway.Tracks)
+            Console.WriteLine($"track={++id} start={Point(path.PointAt(0))} end={Point(path.PointAt(path.LengthMm))} length_m={Metres(path.LengthMm)} joins_start={Joint(start)} joins_end={Joint(end)}");
         if (id == 0) Console.WriteLine("tracks=0");
-    }
-
-    private static string Point(RailPath path, long mm) => path.PointAt(mm) is var p ? $"{p.X:F3},{p.Y:F3}" : "";
-
-    internal static void Routes(Session s)
-    {
-        for (int i = 1; i <= s.Tracks.RouteCount; i++)
-        {
-            var (kind, path) = s.Tracks.InspectRoute(i);
-            Console.WriteLine($"route={i} kind={kind} selected={s.Tracks.RouteNumber == i} length_mm={path.LengthMm} start={Point(path, 0)} end={Point(path, path.LengthMm)}");
-        }
-        if (s.Tracks.RouteCount == 0) Console.WriteLine("routes=0");
-    }
-
-    internal static void Trains(Session s)
-    {
-        foreach (var train in s.Tracks.Traffic.Trains)
-        {
-            string x = "none", y = "none";
-            if (train.Path?.PointAt(train.CentreMm) is { } p) (x, y) = ($"{p.X:F3}", $"{p.Y:F3}");
-            Console.WriteLine($"train={train.Id} tick={s.Tick} x_m={x} y_m={y} state={train.State} heading={train.Heading} next_ticks={train.UntilChange?.ToString() ?? "unknown"} route={train.Route} trips={train.Trips} reason=\"{train.Reason}\"");
-        }
-        if (s.Tracks.Traffic.IsEmpty) Console.WriteLine("trains=0");
-    }
-
-    internal static void Blocks(Session s)
-    {
-        foreach (var block in s.Tracks.Traffic.Blocks)
-            Console.WriteLine($"line={block.Line} block={block.Name} length_mm={block.LengthMm} train={(block.Holder == 0 ? "none" : block.Holder)}");
-        if (s.Tracks.Traffic.IsEmpty) Console.WriteLine("blocks=0");
     }
 
     internal static void Signals(Session s)
     {
-        var signals = s.Tracks.Traffic.Signals;
-        foreach (var signal in signals)
-            Console.WriteLine($"line={signal.Line} signal={signal.Block} exit={signal.Exit} aspect={(signal.Clear ? "CLEAR" : "STOP")}");
-        if (signals.IsEmpty) Console.WriteLine("signals=0");
+        foreach (var signal in s.Railway.Signals)
+        {
+            var pose = s.Railway.PoseAt(signal.At);
+            // Heading of permitted travel, counterclockwise from the positive x axis.
+            double degrees = Math.Round((pose.Angle + (signal.Way == SignalWay.Backward ? Math.PI : 0)) * 180 / Math.PI);
+            string way = signal.Way == SignalWay.Both ? "both" : $"one-way heading_deg={((degrees % 360) + 360) % 360:F0}";
+            Console.WriteLine($"signal at={Point(pose)} track={signal.At.Track + 1} way={way}");
+        }
+        if (s.Railway.Signals.IsEmpty) Console.WriteLine("signals=0");
+    }
+
+    internal static void Blocks(Session s)
+    {
+        foreach (var block in s.Railway.Map.Pieces.GroupBy(p => p.Block).OrderBy(g => g.Key))
+            Console.WriteLine($"block={block.Key + 1} length_m={Metres(block.Sum(p => p.LengthMm))} parts={string.Join(' ', block.Select(p => $"track{p.Track + 1}:{Metres(p.FromMm)}-{Metres(p.ToMm)}"))}");
+        if (s.Railway.Map.BlockCount == 0) Console.WriteLine("blocks=0");
+    }
+
+    internal static void Route((RailRoute? Route, string? Error) found)
+    {
+        if (found.Route is not { } route) throw new InvalidDataException(found.Error);
+        Console.WriteLine($"length_m={Metres(route.LengthMm)} legs={route.Legs.Length}");
+        foreach (var leg in route.Legs)
+            Console.WriteLine($"leg track={leg.Track + 1} from_m={Metres(leg.FromMm)} to_m={Metres(leg.ToMm)} block={leg.Block + 1}");
     }
 
     internal static void Map(Session s, int x, int y, int width)
@@ -94,15 +84,17 @@ internal static class Views
             int Clip(long value) => (int)Math.Clamp(value, int.MinValue, int.MaxValue);
             long half = width / 2L + 1;
             var window = new Window(Clip(x - half), Clip(y - half), Clip(x + half), Clip(y + half));
-            var scene = Preview.World(s.Seed, s.Tracks.Rules.PineForest, s.Tracks.Paths);
+            var scene = Preview.World(s.Seed, s.Railway.Rules.PineForest, [.. s.Railway.Tracks.Select(t => t.Path)]);
             foreach (var tree in ForestGenerator.Sample(scene, window))
                 Put(tree.X, tree.Y, '^');
         }
-        foreach (var path in s.Tracks.Paths) Draw(path, '=');
-        if (s.Tracks.SelectedRoute is { } selected) Draw(selected, '*');
-        foreach (var train in s.Tracks.Traffic.Trains)
-            if (train.Path?.PointAt(train.CentreMm) is { } p) Put(p.X, p.Y, (char)('0' + train.Id % 10));
-        Console.WriteLine($"tick={s.Tick}  ^ forest  = rail  * selected  0-9 last digit of train number");
+        foreach (var track in s.Railway.Tracks) Draw(track.Path, '=');
+        foreach (var signal in s.Railway.Signals)
+        {
+            var p = s.Railway.PoseAt(signal.At);
+            Put(p.X, p.Y, signal.Way == SignalWay.Both ? '!' : '1');
+        }
+        Console.WriteLine($"tick={s.Tick}  ^ forest  = rail  ! signal  1 one-way signal");
         for (int row = rows - 1; row >= 0; row--)
         {
             for (int col = 0; col < cols; col++) Console.Write(grid[row, col] == 0 ? ' ' : grid[row, col]);
