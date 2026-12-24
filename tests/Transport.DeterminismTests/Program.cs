@@ -157,3 +157,4 @@ Check(centreTrees.Length == 584 && ForestGenerator.Sample(curvedScene, Preview.B
     "wider map preserves the original seeded forest");
 
 RailwayTests.Run();
+TrainTests.Run();

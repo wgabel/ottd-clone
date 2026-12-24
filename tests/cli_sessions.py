@@ -33,8 +33,38 @@ with tempfile.TemporaryDirectory() as tmp:
         assert observed == run("--session", "copy one.json", *query)
         assert query[0] not in ("block", "route") or observed in live, query
     assert "tick=360" in run(*session, "world", "status")
-    assert json.loads((folder/"working.json").read_text())["Version"] == 6
+    assert json.loads((folder/"working.json").read_text())["Version"] == 7
     print("PASS save, load and queries across processes")
+
+    # Two trains pass each other. Every command runs in its own process and continues from the saved game.
+    example = run("--script", str(root/"examples/two-trains.rail"))
+    assert "state=waiting at=400.000,0.000" in example and "waiting_for_block=3 held_by_train=2" in example
+    assert example.count("state=parked") == 2 and "@" in example and "D" in example
+    game = ("--session", "trains.json")
+    setup = (root/"examples/two-trains.rail").read_text().split("# Train 1 reached")[0]
+    run(*game, "--script", "-", stdin=setup)
+    for _ in range(7): run(*game, "simulation", "run", "100")
+    assert run(*game, "train", "list") in example and run(*game, "block", "list") in example and run(*game, "signal", "list") in example
+    saved = (folder/"trains.json").read_bytes()
+    for command, reason in (("depot add 300 0", "No open end"), ("depot add 0 0", "already a depot"), ("depot remove 9", "no depot 9"),
+                            ("depot remove 2", "occupies"), ("train create 9", "no depot 9"), ("train attach 1 wagon", "parked"),
+                            ("train attach 1 boiler", "Unknown command"), ("train attach 1 wagon 0", "positive"), ("train send 1 1", "parked"),
+                            ("train send 9 1", "no train 9"), ("train start 1", "already running"), ("train stop 9", "no train 9"),
+                            ("signal remove 400 0", "occupies"), ("signal add 500 0", "occupies"), ("track undo", "occupies"),
+                            ("track build 600 0 640 0", "depot"), ("track build 500 0 540 -20", "occupies")):
+        error = run(*game, *command.split(), fail=True)
+        assert reason in error, (command, error)
+    assert saved == (folder/"trains.json").read_bytes()
+    run(*game, "train", "stop", "2")
+    run(*game, "simulation", "run", "400")
+    assert "train=2 state=stopped" in run(*game, "train", "list")
+    run(*game, "train", "remove", "2")
+    run(*game, "simulation", "run", "2000")
+    listed = run(*game, "train", "list")
+    assert "train=1 state=parked at=depot2" in listed and "train=2" not in listed
+    run(*game, "depot", "remove", "1")
+    assert "depot=1" not in run(*game, "depot", "list") and "trains=1" in run(*game, "depot", "list")
+    print("PASS two trains, waiting, refusals, stopping and removing across processes")
 
     # Refused commands explain themselves and change nothing.
     before = (folder/"working.json").read_bytes()
@@ -65,7 +95,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "way=one-way heading_deg=1" in run(*session, "signal", "list")
     heading = int(run(*session, "signal", "list").split("heading_deg=")[1].split()[0])
     run(*session, "signal", "turn", "650", "8")
-    assert f"way=one-way heading_deg={(heading + 180) % 360}\n" in run(*session, "signal", "list")
+    assert f"way=one-way heading_deg={(heading + 180) % 360} light=green\n" in run(*session, "signal", "list")
     run(*session, "signal", "turn", "650", "8")
     assert "one-way" not in run(*session, "signal", "list")
     assert "Remove the signals" in run(*session, "track", "undo", fail=True)
@@ -77,7 +107,8 @@ with tempfile.TemporaryDirectory() as tmp:
     full = run("help")
     assert full == run("--help") == run("-h")
     for topic in ("world create", "world save", "world load", "world status", "track build", "track preview",
-                  "track undo", "track list", "signal add", "signal turn", "signal remove", "signal list", "block list", "route find",
+                  "track undo", "track list", "signal add", "depot add", "depot remove", "depot list", "train create", "train attach", "train detach", "train send",
+                  "train stop", "train start", "train remove", "train list", "signal turn", "signal remove", "signal list", "block list", "route find",
                   "simulation run", "map render", "shell", "--script", "--session", "exit", "SEED"):
         detail = run("help", *topic.split())
         assert topic in detail and topic in full and len(detail.splitlines()) >= 2, topic
@@ -98,12 +129,14 @@ world status
     assert run(*saved, "world", "status").strip() in custom and "snap_m=2 min_track_m=4 min_radius_m=15" in custom
     assert "Outside" in run(*saved, "track", "build", "20", "10040", "51", "10040", fail=True)
     assert "positive" in run("world", "create", "--clearance", "0", fail=True)
+    assert "slower than 130 m/s" in run("world", "create", "--speed", "130", fail=True)
+    assert "speed_mps=129" in run("--script", "-", stdin="world create --speed 129\nworld status\n")
     assert "Unknown world option" in run("world", "create", "--cars", "2", fail=True)
     assert "pine_forest=True" in run("--script", "-", stdin="world create --pine-crossing\nworld status\ntrack undo\n")
-    for version in (1, 2, 3, 4, 5):
+    for version in (1, 2, 3, 4, 5, 6):
         (folder/"old.json").write_text(json.dumps(dict(Version=version, Seed=12345, Tick=0, Edits=[])))
         assert f"format {version}" in run("--session", "old.json", "world", "status", fail=True)
-    for text in ("", "[]", "{", "{}", "null", '{"Version":6}', '{"Version":6,"Seed":1,"Tick":0,"Railway":null}'):
+    for text in ("", "[]", "{", "{}", "null", '{"Version":7}', '{"Version":7,"Seed":1,"Tick":0,"Railway":null}'):
         (folder/"junk.json").write_text(text)
         assert run("--session", "junk.json", "world", "status", fail=True).strip(), text
     print("PASS custom rules, Pine Crossing and rejected old or broken saves")

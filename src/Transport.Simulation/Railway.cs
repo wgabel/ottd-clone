@@ -24,6 +24,7 @@ public sealed partial class Railway
     {
         Map = new(tracks, signals);
         (Tracks, Signals) = (tracks, signals);
+        Renumber();
     }
 
     // Lays the railway of the Pine Crossing world as ordinary track, one segment per span.
@@ -80,7 +81,12 @@ public sealed partial class Railway
         TrackPoint? start = Locate(from), end = Locate(to);
         Proposal Reject(string reason, RailPath? path = null) => new(path, start, end, reason);
         foreach (var joint in new[] { start, end })
-            if (joint is { } j && Signals.Any(s => s.At == j)) return Reject("Remove the signal at this point first");
+        {
+            if (joint is not { } j) continue;
+            if (Signals.Any(s => s.At == j)) return Reject("Remove the signal at this point first");
+            if (Depots.Any(d => d.At == j)) return Reject("A depot stands at this end of track");
+            if (Occupied(j)) return Reject(Busy);
+        }
         var a = start is { } s0 ? PoseAt(s0) : new RailPose(from.X, from.Y, 0);
         var b = end is { } e0 ? PoseAt(e0) : new RailPose(to.X, to.Y, 0);
         if (!Inside(a.X, a.Y) || !Inside(b.X, b.Y)) return Reject("Outside build area");
@@ -169,6 +175,8 @@ public sealed partial class Railway
     {
         if (Tracks.IsEmpty) return "Nothing to undo.";
         if (Signals.Any(s => s.At.Track == Tracks.Length - 1)) return "Remove the signals on the latest track first.";
+        if (Depots.Any(d => d.At.Track == Tracks.Length - 1)) return "Remove the depot on the latest track first.";
+        if (Map.Pieces.Any(p => p.Track == Tracks.Length - 1 && !IsFree(p.Block))) return Busy;
         Change(Tracks.RemoveAt(Tracks.Length - 1), Signals);
         return null;
     }
@@ -179,7 +187,7 @@ public sealed partial class Railway
         if (Nearest(point) is not { } at) return (null, $"No track within {Rules.Snap} m.");
         if (Map.Sides(at) != null)
             return (at, Signals.Any(s => s.At == at) ? "There is already a signal here." : "Place the signal beside the junction or end of track, not on it.");
-        return (at, null);
+        return (at, Occupied(at) ? Busy : null);
     }
 
     // Places a signal at the nearest point of track. Towards makes it one-way, for trains heading to that side.
@@ -205,6 +213,7 @@ public sealed partial class Railway
     {
         int found = SignalNear(point);
         if (found < 0) return $"No signal within {Rules.Snap} m.";
+        if (Occupied(Signals[found].At)) return Busy;
         var way = Signals[found].Way switch
         {
             SignalWay.Both => SignalWay.Forward,
@@ -219,6 +228,7 @@ public sealed partial class Railway
     {
         int found = SignalNear(point);
         if (found < 0) return $"No signal within {Rules.Snap} m.";
+        if (Occupied(Signals[found].At)) return Busy;
         Change(Tracks, Signals.RemoveAt(found));
         return null;
     }

@@ -223,7 +223,7 @@ internal static class RailwayTests
             catch (InvalidDataException) { return; }
             throw new Exception($"Accepted a save with {name}");
         }
-        Damaged("old format", n => n["Version"] = 5);
+        Damaged("old format", n => n["Version"] = 6);
         Damaged("negative clock", n => n["Tick"] = -1);
         Damaged("no tracks", n => n["Railway"]!["Tracks"] = null);
         Damaged("a missing track", n => n["Railway"]!["Tracks"]![0] = null);

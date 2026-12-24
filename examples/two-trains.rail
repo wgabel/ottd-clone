@@ -1,0 +1,33 @@
+# Two trains from opposite depots pass each other on a loop.
+world create --seed 12345
+track build 0 0 600 0
+track build 150 0 190 14
+track build 190 14 230 28
+track build 230 28 370 28
+track build 370 28 450 0
+signal add 200 0
+signal add 400 0
+signal add 235 28
+signal add 365 28
+
+# Depots stand at the open ends of the line.
+depot add 0 0
+depot add 600 0
+train create 1
+train attach 1 locomotive
+train attach 1 wagon 4
+train create 2
+train attach 2 locomotive
+train attach 2 wagon 4
+train send 1 2
+simulation run 600
+train send 2 1
+
+# Train 1 reached the loop first and took the straight track. It waits there until train 2 has left the line.
+simulation run 700
+train list
+signal list
+block list
+map render 300 0 640
+simulation run 2000
+train list

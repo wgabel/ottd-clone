@@ -3,7 +3,7 @@ using Transport.World;
 
 internal static class CommandHelp
 {
-    internal const string Welcome = "Type help for all commands, help track for a group, or help train add for details.";
+    internal const string Welcome = "Type help for all commands, help track for a group, or help track build for details.";
     private const string Seed = "SEED ranges from 0 to 4294967295. Default 12345.";
     private const string Points = "X Y is the start and X2 Y2 is the destination, in whole metres.";
 
@@ -24,8 +24,9 @@ internal static class CommandHelp
                 "\n--pine-crossing starts with a railway through a forest. Default is an empty world." +
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +
                 $"\n--junction-lead M ({Defaults.JunctionLead}), how far from a junction joined tracks may run close together." +
+                $"\n--vehicle-length M ({Defaults.VehicleLength}), --speed M/S ({Defaults.Speed}), --acceleration CM/S2 ({Defaults.Acceleration}), --braking CM/S2 ({Defaults.Braking})." +
                 "\nPositive integers. Snap may be zero.", "world create --seed 12345"),
-            new("world status", "", "Show seed, elapsed ticks, the number of tracks, signals and blocks and the active scenario rules."),
+            new("world status", "", "Show seed, elapsed ticks, the number of tracks, signals, blocks, depots and trains and the active scenario rules."),
             new("world save", "FILE", "Write the session to a JSON path, replacing an existing file.", "world save \"my railway.json\""),
             new("world load", "FILE", "Replace the session with the saved world and clock from FILE.", "world load \"my railway.json\"")
         ]),
@@ -45,10 +46,24 @@ internal static class CommandHelp
             new("signal turn", "X Y", $"Change the direction of the signal nearest to X Y, within {railway.Rules.Snap} m. It stays where it is." +
                 "\nA two-way signal becomes one-way, then one-way for the other direction, then two-way again.", "signal turn 0 200"),
             new("signal remove", "X Y", $"Remove the signal nearest to X Y, within {railway.Rules.Snap} m.", "signal remove 0 200"),
-            new("signal list", "", "List signals with their position, track and permitted direction."),
-            new("block list", "", "List blocks. A block is all connected track up to the nearest signals.\nNumbers can change when you build."),
+            new("signal list", "", "List signals with their position, track and permitted direction and lights.\nA two-way signal shows the light along the track as it was built, then the one against it."),
+            new("block list", "", "List blocks. A block is all connected track up to the nearest signals.\nNumbers can change when you build. Shows which train occupies each block."),
             new("route find", "X Y X2 Y2 [--towards X3 Y3]", "Show the shortest way for a train that only moves forward." +
                 "\nThe train may start to either side, or only to the side of X3 Y3 with --towards.", "route find -100 200 100 200")
+        ]),
+        ("Depots and trains", [
+            new("depot add", "X Y", $"Place a depot at the open end of track within {railway.Rules.Snap} m of X Y. Any number of trains fits inside.", "depot add -180 200"),
+            new("depot remove", "N", "Remove an empty depot. Its block must be free.", "depot remove 1"),
+            new("depot list", "", "List depots with their numbers and the trains inside."),
+            new("train create", "DEPOT", "Create an empty train in a depot. Trains are numbered from 1.", "train create 1"),
+            new("train attach", "N locomotive|wagon [COUNT]", $"Add a locomotive or wagons to a train parked in a depot. A train has at most one locomotive." +
+                $"\nEach vehicle takes up {railway.Rules.VehicleLength} m. COUNT is for wagons and defaults to 1.", "train attach 1 wagon 4"),
+            new("train detach", "N locomotive|wagon [COUNT]", "Take a locomotive or wagons off a train parked in a depot.", "train detach 1 wagon"),
+            new("train send", "N DEPOT", "Send a parked train to another depot. It leaves when the first block is free.", "train send 1 2"),
+            new("train stop", "N", "Brake to a stop. The train keeps the blocks it occupies.", "train stop 1"),
+            new("train start", "N", "Start a train that was stopped or found no way.", "train start 1"),
+            new("train remove", "N", "Take a train off the map wherever it is.", "train remove 1"),
+            new("train list", "", "List trains with their position, speed, blocks and what they wait for.")
         ]),
         ("Time", [
             new("simulation run", "TICKS", $"Run the game for a nonnegative number of ticks. {GameTime.TicksPerSecond} ticks make one second.\nThe resulting tick must fit a signed 64-bit integer.", "simulation run 200")

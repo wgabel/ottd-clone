@@ -9,7 +9,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 6;
+    public const int SaveVersion = 7;
     public uint Seed { get; }
     public Railway Railway { get; }
     public long Tick { get; private set; }
@@ -48,6 +48,10 @@ public sealed class Session
                 "--min-radius" => rules with { MinRadius = value },
                 "--snap" => rules with { Snap = value },
                 "--clearance" => rules with { Clearance = value },
+                "--vehicle-length" => rules with { VehicleLength = value },
+                "--speed" => rules with { Speed = value },
+                "--acceleration" => rules with { Acceleration = value },
+                "--braking" => rules with { Braking = value },
                 "--junction-lead" => rules with { JunctionLead = value },
                 _ => throw new InvalidDataException($"Unknown world option {key}. Type help world create.")
             };
@@ -66,12 +70,14 @@ public sealed class Session
     public void Run(long ticks)
     {
         if (ticks < 0 || ticks > long.MaxValue - Tick) throw new InvalidDataException("Invalid number of ticks.");
+        Railway.Run(Tick, ticks);
         Tick += ticks;
     }
 
     public void Apply(string[] args)
     {
         static BuildPoint Point(string x, string y) => new(int.Parse(x), int.Parse(y));
+        static int Count(string text) => int.Parse(text) is > 0 and var count ? count : throw new InvalidDataException("Give a positive number of wagons.");
         string? error = args switch
         {
             ["track", "build", var x, var y, var u, var v] => Railway.Place(Point(x, y), Point(u, v)),
@@ -80,6 +86,19 @@ public sealed class Session
             ["signal", "add", var x, var y, "--towards", var u, var v] => Railway.AddSignal(Point(x, y), Point(u, v)),
             ["signal", "turn", var x, var y] => Railway.TurnSignal(Point(x, y)),
             ["signal", "remove", var x, var y] => Railway.RemoveSignal(Point(x, y)),
+            ["depot", "add", var x, var y] => Railway.AddDepot(Point(x, y)),
+            ["depot", "remove", var id] => Railway.RemoveDepot(int.Parse(id)),
+            ["train", "create", var depot] => Railway.CreateTrain(int.Parse(depot)),
+            ["train", "attach", var id, "locomotive"] => Railway.ChangeTrain(int.Parse(id), 1, 0),
+            ["train", "attach", var id, "wagon"] => Railway.ChangeTrain(int.Parse(id), 0, 1),
+            ["train", "attach", var id, "wagon", var count] => Railway.ChangeTrain(int.Parse(id), 0, Count(count)),
+            ["train", "detach", var id, "locomotive"] => Railway.ChangeTrain(int.Parse(id), -1, 0),
+            ["train", "detach", var id, "wagon"] => Railway.ChangeTrain(int.Parse(id), 0, -1),
+            ["train", "detach", var id, "wagon", var count] => Railway.ChangeTrain(int.Parse(id), 0, -Count(count)),
+            ["train", "send", var id, var depot] => Railway.SendTrain(int.Parse(id), int.Parse(depot)),
+            ["train", "stop", var id] => Railway.StopTrain(int.Parse(id)),
+            ["train", "start", var id] => Railway.StartTrain(int.Parse(id)),
+            ["train", "remove", var id] => Railway.RemoveTrain(int.Parse(id)),
             _ => "Unknown command or invalid arguments. Type help for usage."
         };
         if (error != null) throw new InvalidDataException(error);
@@ -120,7 +139,7 @@ public sealed class Session
             }
             var save = JsonSerializer.Deserialize<Save>(text, Options)!;
             if (save.Tick < 0) throw new InvalidDataException("The save is damaged. Invalid clock.");
-            return new(save.Seed, Railway.Restore(save.Railway), save.Tick);
+            return new(save.Seed, Railway.Restore(save.Railway, save.Tick), save.Tick);
         }
         catch (Exception e) when (e is JsonException or ArgumentException or OverflowException)
         {
