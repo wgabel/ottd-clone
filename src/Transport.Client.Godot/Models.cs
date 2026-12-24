@@ -18,7 +18,7 @@ internal static class Models
         {
             foreach (float q in new[] { -0.75f, 0.75f })
             {
-                s.Tube(Sketch.At(x + q, 0.5f, side * 0.8f, tilt: Mathf.Pi / 2), 0.44f, 0.44f, 0.16f, Dark, sides: 12, width: 0.08f);
+                s.Tube(Sketch.At(x + q, 0.5f, side * 0.8f, tilt: Mathf.Pi / 2), 0.44f, 0.44f, 0.16f, Dark, Stuff.Metal, sides: 12, width: 0.08f);
                 s.Tube(Sketch.At(x + q, 0.5f, side * 0.84f, tilt: Mathf.Pi / 2), 0.16f, 0.16f, 0.2f, Rust, sides: 6, width: 0.05f);
             }
             s.Box(x, 0.62f, side * 0.95f, 1.9f, 0.18f, 0.1f, Rust2);
@@ -31,10 +31,10 @@ internal static class Models
         s.Own = body;
         Bogie(s, -3);
         Bogie(s, 3);
-        s.Box(0, 1.05f, 0, 10.4f, 0.35f, 2.5f, Dark, width: 0.13f);
-        s.Box(0, 1.32f, 0, 10.4f, 0.22f, 2.56f, Cream);
+        s.Box(0, 1.05f, 0, 10.4f, 0.35f, 2.5f, Dark, Stuff.Metal, width: 0.13f);
+        s.Box(0, 1.32f, 0, 10.4f, 0.22f, 2.56f, Cream, Stuff.Metal);
         s.Box(1.9f, 2.3f, 0, 6, 1.75f, 1.8f, body, Stuff.Rust, 0.15f);
-        s.Box(1.9f, 3.24f, 0, 5.6f, 0.16f, 1.5f, body);
+        s.Box(1.9f, 3.24f, 0, 5.6f, 0.16f, 1.5f, body, Stuff.Metal);
         foreach (int side in new[] { -1, 1 })
         {
             for (int i = 0; i < 7; i++)
@@ -44,21 +44,21 @@ internal static class Models
                 for (int j = 0; j < 5 && i % 2 == 1; j++) s.Stroke(new(x - 0.2f, 1.95f + j * 0.14f, side * 0.97f), new(x + 0.2f, 1.95f + j * 0.14f, side * 0.97f), 0.07f);
             }
             s.Box(-3.05f, 3.35f, side * 1.21f, 0.85f, 0.85f, 0.06f, Glow, Stuff.Glow);
-            s.Box(-1.95f, 3.35f, side * 1.21f, 0.8f, 0.85f, 0.06f, Dark);
-            s.Box(-1.95f, 2.2f, side * 1.22f, 0.7f, 1.1f, 0.05f, body, width: 0.07f);
-            s.Box(-1.22f, 3.45f, side * 0.65f, 0.06f, 0.8f, 0.75f, Dark);
+            s.Box(-1.95f, 3.35f, side * 1.21f, 0.8f, 0.85f, 0.06f, Dark, Stuff.Glass);
+            s.Box(-1.95f, 2.2f, side * 1.22f, 0.7f, 1.1f, 0.05f, body, Stuff.Metal, width: 0.07f);
+            s.Box(-1.22f, 3.45f, side * 0.65f, 0.06f, 0.8f, 0.75f, Dark, Stuff.Glass);
             for (int i = 0; i < 8; i++) s.Stroke(new(-1 + i * 0.85f, 1.4f, side * 1.22f), new(-1 + i * 0.85f, 2.2f, side * 1.22f), 0.09f);
             s.Stroke(new(-1.1f, 2.2f, side * 1.22f), new(2.2f, 2.2f, side * 1.22f), 0.09f);
             s.Stroke(new(2.1f, 2.2f, side * 1.22f), new(5.1f, 2.2f, side * 1.22f), 0.09f);
             s.Tube(Sketch.At(4.97f, 2.75f, side * 0.5f, roll: Mathf.Pi / 2), 0.17f, 0.17f, 0.14f, Glow, Stuff.Glow, 9);
-            s.Tube(Sketch.At(5.4f, 1.1f, side * 0.8f, roll: Mathf.Pi / 2), 0.2f, 0.2f, 0.25f, Dark, sides: 9);
+            s.Tube(Sketch.At(5.4f, 1.1f, side * 0.8f, roll: Mathf.Pi / 2), 0.2f, 0.2f, 0.25f, Dark, Stuff.Metal, sides: 9);
         }
         s.Box(-2.5f, 2.8f, 0, 2.5f, 2.75f, 2.4f, body, Stuff.Rust, 0.15f);
-        s.Box(-2.5f, 4.25f, 0, 3, 0.2f, 2.75f, roof, width: 0.14f);
+        s.Box(-2.5f, 4.25f, 0, 3, 0.2f, 2.75f, roof, Stuff.Metal, width: 0.14f);
         s.Box(-4.4f, 2.1f, 0, 1.4f, 1.35f, 1.7f, body, Stuff.Rust, 0.13f);
-        s.Tube(Sketch.At(3.1f, 3.65f, 0), 0.26f, 0.22f, 0.8f, Dark, sides: 9);
-        s.Tube(Sketch.At(0.4f, 3.4f, 0), 0.32f, 0.32f, 0.3f, Dark, sides: 9);
-        s.Box(1.7f, 3.4f, 0, 1, 0.3f, 0.9f, Dark);
+        s.Tube(Sketch.At(3.1f, 3.65f, 0), 0.26f, 0.22f, 0.8f, Dark, Stuff.Metal, sides: 9);
+        s.Tube(Sketch.At(0.4f, 3.4f, 0), 0.32f, 0.32f, 0.3f, Dark, Stuff.Metal, sides: 9);
+        s.Box(1.7f, 3.4f, 0, 1, 0.3f, 0.9f, Dark, Stuff.Metal);
         s.Box(5.2f, 0.95f, 0, 0.2f, 0.7f, 2.5f, Rust);
         return s.Both(false);
     }
@@ -69,7 +69,7 @@ internal static class Models
         var s = Vehicle(41);
         Bogie(s, -3.4f);
         Bogie(s, 3.4f);
-        s.Box(0, 1.05f, 0, 10.4f, 0.32f, 2.3f, Dark, width: 0.13f);
+        s.Box(0, 1.05f, 0, 10.4f, 0.32f, 2.3f, Dark, Stuff.Metal, width: 0.13f);
         for (float x = -5.1f; x < 5.2f; x += 0.46f)
             s.Box(Sketch.At(x + s.Next(-0.03f, 0.03f), 1.3f + s.Next(0, 0.05f), s.Next(-0.05f, 0.05f), s.Next(-0.02f, 0.02f)), new(0.42f, 0.14f, 2.5f), s.Pick(Wood, Wood, "ab8c6c", Wood2), Stuff.Wood, 0.06f, 0.8f);
         foreach (int side in new[] { -1, 1 })
@@ -134,7 +134,7 @@ internal static class Models
 
         void Window(Transform3D pose, bool lit) => s.Within(pose, () =>
         {
-            s.Box(0, 0, 0.1f, 1.8f, 2, 0.08f, lit ? Glow : Dark, lit ? Stuff.Glow : Stuff.Plain, inked: 0);
+            s.Box(0, 0, 0.1f, 1.8f, 2, 0.08f, lit ? Glow : Dark, lit ? Stuff.Glow : Stuff.Glass, inked: 0);
             foreach (int e in new[] { -1, 1 })
             {
                 s.Box(e * 0.9f, 0, 0.17f, 0.2f, 2.4f, 0.2f, Cream, Stuff.Wood, 0.09f);
@@ -152,17 +152,17 @@ internal static class Models
     {
         var s = new Sketch(5);
         s.Box(0, 0.6f, 0, 1.6f, 1.2f, 1.6f, Stone, Stuff.Plaster, 0.13f);
-        s.Box(0, 3, 0, 0.55f, 6, 0.55f, Cream, width: 0.12f);
-        s.Box(0, 6.4f, 0, 1.7f, 1.7f, 1.7f, Dark, width: 0.14f);
+        s.Box(0, 3, 0, 0.55f, 6, 0.55f, Cream, Stuff.Metal, width: 0.12f);
+        s.Box(0, 6.4f, 0, 1.7f, 1.7f, 1.7f, Dark, Stuff.Metal, width: 0.14f);
         return s.Both(true).Near;
     }
 
     public static ArrayMesh SignalBoard()
     {
         var s = new Sketch(6) { Wobble = 0.03f };
-        s.Box(1.4f, 4.2f, 0, 2, 0.8f, 0.8f, Cream, width: 0.12f);
+        s.Box(1.4f, 4.2f, 0, 2, 0.8f, 0.8f, Cream, Stuff.Metal, width: 0.12f);
         Vector3 a = new(2, 3.3f, 0.4f), b = new(2, 5.1f, 0.4f), c = new(4.6f, 4.2f, 0.4f), z = new(0, 0, -0.8f);
-        s.Faces([a, c, b, a + z, b + z, c + z, a, b + z, a + z, a, b, b + z, b, c, c + z, b, c + z, b + z, c, a, a + z, c, a + z, c + z], Cream, width: 0.13f);
+        s.Faces([a, c, b, a + z, b + z, c + z, a, b + z, a + z, a, b, b + z, b, c, c + z, b, c + z, b + z, c, a, a + z, c, a + z, c + z], Cream, Stuff.Metal, width: 0.13f);
         return s.Both(true).Near;
     }
 
@@ -184,10 +184,11 @@ internal static class Models
     public static Sketch Rail()
     {
         var s = new Sketch(9) { Wobble = 0 };
-        s.Box(0, 0, 0, 1, 1, 1, "d8cbbd", inked: 0);
+        s.Box(0, 0, 0, 1, 1, 1, "d8cbbd", Stuff.Metal, inked: 0);
         foreach (int side in new[] { -1, 1 }) s.Stroke(new(-0.51f, 0.4f, side * 0.6f), new(0.51f, 0.4f, side * 0.6f), 0.1f, 3);
         // Drawn over the shade, so that track stays easy to follow.
         s.Stroke(new(-0.51f, 0.6f, 0), new(0.51f, 0.6f, 0), 0.13f, 3, 0, "e9dccb");
+        s.Streak(new(-0.51f, 0.7f, 0), new(0.51f, 0.7f, 0), 0.3f);
         return s;
     }
 

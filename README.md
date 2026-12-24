@@ -36,6 +36,7 @@ To run your first train:
 | `F3` | Next strength of the ink outlines: full, medium, off. |
 | `F6` | Switch soft light, meaning haze, warm and cold patches and the glow around lamps, off or on. |
 | `F7` | Next kind of anti-aliasing: off, SMAA, MSAA 4x, both, supersampling. The game starts with both. |
+| `F8` | Next highlights on metal and glass: off, edge glints, painted shine, both. The game starts without them. |
 | `Ctrl+S`, `Ctrl+O` | Save and open. The terminal uses the same files. |
 
 The meter above the playback buttons shows frames per second, the time for one frame and the time the graphics card needs for it.

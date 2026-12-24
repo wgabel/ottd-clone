@@ -17,11 +17,12 @@ internal sealed class Sketch(int seed)
         float Part(float v) => Math.Max(0, gray + (v - gray) * 1.4f) * dark;
         return new(Part(c.R), Part(c.G), Part(c.B));
     }
-    private readonly Random random = new(seed);
+    // Glints have their own chance, so that they do not change the rest of the drawing.
+    private readonly Random random = new(seed), sparkle = new(seed + 1000);
     private readonly record struct Line(Vector3 A, Vector3 B, float Width, int Taper, float Bow, Color Color, int Kind, Vector3 N, Vector3 Other, float Seed);
     private readonly List<Vector3> points = [], normals = [];
     private readonly List<Color> colors = [];
-    private readonly List<Line> lines = [];
+    private readonly List<Line> lines = [], glints = [];
     // How many pieces a curved stroke has.
     public int Rows = 4;
     public Transform3D Frame = Transform3D.Identity;
@@ -90,10 +91,31 @@ internal sealed class Sketch(int seed)
                 Add(a.Lerp(b, from + gap), a.Lerp(b, Math.Min(1.02f, to)), width * Next(0.75f, 1.3f), 0, Next(-0.012f, 0.012f), Shade(color, kind), kind, n, m);
                 from = to + (length > 2.4f && Chance(0.3) ? Next(0.02f, 0.1f) / pieces : 0);
             }
+            if (stuff is Stuff.Metal or Stuff.Rust && kind == 1 && other != null && bend < 0.5f && length > 0.3f && width >= 0.06f) Glint(a, b, n, m);
             if (kind != 1 || other == null || length < 1.2f || width < 0.08f) continue;
             Finish(a, b, n, m, length, color);
         }
     }
+
+    // Light strokes just inside an edge, on either face. The shader shows those that catch the sun.
+    private void Glint(Vector3 a, Vector3 b, Vector3 n, Vector3 m)
+    {
+        float length = a.DistanceTo(b);
+        foreach (var (face, beside) in new[] { (n, m), (m, n) })
+        {
+            var into = face * face.Dot(beside) - beside;
+            var shift = into.Normalized() * 0.07f + face * 0.02f;
+            for (float at = sparkle.NextSingle() * 0.8f; at < length - 0.25f;)
+            {
+                float piece = Math.Min(length - at - 0.05f, 0.3f + sparkle.NextSingle() * 1.1f);
+                glints.Add(new(a.MoveToward(b, at) + shift, a.MoveToward(b, at + piece) + shift, 0.08f + sparkle.NextSingle() * 0.06f, 0, 0, Colors.White, 4, face, (n + m).Normalized(), sparkle.NextSingle()));
+                at += piece + 0.4f + sparkle.NextSingle() * 2.2f;
+            }
+        }
+    }
+
+    // Shine along the top of a rail.
+    public void Streak(Vector3 a, Vector3 b, float width) => glints.Add(new(a, b, width, 3, 0, Colors.White, 5, Vector3.Up, Vector3.Up, 0));
 
     // A few light strokes below sunlit edges, and hatching that runs from an edge into the shade.
     private void Finish(Vector3 a, Vector3 b, Vector3 n, Vector3 m, float length, string color)
@@ -183,14 +205,15 @@ internal sealed class Sketch(int seed)
     }
 
     public ArrayMesh? Painted(Material material) => points.Count == 0 ? null : Paint(new(), material);
-    public ArrayMesh? Inked(Material material) => lines.Count == 0 ? null : Pen(new(), material, lines, Rows);
+    public ArrayMesh? Inked(Material material) => lines.Count == 0 ? null : Shiny(Pen(new(), material, lines, Rows));
+    private ArrayMesh Shiny(ArrayMesh mesh) => glints.Count == 0 ? mesh : Pen(mesh, Ink.Glints(), glints, Rows);
 
     // For a whole model. The second mesh is for views from far away and has only the main edges as plain lines.
     public (ArrayMesh Near, ArrayMesh Far) Both(bool standing)
     {
         var (paint, ink) = (standing ? Ink.Paint(true) : Ink.Carried(), Ink.Strokes(standing));
         var main = lines.Where(l => l.Kind is 1 or 2 && l.Width >= 0.085f).Select(l => l with { Taper = 3 }).ToList();
-        return (Pen(Paint(new(), paint), ink, lines, Rows), Pen(Paint(new(), paint), ink, main, 1));
+        return (Shiny(Pen(Paint(new(), paint), ink, lines, Rows)), Pen(Paint(new(), paint), ink, main, 1));
     }
 
     private ArrayMesh Paint(ArrayMesh mesh, Material material)

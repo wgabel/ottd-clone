@@ -166,7 +166,7 @@ public partial class Main
             switched &= notice!.EndsWith("on");
         }
         // These step through several choices and come back to the first.
-        foreach (var (key, choices) in new[] { (Key.F3, 3), (Key.F7, 5) })
+        foreach (var (key, choices) in new[] { (Key.F3, 3), (Key.F7, 5), (Key.F8, 4) })
         {
             var kinds = new List<string>();
             for (int i = 0; i < choices * 2; i++) { Press(key); kinds.Add(notice!); }

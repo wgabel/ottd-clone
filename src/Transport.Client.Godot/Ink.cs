@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-public enum Stuff { Plain, Rust, Wood, Brick, Plaster, Leaf, Bed, Glow }
+public enum Stuff { Plain, Rust, Wood, Brick, Plaster, Leaf, Bed, Glow, Metal, Glass }
 
 // Materials and layer switches of the comic look. Everything here is presentation and holds no game state.
 internal static class Ink
@@ -12,6 +12,8 @@ internal static class Ink
     private static readonly bool[] on = [true, true, true];
     private static readonly (string Name, Vector2 Look)[] Outlines = [("full", new(0.9f, 0.9f)), ("medium", new(0.6f, 0.75f)), ("off", new(0, 0))];
     private static int outline;
+    private static readonly (string Name, Vector2 Look)[] Highlights = [("off", new(0, 0)), ("edge glints", new(1, 0)), ("painted shine", new(0, 1)), ("glints and shine", new(1, 1))];
+    private static int highlight;
     private static bool windy = true;
     private static float metres;
     // Direction towards the sun.
@@ -29,6 +31,7 @@ internal static class Ink
     }
 
     public static ShaderMaterial Strokes(bool standing, Vector3 sway = default) => Material("ink", -4, ("standing", standing), ("sway", sway));
+    public static ShaderMaterial Glints() => Material("glint", -3, ("sun", Sun));
     public static ShaderMaterial Ground() => Material("ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach));
 
     // A sheet over the whole view that darkens places where surfaces meet.
@@ -47,6 +50,7 @@ internal static class Ink
     {
         foreach (string layer in Layers) RenderingServer.GlobalShaderParameterAdd(layer, RenderingServer.GlobalShaderParameterType.Bool, true);
         RenderingServer.GlobalShaderParameterAdd("ink", RenderingServer.GlobalShaderParameterType.Vec2, Outlines[outline].Look);
+        RenderingServer.GlobalShaderParameterAdd("shine", RenderingServer.GlobalShaderParameterType.Vec2, Highlights[highlight].Look);
         RenderingServer.GlobalShaderParameterAdd("soft", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("wind", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("glow", RenderingServer.GlobalShaderParameterType.Float, 1f);
@@ -57,6 +61,13 @@ internal static class Ink
         outline = (outline + 1) % Outlines.Length;
         RenderingServer.GlobalShaderParameterSet("ink", Outlines[outline].Look);
         return Outlines[outline].Name;
+    }
+
+    public static string NextHighlight()
+    {
+        highlight = (highlight + 1) % Highlights.Length;
+        RenderingServer.GlobalShaderParameterSet("shine", Highlights[highlight].Look);
+        return Highlights[highlight].Name;
     }
 
     public static bool ToggleWind()
