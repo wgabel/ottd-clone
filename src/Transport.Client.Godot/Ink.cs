@@ -41,6 +41,7 @@ internal static class Ink
     {
         foreach (string layer in Layers) RenderingServer.GlobalShaderParameterAdd(layer, RenderingServer.GlobalShaderParameterType.Bool, true);
         RenderingServer.GlobalShaderParameterAdd("wind", RenderingServer.GlobalShaderParameterType.Float, 1f);
+        RenderingServer.GlobalShaderParameterAdd("glow", RenderingServer.GlobalShaderParameterType.Float, 1f);
     }
 
     public static bool ToggleWind()

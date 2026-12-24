@@ -33,6 +33,8 @@ To run your first train:
 | `M`, `Home`, `R` | Show the whole map, reset the view, hide the railway. |
 | `Space`, `1` to `4` | Pause and choose the speed. |
 | `F1` to `F5` | Switch brushed paint, ambient occlusion, ink, grain and wind off or on. Turn off ambient occlusion or ink first if the game runs slowly. |
+| `F6` | Switch bloom, the glow around lamps and lit windows, off or on. |
+| `F7` | Next kind of anti-aliasing: off, SMAA, MSAA 4x, both, supersampling. The game starts with both. |
 | `Ctrl+S`, `Ctrl+O` | Save and open. The terminal uses the same files. |
 
 The meter above the playback buttons shows frames per second, the time for one frame and the time the graphics card needs for it.

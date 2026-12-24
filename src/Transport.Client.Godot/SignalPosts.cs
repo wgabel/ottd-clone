@@ -9,7 +9,8 @@ internal partial class SignalPosts : Node3D
 {
     // Lateral distance from the middle of the track.
     private const double Aside = 4;
-    private readonly StandardMaterial3D go = Light("25e06a"), stop = Light("ff3426");
+    private const string Go = "25e06a", Stop = "ff3426";
+    private readonly StandardMaterial3D go = Light(Go), stop = Light(Stop);
     private readonly ArrayMesh pole = Models.SignalPost(), pointer = Models.SignalBoard();
     private readonly SphereMesh lens = new() { RadialSegments = 12, Rings = 6 };
     private readonly List<(Node3D Post, Node3D Ahead, Node3D Behind, MeshInstance3D AheadLens, MeshInstance3D BehindLens)> posts = new();
@@ -30,6 +31,13 @@ internal partial class SignalPosts : Node3D
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Front, Grow = true, GrowAmount = 0.12f
         }
     };
+
+    // Brighter than white, lamps start to glow.
+    public void Shine(float strength)
+    {
+        foreach (var (lamp, color) in new[] { (go, Go), (stop, Stop) })
+            lamp.AlbedoColor = (new Color(color).SrgbToLinear() * strength).LinearToSrgb() with { A = 1 };
+    }
 
     public void Display(Railway railway)
     {

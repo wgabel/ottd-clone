@@ -16,6 +16,11 @@ public partial class Main : Node3D
     {
         ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowFadeStart = 1
     };
+    private readonly Godot.Environment picture = new()
+    {
+        BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color("75646f"),
+        AmbientLightSource = Godot.Environment.AmbientSource.Disabled, ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled
+    };
     private readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal };
     private readonly Label caption = new();
     private Session game = Session.PineCrossing(Seed);
@@ -66,11 +71,9 @@ public partial class Main : Node3D
         // The shaders decide the colors of light and shade. The lamp only tells them where shadows fall.
         AddChild(sun);
         sun.LookAt(-Ink.Sun);
-        AddChild(new WorldEnvironment { Environment = new Godot.Environment
-        {
-            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color("75646f"),
-            AmbientLightSource = Godot.Environment.AmbientSource.Disabled, ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled
-        }});
+        AddChild(new WorldEnvironment { Environment = picture });
+        Lens.Smooth(GetViewport());
+        Lens.ToggleBloom(picture, posts);
         AddChild(Ink.Contact());
         var panel = new PanelContainer { Position = new Vector2(18, 18) };
         panel.AddThemeStyleboxOverride("panel", GameBar.Panel("142638ed"));
@@ -405,6 +408,8 @@ public partial class Main : Node3D
             paused = false;
         }
         else if (key.Keycode == Key.F5) Tell($"Wind {(Ink.ToggleWind() ? "on" : "off")}");
+        else if (key.Keycode == Key.F6) Tell($"Bloom {(Lens.ToggleBloom(picture, posts) ? "on" : "off")}");
+        else if (key.Keycode == Key.F7) Tell($"Anti-aliasing {Lens.NextSmoothing(GetViewport())}");
         else if (key.Keycode is >= Key.F1 and <= Key.F4)
         {
             int layer = (int)(key.Keycode - Key.F1);
