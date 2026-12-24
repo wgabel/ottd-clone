@@ -18,6 +18,14 @@ internal static class Ink
     private static ImageTexture? dabs;
 
     public static ShaderMaterial Paint(bool standing, Vector3 sway = default) => Material("paint", 0, ("standing", standing), ("sun", Sun), ("sway", sway));
+    // Paint for things that move. It carries its own ambient occlusion, drawn just before that of the map.
+    public static ShaderMaterial Carried()
+    {
+        var paint = Paint(false);
+        paint.NextPass = Material("carried", -9, ("dabs", Dabs()), ("span", Span));
+        return paint;
+    }
+
     public static ShaderMaterial Strokes(bool standing, Vector3 sway = default) => Material("ink", -4, ("standing", standing), ("sway", sway));
     public static ShaderMaterial Ground() => Material("ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach));
 
