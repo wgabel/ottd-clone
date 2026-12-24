@@ -2,12 +2,14 @@
 // It is transparent only to be drawn after the contact shade.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform, fog_disabled;
-global uniform bool layer_ink;
+// Width and opacity of the lines along edges. Grass, twigs and rails keep their own. Zero opacity hides everything.
+global uniform vec2 ink;
 #include "wind.gdshaderinc"
 // Copies that stand still each get their own gaps. Moving ones would flicker.
 uniform bool standing = false;
 varying flat float seed;
 varying flat float width;
+varying flat float opacity;
 varying vec2 along;
 
 float h(float x) { return fract(sin(x * 91.7) * 4375.5); }
@@ -27,7 +29,9 @@ void vertex() {
 	seed = CUSTOM0.w;
 	if (standing) seed = fract(seed + h(fract(MODEL_MATRIX[3].x * 0.137) + fract(MODEL_MATRIX[3].z * 0.311) * 3.0));
 	float pixels = abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5;
-	bool on = layer_ink, outline = false;
+	bool on = ink.y > 0.0, outline = false;
+	opacity = 1.0;
+	if (kind > 0.5) { w *= ink.x; opacity = ink.y; }
 	if (kind > 2.5) on = on && (s1 > 0.0 || dot(CUSTOM1.xyz, CUSTOM1.xyz) == 0.0);
 	else if (kind > 0.5) {
 		if (s1 <= 0.0 && s2 <= 0.0) on = false;
@@ -61,5 +65,5 @@ void fragment() {
 	if (width > 2.2 && abs(along.y) > 0.72 + r * 0.5) discard;
 	if (width > 4.0 && along.x > 0.72 && noise(vec2(along.x * 5.0, along.y * 5.0 + seed * 90.0)) > 0.72) discard;
 	ALBEDO = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
-	ALPHA = 1.0;
+	ALPHA = opacity;
 }

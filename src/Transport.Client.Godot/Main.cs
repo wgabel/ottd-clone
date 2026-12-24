@@ -410,12 +410,10 @@ public partial class Main : Node3D
         else if (key.Keycode == Key.F5) Tell($"Wind {(Ink.ToggleWind() ? "on" : "off")}");
         else if (key.Keycode == Key.F6) Tell($"Bloom {(Lens.ToggleBloom(picture, posts) ? "on" : "off")}");
         else if (key.Keycode == Key.F7) Tell($"Anti-aliasing {Lens.NextSmoothing(GetViewport())}");
-        else if (key.Keycode is >= Key.F1 and <= Key.F4)
-        {
-            int layer = (int)(key.Keycode - Key.F1);
-            bool on = Ink.Toggle(layer);
-            Tell($"{new[] { "Brushed paint", "Ambient occlusion", "Ink", "Grain" }[layer]} {(on ? "on" : "off")}");
-        }
+        else if (key.Keycode == Key.F1) Tell($"Brushed paint {(Ink.Toggle(0) ? "on" : "off")}");
+        else if (key.Keycode == Key.F2) Tell($"Ambient occlusion {(Ink.Toggle(1) ? "on" : "off")}");
+        else if (key.Keycode == Key.F3) Tell($"Ink {Ink.NextOutline()}");
+        else if (key.Keycode == Key.F4) Tell($"Grain {(Ink.Toggle(2) ? "on" : "off")}");
         else return false;
         Refresh();
         return true;

@@ -158,18 +158,20 @@ public partial class Main
         // Switching a layer of the picture never touches the game.
         string untouched = game.ToJson();
         bool switched = true;
-        foreach (var key in new[] { Key.F1, Key.F2, Key.F3, Key.F4, Key.F5, Key.F6 })
+        foreach (var key in new[] { Key.F1, Key.F2, Key.F4, Key.F5, Key.F6 })
         {
             Press(key);
             switched &= notice!.EndsWith("off");
             Press(key);
             switched &= notice!.EndsWith("on");
         }
-        var kinds = new List<string>();
-        for (int i = 0; i < 5; i++) { Press(Key.F7); kinds.Add(notice!); }
-        Press(Key.F7);
-        switched &= kinds.Distinct().Count() == 5 && notice == kinds[0];
-        for (int i = 0; i < 4; i++) Press(Key.F7);
+        // These two step through five choices and come back to the first.
+        foreach (var key in new[] { Key.F3, Key.F7 })
+        {
+            var kinds = new List<string>();
+            for (int i = 0; i < 10; i++) { Press(key); kinds.Add(notice!); }
+            switched &= kinds.Distinct().Count() == 5 && kinds.Take(5).SequenceEqual(kinds.Skip(5));
+        }
         if (!Passed("Layers of the picture switch off and on", switched && game.ToJson() == untouched)) return false;
 
         // One second at normal speed is twenty ticks and at 10x two hundred. A long stall is dropped.
