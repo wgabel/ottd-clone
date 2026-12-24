@@ -38,6 +38,10 @@ Design with the implementation in mind. Keep each system simple, clearly defined
 
 This applies to every agent and to changes of existing gameplay behavior. Fixes that restore already approved behavior do not need a new description.
 
+## Finish with a pull request
+
+Whenever you change something on a branch, finish the work by pushing it and opening a pull request to `main` that is ready for review. If one is already open for the branch, update it. State what changed, how it was checked and what is not finished. The owner decides when to merge.
+
 ## Mandatory CLI parity
 
 Every gameplay feature must work through the headless engine and the CLI before integrating it into Godot. This applies to actions, parameters, validation, time progression and observable gameplay state. Camera controls, input bindings and decorative rendering are client-specific.
