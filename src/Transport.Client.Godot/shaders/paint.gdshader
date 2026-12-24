@@ -3,6 +3,8 @@ shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 #include "brush.gdshaderinc"
 #include "wind.gdshaderinc"
+// How bright lit windows and lamps are.
+global uniform float glow;
 uniform vec3 sun;
 // Standing things take their texture from the ground they stand on. Moving ones carry it along.
 uniform bool standing = false;
@@ -53,6 +55,7 @@ void fragment() {
 	if (kind == 7) { dark = c; bright = c; }
 	shade = linear(grained(dark, p));
 	lit = linear(grained(bright, p));
+	if (kind == 7) { shade *= glow; lit *= glow; }
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

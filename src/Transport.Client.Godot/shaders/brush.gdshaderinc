@@ -17,4 +17,5 @@ vec3 grained(vec3 c, vec2 p) {
 	c *= 1.0 + g * 0.18;
 	return g > 0.487 ? mix(c, vec3(0.10, 0.05, 0.07), 0.55) : c;
 }
-vec3 linear(vec3 c) { return mix(c / 12.92, pow((max(c, 0.0) + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+// Never brighter than white, or paint would glow.
+vec3 linear(vec3 c) { c = min(c, 1.0); return mix(c / 12.92, pow((max(c, 0.0) + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
