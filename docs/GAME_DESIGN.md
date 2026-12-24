@@ -43,7 +43,7 @@ Approved by the project owner on 2026-12-24. Not implemented yet. The current pr
 - The player creates a train in a depot as an abstract object, then adds or removes locomotives and wagons. Trains can be changed and upgraded only in a depot.
 - A train without a locomotive still exists but cannot leave the depot.
 - Locomotives differ in statistics such as speed, acceleration and power. A more powerful one can pull more tonnes of cargo.
-- A train inside a depot occupies no track. It leaves when the first block is free.
+- A train inside a depot occupies no track. It leaves when the first block is free. It always leaves front first, so a depot at the end of a line also lets trains turn round.
 
 ### Track, blocks and signals
 
@@ -57,14 +57,16 @@ Approved by the project owner on 2026-12-24. Not implemented yet. The current pr
 
 A train knows its destination and the blocks it occupies. It knows nothing about other trains.
 
-1. Before a signal it asks whether the next block is free. If so, it occupies the block and continues. Otherwise it stops.
+1. It asks whether the block behind the next signal is free. If so, it occupies the block and continues. Otherwise it brakes to stop before the signal.
 2. At a junction it takes the shortest free way that leads to its destination, however long. If no way is free, it waits before the junction.
 3. It frees a block once its last wagon has left. A long train can occupy several blocks.
 4. It only moves forward and never reverses. Track must be laid so that trains can turn round. The simplest way is a turning loop at the end of the line.
 
 Trains are processed one after another in order of their number. If two ask for the same block on the same tick, the first occupies it and the second finds it occupied. There is no priority for waiting longer, so a train can wait a long time in heavy traffic.
 
-The player can stop a train at any moment. A waiting train shows which block it is waiting for and for how long.
+Trains accelerate and brake gradually. If blocks are too short for a train to stop in time, it passes the red signal and can collide with another train. That is the result of the player's track layout. The game does not prevent it.
+
+The player can stop a train at any moment and start it again with a button. A waiting train shows which block it is waiting for and for how long.
 
 ### Orders
 
@@ -73,6 +75,9 @@ The player can stop a train at any moment. A waiting train shows which block it 
 - Loading time is a variable that depends on the cargo type, the actor and global upgrades.
 - The player can order a train to return to a depot. It tries to get there.
 - If no track leads to the destination, because the track was changed or the destination was demolished, the train logs this, goes to the nearest station and stops there. The same rule applies to a station and to a depot.
+- If it cannot reach any station either, it stops and logs an error.
+- A train stopped for lack of a way does not resume by itself, even if a way exists again. The player starts it with the button.
+- A train ignores stations where it has no order to stop and passes through them.
 
 ### Stations and areas of effect
 
@@ -94,10 +99,7 @@ Trains can block each other. This follows from the track layout and is for the p
 Ask the project owner before implementing any of these.
 
 - How the player clears trains that block each other head-on, since trains cannot reverse.
-- What a train does when it cannot reach any station either, and whether it resumes its orders once a way exists again.
-- Whether trains brake gradually as well as accelerate.
-- Whether a train that enters a depot at the end of a line can leave it facing the other way.
-- Whether a train passes through stations that are not in its orders.
+- What happens to the trains, their cargo and the track after a collision.
 - What happens when a train is too heavy for its locomotive, and whether a train can have more than one.
 - Whether a station stores cargo itself or loads directly from actors in reach.
 - How trees that a sawmill uses are represented and whether they run out. Forests are decoration today.
