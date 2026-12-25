@@ -55,13 +55,14 @@ internal static class Ink
     private static MeshInstance3D Cover(string shader, int order) => new()
     {
         Mesh = new QuadMesh { Size = new(2, 2) }, ExtraCullMargin = 16384, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        MaterialOverride = Material(shader, order, ("dabs", Dabs()), ("span", Span))
+        MaterialOverride = Material(shader, order, ("dabs", Dabs()), ("span", Span), ("sun", Sun))
     };
 
     // Must run before the first material is made.
     public static void Register()
     {
         foreach (string layer in Layers) RenderingServer.GlobalShaderParameterAdd(layer, RenderingServer.GlobalShaderParameterType.Bool, true);
+        Sky.Register();
         foreach (string tone in Tones) RenderingServer.GlobalShaderParameterAdd(tone, RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Zero);
         RenderingServer.GlobalShaderParameterAdd("ink", RenderingServer.GlobalShaderParameterType.Vec2, Outlines[outline].Look);
         RenderingServer.GlobalShaderParameterAdd("soft", RenderingServer.GlobalShaderParameterType.Float, 1f);

@@ -34,14 +34,16 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Gradients are made of brush dabs.
 - Ambient occlusion is painted in steps of the shade color, never as a soft gray blur.
 - Pure red and green mean stop and go, in signals and in tools. Scenery takes its colors from the palette of the map.
-- Soft light puts thin cold haze and wide warm and cold patches over the land. Strong glow belongs only to lamps and lit windows.
+- Soft light puts thin cold haze and the shadows of drifting clouds over the land. Light is warm in the openings and cold under clouds. Strong glow belongs only to lamps and lit windows.
+- Clouds drift at about 6 m/s with the wind. Like wind they ignore pause and game speed. Land, plants and vehicles share one shadow, and things keep their own shadows under clouds.
+- Clouds get weaker when the view gets very wide, so that the regions of the land stay readable.
 - Paint never gets brighter than white, or it would start to glow.
 - Paper grain is fixed to surfaces and stays about one pixel wide.
 
 ### Highlights
 
 - Highlights are cream pen strokes and hard dry brush marks, never soft spots.
-- Only metal, rust, rails and glass have them, and never in shadow.
+- Only metal, rust, rails and glass have them, and never in shadow or under a cloud.
 - The angle to the sun decides how many marks show. It never moves them.
 
 ### Things that move
@@ -65,6 +67,7 @@ Do not bring these back without asking the owner.
 | Idea | Why it was rejected |
 | --- | --- |
 | Brush strokes on the ground that bend and flow | They looked like hills and valleys on flat land |
+| Rays of light below openings in the clouds | Two versions did not look good. The owner paused the idea on 2026-12-25 |
 | A grunge or dirt effect over the picture | The owner did not like it |
 | Blocks of pixels along the edges of models | Several versions did not reach the wanted look. The comic book replaced the idea |
 | Strong black outlines on everything | Too heavy. Ink in the color of the model looked best |
@@ -81,12 +84,14 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `Palette.cs` | Every color that a map style changes, by role |
 | `Ink.cs` | Materials, switches of the layers and the texture of brush dabs |
 | `Lens.cs` | Soft light, glow and anti-aliasing |
+| `Sky.cs` | The drift of clouds |
 | `SceneryTiles.cs` | Puts trees, plants, objects and track into batches for each 256 m tile |
 | `GroundSheet.cs` | The ground and the numbers its shader needs |
 | `shaders/paint.gdshader` | Two tones, materials and painted highlights |
 | `shaders/ink.gdshader`, `glint.gdshader` | Pen strokes and light strokes on metal |
 | `shaders/ground.gdshader`, `land.gdshaderinc` | The painted ground |
 | `shaders/contact.gdshader`, `carried.gdshader` | Ambient occlusion of the map and of vehicles |
+| `shaders/brush.gdshaderinc` | Noise, paper grain and the light below clouds |
 | `shaders/haze.gdshader`, `wind.gdshaderinc` | Haze and wind |
 
 `Planting.cs` and `Surface.cs` in `src/Transport.Presentation` decide what grows and lies where. The ground shader and `Surface.cs` read the same numbers and must give the same answer about what the ground is made of. If you change one, change the other.
@@ -121,4 +126,3 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 ## Not decided
 
 - Which anti-aliasing stays. The game starts with MSAA 4x and SMAA together, and `F7` steps through all choices.
-- Whether the patches of soft light should be fainter from high above, where they hide the regions of the land.

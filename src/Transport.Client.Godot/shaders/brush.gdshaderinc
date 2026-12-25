@@ -1,8 +1,11 @@
 // Shared by everything that is painted. Colors stay in display space until the last step.
 global uniform bool layer_paint;
 global uniform bool layer_grain;
-// Soft light: wide warm and cold patches on the land, and haze.
+// Soft light: shadows of clouds, and haze. Sky is how strong clouds are. Sky.cs explains the others.
 global uniform float soft;
+global uniform float sky;
+global uniform vec4 drift;
+global uniform sampler2D clouds : repeat_enable, filter_linear;
 // Shade multiplies a color and is mixed with a deep tone. Both belong to the style of the map.
 global uniform vec3 tone_shade;
 global uniform vec3 tone_deep;
@@ -22,10 +25,11 @@ vec3 grained(vec3 c, vec2 p) {
 	c *= 1.0 + g * 0.18;
 	return g > 0.487 ? mix(c, vec3(0.10, 0.05, 0.07), 0.55) : c;
 }
-vec3 pooled(vec3 c, vec2 at) {
-	if (soft <= 0.0) return c;
-	float v = smoothstep(0.32, 0.66, noise(at * 0.0075 + 17.0) * 0.65 + noise(at * 0.021 + 3.0) * 0.35);
-	return c * mix(vec3(0.72, 0.78, 0.92), vec3(1.14, 1.09, 0.97), v);
+// Zero below a cloud and one in an opening. Takes the place on level ground that lies on the same line to the sun.
+float open_sky(vec2 at) {
+	return smoothstep(0.32, 0.66, textureLod(clouds, at / 2048.0 - drift.xy, 0.0).r * 0.65 + textureLod(clouds, at / 1266.0 - drift.zw, 0.0).g * 0.35);
 }
+// The warm or cold tint of light.
+vec3 daylight(float open) { return soft > 0.0 ? mix(vec3(0.72, 0.78, 0.92), vec3(1.14, 1.09, 0.97), mix(0.5, open, sky)) : vec3(1.0); }
 // Never brighter than white, or paint would glow.
 vec3 linear(vec3 c) { c = min(c, 1.0); return mix(c / 12.92, pow((max(c, 0.0) + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }

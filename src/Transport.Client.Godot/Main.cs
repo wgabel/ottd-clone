@@ -252,6 +252,7 @@ public partial class Main : Node3D
         camera.Size = zoom;
         scenery.Zoom(zoom);
         Ink.Zoom(zoom);
+        Sky.Zoom(zoom);
         models.Zoom(zoom);
         // Back away at wide orthographic zoom so the near plane stays above the ground.
         camera.Position = focus + new Vector3(0, 140, 124).Rotated(Vector3.Up, yaw) * Mathf.Max(1f, zoom / 240f);
@@ -497,6 +498,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        Sky.Drift((float)delta);
         double elapsed = clock.Elapsed.TotalSeconds;
         clock.Restart();
         Elapse(elapsed);
