@@ -74,7 +74,7 @@ A **living** actor works from the start. A **dormant** actor has no people and p
 
 - Cities and factories never close. Without supplies they stay at their base level.
 - Coal mines, iron mines, quarries and oil wells have a limited deposit. When it is empty they close for good and leave a ruin that can be salvaged for scrap.
-- The player finds new resources through their own actions. Which actions is not decided.
+- The player finds new resources with [prospecting cards](#upgrades-and-cards).
 - A new actor can also appear on its own. This is a rare event. How rare is not decided.
 - The player can build industries. Each one needs a [card](#upgrades-and-cards).
 
@@ -416,6 +416,8 @@ A **blueprint** adds a new kind of work to an actor and never replaces what it d
 | Ichor pump | Titan wreck | None | 0.25 tools | 2 ichor |
 
 An **industry card** lets the player build [one industry](#industries-built-by-the-player) of the kind on the card. Every new industry needs one, including basic ones. The tiers of these cards are not decided.
+
+A **prospecting card** searches for a new deposit. Its tier, the area it searches and what it can find are not decided.
 
 Rules of the draw:
 
