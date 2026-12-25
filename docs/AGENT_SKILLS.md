@@ -10,6 +10,7 @@ Read the relevant .agents/skills/<name>/SKILL.md and its task-specific reference
 | Generation, geometry, saves or regressions | property-based-testing, test-driven-development, systematic-debugging |
 | Review and handoff | requesting-code-review, receiving-code-review, verification-before-completion |
 | Interfaces and camera | impeccable and applicable transport-* guides |
+| Look of the world, models and shaders | [Visual style](VISUAL_STYLE.md) first, then transport-visual-direction and transport-polish |
 | Schematic network diagrams | node-link-and-diagram-layout |
 | Skill maintenance | find-skills, writing-skills |
 

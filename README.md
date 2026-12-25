@@ -127,4 +127,4 @@ python3 tests/cli_sessions.py
 
 On Windows use `py -3 tests/cli_sessions.py`. Check the desktop game with `.\Play.ps1 -Smoke`. It plays through the building tools without a window and ends with `Smoke check passed`.
 
-See [the roadmap](docs/ROADMAP.md) and [architecture](AGENTS.md).
+See [the roadmap](docs/ROADMAP.md), [the visual style](docs/VISUAL_STYLE.md) and [architecture](AGENTS.md).

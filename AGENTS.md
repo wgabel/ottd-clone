@@ -1,6 +1,6 @@
 # Agent guide for the transport simulation
 
-Build an original transport management game inspired by OpenTTD. Start with a data-oriented, headless simulation that can handle large maps. Make the cost of advancing time depend primarily on what changes in the world. The same saved world, seed and command stream must produce identical outcomes in a terminal, a 2D map, a cartoon 3D view and a run with no display.
+Build an original transport management game inspired by OpenTTD. Start with a data-oriented, headless simulation that can handle large maps. Make the cost of advancing time depend primarily on what changes in the world. The same saved world, seed and command stream must produce identical outcomes in a terminal, a 2D map, a comic book 3D view and a run with no display.
 
 This document describes the intended architecture. The commands, project layout and performance targets below are proposals. Check the repository for actual implementations before claiming that anything works. Keep this guide current as decisions are tested.
 
@@ -249,20 +249,17 @@ Publish a consistent read-only baseline plus versioned deltas for changed world 
 
 Aim for an inked comic book about a ruined industrial world, with an orthographic rotating camera, smooth zoom, chunky oversized vehicles and a compact toolbar. The owner approved this direction on 2026-12-24.
 
-- Outlines are short separate pen strokes with their own width, bend and gaps. Never draw continuous straight lines along mesh edges. Outer edges are heavy, inner ones thin or missing. `Sketch` makes the strokes from the edges of a model.
-- Color is flat paint in two tones, peach in the sun and violet in the shade. Gradients are made of brush dabs. Ambient occlusion is painted in violet steps, never as a soft gray blur.
-- Keep pure red and green for signals. Lamps and the bright line on each rail are drawn above shade and grain.
-- Ink is a dark, strong shade of the color it belongs to. Only the rims of signals are black.
-- Soft light puts thin cold haze and wide warm and cold patches over the land. Lamps are drawn above the haze. Strong glow belongs only to lamps and lit windows.
-- Paint covers the ground and only a few objects stand on it, at most one flower clump, edge tuft or piece of rubble for every 50 square metres. `Surface.cs` and `land.gdshaderinc` read the same numbers and must give the same answer about what the ground is made of.
-- Never bend the brush strokes of the flat ground. The owner rejected it because it looks like hills and valleys.
-- Highlights are cream pen strokes and hard dry brush marks, never soft spots. Only metal, rails and glass have them, never in shadow. The angle to the sun decides how many marks show, not where they lie. `F8` switches them.
-- Paint never gets brighter than white.
-- Wind bends plants in the shader only. It ignores pause and game speed and never reaches the simulation. Paint and ink share one function in `wind.gdshaderinc`.
-- Brush marks, shade and shadows on a vehicle travel with it. Never take their pattern from the map or the screen. The camera's near and far planes also set how fine the shadow map is, so keep them tight.
-- Strokes thin out with zoom and the ground gets calmer, so that the network stays readable on the whole map.
+Read [the visual style](docs/VISUAL_STYLE.md) before changing how anything looks. It holds the rules, the ideas the owner rejected, how the look is made and how to check it. Update it when the owner decides something new. The rules broken most easily are:
 
- Keep signals, junctions and routes legible at network scale. Use frustum culling, chunk meshes, GPU instancing and level of detail. Sample visible wagon transforms in the client. Smoke, pedestrians, machinery and water effects are cosmetic. Culling never suspends simulation.
+- Outlines are short broken pen strokes in a dark shade of the model's color, never continuous lines along mesh edges.
+- Paint is flat, peach in the sun and violet in the shade. No smooth shading, gray blur or soft highlights.
+- Pure red and green belong to signals. Strong glow belongs to lamps and lit windows.
+- Patterns are fixed to surfaces. On a vehicle they travel with it.
+- Never bend the brush strokes of the flat ground, because they look like hills.
+- Paint covers the ground and only a few objects stand on it, at most one for every 50 square metres. `Surface.cs` and `land.gdshaderinc` must give the same answer about what the ground is made of.
+- The network stays readable at every zoom.
+
+Keep signals, junctions and routes legible at network scale. Use frustum culling, chunk meshes, GPU instancing and level of detail. Sample visible wagon transforms in the client. Smoke, pedestrians, machinery and water effects are cosmetic. Culling never suspends simulation.
 
 ### Separation checks
 
