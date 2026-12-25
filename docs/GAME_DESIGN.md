@@ -417,7 +417,7 @@ A **blueprint** adds a new kind of work to an actor and never replaces what it d
 
 An **industry card** lets the player build [one industry](#industries-built-by-the-player) of the kind on the card. Every new industry needs one, including basic ones. The tiers of these cards are not decided.
 
-A **prospecting card** searches for a new deposit. Its tier, the area it searches and what it can find are not decided.
+A **prospecting card** is dragged from the hand and dropped on a place on the map. It marks any new deposits it finds around that place. Its tier, the size of the area, how many deposits it can find and whether it can find nothing are not decided.
 
 Rules of the draw:
 
