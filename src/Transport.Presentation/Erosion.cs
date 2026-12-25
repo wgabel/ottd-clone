@@ -14,13 +14,28 @@ public sealed class Erosion(Relief land)
     // Distance between the gullies in metres and how deep they are.
     private static readonly (double Size, double Depth)[] sizes = [(42, 12), (20, 6), (9.5, 2.6)];
 
-    // Metres to add to the height of rock, with the gullies of the two larger sizes.
-    public double Carve(double x, double y, out Gully large, out Gully small)
+    // What is needed to draw one square of the land: the heights of 16 corners in and around it and the slopes at its own four.
+    private sealed record Square(long I, long J, double[] Heights, Corner P, Corner Q, Corner R, Corner S);
+    // Rise of the land over a wide distance, so that gullies do not turn at every small bump. Crest is 1 on summits and -1 in
+    // valleys.
+    private readonly record struct Corner(double X, double Y, double Crest);
+    // Squares used lately. A new one replaces an old one in the same place. Only one thread may use an instance.
+    private const int Side = 64;
+    private readonly Square?[] squares = new Square?[Side * Side];
+
+    // Height of carved rock in metres, with the gullies of the two larger sizes. A smooth surface through the corners of the
+    // land gives the large shape. Asking the maps for every point would take many times longer.
+    public double Height(double x, double y, out Gully large, out Gully small)
     {
         (large, small) = (default, default);
-        var (sx, sy, crest) = Around(x, y);
-        double steep = Math.Sqrt(sx * sx + sy * sy), sum = 0;
-        if (steep < 1e-6) return 0;
+        double a = Math.Floor(x / Relief.Cell), b = Math.Floor(y / Relief.Cell), u = x / Relief.Cell - a, v = y / Relief.Cell - b;
+        var at = At((long)a, (long)b);
+        double Mix(double p, double q, double r, double s) => (p * (1 - u) + q * u) * (1 - v) + (r * (1 - u) + s * u) * v;
+        double sx = Mix(at.P.X, at.Q.X, at.R.X, at.S.X), sy = Mix(at.P.Y, at.Q.Y, at.R.Y, at.S.Y), crest = Mix(at.P.Crest, at.Q.Crest, at.R.Crest, at.S.Crest);
+        double steep = Math.Sqrt(sx * sx + sy * sy);
+        var h = at.Heights;
+        double sum = Curve(Curve(h[0], h[1], h[2], h[3], u), Curve(h[4], h[5], h[6], h[7], u), Curve(h[8], h[9], h[10], h[11], u), Curve(h[12], h[13], h[14], h[15], u), v);
+        if (steep < 1e-6) return sum;
         // Small gullies must not cut the summits, ridges and beds of what is larger. Much is how freely a place can be carved,
         // and where it cannot, it gets the height of what is there: 1 on a summit or ridge and -1 in a valley or bed.
         double much = Ease(steep / 0.75), there = crest;
@@ -35,8 +50,8 @@ public sealed class Erosion(Relief land)
             var (across, down) = Wave(wx / size, wy / size, ax, ay, (uint)i);
             // Blended stripes are weak where they do not fit together. Most get their full strength back.
             double strength = Math.Sqrt(across * across + down * down), full = Math.Min(1, strength * 2) / Math.Max(strength, 1e-6);
-            // A sharp bed between rounded ridges.
-            double side = Math.Abs(Math.Atan2(across, down)) / Math.PI, rise = (2 * Math.Sin(side * Math.PI / 2) - 1) * strength * full;
+            // A sharp bed between rounded ridges. The root is the sine of half the turn from the bed.
+            double rise = (2 * Math.Sqrt(Math.Max(0, 1 - down / Math.Max(strength, 1e-6)) / 2) - 1) * strength * full;
             (across, down) = (across * full, down * full);
             var here = new Gully(across * much, down * much);
             if (i == 0) large = here; else if (i == 1) small = here;
@@ -79,20 +94,25 @@ public sealed class Erosion(Relief land)
         return v ^ (v >> 16);
     }
 
-    // Rise of the land over a wide distance, so that gullies do not turn at every small bump. Crest is 1 on summits and -1 in
-    // valleys.
-    private (double X, double Y, double Crest) Around(double x, double y)
-    {
-        const int cell = Relief.Cell, wide = 2, far = 4;
-        double a = Math.Floor(x / cell), b = Math.Floor(y / cell), u = x / cell - a, v = y / cell - b;
-        long i = (long)a, j = (long)b;
-        var (p, q, r, s) = (At(i, j), At(i + 1, j), At(i, j + 1), At(i + 1, j + 1));
-        double Mix(double p, double q, double r, double s) => (p * (1 - u) + q * u) * (1 - v) + (r * (1 - u) + s * u) * v;
-        return (Mix(p.X, q.X, r.X, s.X), Mix(p.Y, q.Y, r.Y, s.Y), Mix(p.Crest, q.Crest, r.Crest, s.Crest));
+    // Passes through b at 0 and c at 1, without a fold at either.
+    private static double Curve(double a, double b, double c, double d, double t) =>
+        b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 
-        double High(long i, long j) => land.Corner(i, j).Height;
-        (double X, double Y, double Crest) At(long i, long j) =>
-            ((High(i + wide, j) - High(i - wide, j)) / (2 * wide * cell), (High(i, j + wide) - High(i, j - wide)) / (2 * wide * cell),
+    private Square At(long i, long j)
+    {
+        ref var slot = ref squares[(j & (Side - 1)) * Side + (i & (Side - 1))];
+        if (slot is { } known && known.I == i && known.J == j) return known;
+        var heights = new double[16];
+        for (int k = 0; k < 16; k++) heights[k] = High(i + k % 4 - 1, j + k / 4 - 1);
+        return slot = new(i, j, heights, Slope(i, j), Slope(i + 1, j), Slope(i, j + 1), Slope(i + 1, j + 1));
+    }
+
+    private double High(long i, long j) => land.Corner(i, j).Height;
+
+    private Corner Slope(long i, long j)
+    {
+        const int wide = 2, far = 4, across = 2 * wide * Relief.Cell;
+        return new((High(i + wide, j) - High(i - wide, j)) / across, (High(i, j + wide) - High(i, j - wide)) / across,
             Math.Clamp((High(i, j) - (High(i + far, j) + High(i - far, j) + High(i, j + far) + High(i, j - far)) / 4) / 14, -1, 1));
     }
 }

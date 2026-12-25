@@ -12,7 +12,12 @@ using Transport.World;
 // thread only uploads it, so moving the camera never waits. Tiles are disposable and hold no game state.
 internal partial class SceneryTiles : Node3D
 {
-    private const int Size = 256, Spare = 2, Running = 8;
+    private const int Size = 256, Spare = 2;
+    // Tiles prepared at the same time, one for each thread of the processor.
+    private static readonly int Running = Math.Clamp(System.Environment.ProcessorCount, 4, 16);
+    // Wider views need no fine rock and no grass, flowers and stones, which are as small as a pixel there, so tiles are ready several times sooner. It is wider
+    // than any view that shows them, so they are there in time when the view comes closer.
+    private const float Wide = LandTile.Close * 1.3f;
     private const int Pines = 4, Leaves = 3, Grasses = 3, Flowers = 3, Tufts = 2, Rubbles = 2;
     // The order of the pieces below and of the batches of a tile.
     private const int Bed = 0, Sleeper = 1, Rail = 2, Pine = 3, Leafy = Pine + Pines, Dead = Leafy + Leaves, Grass = Dead + 1, Fern = Grass + Grasses, Rock = Fern + 1,
@@ -25,6 +30,8 @@ internal partial class SceneryTiles : Node3D
     {
         public ImmutableArray<BuiltTrack> Paths;
         public bool Stale;
+        // Whether it has everything that close views show.
+        public bool Detail;
         public Task<Content>? Work;
         public Node3D? Node;
         public int Trees, Extras;
@@ -43,6 +50,8 @@ internal partial class SceneryTiles : Node3D
     private ImmutableArray<Site> sites = [];
     private ImmutableArray<BuiltTrack> built = [];
     private (long Left, long Bottom, long Right, long Top) range;
+    // What is in the picture, in tiles.
+    private Rect2 picture;
 
     private static long Cell(double metres) => (long)Math.Floor(metres / Size);
 
@@ -129,7 +138,13 @@ internal partial class SceneryTiles : Node3D
     public void Aim(uint seed, bool pineForest, Relief land, LandShape shape, ImmutableArray<BuiltTrack> paths, ImmutableArray<Site> places, Rect2 view, Rect2 seen, bool wait)
     {
         Ground.Aim(seed, seen, wait);
-        var next = (Cell(view.Position.X), Cell(view.Position.Y), Cell(view.End.X), Cell(view.End.Y));
+        picture = new(seen.Position / Size, seen.Size / Size);
+        // Tiles around the view are prepared before the camera gets there. Wide views move faster.
+        bool detail = width <= Wide;
+        int ahead = detail ? 1 : 2;
+        var next = (Cell(view.Position.X) - ahead, Cell(view.Position.Y) - ahead, Cell(view.End.X) + ahead, Cell(view.End.Y) + ahead);
+        // The tile without details stays in sight until the new one is ready.
+        if (detail) foreach (var tile in tiles.Values.Where(t => !t.Detail)) tile.Detail = tile.Stale = true;
         bool other = world != (seed, pineForest, shape) || !sites.SequenceEqual(places), edited = other || paths != built;
         if (!edited && next == range && tiles.Count > 0) return;
         if (other)
@@ -154,7 +169,7 @@ internal partial class SceneryTiles : Node3D
                 // Coordinates of the world are 32-bit.
                 if (!tiles.ContainsKey((x, y)) && x * Size >= int.MinValue && (x + 1) * Size <= int.MaxValue &&
                     y * Size >= int.MinValue && (y + 1) * Size <= int.MaxValue)
-                    tiles.Add((x, y), new() { Paths = Near((x, y)), Stale = true });
+                    tiles.Add((x, y), new() { Paths = Near((x, y)), Stale = true, Detail = detail });
     }
 
     // Starts missing work and shows what is ready, for at most the given time.
@@ -171,16 +186,18 @@ internal partial class SceneryTiles : Node3D
         }
         int free = Running - tiles.Values.Count(t => t.Work != null);
         if (free <= 0 || !tiles.Values.Any(t => t.Stale)) return;
-        double x = (range.Left + range.Right) / 2d, y = (range.Bottom + range.Top) / 2d;
+        var middle = picture.GetCenter();
+        // How many tiles away from the picture. Those in it come first.
+        float Away((long X, long Y) key) => Math.Max(0, Math.Max(Math.Max(picture.Position.X - key.X - 1, key.X - picture.End.X), Math.Max(picture.Position.Y - key.Y - 1, key.Y - picture.End.Y)));
         foreach (var (key, tile) in tiles.Where(t => t.Value is { Stale: true, Work: null })
-                     .OrderBy(t => Math.Abs(t.Key.X - x) + Math.Abs(t.Key.Y - y)).Take(free).ToArray())
+                     .OrderBy(t => Away(t.Key)).ThenBy(t => Math.Abs(t.Key.X + 0.5f - middle.X) + Math.Abs(t.Key.Y + 0.5f - middle.Y)).Take(free).ToArray())
         {
             var bounds = new Transport.World.Window((int)(key.X * Size), (int)(key.Y * Size), (int)((key.X + 1) * Size), (int)((key.Y + 1) * Size));
             var snapshot = Preview.World(world.Seed, world.Pine, tile.Paths, world.Land,
                 [.. sites.Where(s => s.X + s.Radius >= bounds.Left && s.X - s.Radius <= bounds.Right && s.Y + s.Radius >= bounds.Bottom && s.Y - s.Radius <= bounds.Top)]);
-            var land = relief;
+            var (land, detail) = (relief, tile.Detail);
             tile.Stale = false;
-            tile.Work = Task.Run(() => Generate(snapshot, land, bounds));
+            tile.Work = Task.Run(() => Generate(snapshot, land, bounds, detail));
         }
     }
 
@@ -245,7 +262,7 @@ internal partial class SceneryTiles : Node3D
     }
 
     // Runs on a worker. Uses only its arguments and plain values.
-    private static Content Generate(ScenerySnapshot snapshot, Relief land, Transport.World.Window bounds)
+    private static Content Generate(ScenerySnapshot snapshot, Relief land, Transport.World.Window bounds, bool detail)
     {
         var shaped = new Earthworks(land, snapshot.Built);
         var batches = Enumerable.Range(0, Kinds).Select(_ => new Batch()).ToArray();
@@ -259,6 +276,7 @@ internal partial class SceneryTiles : Node3D
             float h = tree.Height * (dead ? 0.6f : tree.Species == Thing.Leafy ? 0.7f : 0.85f), shade = 0.82f + tree.Tint / 255f * 0.3f;
             batches[kind].Add(Upright(tree.X, tree.Y, h, tree.Rotation), dead ? Colors.White : new(shade, shade, shade));
         }
+        if (!detail) return Done();
         var ground = Surface.Around(snapshot.Seed, bounds);
         foreach (var plant in Undergrowth.Sample(snapshot, bounds, ground, land))
         {
@@ -272,9 +290,13 @@ internal partial class SceneryTiles : Node3D
             int kind = thing.Kind switch { GroundKind.Flowers => Flower + thing.Look, GroundKind.Tuft => Tuft + thing.Look % Tufts, _ => Rubble + thing.Look % Rubbles };
             batches[kind].Add(new(Lean(thing.X, thing.Y) * new Basis(Vector3.Up, (float)thing.Turn) * Basis.FromScale(Vector3.One * thing.Size), new((float)thing.X, Height(thing.X, thing.Y), (float)thing.Y)), Colors.White);
         }
-        foreach (var track in snapshot.Built) Track(batches, track, bounds);
-        return new([.. batches.Select(b => b.ToArray())], count, new(land, snapshot.Built, bounds));
+        return Done();
 
+        Content Done()
+        {
+            foreach (var track in snapshot.Built) Track(batches, track, bounds);
+            return new([.. batches.Select(b => b.ToArray())], count, new(shaped, bounds, detail));
+        }
         float Height(double x, double y) => (float)shaped.At(x, y).Height;
         // Low things lie along a slope.
         Basis Lean(double x, double y)

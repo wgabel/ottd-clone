@@ -16,6 +16,7 @@ public readonly record struct BuiltTrack(RailPath Path, long StartHeightMm = 0, 
 public readonly record struct Shaped(double Height, double Bare, bool Dug);
 
 // The land as it looks around track, with cuttings and banks. The rules of the game never read it. They use the natural land.
+// Only one thread may use an instance.
 public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built)
 {
     // The ground is level this far from the middle of track. Then it leans until it meets the land, and after Steep metres
@@ -40,7 +41,7 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built)
         if (natural.Rock)
         {
             double t = Math.Min(1, (natural.Bare - 1) / 0.3), share = t * t * (3 - 2 * t);
-            double shape = Land.Exact(x, y) + erosion.Carve(x, y, out large, out small);
+            double shape = erosion.Height(x, y, out large, out small);
             natural = natural with { Height = natural.Height + (Math.Max(0, shape) - natural.Height) * share };
             large = new(large.Across * share, large.Down * share);
             small = new(small.Across * share, small.Down * share);
@@ -92,6 +93,7 @@ public sealed class LandMesh
 {
     private const int Cell = Relief.Cell;
     private readonly Earthworks ground;
+    private static readonly (int, int)[] around = [(2, 0), (-2, 0), (0, 2), (0, -2), (1, 1), (-1, 1), (1, -1), (-1, -1)];
     private readonly Window window;
     public List<LandCorner> Corners { get; } = [];
     // Three numbers for each triangle, counterclockwise seen from above.
@@ -105,7 +107,19 @@ public sealed class LandMesh
         (this.ground, window) = (ground, w);
         if (ground.Land.IsFlat) return;
         var land = ground.Land;
-        var known = new Dictionary<(int, int), int>();
+        // Slope and depth at every corner of the land here.
+        int wide = (w.Right - w.Left) / Cell + 2;
+        var facts = new (double X, double Y, double Foot)[wide * ((w.Top - w.Bottom) / Cell + 2)];
+        for (int k = 0; k < facts.Length; k++)
+        {
+            int i = (w.Left >> 3) + k % wide, j = (w.Bottom >> 3) + k / wide;
+            var (gx, gy) = Gradient(i, j);
+            facts[k] = (gx, gy, Depth(i, j));
+        }
+        // Numbers of the corners made so far, counted from 1. Only squares near track have more than those in the array.
+        int row = (w.Right - w.Left) / rock + 1;
+        var known = new int[row * ((w.Top - w.Bottom) / rock + 1)];
+        var close = new Dictionary<(int, int), int>();
 
         for (int y = w.Bottom; y < w.Top; y += Cell)
         for (int x = w.Left; x < w.Right; x += Cell)
@@ -129,52 +143,47 @@ public sealed class LandMesh
         LandPoint Corner(int x, int y) => land.Corner(x >> 3, y >> 3);
         int Put(int x, int y)
         {
-            if (known.TryGetValue((x, y), out int at)) return at;
+            bool usual = ((x - w.Left) & (rock - 1)) == 0 && ((y - w.Bottom) & (rock - 1)) == 0;
+            int slot = usual ? (y - w.Bottom) / rock * row + (x - w.Left) / rock : 0;
+            if (usual ? known[slot] is var at && at > 0 : close.TryGetValue((x, y), out at)) return at - 1;
             var here = ground.At(x, y, out var large, out var small);
             double height = here.Height;
             // Meets squares with longer edges without a gap.
             int dx = x & (rock - 1), dy = y & (rock - 1);
             if (here.Bare > 1 && x % Cell == 0 && dy != 0) height = High(x, y - dy) + (High(x, y - dy + rock) - High(x, y - dy)) * dy / rock;
             if (here.Bare > 1 && y % Cell == 0 && dx != 0) height = High(x - dx, y) + (High(x - dx + rock, y) - High(x - dx, y)) * dx / rock;
-            var (sx, sy) = Slope(x, y);
+            var (sx, sy, foot) = Facts(x, y);
             if (here.Bare > 1)
             {
                 double share = Math.Min(1, (here.Bare - 1) / 0.25);
-                var (fx, fy) = Lean(x, y, 2);
+                var (fx, fy) = Lean(x, y, rock);
                 (sx, sy) = (sx + (fx - sx) * share, sy + (fy - sy) * share);
             }
             Top = Math.Max(Top, height);
-            Corners.Add(new(x, y, height, -sx, -sy, here.Bare, here.Dug, Foot(x, y), large, small));
-            return known[(x, y)] = Corners.Count - 1;
+            Corners.Add(new(x, y, height, -sx, -sy, here.Bare, here.Dug, foot, large, small));
+            if (usual) known[slot] = Corners.Count; else close[(x, y)] = Corners.Count;
+            return Corners.Count - 1;
         }
         void Add(int a, int b, int c)
         {
             if (Corners[a].Height > 0 || Corners[b].Height > 0 || Corners[c].Height > 0) Triangles.AddRange([a, b, c]);
         }
         // Blended from the four corners around, so that divided squares fit their neighbours.
-        (double, double) Slope(int x, int y)
+        (double X, double Y, double Foot) Facts(int x, int y)
         {
-            int i = x >> 3, j = y >> 3;
+            int k = ((y - w.Bottom) >> 3) * wide + ((x - w.Left) >> 3);
             double u = (x & 7) / 8d, v = (y & 7) / 8d;
-            var (ax, ay) = Gradient(i, j);
-            if (u == 0 && v == 0) return (ax, ay);
-            var (bx, by) = Gradient(i + 1, j);
-            var (cx, cy) = Gradient(i, j + 1);
-            var (dx, dy) = Gradient(i + 1, j + 1);
-            return ((ax * (1 - u) + bx * u) * (1 - v) + (cx * (1 - u) + dx * u) * v, (ay * (1 - u) + by * u) * (1 - v) + (cy * (1 - u) + dy * u) * v);
+            if (u == 0 && v == 0) return facts[k];
+            var (a, b, c, d) = (facts[k], facts[k + 1], facts[k + wide], facts[k + wide + 1]);
+            double Mix(double a, double b, double c, double d) => (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+            return (Mix(a.X, b.X, c.X, d.X), Mix(a.Y, b.Y, c.Y, d.Y), Mix(a.Foot, b.Foot, c.Foot, d.Foot));
         }
         (double, double) Gradient(int i, int j) =>
             ((land.Corner(i + 1, j).Height - land.Corner(i - 1, j).Height) / (2 * Cell), (land.Corner(i, j + 1).Height - land.Corner(i, j - 1).Height) / (2 * Cell));
-        double Foot(int x, int y)
-        {
-            int i = x >> 3, j = y >> 3;
-            double u = (x & 7) / 8d, v = (y & 7) / 8d;
-            return u == 0 && v == 0 ? Depth(i, j) : (Depth(i, j) * (1 - u) + Depth(i + 1, j) * u) * (1 - v) + (Depth(i, j + 1) * (1 - u) + Depth(i + 1, j + 1) * u) * v;
-        }
         double Depth(int i, int j)
         {
             double here = land.Corner(i, j).Height, sum = 0;
-            foreach (var (a, b) in new[] { (2, 0), (-2, 0), (0, 2), (0, -2), (1, 1), (-1, 1), (1, -1), (-1, -1) }) sum += Math.Max(0, land.Corner(i + a, j + b).Height - here);
+            foreach (var (a, b) in around) sum += Math.Max(0, land.Corner(i + a, j + b).Height - here);
             return Math.Min(1, sum / 72);
         }
     }
