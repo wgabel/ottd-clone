@@ -32,6 +32,16 @@ One rough measurement on 2026-12-24 (one core of a Xeon at 2.10 GHz, Release, .N
 
 Open: removing any track rather than only the latest, changing the destination of a train under way, and dense traffic measurements.
 
+## Map actors
+
+The [model](GAME_DESIGN.md#how-actors-live) and the [upgrades](GAME_DESIGN.md#upgrades-and-cards) are approved as a first version. The owner asked not to build them yet, because the numbers are still being designed. Proposed order once the owner starts the work:
+
+1. Actors that are generated, live alone, are saved and can be inspected in the CLI, then simple markers in Godot. Dormant actors appear but cannot be woken.
+2. Stations, deliveries and salvage projects.
+3. Barter, then contracts and cards.
+
+Stages 2 and 3 each need their own approved description.
+
 ## Separation required at every step
 
 Follow the [ownership rules](../AGENTS.md#dependency-and-ownership-rules) and [separation checks](../AGENTS.md#separation-checks). Keep world records independent of the simulation clock. The simulation validates commands and publishes immutable state. Clients independently derive text, 2D and 3D views. Verify each gameplay step with no client attached before adding presentation.

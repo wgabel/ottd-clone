@@ -210,7 +210,7 @@ Approved by the owner on 2026-12-25. `WorldMaps.cs` in Transport.World lists the
 - Random numbers come from the name of the map. Adding a map never changes another one. Renaming a map or changing its size reshapes every world.
 - A map may read only maps listed before it. The order is height, water, moisture, ruin and then details. Height and water do not exist yet.
 - Everything decorative goes through the rules. Never place anything with its own private noise.
-- Moisture and ruin are visual only. They have no effect on the game until the owner approves one.
+- Moisture and ruin are visual, with one approved exception: they will decide [where actors are placed](docs/GAME_DESIGN.md#how-actors-are-generated) when a world is created. Any other effect on the game needs the owner's approval.
 - Hills, mountains and dunes will be layers of height. Lakes will fill hollows. Rivers are a special case and will be traced downhill once and kept as lines. Each needs its own approved description, because they affect building.
 
 ### Working forest prototype

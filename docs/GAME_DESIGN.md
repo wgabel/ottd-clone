@@ -21,17 +21,84 @@ A scenario configures a common simulation, not a separate rules implementation. 
 
 The introductory reconstruction scenario starts with one known inhabited city, a small visible area, an old locomotive, wagons and basic player-owned resources sufficient for a viable opening. Nearby known opportunities might be a coal mine and a ruined settlement. The player inspects the city's actual condition, production and needs, chooses a first connection and gradually improves the region. Other scenarios can begin with different cities, multiple settlements, existing networks or severe shortages. No city is inherently the starting city in engine rules.
 
-Procedural geography is combined with authored discoveries (e.g. a ruined dam, locomotive works or sealed depot). Generation must validate viable initial supply paths, accessible opportunities and solvable barriers. Unseen actors continue evolving; discovery must not reset or create their economic history. Sparse deterministic generation and scheduled aggregate simulation are preferred; the world has a limited region and a fixed set of towns and industries chosen when the scenario starts (*proposed*), so autonomous simulation has a known cost. Any future coarse simulation must preserve defined outcomes independently of camera and discovery order.
+Procedural geography is combined with authored discoveries (e.g. a ruined dam, locomotive works or sealed depot). [Actors are placed](#how-actors-are-generated) where the land suits them. Nothing guarantees a farm or mine near a city, because connecting distant places is the game. Unseen actors continue evolving; discovery must not reset or create their economic history. Sparse deterministic generation and scheduled aggregate simulation are preferred; the world has a limited region and a fixed set of actors chosen when the scenario starts, so autonomous simulation has a known cost. Any future coarse simulation must preserve defined outcomes independently of camera and discovery order.
 
 Discovery, survey knowledge, territorial permission, physical accessibility, security and railway connectivity are independent. Radio restoration, surveys, recovered maps, contacts and contracts may reveal regions or grant rights. Bridges, tunnels and engineering capabilities can constrain actual access. Campaign milestones describe meaningful world changes within an open-ended sandbox, not mandatory levels.
 
 ## 3. Map actors and ownership
 
-A Map Actor is a persistent world entity with identity, spatial location or extent, and composable state/behavior. Examples: municipality, mine, farm, factory, salvage site, depot, mobile raider band. A map actor may own inventories, facilities, assets, production processes, needs, projects, agreements, relationships and contract offers. Not every actor has every capability. A location can contain multiple actors or facilities; ownership is distinct from location. Avoid a rigid type hierarchy.
+A Map Actor is a persistent world entity with identity, spatial location or extent, and composable state/behavior. Examples: city, mine, farm, steelworks, salvage site, mobile raider band. A depot is a railway building and not an actor, because it has no people, stock or needs. A map actor may own inventories, facilities, assets, production processes, needs, projects, agreements, relationships and contract offers. Not every actor has every capability. A location can contain multiple actors or facilities; ownership is distinct from location. Avoid a rigid type hierarchy.
 
 The player controls a railway organization, its infrastructure, vehicles and resources, and may invest in municipal or independent actors. Investment does not automatically transfer ownership. Municipalities autonomously allocate resources, maintain services, assess needs, initiate projects and trade. Industrial actors operate and expand according to their own state. Aggregate rule-based decisions are sufficient initially.
 
 Use the same validated actions for player and autonomous organizations. Competing railway AI is optional future scope, not required for a living world. No tactical RTS or individual citizen simulation is required.
+
+### How actors live
+
+This and the following subsections were approved by the project owner on 2026-12-25 as a first version to iterate on. Nothing here is implemented. All numbers are starting values for balancing.
+
+**An actor survives alone and thrives when connected.** Every living actor has a base level that it keeps forever without deliveries. It feeds itself, keeps its condition and produces a little. Supplies only add to that. If they stop, it returns to its base level. It never dies out.
+
+All actors share one model and differ only in a table of values.
+
+| Stat | Meaning |
+| --- | --- |
+| Kind, name, place | Fixed when the world is created |
+| Footprint and reach | The ground it covers, where no track can go, and how far away a station can serve it |
+| People | Those who live and work there |
+| Stock | Amount of each good, with a storage limit |
+| Condition | 0 to 100%, from ruined to restored |
+| Deposit | What is left in the ground, only where it can run out |
+
+Needs, surplus and the reason for slow work are derived from these and never stored.
+
+Once per game day every actor eats, works and maintains itself, in that order. Actors are spread over the day by number.
+
+```text
+output = base + (full - base) * condition * scarcest supply
+```
+
+The scarcest supply is the lowest share, from 0 to 1, of the people, food and materials that full output needs. Supplies are used up in proportion to the output above the base level. Example: a coal mine has a base of 1 t, a full output of 10 t and a condition of 60%. Food for half the crew gives 1 + 9 * 0.6 * 0.5 = 3.7 t a day.
+
+Condition does not wear down. Delivered tools raise it. Only trains move goods. Actors never carry goods to each other.
+
+### Living and dormant actors
+
+A **living** actor works from the start. A **dormant** actor has no people and produces nothing until the player wakes it. The player can see and inspect it, builds a station within its reach, starts a salvage project and delivers the workers, food and tools it asks for. It then works while it has workers and food, until its deposit is empty. What it produces belongs to the player, because nobody lives there and the player started the project. Living actors keep their own goods and barter.
+
+### First actors
+
+Tonnes per game day.
+
+| Actor | Base | Full | Supplies used at full output | Storage |
+| --- | ---: | ---: | --- | ---: |
+| Farm | 2 food | 20 | 0.5 tools | 200 |
+| Coal mine | 1 coal | 10 | 2 food | 100 |
+| Sawmill | 1 timber | 8 | 1 food | 100 |
+| Steelworks | 0.5 steel | 8 | 8 scrap, 4 coal, 2 food | 100 |
+| Old battlefield, dormant, 800 t | 0 | 10 scrap | 20 workers, 1 food | 100 |
+| Titan wreck, dormant, 5,000 t | 0 | 25 scrap | 80 workers, 4 food | 250 |
+| City | 0.2 tools | 2, with a workshop | 1 steel, 1 timber | 50 |
+
+Living actors start at a condition of 40 to 70%. One tonne of tools repairs 2 points. The amount of forest near a sawmill sets its output once, when the world is created. The trees do not run out. A Titan is a giant war machine.
+
+Next come the iron mine, which replaces scrap when it runs out, the power plant and the quarry. Raiders, outposts, refugee camps and unique discoveries each need their own description.
+
+### How cities evolve
+
+A city starts with 200 people who feed themselves. Each further person eats 0.05 t of food a day. A city builds amenities from delivered materials, one at a time and in a fixed order. It decides by itself. The player influences it only through deliveries.
+
+| Amenity | Cost | Effect |
+| --- | --- | --- |
+| Housing | 60 timber | Room for 400 people |
+| Heating | 40 steel, 40 timber | Room for 600 people, burns 5 coal a day |
+| Workshop | 40 steel, 20 timber | Up to 2 tools a day |
+
+An amenity stays once built. Without supplies it stands idle and the additional people slowly leave, down to the first 200.
+
+### How actors are generated
+
+Actors are placed once from the world seed and then saved. The first scenario has about 5 cities and 25 other sites in 10 by 10 km, which a scenario can change. Cities are at least 2.5 km apart and prefer ruined land. Every other site tries several random places and takes the best one: farms on moist open land, sawmills by forest, steelworks in ruins. Only a minimum distance between actors is kept. Names and starting stats are drawn within a range for each kind. Empty worlds without actors stay available.
 
 ## 4. Railway traffic
 
@@ -39,7 +106,7 @@ Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and 
 
 ### Trains and depots
 
-- A depot is already on the map as an actor, or the player builds it.
+- A depot is already on the map, or the player builds it. It is a railway building, not a map actor.
 - The player creates a train in a depot as an abstract object, then adds or removes locomotives and wagons. Trains can be changed and upgraded only in a depot.
 - A train has at most one locomotive for now.
 - A train without a locomotive still exists but cannot leave the depot.
@@ -169,14 +236,14 @@ Examples (numbers illustrative):
 
 | Process | Operational supplies | Output |
 | --- | --- | --- |
-| Basic coal extraction | Existing local capability | 1 t coal/day |
-| Enhanced coal extraction | Food consumed over time | Up to 10 t total coal/day |
+| Coal mine at its base level | None | 1 t coal/day |
+| Coal mine with supplies | Food eaten by the crew | Up to 10 t total coal/day |
 | Steelworks | Ore and other configured supplies consumed | Steel |
 | Salvage operation | People at the site, food consumed over time, finite recoverable material | Scrap |
 | Coal power plant | Coal consumed over time | Electricity supplied locally |
 | Workshop | Scrap, electricity and configured supplies | Machine parts |
 
-Food enables enhanced extraction and is gradually depleted. The mine falls back toward its baseline when food runs out. The response curve (immediate or gradual) is configurable and subject to balancing. Electricity production continues only while required coal and other operating conditions are available. Electricity is an operational supply represented by generation and allocation rates, not a stockpile of freight unless a storage technology explicitly exists.
+Food enables enhanced extraction and is gradually depleted. The mine falls back toward its baseline when food runs out. The [formula for output](#how-actors-live) sets how quickly. Electricity production continues only while required coal and other operating conditions are available. Electricity is an operational supply represented by generation and allocation rates, not a stockpile of freight unless a storage technology explicitly exists.
 
 ### People and animals as passengers
 
@@ -200,7 +267,7 @@ Settle elapsed activity before changing rates or inventories; preserve fractiona
 
 Actors derive needs from operating processes, population, wanted stock levels, projects and opportunities. Desired stock is distinct from actual stock and consumption. An actor can have several needs and products simultaneously. Expose both current shortages and potential gains from supplying a need.
 
-Settlements use the same actor/process/inventory model as other sites, with aggregate population, housing and municipal services. They independently choose priorities and initiate projects. Essential shortages affect living conditions over time; developmental shortages limit growth; advanced shortages restrict capabilities. Sustained deprivation can reduce population, condition and production. Recovery takes time and should generally be possible. No mandatory survival countdown.
+Settlements use the same actor/process/inventory model as other sites, with aggregate population, housing and municipal services. They independently choose priorities and initiate projects. Shortages limit growth and advanced capabilities. They can take a settlement back to its [base level](#how-actors-live) and never below it. No mandatory survival countdown.
 
 Player investment supplies resources, equipment or services to another actor, potentially in exchange for future output or access. Natural consequences (e.g. coal enables electricity, electricity enables workshop output) are not scripted rewards.
 
@@ -256,6 +323,43 @@ Rail construction can advance from reachable supply points using an aggregate lo
 
 Capabilities arise from operational infrastructure, knowledge, installed equipment and access. Distinguish knowing how to perform an activity, having the capacity to perform it and having current supplies. Capabilities may be local or network-scoped and can be lost when supporting infrastructure fails.
 
+### Upgrades and cards
+
+Approved by the project owner on 2026-12-25 as a first version to iterate on. Not implemented. Numbers are starting values.
+
+Upgrades make every scenario play differently, depending on which cards and locomotives the player ends up with. Every actor has the same three systems, each with levels I to III. Levels add to the original value and do not multiply each other.
+
+| System | Effect per level |
+| --- | --- |
+| Output | +30% full output and +30% supplies used |
+| Efficiency | -20% supplies used for the same output |
+| Storage | +50% storage |
+
+A completed contract above a minimum size gives its payment and a choice of one card from three. The player may decline all three for some additional goods.
+
+- An **actor card** raises one system of one actor by one level. The player chooses the actor, which must be of the kind on the card. It works after 20, 40 or 80 t of steel for level I, II or III has been delivered there.
+- A **railway card** applies to all trains of the player: +15% speed or one more wagon.
+- A **locomotive card** gives a new type of locomotive. It is rare and comes only from large contracts.
+
+Rules of the draw:
+
+- A scenario uses about two thirds of all cards. Its seed chooses them.
+- One of the three cards suits the actor that gave the contract.
+- At least one of the three can be used now. Upgrades at their highest level never appear.
+- The draw is saved, so reloading does not change it.
+- Cards do not carry over to other scenarios.
+
+Cards are a bonus. Repairs, amenities and ordinary locomotives stay available through barter, so contracts remain optional.
+
+| Locomotive | Speed | Wagons | Character |
+| --- | ---: | ---: | --- |
+| Old shunter, at the start | 36 km/h | 5 | Short and simple |
+| Heavy hauler | 27 km/h | 10 | Few trains, but needs long passing loops |
+| Express | 72 km/h | 4 | Frees the track quickly |
+| Relic engine | 54 km/h | 8 | Rare find |
+
+A wagon carries 20 t. A rough calculation of one connected region suggested that transport cards help while trains are short and output cards help once there are enough. It also showed that demand for steel and timber stops when cities have their amenities, so track and upgrades should cost materials. The cost of track is not decided. The calculation left out track, traffic and workers.
+
 ## 11. Events and decisions
 
 A shared event framework supports systemic, narrative and physical occurrences. Authored definitions specify eligibility, context, evaluation interval or trigger, state-dependent probability, severity, cooldown, choices, effects and follow-ups. Scheduled random events use simulation time and reproducible random streams; physical encounters may be triggered by spatial conditions instead.
@@ -299,7 +403,7 @@ Each gameplay increment must expose configurable CLI commands and read-only quer
 
 ## 16. Open decisions and scope limits
 
-Confirmed direction: grimdark reconstruction; autonomous scenario-independent world; hybrid railway ownership/municipal investment; barter without universal currency; gradual decline; procedural world plus authored discoveries; material/time construction; sandbox milestones; optional contracts; unified operational supply; ownership decided by place; no reserved goods; lost cargo is the player's loss and does not reduce the contract; penalties for failed contracts; people and animals as passengers; people as a city resource; capped upgradeable stockpiles; basic starting resources; events and roaming threats with damage/defense.
+Confirmed direction: grimdark reconstruction; autonomous scenario-independent world; hybrid railway ownership/municipal investment; barter without universal currency; actors that live at a base level without supplies and decline no further; dormant salvage sites; upgrades through cards; procedural world plus authored discoveries; material/time construction; sandbox milestones; optional contracts; unified operational supply; ownership decided by place; no reserved goods; lost cargo is the player's loss and does not reduce the contract; penalties for failed contracts; people and animals as passengers; people as a city resource; capped upgradeable stockpiles; basic starting resources; events and roaming threats with damage/defense.
 
 Proposed details to validate: everything marked *proposed* above, actor-specific barter utility, storage compatibility, construction service reach, exact contract cancellation/reward settlement, energy allocation, production response curves, offscreen simulation optimization, event pause policy, threat resolution and difficulty tuning. All example names, quantities and milestones are illustrative. Competing railway AI, individual citizens, commuting and passengers who choose their own route, tactical combat and advanced politics are deferred or excluded from initial scope.
 
