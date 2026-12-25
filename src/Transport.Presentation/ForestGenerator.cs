@@ -3,8 +3,9 @@ using Transport.World;
 
 namespace Transport.Presentation;
 
-public readonly record struct Forest(int X, int Y, int Radius, uint Seed, int Density, byte Species);
-public readonly record struct Tree(int X, int Y, int Height, int Rotation, byte Species, byte Tint);
+// A round forest that somebody put on the map. All others come from the maps of the world.
+public readonly record struct Forest(int X, int Y, int Radius, uint Seed, int Density, Thing Species);
+public readonly record struct Tree(int X, int Y, int Height, int Rotation, Thing Species, byte Tint);
 public sealed record ScenerySnapshot(uint Seed, int Version, ImmutableArray<Forest> Planted, ImmutableArray<Corridor> Tracks)
 {
     public ImmutableArray<RailPath> Built { get; init; } = [];
@@ -22,9 +23,9 @@ public static class Vegetation
 
 public static class ForestGenerator
 {
-    const int Region = 512, MaxRadius = 220, Step = 6;
+    public const int Version = 2;
+    const int Step = 6;
 
-    // Fixed mixing constants are part of the v1 save contract.
     static uint Mix(uint v)
     {
         unchecked
@@ -42,40 +43,20 @@ public static class ForestGenerator
 
     static long Floor(long x, int size) => x / size - (x % size < 0 ? 1 : 0);
 
-    static IEnumerable<Forest> Nearby(ScenerySnapshot world, Window w)
-    {
-        foreach (var f in world.Planted)
-            if ((long)f.X + f.Radius >= w.Left && (long)f.X - f.Radius < w.Right &&
-                (long)f.Y + f.Radius >= w.Bottom && (long)f.Y - f.Radius < w.Top)
-                yield return f;
-
-        // Natural islands are reconstructed from a fixed global lattice, independent of view size.
-        for (long j = Floor((long)w.Bottom - MaxRadius, Region); j <= Floor((long)w.Top + MaxRadius, Region); j++)
-        for (long i = Floor((long)w.Left - MaxRadius, Region); i <= Floor((long)w.Right + MaxRadius, Region); i++)
-        {
-            uint key = At(world.Seed, i, j);
-            if (key % 4 == 0) continue;
-            long x = i * Region + Mix(key ^ 1) % Region;
-            long y = j * Region + Mix(key ^ 2) % Region;
-            if (x < int.MinValue || x > int.MaxValue || y < int.MinValue || y > int.MaxValue) continue;
-            yield return new Forest((int)x, (int)y, 90 + (int)(Mix(key ^ 3) % 131),
-                key, 55 + (int)(Mix(key ^ 4) % 41), (byte)(key >> 31));
-        }
-    }
-
     public static IEnumerable<Tree> Sample(ScenerySnapshot world, Window w)
     {
-        if (world.Version != 1) throw new NotSupportedException("Unsupported world generator version.");
+        if (world.Version != Version) throw new NotSupportedException("Unsupported world generator version.");
         if (w.Left >= w.Right || w.Bottom >= w.Top) throw new ArgumentException("Empty window.");
-        var forests = Nearby(world, w).ToArray();
-        if (forests.Length == 0) yield break;
+        var forests = world.Planted.Where(f =>
+            (long)f.X + f.Radius >= w.Left && (long)f.X - f.Radius < w.Right &&
+            (long)f.Y + f.Radius >= w.Bottom && (long)f.Y - f.Radius < w.Top).ToArray();
         var tracks = world.Tracks.Where(c =>
             (long)Math.Min(c.X1,c.X2) - c.HalfWidth < w.Right &&
             (long)Math.Max(c.X1,c.X2) + c.HalfWidth >= w.Left &&
             (long)Math.Min(c.Y1,c.Y2) - c.HalfWidth < w.Top &&
             (long)Math.Max(c.Y1,c.Y2) + c.HalfWidth >= w.Bottom).ToArray();
 
-        // One globally jittered candidate per cell. Overlapping islands share the candidate.
+        // One globally jittered candidate per cell. Planted forests come first, then the rules decide.
         for (long j = Floor(w.Bottom, Step); j * Step < w.Top; j++)
         for (long i = Floor(w.Left, Step); i * Step < w.Right; i++)
         {
@@ -84,24 +65,26 @@ public static class ForestGenerator
             long y = j * Step + Mix(key ^ 2) % Step;
             if (x < w.Left || y < w.Bottom || x >= w.Right || y >= w.Top) continue;
 
+            uint variant = key;
+            Thing? species = null;
             foreach (var f in forests)
             {
                 long dx = x - f.X, dy = y - f.Y;
                 if (Math.Abs(dx) > f.Radius || Math.Abs(dy) > f.Radius) continue;
-                uint variant = Mix(key ^ f.Seed);
-                if (variant % 100 >= f.Density) continue;
+                uint own = Mix(key ^ f.Seed);
+                if (own % 100 >= f.Density) continue;
                 long radius = f.Radius * (80L + At(f.Seed, Floor(x, 32), Floor(y, 32)) % 21) / 100;
                 if (dx * dx + dy * dy > radius * radius) continue;
-                var tree = new Tree((int)x, (int)y, 7 + (int)(Mix(variant ^ 3) % 15),
-                    (int)(Mix(variant ^ 4) % 360), f.Species, (byte)Mix(variant ^ 5));
-                bool hidden = false;
-                foreach (var track in tracks)
-                    if (track.Excludes(tree)) { hidden = true; break; }
-                foreach (var path in world.Built)
-                    if (path.Within(x, y, world.Setback)) { hidden = true; break; }
-                if (!hidden && world.Alignment?.Within(x, y, world.Setback) != true) yield return tree;
+                // A few trees are dead.
+                (variant, species) = (own, Mix(own ^ 6) % 19 == 0 ? Thing.DeadTree : f.Species);
                 break;
             }
+            species ??= Planting.Pick(Planting.Trees, world.Seed, x, y, Mix(key ^ 6) / 4294967296.0);
+            if (species is not { } kind) continue;
+            var tree = new Tree((int)x, (int)y, 7 + (int)(Mix(variant ^ 3) % 15), (int)(Mix(variant ^ 4) % 360), kind, (byte)Mix(variant ^ 5));
+            if (tracks.Any(track => track.Excludes(tree)) || world.Built.Any(path => path.Within(x, y, world.Setback)) ||
+                world.Alignment?.Within(x, y, world.Setback) == true) continue;
+            yield return tree;
         }
     }
 }

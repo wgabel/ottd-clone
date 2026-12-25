@@ -1,6 +1,6 @@
 # Agent guide for the transport simulation
 
-Build an original transport management game inspired by OpenTTD. Start with a data-oriented, headless simulation that can handle large maps. Make the cost of advancing time depend primarily on what changes in the world. The same saved world, seed and command stream must produce identical outcomes in a terminal, a 2D map, a cartoon 3D view and a run with no display.
+Build an original transport management game inspired by OpenTTD. Start with a data-oriented, headless simulation that can handle large maps. Make the cost of advancing time depend primarily on what changes in the world. The same saved world, seed and command stream must produce identical outcomes in a terminal, a 2D map, a comic book 3D view and a run with no display.
 
 This document describes the intended architecture. The commands, project layout and performance targets below are proposals. Check the repository for actual implementations before claiming that anything works. Keep this guide current as decisions are tested.
 
@@ -201,6 +201,18 @@ Clients derive scenery from world snapshots. Gameplay terrain height and water b
 
 Invalidate only windows touching the old or new footprint, including clearance margins. Discard stale asynchronous results after edits. Keep meshes, masks, trees and GPU buffers out of saves. Start with CPU generation, then benchmark instancing, LOD and optional GPU masks. Deleting all visual caches must leave the simulation unchanged.
 
+### Maps of the land
+
+Approved by the owner on 2026-12-25. `WorldMaps.cs` in Transport.World lists the maps and `Planting.cs` in Transport.Presentation the rules that read them.
+
+- A map answers one question about any place with a share of the land from 0 to 1. It is a formula of the seed and the place and nothing is stored. It uses only basic arithmetic on doubles, so that the simulation can rely on it later.
+- A main map has large regions. A sublayer has smaller shapes, belongs to one main map and is read only together with it. There are never more than two levels.
+- Random numbers come from the name of the map. Adding a map never changes another one. Renaming a map or changing its size reshapes every world.
+- A map may read only maps listed before it. The order is height, water, moisture, ruin and then details. Height and water do not exist yet.
+- Everything decorative goes through the rules. Never place anything with its own private noise.
+- Moisture and ruin are visual only. They have no effect on the game until the owner approves one.
+- Hills, mountains and dunes will be layers of height. Lakes will fill hollows. Rivers are a special case and will be traced downhill once and kept as lines. Each needs its own approved description, because they affect building.
+
 ### Working forest prototype
 
 Run these commands from the repository root with .NET 11. The remaining milestone commands above describe future work.
@@ -213,7 +225,7 @@ dotnet run --project src/Transport.CLI -- --script examples/two-trains.rail
 dotnet run --project tests/Transport.DeterminismTests -c Release
 ```
 
-Transport.World owns integer corridor containment and bounds. Transport.Presentation owns decorative exclusions, Tree, ForestGenerator, Undergrowth and immutable ScenerySnapshot records. Both clients derive scenery from the same Preview.World. The Godot client stays outside Transport.slnx and owns meshes, lighting and input. It sends every player action through the same `Session.Apply` commands as the CLI. Keep tree appearance tests separate from gameplay invariants. The preview samples a flat world in metres with seeded natural forests, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, terrain relief, other biomes, rendering caches and network operations are future work. Transport.Simulation provides `Railway`, which holds track and signals, and `RailMap`, the connections and blocks derived from them. Trains.cs holds depots and trains and advances them tick by tick. The Godot client places them in TrainModels.cs, draws them in Models.cs and sends orders from Inspector.cs. Ink.cs owns the materials, Lens.cs soft light and anti-aliasing, shaders/ the comic look and FrameMeter.cs the frame rate. Transport.Persistence owns Session, the gameplay command and save entry point shared by clients. Transport.Simulation defines the saved records in Snapshots.cs. Use command scripts, not saves, for reproducible scenarios. Use ticks and integer millimetres for movement, and convert to world metres for display. A client turns elapsed real time into whole ticks and uses the remainder only to draw between them. Playback controls stay in the client. RailPath stores connected straight and constant-curvature spans. Sample by distance for the text preview, rail meshes and scenery exclusion. Use the two bogie pivots to place each rigid car. Never advance wagons independently in the simulation.
+Transport.World owns integer corridor containment, bounds and the [maps of the land](#maps-of-the-land). Transport.Presentation owns the planting rules, decorative exclusions, Tree, ForestGenerator, Undergrowth, GroundObjects, Surface and immutable ScenerySnapshot records. Both clients derive scenery from the same Preview.World. The Godot client stays outside Transport.slnx and owns meshes, lighting and input. It sends every player action through the same `Session.Apply` commands as the CLI. Keep tree appearance tests separate from gameplay invariants. The preview samples a flat world in metres with forests that follow the maps of the land, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, terrain relief, other biomes, rendering caches and network operations are future work. Transport.Simulation provides `Railway`, which holds track and signals, and `RailMap`, the connections and blocks derived from them. Trains.cs holds depots and trains and advances them tick by tick. The Godot client places them in TrainModels.cs, draws them in Models.cs and sends orders from Inspector.cs. Ink.cs owns the materials, Lens.cs soft light and anti-aliasing, shaders/ the comic look and FrameMeter.cs the frame rate. Transport.Persistence owns Session, the gameplay command and save entry point shared by clients. Transport.Simulation defines the saved records in Snapshots.cs. Use command scripts, not saves, for reproducible scenarios. Use ticks and integer millimetres for movement, and convert to world metres for display. A client turns elapsed real time into whole ticks and uses the remainder only to draw between them. Playback controls stay in the client. RailPath stores connected straight and constant-curvature spans. Sample by distance for the text preview, rail meshes and scenery exclusion. Use the two bogie pivots to place each rigid car. Never advance wagons independently in the simulation.
 
 ## Economy
 
@@ -237,20 +249,17 @@ Publish a consistent read-only baseline plus versioned deltas for changed world 
 
 Aim for an inked comic book about a ruined industrial world, with an orthographic rotating camera, smooth zoom, chunky oversized vehicles and a compact toolbar. The owner approved this direction on 2026-12-24.
 
-- Outlines are short separate pen strokes with their own width, bend and gaps. Never draw continuous straight lines along mesh edges. Outer edges are heavy, inner ones thin or missing. `Sketch` makes the strokes from the edges of a model.
-- Color is flat paint in two tones, peach in the sun and violet in the shade. Gradients are made of brush dabs. Ambient occlusion is painted in violet steps, never as a soft gray blur.
-- Keep pure red and green for signals. Lamps and the bright line on each rail are drawn above shade and grain.
-- Ink is a dark, strong shade of the color it belongs to. Only the rims of signals are black.
-- Soft light puts thin cold haze and wide warm and cold patches over the land. Lamps are drawn above the haze. Strong glow belongs only to lamps and lit windows.
-- `F1` holds kinds of ground the owner is comparing. Remove the ones not chosen. Paint covers the ground and only a few objects stand on it, at most one flower clump, edge tuft or piece of rubble for every 50 square metres. `Land.cs` and `land.gdshaderinc` must give the same answer about what the ground is made of.
-- Never bend the brush strokes of the flat ground. The owner rejected it because it looks like hills and valleys.
-- Highlights are cream pen strokes and hard dry brush marks, never soft spots. Only metal, rails and glass have them, never in shadow. The angle to the sun decides how many marks show, not where they lie. `F8` switches them.
-- Paint never gets brighter than white.
-- Wind bends plants in the shader only. It ignores pause and game speed and never reaches the simulation. Paint and ink share one function in `wind.gdshaderinc`.
-- Brush marks, shade and shadows on a vehicle travel with it. Never take their pattern from the map or the screen. The camera's near and far planes also set how fine the shadow map is, so keep them tight.
-- Strokes thin out with zoom and the ground gets calmer, so that the network stays readable on the whole map.
+Read [the visual style](docs/VISUAL_STYLE.md) before changing how anything looks. It holds the rules, the ideas the owner rejected, how the look is made and how to check it. Update it when the owner decides something new. The rules broken most easily are:
 
- Keep signals, junctions and routes legible at network scale. Use frustum culling, chunk meshes, GPU instancing and level of detail. Sample visible wagon transforms in the client. Smoke, pedestrians, machinery and water effects are cosmetic. Culling never suspends simulation.
+- Outlines are short broken pen strokes in a dark shade of the model's color, never continuous lines along mesh edges.
+- Paint is flat, peach in the sun and violet in the shade. No smooth shading, gray blur or soft highlights.
+- Pure red and green belong to signals. Strong glow belongs to lamps and lit windows.
+- Patterns are fixed to surfaces. On a vehicle they travel with it.
+- Never bend the brush strokes of the flat ground, because they look like hills.
+- Paint covers the ground and only a few objects stand on it, at most one for every 50 square metres. `Surface.cs` and `land.gdshaderinc` must give the same answer about what the ground is made of.
+- The network stays readable at every zoom.
+
+Keep signals, junctions and routes legible at network scale. Use frustum culling, chunk meshes, GPU instancing and level of detail. Sample visible wagon transforms in the client. Smoke, pedestrians, machinery and water effects are cosmetic. Culling never suspends simulation.
 
 ### Separation checks
 

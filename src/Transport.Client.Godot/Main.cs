@@ -110,7 +110,7 @@ public partial class Main : Node3D
         var view = new Rect2(corners[0], Vector2.Zero);
         foreach (var corner in corners) view = view.Expand(corner);
         // Trees just outside the picture still cast shadows into it.
-        scenery.Aim(game.Seed, railway.Rules.PineForest, rails.Paths, view.Grow(64));
+        scenery.Aim(game.Seed, railway.Rules.PineForest, rails.Paths, view.Grow(64), wait);
         if (wait) scenery.Finish(); else scenery.Advance(3);
     }
 
@@ -411,15 +411,16 @@ public partial class Main : Node3D
         else if (key.Keycode == Key.F5) Tell($"Wind {(Ink.ToggleWind() ? "on" : "off")}");
         else if (key.Keycode == Key.F6) Tell($"Soft light {(Lens.ToggleLight(picture, posts) ? "on" : "off")}");
         else if (key.Keycode == Key.F7) Tell($"Anti-aliasing {Lens.NextSmoothing(GetViewport())}");
-        else if (key.Keycode == Key.F8) Tell($"Highlights {(Ink.Toggle(2) ? "on" : "off")}");
+        else if (key.Keycode == Key.F8) Tell($"Highlights {(Ink.Toggle(3) ? "on" : "off")}");
         else if (key.Keycode == Key.F1)
         {
-            Tell($"Paint {Ink.NextGround()}");
+            Tell($"Paint {(Ink.Toggle(0) ? "on" : "off")}");
             scenery.Sharpen();
         }
-        else if (key.Keycode == Key.F2) Tell($"Ambient occlusion {(Ink.Toggle(0) ? "on" : "off")}");
+        else if (key.Keycode == Key.F9) Tell($"Map of the land: {scenery.Ground.NextMap()}");
+        else if (key.Keycode == Key.F2) Tell($"Ambient occlusion {(Ink.Toggle(1) ? "on" : "off")}");
         else if (key.Keycode == Key.F3) Tell($"Ink {Ink.NextOutline()}");
-        else if (key.Keycode == Key.F4) Tell($"Grain {(Ink.Toggle(1) ? "on" : "off")}");
+        else if (key.Keycode == Key.F4) Tell($"Grain {(Ink.Toggle(2) ? "on" : "off")}");
         else return false;
         Refresh();
         return true;
