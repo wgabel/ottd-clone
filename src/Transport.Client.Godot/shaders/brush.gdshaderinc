@@ -6,6 +6,9 @@ global uniform float soft;
 global uniform float sky;
 global uniform vec4 drift;
 global uniform sampler2D clouds : repeat_enable, filter_linear;
+// Shade multiplies a color and is mixed with a deep tone. Both belong to the style of the map.
+global uniform vec3 tone_shade;
+global uniform vec3 tone_deep;
 
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
 float noise(vec2 p) {

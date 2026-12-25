@@ -6,7 +6,7 @@ using Transport.World;
 internal static class Views
 {
     internal static void Status(Session s) =>
-        Console.WriteLine($"seed={s.Seed} tick={s.Tick} tracks={s.Railway.Tracks.Length} signals={s.Railway.Signals.Length} blocks={s.Railway.Map.BlockCount} depots={s.Railway.Depots.Length} trains={s.Railway.TrainCount}");
+        Console.WriteLine($"seed={s.Seed} style={s.Style.Name()} tick={s.Tick} tracks={s.Railway.Tracks.Length} signals={s.Railway.Signals.Length} blocks={s.Railway.Map.BlockCount} depots={s.Railway.Depots.Length} trains={s.Railway.TrainCount}");
 
     internal static void Rules(Session s)
     {

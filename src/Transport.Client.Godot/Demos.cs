@@ -168,7 +168,7 @@ public partial class Main
             switched &= notice!.EndsWith("on");
         }
         // These step through several choices and come back to the first.
-        foreach (var (key, choices) in new[] { (Key.F3, 3), (Key.F7, 5), (Key.F9, WorldMaps.All.Count + 1) })
+        foreach (var (key, choices) in new[] { (Key.F3, 3), (Key.F7, 5), (Key.F9, WorldMaps.All.Count + 1), (Key.F10, MapStyles.Count) })
         {
             var kinds = new List<string>();
             for (int i = 0; i < choices * 2; i++) { Press(key); kinds.Add(notice!); }
@@ -278,11 +278,14 @@ public partial class Main
         {
             SaveGame(file);
             string expected = game.ToJson();
-            (game, stale) = (Session.PineCrossing(Seed), true);
+            (game, stale) = (Session.PineCrossing(Seed, style: MapStyle.AutumnSteppe), true);
             Refresh();
             bool changed = posts.Showing == 0 && models.Vehicles == 0;
+            // A game opens in its own style, whatever was shown before.
+            Press(Key.F10);
+            bool previewed = shown != game.Style;
             OpenGame(file);
-            bool restored = game.ToJson() == expected && posts.Showing == 4 && paused && !building;
+            bool restored = game.ToJson() == expected && previewed && shown == game.Style && posts.Showing == 4 && paused && !building;
             File.WriteAllText(file, "{}");
             OpenGame(file);
             captionDue = 0;

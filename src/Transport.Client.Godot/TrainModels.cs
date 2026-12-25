@@ -17,7 +17,7 @@ internal partial class TrainModels : Node3D
 
     // Fine strokes are only worth drawing in views up to this height.
     private const float Close = 130;
-    private readonly (ArrayMesh Near, ArrayMesh Far)[] meshes = [.. Liveries.Select(l => Models.Engine(l.Body, l.Roof)), Models.Wagon(), Models.Shed()];
+    private readonly (ArrayMesh Near, ArrayMesh Far)[] meshes = [.. Liveries.Select(l => Models.Engine(l.Body, l.Roof)), Models.Wagon(), default];
     private readonly MultiMeshInstance3D[] engines;
     private readonly MultiMeshInstance3D wagons, sheds;
     private bool far;
@@ -28,10 +28,18 @@ internal partial class TrainModels : Node3D
     public int Vehicles => vehicles.Count;
     public int Sheds => depots.Count;
 
-    public TrainModels()
+    public TrainModels(Palette palette)
     {
+        meshes[^1] = Models.Shed(palette);
         engines = [.. meshes[..Liveries.Length].Select(m => Instances(m.Near))];
         (wagons, sheds) = (Instances(meshes[^2].Near), Instances(meshes[^1].Near));
+    }
+
+    // Depots belong to the map. Trains keep their colors everywhere.
+    public void Wear(Palette palette)
+    {
+        meshes[^1] = Models.Shed(palette);
+        sheds.Multimesh.Mesh = far ? meshes[^1].Far : meshes[^1].Near;
     }
 
     public void Zoom(float metres)

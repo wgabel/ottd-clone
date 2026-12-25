@@ -21,12 +21,13 @@ internal static class CommandHelp
         ("World and saves", [
             new("world create", "[--seed SEED] [OPTIONS]", "Reset the world and clock. " + Seed +
                 "\n--width M, --height M set centered extents independently. Omit for open axes." +
+                "\n--style autumn-steppe|cold-valley|violet-desert sets the colors of the map. Omit to let the seed choose. It never affects the game." +
                 "\n--pine-crossing starts with a railway through a forest. Default is an empty world." +
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +
                 $"\n--junction-lead M ({Defaults.JunctionLead}), how far from a junction joined tracks may run close together." +
                 $"\n--vehicle-length M ({Defaults.VehicleLength}), --speed M/S ({Defaults.Speed}), --acceleration CM/S2 ({Defaults.Acceleration}), --braking CM/S2 ({Defaults.Braking})." +
                 "\nPositive integers. Snap may be zero.", "world create --seed 12345"),
-            new("world status", "", "Show seed, elapsed ticks, the number of tracks, signals, blocks, depots and trains and the active scenario rules."),
+            new("world status", "", "Show seed, style, elapsed ticks, the number of tracks, signals, blocks, depots and trains and the active scenario rules."),
             new("world save", "FILE", "Write the session to a JSON path, replacing an existing file.", "world save \"my railway.json\""),
             new("world load", "FILE", "Replace the session with the saved world and clock from FILE.", "world load \"my railway.json\"")
         ]),

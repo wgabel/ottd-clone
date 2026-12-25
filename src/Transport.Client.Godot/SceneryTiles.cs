@@ -13,7 +13,7 @@ using Transport.World;
 internal partial class SceneryTiles : Node3D
 {
     private const int Size = 256, Spare = 2, Running = 8;
-    private const int Pines = 3, Leaves = 3, Grasses = 3, Flowers = 3, Tufts = 2, Rubbles = 2;
+    private const int Pines = 4, Leaves = 3, Grasses = 3, Flowers = 3, Tufts = 2, Rubbles = 2;
     // The order of the pieces below and of the batches of a tile.
     private const int Bed = 0, Sleeper = 1, Rail = 2, Pine = 3, Leafy = Pine + Pines, Dead = Leafy + Leaves, Grass = Dead + 1, Fern = Grass + Grasses, Rock = Fern + 1,
         Flower = Rock + 1, Tuft = Flower + Flowers, Rubble = Tuft + Tufts, Kinds = Rubble + Rubbles;
@@ -32,7 +32,7 @@ internal partial class SceneryTiles : Node3D
 
     // Paint and ink are drawn separately, because ink disappears from high above. Far is the widest view that still shows it.
     private sealed record Piece(ArrayMesh? Paint, ArrayMesh? Ink, float Far, bool Shadow, bool Patch = false);
-    private readonly Piece[] pieces;
+    private Piece[] pieces;
     private float width;
 
     private readonly Dictionary<(long X, long Y), Tile> tiles = new();
@@ -52,23 +52,37 @@ internal partial class SceneryTiles : Node3D
     public Transport.World.Window Bounds =>
         new((int)range.Left * Size, (int)range.Bottom * Size, (int)(range.Right + 1) * Size, (int)(range.Top + 1) * Size);
 
-    public SceneryTiles()
+    public SceneryTiles(Palette palette) => pieces = Pieces(palette);
+
+    // Puts the same scenery into other colors. Nothing is generated again.
+    public void Wear(Palette palette)
+    {
+        pieces = Pieces(palette);
+        foreach (var tile in tiles.Values)
+            foreach (var child in tile.Node?.GetChildren().OfType<MultiMeshInstance3D>() ?? [])
+            {
+                var piece = pieces[(int)child.GetMeta("piece")];
+                child.Multimesh.Mesh = (bool)child.GetMeta("ink") ? piece.Ink : piece.Paint;
+            }
+    }
+
+    private static Piece[] Pieces(Palette p)
     {
         // Sway is described in wind.gdshaderinc. Only plants have it.
         static Piece Make(Sketch s, float far, bool shadow, Vector3 sway = default) =>
             new(s.Painted(Ink.Paint(true, sway)), s.Inked(Ink.Strokes(true, sway)), far, shadow);
         Vector3 tree = new(0.035f, 1, 0.002f), crown = new(0.04f, 1, 0.004f), dead = new(0.015f, 1, 0.002f), grass = new(0.45f, 1.5f, 0.09f), fern = new(0.28f, 1.3f, 0.06f),
             flower = new(0.3f, 1.4f, 0.05f), tuft = new(0.2f, 0.9f, 0.05f);
-        pieces =
+        return
         [
-            Make(Models.Bed(), 0, false), Make(Models.Sleeper(), 200, false), Make(Models.Rail(), float.PositiveInfinity, true),
-            .. Enumerable.Range(0, Pines).Select(i => Make(Models.Pine(i), 330, true, tree)),
-            .. Enumerable.Range(0, Leaves).Select(i => Make(Models.Leafy(i), 330, true, crown)), Make(Models.DeadTree(), 330, true, dead),
-            .. Enumerable.Range(0, Grasses).Select(i => Make(Models.Grass(i), 300, false, grass)),
-            Make(Models.Fern(), 200, true, fern), Make(Models.Rock(), 330, true),
-            .. Enumerable.Range(0, Flowers).Select(i => Make(Models.Flowers(i), 170, false, flower) with { Patch = true }),
-            .. Enumerable.Range(0, Tufts).Select(i => Make(Models.Tuft(i), 170, false, tuft) with { Patch = true }),
-            .. Enumerable.Range(0, Rubbles).Select(i => Make(Models.Rubble(i), 230, true) with { Patch = true })
+            Make(Models.Bed(p), 0, false), Make(Models.Sleeper(), 200, false), Make(Models.Rail(), float.PositiveInfinity, true),
+            .. Enumerable.Range(0, Pines).Select(i => Make(Models.Pine(p, i), 330, true, tree)),
+            .. Enumerable.Range(0, Leaves).Select(i => Make(Models.Leafy(p, i), 330, true, crown)), Make(Models.DeadTree(p), 330, true, dead),
+            .. Enumerable.Range(0, Grasses).Select(i => Make(Models.Grass(p, i), 300, false, grass)),
+            Make(Models.Fern(p), 200, true, fern), Make(Models.Rock(p), 330, true),
+            .. Enumerable.Range(0, Flowers).Select(i => Make(Models.Flowers(p, i), 170, false, flower) with { Patch = true }),
+            .. Enumerable.Range(0, Tufts).Select(i => Make(Models.Tuft(p, i), 170, false, tuft) with { Patch = true }),
+            .. Enumerable.Range(0, Rubbles).Select(i => Make(Models.Rubble(p, i), 230, true) with { Patch = true })
         ];
     }
 
@@ -194,11 +208,13 @@ internal partial class SceneryTiles : Node3D
             var (batch, piece) = (content.Batches[i], pieces[i]);
             if (batch.Length == 0) continue;
             // Only trees, rails and stones are painted at any distance.
-            if (piece.Paint != null) Put(Instances(piece.Paint, batch, piece.Shadow), piece.Patch);
-            if (piece.Ink != null) Put(Instances(piece.Ink, batch, false), true);
+            if (piece.Paint != null) Put(Instances(piece.Paint, batch, piece.Shadow), piece.Patch, false);
+            if (piece.Ink != null) Put(Instances(piece.Ink, batch, false), true, true);
 
-            void Put(MultiMeshInstance3D node, bool fades)
+            void Put(MultiMeshInstance3D node, bool fades, bool ink)
             {
+                node.SetMeta("piece", i);
+                node.SetMeta("ink", ink);
                 if (fades)
                 {
                     node.SetMeta("far", piece.Far);
@@ -218,9 +234,9 @@ internal partial class SceneryTiles : Node3D
         foreach (var tree in ForestGenerator.Sample(snapshot, bounds))
         {
             count++;
-            // The tint of a tree chooses its model and how dark it is.
+            // The tint of a tree chooses its model and how dark it is. A few conifers are bright.
             bool dead = tree.Species == Thing.DeadTree;
-            int kind = dead ? Dead : tree.Species == Thing.Leafy ? Leafy + tree.Tint % Leaves : Pine + tree.Tint % Pines;
+            int kind = dead ? Dead : tree.Species == Thing.Leafy ? Leafy + tree.Tint % Leaves : tree.Tint % 14 == 1 ? Pine + Pines - 1 : Pine + tree.Tint % (Pines - 1);
             float h = tree.Height * (dead ? 0.6f : tree.Species == Thing.Leafy ? 0.7f : 0.85f), shade = 0.82f + tree.Tint / 255f * 0.3f;
             batches[kind].Add(Upright(tree.X, tree.Y, h, tree.Rotation), dead ? Colors.White : new(shade, shade, shade));
         }

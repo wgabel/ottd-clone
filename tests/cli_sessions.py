@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert observed == run("--session", "copy one.json", *query)
         assert query[0] not in ("block", "route") or observed in live, query
     assert "tick=360" in run(*session, "world", "status")
-    assert json.loads((folder/"working.json").read_text())["Version"] == 7
+    assert json.loads((folder/"working.json").read_text())["Version"] == 8
     print("PASS save, load and queries across processes")
 
     # Two trains pass each other. Every command runs in its own process and continues from the saved game.
@@ -131,12 +131,18 @@ world status
     assert "positive" in run("world", "create", "--clearance", "0", fail=True)
     assert "slower than 130 m/s" in run("world", "create", "--speed", "130", fail=True)
     assert "speed_mps=129" in run("--script", "-", stdin="world create --speed 129\nworld status\n")
+    for style in ("autumn-steppe", "cold-valley", "violet-desert"):
+        run("--script", "-", stdin=f"world create --seed 8 --style {style}\ntrack build 0 0 100 0\nsimulation run 77\nworld save style.json\n")
+        assert f"seed=8 style={style} tick=77" in run("--session", "style.json", "world", "status")
+    assert run("shell", stdin="world create --seed 8\nworld status\nexit\n") == run("shell", stdin="world create --seed 8\nworld status\nexit\n")
+    assert "Choose autumn-steppe, cold-valley, violet-desert" in run("world", "create", "--style", "swamp", fail=True)
+    assert "Missing value" in run("world", "create", "--style", fail=True)
     assert "Unknown world option" in run("world", "create", "--cars", "2", fail=True)
     assert "pine_forest=True" in run("--script", "-", stdin="world create --pine-crossing\nworld status\ntrack undo\n")
-    for version in (1, 2, 3, 4, 5, 6):
+    for version in (1, 2, 3, 4, 5, 6, 7):
         (folder/"old.json").write_text(json.dumps(dict(Version=version, Seed=12345, Tick=0, Edits=[])))
         assert f"format {version}" in run("--session", "old.json", "world", "status", fail=True)
-    for text in ("", "[]", "{", "{}", "null", '{"Version":7}', '{"Version":7,"Seed":1,"Tick":0,"Railway":null}'):
+    for text in ("", "[]", "{", "{}", "null", '{"Version":8}', '{"Version":8,"Seed":1,"Tick":0,"Railway":null}'):
         (folder/"junk.json").write_text(text)
         assert run("--session", "junk.json", "world", "status", fail=True).strip(), text
     print("PASS custom rules, Pine Crossing and rejected old or broken saves")
