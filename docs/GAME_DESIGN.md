@@ -82,7 +82,7 @@ Tonnes per game day.
 
 Living actors start at a condition of 40 to 70%. One tonne of tools repairs 2 points. The amount of forest near a sawmill sets its output once, when the world is created. The trees do not run out. A Titan is a giant war machine.
 
-Next come the iron mine, which replaces scrap when it runs out, the power plant and the quarry. Raiders, outposts, refugee camps and unique discoveries each need their own description.
+Next come the iron mine, which replaces scrap when it runs out, and the quarry. A power plant is a [blueprint](#upgrades-and-cards) for a city. Raiders, outposts, refugee camps and unique discoveries each need their own description.
 
 ### How cities evolve
 
@@ -205,6 +205,19 @@ The place decides the owner. There is no separate record of somebody else's carg
 **Unloading** into an actor's warehouse is possible only when the actor allows it. It allows a cargo when a contract or trade asks for it, or when it needs the cargo to operate. A coal mine that works better with food accepts food without a contract. An actor that has no use for a cargo refuses it. The refusal must say why.
 
 Delivered cargo cannot be collected again and delivered twice, because it has changed owner. If an actor later sells the same goods, that is a new trade at a new price.
+
+### Wagons and the cost of track
+
+Approved on 2026-12-25 and not implemented. Each type of wagon carries only its own goods. Wagons have no type today.
+
+| Wagon | Carries |
+| --- | --- |
+| Open | Coal, scrap, ore |
+| Covered | Food, tools |
+| Flat | Timber, steel, track parts |
+| Passenger coach | People |
+
+Track costs 1 t of steel and 1 t of timber for every 100 m. Track is free today.
 
 ### No reserved goods
 
@@ -379,11 +392,15 @@ Rules of the draw:
 
 Repairs, amenities and ordinary locomotives stay available through barter, so contracts remain optional.
 
-Not decided:
+The chance of each tier, for every single card on offer:
 
-- What track costs. Free tracks and the Railworks mean nothing until it costs something. The length of one track is also open.
-- Whether a wagon carries only one kind of resource, as a free wagon for a random resource suggests. Wagons have no kind today.
-- The amounts given by basic cards and the chance of each tier.
+| Reason for the draw | Basic | Advanced | Rare |
+| --- | ---: | ---: | ---: |
+| First delivery to an actor, small contract | 70% | 25% | 5% |
+| City amenity, medium contract | 50% | 38% | 12% |
+| Large contract | 20% | 50% | 30% |
+
+Not decided: the length of one free track, the size of a resource gift, what makes a contract small, medium or large, and the other two cards offered at a dormant site.
 
 | Locomotive | Speed | Wagons | Character |
 | --- | ---: | ---: | --- |
@@ -392,7 +409,7 @@ Not decided:
 | Express | 72 km/h | 4 | Frees the track quickly |
 | Relic engine | 54 km/h | 8 | Rare find |
 
-A wagon carries 20 t. A rough calculation of one connected region suggested that transport cards help while trains are short and output cards help once there are enough. It also showed that demand for steel and timber stops when cities have their amenities, so track and blueprints should cost materials. The calculation left out track, traffic and workers.
+A wagon carries 20 t. A rough calculation of one connected region suggested that transport cards help while trains are short and output cards help once there are enough. It also showed that demand for steel and timber stops when cities have their amenities, so track and blueprints cost materials. The calculation left out track, traffic and workers.
 
 ## 11. Events and decisions
 
