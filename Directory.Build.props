@@ -1,0 +1,4 @@
+<Project>
+  <!-- The desktop game always runs a Debug build. Without this it would prepare the land several times slower. -->
+  <PropertyGroup><Optimize>true</Optimize></PropertyGroup>
+</Project>

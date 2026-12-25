@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using Godot;
 using System.Linq;
 using Transport.Presentation;
@@ -14,14 +13,17 @@ internal sealed class LandTile
     private readonly Godot.Collections.Array? near, far;
     public float Top { get; }
 
-    public LandTile(Relief land, ImmutableArray<BuiltTrack> built, Transport.World.Window bounds)
+    // Without detail only the coarser mesh is made and shown in every view.
+    public LandTile(Earthworks ground, Transport.World.Window bounds, bool detail)
     {
-        var ground = new Earthworks(land, built);
-        LandMesh fine = new(ground, bounds), coarse = new(ground, bounds, 4);
+        var coarse = new LandMesh(ground, bounds, 4);
+        Top = (float)coarse.Top;
+        far = Arrays(coarse);
+        if (!detail) return;
+        var fine = new LandMesh(ground, bounds);
         Top = (float)fine.Top;
-        near = Arrays(fine);
         // Without rock both are the same.
-        if (fine.Triangles.Count != coarse.Triangles.Count) far = Arrays(coarse);
+        if (fine.Triangles.Count != coarse.Triangles.Count) near = Arrays(fine);
     }
 
     private static Godot.Collections.Array? Arrays(LandMesh land)
@@ -42,8 +44,8 @@ internal sealed class LandTile
     public IEnumerable<(MeshInstance3D Node, float From, float To)> Nodes()
     {
         const long format = (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift;
-        if (near != null) yield return (new() { Mesh = Sketch.Surface(new(), near, Ink.Ground(), format) }, 0, far == null ? float.PositiveInfinity : Close);
-        if (far != null) yield return (new() { Mesh = Sketch.Surface(new(), far, Ink.Ground(), format) }, Close, float.PositiveInfinity);
+        if (near != null) yield return (new() { Mesh = Sketch.Surface(new(), near, Ink.Ground(), format) }, 0, Close);
+        if (far != null) yield return (new() { Mesh = Sketch.Surface(new(), far, Ink.Ground(), format) }, near == null ? 0 : Close, float.PositiveInfinity);
     }
 }
 

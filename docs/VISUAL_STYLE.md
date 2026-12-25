@@ -117,6 +117,8 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 - `Erosion.cs` in Transport.Presentation carves the gullies. It is a formula of the place, only for pictures, and the rules never read it. Small gullies fade where larger ones have their ridge or bed. The idea is explained in [an article about the erosion filter](https://blog.runevision.com/2026/03/fast-and-gorgeous-erosion-filter.html).
 - `LandTiles.cs` turns them into meshes. The shader `ground.gdshader` paints both the flat plane and raised land, and draws rock where the land is barer than 1.
 - The camera and the loaded tiles take the height of the mountains into account. A click finds the first land in the line of sight.
+- The large shape of rock is a smooth surface through the corners that the rules already have, every 8 m. Never ask the maps for every point of a mesh, because that made mountains appear late.
+- Tiles around the view are prepared before the camera gets there, those in the picture first. Views wider than 650 m get no fine rock, grass, flowers or stones.
 - The shader draws the ink of the gullies, so the ink switch hides it. Thin lines fade out in wide views.
 - Brushed borders of shadows move along the surface and never into it, or slopes would get specks of shadow.
 
