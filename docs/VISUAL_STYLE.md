@@ -112,7 +112,7 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 ### Draw the land
 
 - `Relief.cs` in Transport.World gives the height and how bare a place is. `Earthworks.cs` in Transport.Presentation adds cuttings and banks and makes the triangles of a tile. Land that can be built on has the same triangles as in the rules. Rock has smaller ones, every 2 m in close views and every 4 m in views wider than 500 m.
-- `Erosion.cs` in Transport.Presentation carves the gullies. It is a formula of the place, only for pictures, and the rules never read it.
+- `Erosion.cs` in Transport.Presentation carves the gullies. It is a formula of the place, only for pictures, and the rules never read it. Small gullies fade where larger ones have their ridge or bed. The idea is explained in [an article about the erosion filter](https://blog.runevision.com/2026/03/fast-and-gorgeous-erosion-filter.html).
 - `LandTiles.cs` turns them into meshes. The shader `ground.gdshader` paints both the flat plane and raised land, and draws rock where the land is barer than 1.
 - The camera and the loaded tiles take the height of the mountains into account. A click finds the first land in the line of sight.
 - The shader draws the ink of the gullies, so the ink switch hides it. Thin lines fade out in wide views.
