@@ -25,27 +25,35 @@ Approved by the project owner on 2026-12-25 as a first iteration. Every system i
 | Part of | Which bigger system does it belong to? |
 | Purpose | Why does the game need it? |
 | Is | What is it, in one sentence? |
+| Begins | What creates it? |
 | Has | What does it remember? |
 | Does | What happens by itself, and when? |
+| Changes | Which number does it change, and in which system? |
 | Player | What can the player do with it? |
-| Takes | What does it get, and from which system? |
-| Gives | What does it pass on, and to which system? |
+| Takes | Which resources does it get, and from which system? |
+| Gives | Which resources does it pass on, and to which system? |
+| Ends | What removes it? |
 | Not decided | What is still missing? |
 
 1. One short sentence per line, and at most three lines per field.
 2. Does never names a special case, such as "except cities".
 3. Every system named on a card has its own card.
 4. If one card gives something, another card takes it.
+5. If a system changes a number, the other system lists it under Has.
 
-A system without a purpose is removed. One that needs more than three lines in a field is split. One that takes or gives nothing is not connected to the game. In code, Has is what gets saved, Does is what the simulation runs and Player is the list of commands.
+A system without a purpose is removed. One that needs more than three lines in a field is split. One that changes, takes and gives nothing is not connected to the game. In code, Has is what gets saved, Does is what the simulation runs and Player is the list of commands.
 
 From big to small:
 
-- World: Actor (Recipe), Train (Wagon), Track, Deposit
+- World: Actor (Recipe, Upgrade), Train (Wagon, Upgrade), Track, Deposit
 - Player: Warehouse, Card, Contract
 - Resource, which moves between them
 
-Actor and Card are filled in and Contract is almost empty. The owner fills in the other cards step by step. The longer texts about actors, cards and industries below are older. A filled card replaces them where they disagree.
+The owner fills in the cards step by step.
+
+An upgrade shows how the fields work together. A card is dropped on an actor or a train and is gone. The upgrade it creates stays there, changes one number and ends together with its actor or train. It costs nothing besides the card.
+
+The longer texts about actors, cards and industries below are older. A filled card replaces them where they disagree.
 
 ## 2. Scenarios and world
 
