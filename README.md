@@ -32,12 +32,12 @@ To run your first train:
 | Drag, wheel, `Q`, `E` | Pan, zoom and rotate. Use the middle button to pan while building. |
 | `M`, `Home`, `R` | Show the whole map, reset the view, hide the railway. |
 | `Space`, `1` to `4` | Pause and choose the speed. |
-| `F1` | Next kind of ground: brushed, with patches of earth and concrete, the same with flowers and rubble, off. Off also removes the brush marks on everything else. |
-| `F2`, `F4`, `F5` | Switch ambient occlusion, grain or wind off or on. Turn off ambient occlusion first if the game runs slowly. |
+| `F1`, `F2`, `F4`, `F5` | Switch the paint, ambient occlusion, grain or wind off or on. Without paint there are no brush marks, patches, flowers or rubble. Turn off ambient occlusion first if the game runs slowly. |
 | `F3` | Next strength of the ink outlines: full, medium, off. |
 | `F6` | Switch soft light, meaning haze, warm and cold patches and the glow around lamps, off or on. |
 | `F7` | Next kind of anti-aliasing: off, SMAA, MSAA 4x, both, supersampling. The game starts with both. |
 | `F8` | Switch highlights on metal and glass off or on. |
+| `F9` | Color the ground by the next map of the land, for example moisture or ruin. Sand is low and blue is high. The last step shows none. |
 | `Ctrl+S`, `Ctrl+O` | Save and open. The terminal uses the same files. |
 
 The meter above the playback buttons shows frames per second, the time for one frame and the time the graphics card needs for it.

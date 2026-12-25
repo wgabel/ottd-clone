@@ -24,7 +24,7 @@ foreach (bool show in new[] { false, true, false })
     int count = 0;
     foreach (var tree in ForestGenerator.Sample(view, bounds))
     {
-        pixels[Row(tree.Y), Column(tree.X)] = tree.Species == 0 ? '^' : 'o';
+        pixels[Row(tree.Y), Column(tree.X)] = tree.Species switch { Thing.Conifer => '^', Thing.Leafy => 'o', _ => '!' };
         count++;
     }
     if (view.Alignment is { } path)

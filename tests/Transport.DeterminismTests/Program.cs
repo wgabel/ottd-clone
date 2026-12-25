@@ -8,7 +8,7 @@ static void Check(bool ok, string name)
     Console.WriteLine($"PASS {name}");
 }
 
-var world = new ScenerySnapshot(12345, 1, [new Forest(0, 0, 180, 58291, 80, 1)], []);
+var world = new ScenerySnapshot(12345, ForestGenerator.Version, [new Forest(0, 0, 180, 58291, 80, Thing.Leafy)], []);
 var bounds = new Window(-701, -507, 700, 609);
 Tree[] Sample(ScenerySnapshot d) => ForestGenerator.Sample(d, bounds).ToArray();
 var baseline = Sample(world);
@@ -44,14 +44,14 @@ Check(elevated.Length > filtered.Length && elevated.Length < baseline.Length, "b
 Check(filtered.SequenceEqual(Sample(world with { Tracks = [bridge, tunnel, line] })), "overlap");
 try
 {
-    Sample(world with { Version = 2 });
+    Sample(world with { Version = 1 });
     throw new Exception("Unknown version accepted");
 }
 catch (NotSupportedException) { Console.WriteLine("PASS version guard"); }
-Check(baseline.Length == 6387 && baseline[0] == new Tree(-638, -507, 7, 153, 0, 161), "v1 reference");
+Check(baseline.Length == 11971 && baseline[0] == new Tree(-629, -506, 8, 267, Thing.DeadTree, 163), $"v2 reference {baseline.Length} {baseline[0]}");
 
 var diagonal = new Corridor(0, 0, 69, 92, 5, Structure.Surface);
-var boundary = new Tree(67, 81, 10, 0, 0, 0);
+var boundary = new Tree(67, 81, 10, 0, Thing.Conifer, 0);
 Check(diagonal.Excludes(boundary) && new Corridor(69, 92, 0, 0, 5, Structure.Surface).Excludes(boundary),
     "inclusive diagonal boundary in either direction");
 
@@ -81,8 +81,8 @@ for (int seed = 0; seed < 256; seed++)
     int x = rng.Next(-4096, 4096), y = rng.Next(-4096, 4096);
     int cut = x + rng.Next(-89, 90);
     var box = new Window(x - 90, y - 90, x + 90, y + 90);
-    var island = new Forest(x, y, rng.Next(45, 170), (uint)rng.Next(), rng.Next(40, 101), 1);
-    var original = new ScenerySnapshot((uint)seed, 1, [island], []);
+    var island = new Forest(x, y, rng.Next(45, 170), (uint)rng.Next(), rng.Next(40, 101), Thing.Leafy);
+    var original = new ScenerySnapshot((uint)seed, ForestGenerator.Version, [island], []);
     var track = new Corridor(x - 90, y, x + 90, y, rng.Next(1, 25), Structure.Surface);
     var edited = original with { Tracks = [track] };
     var loaded = JsonSerializer.Deserialize<ScenerySnapshot>(JsonSerializer.Serialize(edited))!;
@@ -152,9 +152,9 @@ Console.WriteLine("PASS vehicles follow the S bend on both bogies");
 
 var centreWindow = new Window(-144, -120, 144, 120);
 var centreTrees = ForestGenerator.Sample(curvedScene, centreWindow).ToArray();
-Check(centreTrees.Length == 584 && ForestGenerator.Sample(curvedScene, Preview.Bounds)
+Check(centreTrees.Length == 815 && ForestGenerator.Sample(curvedScene, Preview.Bounds)
     .Where(t => t.X >= -144 && t.X < 144 && t.Y >= -120 && t.Y < 120).SequenceEqual(centreTrees),
-    "wider map preserves the original seeded forest");
+    $"wider map preserves the original seeded forest {centreTrees.Length}");
 
 // Undergrowth is decoration, but it must not depend on how the view is cut up and must keep off the track.
 var plants = Undergrowth.Sample(world, bounds).ToArray();
@@ -170,5 +170,6 @@ var cleared = Undergrowth.Sample(world with { Built = [bed] }, bounds).ToArray()
 Check(cleared.Length < plants.Length && cleared.SequenceEqual(plants.Where(p => !bed.Within(p.X, p.Y, 3.6))),
     "undergrowth keeps off the track and grows back");
 
+LandTests.Run();
 RailwayTests.Run();
 TrainTests.Run();

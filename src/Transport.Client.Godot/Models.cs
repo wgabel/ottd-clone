@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 // The drawings themselves. Trains face positive x.
 internal static class Models
@@ -212,6 +213,35 @@ internal static class Models
             var corners = new List<Vector3>();
             for (int j = 0; j < sides; j++) corners.AddRange([rim[j], top, rim[(j + 1) % sides]]);
             s.Faces(corners, color, Stuff.Leaf, 0.13f, 1, true, 100);
+        }
+        return s;
+    }
+
+    // A short trunk with a few lumps of leaves.
+    public static Sketch Leafy(int kind)
+    {
+        var s = new Sketch(40 + kind) { Wobble = 0, Rows = 2 };
+        string color = new[] { "857349", "74704f", "8a6a4c" }[kind];
+        s.Limb(Vector3.Zero, new(0.02f, 0.75f, 0), 0.04f, 0.02f, Wood2, sides: 4, width: 0.09f);
+        const int sides = 5, lumps = 7;
+        for (int n = 0; n < lumps; n++)
+        {
+            float a = n * 2.4f + kind, far = n == 0 ? 0 : s.Next(0.15f, 0.24f), r = n == 0 ? 0.2f : s.Next(0.12f, 0.17f), y = n == 0 ? 0.82f : s.Next(0.5f, 0.78f);
+            var middle = new Vector3(MathF.Cos(a) * far, y, MathF.Sin(a) * far);
+            Vector3 low = middle + Vector3.Down * r * 0.55f, top = middle + new Vector3(s.Next(-0.03f, 0.03f), r * 0.95f, s.Next(-0.03f, 0.03f));
+            Vector3[] Ring(float height, float wide) => [.. Enumerable.Range(0, sides).Select(j =>
+            {
+                float k = wide * s.Next(0.82f, 1.15f), t = Mathf.Tau * (j + n * 0.4f) / sides;
+                return middle + new Vector3(MathF.Cos(t) * r * k, height * r * s.Next(0.8f, 1.2f), MathF.Sin(t) * r * k);
+            })];
+            Vector3[] wide = Ring(-0.1f, 1), narrow = Ring(0.55f, 0.72f);
+            var corners = new List<Vector3>();
+            for (int j = 0; j < sides; j++)
+            {
+                int next = (j + 1) % sides;
+                corners.AddRange([low, wide[j], wide[next], wide[j], narrow[j], wide[next], wide[next], narrow[j], narrow[next], narrow[j], top, narrow[next]]);
+            }
+            s.Faces(corners, color, Stuff.Leaf, 0.12f, 1, true, 100);
         }
         return s;
     }

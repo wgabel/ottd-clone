@@ -1,0 +1,89 @@
+using Godot;
+using System;
+using System.Threading.Tasks;
+using Transport.Presentation;
+using Transport.World;
+
+// One plane that moves with the camera. It is painted from a sheet of numbers about the land around the view, which a
+// worker prepares again when the camera leaves it. Can also show one map of the world in color.
+internal partial class GroundSheet : MeshInstance3D
+{
+    private const int Side = 256;
+    private sealed record Sheet(uint Seed, WorldMap? Map, Surface Land, byte[] Shown)
+    {
+        public Rect2 Area => new((float)Land.Left, (float)Land.Bottom, (float)(Side * Land.Pitch), (float)(Side * Land.Pitch));
+    }
+
+    private readonly ShaderMaterial paint = Ink.Ground();
+    private Sheet? shown;
+    private Task<Sheet>? work;
+    private int chosen = -1;
+
+    public GroundSheet()
+    {
+        Mesh = new PlaneMesh { Size = new(16000, 16000), Material = paint };
+        CastShadow = ShadowCastingSetting.Off;
+        var splats = Image.CreateFromData(Splats.Size, Splats.Size, false, Image.Format.Rgba8, Splats.Data);
+        splats.GenerateMipmaps();
+        paint.SetShaderParameter("splats", ImageTexture.CreateFromImage(splats));
+    }
+
+    // Steps through all maps and ends with none.
+    public string NextMap()
+    {
+        chosen = chosen + 1 == WorldMaps.All.Count ? -1 : chosen + 1;
+        if (Map is not { } map) return "off";
+        return map.Main is { } main ? $"{map.Name}, part of {main.Name}" : map.Name;
+    }
+
+    private WorldMap? Map => chosen < 0 ? null : WorldMaps.All[chosen];
+
+    public void Aim(uint seed, Rect2 view, bool wait)
+    {
+        var centre = view.GetCenter();
+        Position = new(centre.X, 0, centre.Y);
+        // Objects ask for the finest samples. They are hidden from high above, where a coarser sheet is enough.
+        double pitch = Surface.Step;
+        while (Side * pitch < Math.Max(view.Size.X, view.Size.Y) * 1.3 + 100) pitch *= 2;
+        if (work is { IsCompleted: true } done)
+        {
+            work = null;
+            Show(done.Result);
+        }
+        // Leaves room for splats whose middle is outside the view.
+        bool right = shown != null && shown.Seed == seed && shown.Map == Map;
+        if (right && shown!.Land.Pitch == pitch && shown.Area.Encloses(view.Grow(Splats.Reach))) return;
+        // Another world or another map must not wait for a worker.
+        wait |= !right;
+        if (!wait && work != null) return;
+        var map = Map;
+        long left = (long)Math.Floor(centre.X / pitch) - Side / 2, bottom = (long)Math.Floor(centre.Y / pitch) - Side / 2;
+        work = Task.Run(() => Prepare(seed, map, left, bottom, pitch));
+        if (!wait) return;
+        Show(work.Result);
+        work = null;
+    }
+
+    private static Sheet Prepare(uint seed, WorldMap? map, long left, long bottom, double pitch)
+    {
+        var colors = new byte[Side * Side];
+        if (map != null)
+            for (int i = 0; i < colors.Length; i++)
+                colors[i] = (byte)(map.At(seed, (left + i % Side + 0.5) * pitch, (bottom + i / Side + 0.5) * pitch) * 255);
+        return new(seed, map, new(seed, left, bottom, Side, pitch), colors);
+    }
+
+    private void Show(Sheet sheet)
+    {
+        shown = sheet;
+        void Set(string name, Image.Format format, byte[] data) =>
+            paint.SetShaderParameter(name, ImageTexture.CreateFromImage(Image.CreateFromData(Side, Side, false, format, data)));
+        Set("soil", Image.Format.Rgba8, sheet.Land.Soil);
+        Set("flowers", Image.Format.Rg8, sheet.Land.Flowers);
+        Set("shown", Image.Format.R8, sheet.Shown);
+        paint.SetShaderParameter("corner", sheet.Area.Position);
+        paint.SetShaderParameter("extent", sheet.Area.Size.X);
+        paint.SetShaderParameter("shift", new Vector2(sheet.Land.Shift.X, sheet.Land.Shift.Y));
+        paint.SetShaderParameter("show_map", sheet.Map != null);
+    }
+}

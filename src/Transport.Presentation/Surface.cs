@@ -1,0 +1,155 @@
+using Transport.World;
+
+namespace Transport.Presentation;
+
+public enum Ground : byte { Grass, Earth, Concrete }
+
+// What a square piece of ground is made of. It holds the answers of the rules on a coarse grid. Clients paint the ground
+// from the same numbers, so that things stand on what the picture shows.
+public sealed class Surface
+{
+    // Metres between the samples that decide where things stand. Views from high above can use a coarser grid.
+    public const int Step = 8;
+    private readonly long left, bottom;
+    public double Left { get; }
+    public double Bottom { get; }
+    public double Pitch { get; }
+    public int Side { get; }
+    // Four bytes for each sample: moisture, forest, the chance of a splat and whether it is concrete.
+    public byte[] Soil { get; }
+    // Two bytes: how thick flowers grow and the choice of their color.
+    public byte[] Flowers { get; }
+    // Splats have a fixed picture, so every world starts at another place in it.
+    public (int X, int Y) Shift { get; }
+
+    public static (int X, int Y) ShiftOf(uint seed) => ((int)(seed * 2654435761u >> 20), (int)((seed ^ 0x5bd1e995u) * 2246822519u >> 20));
+
+    // The corner is counted in samples from the origin of the world, so all pieces share one grid.
+    public Surface(uint seed, long left, long bottom, int side, double pitch = Step)
+    {
+        (this.left, this.bottom) = (left, bottom);
+        (Left, Bottom, Side, Pitch, Shift) = (left * pitch, bottom * pitch, side, pitch, ShiftOf(seed));
+        Soil = new byte[side * side * 4];
+        Flowers = new byte[side * side * 2];
+        for (int j = 0; j < side; j++)
+        for (int i = 0; i < side; i++)
+        {
+            double x = Left + (i + 0.5) * pitch, y = Bottom + (j + 0.5) * pitch, forest = Planting.Forest(seed, x, y);
+            int at = j * side + i;
+            Soil[at * 4] = Byte(WorldMaps.Moisture.At(seed, x, y));
+            Soil[at * 4 + 1] = Byte(forest);
+            Soil[at * 4 + 2] = Byte(Planting.Patches.Sum(r => r.At(seed, x, y)) * (1 - 0.6 * forest));
+            Soil[at * 4 + 3] = Byte(Planting.Concrete.At(seed, x, y));
+            Flowers[at * 2] = Byte(Planting.Flowers.At(seed, x, y) * (1 - 0.8 * forest));
+            Flowers[at * 2 + 1] = Byte(WorldMaps.FlowerColor.At(seed, x, y));
+        }
+        static byte Byte(double v) => (byte)Math.Clamp(v * 255 + 0.5, 0, 255);
+    }
+
+    // Covers a window and the middles of all splats that reach into it.
+    public static Surface Around(uint seed, Window w)
+    {
+        long left = (long)Math.Floor((w.Left - Splats.Reach) / Step) - 1, bottom = (long)Math.Floor((w.Bottom - Splats.Reach) / Step) - 1;
+        double size = Math.Max((double)w.Right - w.Left, (double)w.Top - w.Bottom) + 2 * Splats.Reach;
+        return new(seed, left, bottom, (int)Math.Ceiling(size / Step) + 4);
+    }
+
+    // Blends the four nearest samples, as a graphics card does.
+    private double Blend(byte[] from, int channel, double x, double y)
+    {
+        int stride = from.Length / (Side * Side);
+        // Counted from the origin of the world, so that rounding does not depend on the corner.
+        double u = x / Pitch - 0.5, v = y / Pitch - 0.5, west = Math.Floor(u), south = Math.Floor(v);
+        (u, v) = (u - west, v - south);
+        int i = Math.Clamp((int)((long)west - left), 0, Side - 2), j = Math.Clamp((int)((long)south - bottom), 0, Side - 2);
+        double At(int a, int b) => from[((j + b) * Side + i + a) * stride + channel] / 255.0;
+        return (At(0, 0) * (1 - u) + At(1, 0) * u) * (1 - v) + (At(0, 1) * (1 - u) + At(1, 1) * u) * v;
+    }
+
+    // Depth is how many metres away the edge of the splat is. It is negative on the grass around it.
+    public (Ground Kind, double Depth) At(double x, double y)
+    {
+        var splat = Splats.At(x + Shift.X, y + Shift.Y);
+        if (splat.Own == 0) return (Ground.Grass, -Splats.Rim);
+        double mx = x + splat.X, my = y + splat.Y;
+        if (splat.Own > Blend(Soil, 2, mx, my)) return (Ground.Grass, -Splats.Rim);
+        if (splat.Depth <= 0) return (Ground.Grass, splat.Depth);
+        return (Blend(Soil, 3, mx, my) > 0.5 ? Ground.Concrete : Ground.Earth, splat.Depth);
+    }
+
+    public double Bloom(double x, double y) => Blend(Flowers, 0, x, y);
+    // One of three colors for a whole drift.
+    public int Color(double x, double y) => Blend(Flowers, 1, x, y) switch { < 0.42 => 0, < 0.65 => 1, _ => 2 };
+}
+
+// Shapes of splats of bare ground on a repeating square. They never touch. The rules decide which of them are there and
+// what they are made of, so repeats do not show.
+public static class Splats
+{
+    // Metres that the square covers, the farthest middle of a splat, and how far from its edge it can tell the distance on
+    // the outside and altogether.
+    public const float Span = 192, Reach = 24, Rim = 3, Deep = 8;
+    public const int Size = 1024;
+    private static readonly Lazy<byte[]> data = new(Bake);
+    // Red and green lead to the middle of a splat, blue is the distance from its edge and alpha its own random number.
+    public static byte[] Data => data.Value;
+
+    // Own lies between two byte values, like all limits that samples are compared with. Equal numbers would leave the answer
+    // to rounding, and then tiles or the picture could disagree.
+    public static (double X, double Y, double Depth, double Own) At(double x, double y)
+    {
+        const double scale = Size / Span;
+        int u = (int)((long)Math.Floor(x * scale) & Size - 1), v = (int)((long)Math.Floor(y * scale) & Size - 1), i = (v * Size + u) * 4;
+        var d = Data;
+        return ((d[i] / 255.0 - 0.5) * 2 * Reach, (d[i + 1] / 255.0 - 0.5) * 2 * Reach, d[i + 2] / 255.0 * Deep - Rim, d[i + 2] == 0 ? 0 : (d[i + 3] - 0.5) / 255);
+    }
+
+    private static byte[] Bake()
+    {
+        const float scale = Size / Span;
+        var random = new Random(11);
+        float Next(float a, float b) => a + random.NextSingle() * (b - a);
+        static float Around(float d) => d - MathF.Round(d / Span) * Span;
+        // Smooth noise that repeats with the square makes the edges uneven.
+        const int waves = 64;
+        var rough = new float[waves * waves];
+        for (int i = 0; i < rough.Length; i++) rough[i] = Next(-2, 2);
+        float Rough(float x, float y)
+        {
+            (x, y) = (x * waves / Span, y * waves / Span);
+            int i = (int)MathF.Floor(x), j = (int)MathF.Floor(y);
+            float u = x - i, v = y - j;
+            (u, v) = (u * u * (3 - 2 * u), v * v * (3 - 2 * v));
+            float At(int a, int b) => rough[(j + b & waves - 1) * waves + (i + a & waves - 1)];
+            return (At(0, 0) * (1 - u) + At(1, 0) * u) * (1 - v) + (At(0, 1) * (1 - u) + At(1, 1) * u) * v;
+        }
+        var bytes = new byte[Size * Size * 4];
+        for (int i = 0; i < bytes.Length; i += 4) bytes[i] = bytes[i + 1] = 128;
+        var placed = new List<(float X, float Y, float R)>();
+        for (int n = 0; n < 6000; n++)
+        {
+            float r = Next(4, n < 900 ? 19 : 8), x = Next(0, Span), y = Next(0, Span), flat = Next(0.5f, 0.85f);
+            if (placed.Exists(p => MathF.Pow(Around(p.X - x), 2) + MathF.Pow(Around(p.Y - y), 2) < MathF.Pow(p.R + r + 2 * Rim - 1, 2))) continue;
+            placed.Add((x, y, r));
+            var (sin, cos) = MathF.SinCos(Next(-0.7f, 0.5f));
+            var (p2, p3, p5) = (Next(0, 6.3f), Next(0, 6.3f), Next(0, 6.3f));
+            byte own = (byte)random.Next(1, 256);
+            for (int v = (int)((y - r - Rim) * scale); v <= (y + r + Rim) * scale; v++)
+                for (int u = (int)((x - r - Rim) * scale); u <= (x + r + Rim) * scale; u++)
+                {
+                    float dx = (u + 0.5f) / scale - x, dy = (v + 0.5f) / scale - y;
+                    float a = dx * cos + dy * sin, b = (dy * cos - dx * sin) / flat, turn = MathF.Atan2(b, a);
+                    float edge = r * (0.74f + 0.12f * MathF.Sin(2 * turn + p2) + 0.09f * MathF.Sin(3 * turn + p3) + 0.05f * MathF.Sin(5 * turn + p5));
+                    float depth = (edge - MathF.Sqrt(a * a + b * b)) * flat;
+                    if (depth <= -Rim) continue;
+                    depth += Rough(x + dx, y + dy);
+                    int at = ((v & Size - 1) * Size + (u & Size - 1)) * 4;
+                    bytes[at] = (byte)Math.Clamp((0.5f - dx / Reach / 2) * 255 + 0.5f, 0, 255);
+                    bytes[at + 1] = (byte)Math.Clamp((0.5f - dy / Reach / 2) * 255 + 0.5f, 0, 255);
+                    bytes[at + 2] = (byte)Math.Clamp((depth + Rim) / Deep * 255, 0, 255);
+                    bytes[at + 3] = own;
+                }
+        }
+        return bytes;
+    }
+}

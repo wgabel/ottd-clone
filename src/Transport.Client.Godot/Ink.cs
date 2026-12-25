@@ -8,15 +8,12 @@ public enum Stuff { Plain, Rust, Wood, Brick, Plaster, Leaf, Bed, Glow, Metal, G
 // Materials and layer switches of the comic look. Everything here is presentation and holds no game state.
 internal static class Ink
 {
-    public static readonly string[] Layers = ["layer_contact", "layer_grain", "shine"];
-    private static readonly bool[] on = [true, true, true];
+    public static readonly string[] Layers = ["layer_paint", "layer_contact", "layer_grain", "shine"];
+    private static readonly bool[] on = [true, true, true, true];
     private static readonly (string Name, Vector2 Look)[] Outlines = [("full", new(0.9f, 0.9f)), ("medium", new(0.6f, 0.75f)), ("off", new(0, 0))];
     private static int outline;
-    // Patches is described in ground.gdshader.
-    private static readonly (string Name, bool Paint, int Patches)[] Grounds = [("brushed", true, 0), ("with patches", true, 1), ("with patches, flowers and rubble", true, 2), ("off", false, 0)];
-    private static int land;
-    // Flower clumps, edge tufts and rubble belong to the last kind of ground.
-    public static bool Objects => Grounds[land].Patches == 2;
+    // Flower clumps, edge tufts and rubble belong to the painted ground.
+    public static bool Objects => on[0];
     private static bool windy = true;
     private static float metres;
     // Direction towards the sun.
@@ -35,7 +32,7 @@ internal static class Ink
 
     public static ShaderMaterial Strokes(bool standing, Vector3 sway = default) => Material("ink", -4, ("standing", standing), ("sway", sway));
     public static ShaderMaterial Glints() => Material("glint", -3, ("sun", Sun));
-    public static ShaderMaterial Ground() => Material("ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach), ("splats", Land.Picture()));
+    public static ShaderMaterial Ground() => Material("ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach));
 
     // A sheet over the whole view that darkens places where surfaces meet.
     public static MeshInstance3D Contact() => Cover("contact", -8);
@@ -53,8 +50,6 @@ internal static class Ink
     {
         foreach (string layer in Layers) RenderingServer.GlobalShaderParameterAdd(layer, RenderingServer.GlobalShaderParameterType.Bool, true);
         RenderingServer.GlobalShaderParameterAdd("ink", RenderingServer.GlobalShaderParameterType.Vec2, Outlines[outline].Look);
-        RenderingServer.GlobalShaderParameterAdd("layer_paint", RenderingServer.GlobalShaderParameterType.Bool, true);
-        RenderingServer.GlobalShaderParameterAdd("patches", RenderingServer.GlobalShaderParameterType.Int, Grounds[land].Patches);
         RenderingServer.GlobalShaderParameterAdd("soft", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("wind", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("glow", RenderingServer.GlobalShaderParameterType.Float, 1f);
@@ -65,14 +60,6 @@ internal static class Ink
         outline = (outline + 1) % Outlines.Length;
         RenderingServer.GlobalShaderParameterSet("ink", Outlines[outline].Look);
         return Outlines[outline].Name;
-    }
-
-    public static string NextGround()
-    {
-        land = (land + 1) % Grounds.Length;
-        RenderingServer.GlobalShaderParameterSet("layer_paint", Grounds[land].Paint);
-        RenderingServer.GlobalShaderParameterSet("patches", Grounds[land].Patches);
-        return Grounds[land].Name;
     }
 
     public static bool ToggleWind()
