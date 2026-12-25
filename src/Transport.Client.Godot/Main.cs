@@ -39,6 +39,9 @@ public partial class Main : Node3D
     private bool showRails = true;
     private float yaw = -0.57f, zoom = 65;
     private Vector3 focus;
+    // Where Home leads, as a place and the height of the view.
+    private static readonly (int X, int Y, float Size) Crossing = (0, 0, 65);
+    private (int X, int Y, float Size) opening = Crossing;
     private const uint Seed = 12345;
     // Elapsed real time becomes whole ticks. The remainder waits for the next frame.
     private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
@@ -141,16 +144,19 @@ public partial class Main : Node3D
     private void NewGame(uint seed)
     {
         Start(Session.Create(["--steel", "--seed", $"{seed}"]));
-        // Begins at the steelworks with the shortest way to a mine.
-        var actors = railway.Industry.Actors;
-        var (works, mine) = (from w in actors where w.Kind == ActorKind.Steelworks from m in actors where m.Kind is ActorKind.CoalMine or ActorKind.IronMine
-                             orderby new Vector2(w.X - m.X, w.Y - m.Y).Length() select (w, m)).First();
-        (yaw, zoom) = (-0.57f, 1100);
-        Face((works.X + mine.X) / 2.0, (works.Y + mine.Y) / 2.0);
-        PositionCamera();
+        Press(Key.Home);
         Refresh();
         ShowScenery(true);
         Tell($"Map {seed}. Bring {railway.Rules.SteelGoal} t of steel to the city");
+    }
+
+    // Between a steelworks and the mine nearest to it.
+    private (int X, int Y, float Size) FirstView()
+    {
+        var actors = railway.Industry.Actors;
+        var (works, mine) = (from w in actors where w.Kind == ActorKind.Steelworks from m in actors where m.Kind is ActorKind.CoalMine or ActorKind.IronMine
+                             orderby new Vector2(w.X - m.X, w.Y - m.Y).Length() select (w, m)).First();
+        return ((works.X + mine.X) / 2, (works.Y + mine.Y) / 2, 1100);
     }
 
     // Drops a card on what lies under it.
@@ -317,6 +323,7 @@ public partial class Main : Node3D
         {
             var path = railway.Tracks[0].Path;
             var middle = path.PointAt(path.LengthMm / 2);
+            if (!railway.Rules.PineForest && !Steel) opening = ((int)middle.X, (int)middle.Y, 260);
             Face(middle.X, middle.Y);
             PositionCamera();
         }
@@ -329,6 +336,7 @@ public partial class Main : Node3D
     {
         if (building) ToggleBuilder();
         game = next;
+        opening = Steel ? FirstView() : Crossing;
         Wear(game.Style);
         inspector.Choose(null, null);
         stale = true;
@@ -652,25 +660,14 @@ public partial class Main : Node3D
         else if (input is InputEventKey { Pressed: true, Echo: false } key)
         {
             if (key.Keycode == Key.R) showRails = !showRails;
-            if (key.Keycode == Key.M && Steel)
+            if (key.Keycode == Key.M)
             {
-                // The small map shows the whole country. This is the widest view of the land.
-                zoom = 1600;
                 yaw = 0;
-            }
-            else if (key.Keycode == Key.M)
-            {
-                focus = Vector3.Zero;
-                yaw = 0;
+                Face(opening.X, opening.Y);
                 var size = GetViewport().GetVisibleRect().Size;
-                zoom = 1.15f * Mathf.Max(2 * PineCrossing.HalfWidth * size.Y / size.X, 2 * PineCrossing.HalfHeight);
+                zoom = opening == Crossing ? 1.15f * Mathf.Max(2 * PineCrossing.HalfWidth * size.Y / size.X, 2 * PineCrossing.HalfHeight) : 1600;
             }
-            if (key.Keycode == Key.Home)
-            {
-                (yaw, zoom) = (-0.57f, Steel ? 1100 : 65);
-                if (Steel && railway.Industry.Actors.First(a => a.Kind == ActorKind.Steelworks) is var works) Face(works.X, works.Y);
-                else focus = Vector3.Zero;
-            }
+            if (key.Keycode == Key.Home) { yaw = -0.57f; Face(opening.X, opening.Y); zoom = opening.Size; }
             captionDue = 0;
         }
         else return;

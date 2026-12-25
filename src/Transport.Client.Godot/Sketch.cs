@@ -228,12 +228,6 @@ internal sealed class Sketch(int seed)
     // The layout is described in ink.gdshader.
     private static ArrayMesh Pen(ArrayMesh mesh, Material material, List<Line> lines, int curved) => Surface(mesh, Strokes(lines, curved), material, PenFormat);
 
-    // A stroke along a fold of the land. Its color comes from the material, because the land changes colors with the map.
-    public void Fold(Vector3 a, Vector3 b, float width, Vector3 n, Vector3 other) => Add(a, b, width, 0, Next(-0.02f, 0.02f), Colors.Black, 1, n, other);
-    // Prepared on a worker. Land turns it into a mesh.
-    public Godot.Collections.Array? Strokes() => lines.Count == 0 ? null : Strokes(lines, 2);
-    public static ArrayMesh Drawn(Godot.Collections.Array strokes, Material material) => Surface(new(), strokes, material, PenFormat);
-
     private static Godot.Collections.Array Strokes(List<Line> lines, int curved)
     {
         List<Vector3> starts = [];

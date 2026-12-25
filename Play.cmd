@@ -1,6 +1,24 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 cd /d "%~dp0" || exit /b 1
+set "start="
+set "height=%~2"
+if not defined height set "height=medium"
+if "%~1"=="" goto known
+if /i "%~1"=="--smoke" goto known
+if /i "%~1"=="--loop" set "start=-- --loop-demo"
+if /i "%~1"=="--trains" set "start=-- --train-demo"
+if /i "%~1"=="--crowd" set "start=-- --crowd"
+if /i "%~1"=="--pine" set "start=-- --pine"
+if /i "%~1"=="--seed" for /f "delims=0123456789" %%S in ("%~2x") do if "%%S"=="x" if not "%~2"=="" set "start=-- --seed %~2"
+if /i "%~1"=="--mountains" for %%H in (low medium tall) do if /i "%height%"=="%%H" set "start=-- --mountains %%H"
+if defined start goto known
+echo Unknown option: %*
+echo Use --seed with a number, --pine, --trains, --loop, --crowd, --smoke or --mountains with low, medium or tall.
+pause
+exit /b 1
+
+:known
 set "client=src\Transport.Client.Godot"
 set "editor=%GODOT4_MONO%"
 if not defined editor if exist "%APPDATA%\PineCrossing\editor.txt" set /p "editor="<"%APPDATA%\PineCrossing\editor.txt"
@@ -24,17 +42,7 @@ if /i "%~1"=="--smoke" (
 )
 if not exist "%APPDATA%\PineCrossing" mkdir "%APPDATA%\PineCrossing"
 >"%APPDATA%\PineCrossing\editor.txt" echo(!editor!
-if /i "%~1"=="--loop" (
-    "!editor!" --path "%client%" -- --loop-demo
-) else if /i "%~1"=="--trains" (
-    "!editor!" --path "%client%" -- --train-demo
-) else if /i "%~1"=="--crowd" (
-    "!editor!" --path "%client%" -- --crowd
-) else if /i "%~1"=="--mountains" (
-    if "%~2"=="" ("!editor!" --path "%client%" -- --mountains medium) else "!editor!" --path "%client%" -- --mountains "%~2"
-) else (
-    "!editor!" --path "%client%"
-)
+"!editor!" --path "%client%" !start!
 if not errorlevel 1 exit /b 0
 
 :failed

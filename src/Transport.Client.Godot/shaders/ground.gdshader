@@ -16,6 +16,8 @@ varying vec3 up;
 varying vec2 bare;
 // How deep the place lies below its surroundings.
 varying float foot;
+// Gullies in rock of two sizes, see Erosion.cs.
+varying vec4 gully;
 varying vec3 shade;
 varying vec3 lit;
 
@@ -30,6 +32,8 @@ uniform vec3 litter[2];
 uniform vec3 cliff[2];
 uniform vec3 slate[2];
 uniform vec3 ash[2];
+// Ink in the gullies of rock.
+uniform vec3 crease;
 uniform float ash_from = 140.0;
 uniform vec3 sun;
 
@@ -113,23 +117,43 @@ vec3 sloped(vec3 c, vec2 p, vec3 n, float k, float own, float metres) {
 	return c;
 }
 
-// Strokes run down each face. The result is the paint in the sun, and in the shade in the last argument.
-vec3 rocky(vec2 p, vec3 n, vec4 d, float calm, float wet, out vec3 dark, out float b) {
-	vec2 side = length(n.xz) > 0.05 ? normalize(vec2(-n.z, n.x)) : vec2(1.0, 0.0);
-	vec2 s = n.y > 0.93 ? p * vec2(0.5, 0.8) : vec2(dot(p, side), at.y * 1.15 + dot(p, vec2(side.y, -side.x)) * 0.35);
+// Strength of the ink on models, see ink.gdshader. Lines in gullies follow it.
+global uniform vec2 ink;
+
+// Ink in the bottom of a gully, 1 where it is drawn. G is the gully, wide the width of the pen in metres. Lines swell and
+// thin out on the way down and end where the gully gets shallow.
+float gullied(vec2 g, float wide, float metres, float swell) {
+	float off = abs(g.x) / max(length(vec2(dFdx(g.x), dFdy(g.x))), 1e-5), deep = smoothstep(0.25, 0.85, g.y);
+	float pen = max(wide / metres, 0.9) * deep * swell;
+	return deep > 0.0 ? clamp(pen * 0.5 - off + 0.5, 0.0, 1.0) * smoothstep(0.0, 0.5, pen) : 0.0;
+}
+
+// Strokes run down each face. The result is the paint in the sun, and in the shade in the last argument but one.
+vec3 rocky(vec2 p, vec3 n, vec4 d, float calm, float metres, float wet, out vec3 dark, out float b) {
+	// Seen from the side that a face turns to. Never from its exact direction, or the pattern would jump where it bends.
+	vec2 s = n.y > 0.86 ? p * vec2(0.5, 0.8) : abs(n.x) > abs(n.z) ? vec2(p.y, at.y * 1.15) : vec2(p.x, at.y * 1.15);
+	float own = noise(p * 0.03 + 12.0), line = 0.0;
+	if (layer_paint) {
+		float swell = 0.3 + 1.3 * noise(p * 0.07 + 80.0);
+		line = max(gullied(gully.xy, 1.5, metres, swell), gullied(gully.zw, 0.75, metres, swell) * (1.0 - smoothstep(0.7, 1.4, metres))) * ink.y;
+	}
 	float big = 1.0 + calm * 1.2;
 	b = noise(s * vec2(0.42, 0.09) / big) * 0.6 + noise(s * vec2(1.1, 0.22) / big + 7.0) * 0.4;
-	float own = hash(floor(n.xz * 7.0) + floor(n.y * 5.0) + 3.0), tone = own * 0.55 + noise(s * 0.07 + own * 9.0) * 0.5;
+	float tone = own * 0.55 + noise(s * 0.07) * 0.5;
 	float dry = 1.0 - wet + (noise(p * 0.012 + 40.0) - 0.5) * 0.5 + (d.b - 0.5) * 0.16;
 	vec3 c = dry > 0.55 ? mix(cliff[0], cliff[1], tone) : mix(slate[0], slate[1], tone);
 	c *= 1.0 - 0.17 * step(0.64, b);
 	// Ash gathers where it is not too steep, with an edge torn by dabs.
-	if (at.y + (d.b - 0.5) * 22.0 + (noise(p * 0.045) - 0.5) * 26.0 - (1.0 - n.y) * 26.0 > ash_from) c = b > 0.45 ? ash[1] : ash[0];
+	if (at.y + (d.b - 0.5) * 22.0 + (noise(p * 0.045) - 0.5) * 26.0 - (1.0 - n.y) * 26.0 - gully.y * 16.0 - gully.w * 7.0 > ash_from) c = b > 0.45 ? ash[1] : ash[0];
 	float t = dot(n, sun) + (b - 0.5) * 0.42;
 	dark = mix(c * tone_shade * 0.9, tone_deep, 0.42) * (t < -0.30 ? 0.68 : t < -0.02 ? 0.86 : 1.0);
 	vec3 bright = t > 0.36 ? c * vec3(1.20, 1.08, 0.97) + vec3(0.04, 0.015, 0.0) : t > 0.06 ? c * vec3(0.86, 0.77, 0.82) : dark;
 	if (t > 0.62 && noise(s * vec2(0.9, 0.16) + 61.0) > 0.74) bright = mix(bright, ash[1], 0.4);
 	if (foot + (b - 0.5) * 0.3 > 0.45) { bright *= mix(tone_shade, vec3(1.0), 0.6); dark *= 0.84; }
+	// Earth collects in the gullies and the ridges between them are bleached.
+	bright *= 1.0 - 0.16 * smoothstep(0.1, 0.9, gully.y + (b - 0.5) * 0.5);
+	bright = mix(bright, crease, line * 0.88);
+	dark = mix(dark, crease * 0.8, line * 0.7);
 	return bright;
 }
 
@@ -138,6 +162,7 @@ void vertex() {
 	up = NORMAL;
 	bare = UV;
 	foot = UV2.x;
+	gully = CUSTOM0;
 }
 
 void fragment() {
@@ -166,7 +191,8 @@ void fragment() {
 	vec3 bright = c * vec3(1.12, 1.05, 0.98), dark = mix(c * tone_shade, tone_deep, 0.4);
 	if (rock && !show_map) {
 		float rough;
-		bright = rocky(p, face, d, calm, textureLod(soil, on_sheet(at.xz), 0.0).r, dark, rough);
+		n = normalize(up);
+		bright = rocky(p, n, d, calm, metres, textureLod(soil, on_sheet(at.xz), 0.0).r, dark, rough);
 	} else if (k < 0.05) bright = dark;
 	vec3 day = daylight(open_sky(at.xz - sun.xz / sun.y * at.y));
 	lit = linear(grained(day * bright, at.xz * 0.7));
@@ -175,7 +201,12 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	EMISSION = shade;
-	if (layer_paint) LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(b * 1.6, 0.0, (noise(at.xz * 2.1) - 0.5) * 1.6, 0.0)).xyz;
+	if (layer_paint) {
+		// Brushed borders of shadows. On a slope the point moves along the surface and never into it, or it would shade itself.
+		vec3 off = vec3(b * 1.6, 0.0, (noise(at.xz * 2.1) - 0.5) * 1.6), flatly = normalize(up);
+		if (at.y > 0.0) off += flatly * (0.25 + 1.2 * (1.0 - flatly.y) - dot(off, flatly));
+		LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(off, 0.0)).xyz;
+	}
 }
 
 void light() { SPECULAR_LIGHT += max(lit - shade, vec3(0.0)) * step(0.5, ATTENUATION); }

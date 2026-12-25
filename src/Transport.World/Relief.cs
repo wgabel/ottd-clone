@@ -74,6 +74,9 @@ public sealed class Relief
         return new(Mix(h[k], h[k + 1], h[k + Row], h[k + Row + 1], cut) / 1000, Mix(r[k], r[k + 1], r[k + Row], r[k + Row + 1], cut));
     }
 
+    // For pictures only. The shape that the triangles follow, in metres.
+    public double Exact(double x, double y) => IsFlat ? 0 : shapes.Height(x, y) * scale;
+
     public long HeightMm(double x, double y) => (long)Math.Round(At(x, y).Height * 1000);
 
     // One corner of the triangles, at (i * Cell, j * Cell).

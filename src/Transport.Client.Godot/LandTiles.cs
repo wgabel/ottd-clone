@@ -1,41 +1,50 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using Godot;
 using System.Linq;
 using Transport.Presentation;
+using Transport.World;
 
-// Hills and mountains of one tile. A worker prepares the numbers and the main thread makes meshes from them.
+// Hills and mountains of one tile. A worker prepares the numbers and the main thread makes meshes from them. Rock has a fine
+// mesh for close views and a coarser one of the same shape for wide views.
 internal sealed class LandTile
 {
-    // Strokes on rock are left out in wider views than this.
-    public const float InkFar = 900;
-    private readonly Godot.Collections.Array? ground, ink;
+    // Views wider than this show the coarser mesh.
+    public const float Close = 500;
+    private readonly Godot.Collections.Array? near, far;
     public float Top { get; }
 
-    public LandTile(LandMesh land, int seed)
+    public LandTile(Relief land, ImmutableArray<BuiltTrack> built, Transport.World.Window bounds)
     {
-        Top = (float)land.Top;
-        if (land.Triangles.Count == 0) return;
-        ground = Sketch.Arrays();
-        ground[(int)Mesh.ArrayType.Vertex] = land.Corners.Select(c => new Vector3((float)c.X, (float)c.Height, (float)c.Y)).ToArray();
-        ground[(int)Mesh.ArrayType.Normal] = land.Corners.Select(c => new Vector3((float)c.NormalX, 1, (float)c.NormalY).Normalized()).ToArray();
-        // The shader reads how bare the land is, whether somebody dug here and how deep it lies.
-        ground[(int)Mesh.ArrayType.TexUV] = land.Corners.Select(c => new Vector2((float)c.Bare, c.Dug ? 1 : 0)).ToArray();
-        ground[(int)Mesh.ArrayType.TexUV2] = land.Corners.Select(c => new Vector2((float)c.Foot, 0)).ToArray();
-        ground[(int)Mesh.ArrayType.Index] = land.Triangles.ToArray();
-
-        var pen = new Sketch(seed);
-        foreach (var (a, b, left, right, bend) in land.Folds)
-        {
-            Vector3 n = new((float)left.X, (float)left.Up, (float)left.Y), m = new((float)right.X, (float)right.Up, (float)right.Y);
-            var lift = (n + m) * 0.2f;
-            pen.Fold(At(a) + lift, At(b) + lift, 0.3f + 0.9f * Mathf.Clamp((0.95f - (float)bend) * 1.6f, 0.2f, 1), n, m);
-        }
-        ink = pen.Strokes();
-        static Vector3 At((double X, double Y, double Height) p) => new((float)p.X, (float)p.Height, (float)p.Y);
+        var ground = new Earthworks(land, built);
+        LandMesh fine = new(ground, bounds), coarse = new(ground, bounds, 4);
+        Top = (float)fine.Top;
+        near = Arrays(fine);
+        // Without rock both are the same.
+        if (fine.Triangles.Count != coarse.Triangles.Count) far = Arrays(coarse);
     }
 
-    public (MeshInstance3D? Ground, MeshInstance3D? Ink) Nodes() =>
-        (ground == null ? null : new() { Mesh = Sketch.Surface(new(), ground, Ink.Ground(), 0) },
-         ink == null ? null : new() { Mesh = Sketch.Drawn(ink, Ink.Folds()), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    private static Godot.Collections.Array? Arrays(LandMesh land)
+    {
+        if (land.Triangles.Count == 0) return null;
+        var mesh = Sketch.Arrays();
+        mesh[(int)Mesh.ArrayType.Vertex] = land.Corners.Select(c => new Vector3((float)c.X, (float)c.Height, (float)c.Y)).ToArray();
+        mesh[(int)Mesh.ArrayType.Normal] = land.Corners.Select(c => new Vector3((float)c.NormalX, 1, (float)c.NormalY).Normalized()).ToArray();
+        // The shader reads how bare the land is, whether somebody dug here, how deep it lies and where the gullies are.
+        mesh[(int)Mesh.ArrayType.TexUV] = land.Corners.Select(c => new Vector2((float)c.Bare, c.Dug ? 1 : 0)).ToArray();
+        mesh[(int)Mesh.ArrayType.TexUV2] = land.Corners.Select(c => new Vector2((float)c.Foot, 0)).ToArray();
+        mesh[(int)Mesh.ArrayType.Custom0] = land.Corners.SelectMany(c => new[] { (float)c.Large.Across, (float)c.Large.Down, (float)c.Small.Across, (float)c.Small.Down }).ToArray();
+        mesh[(int)Mesh.ArrayType.Index] = land.Triangles.ToArray();
+        return mesh;
+    }
+
+    // Each with the narrowest and widest view that shows it.
+    public IEnumerable<(MeshInstance3D Node, float From, float To)> Nodes()
+    {
+        const long format = (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift;
+        if (near != null) yield return (new() { Mesh = Sketch.Surface(new(), near, Ink.Ground(), format) }, 0, far == null ? float.PositiveInfinity : Close);
+        if (far != null) yield return (new() { Mesh = Sketch.Surface(new(), far, Ink.Ground(), format) }, Close, float.PositiveInfinity);
+    }
 }
 
 internal static class Scenery
