@@ -37,6 +37,8 @@ Use the same validated actions for player and autonomous organizations. Competin
 
 This and the following subsections were approved by the project owner on 2026-12-25 as a first version to iterate on. Nothing here is implemented. All numbers are starting values for balancing.
 
+The owner defines actors, their statistics and cards in the [design spreadsheet](https://docs.google.com/spreadsheets/d/1kjMCIFjhXb0mduT4AftapH7gjkTb8waoHTY8QFzDzfE/edit), which needs the owner's permission to open. The tables in this document are a copy from 2026-12-25. If a number differs, the spreadsheet is right. The rules are defined here.
+
 **An actor survives alone and thrives when connected.** Every living actor has a base level that it keeps forever without deliveries. It feeds itself, keeps its condition and produces a little. Supplies only add to that. If they stop, it returns to its base level. It never dies out.
 
 All actors share one model and differ only in a table of values.
