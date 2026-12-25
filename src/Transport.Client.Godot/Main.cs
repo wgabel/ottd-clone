@@ -37,6 +37,9 @@ public partial class Main : Node3D
     private bool openedConstruction;
     private BuildPoint? anchor;
     private Vector2? lastCursor;
+    // Where the left button went down with the tool that removes track.
+    private (BuildPoint From, Vector2 Pixel)? cut;
+    private const float DragFrom = 6;
     private bool showRails = true;
     private float yaw = -0.57f, zoom = 65;
     private Vector3 focus;
@@ -51,6 +54,7 @@ public partial class Main : Node3D
     private int speed = 1;
     private readonly SignalPosts posts;
     private readonly GameBar bar = new();
+    private readonly ErrorLog errors = new();
     private readonly TrainModels models;
     private readonly FrameMeter meter = new();
     private readonly Inspector inspector = new();
@@ -59,6 +63,7 @@ public partial class Main : Node3D
     private readonly MiniMap minimap = new();
     private readonly Option[] options;
     private readonly OptionPanel optionPanel;
+    private readonly PanelContainer pausePanel = new() { SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, Visible = false };
     // The goal and the supplies, below the caption.
     private readonly Label goal = new();
     private readonly PanelContainer goalPanel = new() { SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, Visible = false };
@@ -86,6 +91,7 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
+        OS.AddLogger(errors);
         AddChild(camera);
         camera.Current = true;
         PositionCamera();
@@ -107,6 +113,11 @@ public partial class Main : Node3D
         goalPanel.AddChild(goal);
         corner.AddChild(panel);
         corner.AddChild(goalPanel);
+        pausePanel.AddThemeStyleboxOverride("panel", GameBar.Panel("ffda66"));
+        var stands = new Label { Text = "Time is paused. Click play" };
+        stands.AddThemeColorOverride("font_color", new Color("142638"));
+        pausePanel.AddChild(stands);
+        corner.AddChild(pausePanel);
         AddChild(corner);
         AddChild(posts);
         AddChild(models);
@@ -134,6 +145,7 @@ public partial class Main : Node3D
         bar.SpeedChosen += chosen => { speed = chosen; paused = false; };
         bar.OpenRequested += () => AskForFile(false);
         bar.SaveRequested += () => AskForFile(true);
+        bar.ReportRequested += () => { if (WriteReport() is { } file) OS.ShellShowInFileManager(file); };
         files = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, Filters = ["*.rail.json;Railway saves", "*.json;JSON files"], UseNativeDialog = true };
         files.FileSelected += file => { if (files.FileMode == FileDialog.FileModeEnum.SaveFile) SaveGame(file); else OpenGame(file); };
         AddChild(files);
@@ -233,7 +245,8 @@ public partial class Main : Node3D
         models.Display(railway, trains, fraction, inspector.Train, inspector.Depot);
         posts.Visible = models.Visible = showRails;
         places.Display(railway, inspector.Actor);
-        inspector.Display(railway, trains);
+        inspector.Display(railway, trains, paused);
+        pausePanel.Visible = paused;
         cards.Display(railway.Industry);
         var size = GetViewport().GetVisibleRect().Size;
         minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(Ground).Select(p => new Vector2(p.X, p.Z))]);
@@ -312,6 +325,22 @@ public partial class Main : Node3D
             Tell($"Saved {Path.GetFileName(file)}");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Tell($"Could not save. {e.Message}"); }
+    }
+
+    // Writes a file that holds everything needed to look into a problem. Returns its path.
+    private string? WriteReport()
+    {
+        string folder = Path.Combine(OS.GetUserDataDir(), "reports"), file = Path.Combine(folder, $"report-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+        string? chosen = inspector.Train is { } t ? $"train {t}" : inspector.Depot is { } d ? $"depot {d}" : inspector.Actor is { } a ? $"actor {a}" : null;
+        try
+        {
+            Directory.CreateDirectory(folder);
+            Report.Write(game, file, new(paused, speed, tool is { } held ? GameBar.Title(held) : null, chosen,
+                FormattableString.Invariant($"{focus.X:F0} {focus.Z:F0} {zoom:F0}"), errors.Errors));
+            Tell($"Wrote {Path.GetFileName(file)}. Send this file from the folder that opens");
+            return file;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Tell($"Could not write the report. {e.Message}"); return null; }
     }
 
     // The current game stays untouched if the file cannot be read.
@@ -413,7 +442,7 @@ public partial class Main : Node3D
             Tool.Remove => PreviewRemoval(point, pixel),
             _ => PreviewTrack(point, pixel)
         };
-        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(anchor != null ? "cancels this piece" : "puts the tool down")}. Drag with the middle button to move the view.";
+        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(anchor != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the middle button to move the view.";
     }
 
     // A place on track with its height in metres.
@@ -484,12 +513,31 @@ public partial class Main : Node3D
         return at == null ? "Point at track inside a circle. A train stops there with its front" : error ?? $"Click to place a station for the {actor!.Kind.Title().ToLowerInvariant()}";
     }
 
+    // A click removes a part of track and a drag a stretch.
+    private bool Dragging(Vector2 pixel) => cut is { } start && start.Pixel.DistanceTo(pixel) >= DragFrom;
+
     private string PreviewRemoval(BuildPoint point, Vector2 pixel)
     {
-        var (found, error) = railway.PreviewRemoval(point);
-        var track = found is { } i ? railway.Tracks[i] : null;
-        overlay.ShowProposal(camera, railway, track == null ? null : On(new(found!.Value, 0)), track is { } t ? new BuiltTrack(t.Path, t.StartHeightMm, t.EndHeightMm) : (BuiltTrack?)null, pixel, error == null, false);
-        return track == null ? "Point at track" : error ?? $"Click to remove {track.Path.LengthMm / 1000.0:F1} m of track";
+        bool drag = Dragging(pixel);
+        var gone = drag ? railway.PreviewRemoval(cut!.Value.From, point) : railway.PreviewRemoval(point);
+        var parts = gone.Parts.Select(p => (Track: railway.Tracks[p.Track], p.FromMm, p.ToMm))
+            .Select(p => new BuiltTrack(p.Track.Path.Part(p.FromMm, p.ToMm), p.Track.HeightMm(p.FromMm), p.Track.HeightMm(p.ToMm))).ToImmutableArray();
+        var place = drag ? railway.Locate(cut!.Value.From) : gone.Parts.IsEmpty ? null : new TrackPoint(gone.Parts[0].Track, gone.Parts[0].FromMm);
+        overlay.ShowTracks(camera, railway, place is { } at ? On(at) : null, parts, pixel, gone.Error == null, false);
+        if (parts.IsEmpty && !drag) return "Point at track";
+        return gone.Error ?? $"{(drag ? "Release" : "Click")} to remove {gone.LengthMm / 1000.0:F1} m of track{(drag ? "" : ", or drag along it to choose a stretch")}";
+    }
+
+    private void ReleaseCut(Vector2 pixel)
+    {
+        var from = cut!.Value.From;
+        var to = GroundPoint(pixel);
+        bool drag = Dragging(pixel);
+        cut = null;
+        if (drag) Apply("track", "remove", $"{from.X}", $"{from.Y}", $"{to.X}", $"{to.Y}");
+        else Apply("track", "remove", $"{from.X}", $"{from.Y}");
+        lastCursor = null;
+        PreviewBuild(pixel);
     }
 
     private void ClickStation(BuildPoint point)
@@ -519,7 +567,7 @@ public partial class Main : Node3D
     {
         if (wanted == Tool.Stations && !Steel) return;
         if (tool == null && wanted != null) inspector.Choose(null, null);
-        (tool, anchor, lastCursor, notice, captionDue, pressed) = (wanted, null, null, null, 0, null);
+        (tool, anchor, cut, lastCursor, notice, captionDue, pressed) = (wanted, null, null, null, null, 0, null);
         if (wanted == null) { overlay.Hide(); Refresh(); return; }
         if (!openedConstruction)
         {
@@ -534,7 +582,7 @@ public partial class Main : Node3D
 
     private void Undo()
     {
-        (anchor, lastCursor, notice) = (null, null, null);
+        (anchor, cut, lastCursor, notice) = (null, null, null, null);
         Apply("track", "undo");
     }
 
@@ -547,6 +595,11 @@ public partial class Main : Node3D
             Tool? chosen = key.Keycode switch { Key.B => Tool.Track, Key.S => Tool.Signals, Key.D => Tool.Depots, Key.T => Tool.Stations, Key.X => Tool.Remove, _ => null };
             if (chosen is not { } wanted) return false;
             Hold(wanted);
+            return true;
+        }
+        if (cut != null && input is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } up)
+        {
+            ReleaseCut(up.Position);
             return true;
         }
         if (!building || input is not InputEventMouseButton { Pressed: true } button) return false;
@@ -562,7 +615,7 @@ public partial class Main : Node3D
             if (tool == Tool.Signals) ClickSignal(point);
             else if (tool == Tool.Depots) ClickDepot(point);
             else if (tool == Tool.Stations) ClickStation(point);
-            else if (tool == Tool.Remove) Apply("track", "remove", $"{point.X}", $"{point.Y}");
+            else if (tool == Tool.Remove) cut = (point, button.Position);
             else if (anchor is not { } from) anchor = point;
             else if (Apply("track", "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}"))
                 anchor = point;
@@ -576,8 +629,8 @@ public partial class Main : Node3D
     // First the piece that was begun, then the tool.
     private void PutDown()
     {
-        if (anchor == null) { Take(null); return; }
-        (anchor, lastCursor, notice) = (null, null, null);
+        if (anchor == null && cut == null) { Take(null); return; }
+        (anchor, cut, lastCursor, notice) = (null, null, null, null);
         PreviewBuild(GetViewport().GetMousePosition());
     }
 

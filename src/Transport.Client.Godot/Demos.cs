@@ -242,6 +242,23 @@ public partial class Main
         handy &= bar.Hint == "" && bar.Explains(Picture.Depot).Contains("Depots (D)");
         if (!Passed("Take tools and move the view with the toolbar", handy)) return false;
 
+        // Nothing on the screen looks as if time ran while it stands still, and a report opens as the same game.
+        Refresh();
+        bool stands = pausePanel.Visible && !bar.IsSpeedLit;
+        bar.Press(Picture.Pause);
+        Refresh();
+        stands &= !pausePanel.Visible && bar.IsSpeedLit;
+        bar.Press(Picture.Pause);
+        string? written = WriteReport();
+        if (written != null)
+        {
+            string text = File.ReadAllText(written);
+            stands &= Session.FromJson(text).ToJson() == game.ToJson() && !text.Contains(OS.GetUserDataDir()) && ErrorLog.WithoutFolders(@"at X in C:\Users\Some One\a\Main.cs:3") == "at X in Main.cs:3" &&
+                ErrorLog.WithoutFolders("(/home/some/Main.cs:3) 1 / 2") == "(Main.cs:3) 1 / 2";
+            File.Delete(written);
+        }
+        if (!Passed("Pause is plain and a report holds the game", stands && written != null)) return false;
+
         // Moving the mouse shows what a click would do and changes nothing.
         Press(Key.B);
         Look(0, 60, 160);
@@ -481,10 +498,28 @@ public partial class Main
         void Hover(int x, int z) { lastCursor = null; PreviewBuild(camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z))); }
         Hover(1600, 1300);
         bool removed = railway.Tracks.Length == 9 && caption.Text.Contains("Click to remove 200.0 m");
-        Click(1600, 1300);
+        // A drag takes only a stretch. The right button lets go without removing anything.
+        void Drag(int x, int u, int z, bool finish)
+        {
+            Click(x, z);
+            Hover(u, z);
+            removed &= caption.Text.Contains("Release to remove");
+            if (!finish) { Click(u, z, MouseButton.Right); return; }
+            _UnhandledInput(new InputEventMouseButton { Pressed = false, ButtonIndex = MouseButton.Left, Position = camera.UnprojectPosition(new Vector3(u, LandHeight(u, z), z)) });
+        }
+        long all = railway.TrackLeftMm!.Value;
+        Drag(1540, 1640, 1300, false);
+        removed &= railway.TrackLeftMm == all && tool == Tool.Remove;
+        Look(1600, 1300, 250);
+        Drag(1540, 1640, 1300, true);
+        removed &= railway.Tracks.Length == 10 && railway.TrackLeftMm is { } more && Math.Abs(more - all - 100_000) < 8000;
+        Look(1520, 1300, 100);
+        Release(1520, 1300);
+        Look(1670, 1300, 100);
+        Release(1670, 1300);
         removed &= railway.Tracks.Length == 8 && railway.TrackLeftMm < left;
         Look(2400, 2400, 300);
-        Click(2401, 2396);
+        Release(2401, 2396);
         removed &= railway.Tracks.Length == 8 && notice!.Contains("station");
         Press(Key.T);
         Hover(2401, 2396);

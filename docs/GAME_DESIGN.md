@@ -204,6 +204,7 @@ Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and 
 ### Track, blocks and signals
 
 - **Track** is a map of connections between junctions, stations and depots. It changes only through construction. There is no stored list of every possible route, because the number of routes doubles with each passing loop in a row.
+- Junctions and ends divide track into parts. The player removes a whole part, or only a stretch of track. A station, signal or depot protects what it stands on, and an occupied block cannot be changed.
 - A **block** is all connected track, including junctions, up to the nearest signals. It is either free or occupied. Track without signals is one block. A signal in the middle of a line divides it into two.
 - A **signal** is a boundary between blocks. It is green when the block behind it is free and red otherwise. It makes no decisions.
 - A **one-way signal** is the same signal, but trains cannot pass it from the other side.

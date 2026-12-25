@@ -49,11 +49,8 @@ internal static class Views
         Console.WriteLine($"offers={i.Offers.Length} choose={string.Join(' ', i.Offers[0].Cards.Select((c, n) => $"{n + 1}:\"{c.Title()}, {c.Effect()}\""))}");
     }
 
-    internal static void Removal(Railway railway, BuildPoint point)
-    {
-        var (track, error) = railway.PreviewRemoval(point);
-        Console.WriteLine($"valid={error == null} track={(track is { } t ? $"{t + 1} length_m={Metres(railway.Tracks[t].Path.LengthMm)}" : "none")} reason=\"{error ?? "none"}\"");
-    }
+    internal static void Removal(Removal r) => Console.WriteLine($"valid={r.Error == null} length_m={Metres(r.LengthMm)}" +
+        $" parts={(r.Parts.IsEmpty ? "none" : string.Join(' ', r.Parts.Select(p => $"track{p.Track + 1}:{Metres(p.FromMm)}-{Metres(p.ToMm)}")))} reason=\"{r.Error ?? "none"}\"");
 
     internal static void Rules(Session s)
     {

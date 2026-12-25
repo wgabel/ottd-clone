@@ -17,10 +17,10 @@ internal partial class GameBar : PanelContainer
         (Tool.Signals, Picture.Signal, "Signals", "Signals (S)\nThey divide track into blocks, one train in each"),
         (Tool.Stations, Picture.Station, "Stations", "Stations (T)\nTrains load and unload there"),
         (Tool.Depots, Picture.Depot, "Depots", "Depots (D)\nYou create trains there, and trains turn round"),
-        (Tool.Remove, Picture.Remove, "Remove track", "Remove track (X)\nIt returns to your supply")
+        (Tool.Remove, Picture.Remove, "Remove track", "Remove track (X)\nClick a part, or drag along the track to take a stretch")
     ];
     public static string Title(Tool tool) => Tools.First(t => t.Tool == tool).Name;
-    public event Action? UndoRequested, MapRequested, HomeRequested, PauseToggled, OpenRequested, SaveRequested, NewRequested;
+    public event Action? UndoRequested, MapRequested, HomeRequested, PauseToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested;
     public event Action<Tool>? ToolChosen;
     public event Action<int>? SpeedChosen;
     public event Action<string>? Asked;
@@ -37,6 +37,8 @@ internal partial class GameBar : PanelContainer
     // -1 or 1 while a button to rotate is held down.
     public int Turning => icons[Picture.Right].ButtonPressed ? 1 : icons[Picture.Left].ButtonPressed ? -1 : 0;
     public bool IsLit(Tool tool) => icons[Tools.First(t => t.Tool == tool).Icon].Lit;
+
+    public bool IsSpeedLit => speeds.Any(s => s.HasMeta("on"));
 
     // For demos and checks.
     public string Explains(Picture icon)
@@ -81,12 +83,12 @@ internal partial class GameBar : PanelContainer
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", Panel("142638ed", 10, 8));
+        AddThemeStyleboxOverride("panel", Panel("142638ed", 8, 8));
         SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.Minsize, 18);
         GrowVertical = GrowDirection.Begin;
         Theme = Hints;
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 4);
+        row.AddThemeConstantOverride("separation", 3);
         AddChild(row);
         hintPanel.AddThemeStyleboxOverride("panel", Hints.GetStylebox("panel", "TooltipPanel"));
         hintPanel.AddChild(hintText);
@@ -125,6 +127,7 @@ internal partial class GameBar : PanelContainer
         });
         Add(Picture.Open, "Open a saved game (Ctrl+O)", () => OpenRequested?.Invoke());
         Add(Picture.Save, "Save this game (Ctrl+S)", () => SaveRequested?.Invoke());
+        Add(Picture.Report, "Report a problem\nWrites a file with this game that you can send", () => ReportRequested?.Invoke());
         Gap();
         Add(Picture.Options, "How the picture looks", () => OptionsToggled?.Invoke(icons[Picture.Options]));
 
@@ -133,7 +136,7 @@ internal partial class GameBar : PanelContainer
             button.MouseEntered += () => pointed = (button, text);
             button.MouseExited += () => { if (pointed?.Button == button) pointed = null; };
         }
-        void Gap() => row.AddChild(new Control { CustomMinimumSize = new(5, 0) });
+        void Gap() => row.AddChild(new Control { CustomMinimumSize = new(2, 0) });
         void Add(Picture icon, string hint, Action action)
         {
             var button = new IconButton(icon, hint);
@@ -180,11 +183,11 @@ internal partial class GameBar : PanelContainer
         }
         icons[Picture.New].Lit = askedUntil > Time.GetTicksMsec();
         icons[Picture.Options].Lit = options;
-        // The picture always shows what a click will do. The chosen speed stays marked while paused.
+        // The picture always shows what a click will do. No speed is marked while time stands still.
         icons[Picture.Pause].Shown = paused ? Picture.Play : Picture.Pause;
         icons[Picture.Pause].Hint = paused ? "Let time run (Space)" : "Pause (Space)";
         ShowHint();
-        for (int i = 0; i < speeds.Length; i++) Mark(speeds[i], Speeds[i] == speed);
+        for (int i = 0; i < speeds.Length; i++) Mark(speeds[i], !paused && Speeds[i] == speed);
         long seconds = tick / GameTime.TicksPerSecond;
         time.Text = $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}";
 

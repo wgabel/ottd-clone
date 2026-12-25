@@ -18,6 +18,8 @@ internal static class IndustryTests
     {
         Places();
         Building();
+        Cutting();
+        RandomCuts();
         Production();
         FirstDelivery();
         BrokenSaves();
@@ -98,6 +100,97 @@ internal static class IndustryTests
             Try(game, $"station add {x} {y - Industry.Reach}")!.Contains("already") && Try(game, $"signal add {x} {y - Industry.Reach}")!.Contains("station") &&
             Try(game, $"track remove {x} {y - Industry.Reach}")!.Contains("station") && Try(game, "station remove 9") != null, "a station needs an actor in reach");
         Check(Try(game, "station remove 1") == null && Try(game, $"track remove {x} {y - Industry.Reach}") == null, "an unused station can go");
+    }
+
+    // A long line with a station in the middle can be changed on both sides of it.
+    private static void Cutting()
+    {
+        var game = Flat("--start-track 9000");
+        var mine = game.Railway.Industry.Actors[3];
+        (int x, int y) = (mine.X, mine.Y - 100);
+        string At(int along, int side = 0) => $"{x + along} {y - side}";
+        void Lay(params string[] commands) { foreach (string c in commands) Do(game, c); }
+        Lay($"track build {At(-400)} {At(400)}", $"station add {At(0)}");
+        Check(Try(game, $"track remove {At(300)}")!.Contains("station"), "a line without junctions is one part");
+        Lay($"track build {At(-100)} {At(-160, 40)}", $"track build {At(100)} {At(160, 40)}");
+        string joined = game.ToJson();
+        var railway = game.Railway;
+        long left = railway.TrackLeftMm!.Value;
+        Check(railway.PreviewRemoval(new(x + 300, y)) is { Error: null, LengthMm: 300_000 } && Try(game, $"track remove {At(0)}")!.Contains("station"), "junctions divide a line and the station protects only its part");
+        Lay($"track remove {At(300)}", $"track remove {At(-300)}");
+        Check(railway.TrackLeftMm == left + 600_000 && railway.PoseAt(railway.Stations[0].At) is var p && Math.Abs(p.X - x) < 0.001 && Math.Abs(p.Y - y) < 0.001 &&
+            railway.FindRoute(new(x - 160, y - 40), new(x + 160, y - 40)).Route != null && railway.PreviewRemoval(new(x + 300, y)).Error!.Contains("No track") && railway.FindRoute(new(x - 100, y), new(x + 100, y)).Route?.LengthMm == 200_000 &&
+            Session.FromJson(game.ToJson()).ToJson() == game.ToJson(), "both sides go and the station stays where it is");
+        Lay($"track build {At(100)} {At(400)}", $"track remove {At(160, 40)}");
+        Check(railway.FindRoute(new(x - 100, y), new(x + 400, y)).Route?.LengthMm == 500_000, "new track closes the gap and the helper can go");
+
+        // A report holds the game and its latest orders, also refused ones.
+        for (int i = 0; i < Session.ActionsKept + 5; i++) Try(game, "track remove 0 0");
+        string report = Report.Of(game, new(true, 2, null, "train 1", "0 0 65", []));
+        Check(Session.FromJson(report).ToJson() == game.ToJson() && game.Actions.Count == Session.ActionsKept && game.Actions.Last().Refused!.Contains("No track"), "a report opens as the same game");
+
+        // Without its junction a line is one part again.
+        game = Session.FromJson(joined);
+        railway = game.Railway;
+        Lay($"track remove {At(160, 40)}", $"track remove {At(-160, 40)}");
+        Check(railway.PreviewRemoval(new(x + 300, y)).LengthMm == 800_000, "a removed junction joins the parts again");
+
+        // Dragging takes only a stretch, also over the ends of several tracks.
+        game = Flat("--start-track 9000", $"track build {At(-400)} {At(200)}", $"track build {At(200)} {At(400)}", $"station add {At(0)}", $"signal add {At(-200)}",
+            $"depot add {At(-400)}", $"depot add {At(400)}", "train create 1", "train attach 1 locomotive", "train create 2");
+        railway = game.Railway;
+        string before = game.ToJson();
+        foreach (var (command, reason) in new[] { ($"{At(-50)} {At(50)}", "station"), ($"{At(-250)} {At(-100)}", "signals"), ($"{At(300)} {At(400)}", "depot"), ($"{At(100)} {At(105)}", "at least 8 m"),
+            ($"{At(100)} {At(193)}", "must remain"), ($"{At(100)} {At(100)}", "two places"), ($"{At(100)} {At(100, 50)}", "No track") })
+            Check(Try(game, $"track remove {command}") is { } error && error.Contains(reason, StringComparison.OrdinalIgnoreCase) && game.ToJson() == before, $"a stretch is refused for {reason}");
+        Do(game, "train send 1 2");
+        game.Run(40);
+        var train = railway.PoseInTrain(1, 0)!.Value;
+        Check(Try(game, $"track remove {At(-390)} {At(-300)}")!.Contains("occupies") && Try(game, $"track remove {At(10)} {At(300)}") == null, "a stretch goes behind the signal of a moving train");
+        Check(railway.Tracks.Length == 2 && railway.TrackLeftMm == 9000_000 - 800_000 + 290_000 && railway.PoseInTrain(1, 0) == train && Session.FromJson(game.ToJson()).ToJson() == game.ToJson() &&
+            Try(game, "train send 1 1") != null, "two tracks lose one stretch and the train stands where it was");
+        Do(game, $"track build {At(10)} {At(300)}");
+        game.Run(2000);
+        Check(railway.Trains[0].Depot == 2, "the train crosses the closed gap");
+
+        // A cut close to a junction would end on the other track.
+        game = Flat("--start-track 9000", "track build 9000 0 9400 0", "track build 9200 0 9260 40");
+        Check(Try(game, "track remove 9210 0 9350 0")!.Contains("farther") && Try(game, "track remove 9200 0 9350 0") == null && Session.FromJson(game.ToJson()).ToJson() == game.ToJson(), "a cut keeps off other track but may begin at the junction");
+    }
+
+    // Whatever is cut, everything else stays in its place and the save can be opened.
+    private static void RandomCuts()
+    {
+        int cuts = 0;
+        Parallel.For(0, 80, seed =>
+        {
+            var rng = new Random(seed);
+            var game = Session.Create(["--seed", $"{seed}", "--mountains", seed % 2 == 0 ? "tall" : "low", "--max-digging", "100", "--max-slope", "30"]);
+            var railway = game.Railway;
+            string Any()
+            {
+                if (railway.Tracks.IsEmpty || rng.Next(3) == 0) return $"{rng.Next(-300, 301)} {rng.Next(-300, 301)}";
+                var path = railway.Tracks[rng.Next(railway.Tracks.Length)].Path;
+                var p = path.PointAt(rng.NextInt64(path.LengthMm + 1));
+                return $"{Math.Round(p.X)} {Math.Round(p.Y)}";
+            }
+            for (int i = 0; i < 150; i++)
+            {
+                int kind = rng.Next(10);
+                string command = kind < 6 ? $"track build {Any()} {Any()}" : kind == 6 ? $"signal add {Any()}" : kind == 7 ? $"depot add {Any()}" : kind == 8 ? $"track remove {Any()}" : $"track remove {Any()} {Any()}";
+                (double, double, long)[] Fixed() => [.. railway.Signals.Select(s => s.At).Concat(railway.Depots.Select(d => d.At)).Select(at => (railway.PoseAt(at).X, railway.PoseAt(at).Y, railway.HeightMm(at)))];
+                var (stood, length) = (Fixed(), railway.Tracks.Sum(t => t.Path.LengthMm));
+                int[] at = [.. command.Split(' ').Skip(2).Select(int.Parse)];
+                long gone = kind < 8 ? 0 : railway.PreviewRemoval(new(at[0], at[1]), at.Length == 4 ? new(at[2], at[3]) : null).LengthMm;
+                if (Try(game, command) != null || kind < 8) continue;
+                Interlocked.Increment(ref cuts);
+                if (railway.Tracks.Sum(t => t.Path.LengthMm) != length - gone) throw new Exception($"Seed {seed}: {command} removed another length");
+                if (stood.Zip(Fixed()).Any(p => Math.Abs(p.First.Item1 - p.Second.Item1) > 0.001 || Math.Abs(p.First.Item2 - p.Second.Item2) > 0.001 || Math.Abs(p.First.Item3 - p.Second.Item3) > 5))
+                    throw new Exception($"Seed {seed}: {command} moved something");
+                if (Session.FromJson(game.ToJson()).ToJson() != game.ToJson()) throw new Exception($"Seed {seed}: reload differs after {command}");
+            }
+        });
+        Check(cuts > 300, $"{cuts} random cuts in hills leave everything else in place");
     }
 
     private static void Production()

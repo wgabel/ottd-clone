@@ -103,6 +103,24 @@ public sealed partial class Railway
         };
     }
 
+    // What a train is doing and, if it stands, why.
+    public string Explain(TrainView t, bool paused = false)
+    {
+        string goal = t.Destination is { } depot ? $"depot {depot}" : t.NextStation is { } next ? $"station {next}" : "nowhere";
+        string others = t.WaitingBlock is not { } block ? "" : string.Join(", ", trains.Where(o => o.Id != t.Id && o.Blocks.Contains(block)).Select(o => o.Id));
+        return t switch
+        {
+            { Mode: TrainMode.Crashed } => "crashed",
+            { Mode: TrainMode.Lost } => $"found no way to {goal}",
+            { WaitingBlock: { } b } => $"waits {t.WaitTicks / GameTime.TicksPerSecond} s for block {b + 1}, occupied by {(others == "" ? "itself" : $"train {others}")}",
+            { Mode: TrainMode.Running, AtStation: true } => $"loads at station {t.NextStation}",
+            { Mode: TrainMode.Running, Depot: { } d } => $"leaves depot {d} for {goal}{(paused ? " when time runs" : "")}",
+            { Mode: TrainMode.Running } => $"runs to {goal}{(paused ? ", time is paused" : "")}",
+            { Depot: { } d } => $"is parked in depot {d}{(t.Locomotive ? "" : " without a locomotive")}",
+            _ => "was stopped by the player"
+        };
+    }
+
     // Point on the track under a train, measured back from its front, or null inside a depot. Faces the direction of travel.
     // Just behind the last wagon the track may no longer be known, so it continues straight.
     public RailPose? PoseInTrain(int id, long behindMm) => PlaceInTrain(id, behindMm)?.Pose;

@@ -43,7 +43,7 @@ internal partial class Inspector : PanelContainer
         if (train == null && depot == null && actor == null) Hide();
     }
 
-    public void Display(Railway railway, IReadOnlyList<TrainView> trains)
+    public void Display(Railway railway, IReadOnlyList<TrainView> trains, bool paused)
     {
         if (Train is { } id)
         {
@@ -53,7 +53,7 @@ internal partial class Inspector : PanelContainer
             var stops = railway.Stations.Select(s => (s.Id, Name: $"S{s.Id} {railway.Industry.Find(s.Actor)!.Kind.Title()}")).ToArray();
             Rebuild($"train {id} {train.Mode} {train.Depot} {train.Destination} {train.Locomotive} {train.Wagons} {sure} {string.Join(',', others)} {string.Join(',', train.Route)} {string.Join(',', plan)} {string.Join(',', stops)} {railway.LocomotivesLeft} {railway.WagonsLeft}",
                 () => BuildTrain(train, parked, others, stops, railway.LocomotivesLeft, railway.WagonsLeft));
-            status.Text = Describe(train, trains, stops);
+            status.Text = Describe(train, trains, stops, paused);
         }
         else if (Depot is { } number)
         {
@@ -193,7 +193,7 @@ internal partial class Inspector : PanelContainer
     private static string Row(TrainView t) =>
         $"Train {t.Id}   {(t.Locomotive ? "locomotive" : "no locomotive")}, {t.Wagons} {(t.Wagons == 1 ? "wagon" : "wagons")}";
 
-    private static string Describe(TrainView t, IReadOnlyList<TrainView> trains, (int Id, string Name)[] stops)
+    private static string Describe(TrainView t, IReadOnlyList<TrainView> trains, (int Id, string Name)[] stops, bool paused)
     {
         string wait = "";
         if (t.WaitingBlock is { } block)
@@ -213,7 +213,7 @@ internal partial class Inspector : PanelContainer
             { Mode: TrainMode.Lost } => "No way to the destination.\nPress Start once there is one.",
             { WaitingBlock: not null } => wait,
             { Mode: TrainMode.Running, AtStation: true } => $"Loading at {stops.First(s => s.Id == t.NextStation).Name}",
-            { Mode: TrainMode.Running, Depot: not null } => "Leaving",
+            { Mode: TrainMode.Running, Depot: not null } => paused ? "Leaves when time runs" : "Leaving",
             { Depot: { } depot } => $"Parked in depot {depot}",
             { Mode: TrainMode.Running } => $"Running   {Speed(t)}",
             { SpeedUm: > 0 } => $"Stopping   {Speed(t)}",

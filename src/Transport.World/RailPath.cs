@@ -115,6 +115,21 @@ public sealed class RailPath
     public RailPath Reversed() => new(PointAt(LengthMm).Reversed,
         Spans.Reverse().Select(s => (s.LengthMm, -s.Curvature)).ToArray());
 
+    // The same line between two distances.
+    public RailPath Part(long from, long to)
+    {
+        if (from < 0 || from >= to || to > LengthMm) throw new ArgumentOutOfRangeException(nameof(from));
+        var pieces = new List<(long, double)>();
+        long before = 0;
+        foreach (var span in Spans)
+        {
+            long length = Math.Min(to, before + span.LengthMm) - Math.Max(from, before);
+            if (length > 0) pieces.Add((length, span.Curvature));
+            before += span.LengthMm;
+        }
+        return new(PointAt(from), [.. pieces]);
+    }
+
     public bool Within(double x, double y, double radius)
     {
         foreach (var span in Spans)

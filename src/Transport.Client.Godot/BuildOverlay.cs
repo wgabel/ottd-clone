@@ -17,7 +17,7 @@ public partial class BuildOverlay : Node2D
 
     private Camera3D camera = null!;
     private (RailPose Pose, double Height)? start;
-    private BuiltTrack? path;
+    private ImmutableArray<BuiltTrack> paths = [];
     private Vector2 cursor;
     private bool valid, snapped;
 
@@ -42,9 +42,16 @@ public partial class BuildOverlay : Node2D
     public void ShowProposal(Camera3D view, Railway railway, (RailPose Pose, double Height)? from, BuiltTrack? candidate,
         Vector2 mouse, bool allowed, bool attached)
     {
+        ShowTracks(view, railway, from, candidate is { } track ? [track] : [], mouse, allowed, attached);
+    }
+
+    // The same with several tracks, for example those a stretch would be removed from.
+    public void ShowTracks(Camera3D view, Railway railway, (RailPose Pose, double Height)? from, ImmutableArray<BuiltTrack> candidates,
+        Vector2 mouse, bool allowed, bool attached)
+    {
         camera = view;
         this.railway = railway;
-        (start, path, cursor, valid, snapped) = (from, candidate, mouse, allowed, attached);
+        (start, paths, cursor, valid, snapped) = (from, candidates, mouse, allowed, attached);
         if (!ReferenceEquals(map, railway.Map)) Trace(railway);
         Show();
         QueueRedraw();
@@ -158,18 +165,18 @@ public partial class BuildOverlay : Node2D
         var line = valid ? Allowed : Refused;
         var origin = camera.UnprojectPosition(Lift(anchor.Pose, anchor.Height));
         var end = cursor;
-        if (path is { } candidate)
+        foreach (var candidate in paths)
         {
             var points = Line(candidate, 0, candidate.Path.LengthMm).Select(p => camera.UnprojectPosition(p)).ToArray();
             DrawPolyline(points, Ink, 9, true);
             DrawPolyline(points, line, 5, true);
             end = points[^1];
         }
-        else if (!valid) DrawDashedLine(origin, end, line, 3, 7);
+        if (paths.IsEmpty && !valid) DrawDashedLine(origin, end, line, 3, 7);
         DrawCircle(origin, 9, Ink);
         DrawCircle(origin, 6, snapped ? Joined : line);
         if (snapped) DrawArc(origin, 12, 0, Mathf.Tau, 32, Ink, 2, true);
-        if (path != null || !valid)
+        if (!paths.IsEmpty || !valid)
         {
             DrawCircle(end, 8, Ink);
             DrawCircle(end, 5, line);

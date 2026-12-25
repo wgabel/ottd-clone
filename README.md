@@ -23,7 +23,7 @@ Deliver 500 t of steel to the city. You start with 5 km of track, one locomotive
 3. Take the **station** tool. Circles show how far a place reaches. Click the track inside a circle to place a station.
 4. Take the **depot** tool and place a depot at each end of the line. Trains turn round there.
 5. Right click to put the tool down. Click a depot and choose **New train**. Add the locomotive and the wagons.
-6. Choose both stations with **Add stop**, press **Use route** and then **Start**. The train repeats its route by itself. Click the play button to let time run.
+6. Choose both stations with **Add stop**, press **Use route** and then **Start**. The train repeats its route by itself. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
 7. When a contract is completed, choose one of three cards. Drag it from the bottom of the screen onto its target.
 
 The rules:
@@ -32,7 +32,7 @@ The rules:
 - Goods are free to take. A train unloads what a place uses and loads what another stop on its route uses. It stays for 5 seconds and does not wait for a full load. A wagon holds 20 t of anything.
 - A place stores up to 200 t of what it makes. It takes any amount of what it uses. Mines begin with 60 t.
 - Every steelworks and the city always have a contract for each thing they use. The first asks for 40 t and each one after it for 20 t more.
-- Removed track, locomotives and wagons return to your supply. The tool with the orange cross removes any piece of track.
+- Removed track, locomotives and wagons return to your supply. [Change track](#lay-track) with the tool with the orange cross.
 
 | Card | Drag it onto | Effect |
 | --- | --- | --- |
@@ -50,16 +50,19 @@ The whole game can be played with the mouse. Point at a button to see what it do
 | Buttons | What they do |
 | --- | --- |
 | Track, signals, stations, depots, remove track | Take a tool. Click it again or right click the land to put it down. Each block has its own color while you hold a tool. |
-| Undo | Removes the latest track. Remove the signals, stations and depots on it first. |
+| Undo | Removes the latest track, or the last piece of it that is left. Remove the signals, stations and depots on it first. |
 | Rotate left and right, whole map, home | Move the view. Hold a button to keep rotating. |
 | Play or pause, `1x` to `10x` | Control time. |
 | New, open, save | A new game asks for a second click. The terminal uses the same files. |
+| Report a problem | Writes a file with your game, why each train stands, your last 200 actions and errors of the program, and opens its folder. Nothing is sent. Folder names are left out. Send the file to whoever looks into the problem. |
 | Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. A map style is only a preview. |
 
 | Mouse | Action |
 | --- | --- |
 | Left click with the track tool | Choose where track starts, then where it ends. The next piece continues from there. Green can be built and red shows why not. |
 | Left click with signals | Place a two-way signal. Click it again to make it one-way, to turn it round and to remove it. |
+| Left click with the remove tool | Remove the part of track up to the nearest junction or end on each side. |
+| Drag along track with the remove tool | Remove only that stretch. Right click while you hold the button to let go of it. |
 | Left click with stations or depots | Place one, or remove the one that is there. |
 | Right click | Cancel the piece, then put the tool down. |
 | Left click without a tool | Open a place, a depot or a train. |
@@ -98,6 +101,7 @@ dotnet run --project src/Transport.CLI -- --script examples/turning-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/two-trains.rail
 dotnet run --project src/Transport.CLI -- --script examples/hills.rail
 dotnet run --project src/Transport.CLI -- --script examples/steel.rail
+dotnet run --project src/Transport.CLI -- --script examples/change-line.rail
 dotnet run --project src/Transport.CLI -- --session demo.rail.json shell
 ```
 
@@ -107,11 +111,13 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | --- | --- |
 | `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`. `--steel` starts [Steel for the city](#steel-for-the-city). |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
+| `report write FILE`, `report show FILE` | Write a report about a problem or read one. `world load` opens the game inside a report. |
 | `track build X Y X2 Y2` | Lay track in whole metres. |
 | `track preview X Y X2 Y2` | Check track without placing it. Shows how much it climbs and how deep it lies in a cutting or how high on a bank. |
 | `land show X Y` | Show the height of the land, how steep it is and whether it is rock. |
 | `track list`, `track undo` | List track or remove the latest piece. |
-| `track check X Y`, `track remove X Y` | Show whether the piece at a place can be removed, or remove it. |
+| `track remove X Y [X2 Y2]` | Remove the part of track at a place, or only the stretch between two places. |
+| `track check X Y [X2 Y2]` | Show what would be removed and why it cannot be. |
 | `signal add X Y [--towards X2 Y2]` | Place a two-way signal, or a one-way signal for trains heading to the side of X2 Y2. |
 | `signal turn X Y` | Change the nearest signal from two-way to one-way, then to the other direction, then back. |
 | `signal remove X Y`, `signal list` | Remove the nearest signal or list all of them with their lights. |
@@ -140,7 +146,11 @@ Either end of new track can lie in open ground, at the end of other track or any
 
 - Curves need a radius of at least 30 m and track needs a length of at least 8 m.
 - Track keeps 6.25 m from other track. Joined tracks may run closer within 30 m of their junction, so a branch has to curve away by then.
-- `track undo` removes the latest piece and `track remove` any piece. Remove the signals, stations and depots on it first.
+- Junctions and ends divide track into parts, and a part can be removed on its own. To change a line beside a station, join short tracks on both sides of the station. Then remove the parts around it. The station and the routes of trains stay.
+- You can also remove only a stretch. It and what remains beside it, up to the next junction or end, must each be at least 8 m long.
+- Signals, stations and depots protect the part or stretch they stand on. Remove them first.
+- When a joined track is removed, its junction disappears and the parts beside it are one again.
+- `track undo` removes the latest piece.
 - Track and signals in a block that a train occupies cannot be changed.
 
 The limits are options of `world create`.

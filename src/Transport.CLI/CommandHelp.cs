@@ -1,3 +1,4 @@
+using Transport.Persistence;
 using Transport.Simulation;
 using Transport.World;
 
@@ -33,7 +34,11 @@ internal static class CommandHelp
                 "\nPositive integers. Snap, slope and digging may be zero.", "world create --seed 12345"),
             new("world status", "", "Show seed, style, elapsed ticks, the number of tracks, signals, blocks, depots and trains and the active scenario rules."),
             new("world save", "FILE", "Write the session to a JSON path, replacing an existing file.", "world save \"my railway.json\""),
-            new("world load", "FILE", "Replace the session with the saved world and clock from FILE.", "world load \"my railway.json\"")
+            new("world load", "FILE", "Replace the session with the saved world and clock from FILE. Also opens the game inside a report.", "world load \"my railway.json\"")
+        ]),
+        ("Reports", [
+            new("report write", "FILE", $"Write a file for finding out what went wrong. It holds the saved game, why each train stands and the last {Session.ActionsKept} actions.\nThe desktop game writes the same file with the button Report a problem and adds what was on the screen.", "report write problem.json"),
+            new("report show", "FILE", "Show a report in words. Use world load to open the game inside it.", "report show problem.json")
         ]),
         ("Land", [
             new("land show", "X Y", "Show how high the land is at a place, in metres above the plain, and whether it is mountain rock.", "land show -7600 -8000")
@@ -48,9 +53,11 @@ internal static class CommandHelp
                 $"\nIt climbs at most {railway.Rules.MaxSlope}% and lies at most {railway.Rules.MaxDigging} m below or above the land. It cannot cross mountain rock.", "track build -180 200 180 200"),
             new("track preview", "X Y X2 Y2", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs and how deep it cuts into the land.", "track preview -180 200 180 200"),
             new("track list", "", "List tracks with their ends, heights, length and the tracks they join."),
-            new("track undo", "", "Remove the latest track. Remove the signals on it first."),
-            new("track remove", "X Y", $"Remove the whole track within {railway.Rules.Snap} m of X Y. Track that joined it stays.\nIts block must be free. Remove signals, stations and depots on it first. The track returns to your supply.", "track remove 0 200"),
-            new("track check", "X Y", "Show which track would be removed and why it cannot be, without removing it.", "track check 0 200")
+            new("track undo", "", "Remove the latest track, or the last piece of it that is left. Remove the signals, stations and depots on it first."),
+            new("track remove", "X Y [X2 Y2]", $"Remove the part of track within {railway.Rules.Snap} m of X Y, up to the nearest junction or end on each side." +
+                $"\nWith X2 Y2, remove only the stretch between both points. It and what remains beside it are at least {railway.Rules.MinTrack} m long." +
+                "\nTrack that joined it stays. Its block must be free. Remove signals, stations and depots on it first. The track returns to your supply.", "track remove 0 200 60 200"),
+            new("track check", "X Y [X2 Y2]", "Show what track remove would take and why it cannot, without removing it.", "track check 0 200")
         ]),
         ("Signals, blocks and ways", [
             new("signal add", "X Y [--towards X2 Y2]", $"Place a signal on track within {railway.Rules.Snap} m of X Y. It divides the track into blocks." +

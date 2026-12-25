@@ -2,7 +2,7 @@ using Godot;
 using System;
 using System.Linq;
 
-internal enum Picture { Track, Signal, Station, Depot, Remove, Undo, Left, Right, Map, Home, Pause, Play, New, Open, Save, Options }
+internal enum Picture { Track, Signal, Station, Depot, Remove, Undo, Left, Right, Map, Home, Pause, Play, New, Open, Save, Report, Options }
 
 // A button with a picture instead of a word. The hint under the mouse says what it does.
 internal partial class IconButton : Button
@@ -138,6 +138,12 @@ internal partial class IconButton : Button
                 Box(7, 14.5f, 14, 10.5f, back);
                 Box(9.5f, 17, 9, 1.8f, ink);
                 Box(9.5f, 21, 9, 1.8f, ink);
+                break;
+            case Picture.Report:
+                // Somebody says that something is wrong.
+                Fill(ink, 2, 3, 26, 3, 26, 20, 14, 20, 7, 27, 7, 20, 2, 20);
+                Box(12.4f, 6, 3.2f, 7, back);
+                Box(12.4f, 14.6f, 3.2f, 3, back);
                 break;
             case Picture.Options:
                 for (int i = 0; i < 3; i++)

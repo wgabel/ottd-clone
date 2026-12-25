@@ -332,7 +332,7 @@ internal static class TrainTests
                     < 8 => $"track build {a.X} {a.Y} {b.X} {b.Y}", < 11 => $"signal add {a.X} {a.Y}", 11 => $"signal add {a.X} {a.Y} --towards {b.X} {b.Y}",
                     12 => $"signal remove {a.X} {a.Y}", 13 => $"signal turn {a.X} {a.Y}", 14 => "track undo", < 18 => $"depot add {a.X} {a.Y}",
                     18 => $"depot remove {depot}", 19 => $"train stop {train}", < 22 => $"train start {train}", 22 => $"train remove {train}",
-                    < 30 => $"train send {train} {depot}", < 32 => $"track remove {a.X} {a.Y}", < 34 => $"station add {a.X} {a.Y}", 34 => $"station remove {depot}",
+                    < 30 => $"train send {train} {depot}", 30 => $"track remove {a.X} {a.Y}", 31 => $"track remove {a.X} {a.Y} {b.X} {b.Y}", < 34 => $"station add {a.X} {a.Y}", 34 => $"station remove {depot}",
                     _ => $"train route {train} {rng.Next(1, 7)} {rng.Next(1, 7)}"
                 };
             }

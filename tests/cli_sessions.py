@@ -123,6 +123,24 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "needs --steel" in run("world", "create", "--steel-goal", "7", fail=True) and "no actors" in run("world", "create", "--steel", "--pine-crossing", "--mountains", "flat", fail=True)
     print("PASS the first game across processes, its supplies and refusals")
 
+    # A line is changed beside its station. The report of the same session opens like a save.
+    change = run("--script", str(root/"examples/change-line.rail"))
+    for text in ('valid=False length_m=800.000 parts=track1:0.000-800.000 reason="Remove the station on this track first."',
+                 'valid=True length_m=300.000 parts=track1:500.000-800.000 reason="none"', 'valid=True length_m=100.000 parts=track1:20.000-120.000 reason="none"',
+                 "station=1 at=980.000,-60.000 track=2"): assert text in change, text
+    line = ("--session", "line.json")
+    run(*line, "--script", "-", stdin=(root/"examples/change-line.rail").read_text().split("# Remove only")[0] + "simulation run 7\ndepot add 580 -60\ntrain create 1\n")
+    assert "at least 8 m" in run(*line, "track", "remove", "700", "-60", "704", "-60", fail=True)
+    assert "depot" in run(*line, "track", "remove", "580", "-60", "700", "-60", fail=True)
+    run(*line, "track", "remove", "600", "-60", "700", "-60")
+    assert "length_m=20.000" in run(*line, "track", "check", "590", "-60") and run(*line, "station", "list") in change
+    run(*line, "--script", "-", stdin="train attach 1 locomotive\nreport write report.json\n")
+    report = run("report", "show", "report.json")
+    assert "seed=3 tick=7" in report and "Train 1: is parked in depot 1" in report and "tick=7 train attach 1 locomotive" in report, report
+    assert run("--script", "-", stdin="world load report.json\ntrain list\n").endswith(run(*line, "train", "list"))
+    assert "not a report" in run("report", "show", "line.json", fail=True)
+    print("PASS removing parts and stretches of track, and reports")
+
     # Refused commands explain themselves and change nothing.
     before = (folder/"working.json").read_bytes()
     for command, reason in (("track build 0 0 0 0", "Minimum length"), ("track build 300 40 300 -40", "overlap"),
@@ -164,7 +182,7 @@ with tempfile.TemporaryDirectory() as tmp:
     full = run("help")
     assert full == run("--help") == run("-h")
     for topic in ("world create", "world save", "world load", "world status", "track build", "track preview",
-                  "track undo", "track remove", "track check", "track list", "station add", "station remove", "station list", "actor list", "card list", "card take", "card play", "train route", "land show", "signal add", "depot add", "depot remove", "depot list", "train create", "train attach", "train detach", "train send",
+                  "report write", "report show", "track undo", "track remove", "track check", "track list", "station add", "station remove", "station list", "actor list", "card list", "card take", "card play", "train route", "land show", "signal add", "depot add", "depot remove", "depot list", "train create", "train attach", "train detach", "train send",
                   "train stop", "train start", "train remove", "train list", "signal turn", "signal remove", "signal list", "block list", "route find",
                   "simulation run", "map render", "shell", "--script", "--session", "exit", "SEED"):
         detail = run("help", *topic.split())
