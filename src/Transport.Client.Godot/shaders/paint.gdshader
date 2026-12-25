@@ -62,7 +62,7 @@ void fragment() {
 	vec3 bright = k > 0.36 ? c * vec3(1.24, 1.07, 0.95) + vec3(0.05, 0.015, 0.0) : k > 0.02 ? c * vec3(0.86, 0.77, 0.82) : dark;
 	if (kind == 7) { dark = c; bright = c; }
 	else { dark = pooled(dark, land); bright = pooled(bright, land); }
-	if (shine.y > 0.0 && gloss > 0.0 && dot(n, day) > 0.02) {
+	if (shine && gloss > 0.0 && dot(n, day) > 0.02) {
 		// Dry brush marks. Where they lie belongs to the surface. The angle to the sun only decides how many of them show.
 		vec2 px = fwidth(p) / 0.7;
 		float angle = caught((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz, across, sun, INV_VIEW_MATRIX[2].xyz);
