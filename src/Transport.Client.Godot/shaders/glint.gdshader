@@ -18,13 +18,13 @@ void vertex() {
 	float pixels = abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5, w = CUSTOM2.w, t = UV.x, press = 1.0, strength;
 	seed = CUSTOM0.w;
 	if (CUSTOM1.w < 4.5) {
-		strength = shine.x * step(0.05, dot(n, eye)) * step(0.05, dot(n, sun)) * smoothstep(0.25, 0.85, dot(edge, sun));
+		strength = step(0.05, dot(n, eye)) * step(0.05, dot(n, sun)) * smoothstep(0.25, 0.85, dot(edge, sun));
 		press = pow(max(sin(PI * t), 0.0), 0.5);
 		vec3 middle = (a + b) * 0.5;
 		a = mix(middle, a, 0.4 + 0.6 * strength);
 		b = mix(middle, b, 0.4 + 0.6 * strength);
-	} else strength = shine.y * smoothstep(0.55, 0.85, caught(vec3(0.0, 1.0, 0.0), m[2], sun, eye));
-	strength *= near(1.0 / pixels);
+	} else strength = smoothstep(0.55, 0.85, caught(vec3(0.0, 1.0, 0.0), m[2], sun, eye));
+	strength *= shine ? near(1.0 / pixels) : 0.0;
 	w = max(w * strength, 0.9 / pixels);
 	width = w * pixels;
 	along = vec2(t, UV.y);

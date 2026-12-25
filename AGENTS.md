@@ -242,8 +242,9 @@ Aim for an inked comic book about a ruined industrial world, with an orthographi
 - Keep pure red and green for signals. Lamps and the bright line on each rail are drawn above shade and grain.
 - Ink is a dark, strong shade of the color it belongs to. Only the rims of signals are black.
 - Soft light puts thin cold haze and wide warm and cold patches over the land. Lamps are drawn above the haze. Strong glow belongs only to lamps and lit windows.
+- `F1` holds kinds of ground the owner is comparing. Remove the ones not chosen. Paint covers the ground and only a few objects stand on it, at most one flower clump, edge tuft or piece of rubble for every 50 square metres. `Land.cs` and `land.gdshaderinc` must give the same answer about what the ground is made of.
 - Never bend the brush strokes of the flat ground. The owner rejected it because it looks like hills and valleys.
-- Highlights are cream pen strokes and hard dry brush marks, never soft spots. Only metal, rails and glass have them, never in shadow. The angle to the sun decides how many marks show, not where they lie. `F8` holds two kinds the owner is comparing. Remove what is not chosen.
+- Highlights are cream pen strokes and hard dry brush marks, never soft spots. Only metal, rails and glass have them, never in shadow. The angle to the sun decides how many marks show, not where they lie. `F8` switches them.
 - Paint never gets brighter than white.
 - Wind bends plants in the shader only. It ignores pause and game speed and never reaches the simulation. Paint and ink share one function in `wind.gdshaderinc`.
 - Brush marks, shade and shadows on a vehicle travel with it. Never take their pattern from the map or the screen. The camera's near and far planes also set how fine the shadow map is, so keep them tight.

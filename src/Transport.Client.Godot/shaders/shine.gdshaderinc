@@ -1,5 +1,5 @@
-// Highlights on metal and glass. The first value switches glints along edges and the second painted shine.
-global uniform vec2 shine;
+// Highlights on metal and glass.
+global uniform bool shine;
 const vec3 CREAM = vec3(1.0, 0.95, 0.80);
 
 // How well a surface throws the sun at the camera, from 0 to 1. Both are so far away that this is the same everywhere on

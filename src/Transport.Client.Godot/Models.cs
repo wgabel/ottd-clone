@@ -286,6 +286,68 @@ internal static class Models
         return s;
     }
 
+    // A clump of eight flowers, larger than life so that they can be seen.
+    public static Sketch Flowers(int kind)
+    {
+        string color = new[] { "e3d6b8", "d1854d", "9e78b3" }[kind];
+        var s = new Sketch(90 + kind) { Wobble = 0, Rows = 2, Own = "6f6b3e" };
+        for (int i = 0; i < 8; i++)
+        {
+            float a = i * 2.4f, far = MathF.Sqrt(i / 8f) * 1.5f, h = s.Next(0.7f, 1.4f), r = s.Next(0.3f, 0.42f);
+            var root = new Vector3(MathF.Cos(a) * far, -0.05f, MathF.Sin(a) * far);
+            var head = root + new Vector3(s.Next(-0.2f, 0.2f), h, s.Next(-0.15f, 0.15f));
+            s.Stroke(root, head, 0.07f, 3, 0, "6f7048");
+            s.Stroke(root, root + new Vector3(s.Next(-0.4f, 0.4f), h * 0.5f, s.Next(-0.3f, 0.3f)), 0.14f, 1, 0, "7f8250");
+            var corners = new List<Vector3>();
+            float spin = s.Next(0, 6);
+            Vector3 P(float turn, float reach, float up) => head + new Vector3(MathF.Cos(turn) * reach, up, MathF.Sin(turn) * reach);
+            for (int j = 0; j < 5; j++)
+            {
+                float t = spin + Mathf.Tau * j / 5;
+                Vector3 a1 = P(t - 0.5f, r * 0.62f, 0.05f), a2 = P(t + 0.5f, r * 0.62f, 0.05f), tip = P(t, r, 0.1f);
+                corners.AddRange([head, a2, a1, a1, a2, tip]);
+            }
+            s.Faces(corners, color, Stuff.Plain, inked: 0);
+            s.Stroke(head + new Vector3(-0.06f, 0.06f, 0), head + new Vector3(0.06f, 0.06f, 0), 0.13f, 3, 0, "4a3530");
+        }
+        return s;
+    }
+
+    // Low grass that leans towards positive x.
+    public static Sketch Tuft(int kind)
+    {
+        var s = new Sketch(95 + kind) { Wobble = 0, Rows = 2, Own = "6f6b3e" };
+        for (int i = 0; i < 20; i++)
+        {
+            float z = s.Next(-1.5f, 1.5f), h = s.Next(0.3f, 0.6f) * (1.15f - MathF.Abs(z) * 0.4f), w = s.Next(0.1f, 0.18f), lean = s.Next(0.7f, 1.3f), x = s.Next(-1, -0.3f);
+            Vector3 tip = new(x + lean, h, z + s.Next(-0.25f, 0.25f));
+            s.Faces([new(x, -0.05f, z - w), new(x, -0.05f, z + w), tip], s.Pick("99905c", "a89a66", "8a8255", "b5a670"), Stuff.Leaf, 0.05f, 0.5f);
+            if (i % 3 == 0) s.Stroke(new(x + 0.1f, -0.05f, z), tip + new Vector3(0.15f, -0.1f, 0.1f), 0.09f, 1);
+        }
+        return s;
+    }
+
+    // Broken concrete with rusty rods.
+    public static Sketch Rubble(int kind)
+    {
+        var s = new Sketch(100 + kind) { Wobble = 0.06f, Rows = 2 };
+        for (int i = 0; i < 3; i++)
+        {
+            float w = s.Next(0.9f, 1.9f) * (i == 0 ? 1.2f : 0.7f), d = s.Next(0.8f, 1.3f) * (i == 0 ? 1.2f : 0.7f), a = i * 2.1f + kind;
+            var pose = Sketch.At(i == 0 ? 0 : MathF.Cos(a) * 1.5f, 0.18f, i == 0 ? 0 : MathF.Sin(a) * 1.3f, s.Next(0, 3), s.Next(-0.3f, 0.3f), s.Next(-0.35f, 0.35f));
+            s.Box(pose, new(w, 0.36f, d), s.Pick("a39a94", "938b8c", "b0a598"), Stuff.Plaster, 0.1f);
+            if (i > 1) continue;
+            for (int j = 0; j < 2; j++)
+            {
+                var root = pose * new Vector3(w * 0.45f, 0.02f, (j - 0.5f) * d * 0.5f);
+                var bend = root + pose.Basis.X * 0.45f + Vector3.Up * 0.1f;
+                s.Stroke(root, bend, 0.09f, 3, 0, Rust2);
+                s.Stroke(bend, bend + new Vector3(s.Next(-0.1f, 0.3f), s.Next(0.2f, 0.5f), s.Next(-0.2f, 0.2f)), 0.09f, 3, 0, Rust2);
+            }
+        }
+        return s;
+    }
+
     public static Sketch Rock()
     {
         var s = new Sketch(80) { Wobble = 0.22f };
