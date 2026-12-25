@@ -32,15 +32,14 @@ One rough measurement on 2026-12-24 (one core of a Xeon at 2.10 GHz, Release, .N
 
 Open: removing any track rather than only the latest, changing the destination of a train under way, and dense traffic measurements.
 
-## Map actors
+## Sprints
 
-The [model](GAME_DESIGN.md#how-actors-live) and the [upgrades](GAME_DESIGN.md#upgrades-and-cards) are approved as a first version. The owner asked not to build them yet, because the numbers are still being designed. Proposed order once the owner starts the work:
+Decided by the owner on 2026-12-25. The game is built in short increments. The first one is a complete game as early as possible, with barebones systems and some systems missing. Each later sprint adds to it.
 
-1. Actors that are generated, live alone, are saved and can be inspected in the CLI, then simple markers in Godot. Dormant actors appear but cannot be woken.
-2. Stations, deliveries and salvage projects.
-3. Barter, then contracts and cards.
-
-Stages 2 and 3 each need their own approved description.
+- The owner plays the result of every sprint and decides what to keep, change, drop or add. Later sprints are not fixed in advance.
+- Each sprint needs its own [approved description](../AGENTS.md#approval-before-implementation).
+- The [design of actors, upgrades and cards](GAME_DESIGN.md#how-actors-live) is a collection of ideas for these sprints, not a list of work for the first one.
+- Sprints come before the sequence below where the two disagree.
 
 ## Separation required at every step
 
