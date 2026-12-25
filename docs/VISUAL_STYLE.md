@@ -4,6 +4,8 @@ Read this before you change how anything looks in the desktop client. It says wh
 
 The world is grimdark: ruined, rusty and overgrown, seen through **an inked comic book**. It should look drawn by hand with a pen and a brush, not rendered. Grimdark comes from the subject and the muted colors, not from a dark picture or a dirty filter.
 
+Each map has one of three color styles. The [color principles](COLORS.md) describe them and say how to choose colors. The pictures below are older than the styles and show the land, not the current colors.
+
 ![Mixed forest, a clearing, ruined land, dry land, a large forest and the map of moisture](visual-style.jpg)
 
 The last picture is the map of moisture on `F9`, not the normal look.
@@ -28,10 +30,10 @@ The last picture is the map of moisture on `F9`, not the normal look.
 
 ### Color and light
 
-- Paint is flat and has two main tones, peach in the sun and violet in the shade. A brushed border divides them. Never use smooth shading.
+- Paint is flat and has two main tones, one for the sun and always a different, cooler color for the shade. A brushed border divides them. Never use smooth shading.
 - Gradients are made of brush dabs.
-- Ambient occlusion is painted in violet steps, never as a soft gray blur.
-- Pure red and green belong to signals. Use rust, ochre, olive, bone and violet for everything else.
+- Ambient occlusion is painted in steps of the shade color, never as a soft gray blur.
+- Pure red and green mean stop and go, in signals and in tools. Scenery takes its colors from the palette of the map.
 - Soft light puts thin cold haze and wide warm and cold patches over the land. Strong glow belongs only to lamps and lit windows.
 - Paint never gets brighter than white, or it would start to glow.
 - Paper grain is fixed to surfaces and stays about one pixel wide.
@@ -51,7 +53,7 @@ The last picture is the map of moisture on `F9`, not the normal look.
 
 - Grass, earth and concrete each have their own colors and brushwork. Inside a patch the paint is a quiet wash with only a few crisp strokes on top.
 - The border between two kinds of ground carries most of the look. It has ragged blades of grass, a thin broken dark line and dry dabs around it.
-- Flowers grow in drifts of mostly one color: bone white, dull orange or sickly violet. Never on earth or concrete.
+- Flowers grow in drifts of mostly one color: pale, warm or violet, in the shades of the map's palette. Never on earth or concrete.
 - At most one flower clump, edge tuft or piece of rubble stands on every 50 square metres on average.
 - Everything decorative follows the [maps of the land](../AGENTS.md#maps-of-the-land). Never place something with its own private noise.
 - Trees, plants and objects keep clear of track and come back when it is removed.
@@ -76,6 +78,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | --- | --- |
 | `Sketch.cs` | Collects the faces of a model and makes pen strokes and glints from its edges |
 | `Models.cs` | The models, built in code from boxes, tubes, limbs and strokes |
+| `Palette.cs` | Every color that a map style changes, by role |
 | `Ink.cs` | Materials, switches of the layers and the texture of brush dabs |
 | `Lens.cs` | Soft light, glow and anti-aliasing |
 | `SceneryTiles.cs` | Puts trees, plants, objects and track into batches for each 256 m tile |
@@ -92,7 +95,7 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 
 ### Add a model
 
-1. Draw it in `Models.cs` with `Sketch`. Use few faces and chunky, slightly oversized shapes. Set `Own` so that strokes without a color get the right ink.
+1. Draw it in `Models.cs` with `Sketch`. Scenery takes its colors from `Palette`. Use few faces and chunky, slightly oversized shapes. Set `Own` so that strokes without a color get the right ink.
 2. Choose the `Stuff` of each part, for example `Rust`, `Wood` or `Leaf`. It decides the brushwork and whether the part can shine.
 3. For scenery, add a piece to `SceneryTiles` with the widest view that still shows its ink. Give only plants a sway.
 4. For something that moves, use `Sketch.Both(false)`, so that its paint and shade travel with it.
@@ -111,7 +114,7 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 - Compare pictures from the same place before and after: close to a train, a normal view, a forest, a ruined place and the whole map.
 - Look at a moving train with the camera still. Nothing on it may slide or flicker.
 - Switch every layer off and on. The smoke check does this too and compares the state of the game.
-- Look for signals at every zoom.
+- Look for signals at every zoom, and at all three styles with `F10`.
 - Software rendering in a container shows how things look but not how fast they are. Say so, and ask the owner for the numbers of the FPS meter.
 - Offer several versions on a key when the owner should choose. Remove the ones not chosen afterwards.
 

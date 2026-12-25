@@ -6,8 +6,8 @@ using System.Linq;
 // The drawings themselves. Trains face positive x.
 internal static class Models
 {
-    private const string Dark = "2d2430", Cream = "dcc8a0", Rust = "a8583c", Rust2 = "84473a", Sheet = "a59a90", Sheet2 = "8b8788",
-        Wood = "97795f", Wood2 = "7a6153", Stone = "bfae98", Brick = "a85c4c", Teal = "5d7f80", Glow = "ffd873", Bark = "bfa596";
+    // Trains, signals and rails look the same on every map. The rest takes its colors from a palette.
+    private const string Dark = "2d2430", Cream = "dcc8a0", Rust = "a8583c", Rust2 = "84473a", Tie = "7a6153", Plinth = "bfae98", Glow = "ffd873";
 
     // A vehicle fills 12.5 of its 13 metres.
     private static Sketch Vehicle(int seed) => new(seed) { Wobble = 0.025f, Frame = new(Basis.FromScale(new(1.18f, 1.2f, 1.42f)), Vector3.Zero) };
@@ -72,7 +72,7 @@ internal static class Models
         Bogie(s, 3.4f);
         s.Box(0, 1.05f, 0, 10.4f, 0.32f, 2.3f, Dark, Stuff.Metal, width: 0.13f);
         for (float x = -5.1f; x < 5.2f; x += 0.46f)
-            s.Box(Sketch.At(x + s.Next(-0.03f, 0.03f), 1.3f + s.Next(0, 0.05f), s.Next(-0.05f, 0.05f), s.Next(-0.02f, 0.02f)), new(0.42f, 0.14f, 2.5f), s.Pick(Wood, Wood, "ab8c6c", Wood2), Stuff.Wood, 0.06f, 0.8f);
+            s.Box(Sketch.At(x + s.Next(-0.03f, 0.03f), 1.3f + s.Next(0, 0.05f), s.Next(-0.05f, 0.05f), s.Next(-0.02f, 0.02f)), new(0.42f, 0.14f, 2.5f), s.Pick("b8987a", "b8987a", "c9ab88", "9c7d66"), Stuff.Wood, 0.06f, 0.8f);
         foreach (int side in new[] { -1, 1 })
         {
             for (int i = -2; i <= 2; i++) s.Box(Sketch.At(i * 2.4f, 1.9f, side * 1.22f, roll: s.Next(-0.05f, 0.05f)), new(0.16f, 1.3f, 0.13f), Rust2, Stuff.Rust, 0.08f);
@@ -82,18 +82,18 @@ internal static class Models
     }
 
     // Fifteen metres long and open towards positive x, where trains come out.
-    public static (ArrayMesh Near, ArrayMesh Far) Shed()
+    public static (ArrayMesh Near, ArrayMesh Far) Shed(Palette p)
     {
         var s = new Sketch(12) { Wobble = 0.07f };
         const float half = 3.5f, wall = 5.4f, rise = 2.5f, reach = 4.3f;
         float slope = MathF.Atan2(rise, half), long2 = MathF.Sqrt(half * half + rise * rise) * reach / half;
         foreach (int side in new[] { -1, 1 })
         {
-            s.Box(0, 0.35f, side * half, 15.2f, 0.8f, 0.9f, Stone, Stuff.Plaster, 0.12f);
+            s.Box(0, 0.35f, side * half, 15.2f, 0.8f, 0.9f, p.Footing, Stuff.Plaster, 0.12f);
             Planks(15, 0, Sketch.At(0, 0.6f, side * half, side < 0 ? Mathf.Pi : 0));
             foreach (float x in new[] { -4.6f, 0, 4.6f }) Window(Sketch.At(x, 3.2f, side * (half + 0.1f), side < 0 ? Mathf.Pi : 0), x == 0);
             // Boards under the sheets show where one is missing.
-            s.Box(Sketch.At(0, 0.6f + wall + rise / 2 - 0.35f, side * reach / 2, tilt: side * slope), new(15.6f, 0.12f, long2), Wood2, Stuff.Wood, 0.12f, 0.6f);
+            s.Box(Sketch.At(0, 0.6f + wall + rise / 2 - 0.35f, side * reach / 2, tilt: side * slope), new(15.6f, 0.12f, long2), p.Planks[1], Stuff.Wood, 0.12f, 0.6f);
             for (int i = 0; i < 9; i++)
                 for (int row = 0; row < 2; row++)
                 {
@@ -101,17 +101,17 @@ internal static class Models
                     float t = row == 0 ? 0.74f : 0.27f;
                     var pose = new Transform3D(new Basis(new Vector3(side, 0, 0), new Vector3(0, MathF.Sin(slope), -side * MathF.Cos(slope)), new Vector3(0, MathF.Cos(slope), side * MathF.Sin(slope))),
                         new Vector3(-7 + i * 1.75f + s.Next(-0.1f, 0.1f), 0.6f + wall + rise - rise * reach / half * (1 - t) + 0.02f + (1 - row) * 0.09f + s.Next(0, 0.06f), side * reach * (1 - t)));
-                    s.Sheet(pose, 1.95f, long2 / 2 + 0.3f, s.Pick(Sheet, Sheet2, Rust, Sheet), s.Chance(0.3) ? 0.3f : 0.05f);
+                    s.Sheet(pose, 1.95f, long2 / 2 + 0.3f, s.Pick(p.Sheets[0], p.Sheets[1], p.Sheets[2], p.Sheets[0]), s.Chance(0.3) ? 0.3f : 0.05f);
                 }
             // The gate has a frame but no doors.
-            s.Box(Sketch.At(7.5f, 3, side * 2.9f), new(0.5f, 5.2f, 0.5f), Cream, Stuff.Wood, 0.13f);
+            s.Box(Sketch.At(7.5f, 3, side * 2.9f), new(0.5f, 5.2f, 0.5f), p.Trim, Stuff.Wood, 0.13f);
         }
         Planks(half * 2, rise, Sketch.At(-7.4f, 0.6f, 0, -Mathf.Pi / 2));
-        s.Box(7.5f, 5.7f, 0, 0.5f, 0.6f, 6.4f, Cream, Stuff.Wood, 0.13f);
+        s.Box(7.5f, 5.7f, 0, 0.5f, 0.6f, 6.4f, p.Trim, Stuff.Wood, 0.13f);
         s.Within(Sketch.At(7.4f, 6, 0, Mathf.Pi / 2), () => Boards(half * 2, 0, rise));
         s.Box(0, 0.6f + wall + rise + 0.12f, 0, 15.8f, 0.2f, 0.5f, Rust2, Stuff.Rust, 0.12f);
-        s.Box(-3.5f, 9.1f, -1.4f, 1.1f, 2.4f, 1.1f, Brick, Stuff.Brick, 0.12f);
-        s.Box(-3.5f, 10.4f, -1.4f, 1.4f, 0.25f, 1.4f, Stone);
+        s.Box(-3.5f, 9.1f, -1.4f, 1.1f, 2.4f, 1.1f, p.Brick, Stuff.Brick, 0.12f);
+        s.Box(-3.5f, 10.4f, -1.4f, 1.4f, 0.25f, 1.4f, p.Footing);
         return s.Both(true);
 
         void Planks(float width, float gable, Transform3D pose) => s.Within(pose, () =>
@@ -129,7 +129,7 @@ internal static class Models
                 float h = height + gable * (1 - MathF.Abs(middle) / (width / 2)) + s.Next(-0.08f, 0.1f);
                 x += w;
                 if (h < 0.2f || height > 0 && s.Chance(0.03)) continue;
-                s.Box(Sketch.At(middle, h / 2, s.Next(-0.03f, 0.04f), roll: s.Next(-0.01f, 0.01f)), new(w - 0.03f, h, 0.14f), s.Pick(Wood, Wood, Wood, Wood2, "8a6c58"), Stuff.Wood, 0.07f, 0.8f);
+                s.Box(Sketch.At(middle, h / 2, s.Next(-0.03f, 0.04f), roll: s.Next(-0.01f, 0.01f)), new(w - 0.03f, h, 0.14f), s.Pick(p.Planks[0], p.Planks[0], p.Planks[0], p.Planks[1], p.Planks[2]), Stuff.Wood, 0.07f, 0.8f);
             }
         }
 
@@ -138,13 +138,13 @@ internal static class Models
             s.Box(0, 0, 0.1f, 1.8f, 2, 0.08f, lit ? Glow : Dark, lit ? Stuff.Glow : Stuff.Glass, inked: 0);
             foreach (int e in new[] { -1, 1 })
             {
-                s.Box(e * 0.9f, 0, 0.17f, 0.2f, 2.4f, 0.2f, Cream, Stuff.Wood, 0.09f);
-                s.Box(0, e, 0.18f, 2.3f, 0.2f, 0.22f, Cream, Stuff.Wood, 0.09f);
+                s.Box(e * 0.9f, 0, 0.17f, 0.2f, 2.4f, 0.2f, p.Trim, Stuff.Wood, 0.09f);
+                s.Box(0, e, 0.18f, 2.3f, 0.2f, 0.22f, p.Trim, Stuff.Wood, 0.09f);
             }
-            s.Box(0, 0, 0.16f, 0.12f, 2, 0.14f, Cream, width: 0.07f);
-            s.Box(0, 0.1f, 0.16f, 1.8f, 0.1f, 0.14f, Cream, width: 0.07f);
+            s.Box(0, 0, 0.16f, 0.12f, 2, 0.14f, p.Trim, width: 0.07f);
+            s.Box(0, 0.1f, 0.16f, 1.8f, 0.1f, 0.14f, p.Trim, width: 0.07f);
             for (int i = 0; i < 2 && !lit; i++)
-                s.Box(Sketch.At(s.Next(-0.1f, 0.1f), s.Next(-0.6f, 0.6f), 0.33f, roll: s.Next(-0.3f, 0.3f)), new(s.Next(2.1f, 2.6f), 0.34f, 0.1f), Wood, Stuff.Wood, 0.09f);
+                s.Box(Sketch.At(s.Next(-0.1f, 0.1f), s.Next(-0.6f, 0.6f), 0.33f, roll: s.Next(-0.3f, 0.3f)), new(s.Next(2.1f, 2.6f), 0.34f, 0.1f), p.Planks[0], Stuff.Wood, 0.09f);
         });
     }
 
@@ -152,7 +152,7 @@ internal static class Models
     public static ArrayMesh SignalPost()
     {
         var s = new Sketch(5);
-        s.Box(0, 0.6f, 0, 1.6f, 1.2f, 1.6f, Stone, Stuff.Plaster, 0.13f);
+        s.Box(0, 0.6f, 0, 1.6f, 1.2f, 1.6f, Plinth, Stuff.Plaster, 0.13f);
         s.Box(0, 3, 0, 0.55f, 6, 0.55f, Cream, Stuff.Metal, width: 0.12f);
         s.Box(0, 6.4f, 0, 1.7f, 1.7f, 1.7f, Dark, Stuff.Metal, width: 0.14f);
         return s.Both(true).Near;
@@ -171,14 +171,14 @@ internal static class Models
     public static Sketch Sleeper()
     {
         var s = new Sketch(7) { Wobble = 0, Rows = 2 };
-        s.Box(0, 0, 0, 1, 1, 1, Wood2, Stuff.Wood, 0.08f, 0.8f);
+        s.Box(0, 0, 0, 1, 1, 1, Tie, Stuff.Wood, 0.08f, 0.8f);
         return s;
     }
 
-    public static Sketch Bed()
+    public static Sketch Bed(Palette p)
     {
         var s = new Sketch(8) { Wobble = 0 };
-        s.Box(0, 0, 0, 1, 1, 1, "5e4f5c", Stuff.Bed, inked: 0);
+        s.Box(0, 0, 0, 1, 1, 1, p.Bed, Stuff.Bed, inked: 0);
         return s;
     }
 
@@ -193,12 +193,12 @@ internal static class Models
         return s;
     }
 
-    // Trees are one metre high.
-    public static Sketch Pine(int kind)
+    // Trees are one metre high. The last kind is the bright one.
+    public static Sketch Pine(Palette p, int kind)
     {
         var s = new Sketch(20 + kind) { Wobble = 0, Rows = 2 };
-        string color = new[] { "75564f", "5f5a52", "66605a" }[kind];
-        s.Limb(Vector3.Zero, new(0, 0.3f, 0), 0.03f, 0.025f, Wood2, sides: 4, width: 0.09f);
+        string color = kind < p.Pines.Length ? p.Pines[kind] : p.BrightPine;
+        s.Limb(Vector3.Zero, new(0, 0.3f, 0), 0.03f, 0.025f, Tie, sides: 4, width: 0.09f);
         const int sides = 7, layers = 4;
         for (int i = 0; i < layers; i++)
         {
@@ -218,11 +218,11 @@ internal static class Models
     }
 
     // A short trunk with a few lumps of leaves.
-    public static Sketch Leafy(int kind)
+    public static Sketch Leafy(Palette p, int kind)
     {
         var s = new Sketch(40 + kind) { Wobble = 0, Rows = 2 };
-        string color = new[] { "857349", "74704f", "8a6a4c" }[kind];
-        s.Limb(Vector3.Zero, new(0.02f, 0.75f, 0), 0.04f, 0.02f, Wood2, sides: 4, width: 0.09f);
+        string color = p.Leaves[kind];
+        s.Limb(Vector3.Zero, new(0.02f, 0.75f, 0), 0.04f, 0.02f, Tie, sides: 4, width: 0.09f);
         const int sides = 5, lumps = 7;
         for (int n = 0; n < lumps; n++)
         {
@@ -246,13 +246,13 @@ internal static class Models
         return s;
     }
 
-    public static Sketch DeadTree()
+    public static Sketch DeadTree(Palette p)
     {
-        var s = new Sketch(33) { Wobble = 0, Own = Bark };
+        var s = new Sketch(33) { Wobble = 0, Own = p.Bark };
         void Grow(Vector3 from, Vector3 way, float length, float radius, int left)
         {
             var end = from + way * length;
-            s.Limb(from, end, radius, radius * 0.68f, Bark, sides: 5, width: 0.1f);
+            s.Limb(from, end, radius, radius * 0.68f, p.Bark, sides: 5, width: 0.1f);
             for (int i = 0; i < (left == 0 ? 2 : 3); i++)
             {
                 if (left == 0) { s.Stroke(end, end + new Vector3(s.Next(-0.12f, 0.12f), s.Next(0.02f, 0.15f), s.Next(-0.12f, 0.12f)), 0.09f, 1, s.Next(-0.15f, 0.15f)); continue; }
@@ -265,13 +265,13 @@ internal static class Models
     }
 
     // Grass is ink alone. One clump is a few metres wide.
-    public static Sketch Grass(int kind)
+    public static Sketch Grass(Palette p, int kind)
     {
-        var s = new Sketch(60 + kind) { Wobble = 0, Rows = 2, Own = "6f6b3e" };
+        var s = new Sketch(60 + kind) { Wobble = 0, Rows = 2, Own = p.Blades };
         for (int n = 0; n < 5; n++)
         {
             float x = s.Next(-2.6f, 2.6f), z = s.Next(-1.1f, 1.1f), size = s.Next(0.8f, 1.7f), spin = s.Next(0, 6);
-            string? color = n < 3 ? null : s.Pick("8f9a5e", "a39a68", "54727a", "b98d7c");
+            string? color = n < 3 ? null : s.Pick(p.Tips);
             int blades = n < 3 ? 7 : 5;
             for (int i = 0; i < blades; i++)
             {
@@ -292,9 +292,9 @@ internal static class Models
         return s;
     }
 
-    public static Sketch Fern()
+    public static Sketch Fern(Palette p)
     {
-        var s = new Sketch(70) { Wobble = 0, Own = "5a8478" };
+        var s = new Sketch(70) { Wobble = 0, Own = p.Fern[0] };
         const int leaves = 7, steps = 6;
         for (int i = 0; i < leaves; i++)
         {
@@ -309,7 +309,7 @@ internal static class Models
                     var tip = P(Math.Min(1, t + 0.18f)) + side * q * l + Vector3.Down * 0.08f;
                     corners.AddRange(q > 0 ? [P(t), tip, P(t + 0.11f)] : [P(t), P(t + 0.11f), tip]);
                 }
-            s.Faces(corners, i % 3 == 0 ? "8fa866" : "5a8478", Stuff.Leaf, 0.06f, 0.2f);
+            s.Faces(corners, i % 3 == 0 ? p.Fern[1] : p.Fern[0], Stuff.Leaf, 0.06f, 0.2f);
             s.Stroke(P(0), P(0.5f), 0.09f);
             s.Stroke(P(0.5f), P(1), 0.09f, 1);
         }
@@ -317,17 +317,17 @@ internal static class Models
     }
 
     // A clump of eight flowers, larger than life so that they can be seen.
-    public static Sketch Flowers(int kind)
+    public static Sketch Flowers(Palette p, int kind)
     {
-        string color = new[] { "e3d6b8", "d1854d", "9e78b3" }[kind];
-        var s = new Sketch(90 + kind) { Wobble = 0, Rows = 2, Own = "6f6b3e" };
+        string color = p.Petals[kind];
+        var s = new Sketch(90 + kind) { Wobble = 0, Rows = 2, Own = p.Blades };
         for (int i = 0; i < 8; i++)
         {
             float a = i * 2.4f, far = MathF.Sqrt(i / 8f) * 1.5f, h = s.Next(0.7f, 1.4f), r = s.Next(0.3f, 0.42f);
             var root = new Vector3(MathF.Cos(a) * far, -0.05f, MathF.Sin(a) * far);
             var head = root + new Vector3(s.Next(-0.2f, 0.2f), h, s.Next(-0.15f, 0.15f));
-            s.Stroke(root, head, 0.07f, 3, 0, "6f7048");
-            s.Stroke(root, root + new Vector3(s.Next(-0.4f, 0.4f), h * 0.5f, s.Next(-0.3f, 0.3f)), 0.14f, 1, 0, "7f8250");
+            s.Stroke(root, head, 0.07f, 3, 0, p.Stems[0]);
+            s.Stroke(root, root + new Vector3(s.Next(-0.4f, 0.4f), h * 0.5f, s.Next(-0.3f, 0.3f)), 0.14f, 1, 0, p.Stems[1]);
             var corners = new List<Vector3>();
             float spin = s.Next(0, 6);
             Vector3 P(float turn, float reach, float up) => head + new Vector3(MathF.Cos(turn) * reach, up, MathF.Sin(turn) * reach);
@@ -344,28 +344,28 @@ internal static class Models
     }
 
     // Low grass that leans towards positive x.
-    public static Sketch Tuft(int kind)
+    public static Sketch Tuft(Palette p, int kind)
     {
-        var s = new Sketch(95 + kind) { Wobble = 0, Rows = 2, Own = "6f6b3e" };
+        var s = new Sketch(95 + kind) { Wobble = 0, Rows = 2, Own = p.Blades };
         for (int i = 0; i < 20; i++)
         {
             float z = s.Next(-1.5f, 1.5f), h = s.Next(0.3f, 0.6f) * (1.15f - MathF.Abs(z) * 0.4f), w = s.Next(0.1f, 0.18f), lean = s.Next(0.7f, 1.3f), x = s.Next(-1, -0.3f);
             Vector3 tip = new(x + lean, h, z + s.Next(-0.25f, 0.25f));
-            s.Faces([new(x, -0.05f, z - w), new(x, -0.05f, z + w), tip], s.Pick("99905c", "a89a66", "8a8255", "b5a670"), Stuff.Leaf, 0.05f, 0.5f);
+            s.Faces([new(x, -0.05f, z - w), new(x, -0.05f, z + w), tip], s.Pick(p.Tuft), Stuff.Leaf, 0.05f, 0.5f);
             if (i % 3 == 0) s.Stroke(new(x + 0.1f, -0.05f, z), tip + new Vector3(0.15f, -0.1f, 0.1f), 0.09f, 1);
         }
         return s;
     }
 
     // Broken concrete with rusty rods.
-    public static Sketch Rubble(int kind)
+    public static Sketch Rubble(Palette p, int kind)
     {
         var s = new Sketch(100 + kind) { Wobble = 0.06f, Rows = 2 };
         for (int i = 0; i < 3; i++)
         {
             float w = s.Next(0.9f, 1.9f) * (i == 0 ? 1.2f : 0.7f), d = s.Next(0.8f, 1.3f) * (i == 0 ? 1.2f : 0.7f), a = i * 2.1f + kind;
             var pose = Sketch.At(i == 0 ? 0 : MathF.Cos(a) * 1.5f, 0.18f, i == 0 ? 0 : MathF.Sin(a) * 1.3f, s.Next(0, 3), s.Next(-0.3f, 0.3f), s.Next(-0.35f, 0.35f));
-            s.Box(pose, new(w, 0.36f, d), s.Pick("a39a94", "938b8c", "b0a598"), Stuff.Plaster, 0.1f);
+            s.Box(pose, new(w, 0.36f, d), s.Pick(p.Rubble), Stuff.Plaster, 0.1f);
             if (i > 1) continue;
             for (int j = 0; j < 2; j++)
             {
@@ -378,11 +378,11 @@ internal static class Models
         return s;
     }
 
-    public static Sketch Rock()
+    public static Sketch Rock(Palette p)
     {
         var s = new Sketch(80) { Wobble = 0.22f };
-        s.Tube(Sketch.At(0, 0.2f, 0), 1.15f, 0.95f, 0.5f, Stone, Stuff.Plaster, 7, 0.12f, 1, false);
-        s.Tube(Sketch.At(0, 0.65f, 0), 0.95f, 0.35f, 0.4f, Stone, Stuff.Plaster, 7, 0.12f);
+        s.Tube(Sketch.At(0, 0.2f, 0), 1.15f, 0.95f, 0.5f, p.Rock, Stuff.Plaster, 7, 0.12f, 1, false);
+        s.Tube(Sketch.At(0, 0.65f, 0), 0.95f, 0.35f, 0.4f, p.Rock, Stuff.Plaster, 7, 0.12f);
         return s;
     }
 }

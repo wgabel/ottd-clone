@@ -14,12 +14,13 @@ varying vec3 at;
 varying vec3 shade;
 varying vec3 lit;
 
-const vec3 GRASS[5] = vec3[5](vec3(0.34, 0.30, 0.37), vec3(0.42, 0.40, 0.37), vec3(0.50, 0.49, 0.36), vec3(0.60, 0.56, 0.37), vec3(0.70, 0.63, 0.44));
-const vec3 FLOOR[2] = vec3[2](vec3(0.33, 0.27, 0.32), vec3(0.52, 0.41, 0.34));
-const vec3 EARTH[4] = vec3[4](vec3(0.34, 0.26, 0.31), vec3(0.43, 0.31, 0.32), vec3(0.53, 0.38, 0.33), vec3(0.63, 0.49, 0.39));
-const vec3 STONE[4] = vec3[4](vec3(0.43, 0.39, 0.46), vec3(0.54, 0.50, 0.53), vec3(0.63, 0.59, 0.58), vec3(0.71, 0.66, 0.61));
-// Bone, dull orange and sickly violet. Red and green belong to signals.
-const vec3 PETALS[3] = vec3[3](vec3(0.89, 0.84, 0.72), vec3(0.82, 0.52, 0.30), vec3(0.62, 0.47, 0.70));
+// Colors of the map from dark to light, see Palette.cs. Petals never use the red and green of signals.
+uniform vec3 grass[5];
+uniform vec3 earth[4];
+uniform vec3 stone[4];
+uniform vec3 petals[3];
+// Needles and leaves under trees.
+uniform vec3 litter[2];
 
 // A soft wash with only a few flat strokes left crisp on top. V is the smooth tone and w that of the dab.
 vec3 wash(vec3 a, vec3 b, vec3 c, vec3 d, float v, float w, float own) {
@@ -45,13 +46,13 @@ vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm) {
 	int kind = depth > 0.0 ? around : 0;
 	vec3 c;
 	if (kind == 0) {
-		c = wash(GRASS[0], GRASS[1], GRASS[2], v > 0.85 ? GRASS[4] : GRASS[3], v, w, d.b);
+		c = wash(grass[0], grass[1], grass[2], v > 0.85 ? grass[4] : grass[3], v, w, d.b);
 		// Lush where it is wet, straw where it is dry and covered with needles and leaves under trees.
 		c = mix(c, c * vec3(0.92, 0.98, 0.88), smoothstep(0.4, 0.8, here.r));
-		c = mix(c, mix(c, GRASS[4], 0.45), smoothstep(0.35, 0.05, here.r));
-		c = mix(c, mix(FLOOR[0], FLOOR[1], clamp(d.b > 0.7 ? w : v, 0.0, 1.0)), 0.65 * smoothstep(0.15, 0.9, here.g + (d.b - 0.5) * 0.4));
+		c = mix(c, mix(c, grass[4], 0.45), smoothstep(0.35, 0.05, here.r));
+		c = mix(c, mix(litter[0], litter[1], clamp(d.b > 0.7 ? w : v, 0.0, 1.0)), 0.65 * smoothstep(0.15, 0.9, here.g + (d.b - 0.5) * 0.4));
 		// Dabs of dry grass and dust around a splat, fewer farther away.
-		if (around > 0 && d.b * 2.6 > -depth) c = mix(c, around == 1 ? mix(GRASS[3], EARTH[2], 0.55) : mix(GRASS[3], STONE[2], 0.5), 0.8);
+		if (around > 0 && d.b * 2.6 > -depth) c = mix(c, around == 1 ? mix(grass[3], earth[2], 0.55) : mix(grass[3], stone[2], 0.5), 0.8);
 		// Short dry strokes, close together in lush places.
 		c *= 1.0 - 0.09 * detail * step(0.66, noise(vec2(p.x * 2.6 + p.y * 0.9, p.y * 0.8))) * step(0.45, fine);
 		if (detail > 0.0) {
@@ -60,31 +61,31 @@ vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm) {
 			vec2 root = (cell + 0.28 + 0.44 * o) * 0.75, away = p - root, there = spot - away;
 			float r = length(away), size = (0.08 + 0.11 * hash(cell + 31.7)) * detail;
 			if (r < size * 1.35 && hash(cell * 1.3 + 11.1) < textureLod(flowers, on_sheet(there), 0.0).r * smoothstep(0.35, 0.65, noise(root * 0.4 + 90.0))) {
-				vec3 petal = PETALS[hash(cell + 3.1) > 0.9 ? 0 : bloom(there)];
+				vec3 petal = petals[hash(cell + 3.1) > 0.9 ? 0 : bloom(there)];
 				c = r < size * 0.3 && size > 0.15 ? petal * vec3(0.72, 0.56, 0.42) : r < size ? petal * (away.y > 0.0 ? 0.84 : 1.05) : c * 0.72;
 			}
 		}
 	} else {
 		if (kind == 1) {
-			c = wash(EARTH[0], EARTH[1], EARTH[2], EARTH[3], v, w, d.b);
+			c = wash(earth[0], earth[1], earth[2], earth[3], v, w, d.b);
 			// Pebbles.
-			c = mix(c, EARTH[3] * 1.08, detail * step(0.86, noise(p * 2.2 + 50.0)) * 0.5);
+			c = mix(c, earth[3] * 1.08, detail * step(0.86, noise(p * 2.2 + 50.0)) * 0.5);
 		} else {
 			float turn = s.a * TAU;
 			vec2 g = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * p / 3.6;
 			g += (vec2(noise(p * 0.35), noise(p * 0.35 + 20.0)) - 0.5) * 0.22;
 			vec2 slab = floor(g), side = abs(fract(g) - 0.5);
 			float own = mix(0.5, hash(slab + 5.0), 0.25 + 0.75 * detail), crack = abs(noise(p * 0.27 + own * 40.0) - 0.5);
-			c = wash(STONE[0], STONE[1], STONE[2], STONE[3], v * 0.6 + own * 0.45, w * 0.6 + own * 0.45, d.b);
-			if (own < 0.16) c = wash(EARTH[0], EARTH[1], EARTH[2], EARTH[3], v, w, d.b);
-			else if (detail > 0.0 && max(side.x, side.y) > 0.475) c = mix(c, noise(p * 0.8) > 0.5 ? GRASS[2] * 0.85 : STONE[0] * 0.62, detail);
-			else if (own < 0.6 && crack < 0.011) c = mix(c, STONE[0] * 0.7, detail);
+			c = wash(stone[0], stone[1], stone[2], stone[3], v * 0.6 + own * 0.45, w * 0.6 + own * 0.45, d.b);
+			if (own < 0.16) c = wash(earth[0], earth[1], earth[2], earth[3], v, w, d.b);
+			else if (detail > 0.0 && max(side.x, side.y) > 0.475) c = mix(c, noise(p * 0.8) > 0.5 ? grass[2] * 0.85 : stone[0] * 0.62, detail);
+			else if (own < 0.6 && crack < 0.011) c = mix(c, stone[0] * 0.7, detail);
 		}
 		// A thin broken line of shade below the blades.
-		if (depth < 0.22 && noise(p * 0.9 + 60.0) > 0.36) c = mix(c, c * vec3(0.52, 0.44, 0.58), detail);
+		if (depth < 0.22 && noise(p * 0.9 + 60.0) > 0.36) c = mix(c, c * tone_shade, detail);
 	}
 	// From high above, patches stay but their contrast goes.
-	return mix(c, mix(vec3(0.47, 0.41, 0.44), c, 0.62), calm);
+	return mix(c, mix(mix(grass[1], grass[2], 0.3), c, 0.62), calm);
 }
 
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -95,7 +96,7 @@ void fragment() {
 	vec2 p = at.xz + shift;
 	vec4 d = texture(dabs, p / span);
 	float plain = noise(p * vec2(0.017, 0.022) + 5.0) * 0.6 + noise(p * vec2(0.05, 0.065) + 31.0) * 0.4;
-	vec3 c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm) : mix(vec3(0.439, 0.361, 0.471), vec3(0.553, 0.529, 0.384), smoothstep(0.1, 0.9, plain));
+	vec3 c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain));
 	if (show_map) {
 		// Ten steps from sand to deep blue. Red and green belong to signals.
 		float share = floor(textureLod(shown, on_sheet(at.xz), 0.0).r * 9.99) / 9.0;
@@ -103,7 +104,7 @@ void fragment() {
 	}
 	float b = noise(at.xz * vec2(0.8, 3.1)) - 0.5;
 	lit = linear(grained(pooled(c * vec3(1.12, 1.05, 0.98), at.xz), at.xz * 0.7));
-	shade = linear(grained(pooled(mix(c * vec3(0.50, 0.42, 0.62), vec3(0.20, 0.15, 0.30), 0.4), at.xz), at.xz * 0.7));
+	shade = linear(grained(pooled(mix(c * tone_shade, tone_deep, 0.4), at.xz), at.xz * 0.7));
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

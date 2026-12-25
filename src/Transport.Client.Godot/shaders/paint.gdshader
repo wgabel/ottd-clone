@@ -1,4 +1,4 @@
-// Two tones instead of smooth shading: peach in the sun, violet in the shade, with a brushed border between them.
+// Two tones instead of smooth shading: warm in the sun, the cooler shade of the map elsewhere, with a brushed border between them.
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 #include "brush.gdshaderinc"
@@ -58,7 +58,7 @@ void fragment() {
 	}
 	vec3 n = normalize(NORMAL), day = normalize((VIEW_MATRIX * vec4(sun, 0.0)).xyz);
 	float k = dot(n, day) + (layer_paint ? (b - 0.5) * 0.42 : 0.0);
-	vec3 dark = mix(c * vec3(0.44, 0.36, 0.58), vec3(0.215, 0.165, 0.33), 0.45) * (k < -0.52 ? 0.62 : 1.0);
+	vec3 dark = mix(c * tone_shade * 0.92, tone_deep, 0.42) * (k < -0.52 ? 0.62 : 1.0);
 	vec3 bright = k > 0.36 ? c * vec3(1.24, 1.07, 0.95) + vec3(0.05, 0.015, 0.0) : k > 0.02 ? c * vec3(0.86, 0.77, 0.82) : dark;
 	if (kind == 7) { dark = c; bright = c; }
 	else { dark = pooled(dark, land); bright = pooled(bright, land); }
