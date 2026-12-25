@@ -419,6 +419,8 @@ An **industry card** lets the player build [one industry](#industries-built-by-t
 
 A **prospecting card** is dragged from the hand and dropped on a place on the map. It marks any new deposits it finds around that place. Its tier, the size of the area, how many deposits it can find and whether it can find nothing are not decided.
 
+Waiting for the card one is looking for is part of the idea of random rewards. The draw never helps a player who lacks a certain card, for example by offering a mine more often once a deposit is known.
+
 Rules of the draw:
 
 - The draw is partly random. Every card can appear in every scenario, but the seed makes some more common than others, so scenarios play differently.
