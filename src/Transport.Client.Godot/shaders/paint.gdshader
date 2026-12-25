@@ -14,6 +14,7 @@ varying vec3 facing;
 varying vec3 local;
 varying vec3 shade;
 varying vec3 lit;
+// Where the shadow of this point falls on level ground.
 varying vec2 land;
 varying vec3 across;
 
@@ -23,7 +24,8 @@ void vertex() {
 	facing = NORMAL;
 	at = standing ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz : VERTEX * size;
 	if (standing) facing = normalize(MODEL_MATRIX[0].xyz * NORMAL.x / (size.x * size.x) + MODEL_MATRIX[1].xyz * NORMAL.y / (size.y * size.y) + MODEL_MATRIX[2].xyz * NORMAL.z / (size.z * size.z));
-	land = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	vec3 there = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	land = there.xz - sun.xz / sun.y * there.y;
 	across = MODEL_MATRIX[2].xyz;
 	// Last, so that the texture bends with the plant.
 	VERTEX = blown(VERTEX, MODEL_MATRIX, TIME);
@@ -61,12 +63,13 @@ void fragment() {
 	vec3 dark = mix(c * vec3(0.44, 0.36, 0.58), vec3(0.215, 0.165, 0.33), 0.45) * (k < -0.52 ? 0.62 : 1.0);
 	vec3 bright = k > 0.36 ? c * vec3(1.24, 1.07, 0.95) + vec3(0.05, 0.015, 0.0) : k > 0.02 ? c * vec3(0.86, 0.77, 0.82) : dark;
 	if (kind == 7) { dark = c; bright = c; }
-	else { dark = pooled(dark, land); bright = pooled(bright, land); }
-	if (shine && gloss > 0.0 && dot(n, day) > 0.02) {
+	float open = soft > 0.0 ? open_sky(land) : 1.0;
+	if (kind != 7) { dark *= daylight(open); bright *= daylight(open); }
+	if (shine && gloss > 0.0 && open > 0.25 && dot(n, day) > 0.02) {
 		// Dry brush marks. Where they lie belongs to the surface. The angle to the sun only decides how many of them show.
 		vec2 px = fwidth(p) / 0.7;
 		float angle = caught((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz, across, sun, INV_VIEW_MATRIX[2].xyz);
-		float amount = gloss * smoothstep(0.15, 1.0, angle) * near(max(px.x, px.y));
+		float amount = gloss * smoothstep(0.25, 0.6, open) * smoothstep(0.15, 1.0, angle) * near(max(px.x, px.y));
 		vec2 q = kind == 9 ? vec2(p.x + p.y, p.x - p.y) * vec2(2.4, 0.3) : vec2(p.x + p.y * 0.35, p.y - p.x * 0.12) * vec2(0.5, 4.4);
 		float mark = noise(q + 23.0) * 0.7 + noise(q * vec2(2.3, 3.1) + 61.0) * 0.3;
 		if (mark > mix(0.84, 0.57, amount)) bright = mix(bright, CREAM, 0.75);

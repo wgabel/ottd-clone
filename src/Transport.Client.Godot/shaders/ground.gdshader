@@ -102,8 +102,9 @@ void fragment() {
 		c = share < 0.5 ? mix(vec3(0.86, 0.74, 0.50), vec3(0.62, 0.62, 0.60), share * 2.0) : mix(vec3(0.62, 0.62, 0.60), vec3(0.16, 0.28, 0.52), share * 2.0 - 1.0);
 	}
 	float b = noise(at.xz * vec2(0.8, 3.1)) - 0.5;
-	lit = linear(grained(pooled(c * vec3(1.12, 1.05, 0.98), at.xz), at.xz * 0.7));
-	shade = linear(grained(pooled(mix(c * vec3(0.50, 0.42, 0.62), vec3(0.20, 0.15, 0.30), 0.4), at.xz), at.xz * 0.7));
+	vec3 day = daylight(open_sky(at.xz));
+	lit = linear(grained(day * c * vec3(1.12, 1.05, 0.98), at.xz * 0.7));
+	shade = linear(grained(day * mix(c * vec3(0.50, 0.42, 0.62), vec3(0.20, 0.15, 0.30), 0.4), at.xz * 0.7));
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

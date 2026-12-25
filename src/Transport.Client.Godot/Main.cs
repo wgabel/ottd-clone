@@ -21,6 +21,7 @@ public partial class Main : Node3D
         BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color("75646f"),
         AmbientLightSource = Godot.Environment.AmbientSource.Disabled, ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled
     };
+    private readonly MultiMeshInstance3D rays;
     private readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal };
     private readonly Label caption = new();
     private Session game = Session.PineCrossing(Seed);
@@ -60,7 +61,7 @@ public partial class Main : Node3D
     public Main()
     {
         Ink.Register();
-        (scenery, posts, models) = (new(), new(), new());
+        (scenery, posts, models, rays) = (new(), new(), new(), Sky.Rays());
     }
 
     public override void _Ready()
@@ -76,6 +77,7 @@ public partial class Main : Node3D
         Lens.Light(picture, posts);
         AddChild(Ink.Contact());
         AddChild(Ink.Haze());
+        AddChild(rays);
         var panel = new PanelContainer { Position = new Vector2(18, 18) };
         panel.AddThemeStyleboxOverride("panel", GameBar.Panel("142638ed"));
         panel.AddChild(caption);
@@ -235,6 +237,8 @@ public partial class Main : Node3D
         camera.Size = zoom;
         scenery.Zoom(zoom);
         Ink.Zoom(zoom);
+        Sky.Zoom(zoom);
+        rays.Position = focus;
         models.Zoom(zoom);
         // Back away at wide orthographic zoom so the near plane stays above the ground.
         camera.Position = focus + new Vector3(0, 140, 124).Rotated(Vector3.Up, yaw) * Mathf.Max(1f, zoom / 240f);
@@ -409,7 +413,7 @@ public partial class Main : Node3D
             paused = false;
         }
         else if (key.Keycode == Key.F5) Tell($"Wind {(Ink.ToggleWind() ? "on" : "off")}");
-        else if (key.Keycode == Key.F6) Tell($"Soft light {(Lens.ToggleLight(picture, posts) ? "on" : "off")}");
+        else if (key.Keycode == Key.F6) Tell($"Soft light {Lens.NextLight(picture, posts)}");
         else if (key.Keycode == Key.F7) Tell($"Anti-aliasing {Lens.NextSmoothing(GetViewport())}");
         else if (key.Keycode == Key.F8) Tell($"Highlights {(Ink.Toggle(3) ? "on" : "off")}");
         else if (key.Keycode == Key.F1)
@@ -475,6 +479,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        Sky.Drift((float)delta);
         double elapsed = clock.Elapsed.TotalSeconds;
         clock.Restart();
         Elapse(elapsed);

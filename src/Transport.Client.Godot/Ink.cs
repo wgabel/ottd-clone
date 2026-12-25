@@ -36,19 +36,21 @@ internal static class Ink
 
     // A sheet over the whole view that darkens places where surfaces meet.
     public static MeshInstance3D Contact() => Cover("contact", -8);
+    public static ShaderMaterial Rays(float pitch, int side) => Material("ray", -1, ("sun", Sun), ("pitch", pitch), ("side", side));
     // Dust in the air, over ink and under lamps.
     public static MeshInstance3D Haze() => Cover("haze", -2);
 
     private static MeshInstance3D Cover(string shader, int order) => new()
     {
         Mesh = new QuadMesh { Size = new(2, 2) }, ExtraCullMargin = 16384, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        MaterialOverride = Material(shader, order, ("dabs", Dabs()), ("span", Span))
+        MaterialOverride = Material(shader, order, ("dabs", Dabs()), ("span", Span), ("sun", Sun))
     };
 
     // Must run before the first material is made.
     public static void Register()
     {
         foreach (string layer in Layers) RenderingServer.GlobalShaderParameterAdd(layer, RenderingServer.GlobalShaderParameterType.Bool, true);
+        Sky.Register();
         RenderingServer.GlobalShaderParameterAdd("ink", RenderingServer.GlobalShaderParameterType.Vec2, Outlines[outline].Look);
         RenderingServer.GlobalShaderParameterAdd("soft", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("wind", RenderingServer.GlobalShaderParameterType.Float, 1f);

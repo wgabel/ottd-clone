@@ -25,6 +25,9 @@ void vertex() {
 		b = mix(middle, b, 0.4 + 0.6 * strength);
 	} else strength = smoothstep(0.55, 0.85, caught(vec3(0.0, 1.0, 0.0), m[2], sun, eye));
 	strength *= shine ? near(1.0 / pixels) : 0.0;
+	// No sun, no glint.
+	vec3 there = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (soft > 0.0) strength *= smoothstep(0.25, 0.6, open_sky(there.xz - sun.xz / sun.y * there.y));
 	w = max(w * strength, 0.9 / pixels);
 	width = w * pixels;
 	along = vec2(t, UV.y);
