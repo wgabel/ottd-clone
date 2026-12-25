@@ -7,6 +7,9 @@ global uniform vec2 ink;
 #include "wind.gdshaderinc"
 // Copies that stand still each get their own gaps. Moving ones would flicker.
 uniform bool standing = false;
+// Widest stroke in pixels, and one color for all strokes unless it is negative.
+uniform float thickest = 1000.0;
+uniform vec3 own = vec3(-1.0);
 varying flat float seed;
 varying flat float width;
 varying flat float opacity;
@@ -43,7 +46,7 @@ void vertex() {
 	float px = w * pixels;
 	// Far away only outlines are left. Taper 3 marks lines that must not break up, such as rails.
 	if (taper < 2.5 && h(seed + 3.0) > (outline ? smoothstep(0.02, 0.22, px) : smoothstep(0.10, 0.60, px))) on = false;
-	w = max(w, 0.95 / pixels);
+	w = clamp(w, 0.95 / pixels, thickest / pixels);
 	width = w * pixels;
 	along = vec2(t, UV.y);
 	vec2 d = b.xy - a.xy;
@@ -64,6 +67,7 @@ void fragment() {
 	float r = noise(vec2(along.x * 9.0 + seed * 50.0, along.y * 1.5));
 	if (width > 2.2 && abs(along.y) > 0.72 + r * 0.5) discard;
 	if (width > 4.0 && along.x > 0.72 && noise(vec2(along.x * 5.0, along.y * 5.0 + seed * 90.0)) > 0.72) discard;
-	ALBEDO = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
+	vec3 c = own.x < 0.0 ? COLOR.rgb : own;
+	ALBEDO = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 	ALPHA = opacity;
 }

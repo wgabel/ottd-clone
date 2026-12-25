@@ -25,6 +25,22 @@ Procedural geography is combined with authored discoveries (e.g. a ruined dam, l
 
 Discovery, survey knowledge, territorial permission, physical accessibility, security and railway connectivity are independent. Radio restoration, surveys, recovered maps, contacts and contracts may reveal regions or grant rights. Bridges, tunnels and engineering capabilities can constrain actual access. Campaign milestones describe meaningful world changes within an open-ended sandbox, not mandatory levels.
 
+### Hills and mountains
+
+Approved by the project owner on 2026-12-25 and implemented.
+
+- About 60% of the world is flat. One map says where whole mountain regions are and how strong they are. Maps inside it choose the kind of mountain, the valleys and the single peaks.
+- The player chooses the height of the mountains when creating a world: flat, low, medium or tall. Medium is the default.
+- Land is **rock** where it is steeper than about 30° or higher than 40 m above the plain. Nothing can be built on rock. Everything else can be built on. The two always look different.
+- Track may climb. The limit is 7% and is an option of the world. It may be tuned after playtests.
+- Track lies at most 6 m below or above the natural land. A cutting or bank appears by itself. Removing the track restores the land.
+- An end in open ground lies on the land and a joined end takes the height of the other track. Each piece climbs evenly.
+- Tracks at different heights may lie side by side. Crossing over other track is not possible.
+- Depots stand level. Distance is measured on the map.
+- Mountains can hide track. The player turns the camera.
+
+Later: trains slow down on the way up, and tunnels. Not decided: bridges, water and shaping the land by hand.
+
 ## 3. Map actors and ownership
 
 A Map Actor is a persistent world entity with identity, spatial location or extent, and composable state/behavior. Examples: municipality, mine, farm, factory, salvage site, depot, mobile raider band. A map actor may own inventories, facilities, assets, production processes, needs, projects, agreements, relationships and contract offers. Not every actor has every capability. A location can contain multiple actors or facilities; ownership is distinct from location. Avoid a rigid type hierarchy.

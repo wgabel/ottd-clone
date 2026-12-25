@@ -20,7 +20,7 @@ internal static class Ink
     public static readonly Vector3 Sun = new Vector3(-0.72f, 0.70f, 0.12f).Normalized();
     private const float Span = 96, Reach = 9;
     private static ImageTexture? dabs;
-    private static readonly ShaderMaterial land = new();
+    private static readonly ShaderMaterial land = new(), folds = new();
     // Colors of light and shade that all shaders share.
     private static readonly string[] Tones = ["tone_shade", "tone_deep", "tone_corner", "tone_haze"];
 
@@ -34,15 +34,20 @@ internal static class Ink
     }
 
     public static ShaderMaterial Strokes(bool standing, Vector3 sway = default) => Material("ink", -4, ("standing", standing), ("sway", sway));
+    // Strokes on rock. They stay thin when the view comes close.
+    public static ShaderMaterial Folds() => Material(folds, "ink", -4, ("standing", false), ("thickest", 4.5f));
     public static ShaderMaterial Glints() => Material("glint", -3, ("sun", Sun));
-    public static ShaderMaterial Ground() => Material(land, "ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach));
+    public static ShaderMaterial Ground() => Material(land, "ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach), ("sun", Sun));
+    // Summits above this many metres are covered with ash.
+    public static void Ashes(float from) => land.SetShaderParameter("ash_from", from);
 
     // Gives the ground, light and shade the colors of a map. Models get theirs when they are made.
     public static void Wear(Palette p)
     {
         foreach (var (tone, color) in Tones.Zip([p.Shade, p.Deep, p.Corner, p.Haze])) RenderingServer.GlobalShaderParameterSet(tone, Palette.Paint(color));
-        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter) })
+        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash) })
             land.SetShaderParameter(name, Palette.Paint(colors));
+        folds.SetShaderParameter("own", Palette.Paint(p.Crease));
         // Seen only beyond the edge of the ground.
         RenderingServer.SetDefaultClearColor(new(p.Haze));
     }

@@ -1,6 +1,6 @@
-// Bare ground. The texture of dabs holds only the shapes of brush strokes: how far away the middle of the dab is, and its
+// The ground, flat or raised. The texture of dabs holds only the shapes of brush strokes: how far away the middle of the dab is, and its
 // own random number. Color comes from noise at that middle, so each dab is one flat color and the picture never repeats.
-// The maps of the world decide what the ground is made of.
+// The maps of the world decide what the ground is made of. Rock is drawn exactly where the rules forbid building.
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 #include "brush.gdshaderinc"
@@ -11,6 +11,11 @@ uniform sampler2D dabs : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float span;
 uniform float reach;
 varying vec3 at;
+varying vec3 up;
+// How bare the land is, with rock above 1, and whether somebody dug here.
+varying vec2 bare;
+// How deep the place lies below its surroundings.
+varying float foot;
 varying vec3 shade;
 varying vec3 lit;
 
@@ -21,6 +26,12 @@ uniform vec3 stone[4];
 uniform vec3 petals[3];
 // Needles and leaves under trees.
 uniform vec3 litter[2];
+// Rock where it is dry and where it is wet, and ash on summits above some height.
+uniform vec3 cliff[2];
+uniform vec3 slate[2];
+uniform vec3 ash[2];
+uniform float ash_from = 140.0;
+uniform vec3 sun;
 
 // A soft wash with only a few flat strokes left crisp on top. V is the smooth tone and w that of the dab.
 vec3 wash(vec3 a, vec3 b, vec3 c, vec3 d, float v, float w, float own) {
@@ -29,14 +40,14 @@ vec3 wash(vec3 a, vec3 b, vec3 c, vec3 d, float v, float w, float own) {
 }
 
 // Spot is the place in the world. P and q are shifted, so that every world has its own strokes.
-vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm) {
+vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm, float lean) {
 	vec4 here = textureLod(soil, on_sheet(spot), 0.0);
 	float broad = noise(p * vec2(0.017, 0.022) + 5.0), fine = noise(p * vec2(0.09, 0.14) + 31.0);
 	float w = noise(q * vec2(0.017, 0.022) + 5.0) * 0.6 + noise(q * vec2(0.09, 0.14) + 31.0) * 0.4 + (d.b - 0.5) * 0.3;
 	float v = broad * 0.6 + fine * 0.4;
 	// Wet land is darker.
-	v = (v - 0.5) * 1.5 + 0.58 - here.r * 0.26 + (d.b - 0.5) * 0.12;
-	w = (w - 0.5) * 1.6 + 0.58 - here.r * 0.26;
+	v = (v - 0.5) * 1.5 + 0.58 - here.r * 0.26 + (d.b - 0.5) * 0.12 + lean;
+	w = (w - 0.5) * 1.6 + 0.58 - here.r * 0.26 + lean;
 	// Blades of grass reach over the edge of a splat. They fade before they get too small to see.
 	float detail = 1.0 - smoothstep(0.1, 0.3, metres);
 	vec4 s = texture(splats, p / SPLATS);
@@ -88,7 +99,46 @@ vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm) {
 	return mix(c, mix(mix(grass[1], grass[2], 0.3), c, 0.62), calm);
 }
 
-void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+// Pen strokes down the shaded side of a hill, light ones towards the sun, and dust where rock begins.
+vec3 sloped(vec3 c, vec2 p, vec3 n, float k, float own, float metres) {
+	if (n.y < 0.985) {
+		vec2 down = normalize(n.xz), t = vec2(dot(p, vec2(-down.y, down.x)), dot(p, down));
+		float g = max(1.0, floor(metres * 2.2 + 0.5)), z = noise(vec2(t.x * 0.62 / g, t.y * 0.075 / g) + 9.0);
+		if (k < 0.60 && z > 0.70 - (0.60 - k) * 0.45) c *= mix(tone_shade, vec3(1.0), 0.35);
+		else if (k > 0.80 && z > 0.80 - (k - 0.80) * 0.6) c = mix(c, grass[4], 0.5);
+	}
+	float low = foot + (own - 0.5) * 0.22;
+	if (low > 0.16) c = mix(c, earth[1], 0.55);
+	if (low > 0.30) c = mix(c, earth[0] * 0.7, 0.45);
+	return c;
+}
+
+// Strokes run down each face. The result is the paint in the sun, and in the shade in the last argument.
+vec3 rocky(vec2 p, vec3 n, vec4 d, float calm, float wet, out vec3 dark, out float b) {
+	vec2 side = length(n.xz) > 0.05 ? normalize(vec2(-n.z, n.x)) : vec2(1.0, 0.0);
+	vec2 s = n.y > 0.93 ? p * vec2(0.5, 0.8) : vec2(dot(p, side), at.y * 1.15 + dot(p, vec2(side.y, -side.x)) * 0.35);
+	float big = 1.0 + calm * 1.2;
+	b = noise(s * vec2(0.42, 0.09) / big) * 0.6 + noise(s * vec2(1.1, 0.22) / big + 7.0) * 0.4;
+	float own = hash(floor(n.xz * 7.0) + floor(n.y * 5.0) + 3.0), tone = own * 0.55 + noise(s * 0.07 + own * 9.0) * 0.5;
+	float dry = 1.0 - wet + (noise(p * 0.012 + 40.0) - 0.5) * 0.5 + (d.b - 0.5) * 0.16;
+	vec3 c = dry > 0.55 ? mix(cliff[0], cliff[1], tone) : mix(slate[0], slate[1], tone);
+	c *= 1.0 - 0.17 * step(0.64, b);
+	// Ash gathers where it is not too steep, with an edge torn by dabs.
+	if (at.y + (d.b - 0.5) * 22.0 + (noise(p * 0.045) - 0.5) * 26.0 - (1.0 - n.y) * 26.0 > ash_from) c = b > 0.45 ? ash[1] : ash[0];
+	float t = dot(n, sun) + (b - 0.5) * 0.42;
+	dark = mix(c * tone_shade * 0.9, tone_deep, 0.42) * (t < -0.30 ? 0.68 : t < -0.02 ? 0.86 : 1.0);
+	vec3 bright = t > 0.36 ? c * vec3(1.20, 1.08, 0.97) + vec3(0.04, 0.015, 0.0) : t > 0.06 ? c * vec3(0.86, 0.77, 0.82) : dark;
+	if (t > 0.62 && noise(s * vec2(0.9, 0.16) + 61.0) > 0.74) bright = mix(bright, ash[1], 0.4);
+	if (foot + (b - 0.5) * 0.3 > 0.45) { bright *= mix(tone_shade, vec3(1.0), 0.6); dark *= 0.84; }
+	return bright;
+}
+
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	up = NORMAL;
+	bare = UV;
+	foot = UV2.x;
+}
 
 void fragment() {
 	// Calm from high above, where only the network matters.
@@ -96,15 +146,30 @@ void fragment() {
 	vec2 p = at.xz + shift;
 	vec4 d = texture(dabs, p / span);
 	float plain = noise(p * vec2(0.017, 0.022) + 5.0) * 0.6 + noise(p * vec2(0.05, 0.065) + 31.0) * 0.4;
-	vec3 c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain));
+	// Faces of rock and of earthworks are flat. Grass is round.
+	vec3 face = normalize(cross(dFdy(at), dFdx(at)));
+	if (face.y < 0.0) face = -face;
+	// A steep wall is earth down to its foot.
+	bool dug = bare.y > (face.y < 0.8 ? 0.02 : 0.5), rock = bare.x + (layer_paint ? (d.b - 0.5) * 0.10 + (noise(at.xz * 0.55) - 0.5) * 0.10 : 0.0) > 1.0 && !dug;
+	vec3 n = dug ? face : normalize(up);
+	float k = dot(n, sun), lean = at.y > 0.0 ? (k - sun.y) * 3.6 + min(at.y, 60.0) * 0.003 : 0.0;
+	vec3 c;
+	if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
+	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
+	if (layer_paint && !dug && at.y > 0.0) c = mix(sloped(c, p, n, k, d.b, metres), c, calm * 0.4);
 	if (show_map) {
 		// Ten steps from sand to deep blue. Red and green belong to signals.
 		float share = floor(textureLod(shown, on_sheet(at.xz), 0.0).r * 9.99) / 9.0;
 		c = share < 0.5 ? mix(vec3(0.86, 0.74, 0.50), vec3(0.62, 0.62, 0.60), share * 2.0) : mix(vec3(0.62, 0.62, 0.60), vec3(0.16, 0.28, 0.52), share * 2.0 - 1.0);
 	}
 	float b = noise(at.xz * vec2(0.8, 3.1)) - 0.5;
-	lit = linear(grained(pooled(c * vec3(1.12, 1.05, 0.98), at.xz), at.xz * 0.7));
-	shade = linear(grained(pooled(mix(c * tone_shade, tone_deep, 0.4), at.xz), at.xz * 0.7));
+	vec3 bright = c * vec3(1.12, 1.05, 0.98), dark = mix(c * tone_shade, tone_deep, 0.4);
+	if (rock && !show_map) {
+		float rough;
+		bright = rocky(p, face, d, calm, textureLod(soil, on_sheet(at.xz), 0.0).r, dark, rough);
+	} else if (k < 0.05) bright = dark;
+	lit = linear(grained(pooled(bright, at.xz), at.xz * 0.7));
+	shade = linear(grained(pooled(dark, at.xz), at.xz * 0.7));
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

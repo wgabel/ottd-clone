@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Transport.Presentation;
 using Transport.World;
@@ -21,7 +22,15 @@ internal partial class GroundSheet : MeshInstance3D
 
     public GroundSheet()
     {
-        Mesh = new PlaneMesh { Size = new(16000, 16000), Material = paint };
+        // The same material paints raised land. The plane has no slope, no rock and no earthworks.
+        const float far = 8000;
+        var plane = Sketch.Arrays();
+        plane[(int)Godot.Mesh.ArrayType.Vertex] = new Vector3[] { new(-far, 0, -far), new(far, 0, -far), new(far, 0, far), new(-far, 0, far) };
+        plane[(int)Godot.Mesh.ArrayType.Normal] = Enumerable.Repeat(Vector3.Up, 4).ToArray();
+        plane[(int)Godot.Mesh.ArrayType.TexUV] = new Vector2[4];
+        plane[(int)Godot.Mesh.ArrayType.TexUV2] = new Vector2[4];
+        plane[(int)Godot.Mesh.ArrayType.Index] = new int[] { 0, 1, 2, 0, 2, 3 };
+        Mesh = Sketch.Surface(new(), plane, paint, 0);
         CastShadow = ShadowCastingSetting.Off;
         var splats = Image.CreateFromData(Splats.Size, Splats.Size, false, Image.Format.Rgba8, Splats.Data);
         splats.GenerateMipmaps();

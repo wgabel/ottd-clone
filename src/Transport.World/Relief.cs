@@ -25,6 +25,8 @@ public readonly record struct LandShape(Mountains Mountains, int RockHeight = La
 {
     // 58% is 30 degrees.
     public const int DefaultRockHeight = 40, DefaultRockSlope = 58;
+    // No land rises above this many metres. It is the sum of the largest single summit and all that can be added to it.
+    public int Highest => (int)Math.Ceiling(370 * Scale);
     internal double Scale => Mountains switch { Mountains.Low => 0.55, Mountains.Medium => 1, Mountains.Tall => 1.6, _ => 0 };
 }
 

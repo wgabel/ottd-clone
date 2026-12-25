@@ -23,6 +23,7 @@ internal static class TerrainTests
         Rules();
         RandomTrack();
         Growth();
+        Drawing();
     }
 
     private static void Land()
@@ -217,5 +218,73 @@ internal static class TerrainTests
             (bare, kept) = (bare + all.Length - trees.Length, kept + trees.Length);
         }
         Check(bare > 200 && kept > 200, "nothing grows on rock and hills keep their plants");
+    }
+
+    // The land that clients draw is the land of the rules, except for cuttings and banks around track.
+    private static void Drawing()
+    {
+        var railway = World();
+        var land = railway.Land;
+        foreach (var x in new[] { 8140, 8300 }) railway.Place(new(x, x == 8140 ? 10420 : 10540), new(x == 8140 ? 8360 : 8460, x == 8140 ? 10420 : 10540));
+        var ground = new Earthworks(land, [.. railway.Tracks.Select(t => new BuiltTrack(t.Path, t.StartHeightMm, t.EndHeightMm))]);
+
+        // Corners that neighbouring windows share are the same in both, also where track crosses the border.
+        var corners = new Dictionary<(double, double), LandCorner>();
+        var middle = new Window(8192, 10240, 8448, 10496);
+        int shared = 0, moved = 0;
+        foreach (var w in new[] { middle, new(7936, 10240, 8192, 10496), new(8192, 10496, 8448, 10752), new(8448, 10240, 8704, 10496) })
+        {
+            var mesh = new LandMesh(ground, w);
+            foreach (var c in mesh.Corners)
+            {
+                if (corners.TryGetValue((c.X, c.Y), out var other)) { shared++; if (other != c) throw new Exception($"Seam at {c.X}, {c.Y}"); }
+                corners[(c.X, c.Y)] = c;
+                if (!c.Dug && Math.Abs(c.Height - land.At(c.X, c.Y).Height) > 0.3) throw new Exception("Land is drawn at a wrong height");
+                if (!c.Dug) continue;
+                moved++;
+                if (!railway.Tracks.Any(t => t.Path.Within(c.X, c.Y, Earthworks.Reach))) throw new Exception("Earth moved far from track");
+            }
+            for (int i = 0; i < mesh.Triangles.Count; i += 3)
+            {
+                var (a, b, c) = (mesh.Corners[mesh.Triangles[i]], mesh.Corners[mesh.Triangles[i + 1]], mesh.Corners[mesh.Triangles[i + 2]]);
+                if ((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X) <= 0) throw new Exception("Triangle is turned over");
+            }
+        }
+        Check(shared > 60 && moved > 1000, $"drawn land matches the rules, {shared} shared corners and {moved} in cuttings and banks");
+
+        // The ground under the ballast is level with the track everywhere, so rails are never buried and never float.
+        double off = 0;
+        foreach (var track in railway.Tracks)
+            for (long mm = 0; mm <= track.Path.LengthMm; mm += 500)
+            {
+                var p = track.Path.PointAt(mm);
+                foreach (double side in new[] { -3, 0, 3 })
+                {
+                    var q = p.Offset(side);
+                    off = Math.Max(off, Math.Abs(ground.At(q.X, q.Y).Height - track.HeightMm(mm) / 1000d));
+                }
+            }
+        Check(off < 0.05, $"ground follows the track within {off * 1000:F0} mm");
+        Check(new Earthworks(land, []).At(8250, 10420) is { Dug: false } wild && wild.Height == land.At(8250, 10420).Height, "without track the land is as it was");
+
+        // A line of sight stops at the first land in its way.
+        var random = new Random(3);
+        int highest = land.IsFlat ? 0 : new LandShape(Mountains.Medium).Highest;
+        for (int i = 0; i < 300; i++)
+        {
+            double turn = random.NextDouble() * Math.Tau, x = 8420 + random.Next(-300, 300), y = 10000 + random.Next(-300, 300), rx = Math.Cos(turn) * 0.9, ry = Math.Sin(turn) * 0.9;
+            var hit = ground.Hit(x, y, highest, rx, ry);
+            double down = Math.Abs(rx) > Math.Abs(ry) ? (hit.X - x) / rx : (hit.Y - y) / ry, h = highest - down;
+            if (Math.Abs(h - ground.At(hit.X, hit.Y).Height) > 0.2) throw new Exception("Line of sight misses the land");
+            for (double d = 0; d < down - 1; d += 1)
+                if (ground.At(x + d * rx, y + d * ry).Height > highest - d + 0.01) throw new Exception("Line of sight goes through a mountain");
+        }
+        Console.WriteLine("PASS lines of sight stop at the land");
+
+        var flat = new Earthworks(new(Seed, default), [new(PineCrossing.Line)]);
+        Check(new LandMesh(flat, new(0, 0, 256, 256)) is { Triangles.Count: 0, Folds.Count: 0 } && flat.At(0, 0) == default, "flat land needs no triangles");
+        var tall = new Relief(Seed, new(Mountains.Tall));
+        double top = Regions.SelectMany(r => Enumerable.Range(0, 10000).Select(i => tall.At(r.X + i % 100 * 24, r.Y + i / 100 * 24).Height)).Max();
+        Check(top > 200 && top <= new LandShape(Mountains.Tall).Highest, "no land is higher than promised");
     }
 }

@@ -11,7 +11,7 @@ public static class Preview
     public static ScenerySnapshot Scene(uint seed, bool railway) =>
         new(seed, ForestGenerator.Version, [new Forest(0, 0, 105, 58291, 80, Thing.Conifer)], []) { Alignment = railway ? PineCrossing.Line : null };
     // Scenery around the track players have built. The planted forest belongs to worlds that began as Pine Crossing.
-    public static ScenerySnapshot World(uint seed, bool pineForest, ImmutableArray<RailPath> built, LandShape land = default) =>
+    public static ScenerySnapshot World(uint seed, bool pineForest, ImmutableArray<BuiltTrack> built, LandShape land = default) =>
         (pineForest ? Scene(seed, false) : new ScenerySnapshot(seed, ForestGenerator.Version, [], [])) with { Built = built, Land = land };
 
     // Preserve the sampling grid while skipping intervals entirely outside the view.
