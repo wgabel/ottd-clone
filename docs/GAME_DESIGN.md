@@ -10,7 +10,7 @@ A railway logistics and civilization reconstruction game in a grimdark post-coll
 - Reconstruction: enable settlements and industries to recover through material deliveries and investment.
 - Discovery: uncover geography, survivors, lost infrastructure and knowledge.
 - Autonomy: the world evolves independently of player actions.
-- Emergent progression: productive capacity, access and knowledge replace XP and arbitrary unlocks.
+- Emergent progression: productive capacity, access and knowledge replace XP. [Cards](#upgrades-and-cards) earned by connecting and supplying places shape each scenario.
 - Risk: disruptions, scarcity and hostile actors make logistics consequential.
 
 Short feedback loops include loading, deliveries and visible production; medium loops include repairs, trade and new routes; long loops include regional recovery and industrial specialization. These are design hypotheses to playtest, not claims about measured dopamine. Avoid daily rewards, compulsory mission chains and unnecessary micromanagement.
@@ -311,7 +311,7 @@ Offered -> accepted -> active -> completed, failed or cancelled. Unaccepted offe
 
 System-generated contracts arise from actor needs, projected shortages, surplus, projects and available compensation. Before asking for more, an actor takes into account what accepted contracts should already bring. Authored contracts use the same lifecycle/objective/effect framework for unique discoveries and narratives.
 
-Rewards may include physical resources, locomotive parts, vehicles, workshop access, favorable future trade, knowledge, maps, regional visibility, territorial permission or explicit world changes. Material rewards must have an identified source and physical destination with capacity; no magical global inventory. Authored scenario grants may explicitly create assets as accounted sources.
+Rewards may include physical resources, locomotive parts, vehicles, workshop access, favorable future trade, knowledge, maps, regional visibility, territorial permission or explicit world changes. Material rewards must have an identified source and physical destination with capacity; no magical global inventory. Authored scenario grants and [basic cards](#upgrades-and-cards) may explicitly create assets as accounted sources.
 
 Example: a governor requests delivery of security equipment to an outpost. Delivery can restore its capability and cause raiders to retreat through normal threat behavior. An authored outcome may instead explicitly defeat/remove a designated threat or danger zone if the narrative warrants it. The governor grants access to a new region and reveals survey information. These are separate effects from the physical delivery.
 
@@ -325,31 +325,65 @@ Capabilities arise from operational infrastructure, knowledge, installed equipme
 
 ### Upgrades and cards
 
-Approved by the project owner on 2026-12-25 as a first version to iterate on. Not implemented. Numbers are starting values.
+Approved by the project owner on 2026-12-25 as a first version to iterate on. Not implemented. Numbers are starting values and have not been tested.
 
-Upgrades make every scenario play differently, depending on which cards and locomotives the player ends up with. Every actor has the same three systems, each with levels I to III. Levels add to the original value and do not multiply each other.
+Supplies decide how well a place works. Cards decide what it can become, and they are the only source of improvements and new kinds of work. Upgrades have no maximum and there is no limit on how many an actor, the player or a scenario can have. The railway is the natural limit, because a stronger place needs more deliveries. The system should be rewarding first.
 
-| System | Effect per level |
+The player chooses one card from three each time one of these happens:
+
+- The first delivery to an actor.
+- A completed contract. Larger contracts give rarer cards.
+- A completed city amenity.
+- Half of the deposit of a dormant site has been salvaged. This always offers a blueprint.
+
+The player may decline all three for some additional goods, and can keep any number of cards for later.
+
+| Tier | Cards |
 | --- | --- |
-| Output | +30% full output and +30% supplies used |
-| Efficiency | -20% supplies used for the same output |
-| Storage | +50% storage |
+| Basic, common | A direct gift: 100 free tracks, a free wagon for a random resource, or an amount of a resource added at once to an actor |
+| Advanced, uncommon | An improvement of one actor or of all trains |
+| Rare | A blueprint or a new type of locomotive |
 
-A completed contract above a minimum size gives its payment and a choice of one card from three. The player may decline all three for some additional goods.
+An **improvement** works at once and costs nothing. The player chooses the actor. The same improvement can be used again and again.
 
-- An **actor card** raises one system of one actor by one level. The player chooses the actor, which must be of the kind on the card. It works after 20, 40 or 80 t of steel for level I, II or III has been delivered there.
-- A **railway card** applies to all trains of the player: +15% speed or one more wagon.
-- A **locomotive card** gives a new type of locomotive. It is rare and comes only from large contracts.
+| Improvement | Effect of each one |
+| --- | --- |
+| Output | +30% of the original full output and of the original supplies used |
+| Efficiency | Supplies last 25% longer. After n of them the actor uses 1 / (1 + 0.25 n) of the original amount |
+| Storage | +50% of the original storage |
+| Train speed | +15% of the original speed for all trains |
+| Train length | One more wagon for all trains |
+
+Higher speed lengthens braking and more wagons need longer passing loops, so both ask for changes to the track.
+
+A **blueprint** adds a new kind of work to an actor and never replaces what it does already. The player chooses a suitable actor that meets the requirement and delivers about 80 t of steel and 40 t of timber. The work starts once they have arrived. An actor can have any number of blueprints, including the same one twice. Tonnes per game day at full output:
+
+| Blueprint | Goes on | Requires | Uses | Gives |
+| --- | --- | --- | --- | --- |
+| Railworks | Steelworks | Condition 80% | 6 steel, 2 timber | 8 track parts |
+| Deep mine | Coal mine | Condition 80% | 5 food, 1 tools | 25 coal |
+| Greenhouses | Farm | Condition 70% | 5 coal, 1 tools | 45 food |
+| Charcoal kiln | Sawmill | None | 1 food | 6 coal |
+| Titan forge | Emptied Titan wreck | 80 workers | 15 scrap, 8 coal, 4 food | 15 steel |
+| Power plant | City | 400 people | 10 coal | +25% full output for actors within 3 km |
+| Recycling yard | City | 400 people | 1 tools | 5 scrap |
+| Tool factory | City | Workshop | 3 steel, 3 timber | 6 tools |
 
 Rules of the draw:
 
-- A scenario uses about two thirds of all cards. Its seed chooses them.
-- One of the three cards suits the actor that gave the contract.
-- At least one of the three can be used now. Upgrades at their highest level never appear.
+- The draw is partly random. Every card can appear in every scenario, but the seed makes some more common than others, so scenarios play differently.
+- One of the three cards suits the actor that caused the draw.
+- At least one of the three can be used now.
 - The draw is saved, so reloading does not change it.
 - Cards do not carry over to other scenarios.
 
-Cards are a bonus. Repairs, amenities and ordinary locomotives stay available through barter, so contracts remain optional.
+Repairs, amenities and ordinary locomotives stay available through barter, so contracts remain optional.
+
+Not decided:
+
+- What track costs. Free tracks and the Railworks mean nothing until it costs something. The length of one track is also open.
+- Whether a wagon carries only one kind of resource, as a free wagon for a random resource suggests. Wagons have no kind today.
+- The amounts given by basic cards and the chance of each tier.
 
 | Locomotive | Speed | Wagons | Character |
 | --- | ---: | ---: | --- |
@@ -358,7 +392,7 @@ Cards are a bonus. Repairs, amenities and ordinary locomotives stay available th
 | Express | 72 km/h | 4 | Frees the track quickly |
 | Relic engine | 54 km/h | 8 | Rare find |
 
-A wagon carries 20 t. A rough calculation of one connected region suggested that transport cards help while trains are short and output cards help once there are enough. It also showed that demand for steel and timber stops when cities have their amenities, so track and upgrades should cost materials. The cost of track is not decided. The calculation left out track, traffic and workers.
+A wagon carries 20 t. A rough calculation of one connected region suggested that transport cards help while trains are short and output cards help once there are enough. It also showed that demand for steel and timber stops when cities have their amenities, so track and blueprints should cost materials. The calculation left out track, traffic and workers.
 
 ## 11. Events and decisions
 
@@ -403,7 +437,7 @@ Each gameplay increment must expose configurable CLI commands and read-only quer
 
 ## 16. Open decisions and scope limits
 
-Confirmed direction: grimdark reconstruction; autonomous scenario-independent world; hybrid railway ownership/municipal investment; barter without universal currency; actors that live at a base level without supplies and decline no further; dormant salvage sites; upgrades through cards; procedural world plus authored discoveries; material/time construction; sandbox milestones; optional contracts; unified operational supply; ownership decided by place; no reserved goods; lost cargo is the player's loss and does not reduce the contract; penalties for failed contracts; people and animals as passengers; people as a city resource; capped upgradeable stockpiles; basic starting resources; events and roaming threats with damage/defense.
+Confirmed direction: grimdark reconstruction; autonomous scenario-independent world; hybrid railway ownership/municipal investment; barter without universal currency; actors that live at a base level without supplies and decline no further; dormant salvage sites; upgrades without limits and only through cards; procedural world plus authored discoveries; material/time construction; sandbox milestones; optional contracts; unified operational supply; ownership decided by place; no reserved goods; lost cargo is the player's loss and does not reduce the contract; penalties for failed contracts; people and animals as passengers; people as a city resource; capped upgradeable stockpiles; basic starting resources; events and roaming threats with damage/defense.
 
 Proposed details to validate: everything marked *proposed* above, actor-specific barter utility, storage compatibility, construction service reach, exact contract cancellation/reward settlement, energy allocation, production response curves, offscreen simulation optimization, event pause policy, threat resolution and difficulty tuning. All example names, quantities and milestones are illustrative. Competing railway AI, individual citizens, commuting and passengers who choose their own route, tactical combat and advanced politics are deferred or excluded from initial scope.
 
