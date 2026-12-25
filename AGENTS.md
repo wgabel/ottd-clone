@@ -37,6 +37,8 @@ Never start coding a new system or gameplay feature until the project owner has 
 
 Never invent rules. If something has not been decided, ask the owner. Mark your own ideas as proposals and do not write them into the documents as decisions. Do not reintroduce ideas the owner has rejected.
 
+Describe every system on a [system card](docs/GAME_DESIGN.md#system-cards). Use few uniform rules without exceptions, and do not add rules that protect the player from bad luck.
+
 Design with the implementation in mind. Keep each system simple, clearly defined and consistent with good programming practice. Tell the owner when a system is too complicated, needs odd exceptions or contradicts its own idea.
 
 This applies to every agent and to changes of existing gameplay behavior. Fixes that restore already approved behavior do not need a new description.

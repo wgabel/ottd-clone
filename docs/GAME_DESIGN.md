@@ -15,6 +15,38 @@ A railway logistics and civilization reconstruction game in a grimdark post-coll
 
 Short feedback loops include loading, deliveries and visible production; medium loops include repairs, trade and new routes; long loops include regional recovery and industrial specialization. These are design hypotheses to playtest, not claims about measured dopamine. Avoid daily rewards, compulsory mission chains and unnecessary micromanagement.
 
+### System cards
+
+Approved by the project owner on 2026-12-25 as a first iteration. Every system is described on a card with the same fields. The cards are kept in the Systems tab of the [design spreadsheet](https://docs.google.com/spreadsheets/d/1kjMCIFjhXb0mduT4AftapH7gjkTb8waoHTY8QFzDzfE/edit).
+
+| Field | Question |
+| --- | --- |
+| Name | What do we call it? |
+| Part of | Which bigger system does it belong to? |
+| Purpose | Why does the game need it? |
+| Is | What is it, in one sentence? |
+| Has | What does it remember? |
+| Does | What happens by itself, and when? |
+| Player | What can the player do with it? |
+| Takes | What does it get, and from which system? |
+| Gives | What does it pass on, and to which system? |
+| Not decided | What is still missing? |
+
+1. One short sentence per line, and at most three lines per field.
+2. Does never names a special case, such as "except cities".
+3. Every system named on a card has its own card.
+4. If one card gives something, another card takes it.
+
+A system without a purpose is removed. One that needs more than three lines in a field is split. One that takes or gives nothing is not connected to the game. In code, Has is what gets saved, Does is what the simulation runs and Player is the list of commands.
+
+From big to small:
+
+- World: Actor (Recipe), Train (Wagon), Track, Deposit
+- Player: Warehouse, Card, Contract
+- Resource, which moves between them
+
+Actor and Card are filled in and Contract is almost empty. The owner fills in the other cards step by step. The longer texts about actors, cards and industries below are older. A filled card replaces them where they disagree.
+
 ## 2. Scenarios and world
 
 A scenario configures a common simulation, not a separate rules implementation. It defines seed, geography parameters, actor instances, initial inventories, equipment, infrastructure, knowledge, access, policies, threats, authored discoveries and milestone objectives.
@@ -424,8 +456,7 @@ Waiting for the card one is looking for is part of the idea of random rewards. T
 Rules of the draw:
 
 - The draw is partly random. Every card can appear in every scenario, but the seed makes some more common than others, so scenarios play differently.
-- One of the three cards suits the actor that caused the draw.
-- At least one of the three can be used now.
+- All cards are played in one way: the player drags a card from the place that stores them and drops it on its target. There are no exceptions.
 - The draw is saved, so reloading does not change it.
 - Cards do not carry over to other scenarios.
 
