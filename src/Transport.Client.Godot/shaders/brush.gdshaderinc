@@ -3,6 +3,9 @@ global uniform bool layer_paint;
 global uniform bool layer_grain;
 // Soft light: wide warm and cold patches on the land, and haze.
 global uniform float soft;
+// Shade multiplies a color and is mixed with a deep tone. Both belong to the style of the map.
+global uniform vec3 tone_shade;
+global uniform vec3 tone_deep;
 
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
 float noise(vec2 p) {

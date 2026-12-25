@@ -49,6 +49,7 @@ internal static class RailwayTests
         BlocksAndSignals();
         Ways();
         Saves();
+        Styles();
         Curves();
         RandomLayouts();
     }
@@ -223,7 +224,7 @@ internal static class RailwayTests
             catch (InvalidDataException) { return; }
             throw new Exception($"Accepted a save with {name}");
         }
-        Damaged("old format", n => n["Version"] = 6);
+        Damaged("old format", n => n["Version"] = 7);
         Damaged("negative clock", n => n["Tick"] = -1);
         Damaged("no tracks", n => n["Railway"]!["Tracks"] = null);
         Damaged("a missing track", n => n["Railway"]!["Tracks"]![0] = null);
@@ -240,7 +241,37 @@ internal static class RailwayTests
         Damaged("a missing signal", n => n["Railway"]!["Signals"]![0] = null);
         Damaged("invalid rules", n => n["Railway"]!["Rules"]!["MinRadius"] = 0);
         Damaged("unknown content", n => n["Trains"] = 1);
-        Console.WriteLine("PASS reject 17 kinds of damaged or outdated saves");
+        Damaged("an unknown style", n => n["Looks"]!["Style"] = "Swamp");
+        Damaged("a numbered style", n => n["Looks"]!["Style"] = 1);
+        Console.WriteLine("PASS reject 19 kinds of damaged or outdated saves");
+    }
+
+    // The seed chooses the look of a map unless the player does. Two maps that differ only in style play alike.
+    private static void Styles()
+    {
+        var counts = new int[MapStyles.Count];
+        for (uint seed = 0; seed < 30000; seed++) counts[(int)new Session(seed).Style]++;
+        Check(counts.All(c => c is > 9600 and < 10400), "every style is about equally likely");
+        Check(Enum.GetValues<MapStyle>().Length == MapStyles.Count && Enum.GetValues<MapStyle>().All(s => MapStyles.Parse(s.Name()) == s), "every style has a name");
+        Check(new Session(4000000000).Style == new Session(4000000000).Style, "a seed always gives the same style");
+        foreach (string[] world in new[] { [], new[] { "--pine-crossing" } })
+        {
+            var games = Enum.GetValues<MapStyle>().Select(s => Session.Create(["--seed", "5", "--style", s.Name(), .. world])).ToArray();
+            for (int i = 0; i < games.Length; i++)
+            {
+                foreach (string command in new[] { "track build 0 300 600 300", "signal add 300 300", "depot add 0 300", "depot add 600 300",
+                    "train create 1", "train attach 1 locomotive", "train attach 1 wagon 3", "train send 1 2" }) games[i].Apply(command.Split(' '));
+                games[i].Run(400);
+                games[i] = Session.FromJson(games[i].ToJson());
+                games[i].Run(333);
+                Check(games[i].Style == (MapStyle)i, "a chosen style survives saving");
+            }
+            var states = games.Select(g => JsonNode.Parse(g.ToJson())!.AsObject()).ToArray();
+            foreach (var state in states) Check(state.Remove("Looks"), "looks stand apart in a save");
+            Check(states.Select(s => s.ToJsonString()).Distinct().Count() == 1, "style never changes the game");
+            Check(Session.FromJson(states[0].ToJsonString()).Style == MapStyles.Of(5), "without looks the seed decides");
+        }
+        Console.WriteLine("PASS map styles from the seed, by choice and through saves");
     }
 
     private static void Curves()

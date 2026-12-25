@@ -18,12 +18,15 @@ public partial class Main : Node3D
     };
     private readonly Godot.Environment picture = new()
     {
-        BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color("75646f"),
+        BackgroundMode = Godot.Environment.BGMode.ClearColor,
         AmbientLightSource = Godot.Environment.AmbientSource.Disabled, ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled
     };
     private readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal };
     private readonly Label caption = new();
-    private Session game = Session.PineCrossing(Seed);
+    // The first map always shows the main style of the game.
+    private Session game = Session.PineCrossing(Seed, style: MapStyle.AutumnSteppe);
+    // What is on screen. F9 changes only this, never the map.
+    private MapStyle shown;
     private Railway railway => game.Railway;
     private readonly SceneryTiles scenery;
     private (RailMap? Map, bool Shown, ImmutableArray<RailPath> Paths) rails = (null, true, []);
@@ -60,7 +63,10 @@ public partial class Main : Node3D
     public Main()
     {
         Ink.Register();
-        (scenery, posts, models) = (new(), new(), new());
+        shown = game.Style;
+        var palette = Palette.Of(shown);
+        (scenery, posts, models) = (new(palette), new(), new(palette));
+        Ink.Wear(palette);
     }
 
     public override void _Ready()
@@ -98,6 +104,16 @@ public partial class Main : Node3D
         AddChild(files);
         RunArguments(OS.GetCmdlineUserArgs());
         ShowScenery(true);
+    }
+
+    private void Wear(MapStyle style)
+    {
+        if (shown == style) return;
+        shown = style;
+        var palette = Palette.Of(style);
+        Ink.Wear(palette);
+        scenery.Wear(palette);
+        models.Wear(palette);
     }
 
     // Follows the camera, the track and the R key. Cheap when nothing changed, so it runs every frame.
@@ -212,6 +228,7 @@ public partial class Main : Node3D
         }
         if (building) ToggleBuilder();
         game = opened;
+        Wear(game.Style);
         inspector.Choose(null, null);
         stale = true;
         fraction = 0;
@@ -412,6 +429,11 @@ public partial class Main : Node3D
         else if (key.Keycode == Key.F6) Tell($"Soft light {(Lens.ToggleLight(picture, posts) ? "on" : "off")}");
         else if (key.Keycode == Key.F7) Tell($"Anti-aliasing {Lens.NextSmoothing(GetViewport())}");
         else if (key.Keycode == Key.F8) Tell($"Highlights {(Ink.Toggle(2) ? "on" : "off")}");
+        else if (key.Keycode == Key.F9)
+        {
+            Wear((MapStyle)(((int)shown + 1) % MapStyles.Count));
+            Tell($"Style {Palette.Of(shown).Title}{(shown == game.Style ? "" : ", only a preview")}");
+        }
         else if (key.Keycode == Key.F1)
         {
             Tell($"Paint {Ink.NextGround()}");

@@ -23,6 +23,9 @@ internal static class Ink
     public static readonly Vector3 Sun = new Vector3(-0.72f, 0.70f, 0.12f).Normalized();
     private const float Span = 96, Reach = 9;
     private static ImageTexture? dabs;
+    private static readonly ShaderMaterial soil = new();
+    // Colors of light and shade that all shaders share.
+    private static readonly string[] Tones = ["tone_shade", "tone_deep", "tone_corner", "tone_haze"];
 
     public static ShaderMaterial Paint(bool standing, Vector3 sway = default) => Material("paint", 0, ("standing", standing), ("sun", Sun), ("sway", sway));
     // Paint for things that move. It carries its own ambient occlusion, drawn just before that of the map.
@@ -35,7 +38,19 @@ internal static class Ink
 
     public static ShaderMaterial Strokes(bool standing, Vector3 sway = default) => Material("ink", -4, ("standing", standing), ("sway", sway));
     public static ShaderMaterial Glints() => Material("glint", -3, ("sun", Sun));
-    public static ShaderMaterial Ground() => Material("ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach), ("splats", Land.Picture()));
+    public static ShaderMaterial Ground() => Material(soil, "ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach), ("splats", Land.Picture()));
+
+    // Gives the ground, light and shade the colors of a map. Models get theirs when they are made.
+    public static void Wear(Palette p)
+    {
+        foreach (var (tone, color) in Tones.Zip([p.Shade, p.Deep, p.Corner, p.Haze])) RenderingServer.GlobalShaderParameterSet(tone, Palette.Paint(color));
+        foreach (var (name, colors) in new[] { ("ground", p.Ground), ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals) })
+            soil.SetShaderParameter(name, Palette.Paint(colors));
+        // Seen only beyond the edge of the ground.
+        RenderingServer.SetDefaultClearColor(new(p.Haze));
+        soil.SetShaderParameter("cold_dab", Palette.Paint(p.ColdDab));
+        soil.SetShaderParameter("warm_dab", Palette.Paint(p.WarmDab));
+    }
 
     // A sheet over the whole view that darkens places where surfaces meet.
     public static MeshInstance3D Contact() => Cover("contact", -8);
@@ -52,6 +67,7 @@ internal static class Ink
     public static void Register()
     {
         foreach (string layer in Layers) RenderingServer.GlobalShaderParameterAdd(layer, RenderingServer.GlobalShaderParameterType.Bool, true);
+        foreach (string tone in Tones) RenderingServer.GlobalShaderParameterAdd(tone, RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Zero);
         RenderingServer.GlobalShaderParameterAdd("ink", RenderingServer.GlobalShaderParameterType.Vec2, Outlines[outline].Look);
         RenderingServer.GlobalShaderParameterAdd("layer_paint", RenderingServer.GlobalShaderParameterType.Bool, true);
         RenderingServer.GlobalShaderParameterAdd("patches", RenderingServer.GlobalShaderParameterType.Int, Grounds[land].Patches);
@@ -96,9 +112,11 @@ internal static class Ink
         return on[layer];
     }
 
-    private static ShaderMaterial Material(string shader, int order, params (string Name, Variant Value)[] values)
+    private static ShaderMaterial Material(string shader, int order, params (string Name, Variant Value)[] values) => Material(new(), shader, order, values);
+
+    private static ShaderMaterial Material(ShaderMaterial material, string shader, int order, params (string Name, Variant Value)[] values)
     {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader"), RenderPriority = order };
+        (material.Shader, material.RenderPriority) = (GD.Load<Shader>($"res://shaders/{shader}.gdshader"), order);
         foreach (var (name, value) in values) material.SetShaderParameter(name, value);
         return material;
     }

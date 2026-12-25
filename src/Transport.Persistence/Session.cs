@@ -9,11 +9,14 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 7;
+    public const int SaveVersion = 8;
     public uint Seed { get; }
+    public MapStyle Style { get; }
     public Railway Railway { get; }
     public long Tick { get; private set; }
-    private sealed record Save(int Version, uint Seed, long Tick, RailState Railway);
+    // Looks stand apart from the state of the game. Without them the seed decides again.
+    private sealed record Save(int Version, uint Seed, long Tick, RailState Railway, Looks? Looks = null);
+    private sealed record Looks(MapStyle Style);
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
@@ -23,13 +26,15 @@ public sealed class Session
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
     };
 
-    public Session(uint seed, RailScenario? scenario = null) : this(seed, new Railway(scenario), 0) { }
+    public Session(uint seed, RailScenario? scenario = null, MapStyle? style = null) : this(seed, new Railway(scenario), 0, style) { }
 
-    private Session(uint seed, Railway railway, long tick) => (Seed, Railway, Tick) = (seed, railway, tick);
+    private Session(uint seed, Railway railway, long tick, MapStyle? style) =>
+        (Seed, Railway, Tick, Style) = (seed, railway, tick, style ?? MapStyles.Of(seed));
 
     public static Session Create(string[] options)
     {
         uint worldSeed = 12345;
+        MapStyle? style = null;
         var rules = new RailScenario();
         var seen = new HashSet<string>();
         for (int i = 0; i < options.Length; i++)
@@ -39,6 +44,7 @@ public sealed class Session
             if (key == "--pine-crossing") { rules = rules with { PineForest = true }; continue; }
             if (++i == options.Length) throw new InvalidDataException($"Missing value for {key}.");
             if (key == "--seed") { worldSeed = uint.Parse(options[i]); continue; }
+            if (key == "--style") { style = MapStyles.Parse(options[i]); continue; }
             int value = int.Parse(options[i]);
             rules = key switch
             {
@@ -56,13 +62,13 @@ public sealed class Session
                 _ => throw new InvalidDataException($"Unknown world option {key}. Type help world create.")
             };
         }
-        return rules.PineForest ? PineCrossing(worldSeed, rules) : new Session(worldSeed, rules);
+        return rules.PineForest ? PineCrossing(worldSeed, rules, style) : new Session(worldSeed, rules, style);
     }
 
     // The starting world of the desktop client. Its railway is ordinary track that players can change.
-    public static Session PineCrossing(uint seed = 12345, RailScenario? rules = null)
+    public static Session PineCrossing(uint seed = 12345, RailScenario? rules = null, MapStyle? style = null)
     {
-        var session = new Session(seed, (rules ?? new()) with { PineForest = true });
+        var session = new Session(seed, (rules ?? new()) with { PineForest = true }, style);
         session.Railway.LayPineCrossing();
         return session;
     }
@@ -121,7 +127,7 @@ public sealed class Session
 
     public string ToJson()
     {
-        return JsonSerializer.Serialize(new Save(SaveVersion, Seed, Tick, Railway.Capture()), Options);
+        return JsonSerializer.Serialize(new Save(SaveVersion, Seed, Tick, Railway.Capture(), new(Style)), Options);
     }
 
     public static Session FromJson(string text)
@@ -139,7 +145,7 @@ public sealed class Session
             }
             var save = JsonSerializer.Deserialize<Save>(text, Options)!;
             if (save.Tick < 0) throw new InvalidDataException("The save is damaged. Invalid clock.");
-            return new(save.Seed, Railway.Restore(save.Railway, save.Tick), save.Tick);
+            return new(save.Seed, Railway.Restore(save.Railway, save.Tick), save.Tick, save.Looks?.Style);
         }
         catch (Exception e) when (e is JsonException or ArgumentException or OverflowException)
         {

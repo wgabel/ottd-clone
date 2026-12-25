@@ -1,6 +1,7 @@
 // How dark a place gets where surfaces meet. The brush pattern comes from q, so q must stay with the surface.
 #include "brush.gdshaderinc"
 global uniform bool layer_contact;
+global uniform vec3 tone_corner;
 uniform highp sampler2D depth : hint_depth_texture, filter_nearest;
 uniform sampler2D dabs : repeat_enable, filter_nearest;
 uniform float span;
@@ -29,8 +30,8 @@ vec3 contact(vec3 p, vec3 n, vec2 uv, vec2 px, vec2 q, mat4 project, mat4 back) 
 	}
 	float o = clamp(pow(sum / float(COUNT) * 6.8, 0.85), 0.0, 1.0) * smoothstep(5.0, 14.0, wide);
 	if (layer_paint) o += (noise(q * vec2(0.9, 3.4)) - 0.5) * 0.28;
-	vec3 c = mix(vec3(1.0), vec3(0.66, 0.57, 0.77), smoothstep(0.20, 0.26, o));
-	c *= mix(vec3(1.0), vec3(0.60, 0.52, 0.70), smoothstep(0.38, 0.44, o));
+	vec3 c = mix(vec3(1.0), tone_corner, smoothstep(0.20, 0.26, o));
+	c *= mix(vec3(1.0), tone_corner * 0.91, smoothstep(0.38, 0.44, o));
 	c *= mix(vec3(1.0), vec3(0.36, 0.32, 0.36), smoothstep(0.60, 0.66, o));
 	return pow(c, vec3(2.2));
 }

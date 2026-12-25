@@ -38,11 +38,18 @@ To run your first train:
 | `F6` | Switch soft light, meaning haze, warm and cold patches and the glow around lamps, off or on. |
 | `F7` | Next kind of anti-aliasing: off, SMAA, MSAA 4x, both, supersampling. The game starts with both. |
 | `F8` | Switch highlights on metal and glass off or on. |
+| `F9` | Preview the next map style. The map keeps its own style, which returns when you open a game. |
 | `Ctrl+S`, `Ctrl+O` | Save and open. The terminal uses the same files. |
 
 The meter above the playback buttons shows frames per second, the time for one frame and the time the graphics card needs for it.
 
 Each lamp on a signal hangs on the side of the block it describes. Green means free. The number above a train turns orange while it waits and red after a crash or when it has no way.
+
+## Map styles
+
+![The same place in Autumn steppe, Cold valley and Violet desert](docs/map-styles.jpg)
+
+Every map has one of three styles: `autumn-steppe`, `cold-valley` or `violet-desert`. The seed picks it, and the same seed always gives the same style. Choose one yourself with `world create --style cold-valley`. `world status` shows it. A style changes only colors, never the game. The desktop game starts in Autumn steppe. See the [color principles](docs/COLORS.md).
 
 ## Play from the terminal
 
@@ -59,7 +66,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 
 | Command | Behavior |
 | --- | --- |
-| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. |
+| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
 | `track build X Y X2 Y2` | Lay track in whole metres. |
 | `track preview X Y X2 Y2` | Check track without placing it. |
