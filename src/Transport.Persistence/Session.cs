@@ -10,7 +10,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 9;
+    public const int SaveVersion = 10;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -38,11 +38,15 @@ public sealed class Session
         MapStyle? style = null;
         var rules = new RailScenario();
         Mountains? mountains = null;
+        // Applied before the other options, which can change what the player starts with.
+        bool steelGame = options.Contains("--steel");
+        if (steelGame) rules = RailScenario.SteelForTheCity;
         var seen = new HashSet<string>();
         for (int i = 0; i < options.Length; i++)
         {
             string key = options[i];
             if (!seen.Add(key)) throw new InvalidDataException($"Duplicate option {key}.");
+            if (key == "--steel") continue;
             if (key == "--pine-crossing") { rules = rules with { PineForest = true }; continue; }
             if (++i == options.Length) throw new InvalidDataException($"Missing value for {key}.");
             if (key == "--seed") { worldSeed = uint.Parse(options[i]); continue; }
@@ -73,6 +77,13 @@ public sealed class Session
                 "--max-digging" => rules with { MaxDigging = value },
                 "--rock-height" => rules with { RockHeight = value },
                 "--rock-slope" => rules with { RockSlope = value },
+                "--steel-goal" when steelGame => rules with { SteelGoal = value },
+                "--start-track" when steelGame => rules with { StartTrack = value },
+                "--start-locomotives" when steelGame => rules with { StartLocomotives = value },
+                "--start-wagons" when steelGame => rules with { StartWagons = value },
+                "--stop-time" when steelGame => rules with { StopTime = value },
+                "--steel-goal" or "--start-track" or "--start-locomotives" or "--start-wagons" or "--stop-time" =>
+                    throw new InvalidDataException($"{key} needs --steel."),
                 "--junction-lead" => rules with { JunctionLead = value },
                 _ => throw new InvalidDataException($"Unknown world option {key}. Type help world create.")
             };
@@ -109,6 +120,13 @@ public sealed class Session
             ["signal", "add", var x, var y, "--towards", var u, var v] => Railway.AddSignal(Point(x, y), Point(u, v)),
             ["signal", "turn", var x, var y] => Railway.TurnSignal(Point(x, y)),
             ["signal", "remove", var x, var y] => Railway.RemoveSignal(Point(x, y)),
+            ["track", "remove", var x, var y] => Railway.RemoveTrack(Point(x, y)),
+            ["station", "add", var x, var y] => Railway.AddStation(Point(x, y)),
+            ["station", "remove", var id] => Railway.RemoveStation(int.Parse(id)),
+            ["train", "route", var id, .. var stations] => Railway.RouteTrain(int.Parse(id), [.. stations.Select(int.Parse)]),
+            ["card", "take", var card] => Railway.TakeCard(int.Parse(card)),
+            ["card", "play", var card, "depot", var depot] => Railway.PlayCardOnDepot(int.Parse(card), int.Parse(depot)),
+            ["card", "play", var card, "actor", var actor] => Railway.PlayCardOnActor(int.Parse(card), int.Parse(actor)),
             ["depot", "add", var x, var y] => Railway.AddDepot(Point(x, y)),
             ["depot", "remove", var id] => Railway.RemoveDepot(int.Parse(id)),
             ["train", "create", var depot] => Railway.CreateTrain(int.Parse(depot)),

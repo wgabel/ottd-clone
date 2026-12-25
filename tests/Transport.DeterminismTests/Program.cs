@@ -2,6 +2,8 @@ using Transport.Presentation;
 using System.Text.Json;
 using Transport.World;
 
+if (args is ["industry"]) { IndustryTests.Run(); return; }
+
 static void Check(bool ok, string name)
 {
     if (!ok) throw new Exception(name);
@@ -174,3 +176,4 @@ LandTests.Run();
 TerrainTests.Run();
 RailwayTests.Run();
 TrainTests.Run();
+IndustryTests.Run();

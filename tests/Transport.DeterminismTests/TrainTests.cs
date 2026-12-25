@@ -302,6 +302,8 @@ internal static class TrainTests
 
     private static string Text(TrainView t) => $"{t with { Blocks = [] }} {string.Join(',', t.Blocks)}";
 
+    private static readonly string[] Steel = ["--steel", "--start-track", "20000", "--start-locomotives", "10", "--start-wagons", "80"];
+
     private static void RandomTraffic()
     {
         int arrivals = 0, crashes = 0, waits = 0, moves = 0, lost = 0;
@@ -309,11 +311,14 @@ internal static class TrainTests
         {
             int arrived = 0, crashed = 0, waited = 0, moved = 0, stranded = 0;
             var rng = new Random(seed);
-            var game = Session.Create(["--seed", $"{seed}", "--mountains", "flat"]);
+            // Some worlds have actors. Their railways lie around a steelworks.
+            bool steel = seed % 5 == 0;
+            var game = Session.Create(["--seed", $"{seed}", "--mountains", "flat", .. steel ? Steel : []]);
             var railway = game.Railway;
+            var (cx, cy) = steel && railway.Industry.Actors[1] is var works ? (works.X, works.Y) : (0, 0);
             BuildPoint Any()
             {
-                if (railway.Tracks.IsEmpty || rng.Next(6) == 0) return new(rng.Next(-300, 301), rng.Next(-300, 301));
+                if (railway.Tracks.IsEmpty || rng.Next(6) == 0) return new(cx + rng.Next(-300, 301), cy + rng.Next(-300, 301));
                 var path = railway.Tracks[rng.Next(railway.Tracks.Length)].Path;
                 var p = path.PointAt(rng.Next(3) switch { 0 => 0, 1 => path.LengthMm, _ => rng.NextInt64(path.LengthMm + 1) });
                 return new((int)Math.Round(p.X), (int)Math.Round(p.Y));
@@ -322,17 +327,18 @@ internal static class TrainTests
             {
                 var (a, b) = (Any(), Any());
                 int train = rng.Next(1, 12), depot = rng.Next(1, 9);
-                return rng.Next(30) switch
+                return rng.Next(steel ? 38 : 32) switch
                 {
                     < 8 => $"track build {a.X} {a.Y} {b.X} {b.Y}", < 11 => $"signal add {a.X} {a.Y}", 11 => $"signal add {a.X} {a.Y} --towards {b.X} {b.Y}",
                     12 => $"signal remove {a.X} {a.Y}", 13 => $"signal turn {a.X} {a.Y}", 14 => "track undo", < 18 => $"depot add {a.X} {a.Y}",
                     18 => $"depot remove {depot}", 19 => $"train stop {train}", < 22 => $"train start {train}", 22 => $"train remove {train}",
-                    _ => $"train send {train} {depot}"
+                    < 30 => $"train send {train} {depot}", < 32 => $"track remove {a.X} {a.Y}", < 34 => $"station add {a.X} {a.Y}", 34 => $"station remove {depot}",
+                    _ => $"train route {train} {rng.Next(1, 7)} {rng.Next(1, 7)}"
                 };
             }
             // Most railways start with a passing loop, and all get a depot at every open end.
-            if (seed % 4 != 0) foreach (string command in Loop) game.Apply(command.Split(' '));
-            for (int i = 0; i < 60; i++) if (Command() is var command && !command.StartsWith("track undo")) Try(game, command);
+            if (seed % 4 != 0 && !steel) foreach (string command in Loop) game.Apply(command.Split(' '));
+            for (int i = 0; i < 60; i++) if (Command() is var command && !command.StartsWith("track undo") && !command.StartsWith("track remove")) Try(game, command);
             foreach (var track in railway.Tracks)
                 foreach (long mm in new[] { 0, track.Path.LengthMm })
                     if (track.Path.PointAt(mm) is var p) Try(game, $"depot add {Math.Round(p.X)} {Math.Round(p.Y)}");

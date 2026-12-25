@@ -24,16 +24,21 @@ public sealed partial class Railway
 
     // The natural land. Track never changes it, so the order of building does not matter.
     public Relief Land { get; }
+    // Actors, contracts, cards and the player's supplies.
+    public Industry Industry { get; }
 
-    public Railway(RailScenario? rules = null, uint seed = 0)
+    public Railway(RailScenario? rules = null, uint seed = 0) : this(rules, seed, land => new((rules ?? new()).Validate(), seed, land)) { }
+
+    private Railway(RailScenario? rules, uint seed, Func<Relief, Industry> industry)
     {
         Rules = (rules ?? new RailScenario()).Validate();
         Land = new(seed, Rules.Land);
+        Industry = industry(Land);
     }
 
     private void Change(ImmutableArray<RailTrack> tracks, ImmutableArray<RailSignal> signals)
     {
-        Map = new(tracks, signals);
+        Map = new(tracks, signals, Stations.Select(s => s.At));
         (Tracks, Signals) = (tracks, signals);
         Renumber();
     }
@@ -97,6 +102,7 @@ public sealed partial class Railway
         {
             if (joint is not { } j) continue;
             if (Signals.Any(s => s.At == j)) return Reject("Remove the signal at this point first");
+            if (Stations.Any(s => s.At == j)) return Reject("A station stands here");
             if (Depots.Any(d => d.At == j)) return Reject("A depot stands at this end of track");
             if (Occupied(j)) return Reject(Busy);
         }
@@ -123,6 +129,8 @@ public sealed partial class Railway
             long cut = 0, fill = 0;
             string? error = path.Spans.Any(s => Math.Abs(s.Curvature) > 1d / Rules.MinRadius + 1e-12) ?
                 $"Minimum radius {Rules.MinRadius} m" : Obstacle(path, start, end) ?? Terrain(new(path, start, end, startHeight, endHeight), out cut, out fill);
+            if (error == null && TrackLeftMm is { } left && path.LengthMm > left)
+                error = $"Needs {Math.Ceiling(path.LengthMm / 1000m)} m of track and {left / 1000} m are left";
             if (error == null) return new(path, start, end, null, startHeight, endHeight, cut, fill);
             reason ??= error;
         }
@@ -146,8 +154,10 @@ public sealed partial class Railway
         // Nor may track cover an open end that lies close to its junction.
         for (int i = 0; i < Tracks.Length; i++)
             foreach (long at in new[] { 0L, Tracks[i].Path.LengthMm })
-                if (new TrackPoint(i, at) is var tip && tip != start && tip != end && Map.Sides(tip) is not (true, true) &&
+                if (RailMap.Resolve(Tracks, new(i, at)) is var tip && tip != start && tip != end && Map.Sides(tip) is not (true, true) &&
                     PoseAt(tip) is var p && path.Within(p.X, p.Y, 1)) return "Track overlap";
+
+        if (Industry.Actors.FirstOrDefault(a => path.Within(a.X, a.Y, Industry.Footprint)) is { } actor) return $"{actor.Kind.Title()} {actor.Id} is in the way";
 
         // Arc length bounds displacement. Skip a whole interval only if every point is safe.
         string? Check(long first, long last)
@@ -218,6 +228,7 @@ public sealed partial class Railway
         if (Tracks.IsEmpty) return "Nothing to undo.";
         if (Signals.Any(s => s.At.Track == Tracks.Length - 1)) return "Remove the signals on the latest track first.";
         if (Depots.Any(d => d.At.Track == Tracks.Length - 1)) return "Remove the depot on the latest track first.";
+        if (Stations.Any(s => s.At.Track == Tracks.Length - 1)) return "Remove the station on the latest track first.";
         if (Map.Pieces.Any(p => p.Track == Tracks.Length - 1 && !IsFree(p.Block))) return Busy;
         Change(Tracks.RemoveAt(Tracks.Length - 1), Signals);
         return null;
@@ -228,7 +239,7 @@ public sealed partial class Railway
     {
         if (Nearest(point) is not { } at) return (null, $"No track within {Rules.Snap} m.");
         if (Map.Sides(at) != null)
-            return (at, Signals.Any(s => s.At == at) ? "There is already a signal here." : "Place the signal beside the junction or end of track, not on it.");
+            return (at, Signals.Any(s => s.At == at) ? "There is already a signal here." : Stations.Any(s => s.At == at) ? "A station stands here." : "Place the signal beside the junction or end of track, not on it.");
         return (at, Occupied(at) ? Busy : null);
     }
 

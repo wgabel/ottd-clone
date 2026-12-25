@@ -6,7 +6,54 @@ using Transport.World;
 internal static class Views
 {
     internal static void Status(Session s) =>
-        Console.WriteLine($"seed={s.Seed} style={s.Style.Name()} tick={s.Tick} tracks={s.Railway.Tracks.Length} signals={s.Railway.Signals.Length} blocks={s.Railway.Map.BlockCount} depots={s.Railway.Depots.Length} trains={s.Railway.TrainCount}");
+        Console.WriteLine($"seed={s.Seed} style={s.Style.Name()} tick={s.Tick} tracks={s.Railway.Tracks.Length} signals={s.Railway.Signals.Length} blocks={s.Railway.Map.BlockCount} depots={s.Railway.Depots.Length} trains={s.Railway.TrainCount}{Game(s)}");
+
+    // Shown only in worlds with actors.
+    private static string Game(Session s)
+    {
+        var i = s.Railway.Industry;
+        return !s.Railway.Rules.Industry ? "" : $" stations={s.Railway.Stations.Length} steel_t={i.Delivered}/{s.Railway.Rules.SteelGoal} offers={i.Offers.Length} hand={i.Hand.Length}" +
+            $" track_left_m={Left(s.Railway.TrackLeftMm / 1000)} locomotives_left={Left(s.Railway.LocomotivesLeft)} wagons_left={Left(s.Railway.WagonsLeft)}" +
+            (i.FinishedAt is { } at ? $" finished_s={at / GameTime.TicksPerSecond}" : "");
+    }
+    private static string Left(long? amount) => amount?.ToString() ?? "unlimited";
+
+    private static string Goods(IEnumerable<(Resource Resource, decimal Tonnes)> goods) =>
+        string.Join(',', goods.Where(g => g.Tonnes > 0).Select(g => $"{g.Resource.ToString().ToLowerInvariant()}:{g.Tonnes:0.##}")) is { Length: > 0 } text ? text : "none";
+
+    internal static void Actors(Session s)
+    {
+        foreach (var a in s.Railway.Industry.Actors)
+        {
+            var recipe = Industry.RecipeOf(a.Kind);
+            string contracts = string.Join(' ', a.Contracts.Select(c => $"wants_{c.Resource.ToString().ToLowerInvariant()}={c.Delivered}/{c.Amount} completed={c.Completed}"));
+            Console.WriteLine($"actor={a.Id} kind=\"{a.Kind.Title()}\" at={a.X},{a.Y} makes={recipe.Makes?.ToString().ToLowerInvariant() ?? "none"} per_day_t={(recipe.Makes == null ? 0 : Industry.PartsPerTick(a) / 100m):0.##} upgrades={a.Upgrades}" +
+                $" stock_t={Goods(a.Stock.Select((parts, r) => ((Resource)r, decimal.Floor(parts * 100m / Industry.Tonne) / 100)))}{(contracts == "" ? "" : " " + contracts)}");
+        }
+        if (s.Railway.Industry.Actors.IsEmpty) Console.WriteLine("actors=0");
+    }
+
+    internal static void Stations(Session s)
+    {
+        foreach (var station in s.Railway.Stations)
+            Console.WriteLine($"station={station.Id} at={Point(s.Railway.PoseAt(station.At))} track={station.At.Track + 1} actor={station.Actor} kind=\"{s.Railway.Industry.Find(station.Actor)!.Kind.Title()}\"");
+        if (s.Railway.Stations.IsEmpty) Console.WriteLine("stations=0");
+    }
+
+    internal static void Cards(Session s)
+    {
+        var i = s.Railway.Industry;
+        for (int n = 0; n < i.Hand.Length; n++) Console.WriteLine($"card={n + 1} name=\"{i.Hand[n].Title()}\" effect=\"{i.Hand[n].Effect()}\"");
+        if (i.Hand.IsEmpty) Console.WriteLine("cards=0");
+        if (i.Offers.IsEmpty) { Console.WriteLine("offers=0"); return; }
+        Console.WriteLine($"offers={i.Offers.Length} choose={string.Join(' ', i.Offers[0].Cards.Select((c, n) => $"{n + 1}:\"{c.Title()}, {c.Effect()}\""))}");
+    }
+
+    internal static void Removal(Railway railway, BuildPoint point)
+    {
+        var (track, error) = railway.PreviewRemoval(point);
+        Console.WriteLine($"valid={error == null} track={(track is { } t ? $"{t + 1} length_m={Metres(railway.Tracks[t].Path.LengthMm)}" : "none")} reason=\"{error ?? "none"}\"");
+    }
 
     internal static void Rules(Session s)
     {
@@ -14,6 +61,7 @@ internal static class Views
         Console.WriteLine($"width_m={r.Width?.ToString() ?? "open"} height_m={r.Height?.ToString() ?? "open"} pine_forest={r.PineForest} ticks_per_second={GameTime.TicksPerSecond}");
         Console.WriteLine($"snap_m={r.Snap} min_track_m={r.MinTrack} min_radius_m={r.MinRadius} clearance_m={r.Clearance} junction_lead_m={r.JunctionLead}");
         Console.WriteLine($"mountains={r.Mountains.ToString().ToLowerInvariant()} rock_height_m={r.RockHeight} rock_slope_percent={r.RockSlope} max_slope_percent={r.MaxSlope} max_digging_m={r.MaxDigging}");
+        if (r.Industry) Console.WriteLine($"steel_goal_t={r.SteelGoal} start_track_m={Left(r.StartTrack)} start_locomotives={Left(r.StartLocomotives)} start_wagons={Left(r.StartWagons)} stop_time_s={r.StopTime}");
         Console.WriteLine($"vehicle_length_m={r.VehicleLength} speed_mps={r.Speed} acceleration_cmps2={r.Acceleration} braking_cmps2={r.Braking}");
     }
 
@@ -78,6 +126,7 @@ internal static class Views
                 { Mode: TrainMode.Crashed } => "crashed",
                 { Mode: TrainMode.Lost } => "lost",
                 { WaitingBlock: not null } => "waiting",
+                { Mode: TrainMode.Running, AtStation: true } => "loading",
                 { Mode: TrainMode.Running, Depot: not null } => "leaving",
                 { Mode: TrainMode.Running } => "running",
                 { Depot: not null } => "parked",
@@ -89,6 +138,7 @@ internal static class Views
             string height = s.Railway.PlaceInTrain(t.Id, 0) is { } place ? $" height_m={Metres(place.HeightMm)}" : "";
             string wait = t.WaitingBlock is not { } block ? "" : $" waiting_for_block={block + 1} held_by_train={Holders(trains, block)}" +
                 $" waiting_s={t.WaitTicks / (decimal)GameTime.TicksPerSecond:F1}";
+            string route = t.Route.IsEmpty && t.Cargo.Sum() == 0 ? "" : $" route={(t.Route.IsEmpty ? "none" : string.Join(',', t.Route))} next_station={t.NextStation?.ToString() ?? "none"} cargo_t={Goods(t.Cargo.Select((c, r) => ((Resource)r, (decimal)c)))} capacity_t={t.Capacity}";
             string reason = t.Mode switch
             {
                 TrainMode.Lost => " reason=\"No way to the destination. Start the train again once there is one.\"",
@@ -97,7 +147,7 @@ internal static class Views
             };
             Console.WriteLine($"train={t.Id} state={state} at={at}{height} destination={(t.Destination is { } goal ? $"depot{goal}" : "none")} locomotive={(t.Locomotive ? 1 : 0)} wagons={t.Wagons}" +
                 $" length_m={Metres(t.LengthMm)} speed_kmh={t.SpeedUm * GameTime.TicksPerSecond * 36 / 10_000_000m:F1}" +
-                $" blocks={(t.Blocks.IsEmpty ? "none" : string.Join(',', t.Blocks.Select(b => b + 1)))}{wait}{reason}");
+                $" blocks={(t.Blocks.IsEmpty ? "none" : string.Join(',', t.Blocks.Select(b => b + 1)))}{route}{wait}{reason}");
         }
         if (trains.IsEmpty) Console.WriteLine("trains=0");
     }
@@ -169,6 +219,9 @@ internal static class Views
             // One mark per vehicle at its middle, the front one last.
             for (int car = train.Wagons; car >= 0; car--)
                 if (s.Railway.PoseInTrain(train.Id, (2 * car + 1) * s.Railway.Rules.VehicleLength * 500L) is { } p) Put(p.X, p.Y, car == 0 ? '@' : 'o');
+        foreach (var station in s.Railway.Stations) Put(s.Railway.PoseAt(station.At).X, s.Railway.PoseAt(station.At).Y, 'S');
+        foreach (var actor in s.Railway.Industry.Actors) Put(actor.X, actor.Y, "CIWT"[(int)actor.Kind]);
+        if (s.Railway.Rules.Industry) Console.WriteLine("C coal mine  I iron mine  W steelworks  T city  S station");
         Console.WriteLine($"tick={s.Tick}  ^ forest  . hills  # rock  = rail  ! signal  1 one-way signal  D depot  @ locomotive  o wagon");
         for (int row = rows - 1; row >= 0; row--)
         {

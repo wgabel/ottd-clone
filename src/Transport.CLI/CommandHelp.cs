@@ -22,6 +22,7 @@ internal static class CommandHelp
             new("world create", "[--seed SEED] [OPTIONS]", "Reset the world and clock. " + Seed +
                 "\n--width M, --height M set centered extents independently. Omit for open axes." +
                 "\n--style autumn-steppe|cold-valley|violet-desert sets the colors of the map. Omit to let the seed choose. It never affects the game." +
+                "\n--steel starts the game Steel for the city, with actors, contracts, cards and few supplies. Its options are\n--steel-goal T (500), --start-track M (5000), --start-locomotives N (1), --start-wagons N (3) and --stop-time S (5)." +
                 "\n--pine-crossing starts with a railway through a forest. Default is an empty world." +
                 "\n--mountains flat|low|medium|tall sets how high mountains rise. Default medium. About 60% of the land is always flat. Pine Crossing is flat." +
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +
@@ -47,7 +48,9 @@ internal static class CommandHelp
                 $"\nIt climbs at most {railway.Rules.MaxSlope}% and lies at most {railway.Rules.MaxDigging} m below or above the land. It cannot cross mountain rock.", "track build -180 200 180 200"),
             new("track preview", "X Y X2 Y2", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs and how deep it cuts into the land.", "track preview -180 200 180 200"),
             new("track list", "", "List tracks with their ends, heights, length and the tracks they join."),
-            new("track undo", "", "Remove the latest track. Remove the signals on it first.")
+            new("track undo", "", "Remove the latest track. Remove the signals on it first."),
+            new("track remove", "X Y", $"Remove the whole track within {railway.Rules.Snap} m of X Y. Track that joined it stays.\nIts block must be free. Remove signals, stations and depots on it first. The track returns to your supply.", "track remove 0 200"),
+            new("track check", "X Y", "Show which track would be removed and why it cannot be, without removing it.", "track check 0 200")
         ]),
         ("Signals, blocks and ways", [
             new("signal add", "X Y [--towards X2 Y2]", $"Place a signal on track within {railway.Rules.Snap} m of X Y. It divides the track into blocks." +
@@ -60,7 +63,16 @@ internal static class CommandHelp
             new("route find", "X Y X2 Y2 [--towards X3 Y3]", "Show the shortest way for a train that only moves forward." +
                 "\nThe train may start to either side, or only to the side of X3 Y3 with --towards.", "route find -100 200 100 200")
         ]),
-        ("Depots and trains", [
+        ("Actors and cards", [
+            new("actor list", "", "List actors with what they make, their stock and what they ask for.\nEach completed contract lets you choose one of three cards."),
+            new("card list", "", "List the cards in your hand and the three to choose from."),
+            new("card take", "N", "Take card N of the three on offer into your hand.", "card take 1"),
+            new("card play", "N depot DEPOT | actor ACTOR", "Play card N of your hand on a depot or an actor. Track, locomotive and wagons go on a depot, better equipment on an actor.", "card play 1 depot 1")
+        ]),
+        ("Stations, depots and trains", [
+            new("station add", "X Y", $"Place a station on track within {railway.Rules.Snap} m of X Y and {Industry.Reach} m of an actor. Trains stop with their front there.", "station add 100 200"),
+            new("station remove", "N", "Remove a station that no route uses. Its block must be free.", "station remove 1"),
+            new("station list", "", "List stations with the actors they serve."),
             new("depot add", "X Y", $"Place a depot at the open end of track within {railway.Rules.Snap} m of X Y. Any number of trains fits inside.", "depot add -180 200"),
             new("depot remove", "N", "Remove an empty depot. Its block must be free.", "depot remove 1"),
             new("depot list", "", "List depots with their numbers and the trains inside."),
@@ -68,7 +80,8 @@ internal static class CommandHelp
             new("train attach", "N locomotive|wagon [COUNT]", $"Add a locomotive or wagons to a train parked in a depot. A train has at most one locomotive." +
                 $"\nEach vehicle takes up {railway.Rules.VehicleLength} m. COUNT is for wagons and defaults to 1.", "train attach 1 wagon 4"),
             new("train detach", "N locomotive|wagon [COUNT]", "Take a locomotive or wagons off a train parked in a depot.", "train detach 1 wagon"),
-            new("train send", "N DEPOT", "Send a parked train to another depot. It leaves when the first block is free.", "train send 1 2"),
+            new("train send", "N DEPOT", "Send a train to a depot, where it parks. It keeps its route. A parked train leaves when the first block is free.", "train send 1 2"),
+            new("train route", "N [STATION STATION ...]", "Give a train the stations that it visits again and again. Omit them to clear the route.\nAt each one it unloads what the actor uses and loads what another station on the route uses.\nStart a parked train with train start. It turns round in depots on its way.", "train route 1 1 2"),
             new("train stop", "N", "Brake to a stop. The train keeps the blocks it occupies.", "train stop 1"),
             new("train start", "N", "Start a train that was stopped or found no way.", "train start 1"),
             new("train remove", "N", "Take a train off the map wherever it is.", "train remove 1"),

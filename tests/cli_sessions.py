@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert observed == run("--session", "copy one.json", *query)
         assert query[0] not in ("block", "route") or observed in live, query
     assert "tick=360" in run(*session, "world", "status")
-    assert json.loads((folder/"working.json").read_text())["Version"] == 9
+    assert json.loads((folder/"working.json").read_text())["Version"] == 10
     print("PASS save, load and queries across processes")
 
     # Two trains pass each other. Every command runs in its own process and continues from the saved game.
@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as tmp:
     saved = (folder/"trains.json").read_bytes()
     for command, reason in (("depot add 300 0", "No open end"), ("depot add 0 0", "already a depot"), ("depot remove 9", "no depot 9"),
                             ("depot remove 2", "occupies"), ("train create 9", "no depot 9"), ("train attach 1 wagon", "parked"),
-                            ("train attach 1 boiler", "Unknown command"), ("train attach 1 wagon 0", "positive"), ("train send 1 1", "parked"),
+                            ("train attach 1 boiler", "Unknown command"), ("train attach 1 wagon 0", "positive"), ("train send 1 9", "no depot 9"),
                             ("train send 9 1", "no train 9"), ("train start 1", "already running"), ("train stop 9", "no train 9"),
                             ("signal remove 400 0", "occupies"), ("signal add 500 0", "occupies"), ("track undo", "occupies"),
                             ("track build 600 0 640 0", "depot"), ("track build 500 0 540 -20", "occupies")):
@@ -87,6 +87,41 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "always flat" in run("world", "create", "--pine-crossing", "--mountains", "tall", fail=True)
     assert "rock limits" in run("world", "create", "--rock-height", "0", fail=True)
     print("PASS hills, mountains and their limits across processes")
+
+    # The first game: supplies, stations, a route that repeats, a contract and a card. Every step is a new process.
+    steel = run("--script", str(root/"examples/steel.rail"))
+    assert "steel_t=0/500 offers=0 hand=0 track_left_m=5000 locomotives_left=1 wagons_left=3" in steel
+    assert 'station=2 at=877.081,774.989 track=6 actor=2 kind="Steelworks"' in steel and "cargo_t=iron:60 capacity_t=60" in steel
+    assert "wants_iron=20/60 completed=1" in steel and "offers=1 choose=1:" in steel and "cards=0" in steel and "card=1 name=" in steel
+    game = ("--session", "steel.json")
+    run(*game, "--script", "-", stdin=(root/"examples/steel.rail").read_text().split("simulation run 4100")[0])
+    before = (folder/"steel.json").read_bytes()
+    for command, reason in (("track build -9000 0 -6000 0", "m are left"), ("station add 0 0", "No track"), ("station add 2216 2205", "No actor"),
+                            ("station add 2401 2396", "already a station"), ("station remove 1", "Train 1 stops here"), ("station remove 7", "no station 7"),
+                            ("train route 1 1", "at least two"), ("train route 1 1 1", "twice in a row"), ("train route 1 1 9", "no station 9"),
+                            ("train route 1", "Stop the train"), ("train route 5 1 2", "no train 5"), ("train attach 1 wagon", "parked"),
+                            ("card take 1", "no cards"), ("card play 1 depot 1", "no card 1"), ("card play 1 sofa 1", "Unknown command"),
+                            ("track remove 2216 2205", "occupies"), ("track remove 0 0", "No track")):
+        error = run(*game, *command.split(), fail=True)
+        assert reason in error, (command, error)
+    assert "valid=False" in run(*game, "track", "check", "2216", "2205") and before == (folder/"steel.json").read_bytes()
+    for _ in range(4): run(*game, "simulation", "run", "1025")
+    assert run(*game, "train", "list") in steel and run(*game, "actor", "list") in steel and run(*game, "card", "list") in steel
+    assert run(*game, "card", "take", "1") and "hand=1" in run(*game, "world", "status")
+    run(*game, "train", "send", "1", "1")
+    run(*game, "simulation", "run", "8000")
+    assert "state=parked at=depot1" in run(*game, "train", "list")
+    run(*game, "train", "detach", "1", "wagon", "3")
+    assert "wagons_left=3" in run(*game, "world", "status")
+    run(*game, "track", "build", "2000", "0", "2000", "-500", fail=True)
+    run(*game, "track", "build", "3000", "-3000", "3100", "-3000")
+    left = run(*game, "world", "status").split("track_left_m=")[1].split()[0]
+    run(*game, "track", "remove", "3050", "-3000")
+    assert int(run(*game, "world", "status").split("track_left_m=")[1].split()[0]) == int(left) + 100
+    small = run("--script", "-", stdin="world create --steel --steel-goal 7 --start-track 99 --start-wagons 0 --stop-time 1\nworld status\n")
+    assert "steel_goal_t=7 start_track_m=99 start_locomotives=1 start_wagons=0 stop_time_s=1" in small
+    assert "needs --steel" in run("world", "create", "--steel-goal", "7", fail=True) and "no actors" in run("world", "create", "--steel", "--pine-crossing", "--mountains", "flat", fail=True)
+    print("PASS the first game across processes, its supplies and refusals")
 
     # Refused commands explain themselves and change nothing.
     before = (folder/"working.json").read_bytes()
@@ -129,7 +164,7 @@ with tempfile.TemporaryDirectory() as tmp:
     full = run("help")
     assert full == run("--help") == run("-h")
     for topic in ("world create", "world save", "world load", "world status", "track build", "track preview",
-                  "track undo", "track list", "land show", "signal add", "depot add", "depot remove", "depot list", "train create", "train attach", "train detach", "train send",
+                  "track undo", "track remove", "track check", "track list", "station add", "station remove", "station list", "actor list", "card list", "card take", "card play", "train route", "land show", "signal add", "depot add", "depot remove", "depot list", "train create", "train attach", "train detach", "train send",
                   "train stop", "train start", "train remove", "train list", "signal turn", "signal remove", "signal list", "block list", "route find",
                   "simulation run", "map render", "shell", "--script", "--session", "exit", "SEED"):
         detail = run("help", *topic.split())
@@ -161,10 +196,10 @@ world status
     assert "Missing value" in run("world", "create", "--style", fail=True)
     assert "Unknown world option" in run("world", "create", "--cars", "2", fail=True)
     assert "pine_forest=True" in run("--script", "-", stdin="world create --pine-crossing\nworld status\ntrack undo\n")
-    for version in (1, 2, 3, 4, 5, 6, 7, 8):
+    for version in range(1, 10):
         (folder/"old.json").write_text(json.dumps(dict(Version=version, Seed=12345, Tick=0, Edits=[])))
         assert f"format {version}" in run("--session", "old.json", "world", "status", fail=True)
-    for text in ("", "[]", "{", "{}", "null", '{"Version":9}', '{"Version":9,"Seed":1,"Tick":0,"Railway":null}'):
+    for text in ("", "[]", "{", "{}", "null", '{"Version":10}', '{"Version":10,"Seed":1,"Tick":0,"Railway":null}'):
         (folder/"junk.json").write_text(text)
         assert run("--session", "junk.json", "world", "status", fail=True).strip(), text
     print("PASS custom rules, Pine Crossing and rejected old or broken saves")

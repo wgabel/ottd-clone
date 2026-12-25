@@ -1,0 +1,41 @@
+# The first complete game. Bring 500 t of steel to the city. Nothing but cards brings more track, locomotives or wagons.
+world create --steel --seed 12345
+world status
+actor list
+map render 0 0 6000
+
+# A line from an iron mine to a steelworks, with a depot at each end where the train turns round.
+track build 2463 2463 2327 2316
+track build 2327 2316 2292 2280
+track build 2292 2280 919 887
+track build 919 887 891 846
+track build 891 846 878 798
+track build 878 798 879 748
+track build 879 748 889 690
+depot add 2463 2463
+depot add 889 690
+station add 2401 2396
+station add 878 775
+station list
+
+# One train that goes back and forth by itself. It turns round in the depots.
+train create 1
+train attach 1 locomotive
+train attach 1 wagon 3
+train route 1 1 2
+train start 1
+simulation run 1300
+train list
+simulation run 4100
+train list
+actor list
+
+# The first 40 t have completed a contract, so one of three cards may be chosen. Play it on a depot or an actor.
+card list
+card take 1
+card list
+card play 1 depot 1
+world status
+
+# Any track can be removed and returns to the supply, but not while a train uses its block.
+track check 2216 2205

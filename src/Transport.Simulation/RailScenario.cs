@@ -42,6 +42,18 @@ public sealed record RailScenario
     public int Acceleration { get; init; } = 50;
     public int Braking { get; init; } = 100;
 
+    // Whether actors stand on the map, how much steel cities need and what the player starts with. Null means no limit.
+    public bool Industry { get; init; }
+    public int SteelGoal { get; init; } = 500;
+    public int? StartTrack { get; init; }
+    public int? StartLocomotives { get; init; }
+    public int? StartWagons { get; init; }
+    // Seconds a train stands at a station.
+    public int StopTime { get; init; } = 5;
+
+    // The first complete game. Bring steel to the city with little track and one locomotive.
+    public static RailScenario SteelForTheCity => new() { Industry = true, StartTrack = 5000, StartLocomotives = 1, StartWagons = 3 };
+
     [JsonIgnore] public double TrackSpacing => Clearance + 0.25;
     // Micrometres per tick, and per tick squared, are whole numbers for every setting.
     [JsonIgnore] public long SpeedUm => Speed * 1_000_000L / GameTime.TicksPerSecond;
@@ -57,6 +69,9 @@ public sealed record RailScenario
         if (PineForest && Mountains != Mountains.Flat) throw new ArgumentException("Pine Crossing is always flat.");
         if (VehicleLength <= 0 || Speed <= 0 || Acceleration <= 0 || Braking <= 0)
             throw new ArgumentException("Expected positive train parameters.");
+        if (SteelGoal <= 0 || StopTime <= 0 || StartTrack < 0 || StartLocomotives < 0 || StartWagons < 0)
+            throw new ArgumentException("Expected a positive goal and stop time and nonnegative supplies.");
+        if (PineForest && Industry) throw new ArgumentException("Pine Crossing has no actors.");
         // Two trains must not pass through each other within one tick.
         if (2 * SpeedUm >= VehicleLength * 1_000_000L)
             throw new ArgumentException($"Trains of {VehicleLength} m vehicles must be slower than {VehicleLength * GameTime.TicksPerSecond / 2} m/s.");
