@@ -8,7 +8,7 @@ internal static class Sky
     // the same numbers.
     private const float Large = 2048, Small = 1266;
     private const int Size = 256;
-    // Places for rays around the view. Large is a multiple of the pitch, because rays drift with the large clouds.
+    // Metres between places for rays, and how many there are along each side of the area around the view.
     private const int Pitch = 32, Side = 26;
     // Metres per second. Layers that part slowly change the shape of the clouds.
     private static readonly Vector2 slow = new Vector2(0.92f, 0.39f) * 6, fast = new Vector2(0.97f, 0.22f) * 8;

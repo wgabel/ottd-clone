@@ -34,7 +34,8 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Pure red and green belong to signals. Use rust, ochre, olive, bone and violet for everything else.
 - Soft light puts thin cold haze and the shadows of drifting clouds over the land. Light is warm in the openings and cold under clouds. Strong glow belongs only to lamps and lit windows.
 - Clouds drift at about 6 m/s with the wind. Like wind they ignore pause and game speed. Land, plants and vehicles share one shadow, and things keep their own shadows under clouds.
-- Rays of light stand over the openings, lean towards the sun and move with them. They are faint, have soft streaked sides and never hide track or signals.
+- Rays of light are dust that the sun lights up, so they never move. A ray fades in when an opening comes over its place and fades out when a cloud does.
+- A ray points at the sun. It is narrow at the top and wide at the bottom, has a warm color and fades to nothing at the lower end. Rays are faint and never hide track or signals.
 - Clouds get weaker and rays disappear when the view gets very wide, so that the regions of the land stay readable.
 - Paint never gets brighter than white, or it would start to glow.
 - Paper grain is fixed to surfaces and stays about one pixel wide.
@@ -66,6 +67,7 @@ Do not bring these back without asking the owner.
 | Idea | Why it was rejected |
 | --- | --- |
 | Brush strokes on the ground that bend and flow | They looked like hills and valleys on flat land |
+| Rays of light that move with the clouds | Real rays stay in place and only fade in and out |
 | A grunge or dirt effect over the picture | The owner did not like it |
 | Blocks of pixels along the edges of models | Several versions did not reach the wanted look. The comic book replaced the idea |
 | Strong black outlines on everything | Too heavy. Ink in the color of the model looked best |
