@@ -239,7 +239,7 @@ internal static class TerrainTests
             {
                 if (corners.TryGetValue((c.X, c.Y), out var other)) { shared++; if (other != c) throw new Exception($"Seam at {c.X}, {c.Y}"); }
                 corners[(c.X, c.Y)] = c;
-                if (!c.Dug && Math.Abs(c.Height - land.At(c.X, c.Y).Height) > 0.3) throw new Exception("Land is drawn at a wrong height");
+                if (!c.Dug && c.Bare <= 1 && Math.Abs(c.Height - land.At(c.X, c.Y).Height) > 0.3) throw new Exception("Land is drawn at a wrong height");
                 if (!c.Dug) continue;
                 moved++;
                 if (!railway.Tracks.Any(t => t.Path.Within(c.X, c.Y, Earthworks.Reach))) throw new Exception("Earth moved far from track");
@@ -250,6 +250,30 @@ internal static class TerrainTests
                 if ((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X) <= 0) throw new Exception("Triangle is turned over");
             }
         }
+        // Squares of different sizes meet without gaps, close to track, at the border of rock and in the mesh for wide views.
+        int joints = 0, carved = 0;
+        foreach (int step in new[] { 2, 4 })
+        foreach (var w in new[] { middle, new(8960, 9728, 9216, 9984), new(8960, 9984, 9216, 10240) })
+        {
+            var mesh = new LandMesh(ground, w, step);
+            var known = mesh.Corners.ToDictionary(c => (c.X, c.Y), c => c.Height);
+            carved += mesh.Corners.Count(c => c.Large != default);
+            for (int i = 0; i < mesh.Triangles.Count; i++)
+            {
+                var (a, b) = (mesh.Corners[mesh.Triangles[i]], mesh.Corners[mesh.Triangles[i % 3 == 2 ? i - 2 : i + 1]]);
+                double length = Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);
+                if (a.X != b.X && a.Y != b.Y) continue;
+                for (double d = 1; d < length; d++)
+                {
+                    if (!known.TryGetValue((a.X + (b.X - a.X) * d / length, a.Y + (b.Y - a.Y) * d / length), out double h)) continue;
+                    joints++;
+                    if (Math.Abs(h - a.Height - (b.Height - a.Height) * d / length) > 0.02) throw new Exception($"Gap in the land beside {a.X}, {a.Y}");
+                }
+            }
+            if (mesh.Corners.Any(c => c.Large != default && c.Bare <= 1)) throw new Exception("Gully in land that can be built on");
+            if (mesh.Top > new LandShape(Mountains.Medium).Highest) throw new Exception("Rock is drawn too high");
+        }
+        Check(joints > 100 && carved > 1000, $"no gaps between fine and coarse land at {joints} places, and {carved} corners of gullies only in rock");
         Check(shared > 60 && moved > 1000, $"drawn land matches the rules, {shared} shared corners and {moved} in cuttings and banks");
 
         // The ground under the ballast is level with the track everywhere, so rails are never buried and never float.
@@ -282,7 +306,7 @@ internal static class TerrainTests
         Console.WriteLine("PASS lines of sight stop at the land");
 
         var flat = new Earthworks(new(Seed, default), [new(PineCrossing.Line)]);
-        Check(new LandMesh(flat, new(0, 0, 256, 256)) is { Triangles.Count: 0, Folds.Count: 0 } && flat.At(0, 0) == default, "flat land needs no triangles");
+        Check(new LandMesh(flat, new(0, 0, 256, 256)) is { Triangles.Count: 0 } && flat.At(0, 0) == default, "flat land needs no triangles");
         var tall = new Relief(Seed, new(Mountains.Tall));
         double top = Regions.SelectMany(r => Enumerable.Range(0, 10000).Select(i => tall.At(r.X + i % 100 * 24, r.Y + i / 100 * 24).Height)).Max();
         Check(top > 200 && top <= new LandShape(Mountains.Tall).Highest, "no land is higher than promised");

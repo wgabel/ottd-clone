@@ -15,7 +15,7 @@ internal sealed record Palette
     public required string[] Litter { get; init; }
 
     // Mountain rock from dark to light, where the land is dry and where it is wet. Ash lies on the highest summits. Crease
-    // is the ink along folds of rock.
+    // is the ink in the gullies of rock.
     public required string[] Cliff { get; init; }
     public required string[] Slate { get; init; }
     public required string[] Ash { get; init; }
