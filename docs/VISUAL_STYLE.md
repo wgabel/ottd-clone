@@ -65,9 +65,9 @@ The last picture is the map of moisture on `F9`, not the normal look.
 ![Mountains in the three styles](mountains.jpg)
 
 - Bare rock means that nothing can be built there, and grass means that it can. Never draw one as the other. The border follows the rules of the game and only its edge is brushed.
-- Rock has flat faces with hard folds. Grass hills are round, with pen strokes down the shaded side and light ones towards the sun.
-- Brush strokes run down each face of rock. Folds get broken pen strokes of uneven length.
-- Rock is warm where the land is dry and cool where it is wet. The foot of a cliff is darker. The highest summits are covered with pale ash.
+- Rock looks carved by water. Gullies run down the slope, small ones join large ones, and rounded ridges stand between them. The owner chose the mountains of the game Songs of Silence as the example. Grass hills are round, with pen strokes down the shaded side and light ones towards the sun.
+- Ink lies in the bottom of the gullies, in lines that swell and thin out on the way down. Never draw ink along the edges of triangles, and never show the triangles themselves. Brush strokes run down the slope too.
+- Rock is warm where the land is dry and cool where it is wet. The foot of a cliff is darker. The highest summits are covered with pale ash, which reaches farther down on ridges than in gullies.
 - Cuttings and banks show bare earth. A steep wall divides neighbouring tracks at different heights.
 - On flat land nothing changes. Strokes that suggest slopes appear only where there is one.
 
@@ -111,10 +111,12 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 
 ### Draw the land
 
-- `Relief.cs` in Transport.World gives the height and how bare a place is. `Earthworks.cs` in Transport.Presentation adds cuttings and banks and makes the triangles and folds of a tile. They are the same triangles that the rules use.
+- `Relief.cs` in Transport.World gives the height and how bare a place is. `Earthworks.cs` in Transport.Presentation adds cuttings and banks and makes the triangles of a tile. Land that can be built on has the same triangles as in the rules. Rock has smaller ones, every 2 m in close views and every 4 m in views wider than 500 m.
+- `Erosion.cs` in Transport.Presentation carves the gullies. It is a formula of the place, only for pictures, and the rules never read it.
 - `LandTiles.cs` turns them into meshes. The shader `ground.gdshader` paints both the flat plane and raised land, and draws rock where the land is barer than 1.
 - The camera and the loaded tiles take the height of the mountains into account. A click finds the first land in the line of sight.
-- Ink on rock disappears in views wider than 900 m.
+- The shader draws the ink of the gullies, so the ink switch hides it. Thin lines fade out in wide views.
+- Brushed borders of shadows move along the surface and never into it, or slopes would get specks of shadow.
 
 ### Add a model
 

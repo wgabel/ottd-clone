@@ -23,6 +23,7 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built)
     private const double Shoulder = 4, Lean = 0.8, Steep = 10, Wall = 20;
     public const double Reach = Shoulder + Steep + 4;
     public Relief Land { get; } = land;
+    private readonly Erosion erosion = new(land);
 
     public bool Near(double x, double y, double radius)
     {
@@ -30,9 +31,20 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built)
         return false;
     }
 
-    public Shaped At(double x, double y)
+    public Shaped At(double x, double y) => At(x, y, out _, out _);
+
+    public Shaped At(double x, double y, out Gully large, out Gully small)
     {
         var natural = Land.At(x, y);
+        (large, small) = (default, default);
+        if (natural.Rock)
+        {
+            double t = Math.Min(1, (natural.Bare - 1) / 0.3), share = t * t * (3 - 2 * t);
+            double shape = Land.Exact(x, y) + erosion.Carve(x, y, out large, out small);
+            natural = natural with { Height = natural.Height + (Math.Max(0, shape) - natural.Height) * share };
+            large = new(large.Across * share, large.Down * share);
+            small = new(small.Across * share, small.Down * share);
+        }
         if (Land.IsFlat || Closest(x, y) is not var (track, mm, distance)) return new(natural.Height, natural.Bare, false);
         double gap = Math.Max(0, distance - Shoulder), room = gap * Lean + Math.Max(0, gap - Steep) * Wall, rail = track.Height(mm);
         double height = Math.Clamp(natural.Height, rail - room, rail + room);
@@ -73,59 +85,66 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built)
 
 // A corner of the drawn land. The normal is that of the smooth land. Foot is how deep the place lies below its
 // surroundings, from 0 to 1.
-public readonly record struct LandCorner(double X, double Y, double Height, double NormalX, double NormalY, double Bare, bool Dug, double Foot);
-
-// A fold between two faces of rock, for a pen stroke. Bend is the cosine between their normals.
-public readonly record struct Fold((double X, double Y, double Height) A, (double X, double Y, double Height) B,
-    (double X, double Y, double Up) Left, (double X, double Y, double Up) Right, double Bend);
+public readonly record struct LandCorner(double X, double Y, double Height, double NormalX, double NormalY, double Bare, bool Dug, double Foot, Gully Large, Gully Small);
 
 // Triangles of one square window of raised land. Flat land has none, because clients draw it as one plane.
 public sealed class LandMesh
 {
-    private const int Cell = Relief.Cell, Fine = 8;
+    private const int Cell = Relief.Cell;
+    private readonly Earthworks ground;
+    private readonly Window window;
     public List<LandCorner> Corners { get; } = [];
     // Three numbers for each triangle, counterclockwise seen from above.
     public List<int> Triangles { get; } = [];
-    public List<Fold> Folds { get; } = [];
     public double Top { get; private set; }
 
-    // Edges of the window must lie on corners of the land.
-    public LandMesh(Earthworks ground, Window w)
+    // Edges of the window must lie on corners of the land. Rock has a corner every so many metres, 1, 2, 4 or 8. Squares near
+    // track have one every metre.
+    public LandMesh(Earthworks ground, Window w, int rock = 2)
     {
+        (this.ground, window) = (ground, w);
         if (ground.Land.IsFlat) return;
         var land = ground.Land;
-        long left = w.Left / Cell, low = w.Bottom / Cell;
-        int wide = (w.Right - w.Left) / Cell, deep = (w.Top - w.Bottom) / Cell;
-        var known = new Dictionary<(long, long), int>();
+        var known = new Dictionary<(int, int), int>();
 
-        for (long j = low; j < low + deep; j++)
-        for (long i = left; i < left + wide; i++)
+        for (int y = w.Bottom; y < w.Top; y += Cell)
+        for (int x = w.Left; x < w.Right; x += Cell)
         {
-            double a = land.Corner(i, j).Height, b = land.Corner(i + 1, j).Height, c = land.Corner(i, j + 1).Height, d = land.Corner(i + 1, j + 1).Height;
+            LandPoint a = Corner(x, y), b = Corner(x + Cell, y), c = Corner(x, y + Cell), d = Corner(x + Cell, y + Cell);
+            bool stone = a.Rock || b.Rock || c.Rock || d.Rock;
             // Squares near track are divided, so that cuttings and banks have their shape.
-            int parts = ground.Near((i + 0.5) * Cell, (j + 0.5) * Cell, Earthworks.Reach + Cell * 0.7072) ? Fine : 1;
-            if (parts == 1 && a + b + c + d == 0) continue;
-            bool rising = Relief.Rising(a, b, c, d);
-            for (int v = 0; v < parts; v++)
-            for (int u = 0; u < parts; u++)
+            int part = ground.Near(x + Cell / 2, y + Cell / 2, Earthworks.Reach + Cell * 0.7072) ? 1 : stone ? rock : Cell;
+            if (part == Cell && a.Height + b.Height + c.Height + d.Height == 0) continue;
+            bool rising = Relief.Rising(a.Height, b.Height, c.Height, d.Height);
+            for (int v = 0; v < Cell; v += part)
+            for (int u = 0; u < Cell; u += part)
             {
-                int step = Fine / parts;
-                long x = i * Fine + u * step, y = j * Fine + v * step;
-                int p = Put(x, y), q = Put(x + step, y), r = Put(x, y + step), s = Put(x + step, y + step);
-                if (rising) { Add(p, q, s); Add(p, s, r); } else { Add(p, q, r); Add(q, s, r); }
+                int p = Put(x + u, y + v), q = Put(x + u + part, y + v), r = Put(x + u, y + v + part), s = Put(x + u + part, y + v + part);
+                // Small squares of rock have their own best cut.
+                bool cut = stone && part < Cell ? Relief.Rising(Corners[p].Height, Corners[q].Height, Corners[r].Height, Corners[s].Height) : rising;
+                if (cut) { Add(p, q, s); Add(p, s, r); } else { Add(p, q, r); Add(q, s, r); }
             }
         }
-        Bend(ground, left, low, wide, deep);
 
-        // Numbers count eighths of a cell.
-        int Put(long x, long y)
+        LandPoint Corner(int x, int y) => land.Corner(x >> 3, y >> 3);
+        int Put(int x, int y)
         {
             if (known.TryGetValue((x, y), out int at)) return at;
-            double px = x * (double)Cell / Fine, py = y * (double)Cell / Fine;
-            var here = ground.At(px, py);
-            var (nx, ny) = Slope(x / (double)Fine, y / (double)Fine);
-            Top = Math.Max(Top, here.Height);
-            Corners.Add(new(px, py, here.Height, nx, ny, here.Bare, here.Dug, Foot((long)Math.Floor(x / (double)Fine), (long)Math.Floor(y / (double)Fine))));
+            var here = ground.At(x, y, out var large, out var small);
+            double height = here.Height;
+            // Meets squares with longer edges without a gap.
+            int dx = x & (rock - 1), dy = y & (rock - 1);
+            if (here.Bare > 1 && x % Cell == 0 && dy != 0) height = High(x, y - dy) + (High(x, y - dy + rock) - High(x, y - dy)) * dy / rock;
+            if (here.Bare > 1 && y % Cell == 0 && dx != 0) height = High(x - dx, y) + (High(x - dx + rock, y) - High(x - dx, y)) * dx / rock;
+            var (sx, sy) = Slope(x, y);
+            if (here.Bare > 1)
+            {
+                double share = Math.Min(1, (here.Bare - 1) / 0.25);
+                var (fx, fy) = Lean(x, y, 2);
+                (sx, sy) = (sx + (fx - sx) * share, sy + (fy - sy) * share);
+            }
+            Top = Math.Max(Top, height);
+            Corners.Add(new(x, y, height, -sx, -sy, here.Bare, here.Dug, Foot(x, y), large, small));
             return known[(x, y)] = Corners.Count - 1;
         }
         void Add(int a, int b, int c)
@@ -133,20 +152,26 @@ public sealed class LandMesh
             if (Corners[a].Height > 0 || Corners[b].Height > 0 || Corners[c].Height > 0) Triangles.AddRange([a, b, c]);
         }
         // Blended from the four corners around, so that divided squares fit their neighbours.
-        (double, double) Slope(double x, double y)
+        (double, double) Slope(int x, int y)
         {
-            long i = (long)Math.Floor(x), j = (long)Math.Floor(y);
-            double u = x - i, v = y - j;
+            int i = x >> 3, j = y >> 3;
+            double u = (x & 7) / 8d, v = (y & 7) / 8d;
             var (ax, ay) = Gradient(i, j);
-            if (u == 0 && v == 0) return (-ax, -ay);
+            if (u == 0 && v == 0) return (ax, ay);
             var (bx, by) = Gradient(i + 1, j);
             var (cx, cy) = Gradient(i, j + 1);
             var (dx, dy) = Gradient(i + 1, j + 1);
-            return (-((ax * (1 - u) + bx * u) * (1 - v) + (cx * (1 - u) + dx * u) * v), -((ay * (1 - u) + by * u) * (1 - v) + (cy * (1 - u) + dy * u) * v));
+            return ((ax * (1 - u) + bx * u) * (1 - v) + (cx * (1 - u) + dx * u) * v, (ay * (1 - u) + by * u) * (1 - v) + (cy * (1 - u) + dy * u) * v);
         }
-        (double, double) Gradient(long i, long j) =>
+        (double, double) Gradient(int i, int j) =>
             ((land.Corner(i + 1, j).Height - land.Corner(i - 1, j).Height) / (2 * Cell), (land.Corner(i, j + 1).Height - land.Corner(i, j - 1).Height) / (2 * Cell));
-        double Foot(long i, long j)
+        double Foot(int x, int y)
+        {
+            int i = x >> 3, j = y >> 3;
+            double u = (x & 7) / 8d, v = (y & 7) / 8d;
+            return u == 0 && v == 0 ? Depth(i, j) : (Depth(i, j) * (1 - u) + Depth(i + 1, j) * u) * (1 - v) + (Depth(i, j + 1) * (1 - u) + Depth(i + 1, j + 1) * u) * v;
+        }
+        double Depth(int i, int j)
         {
             double here = land.Corner(i, j).Height, sum = 0;
             foreach (var (a, b) in new[] { (2, 0), (-2, 0), (0, 2), (0, -2), (1, 1), (-1, 1), (1, -1), (-1, -1) }) sum += Math.Max(0, land.Corner(i + a, j + b).Height - here);
@@ -154,76 +179,16 @@ public sealed class LandMesh
         }
     }
 
-    // Finds hard folds between faces of rock and joins them into longer strokes where they go on straight.
-    private void Bend(Earthworks ground, long left, long low, int wide, int deep)
+    // Heights on even metres are used several times.
+    private const int Margin = 8;
+    private double[]? heights;
+    private double High(int x, int y)
     {
-        var land = ground.Land;
-        // One more square on every side. A fold belongs to the window that holds its first corner.
-        var faces = new Dictionary<((long, long), (long, long)), (double X, double Y, double Up, bool Rock)>();
-        var hard = new List<((long I, long J) A, (long I, long J) B, Fold Fold)>();
-        for (long j = low - 1; j <= low + deep; j++)
-        for (long i = left - 1; i <= left + wide; i++)
-        {
-            LandPoint a = land.Corner(i, j), b = land.Corner(i + 1, j), c = land.Corner(i, j + 1), d = land.Corner(i + 1, j + 1);
-            if (a.Bare + b.Bare + c.Bare + d.Bare < 0.5) continue;
-            if (Relief.Rising(a.Height, b.Height, c.Height, d.Height)) { Face((i, j), (i + 1, j), (i + 1, j + 1)); Face((i, j), (i + 1, j + 1), (i, j + 1)); }
-            else { Face((i, j), (i + 1, j), (i, j + 1)); Face((i + 1, j), (i + 1, j + 1), (i, j + 1)); }
-        }
-        var at = new Dictionary<(long, long), List<int>>();
-        for (int k = 0; k < hard.Count; k++)
-            foreach (var end in new[] { hard[k].A, hard[k].B })
-                if (at.TryGetValue(end, out var list)) list.Add(k); else at.Add(end, [k]);
-        var used = new bool[hard.Count];
-        foreach (int k in Enumerable.Range(0, hard.Count).OrderBy(k => hard[k].Fold.Bend).ThenBy(k => k).ToArray())
-        {
-            if (used[k]) continue;
-            used[k] = true;
-            var ends = new[] { hard[k].A, hard[k].B };
-            // Strokes have uneven lengths, the same ones every time.
-            int more = (int)((ends[0].I * 7 + ends[0].J * 13 + ends[1].I * 5 & 0x7fffffff) % 4);
-            for (int side = 0; side < 2; side++)
-                while (more > 0)
-                {
-                    var (tip, back) = (Place(ends[side]), Place(ends[1 - side]));
-                    int next = -1;
-                    double fit = 0.8;
-                    foreach (int n in at[ends[side]])
-                    {
-                        if (used[n]) continue;
-                        var far = Place(hard[n].A == ends[side] ? hard[n].B : hard[n].A);
-                        double cos = Cosine(tip.X - back.X, tip.Y - back.Y, tip.Height - back.Height, far.X - tip.X, far.Y - tip.Y, far.Height - tip.Height);
-                        if (cos > fit) (fit, next) = (cos, n);
-                    }
-                    if (next < 0) break;
-                    used[next] = true;
-                    ends[side] = hard[next].A == ends[side] ? hard[next].B : hard[next].A;
-                    more--;
-                }
-            Folds.Add(hard[k].Fold with { A = Place(ends[0]), B = Place(ends[1]) });
-        }
-
-        (double X, double Y, double Height) Place((long I, long J) p) => (p.I * Cell, p.J * Cell, land.Corner(p.I, p.J).Height);
-        static double Cosine(double ax, double ay, double az, double bx, double by, double bz) =>
-            (ax * bx + ay * by + az * bz) / Math.Sqrt((ax * ax + ay * ay + az * az) * (bx * bx + by * by + bz * bz));
-
-        void Face((long I, long J) a, (long I, long J) b, (long I, long J) c)
-        {
-            var (p, q, r) = (Place(a), Place(b), Place(c));
-            double ux = q.X - p.X, uy = q.Y - p.Y, uz = q.Height - p.Height, vx = r.X - p.X, vy = r.Y - p.Y, vz = r.Height - p.Height;
-            double x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.Sqrt(x * x + y * y + z * z);
-            bool rock = land.Corner(a.I, a.J).Bare + land.Corner(b.I, b.J).Bare + land.Corner(c.I, c.J).Bare > 3;
-            var face = (X: x / l, Y: y / l, Up: z / l, Rock: rock);
-            foreach (var (from, to) in new[] { (a, b), (b, c), (c, a) })
-            {
-                var key = from.CompareTo(to) < 0 ? (from, to) : (to, from);
-                if (!faces.Remove(key, out var other)) { faces.Add(key, face); continue; }
-                double bend = face.X * other.X + face.Y * other.Y + face.Up * other.Up;
-                var (first, last) = key;
-                if (!(face.Rock || other.Rock) || bend > 0.9 || first.Item1 < left || first.Item1 >= left + wide || first.Item2 < low || first.Item2 >= low + deep) continue;
-                var (one, two) = (Place(first), Place(last));
-                if (ground.At(one.X, one.Y).Dug || ground.At(two.X, two.Y).Dug) continue;
-                hard.Add((first, last, new(one, two, (face.X, face.Y, face.Up), (other.X, other.Y, other.Up), bend)));
-            }
-        }
+        int row = (window.Right - window.Left + 2 * Margin) / 2 + 1, i = (x - window.Left + Margin) / 2, j = (y - window.Bottom + Margin) / 2;
+        if ((x & 1) != 0 || (y & 1) != 0 || i < 0 || j < 0 || i >= row || j >= row) return ground.At(x, y).Height;
+        if (heights == null) Array.Fill(heights = new double[row * row], double.NaN);
+        ref double known = ref heights[j * row + i];
+        return double.IsNaN(known) ? known = ground.At(x, y).Height : known;
     }
+    private (double X, double Y) Lean(int x, int y, int by) => ((High(x + by, y) - High(x - by, y)) / (2 * by), (High(x, y + by) - High(x, y - by)) / (2 * by));
 }

@@ -121,7 +121,7 @@ internal partial class SceneryTiles : Node3D
     private void Sharpen(Node3D node)
     {
         foreach (var child in node.GetChildren().OfType<GeometryInstance3D>())
-            if (child.HasMeta("far")) child.Visible = width <= (float)child.GetMeta("far") && (Ink.Objects || !child.HasMeta("patch") || !(bool)child.GetMeta("patch"));
+            if (child.HasMeta("far")) child.Visible = width <= (float)child.GetMeta("far") && (!child.HasMeta("near") || width > (float)child.GetMeta("near")) && (Ink.Objects || !child.HasMeta("patch") || !(bool)child.GetMeta("patch"));
     }
 
     // Says what should be visible, and what of it is in the picture and not only throws shadows into it. Keeps every tile whose content is still right.
@@ -213,9 +213,12 @@ internal partial class SceneryTiles : Node3D
         tile.Node?.QueueFree();
         AddChild(tile.Node = new Node3D());
         (tile.Trees, tile.Extras, tile.Top) = (content.Trees, content.Extras, content.Land.Top);
-        var (ground, ink) = content.Land.Nodes();
-        if (ground != null) tile.Node.AddChild(ground);
-        if (ink != null) { ink.SetMeta("far", LandTile.InkFar); tile.Node.AddChild(ink); }
+        foreach (var (land, from, to) in content.Land.Nodes())
+        {
+            land.SetMeta("near", from);
+            land.SetMeta("far", to);
+            tile.Node.AddChild(land);
+        }
         for (int i = 0; i < Kinds; i++)
         {
             var (batch, piece) = (content.Batches[i], pieces[i]);
@@ -268,8 +271,7 @@ internal partial class SceneryTiles : Node3D
             batches[kind].Add(new(Lean(thing.X, thing.Y) * new Basis(Vector3.Up, (float)thing.Turn) * Basis.FromScale(Vector3.One * thing.Size), new((float)thing.X, Height(thing.X, thing.Y), (float)thing.Y)), Colors.White);
         }
         foreach (var track in snapshot.Built) Track(batches, track, bounds);
-        // Neighbouring tiles draw different strokes.
-        return new([.. batches.Select(b => b.ToArray())], count, new(new(shaped, bounds), bounds.Left * 31 + bounds.Bottom));
+        return new([.. batches.Select(b => b.ToArray())], count, new(land, snapshot.Built, bounds));
 
         float Height(double x, double y) => (float)shaped.At(x, y).Height;
         // Low things lie along a slope.
