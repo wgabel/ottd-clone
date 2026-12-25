@@ -168,8 +168,9 @@ void fragment() {
 		float rough;
 		bright = rocky(p, face, d, calm, textureLod(soil, on_sheet(at.xz), 0.0).r, dark, rough);
 	} else if (k < 0.05) bright = dark;
-	lit = linear(grained(pooled(bright, at.xz), at.xz * 0.7));
-	shade = linear(grained(pooled(dark, at.xz), at.xz * 0.7));
+	vec3 day = daylight(open_sky(at.xz - sun.xz / sun.y * at.y));
+	lit = linear(grained(day * bright, at.xz * 0.7));
+	shade = linear(grained(day * dark, at.xz * 0.7));
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

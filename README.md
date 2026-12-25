@@ -34,7 +34,7 @@ To run your first train:
 | `Space`, `1` to `4` | Pause and choose the speed. |
 | `F1`, `F2`, `F4`, `F5` | Switch the paint, ambient occlusion, grain or wind off or on. Without paint there are no brush marks, patches, flowers or rubble. Turn off ambient occlusion first if the game runs slowly. |
 | `F3` | Next strength of the ink outlines: full, medium, off. |
-| `F6` | Switch soft light, meaning haze, warm and cold patches and the glow around lamps, off or on. |
+| `F6` | Switch soft light, meaning haze, the shadows of drifting clouds and the glow around lamps, off or on. |
 | `F7` | Next kind of anti-aliasing: off, SMAA, MSAA 4x, both, supersampling. The game starts with both. |
 | `F8` | Switch highlights on metal and glass off or on. |
 | `F9` | Color the ground by the next map of the land, for example moisture or ruin. Sand is low and blue is high. The last step shows none. |

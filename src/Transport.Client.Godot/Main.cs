@@ -277,6 +277,7 @@ public partial class Main : Node3D
         camera.Size = zoom;
         scenery.Zoom(zoom);
         Ink.Zoom(zoom);
+        Sky.Zoom(zoom);
         models.Zoom(zoom);
         PlaceCamera();
     }
@@ -554,6 +555,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        Sky.Drift((float)delta);
         double elapsed = clock.Elapsed.TotalSeconds;
         clock.Restart();
         Elapse(elapsed);
