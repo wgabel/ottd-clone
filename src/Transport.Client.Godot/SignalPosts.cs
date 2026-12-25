@@ -66,7 +66,7 @@ internal partial class SignalPosts : Node3D
             double side = signal.Way == SignalWay.Backward ? -Aside : Aside;
             if (Blocked(side) && !Blocked(-side)) side = -side;
             var p = pose.Offset(side);
-            post.Position = new((float)p.X, 0, (float)p.Y);
+            post.Position = new((float)p.X, railway.HeightMm(signal.At) / 1000f, (float)p.Y);
             post.Rotation = new(0, -(float)p.Angle, 0);
             ahead.Visible = signal.Way != SignalWay.Backward;
             behind.Visible = signal.Way != SignalWay.Forward;

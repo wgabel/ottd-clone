@@ -23,22 +23,30 @@ internal static class CommandHelp
                 "\n--width M, --height M set centered extents independently. Omit for open axes." +
                 "\n--style autumn-steppe|cold-valley|violet-desert sets the colors of the map. Omit to let the seed choose. It never affects the game." +
                 "\n--pine-crossing starts with a railway through a forest. Default is an empty world." +
+                "\n--mountains flat|low|medium|tall sets how high mountains rise. Default medium. About 60% of the land is always flat. Pine Crossing is flat." +
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +
                 $"\n--junction-lead M ({Defaults.JunctionLead}), how far from a junction joined tracks may run close together." +
+                $"\n--max-slope PERCENT ({Defaults.MaxSlope}), the steepest climb of track. --max-digging M ({Defaults.MaxDigging}), how far track may lie below or above the land." +
+                $"\n--rock-height M ({Defaults.RockHeight}), --rock-slope PERCENT ({Defaults.RockSlope}). Land that is higher or steeper is rock and nobody can build on it." +
                 $"\n--vehicle-length M ({Defaults.VehicleLength}), --speed M/S ({Defaults.Speed}), --acceleration CM/S2 ({Defaults.Acceleration}), --braking CM/S2 ({Defaults.Braking})." +
-                "\nPositive integers. Snap may be zero.", "world create --seed 12345"),
+                "\nPositive integers. Snap, slope and digging may be zero.", "world create --seed 12345"),
             new("world status", "", "Show seed, style, elapsed ticks, the number of tracks, signals, blocks, depots and trains and the active scenario rules."),
             new("world save", "FILE", "Write the session to a JSON path, replacing an existing file.", "world save \"my railway.json\""),
             new("world load", "FILE", "Replace the session with the saved world and clock from FILE.", "world load \"my railway.json\"")
+        ]),
+        ("Land", [
+            new("land show", "X Y", "Show how high the land is at a place, in metres above the plain, and whether it is mountain rock.", "land show -7600 -8000")
         ]),
         ("Track", [
             new("track build", "X Y X2 Y2", Points +
                 $"\nEither end may be in open ground or within {railway.Rules.Snap} m of existing track, at its end or anywhere along it." +
                 "\nJoining track makes a junction. The new track curves to meet it smoothly." +
                 $"\nMinimum length {railway.Rules.MinTrack} m, radius {railway.Rules.MinRadius} m. Keep {railway.Rules.TrackSpacing} m from other track." +
-                $"\nJoined tracks may run closer within {railway.Rules.JunctionLead} m of their junction.", "track build -180 200 180 200"),
-            new("track preview", "X Y X2 Y2", "Check track from X Y to X2 Y2 without placing it.", "track preview -180 200 180 200"),
-            new("track list", "", "List tracks with their ends, length and the tracks they join."),
+                $"\nJoined tracks may run closer within {railway.Rules.JunctionLead} m of their junction." +
+                "\nTrack in open ground starts and ends on the land and joined track has the height of the other track. Between its ends it climbs evenly." +
+                $"\nIt climbs at most {railway.Rules.MaxSlope}% and lies at most {railway.Rules.MaxDigging} m below or above the land. It cannot cross mountain rock.", "track build -180 200 180 200"),
+            new("track preview", "X Y X2 Y2", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs and how deep it cuts into the land.", "track preview -180 200 180 200"),
+            new("track list", "", "List tracks with their ends, heights, length and the tracks they join."),
             new("track undo", "", "Remove the latest track. Remove the signals on it first.")
         ]),
         ("Signals, blocks and ways", [
@@ -70,7 +78,7 @@ internal static class CommandHelp
             new("simulation run", "TICKS", $"Run the game for a nonnegative number of ticks. {GameTime.TicksPerSecond} ticks make one second.\nThe resulting tick must fit a signed 64-bit integer.", "simulation run 200")
         ]),
         ("Map", [
-            new("map render", "[CENTER_X CENTER_Y WIDTH]", "Draw the default view or supply all three values in metres.\nCENTER_X and CENTER_Y select the center. WIDTH must be positive. Above 4000 m trees are omitted.\nDefault view is 0 0 1280.", "map render 0 210 420")
+            new("map render", "[CENTER_X CENTER_Y WIDTH]", "Draw the default view or supply all three values in metres.\nCENTER_X and CENTER_Y select the center. WIDTH must be positive. Above 4000 m trees are omitted.\nHills are land that rises more than 2 m.\nDefault view is 0 0 1280.", "map render 0 210 420")
         ]),
         ("Standalone snapshots (outside the shell)", [
             new("SEED", "", "Print terrain before, during and after railway clearance. " + Seed, "12345")
@@ -104,7 +112,7 @@ internal static class CommandHelp
                 if (heading)
                 {
                     if (all) Console.WriteLine($"\n{group}");
-                    if (group is "Track" or "Map")
+                    if (group is "Land" or "Track" or "Map")
                         Console.WriteLine("  Whole metres. Use world status for active construction bounds. Map views are independent.");
                     heading = false;
                 }

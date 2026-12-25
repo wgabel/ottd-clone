@@ -11,8 +11,9 @@ public static class GroundObjects
 {
     private const double Step = 7.1, Setback = 4.2;
 
-    public static IEnumerable<GroundObject> Sample(ScenerySnapshot world, Window w, Surface? ground = null)
+    public static IEnumerable<GroundObject> Sample(ScenerySnapshot world, Window w, Surface? ground = null, Relief? relief = null)
     {
+        relief = world.Relief(relief);
         ground ??= Surface.Around(world.Seed, w);
         for (long j = (long)Math.Floor(w.Bottom / Step); j * Step < w.Top; j++)
         for (long i = (long)Math.Floor(w.Left / Step); i * Step < w.Right; i++)
@@ -40,7 +41,8 @@ public static class GroundObjects
                 else if (kind == Ground.Concrete && depth > 1.6 && chance < Planting.Rubble.At(world.Seed, x, y)) thing = GroundKind.Rubble;
                 else continue;
                 if (x < w.Left || y < w.Bottom || x >= w.Right || y >= w.Top) break;
-                if (world.Built.Any(p => p.Within(x, y, Setback)) || world.Alignment?.Within(x, y, Setback) == true) break;
+                if (relief.At(x, y).Rock) break;
+                if (world.Built.Any(t => t.Path.Within(x, y, Setback)) || world.Alignment?.Within(x, y, Setback) == true) break;
                 yield return new(x, y, size, turn, thing, look);
                 break;
             }

@@ -26,6 +26,8 @@ internal partial class TrainModels : Node3D
     private readonly List<(int Id, Vector3 Middle, Vector3 Along)> depots = [];
     private (RailMap? Map, int Count) placed;
     public int Vehicles => vehicles.Count;
+    public float Highest => vehicles.Max(v => v.Middle.Y);
+    public float Steepest => vehicles.Max(v => MathF.Abs(v.Along.Normalized().Y));
     public int Sheds => depots.Count;
 
     public TrainModels(Palette palette)
@@ -78,10 +80,11 @@ internal partial class TrainModels : Node3D
             {
                 long middle = behind + car * length + length / 2;
                 // A vehicle is out of sight as soon as either end of it is inside the depot.
-                if (railway.PoseInTrain(t.Id, middle - bogie) is not { } front || railway.PoseInTrain(t.Id, middle + bogie) is not { } rear) continue;
-                var at = new Vector3((float)((front.X + rear.X) / 2), 0, (float)((front.Y + rear.Y) / 2));
+                if (railway.PlaceInTrain(t.Id, middle - bogie) is not var (front, high) || railway.PlaceInTrain(t.Id, middle + bogie) is not var (rear, low)) continue;
+                var at = new Vector3((float)((front.X + rear.X) / 2), (high + low) / 2000f, (float)((front.Y + rear.Y) / 2));
                 double angle = Math.Atan2(front.Y - rear.Y, front.X - rear.X);
-                var pose = new Transform3D(new Basis(Vector3.Up, -(float)angle) * Basis.FromScale(new(stretch, 1, 1)), at);
+                float climb = MathF.Atan2((high - low) / 1000f, (float)double.Hypot(front.X - rear.X, front.Y - rear.Y));
+                var pose = new Transform3D(new Basis(Vector3.Up, -(float)angle) * new Basis(Vector3.Back, climb) * Basis.FromScale(new(stretch, 1, 1)), at);
                 (car == 0 ? poses[(t.Id - 1) % Liveries.Length] : cars).Add(pose);
                 vehicles.Add((t.Id, at + Vector3.Up * 2, pose.Basis.X * ModelLength / 2));
                 name ??= at;
@@ -113,7 +116,10 @@ internal partial class TrainModels : Node3D
             var end = path.PointAt(depot.At.AtMm);
             var mouth = path.PointAt(depot.At.AtMm == 0 ? inward : path.LengthMm - inward);
             double angle = Math.Atan2(mouth.Y - end.Y, mouth.X - end.X);
-            var middle = new Vector3((float)(end.X + Math.Cos(angle) * length / 2), 0, (float)(end.Y + Math.Sin(angle) * length / 2));
+            // Stands level at the height of the track in its middle.
+            var track = railway.Tracks[depot.At.Track];
+            float height = track.HeightMm(depot.At.AtMm == 0 ? inward / 2 : path.LengthMm - inward / 2) / 1000f;
+            var middle = new Vector3((float)(end.X + Math.Cos(angle) * length / 2), height, (float)(end.Y + Math.Sin(angle) * length / 2));
             var pose = new Transform3D(new Basis(Vector3.Up, -(float)angle) * Basis.FromScale(new((float)length / 15, 1, 1)), middle);
             Tag(depotNames, poses.Count, $"D{depot.Id}", middle + Vector3.Up * 14, Calm, depot.Id == chosen);
             poses.Add(pose);

@@ -5,7 +5,7 @@ using Transport.Simulation;
 
 internal sealed class CommandLine
 {
-    private Session game = new(12345);
+    private Session game = Session.Create([]);
     private bool changed;
     private static bool Expected(Exception e) => e is InvalidDataException or IOException or
         UnauthorizedAccessException or FormatException or OverflowException or JsonException or ArgumentException;
@@ -108,6 +108,7 @@ internal sealed class CommandLine
             case ["track", "preview", var ax, var ay, var bx, var by]:
                 Views.Proposal(game.Railway, game.Railway.Preview(Point(ax, ay), Point(bx, by)));
                 return;
+            case ["land", "show", var x, var y]: Views.Land(game.Railway, Point(x, y)); return;
             case ["track", "list"]: Views.Tracks(game); return;
             case ["signal", "list"]: Views.Signals(game); return;
             case ["depot", "list"]: Views.Depots(game); return;

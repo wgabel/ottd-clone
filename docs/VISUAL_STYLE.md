@@ -60,6 +60,17 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Everything decorative follows the [maps of the land](../AGENTS.md#maps-of-the-land). Never place something with its own private noise.
 - Trees, plants and objects keep clear of track and come back when it is removed.
 
+### Hills and mountains
+
+![Mountains in the three styles](mountains.jpg)
+
+- Bare rock means that nothing can be built there, and grass means that it can. Never draw one as the other. The border follows the rules of the game and only its edge is brushed.
+- Rock has flat faces with hard folds. Grass hills are round, with pen strokes down the shaded side and light ones towards the sun.
+- Brush strokes run down each face of rock. Folds get broken pen strokes of uneven length.
+- Rock is warm where the land is dry and cool where it is wet. The foot of a cliff is darker. The highest summits are covered with pale ash.
+- Cuttings and banks show bare earth. A steep wall divides neighbouring tracks at different heights.
+- On flat land nothing changes. Strokes that suggest slopes appear only where there is one.
+
 ## Tried and rejected
 
 Do not bring these back without asking the owner.
@@ -98,6 +109,13 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 
 Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient occlusion of the map, ink, glints, haze, lamps. Lamps come last so that nothing hides a signal.
 
+### Draw the land
+
+- `Relief.cs` in Transport.World gives the height and how bare a place is. `Earthworks.cs` in Transport.Presentation adds cuttings and banks and makes the triangles and folds of a tile. They are the same triangles that the rules use.
+- `LandTiles.cs` turns them into meshes. The shader `ground.gdshader` paints both the flat plane and raised land, and draws rock where the land is barer than 1.
+- The camera and the loaded tiles take the height of the mountains into account. A click finds the first land in the line of sight.
+- Ink on rock disappears in views wider than 900 m.
+
 ### Add a model
 
 1. Draw it in `Models.cs` with `Sketch`. Scenery takes its colors from `Palette`. Use few faces and chunky, slightly oversized shapes. Set `Own` so that strokes without a color get the right ink.
@@ -119,6 +137,7 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 - Compare pictures from the same place before and after: close to a train, a normal view, a forest, a ruined place and the whole map.
 - Look at a moving train with the camera still. Nothing on it may slide or flicker.
 - Switch every layer off and on. The smoke check does this too and compares the state of the game.
+- Look at mountains, at a line over a hill and at two tracks at different heights. `--mountains medium --view X Z HEIGHT` opens a place and `--style` a palette.
 - Look for signals at every zoom, and at all three styles with `F10`.
 - Software rendering in a container shows how things look but not how fast they are. Say so, and ask the owner for the numbers of the FPS meter.
 - Offer several versions on a key when the owner should choose. Remove the ones not chosen afterwards.

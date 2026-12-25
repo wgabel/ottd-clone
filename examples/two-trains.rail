@@ -1,5 +1,5 @@
 # Two trains from opposite depots pass each other on a loop.
-world create --seed 12345
+world create --seed 12345 --mountains flat
 track build 0 0 600 0
 track build 150 0 190 14
 track build 190 14 230 28

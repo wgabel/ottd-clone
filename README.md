@@ -10,7 +10,7 @@ See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved ru
 
 ## Play on the desktop
 
-On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once. `Play.cmd --trains` starts with two trains on a passing loop. `Play.cmd --loop` opens the loop without trains. `Play.cmd --crowd` sends fifty trains at once, to see how fast your computer draws a busy place.
+On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once. `Play.cmd --trains` starts with two trains on a passing loop. `Play.cmd --loop` opens the loop without trains. `Play.cmd --crowd` sends fifty trains at once, to see how fast your computer draws a busy place. `Play.cmd --mountains` opens a [map with mountains](#build-in-hills-and-mountains) and a line over a hill. There is no menu for a new game yet.
 
 To run your first train:
 
@@ -59,6 +59,7 @@ From the repository root with .NET 11, run an example or open an interactive ses
 dotnet run --project src/Transport.CLI -- --script examples/passing-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/turning-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/two-trains.rail
+dotnet run --project src/Transport.CLI -- --script examples/hills.rail
 dotnet run --project src/Transport.CLI -- --session demo.rail.json shell
 ```
 
@@ -66,10 +67,11 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 
 | Command | Behavior |
 | --- | --- |
-| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. |
+| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`. |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
 | `track build X Y X2 Y2` | Lay track in whole metres. |
-| `track preview X Y X2 Y2` | Check track without placing it. |
+| `track preview X Y X2 Y2` | Check track without placing it. Shows how much it climbs and how deep it lies in a cutting or how high on a bank. |
+| `land show X Y` | Show the height of the land, how steep it is and whether it is rock. |
 | `track list`, `track undo` | List track or remove the latest piece. |
 | `signal add X Y [--towards X2 Y2]` | Place a two-way signal, or a one-way signal for trains heading to the side of X2 Y2. |
 | `signal turn X Y` | Change the nearest signal from two-way to one-way, then to the other direction, then back. |
@@ -86,7 +88,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
 | `map render [X Y WIDTH]` | Draw the map. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 7. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 9. Older formats are rejected while the game is in early development.
 
 ## Lay track
 
@@ -98,6 +100,25 @@ Either end of new track can lie in open ground, at the end of other track or any
 - Track and signals in a block that a train occupies cannot be changed.
 
 The limits are options of `world create`.
+
+## Build in hills and mountains
+
+![Mountains in Autumn steppe, Cold valley and Violet desert](docs/mountains.jpg)
+
+About 60% of a new world is flat. The rest has hills and mountains of several kinds that blend into each other. Choose their height with `world create --mountains flat`, `low`, `medium` or `tall`. Without the option a new world has medium mountains. Pine Crossing is always flat.
+
+You can see where you can build. **Grass can be built on and bare rock cannot.** Land is rock where it is steeper than about 30° or higher than 40 m above the plain. Lay track around it.
+
+![A train on a line over a hill, with cuttings and banks](docs/hills.jpg)
+
+- Track climbs at most 7%, which is 7 m on 100 m. It climbs evenly from one end of a piece to the other.
+- An end in open ground lies on the land. An end that joins other track takes the height of that track.
+- Between its ends, track may lie at most 6 m below or above the land. The cutting or bank appears by itself, and the land comes back when you remove the track.
+- Short pieces follow the land more closely than one long piece.
+- A depot stands level. Trains keep their speed on slopes for now.
+- Track cannot cross other track, also not at another height. There are no tunnels or bridges yet.
+
+The [example](examples/hills.rail) shows each refusal and runs a train over a hill. Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--rock-slope`.
 
 ## Divide track into blocks
 

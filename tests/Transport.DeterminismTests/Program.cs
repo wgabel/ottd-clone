@@ -171,5 +171,6 @@ Check(cleared.Length < plants.Length && cleared.SequenceEqual(plants.Where(p => 
     "undergrowth keeps off the track and grows back");
 
 LandTests.Run();
+TerrainTests.Run();
 RailwayTests.Run();
 TrainTests.Run();

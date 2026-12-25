@@ -17,17 +17,18 @@ internal partial class SceneryTiles : Node3D
     // The order of the pieces below and of the batches of a tile.
     private const int Bed = 0, Sleeper = 1, Rail = 2, Pine = 3, Leafy = Pine + Pines, Dead = Leafy + Leaves, Grass = Dead + 1, Fern = Grass + Grasses, Rock = Fern + 1,
         Flower = Rock + 1, Tuft = Flower + Flowers, Rubble = Tuft + Tufts, Kinds = Rubble + Rubbles;
-    private sealed record Content(float[][] Batches, int Trees)
+    private sealed record Content(float[][] Batches, int Trees, LandTile Land)
     {
         public int Extras => Batches[Flower..].Sum(b => b.Length) / Batch.Stride;
     }
     private sealed class Tile
     {
-        public ImmutableArray<RailPath> Paths;
+        public ImmutableArray<BuiltTrack> Paths;
         public bool Stale;
         public Task<Content>? Work;
         public Node3D? Node;
         public int Trees, Extras;
+        public float Top;
     }
 
     // Paint and ink are drawn separately, because ink disappears from high above. Far is the widest view that still shows it.
@@ -37,14 +38,17 @@ internal partial class SceneryTiles : Node3D
 
     private readonly Dictionary<(long X, long Y), Tile> tiles = new();
     public GroundSheet Ground { get; } = new();
-    private (uint Seed, bool Pine) world;
-    private ImmutableArray<RailPath> built = [];
+    private (uint Seed, bool Pine, LandShape Land) world;
+    private Relief relief = new(0, default);
+    private ImmutableArray<BuiltTrack> built = [];
     private (long Left, long Bottom, long Right, long Top) range;
 
     private static long Cell(double metres) => (long)Math.Floor(metres / Size);
 
     public int Trees => tiles.Values.Sum(t => t.Trees);
     public int Count => tiles.Count;
+    // The highest land that is loaded, in metres.
+    public float Top => tiles.Count == 0 ? 0 : tiles.Values.Max(t => t.Top);
     // Flower clumps, edge tufts and rubble in the fullest tile, and how many a tile may have.
     public int Extras => tiles.Values.Max(t => t.Extras);
     public static int MostExtras => Size * Size / 50;
@@ -116,19 +120,23 @@ internal partial class SceneryTiles : Node3D
 
     private void Sharpen(Node3D node)
     {
-        foreach (var child in node.GetChildren().OfType<MultiMeshInstance3D>())
-            if (child.HasMeta("far")) child.Visible = width <= (float)child.GetMeta("far") && (Ink.Objects || !(bool)child.GetMeta("patch"));
+        foreach (var child in node.GetChildren().OfType<GeometryInstance3D>())
+            if (child.HasMeta("far")) child.Visible = width <= (float)child.GetMeta("far") && (Ink.Objects || !child.HasMeta("patch") || !(bool)child.GetMeta("patch"));
     }
 
-    // Says what should be visible. Keeps every tile whose content is still right.
-    public void Aim(uint seed, bool pineForest, ImmutableArray<RailPath> paths, Rect2 view, bool wait)
+    // Says what should be visible, and what of it is in the picture and not only throws shadows into it. Keeps every tile whose content is still right.
+    public void Aim(uint seed, bool pineForest, Relief land, LandShape shape, ImmutableArray<BuiltTrack> paths, Rect2 view, Rect2 seen, bool wait)
     {
-        Ground.Aim(seed, view, wait);
+        Ground.Aim(seed, seen, wait);
         var next = (Cell(view.Position.X), Cell(view.Position.Y), Cell(view.End.X), Cell(view.End.Y));
-        bool other = world != (seed, pineForest), edited = other || paths != built;
+        bool other = world != (seed, pineForest, shape), edited = other || paths != built;
         if (!edited && next == range && tiles.Count > 0) return;
-        if (other) foreach (var key in tiles.Keys.ToArray()) Drop(key);
-        (world, built, range) = ((seed, pineForest), paths, next);
+        if (other)
+        {
+            foreach (var key in tiles.Keys.ToArray()) Drop(key);
+            Ink.Ashes(Math.Max(140, 0.378f * shape.Highest));
+        }
+        (world, relief, built, range) = ((seed, pineForest, shape), land, paths, next);
 
         // Tiles just outside the view stay for a while, because the camera often turns back.
         foreach (var key in tiles.Keys.Where(k => k.X < range.Left - Spare || k.X > range.Right + Spare ||
@@ -167,9 +175,10 @@ internal partial class SceneryTiles : Node3D
                      .OrderBy(t => Math.Abs(t.Key.X - x) + Math.Abs(t.Key.Y - y)).Take(free).ToArray())
         {
             var bounds = new Transport.World.Window((int)(key.X * Size), (int)(key.Y * Size), (int)((key.X + 1) * Size), (int)((key.Y + 1) * Size));
-            var snapshot = Preview.World(world.Seed, world.Pine, tile.Paths);
+            var snapshot = Preview.World(world.Seed, world.Pine, tile.Paths, world.Land);
+            var land = relief;
             tile.Stale = false;
-            tile.Work = Task.Run(() => Generate(snapshot, bounds));
+            tile.Work = Task.Run(() => Generate(snapshot, land, bounds));
         }
     }
 
@@ -190,11 +199,12 @@ internal partial class SceneryTiles : Node3D
     }
 
     // Track that can draw rails in a tile or clear its trees.
-    private ImmutableArray<RailPath> Near((long X, long Y) key)
+    private ImmutableArray<BuiltTrack> Near((long X, long Y) key)
     {
-        const double reach = Size * 0.7072 + 10;
+        // Cuttings and banks reach farther than track.
+        double reach = Size * 0.7072 + (world.Land.Mountains == Mountains.Flat ? 10 : Earthworks.Reach + 2 * Relief.Cell);
         double x = (key.X + 0.5) * Size, y = (key.Y + 0.5) * Size;
-        return [.. built.Where(p => p.Within(x, y, reach))];
+        return [.. built.Where(t => t.Path.Within(x, y, reach))];
     }
 
     private void Show(Tile tile, Content content)
@@ -202,7 +212,10 @@ internal partial class SceneryTiles : Node3D
         Builds++;
         tile.Node?.QueueFree();
         AddChild(tile.Node = new Node3D());
-        (tile.Trees, tile.Extras) = (content.Trees, content.Extras);
+        (tile.Trees, tile.Extras, tile.Top) = (content.Trees, content.Extras, content.Land.Top);
+        var (ground, ink) = content.Land.Nodes();
+        if (ground != null) tile.Node.AddChild(ground);
+        if (ink != null) { ink.SetMeta("far", LandTile.InkFar); tile.Node.AddChild(ink); }
         for (int i = 0; i < Kinds; i++)
         {
             var (batch, piece) = (content.Batches[i], pieces[i]);
@@ -227,11 +240,12 @@ internal partial class SceneryTiles : Node3D
     }
 
     // Runs on a worker. Uses only its arguments and plain values.
-    private static Content Generate(ScenerySnapshot snapshot, Transport.World.Window bounds)
+    private static Content Generate(ScenerySnapshot snapshot, Relief land, Transport.World.Window bounds)
     {
+        var shaped = new Earthworks(land, snapshot.Built);
         var batches = Enumerable.Range(0, Kinds).Select(_ => new Batch()).ToArray();
         int count = 0;
-        foreach (var tree in ForestGenerator.Sample(snapshot, bounds))
+        foreach (var tree in ForestGenerator.Sample(snapshot, bounds, land))
         {
             count++;
             // The tint of a tree chooses its model and how dark it is. A few conifers are bright.
@@ -241,28 +255,37 @@ internal partial class SceneryTiles : Node3D
             batches[kind].Add(Upright(tree.X, tree.Y, h, tree.Rotation), dead ? Colors.White : new(shade, shade, shade));
         }
         var ground = Surface.Around(snapshot.Seed, bounds);
-        foreach (var plant in Undergrowth.Sample(snapshot, bounds, ground))
+        foreach (var plant in Undergrowth.Sample(snapshot, bounds, ground, land))
         {
             // Clumps of grass lie roughly along one direction, like hatching.
             bool grass = plant.Kind == Thing.Grass;
             int kind = grass ? Grass + plant.Rotation % Grasses : plant.Kind == Thing.Fern ? Fern : Rock;
             batches[kind].Add(Upright(plant.X, plant.Y, (float)plant.Size, grass ? plant.Rotation % 50 : plant.Rotation), Colors.White);
         }
-        foreach (var thing in GroundObjects.Sample(snapshot, bounds, ground))
+        foreach (var thing in GroundObjects.Sample(snapshot, bounds, ground, land))
         {
             int kind = thing.Kind switch { GroundKind.Flowers => Flower + thing.Look, GroundKind.Tuft => Tuft + thing.Look % Tufts, _ => Rubble + thing.Look % Rubbles };
-            batches[kind].Add(new(new Basis(Vector3.Up, (float)thing.Turn) * Basis.FromScale(Vector3.One * thing.Size), new((float)thing.X, 0, (float)thing.Y)), Colors.White);
+            batches[kind].Add(new(Lean(thing.X, thing.Y) * new Basis(Vector3.Up, (float)thing.Turn) * Basis.FromScale(Vector3.One * thing.Size), new((float)thing.X, Height(thing.X, thing.Y), (float)thing.Y)), Colors.White);
         }
-        foreach (var path in snapshot.Built) Track(batches, path, bounds);
-        return new([.. batches.Select(b => b.ToArray())], count);
+        foreach (var track in snapshot.Built) Track(batches, track, bounds);
+        // Neighbouring tiles draw different strokes.
+        return new([.. batches.Select(b => b.ToArray())], count, new(new(shaped, bounds), bounds.Left * 31 + bounds.Bottom));
 
-        static Transform3D Upright(double x, double y, float size, int degrees) =>
-            new(new Basis(Vector3.Up, Mathf.DegToRad(degrees)) * Basis.FromScale(Vector3.One * size), new((float)x, 0, (float)y));
+        float Height(double x, double y) => (float)shaped.At(x, y).Height;
+        // Low things lie along a slope.
+        Basis Lean(double x, double y)
+        {
+            float here = Height(x, y), dx = Height(x + 0.5, y) - here, dz = Height(x, y + 0.5) - here;
+            return dx == 0 && dz == 0 ? Basis.Identity : new Basis(new(1, dx * 2, 0), Vector3.Up, new(0, dz * 2, 1));
+        }
+        Transform3D Upright(double x, double y, float size, int degrees) =>
+            new(new Basis(Vector3.Up, Mathf.DegToRad(degrees)) * Basis.FromScale(Vector3.One * size), new((float)x, Height(x, y), (float)y));
     }
 
     // Every metre of track belongs to the tile that holds its middle.
-    private static void Track(Batch[] batches, RailPath path, Transport.World.Window bounds)
+    private static void Track(Batch[] batches, BuiltTrack track, Transport.World.Window bounds)
     {
+        var path = track.Path;
         foreach (long mm in Preview.Samples(path, 1000, (bounds.Left + (double)bounds.Right) / 2,
                      (bounds.Top + (double)bounds.Bottom) / 2, Size / 2 + 2))
         {
@@ -270,7 +293,7 @@ internal partial class SceneryTiles : Node3D
             long end = Math.Min(mm + 1000, path.LengthMm);
             var p = path.PointAt((mm + end) / 2);
             if (p.X < bounds.Left || p.X >= bounds.Right || p.Y < bounds.Bottom || p.Y >= bounds.Top) continue;
-            var frame = new Transform3D(new Basis(Vector3.Up, -(float)p.Angle), new Vector3((float)p.X, 0, (float)p.Y));
+            var frame = new Transform3D(new Basis(Vector3.Up, -(float)p.Angle) * new Basis(Vector3.Back, MathF.Atan((float)track.Slope)), new Vector3((float)p.X, (float)track.Height((mm + end) / 2), (float)p.Y));
             float length = (end - mm) / 1000f;
             Box(0.08f, 0, length + 0.05f, 0.2f, 5.6f, Bed);
             Box(0.26f, 0, 0.45f, 0.18f, 3.8f, Sleeper);
