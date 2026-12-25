@@ -1,0 +1,124 @@
+# Visual style
+
+Read this before you change how anything looks in the desktop client. It says what the picture should look like, why, and how the code does it. The owner approved the direction on 2026-12-24 and chose the details by comparing versions in the game.
+
+The world is grimdark: ruined, rusty and overgrown, seen through **an inked comic book**. It should look drawn by hand with a pen and a brush, not rendered. Grimdark comes from the subject and the muted colors, not from a dark picture or a dirty filter.
+
+Each map has one of three color styles. The [color principles](COLORS.md) describe them and say how to choose colors. The pictures below are older than the styles and show the land, not the current colors.
+
+![Mixed forest, a clearing, ruined land, dry land, a large forest and the map of moisture](visual-style.jpg)
+
+The last picture is the map of moisture on `F9`, not the normal look.
+
+## The five principles
+
+1. **Hide the hard edge of 3D.** Models are simple. Pen strokes, brushed borders and uneven shapes make them look organic.
+2. **The pattern belongs to the thing.** Brush marks, ink and shade are fixed to a surface. They never slide over it and never stick to the screen.
+3. **The network comes first.** Track, trains and signals stay readable at every zoom. The land gets calmer as the view gets wider.
+4. **Few objects, much paint.** The ground shader paints detail. Real objects only add a few accents.
+5. **Everything is a layer.** Each effect can be switched off, and none of them can change the game.
+
+## Rules
+
+### Ink
+
+- Outlines are short separate strokes with their own width, bend and gaps. Never draw a continuous straight line along the edge of a mesh.
+- Outer edges are heavy. Inner ones are thin or missing.
+- Ink is a dark, strong shade of the color it belongs to. Only the rims of signals are black.
+- Strokes come from the edges of the model, not from a filter over the screen, so they do not crawl when the camera moves.
+- Fine strokes disappear first when the view gets wider.
+
+### Color and light
+
+- Paint is flat and has two main tones, one for the sun and always a different, cooler color for the shade. A brushed border divides them. Never use smooth shading.
+- Gradients are made of brush dabs.
+- Ambient occlusion is painted in steps of the shade color, never as a soft gray blur.
+- Pure red and green mean stop and go, in signals and in tools. Scenery takes its colors from the palette of the map.
+- Soft light puts thin cold haze and wide warm and cold patches over the land. Strong glow belongs only to lamps and lit windows.
+- Paint never gets brighter than white, or it would start to glow.
+- Paper grain is fixed to surfaces and stays about one pixel wide.
+
+### Highlights
+
+- Highlights are cream pen strokes and hard dry brush marks, never soft spots.
+- Only metal, rust, rails and glass have them, and never in shadow.
+- The angle to the sun decides how many marks show. It never moves them.
+
+### Things that move
+
+- Brush marks, ambient occlusion and the edges of shadows travel with a vehicle. Take their pattern from the coordinates of the model, never from the map or the screen.
+- Wind bends plants in the shader only. Paint and ink must use the same function, or outlines come off. Wind ignores pause and game speed.
+
+### Land
+
+- Grass, earth and concrete each have their own colors and brushwork. Inside a patch the paint is a quiet wash with only a few crisp strokes on top.
+- The border between two kinds of ground carries most of the look. It has ragged blades of grass, a thin broken dark line and dry dabs around it.
+- Flowers grow in drifts of mostly one color: pale, warm or violet, in the shades of the map's palette. Never on earth or concrete.
+- At most one flower clump, edge tuft or piece of rubble stands on every 50 square metres on average.
+- Everything decorative follows the [maps of the land](../AGENTS.md#maps-of-the-land). Never place something with its own private noise.
+- Trees, plants and objects keep clear of track and come back when it is removed.
+
+## Tried and rejected
+
+Do not bring these back without asking the owner.
+
+| Idea | Why it was rejected |
+| --- | --- |
+| Brush strokes on the ground that bend and flow | They looked like hills and valleys on flat land |
+| A grunge or dirt effect over the picture | The owner did not like it |
+| Blocks of pixels along the edges of models | Several versions did not reach the wanted look. The comic book replaced the idea |
+| Strong black outlines on everything | Too heavy. Ink in the color of the model looked best |
+| One brushed ground of olive and violet everywhere | Replaced by patches of different ground |
+
+## How it is made
+
+All files are in `src/Transport.Client.Godot`. The simulation knows nothing about them.
+
+| File | What it does |
+| --- | --- |
+| `Sketch.cs` | Collects the faces of a model and makes pen strokes and glints from its edges |
+| `Models.cs` | The models, built in code from boxes, tubes, limbs and strokes |
+| `Palette.cs` | Every color that a map style changes, by role |
+| `Ink.cs` | Materials, switches of the layers and the texture of brush dabs |
+| `Lens.cs` | Soft light, glow and anti-aliasing |
+| `SceneryTiles.cs` | Puts trees, plants, objects and track into batches for each 256 m tile |
+| `GroundSheet.cs` | The ground and the numbers its shader needs |
+| `shaders/paint.gdshader` | Two tones, materials and painted highlights |
+| `shaders/ink.gdshader`, `glint.gdshader` | Pen strokes and light strokes on metal |
+| `shaders/ground.gdshader`, `land.gdshaderinc` | The painted ground |
+| `shaders/contact.gdshader`, `carried.gdshader` | Ambient occlusion of the map and of vehicles |
+| `shaders/haze.gdshader`, `wind.gdshaderinc` | Haze and wind |
+
+`Planting.cs` and `Surface.cs` in `src/Transport.Presentation` decide what grows and lies where. The ground shader and `Surface.cs` read the same numbers and must give the same answer about what the ground is made of. If you change one, change the other.
+
+Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient occlusion of the map, ink, glints, haze, lamps. Lamps come last so that nothing hides a signal.
+
+### Add a model
+
+1. Draw it in `Models.cs` with `Sketch`. Scenery takes its colors from `Palette`. Use few faces and chunky, slightly oversized shapes. Set `Own` so that strokes without a color get the right ink.
+2. Choose the `Stuff` of each part, for example `Rust`, `Wood` or `Leaf`. It decides the brushwork and whether the part can shine.
+3. For scenery, add a piece to `SceneryTiles` with the widest view that still shows its ink. Give only plants a sway.
+4. For something that moves, use `Sketch.Both(false)`, so that its paint and shade travel with it.
+5. Add a rule to `Planting.cs` if it belongs to the land.
+
+### Keep it cheap
+
+- Prepare tiles on worker threads. Do no work for each plant or object on each frame.
+- Draw repeated things in batches. Hide small ones in wide views.
+- Bake shapes once at startup and let their place on the map vary them.
+- Trees and patches should not become more numerous without a measurement. On the owner's computer the time of a frame was spent almost entirely on the graphics card.
+- Keep the near and far planes of the camera tight. They also decide how fine shadows are.
+
+## Check a change
+
+- Compare pictures from the same place before and after: close to a train, a normal view, a forest, a ruined place and the whole map.
+- Look at a moving train with the camera still. Nothing on it may slide or flicker.
+- Switch every layer off and on. The smoke check does this too and compares the state of the game.
+- Look for signals at every zoom, and at all three styles with `F10`.
+- Software rendering in a container shows how things look but not how fast they are. Say so, and ask the owner for the numbers of the FPS meter.
+- Offer several versions on a key when the owner should choose. Remove the ones not chosen afterwards.
+
+## Not decided
+
+- Which anti-aliasing stays. The game starts with MSAA 4x and SMAA together, and `F7` steps through all choices.
+- Whether the patches of soft light should be fainter from high above, where they hide the regions of the land.

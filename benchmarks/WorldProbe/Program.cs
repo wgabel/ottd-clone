@@ -6,7 +6,7 @@ using Transport.World;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 Console.WriteLine($"{Environment.OSVersion}, .NET {Environment.Version}, {Environment.ProcessorCount} logical processors");
-var baseline = new ScenerySnapshot(12345, 1, [new Forest(0, 0, 450, 58291, 80, 0)], []);
+var baseline = new ScenerySnapshot(12345, ForestGenerator.Version, [new Forest(0, 0, 450, 58291, 80, Thing.Conifer)], []);
 var original = ForestGenerator.Sample(baseline, new Window(-256, -256, 256, 256)).ToImmutableArray();
 var reference = original.ToHashSet();
 if (original.Length == 0 || reference.Count != original.Length)

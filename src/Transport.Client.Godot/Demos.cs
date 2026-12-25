@@ -160,7 +160,7 @@ public partial class Main
         // Switching a layer of the picture never touches the game.
         string untouched = game.ToJson();
         bool switched = true;
-        foreach (var key in new[] { Key.F2, Key.F4, Key.F5, Key.F6, Key.F8 })
+        foreach (var key in new[] { Key.F1, Key.F2, Key.F4, Key.F5, Key.F6, Key.F8 })
         {
             Press(key);
             switched &= notice!.EndsWith("off");
@@ -168,7 +168,7 @@ public partial class Main
             switched &= notice!.EndsWith("on");
         }
         // These step through several choices and come back to the first.
-        foreach (var (key, choices) in new[] { (Key.F1, 4), (Key.F3, 3), (Key.F7, 5), (Key.F9, MapStyles.Count) })
+        foreach (var (key, choices) in new[] { (Key.F3, 3), (Key.F7, 5), (Key.F9, WorldMaps.All.Count + 1), (Key.F10, MapStyles.Count) })
         {
             var kinds = new List<string>();
             for (int i = 0; i < choices * 2; i++) { Press(key); kinds.Add(notice!); }
@@ -282,7 +282,7 @@ public partial class Main
             Refresh();
             bool changed = posts.Showing == 0 && models.Vehicles == 0;
             // A game opens in its own style, whatever was shown before.
-            Press(Key.F9);
+            Press(Key.F10);
             bool previewed = shown != game.Style;
             OpenGame(file);
             bool restored = game.ToJson() == expected && previewed && shown == game.Style && posts.Showing == 4 && paused && !building;

@@ -4,7 +4,7 @@ Status: living design specification, 2026-12-24. Describes intended gameplay, no
 
 ## 1. Identity and design pillars
 
-A railway logistics and civilization reconstruction game in a grimdark post-collapse industrial world. The player reconnects isolated communities, restores industry and gradually expands the accessible world. The visual contrast between ruined infrastructure and renewed activity is a central reward.
+A railway logistics and civilization reconstruction game in a grimdark post-collapse industrial world. The player reconnects isolated communities, restores industry and gradually expands the accessible world. The visual contrast between ruined infrastructure and renewed activity is a central reward. The approved look is an inked comic book, described in [the visual style](VISUAL_STYLE.md).
 
 - Transportation: build, operate and optimize railways.
 - Reconstruction: enable settlements and industries to recover through material deliveries and investment.

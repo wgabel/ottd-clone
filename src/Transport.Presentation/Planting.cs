@@ -1,0 +1,75 @@
+using Transport.World;
+
+namespace Transport.Presentation;
+
+public enum Thing : byte { Conifer, Leafy, DeadTree, Grass, Fern, Stone, Patch, Concrete, Flowers, Rubble }
+
+// None is the value of a map where a thing never appears and Full the value from which the map no longer holds it back.
+// Between them the chance changes evenly, so regions blend into each other. None can be the higher one.
+public readonly record struct Need(WorldMap Map, double None, double Full)
+{
+    public double Fit(uint seed, double x, double y) => Math.Clamp((Map.At(seed, x, y) - None) / (Full - None), 0, 1);
+}
+
+public sealed record Rule(Thing Thing, double Chance, params Need[] Needs)
+{
+    public double At(uint seed, double x, double y)
+    {
+        double chance = Chance;
+        foreach (var need in Needs)
+        {
+            if (chance == 0) break;
+            chance *= need.Fit(seed, x, y);
+        }
+        return chance;
+    }
+}
+
+// Says what grows and lies where. Everything decorative reads the same maps through these rules.
+public static class Planting
+{
+    private static readonly WorldMap Wet = WorldMaps.Moisture, Ruin = WorldMaps.Ruin;
+
+    // One tree at most in every square of 6 m.
+    public static readonly Rule[] Trees =
+    [
+        new(Thing.Conifer, 0.62, new(Wet, 0.62, 0.8), new(WorldMaps.TreeType, 0.38, 0.6), new(WorldMaps.Clearings, 0.18, 0.34), new(Ruin, 0.85, 0.65)),
+        new(Thing.Leafy, 0.5, new(Wet, 0.52, 0.76), new(WorldMaps.TreeType, 0.62, 0.4), new(WorldMaps.Clearings, 0.18, 0.34), new(Ruin, 0.9, 0.7)),
+        // Lone trees between the forest and the dry land.
+        new(Thing.Leafy, 0.02, new Need(Wet, 0.3, 0.55)),
+        new(Thing.DeadTree, 0.03, new Need(Wet, 0.5, 0.15)),
+        new(Thing.DeadTree, 0.02, new Need(Wet, 0.55, 0.8))
+    ];
+
+    // One plant or stone at most in every square of 5 m.
+    public static readonly Rule[] Undergrowth =
+    [
+        new(Thing.Stone, 0.007),
+        new(Thing.Stone, 0.02, new Need(Wet, 0.35, 0.05)),
+        new(Thing.Fern, 0.14, new Need(Wet, 0.55, 0.85)),
+        new(Thing.Grass, 0.85, new(Wet, 0.02, 0.5), new(WorldMaps.Meadow, 0.3, 0.6)),
+        new(Thing.Grass, 0.03)
+    ];
+
+    // The chance that a splat of bare ground lies somewhere, and that it is concrete.
+    public static readonly Rule[] Patches =
+        [new(Thing.Patch, 0.3), new(Thing.Patch, 0.55, new Need(Wet, 0.5, 0.1)), new(Thing.Patch, 0.6, new Need(Ruin, 0.6, 0.85))];
+    public static readonly Rule Concrete = new(Thing.Concrete, 1, new(Ruin, 0.55, 0.75), new(WorldMaps.Concrete, 0.2, 0.45));
+    public static readonly Rule Flowers = new(Thing.Flowers, 1, new(Wet, 0.3, 0.5), new(WorldMaps.Flowers, 0.62, 0.85));
+    public static readonly Rule Rubble = new(Thing.Rubble, 0.3, new Need(WorldMaps.Rubble, 0.4, 0.75));
+
+    // Chance decides between all rules of a list at once, so things mix where several fit.
+    public static Thing? Pick(Rule[] rules, uint seed, double x, double y, double chance)
+    {
+        foreach (var rule in rules)
+        {
+            chance -= rule.At(seed, x, y);
+            if (chance < 0) return rule.Thing;
+        }
+        return null;
+    }
+
+    // How closely trees stand, from 0 to 1. Forests have their own floor.
+    public static double Forest(uint seed, double x, double y) =>
+        Math.Min(1, Trees[0].At(seed, x, y) / Trees[0].Chance + Trees[1].At(seed, x, y) / Trees[1].Chance);
+}

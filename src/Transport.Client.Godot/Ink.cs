@@ -8,22 +8,19 @@ public enum Stuff { Plain, Rust, Wood, Brick, Plaster, Leaf, Bed, Glow, Metal, G
 // Materials and layer switches of the comic look. Everything here is presentation and holds no game state.
 internal static class Ink
 {
-    public static readonly string[] Layers = ["layer_contact", "layer_grain", "shine"];
-    private static readonly bool[] on = [true, true, true];
+    public static readonly string[] Layers = ["layer_paint", "layer_contact", "layer_grain", "shine"];
+    private static readonly bool[] on = [true, true, true, true];
     private static readonly (string Name, Vector2 Look)[] Outlines = [("full", new(0.9f, 0.9f)), ("medium", new(0.6f, 0.75f)), ("off", new(0, 0))];
     private static int outline;
-    // Patches is described in ground.gdshader.
-    private static readonly (string Name, bool Paint, int Patches)[] Grounds = [("brushed", true, 0), ("with patches", true, 1), ("with patches, flowers and rubble", true, 2), ("off", false, 0)];
-    private static int land;
-    // Flower clumps, edge tufts and rubble belong to the last kind of ground.
-    public static bool Objects => Grounds[land].Patches == 2;
+    // Flower clumps, edge tufts and rubble belong to the painted ground.
+    public static bool Objects => on[0];
     private static bool windy = true;
     private static float metres;
     // Direction towards the sun.
     public static readonly Vector3 Sun = new Vector3(-0.72f, 0.70f, 0.12f).Normalized();
     private const float Span = 96, Reach = 9;
     private static ImageTexture? dabs;
-    private static readonly ShaderMaterial soil = new();
+    private static readonly ShaderMaterial land = new();
     // Colors of light and shade that all shaders share.
     private static readonly string[] Tones = ["tone_shade", "tone_deep", "tone_corner", "tone_haze"];
 
@@ -38,18 +35,16 @@ internal static class Ink
 
     public static ShaderMaterial Strokes(bool standing, Vector3 sway = default) => Material("ink", -4, ("standing", standing), ("sway", sway));
     public static ShaderMaterial Glints() => Material("glint", -3, ("sun", Sun));
-    public static ShaderMaterial Ground() => Material(soil, "ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach), ("splats", Land.Picture()));
+    public static ShaderMaterial Ground() => Material(land, "ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach));
 
     // Gives the ground, light and shade the colors of a map. Models get theirs when they are made.
     public static void Wear(Palette p)
     {
         foreach (var (tone, color) in Tones.Zip([p.Shade, p.Deep, p.Corner, p.Haze])) RenderingServer.GlobalShaderParameterSet(tone, Palette.Paint(color));
-        foreach (var (name, colors) in new[] { ("ground", p.Ground), ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals) })
-            soil.SetShaderParameter(name, Palette.Paint(colors));
+        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter) })
+            land.SetShaderParameter(name, Palette.Paint(colors));
         // Seen only beyond the edge of the ground.
         RenderingServer.SetDefaultClearColor(new(p.Haze));
-        soil.SetShaderParameter("cold_dab", Palette.Paint(p.ColdDab));
-        soil.SetShaderParameter("warm_dab", Palette.Paint(p.WarmDab));
     }
 
     // A sheet over the whole view that darkens places where surfaces meet.
@@ -69,8 +64,6 @@ internal static class Ink
         foreach (string layer in Layers) RenderingServer.GlobalShaderParameterAdd(layer, RenderingServer.GlobalShaderParameterType.Bool, true);
         foreach (string tone in Tones) RenderingServer.GlobalShaderParameterAdd(tone, RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Zero);
         RenderingServer.GlobalShaderParameterAdd("ink", RenderingServer.GlobalShaderParameterType.Vec2, Outlines[outline].Look);
-        RenderingServer.GlobalShaderParameterAdd("layer_paint", RenderingServer.GlobalShaderParameterType.Bool, true);
-        RenderingServer.GlobalShaderParameterAdd("patches", RenderingServer.GlobalShaderParameterType.Int, Grounds[land].Patches);
         RenderingServer.GlobalShaderParameterAdd("soft", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("wind", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("glow", RenderingServer.GlobalShaderParameterType.Float, 1f);
@@ -81,14 +74,6 @@ internal static class Ink
         outline = (outline + 1) % Outlines.Length;
         RenderingServer.GlobalShaderParameterSet("ink", Outlines[outline].Look);
         return Outlines[outline].Name;
-    }
-
-    public static string NextGround()
-    {
-        land = (land + 1) % Grounds.Length;
-        RenderingServer.GlobalShaderParameterSet("layer_paint", Grounds[land].Paint);
-        RenderingServer.GlobalShaderParameterSet("patches", Grounds[land].Patches);
-        return Grounds[land].Name;
     }
 
     public static bool ToggleWind()

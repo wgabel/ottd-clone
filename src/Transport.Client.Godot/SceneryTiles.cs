@@ -13,9 +13,9 @@ using Transport.World;
 internal partial class SceneryTiles : Node3D
 {
     private const int Size = 256, Spare = 2, Running = 8;
-    private const int Pines = 4, Grasses = 3, Flowers = 3, Tufts = 2, Rubbles = 2;
+    private const int Pines = 4, Leaves = 3, Grasses = 3, Flowers = 3, Tufts = 2, Rubbles = 2;
     // The order of the pieces below and of the batches of a tile.
-    private const int Bed = 0, Sleeper = 1, Rail = 2, Pine = 3, Dead = Pine + Pines, Grass = Dead + 1, Fern = Grass + Grasses, Rock = Fern + 1,
+    private const int Bed = 0, Sleeper = 1, Rail = 2, Pine = 3, Leafy = Pine + Pines, Dead = Leafy + Leaves, Grass = Dead + 1, Fern = Grass + Grasses, Rock = Fern + 1,
         Flower = Rock + 1, Tuft = Flower + Flowers, Rubble = Tuft + Tufts, Kinds = Rubble + Rubbles;
     private sealed record Content(float[][] Batches, int Trees)
     {
@@ -36,7 +36,7 @@ internal partial class SceneryTiles : Node3D
     private float width;
 
     private readonly Dictionary<(long X, long Y), Tile> tiles = new();
-    private Node3D ground = null!;
+    public GroundSheet Ground { get; } = new();
     private (uint Seed, bool Pine) world;
     private ImmutableArray<RailPath> built = [];
     private (long Left, long Bottom, long Right, long Top) range;
@@ -71,12 +71,13 @@ internal partial class SceneryTiles : Node3D
         // Sway is described in wind.gdshaderinc. Only plants have it.
         static Piece Make(Sketch s, float far, bool shadow, Vector3 sway = default) =>
             new(s.Painted(Ink.Paint(true, sway)), s.Inked(Ink.Strokes(true, sway)), far, shadow);
-        Vector3 tree = new(0.035f, 1, 0.002f), dead = new(0.015f, 1, 0.002f), grass = new(0.45f, 1.5f, 0.09f), fern = new(0.28f, 1.3f, 0.06f),
+        Vector3 tree = new(0.035f, 1, 0.002f), crown = new(0.04f, 1, 0.004f), dead = new(0.015f, 1, 0.002f), grass = new(0.45f, 1.5f, 0.09f), fern = new(0.28f, 1.3f, 0.06f),
             flower = new(0.3f, 1.4f, 0.05f), tuft = new(0.2f, 0.9f, 0.05f);
         return
         [
             Make(Models.Bed(p), 0, false), Make(Models.Sleeper(), 200, false), Make(Models.Rail(), float.PositiveInfinity, true),
-            .. Enumerable.Range(0, Pines).Select(i => Make(Models.Pine(p, i), 330, true, tree)), Make(Models.DeadTree(p), 330, true, dead),
+            .. Enumerable.Range(0, Pines).Select(i => Make(Models.Pine(p, i), 330, true, tree)),
+            .. Enumerable.Range(0, Leaves).Select(i => Make(Models.Leafy(p, i), 330, true, crown)), Make(Models.DeadTree(p), 330, true, dead),
             .. Enumerable.Range(0, Grasses).Select(i => Make(Models.Grass(p, i), 300, false, grass)),
             Make(Models.Fern(p), 200, true, fern), Make(Models.Rock(p), 330, true),
             .. Enumerable.Range(0, Flowers).Select(i => Make(Models.Flowers(p, i), 170, false, flower) with { Patch = true }),
@@ -85,9 +86,7 @@ internal partial class SceneryTiles : Node3D
         ];
     }
 
-    // One plane moves with the camera, so there is ground even where trees are still being prepared.
-    public override void _Ready() =>
-        AddChild(ground = new MeshInstance3D { Mesh = new PlaneMesh { Size = new(16000, 16000), Material = Ink.Ground() }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    public override void _Ready() => AddChild(Ground);
 
     private static MultiMeshInstance3D Instances(Mesh mesh, float[] buffer, bool shadow) => new()
     {
@@ -122,10 +121,9 @@ internal partial class SceneryTiles : Node3D
     }
 
     // Says what should be visible. Keeps every tile whose content is still right.
-    public void Aim(uint seed, bool pineForest, ImmutableArray<RailPath> paths, Rect2 view)
+    public void Aim(uint seed, bool pineForest, ImmutableArray<RailPath> paths, Rect2 view, bool wait)
     {
-        var centre = view.GetCenter();
-        ground.Position = new(centre.X, 0, centre.Y);
+        Ground.Aim(seed, view, wait);
         var next = (Cell(view.Position.X), Cell(view.Position.Y), Cell(view.End.X), Cell(view.End.Y));
         bool other = world != (seed, pineForest), edited = other || paths != built;
         if (!edited && next == range && tiles.Count > 0) return;
@@ -236,62 +234,30 @@ internal partial class SceneryTiles : Node3D
         foreach (var tree in ForestGenerator.Sample(snapshot, bounds))
         {
             count++;
-            // A few trees are dead and a few are bright. The tint of a tree chooses its kind and how dark it is.
-            bool dead = tree.Tint % 19 == 0, bright = tree.Tint % 14 == 1;
-            float h = tree.Height * (dead ? 0.6f : 0.85f), shade = 0.82f + tree.Tint / 255f * 0.3f;
-            batches[dead ? Dead : bright ? Pine + Pines - 1 : Pine + tree.Tint % (Pines - 1)].Add(Upright(tree.X, tree.Y, h, tree.Rotation), dead ? Colors.White : new(shade, shade, shade));
+            // The tint of a tree chooses its model and how dark it is. A few conifers are bright.
+            bool dead = tree.Species == Thing.DeadTree;
+            int kind = dead ? Dead : tree.Species == Thing.Leafy ? Leafy + tree.Tint % Leaves : tree.Tint % 14 == 1 ? Pine + Pines - 1 : Pine + tree.Tint % (Pines - 1);
+            float h = tree.Height * (dead ? 0.6f : tree.Species == Thing.Leafy ? 0.7f : 0.85f), shade = 0.82f + tree.Tint / 255f * 0.3f;
+            batches[kind].Add(Upright(tree.X, tree.Y, h, tree.Rotation), dead ? Colors.White : new(shade, shade, shade));
         }
-        foreach (var plant in Undergrowth.Sample(snapshot, bounds))
+        var ground = Surface.Around(snapshot.Seed, bounds);
+        foreach (var plant in Undergrowth.Sample(snapshot, bounds, ground))
         {
             // Clumps of grass lie roughly along one direction, like hatching.
-            bool grass = plant.Kind == PlantKind.Grass;
-            int kind = grass ? Grass + plant.Rotation % Grasses : plant.Kind == PlantKind.Fern ? Fern : Rock;
+            bool grass = plant.Kind == Thing.Grass;
+            int kind = grass ? Grass + plant.Rotation % Grasses : plant.Kind == Thing.Fern ? Fern : Rock;
             batches[kind].Add(Upright(plant.X, plant.Y, (float)plant.Size, grass ? plant.Rotation % 50 : plant.Rotation), Colors.White);
         }
-        Decorate(batches, snapshot, bounds);
+        foreach (var thing in GroundObjects.Sample(snapshot, bounds, ground))
+        {
+            int kind = thing.Kind switch { GroundKind.Flowers => Flower + thing.Look, GroundKind.Tuft => Tuft + thing.Look % Tufts, _ => Rubble + thing.Look % Rubbles };
+            batches[kind].Add(new(new Basis(Vector3.Up, (float)thing.Turn) * Basis.FromScale(Vector3.One * thing.Size), new((float)thing.X, 0, (float)thing.Y)), Colors.White);
+        }
         foreach (var path in snapshot.Built) Track(batches, path, bounds);
         return new([.. batches.Select(b => b.ToArray())], count);
 
         static Transform3D Upright(double x, double y, float size, int degrees) =>
             new(new Basis(Vector3.Up, Mathf.DegToRad(degrees)) * Basis.FromScale(Vector3.One * size), new((float)x, 0, (float)y));
-    }
-
-    // At most one flower clump, edge tuft or piece of rubble for every 50 square metres. Each asks what it would stand on.
-    private static void Decorate(Batch[] batches, ScenerySnapshot snapshot, Transport.World.Window bounds)
-    {
-        const double step = 7.1, setback = 4.2;
-        for (long j = (long)Math.Floor(bounds.Bottom / step); j * step < bounds.Top; j++)
-        for (long i = (long)Math.Floor(bounds.Left / step); i * step < bounds.Right; i++)
-        {
-            // Depends only on the seed and the cell, so tiles agree along their borders.
-            var random = new Random(HashOf(snapshot.Seed, i, j));
-            for (int attempt = 0; attempt < 14; attempt++)
-            {
-                double x = (i + random.NextDouble()) * step, y = (j + random.NextDouble()) * step, chance = random.NextDouble(), turn = random.NextDouble() * Math.Tau;
-                float size = 0.8f + random.NextSingle() * 0.5f;
-                var (kind, depth) = Land.At((float)x, (float)y);
-                int piece;
-                if (kind == Land.Kind.Grass)
-                {
-                    if (Land.Drift((float)x, (float)y) < 0.62f || chance > 0.16) continue;
-                    piece = Flower + Land.Bloom((float)x, (float)y);
-                }
-                else if (depth is > 0.1f and < 0.8f)
-                {
-                    // Leans from the grass over the splat.
-                    float D(double dx, double dy) => Land.At((float)(x + dx), (float)(y + dy)).Depth;
-                    turn = -Math.Atan2(D(0, 0.6) - D(0, -0.6), D(0.6, 0) - D(-0.6, 0));
-                    piece = Tuft + random.Next(Tufts);
-                }
-                else if (kind == Land.Kind.Concrete && depth > 1.6f && chance < 0.12) piece = Rubble + random.Next(Rubbles);
-                else continue;
-                if (x < bounds.Left || y < bounds.Bottom || x >= bounds.Right || y >= bounds.Top) break;
-                if (snapshot.Built.Any(p => p.Within(x, y, setback)) || snapshot.Alignment?.Within(x, y, setback) == true) break;
-                batches[piece].Add(new(new Basis(Vector3.Up, (float)turn) * Basis.FromScale(Vector3.One * size), new((float)x, 0, (float)y)), Colors.White);
-                break;
-            }
-        }
-        static int HashOf(uint seed, long i, long j) => unchecked((int)((seed ^ (uint)i * 0x9e3779b1u) * 0x2c1b3c6du ^ (uint)j * 0x85ebca77u));
     }
 
     // Every metre of track belongs to the tile that holds its middle.

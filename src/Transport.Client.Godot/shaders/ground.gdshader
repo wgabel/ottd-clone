@@ -1,11 +1,12 @@
-// Bare ground. The texture holds only the shapes of brush dabs: how far away the middle of the dab is, and its own random
-// number. Color comes from noise at that middle, so each dab is one flat color and the picture never repeats.
+// Bare ground. The texture of dabs holds only the shapes of brush strokes: how far away the middle of the dab is, and its
+// own random number. Color comes from noise at that middle, so each dab is one flat color and the picture never repeats.
+// The maps of the world decide what the ground is made of.
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 #include "brush.gdshaderinc"
 #include "land.gdshaderinc"
-// Zero is plain ground, one has splats of earth and concrete and two has flowers as well.
-global uniform int patches;
+uniform sampler2D shown : repeat_disable, filter_linear;
+uniform bool show_map;
 uniform sampler2D dabs : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float span;
 uniform float reach;
@@ -14,13 +15,12 @@ varying vec3 shade;
 varying vec3 lit;
 
 // Colors of the map from dark to light, see Palette.cs. Petals never use the red and green of signals.
-uniform vec3 ground[8];
 uniform vec3 grass[5];
 uniform vec3 earth[4];
 uniform vec3 stone[4];
 uniform vec3 petals[3];
-uniform vec3 cold_dab;
-uniform vec3 warm_dab;
+// Needles and leaves under trees.
+uniform vec3 litter[2];
 
 // A soft wash with only a few flat strokes left crisp on top. V is the smooth tone and w that of the dab.
 vec3 wash(vec3 a, vec3 b, vec3 c, vec3 d, float v, float w, float own) {
@@ -28,33 +28,40 @@ vec3 wash(vec3 a, vec3 b, vec3 c, vec3 d, float v, float w, float own) {
 	return t < 1.0 ? mix(a, b, t) : t < 2.0 ? mix(b, c, t - 1.0) : mix(c, d, t - 2.0);
 }
 
-vec3 patched(vec2 p, vec2 q, vec4 d, float metres, float calm) {
+// Spot is the place in the world. P and q are shifted, so that every world has its own strokes.
+vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm) {
+	vec4 here = textureLod(soil, on_sheet(spot), 0.0);
 	float broad = noise(p * vec2(0.017, 0.022) + 5.0), fine = noise(p * vec2(0.09, 0.14) + 31.0);
 	float w = noise(q * vec2(0.017, 0.022) + 5.0) * 0.6 + noise(q * vec2(0.09, 0.14) + 31.0) * 0.4 + (d.b - 0.5) * 0.3;
 	float v = broad * 0.6 + fine * 0.4;
-	v = (v - 0.5) * 1.6 + 0.5 + (d.b - 0.5) * 0.12;
-	w = (w - 0.5) * 1.7 + 0.5;
+	// Wet land is darker.
+	v = (v - 0.5) * 1.5 + 0.58 - here.r * 0.26 + (d.b - 0.5) * 0.12;
+	w = (w - 0.5) * 1.6 + 0.58 - here.r * 0.26;
 	// Blades of grass reach over the edge of a splat. They fade before they get too small to see.
 	float detail = 1.0 - smoothstep(0.1, 0.3, metres);
 	vec4 s = texture(splats, p / SPLATS);
 	float depth;
-	int around = land(s, p, depth);
+	int around = land(s, spot, depth);
 	depth -= (noise(vec2(p.x * 3.2 + p.y * 0.8, p.y * 0.9)) * 0.9 - 0.1) * detail;
 	int kind = depth > 0.0 ? around : 0;
 	vec3 c;
 	if (kind == 0) {
 		c = wash(grass[0], grass[1], grass[2], v > 0.85 ? grass[4] : grass[3], v, w, d.b);
+		// Lush where it is wet, straw where it is dry and covered with needles and leaves under trees.
+		c = mix(c, c * vec3(0.92, 0.98, 0.88), smoothstep(0.4, 0.8, here.r));
+		c = mix(c, mix(c, grass[4], 0.45), smoothstep(0.35, 0.05, here.r));
+		c = mix(c, mix(litter[0], litter[1], clamp(d.b > 0.7 ? w : v, 0.0, 1.0)), 0.65 * smoothstep(0.15, 0.9, here.g + (d.b - 0.5) * 0.4));
 		// Dabs of dry grass and dust around a splat, fewer farther away.
 		if (around > 0 && d.b * 2.6 > -depth) c = mix(c, around == 1 ? mix(grass[3], earth[2], 0.55) : mix(grass[3], stone[2], 0.5), 0.8);
 		// Short dry strokes, close together in lush places.
 		c *= 1.0 - 0.09 * detail * step(0.66, noise(vec2(p.x * 2.6 + p.y * 0.9, p.y * 0.8))) * step(0.45, fine);
-		if (patches > 1 && detail > 0.0) {
+		if (detail > 0.0) {
 			// One flower in each small square at most, never across its border.
 			vec2 cell = floor(p / 0.75), o = vec2(hash(cell + 7.3), hash(cell * 1.7 + 2.9));
-			vec2 root = (cell + 0.28 + 0.44 * o) * 0.75, away = p - root;
+			vec2 root = (cell + 0.28 + 0.44 * o) * 0.75, away = p - root, there = spot - away;
 			float r = length(away), size = (0.08 + 0.11 * hash(cell + 31.7)) * detail;
-			if (r < size * 1.35 && hash(cell * 1.3 + 11.1) < smoothstep(0.56, 0.86, drift(root)) * smoothstep(0.35, 0.65, noise(root * 0.4 + 90.0))) {
-				vec3 petal = petals[hash(cell + 3.1) > 0.9 ? 0 : bloom(root)];
+			if (r < size * 1.35 && hash(cell * 1.3 + 11.1) < textureLod(flowers, on_sheet(there), 0.0).r * smoothstep(0.35, 0.65, noise(root * 0.4 + 90.0))) {
+				vec3 petal = petals[hash(cell + 3.1) > 0.9 ? 0 : bloom(there)];
 				c = r < size * 0.3 && size > 0.15 ? petal * vec3(0.72, 0.56, 0.42) : r < size ? petal * (away.y > 0.0 ? 0.84 : 1.05) : c * 0.72;
 			}
 		}
@@ -75,26 +82,26 @@ vec3 patched(vec2 p, vec2 q, vec4 d, float metres, float calm) {
 			else if (own < 0.6 && crack < 0.011) c = mix(c, stone[0] * 0.7, detail);
 		}
 		// A thin broken line of shade below the blades.
-		if (depth < 0.22 && noise(p * 0.9 + 60.0) > 0.36) c = mix(c, c * vec3(0.52, 0.44, 0.58), detail);
+		if (depth < 0.22 && noise(p * 0.9 + 60.0) > 0.36) c = mix(c, c * tone_shade, detail);
 	}
 	// From high above, patches stay but their contrast goes.
-	return mix(c, mix(mix(ground[2], ground[4], 0.5), c, 0.5), calm);
+	return mix(c, mix(mix(grass[1], grass[2], 0.3), c, 0.62), calm);
 }
 
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
 void fragment() {
-	vec4 d = texture(dabs, at.xz / span);
-	vec2 q = at.xz + (d.rg - 0.5) * 2.0 * reach;
-	if (!layer_paint) { q = at.xz; d = vec4(0.5); }
-	float v = noise(q * vec2(0.017, 0.022) + 5.0) * 0.6 + noise(q * vec2(0.05, 0.065) + 31.0) * 0.4;
 	// Calm from high above, where only the network matters.
 	float metres = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y), calm = smoothstep(0.12, 0.7, metres);
-	v = (v - 0.5) * mix(1.7, 0.55, calm) + mix(0.5, 0.36, calm) + (d.b - 0.5) * 0.26;
-	vec3 c = layer_paint ? mix(ground[int(clamp(v * 8.0, 0.0, 7.0))], mix(ground[2], ground[4], smoothstep(0.2, 0.55, v)), calm) : mix(ground[2], ground[5], smoothstep(0.1, 0.9, v));
-	if (d.a > 0.992) c = cold_dab;
-	else if (d.a < 0.008) c = warm_dab;
-	if (layer_paint && patches > 0) c = patched(at.xz, q, d, metres, calm);
+	vec2 p = at.xz + shift;
+	vec4 d = texture(dabs, p / span);
+	float plain = noise(p * vec2(0.017, 0.022) + 5.0) * 0.6 + noise(p * vec2(0.05, 0.065) + 31.0) * 0.4;
+	vec3 c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain));
+	if (show_map) {
+		// Ten steps from sand to deep blue. Red and green belong to signals.
+		float share = floor(textureLod(shown, on_sheet(at.xz), 0.0).r * 9.99) / 9.0;
+		c = share < 0.5 ? mix(vec3(0.86, 0.74, 0.50), vec3(0.62, 0.62, 0.60), share * 2.0) : mix(vec3(0.62, 0.62, 0.60), vec3(0.16, 0.28, 0.52), share * 2.0 - 1.0);
+	}
 	float b = noise(at.xz * vec2(0.8, 3.1)) - 0.5;
 	lit = linear(grained(pooled(c * vec3(1.12, 1.05, 0.98), at.xz), at.xz * 0.7));
 	shade = linear(grained(pooled(mix(c * tone_shade, tone_deep, 0.4), at.xz), at.xz * 0.7));

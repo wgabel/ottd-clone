@@ -1,5 +1,7 @@
 # Color principles
 
+These rules add to the [visual style](VISUAL_STYLE.md).
+
 The project owner approved these principles and the three map styles on 2026-12-25. Parts marked *planned* are agreed as a direction but not built. They need a described and approved feature first.
 
 Color is a budget and the player's attention is what it buys. Every strong color says "look here".
@@ -36,10 +38,10 @@ Color is a budget and the player's attention is what it buys. Every strong color
 
 The seed picks the style with equal chances. `world create --style` overrides it. The style is saved with the map and never changes the game.
 
-- A style changes the ground, earth, concrete, plants, stones, track bed, depots, haze and shade.
+- A style changes the ground, earth, concrete, plants, trees, stones, track bed, depots, haze and shade.
 - A style never changes signals, colors of waiting and problems, tools, rails, sleepers, trains or the interface.
 - `Palette.cs` holds one list of colors per style, named by role. Never write a color that a style changes anywhere else. Shaders receive theirs from it.
 
 ## Check a change of color
 
-Look at near, mid and far views of all three styles in color, in grayscale and in a simulation of color blindness. Track, trains and signals must stand out in each. `F9` switches between the styles in the desktop game.
+Look at near, mid and far views of all three styles in color, in grayscale and in a simulation of color blindness. Track, trains and signals must stand out in each. `F10` switches between the styles in the desktop game.
