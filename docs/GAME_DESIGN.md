@@ -21,7 +21,7 @@ A scenario configures a common simulation, not a separate rules implementation. 
 
 The introductory reconstruction scenario starts with one known inhabited city, a small visible area, an old locomotive, wagons and basic player-owned resources sufficient for a viable opening. Nearby known opportunities might be a coal mine and a ruined settlement. The player inspects the city's actual condition, production and needs, chooses a first connection and gradually improves the region. Other scenarios can begin with different cities, multiple settlements, existing networks or severe shortages. No city is inherently the starting city in engine rules.
 
-Procedural geography is combined with authored discoveries (e.g. a ruined dam, locomotive works or sealed depot). [Actors are placed](#how-actors-are-generated) where the land suits them. Nothing guarantees a farm or mine near a city, because connecting distant places is the game. Unseen actors continue evolving; discovery must not reset or create their economic history. Sparse deterministic generation and scheduled aggregate simulation are preferred; the world has a limited region and a fixed set of actors chosen when the scenario starts, so autonomous simulation has a known cost. Any future coarse simulation must preserve defined outcomes independently of camera and discovery order.
+Procedural geography is combined with authored discoveries (e.g. a ruined dam, locomotive works or sealed depot). [Actors are placed](#how-actors-are-generated) where the land suits them. Nothing guarantees a farm or mine near a city, because connecting distant places is the game. Unseen actors continue evolving; discovery must not reset or create their economic history. Sparse deterministic generation and scheduled aggregate simulation are preferred; the world has a limited region and a set of actors chosen when the scenario starts. It [changes slowly](#how-the-set-of-actors-changes), so autonomous simulation keeps a known cost. Any future coarse simulation must preserve defined outcomes independently of camera and discovery order.
 
 Discovery, survey knowledge, territorial permission, physical accessibility, security and railway connectivity are independent. Radio restoration, surveys, recovered maps, contacts and contracts may reveal regions or grant rights. Bridges, tunnels and engineering capabilities can constrain actual access. Campaign milestones describe meaningful world changes within an open-ended sandbox, not mandatory levels.
 
@@ -39,7 +39,7 @@ This and the following subsections were approved by the project owner on 2026-12
 
 The owner defines actors, their statistics and cards in the [design spreadsheet](https://docs.google.com/spreadsheets/d/1kjMCIFjhXb0mduT4AftapH7gjkTb8waoHTY8QFzDzfE/edit), which needs the owner's permission to open. The tables in this document are a copy from 2026-12-25. If a number differs, the spreadsheet is right. The rules are defined here.
 
-**An actor survives alone and thrives when connected.** Every living actor has a base level that it keeps forever without deliveries. It feeds itself, keeps its condition and produces a little. Supplies only add to that. If they stop, it returns to its base level. It never dies out.
+**An actor survives alone and thrives when connected.** Every living actor has a base level that it keeps forever without deliveries. It feeds itself, keeps its condition and produces a little. Supplies only add to that. If they stop, it returns to its base level. Neglect never closes an actor.
 
 All actors share one model and differ only in a table of values.
 
@@ -62,7 +62,7 @@ output = base + (full - base) * condition * scarcest supply
 
 The scarcest supply is the lowest share, from 0 to 1, of the people, food and materials that full output needs. Supplies are used up in proportion to the output above the base level. Example: a coal mine has a base of 1 t, a full output of 10 t and a condition of 60%. Food for half the crew and enough timber give 1 + 9 * 0.6 * 0.5 = 3.7 t a day.
 
-Supplies are needed continuously. When one runs out, the actor falls back to its very low base level, or stops if it has none, and everything that depends on its goods soon does the same.
+Supplies are needed continuously. An actor can store enough for 10 days of full output. When one runs out, the actor falls back to its very low base level, or stops if it has none, and everything that depends on its goods soon does the same.
 
 Condition does not wear down. Delivered tools raise it. Only trains move goods. Actors never carry goods to each other.
 
@@ -70,27 +70,54 @@ Condition does not wear down. Delivered tools raise it. Only trains move goods. 
 
 A **living** actor works from the start. A **dormant** actor has no people and produces nothing until the player wakes it. The player can see and inspect it, builds a station within its reach, starts a salvage project and delivers the workers, food and tools it asks for. It then works while it has workers and food, until its deposit is empty. What it produces belongs to the player, because nobody lives there and the player started the project. Living actors keep their own goods and barter.
 
-### First actors
+### How the set of actors changes
 
-Tonnes per game day.
+- Cities and factories never close. Without supplies they stay at their base level.
+- Coal mines, iron mines, quarries and oil wells have a limited deposit. When it is empty they close for good and leave a ruin that can be salvaged for scrap.
+- The player finds new resources through their own actions. Which actions is not decided.
+- A new actor can also appear on its own. This is a rare event. How rare is not decided.
+- The player can build industries. Each one needs a [card](#upgrades-and-cards).
 
-| Actor | Base | Full | Supplies used at full output | Storage |
-| --- | ---: | ---: | --- | ---: |
-| Farm | 2 food | 20 | 0.5 tools | 200 |
-| Coal mine | 1 coal | 10 | 2 food, 2 timber | 100 |
-| Sawmill | 1 timber | 8 | 1 food | 100 |
-| Steelworks | 0.5 steel | 8 | 8 scrap, 4 coal, 2 food | 100 |
-| Old battlefield, dormant, 800 t | 0 | 10 scrap | 20 workers, 1 food | 100 |
-| Titan wreck, dormant, 5,000 t | 0 | 25 scrap | 80 workers, 4 food | 250 |
-| City | 0.2 tools | 2, with a workshop | 1 steel, 1 timber | 50 |
+### Industries built by the player
+
+The player plays an industry card, chooses a place, connects it by rail and delivers the building materials. Mines and wells need a deposit. Factories can stand anywhere. The goods belong to the player at once. In exchange there is no base level: without supplies the industry stops. Its workers come from cities. The materials and the number of workers are not decided. The spreadsheet has suggestions.
+
+### Chains and first actors
+
+Chains have three tiers. Basic industries take goods from the land or need one step. Advanced ones combine basic goods. Complex ones need goods from advanced ones. Tonnes per game day:
+
+| Actor | Tier | Base | Full | Supplies used at full output |
+| --- | --- | ---: | ---: | --- |
+| Farm | Basic | 2 food | 20 | 0.5 tools |
+| Coal mine, 5,000 t | Basic | 1 coal | 10 | 2 food, 2 timber, 0.25 tools |
+| Sawmill | Basic | 1 timber | 8 | 1 food, 0.25 tools |
+| Iron mine, 6,000 t | Basic | 1.2 ore | 12 | 2 food, 2 timber, 0.25 tools |
+| Quarry, 6,000 t | Basic | 1.2 stone | 12 | 1 food, 0.25 tools |
+| Oil well, 7,500 t | Basic | 1.5 oil | 15 | 1 food, 0.25 tools |
+| Water pump | Basic | 3 water | 30 | 0.25 tools |
+| Power plant | Basic | 2 power | 20 | 10 coal |
+| Steelworks | Advanced | 0.5 steel | 8 | 8 scrap and ore in any mix, 4 coal, 2 food, 0.25 tools |
+| Refinery | Advanced | 0.8 fuel | 8 | 10 oil, 5 power |
+| Concrete works | Advanced | 1 concrete | 10 | 8 stone, 4 water, 2 coal |
+| Toolworks | Advanced | 0.8 tools | 8 | 4 steel, 4 timber |
+| Machine works | Complex | 0.4 machine parts | 4 | 4 steel, 2 tools, 2 fuel, 10 power |
+| Relic works | Complex | 0.1 relic parts | 1 | 2 machine parts, 1 ichor, 20 power |
+| Locomotive works | Complex | | New locomotives | Steel, machine parts, fuel |
+| City | | 0.2 tools | 2, with a workshop | 1 steel, 1 timber |
+| Old battlefield, dormant, 800 t | | 0 | 10 scrap | 20 workers, 1 food |
+| Titan wreck, dormant, 5,000 t | | 0 | 25 scrap | 80 workers, 4 food |
 
 Living actors start at a condition of 40 to 70%. One tonne of tools repairs 2 points. The amount of forest near a sawmill sets its output once, when the world is created. The trees do not run out. A Titan is a giant war machine.
 
-Next come the iron mine, which replaces scrap when it runs out, and the quarry. A power plant is a [blueprint](#upgrades-and-cards) for a city. Raiders, outposts, refugee camps and unique discoveries each need their own description.
+**Fluids** are water, oil, fuel and ichor. They travel in tank wagons and are counted in tonnes. There are no pipelines, because they would replace trains. Ichor is an exotic fluid, the thick black blood of dead Titans. It is pumped from their wrecks and runs out.
+
+**Electricity** is not cargo and cannot be stored. A power plant supplies all actors within 3 km. If they need more than it makes, all get the same share.
+
+The basic tier will be built first. Raiders, outposts, refugee camps and unique discoveries each need their own description.
 
 ### How cities evolve
 
-A city starts with 200 people who feed themselves. Every 100 further people use 5 t of food, 1 t of timber and 0.5 t of steel a day. A city builds amenities from delivered materials, one at a time and in a fixed order. It decides by itself. The player influences it only through deliveries.
+A city starts with 200 people who feed themselves. Every 100 further people use 5 t of food, 3 t of water, 1 t of timber, 0.5 t of steel, 0.5 t of concrete, 0.4 t of fuel and 0.1 t of machine parts a day. A growing city needs food and water first, then timber, steel and concrete, and finally fuel and machine parts. The size at which each need begins is not decided. A city builds amenities from delivered materials, one at a time and in a fixed order. It decides by itself. The player influences it only through deliveries.
 
 | Amenity | Cost | Effect |
 | --- | --- | --- |
@@ -102,7 +129,7 @@ An amenity stays once built. Without supplies it stands idle and the additional 
 
 ### How actors are generated
 
-Actors are placed once from the world seed and then saved. The first scenario has about 5 cities and 25 other sites in 10 by 10 km, which a scenario can change. Cities are at least 2.5 km apart and prefer ruined land. Every other site tries several random places and takes the best one: farms on moist open land, sawmills by forest, steelworks in ruins. Only a minimum distance between actors is kept. Names and starting stats are drawn within a range for each kind. Empty worlds without actors stay available.
+Actors are placed once from the world seed and then saved. The first scenario was planned with about 5 cities and 25 other sites in 10 by 10 km, which a scenario can change. The new chains need about 50 other sites, so the size of the region has to be decided again. Cities are at least 2.5 km apart and prefer ruined land. Every other site tries several random places and takes the best one: farms on moist open land, sawmills by forest, steelworks in ruins. Only a minimum distance between actors is kept. Names and starting stats are drawn within a range for each kind. Empty worlds without actors stay available.
 
 ## 4. Railway traffic
 
@@ -216,9 +243,10 @@ Approved on 2026-12-25 and not implemented. Each type of wagon carries only its 
 
 | Wagon | Carries |
 | --- | --- |
-| Open | Coal, scrap, ore |
-| Covered | Food, tools |
+| Open | Coal, scrap, ore, stone |
+| Covered | Food, tools, concrete, machine parts, relic parts |
 | Flat | Timber, steel, track parts |
+| Tank | Water, oil, fuel, ichor |
 | Passenger coach | People |
 
 Track costs 1 t of steel and 1 t of timber for every 100 m. Track is free today.
@@ -382,9 +410,12 @@ A **blueprint** adds a new kind of work to an actor and never replaces what it d
 | Greenhouses | Farm | Condition 70% | 5 coal, 1 tools | 45 food |
 | Charcoal kiln | Sawmill | None | 1 food | 6 coal |
 | Titan forge | Emptied Titan wreck | 80 workers | 15 scrap, 8 coal, 4 food | 15 steel |
-| Power plant | City | 400 people | 10 coal | +25% full output for actors within 3 km |
+| Power plant | City | 400 people | 10 coal | 20 power for actors within 3 km |
 | Recycling yard | City | 400 people | 1 tools | 5 scrap |
 | Tool factory | City | Workshop | 3 steel, 3 timber | 6 tools |
+| Ichor pump | Titan wreck | None | 0.25 tools | 2 ichor |
+
+An **industry card** lets the player build [one industry](#industries-built-by-the-player) of the kind on the card. Every new industry needs one, including basic ones. The tiers of these cards are not decided.
 
 Rules of the draw:
 
@@ -458,7 +489,7 @@ Each gameplay increment must expose configurable CLI commands and read-only quer
 
 ## 16. Open decisions and scope limits
 
-Confirmed direction: grimdark reconstruction; autonomous scenario-independent world; hybrid railway ownership/municipal investment; barter without universal currency; actors that live at a base level without supplies and decline no further; dormant salvage sites; upgrades without limits and only through cards; procedural world plus authored discoveries; material/time construction; sandbox milestones; optional contracts; unified operational supply; ownership decided by place; no reserved goods; lost cargo is the player's loss and does not reduce the contract; penalties for failed contracts; people and animals as passengers; people as a city resource; capped upgradeable stockpiles; basic starting resources; events and roaming threats with damage/defense.
+Confirmed direction: grimdark reconstruction; autonomous scenario-independent world; hybrid railway ownership/municipal investment; barter without universal currency; actors that live at a base level without supplies; deposits that run out; industries built by the player with a card; basic, advanced and complex chains with fluids; dormant salvage sites; upgrades without limits and only through cards; procedural world plus authored discoveries; material/time construction; sandbox milestones; optional contracts; unified operational supply; ownership decided by place; no reserved goods; lost cargo is the player's loss and does not reduce the contract; penalties for failed contracts; people and animals as passengers; people as a city resource; capped upgradeable stockpiles; basic starting resources; events and roaming threats with damage/defense.
 
 Proposed details to validate: everything marked *proposed* above, actor-specific barter utility, storage compatibility, construction service reach, exact contract cancellation/reward settlement, energy allocation, production response curves, offscreen simulation optimization, event pause policy, threat resolution and difficulty tuning. All example names, quantities and milestones are illustrative. Competing railway AI, individual citizens, commuting and passengers who choose their own route, tactical combat and advanced politics are deferred or excluded from initial scope.
 
