@@ -226,7 +226,15 @@ internal sealed class Sketch(int seed)
     }
 
     // The layout is described in ink.gdshader.
-    private static ArrayMesh Pen(ArrayMesh mesh, Material material, List<Line> lines, int curved)
+    private static ArrayMesh Pen(ArrayMesh mesh, Material material, List<Line> lines, int curved) => Surface(mesh, Strokes(lines, curved), material, PenFormat);
+
+    // A stroke along a fold of the land. Its color comes from the material, because the land changes colors with the map.
+    public void Fold(Vector3 a, Vector3 b, float width, Vector3 n, Vector3 other) => Add(a, b, width, 0, Next(-0.02f, 0.02f), Colors.Black, 1, n, other);
+    // Prepared on a worker. Land turns it into a mesh.
+    public Godot.Collections.Array? Strokes() => lines.Count == 0 ? null : Strokes(lines, 2);
+    public static ArrayMesh Drawn(Godot.Collections.Array strokes, Material material) => Surface(new(), strokes, material, PenFormat);
+
+    private static Godot.Collections.Array Strokes(List<Line> lines, int curved)
     {
         List<Vector3> starts = [];
         List<Color> inks = [];
@@ -262,20 +270,20 @@ internal sealed class Sketch(int seed)
         arrays[(int)Mesh.ArrayType.Custom1] = left.ToArray();
         arrays[(int)Mesh.ArrayType.Custom2] = right.ToArray();
         arrays[(int)Mesh.ArrayType.Index] = order.ToArray();
-        long format = 0;
-        foreach (var shift in new[] { Mesh.ArrayFormat.FormatCustom0Shift, Mesh.ArrayFormat.FormatCustom1Shift, Mesh.ArrayFormat.FormatCustom2Shift })
-            format |= (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)shift;
-        return Surface(mesh, arrays, material, format);
+        return arrays;
     }
 
-    private static Godot.Collections.Array Arrays()
+    private static readonly long PenFormat = new[] { Mesh.ArrayFormat.FormatCustom0Shift, Mesh.ArrayFormat.FormatCustom1Shift, Mesh.ArrayFormat.FormatCustom2Shift }
+        .Aggregate(0L, (format, shift) => format | (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)shift);
+
+    public static Godot.Collections.Array Arrays()
     {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         return arrays;
     }
 
-    private static ArrayMesh Surface(ArrayMesh mesh, Godot.Collections.Array arrays, Material material, long format)
+    public static ArrayMesh Surface(ArrayMesh mesh, Godot.Collections.Array arrays, Material material, long format)
     {
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, null, (Mesh.ArrayFormat)format);
         mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);

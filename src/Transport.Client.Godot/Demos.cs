@@ -15,12 +15,13 @@ public partial class Main
 
     private void Click(int x, int z, MouseButton button = MouseButton.Left) => _UnhandledInput(new InputEventMouseButton
     {
-        Pressed = true, ButtonIndex = button, Position = camera.UnprojectPosition(new Vector3(x, 0, z))
+        Pressed = true, ButtonIndex = button, Position = camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z))
     });
 
     private void Look(int x, int z, float size, float turn = -0.24f)
     {
-        (focus, zoom, yaw) = (new Vector3(x, 0, z), size, turn);
+        (zoom, yaw) = (size, turn);
+        Face(x, z);
         PositionCamera();
     }
 
@@ -28,6 +29,11 @@ public partial class Main
     {
         int open = Array.IndexOf(args, "--open");
         if (open >= 0) OpenGame(args[open + 1]);
+        // Another map with mountains: --mountains low, medium or tall.
+        int mountains = Array.IndexOf(args, "--mountains");
+        if (mountains >= 0) OpenMountains(args[mountains + 1]);
+        int style = Array.IndexOf(args, "--style");
+        if (style >= 0) Wear(Enum.Parse<MapStyle>(args[style + 1], true));
         if (args.Contains("--overview")) Press(Key.M);
         if (args.Contains("--loop-demo"))
         {
@@ -44,6 +50,24 @@ public partial class Main
         bool ok = Smoke();
         GD.Print($"Smoke check {(ok ? "passed" : "failed")}");
         GetTree().Quit(ok ? 0 : 1);
+    }
+
+    // The line of examples/hills.rail. It fits the land of this one map.
+    private static readonly (int X, int Z)[] Hills = [(7834, 10387), (7965, 10349), (8091, 10324), (8233, 10356), (8320, 10438), (8386, 10577), (8461, 10712)];
+
+    private void OpenMountains(string height)
+    {
+        Start(Session.Create(["--seed", $"{Seed}", "--mountains", height, "--style", "autumn-steppe"]));
+        if (height == "medium")
+        {
+            foreach (var (from, to) in Hills.Zip(Hills.Skip(1))) Apply("track", "build", $"{from.X}", $"{from.Z}", $"{to.X}", $"{to.Z}");
+            foreach (var (x, z) in new[] { Hills[0], Hills[^1] }) Apply("depot", "add", $"{x}", $"{z}");
+            Refresh();
+            Assemble(railway.Depots[0].Id, 3);
+        }
+        Look(8200, 10450, 420, -0.57f);
+        Refresh();
+        ShowScenery(true);
     }
 
     // A straight with a second track 28 m beside it, laid with the track tool alone.
@@ -116,7 +140,7 @@ public partial class Main
     private void Release(int x, int z)
     {
         Click(x, z);
-        _UnhandledInput(new InputEventMouseButton { Pressed = false, ButtonIndex = MouseButton.Left, Position = camera.UnprojectPosition(new Vector3(x, 0, z)) });
+        _UnhandledInput(new InputEventMouseButton { Pressed = false, ButtonIndex = MouseButton.Left, Position = camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z)) });
     }
 
     private bool Smoke()
@@ -130,7 +154,7 @@ public partial class Main
         bool Matches()
         {
             ShowScenery(true);
-            var paths = showRails ? railway.Tracks.Select(t => t.Path) : [];
+            var paths = showRails ? railway.Tracks.Select(Scenery.Of) : [];
             return scenery.Trees == ForestGenerator.Sample(Preview.World(game.Seed, true, [.. paths]), scenery.Bounds).Count();
         }
         bool tiled = Matches();
@@ -197,7 +221,7 @@ public partial class Main
         Look(0, 60, 160);
         string before = game.ToJson();
         Click(-50, 55);
-        void Hover(int x, int z) { lastCursor = null; PreviewBuild(camera.UnprojectPosition(new Vector3(x, 0, z))); }
+        void Hover(int x, int z) { lastCursor = null; PreviewBuild(camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z))); }
         Hover(-10, 55);
         bool preview = caption.Text.Contains("40.0 m");
         Hover(-46, 55);
@@ -259,7 +283,7 @@ public partial class Main
         var screen = GetViewport().GetVisibleRect();
         foreach (int x in new[] { -PineCrossing.HalfWidth, PineCrossing.HalfWidth })
             foreach (int z in new[] { -PineCrossing.HalfHeight, PineCrossing.HalfHeight })
-                if (!screen.HasPoint(camera.UnprojectPosition(new Vector3(x, 0, z)))) return Passed("Map overview", false);
+                if (!screen.HasPoint(camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z)))) return Passed("Map overview", false);
         Click(-550, 300);
         Click(550, 300);
         bool far = railway.Tracks[^1].Path.LengthMm == 1100000;
@@ -298,7 +322,53 @@ public partial class Main
         Press(Key.Home);
         bool reset = camera.Transform.IsEqualApprox(home) && camera.Size == 65;
         _UnhandledInput(new InputEventMouseButton { Pressed = true, Position = new Vector2(400, 250), ButtonIndex = MouseButton.WheelUp });
-        return Passed("Zoom and reset", reset && camera.Size < 65);
+        return Passed("Zoom and reset", reset && camera.Size < 65) && SmokeMountains(Passed);
+    }
+
+    private bool SmokeMountains(Func<string, bool, bool> passed)
+    {
+        OpenMountains("medium");
+        bool opened = railway.Tracks.Length == 6 && scenery.Top > 40 &&
+            scenery.Trees == ForestGenerator.Sample(Preview.World(game.Seed, false, rails.Paths, railway.Rules.Land), scenery.Bounds, railway.Land).Count();
+
+        // A point under the mouse is the land that is seen there, and turning keeps it in the middle.
+        foreach (float turn in new[] { -0.57f, 1, 2.6f, 4.2f })
+            foreach (var (x, z) in new[] { (8233, 10356), (7965, 10349), (8420, 10560), (8150, 10600) })
+            {
+                Look(x, z, 300, turn);
+                var middle = camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z));
+                opened &= middle.DistanceTo(GetViewport().GetVisibleRect().GetCenter()) < 1 && OnLand(middle).DistanceTo(new(x, z)) < 0.5f;
+            }
+        // Nothing sticks out of the picture towards the camera.
+        Look(8420, 10000, 1200);
+        ShowScenery(true);
+        opened &= camera.Position.DistanceTo(focus) - camera.Near >= zoom * 0.44f + top / Away.Normalized().Y;
+        if (!passed("Open mountains and point at slopes", opened)) return false;
+
+        Look(8233, 10356, 300);
+        ShowScenery(true);
+        string before = game.ToJson();
+        ToggleBuilder();
+        if (tool != Tool.Track) Press(Key.Escape);
+        void Hover(int x, int z) { lastCursor = null; PreviewBuild(camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z))); }
+        Click(8300, 10000);
+        Hover(8420, 10000);
+        bool built = caption.Text.Contains("Mountain rock");
+        Click(0, 0, MouseButton.Right);
+        Click(8000, 10420);
+        Hover(8090, 10390);
+        built &= caption.Text.Contains("Climbs 3.7 m") && game.ToJson() == before;
+        Click(8090, 10390);
+        var last = railway.Tracks[^1];
+        built &= railway.Tracks.Length == 7 && last.StartHeightMm == railway.Land.HeightMm(8000, 10420) && last.EndHeightMm == railway.Land.HeightMm(8090, 10390);
+        Press(Key.Z);
+        ToggleBuilder();
+        if (!passed("Build on hills and not on rock", built && railway.Tracks.Length == 6)) return false;
+
+        Advance(900);
+        bool climbed = models.Highest > 5 && models.Steepest > 0.01f;
+        Advance(4000);
+        return passed("A train crosses the hill", climbed && trains[0].Depot != null && trains[0].Depot != railway.Depots[0].Id);
     }
 
     // Starts and ends in the builder with the loop from BuildLoop and no depots.

@@ -25,8 +25,9 @@ public static class Undergrowth
     static uint At(uint seed, long x, long y) => Mix(Mix(seed ^ unchecked((uint)x)) + unchecked((uint)y));
     static double Unit(uint v) => Mix(v) / 4294967296.0;
 
-    public static IEnumerable<Plant> Sample(ScenerySnapshot world, Window w, Surface? ground = null)
+    public static IEnumerable<Plant> Sample(ScenerySnapshot world, Window w, Surface? ground = null, Relief? relief = null)
     {
+        relief = world.Relief(relief);
         ground ??= Surface.Around(world.Seed, w);
         uint seed = world.Seed ^ 0x51d7a3b9u;
         for (long j = (long)Math.Floor((double)w.Bottom / Step); j * Step < w.Top; j++)
@@ -38,7 +39,8 @@ public static class Undergrowth
             if (Planting.Pick(Planting.Undergrowth, world.Seed, x, y, Unit(key ^ 3)) is not { } kind) continue;
             // Only stones lie on bare earth and concrete.
             if (kind != Thing.Stone && ground.At(x, y).Kind != Ground.Grass) continue;
-            if (world.Built.Any(p => p.Within(x, y, Setback)) || world.Alignment?.Within(x, y, Setback) == true) continue;
+            if (relief.At(x, y).Rock) continue;
+            if (world.Built.Any(t => t.Path.Within(x, y, Setback)) || world.Alignment?.Within(x, y, Setback) == true) continue;
             yield return new(x, y, 0.7 + 0.8 * Unit(key ^ 4), (int)(Mix(key ^ 5) % 360), kind);
         }
     }

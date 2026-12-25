@@ -30,6 +30,8 @@ if /i "%~1"=="--loop" (
     "!editor!" --path "%client%" -- --train-demo
 ) else if /i "%~1"=="--crowd" (
     "!editor!" --path "%client%" -- --crowd
+) else if /i "%~1"=="--mountains" (
+    if "%~2"=="" ("!editor!" --path "%client%" -- --mountains medium) else "!editor!" --path "%client%" -- --mountains "%~2"
 ) else (
     "!editor!" --path "%client%"
 )

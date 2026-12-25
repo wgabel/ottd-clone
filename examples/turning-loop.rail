@@ -1,5 +1,5 @@
 # Trains never reverse, so a line needs a way to turn round.
-world create --seed 12345
+world create --seed 12345 --mountains flat
 track build 0 0 200 0
 track build 200 0 260 60
 track build 260 60 200 120

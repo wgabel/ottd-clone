@@ -4,8 +4,12 @@ using Transport.World;
 namespace Transport.Simulation;
 
 public readonly record struct BuildPoint(int X, int Y);
-public readonly record struct Proposal(RailPath? Path, TrackPoint? Start, TrackPoint? End, string? Error)
+// CutMm and FillMm tell how deep the rails lie below the land and how high above it at most. Only valid track has them.
+public readonly record struct Proposal(RailPath? Path, TrackPoint? Start, TrackPoint? End, string? Error,
+    long StartHeightMm = 0, long EndHeightMm = 0, long CutMm = 0, long FillMm = 0)
 {
+    // In percent, always positive.
+    public double Slope => Path is null ? 0 : Math.Abs(EndHeightMm - StartHeightMm) * 100d / Path.LengthMm;
     public bool Valid => Error is null && Path is not null;
 }
 
@@ -18,7 +22,14 @@ public sealed partial class Railway
     public ImmutableArray<RailSignal> Signals { get; private set; } = [];
     public RailMap Map { get; private set; } = new([], []);
 
-    public Railway(RailScenario? rules = null) => Rules = (rules ?? new RailScenario()).Validate();
+    // The natural land. Track never changes it, so the order of building does not matter.
+    public Relief Land { get; }
+
+    public Railway(RailScenario? rules = null, uint seed = 0)
+    {
+        Rules = (rules ?? new RailScenario()).Validate();
+        Land = new(seed, Rules.Land);
+    }
 
     private void Change(ImmutableArray<RailTrack> tracks, ImmutableArray<RailSignal> signals)
     {
@@ -43,6 +54,7 @@ public sealed partial class Railway
         (Rules.Height is int h ? Math.Abs(y) <= h / 2d : y is >= int.MinValue and <= int.MaxValue);
 
     public RailPose PoseAt(TrackPoint point) => Tracks[point.Track].Path.PointAt(point.AtMm);
+    public long HeightMm(TrackPoint point) => Tracks[point.Track].HeightMm(point.AtMm);
 
     // Place on existing track that a chosen point refers to, or null in open ground. Ends and junctions come first.
     public TrackPoint? Locate(BuildPoint point)
@@ -79,7 +91,8 @@ public sealed partial class Railway
     public Proposal Preview(BuildPoint from, BuildPoint to)
     {
         TrackPoint? start = Locate(from), end = Locate(to);
-        Proposal Reject(string reason, RailPath? path = null) => new(path, start, end, reason);
+        long startHeight = 0, endHeight = 0;
+        Proposal Reject(string reason, RailPath? path = null) => new(path, start, end, reason, startHeight, endHeight);
         foreach (var joint in new[] { start, end })
         {
             if (joint is not { } j) continue;
@@ -91,6 +104,9 @@ public sealed partial class Railway
         var b = end is { } e0 ? PoseAt(e0) : new RailPose(to.X, to.Y, 0);
         if (!Inside(a.X, a.Y) || !Inside(b.X, b.Y)) return Reject("Outside build area");
         if (double.Hypot(b.X - a.X, b.Y - a.Y) < Rules.MinTrack) return Reject($"Minimum length {Rules.MinTrack} m");
+        // Track in open ground begins on the land. A joined end has the height of the other track.
+        startHeight = start is { } s1 ? HeightMm(s1) : Land.HeightMm(a.X, a.Y);
+        endHeight = end is { } e1 ? HeightMm(e1) : Land.HeightMm(b.X, b.Y);
 
         IEnumerable<RailPath?> options = (start, end) switch
         {
@@ -104,9 +120,10 @@ public sealed partial class Railway
         string? reason = null;
         foreach (var path in paths)
         {
+            long cut = 0, fill = 0;
             string? error = path.Spans.Any(s => Math.Abs(s.Curvature) > 1d / Rules.MinRadius + 1e-12) ?
-                $"Minimum radius {Rules.MinRadius} m" : Obstacle(path, start, end);
-            if (error == null) return new(path, start, end, null);
+                $"Minimum radius {Rules.MinRadius} m" : Obstacle(path, start, end) ?? Terrain(new(path, start, end, startHeight, endHeight), out cut, out fill);
+            if (error == null) return new(path, start, end, null, startHeight, endHeight, cut, fill);
             reason ??= error;
         }
         return Reject(reason!, paths[0]);
@@ -161,12 +178,37 @@ public sealed partial class Railway
         return Check(0, (mm + 499) / 500);
     }
 
+    // Checks the climb and the land under new track. Mountains stop it, hills are cut or filled as far as the rules allow.
+    // Rock comes first, because no other place for the ends would help.
+    private string? Terrain(RailTrack track, out long cut, out long fill)
+    {
+        (cut, fill) = (0, 0);
+        long mm = track.Path.LengthMm, climb = Math.Abs(track.EndHeightMm - track.StartHeightMm);
+        if (Land.IsFlat && climb == 0 && track.StartHeightMm == 0) return null;
+        string? digging = null;
+        for (long index = 0; index <= (mm + 999) / 1000; index++)
+        {
+            long at = Math.Min(mm, index * 1000);
+            var p = track.Path.PointAt(at);
+            var land = Land.At(p.X, p.Y);
+            if (land.Rock) return "Mountain rock. Go around it";
+            long above = track.HeightMm(at) - (long)Math.Round(land.Height * 1000);
+            (cut, fill) = (Math.Max(cut, -above), Math.Max(fill, above));
+            if (Math.Max(cut, fill) > Rules.MaxDigging * 1000L)
+                digging ??= $"More than {Rules.MaxDigging} m {(cut > fill ? "below" : "above")} the land. End the track sooner";
+        }
+        // Rounds up, so the number never looks permitted when it is not.
+        if (climb * 100 > Rules.MaxSlope * mm)
+            return $"Too steep, {Math.Ceiling(climb * 1000m / mm) / 10:F1}%. The limit is {Rules.MaxSlope}%";
+        return digging;
+    }
+
     // Returns an explanation if nothing was placed.
     public string? Place(BuildPoint from, BuildPoint to)
     {
         var plan = Preview(from, to);
         if (!plan.Valid) return plan.Error;
-        Change(Tracks.Add(new(plan.Path!, plan.Start, plan.End)), Signals);
+        Change(Tracks.Add(new(plan.Path!, plan.Start, plan.End, plan.StartHeightMm, plan.EndHeightMm)), Signals);
         return null;
     }
 

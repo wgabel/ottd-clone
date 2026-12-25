@@ -1,4 +1,5 @@
 using Godot;
+using Transport.Presentation;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -15,8 +16,8 @@ public partial class BuildOverlay : Node2D
     private static readonly Color Ink = new("112536"), Allowed = new("63f56b"), Refused = new("ff5a4a"), Joined = new("ffce56");
 
     private Camera3D camera = null!;
-    private RailPose? start;
-    private RailPath? path;
+    private (RailPose Pose, double Height)? start;
+    private BuiltTrack? path;
     private Vector2 cursor;
     private bool valid, snapped;
 
@@ -26,14 +27,14 @@ public partial class BuildOverlay : Node2D
     public int MarksShown => marks.Length;
 
     // Places where the chosen tool can work.
-    public void Mark(IEnumerable<RailPose> places) => marks = [.. places.Select(Lift)];
+    public void Mark(IEnumerable<(RailPose Pose, double Height)> places) => marks = [.. places.Select(p => Lift(p.Pose, p.Height))];
     private Railway railway = null!;
     private ImmutableArray<(Vector3[] Line, int Color)> lines = [];
     private ImmutableArray<(Vector3 At, Vector3 Ahead, RailSignal Signal)> signals = [];
     public int ColorsShown => lines.Select(l => l.Color).Distinct().Count();
 
     // Start is null when there is nothing to point at yet.
-    public void ShowProposal(Camera3D view, Railway railway, RailPose? from, RailPath? candidate,
+    public void ShowProposal(Camera3D view, Railway railway, (RailPose Pose, double Height)? from, BuiltTrack? candidate,
         Vector2 mouse, bool allowed, bool attached)
     {
         camera = view;
@@ -44,18 +45,18 @@ public partial class BuildOverlay : Node2D
         QueueRedraw();
     }
 
-    private static Vector3 Lift(RailPose p) => new((float)p.X, 0.55f, (float)p.Y);
-    private Vector2 Screen(RailPose p) => camera.UnprojectPosition(Lift(p));
+    private static Vector3 Lift(RailPose p, double height) => new((float)p.X, (float)height + 0.55f, (float)p.Y);
 
     private void Trace(Railway railway)
     {
         map = railway.Map;
         int[] colors = Colors(railway);
-        lines = [.. map.Pieces.Select(p => (Line(railway.Tracks[p.Track].Path, p.FromMm, p.ToMm), colors[p.Block]))];
+        lines = [.. map.Pieces.Select(p => (Line(Scenery.Of(railway.Tracks[p.Track]), p.FromMm, p.ToMm), colors[p.Block]))];
         signals = [.. railway.Signals.Select(s =>
         {
             var pose = railway.PoseAt(s.At);
-            return (Lift(pose), Lift(new(pose.X + Math.Cos(pose.Angle), pose.Y + Math.Sin(pose.Angle), 0)), s);
+            double height = railway.HeightMm(s.At) / 1000d;
+            return (Lift(pose, height), Lift(new(pose.X + Math.Cos(pose.Angle), pose.Y + Math.Sin(pose.Angle), 0), height), s);
         })];
     }
 
@@ -89,18 +90,22 @@ public partial class BuildOverlay : Node2D
     }
 
     // Straights need only their ends, however long they are.
-    private static Vector3[] Line(RailPath path, long from, long to)
+    private static Vector3[] Line(BuiltTrack track, long from, long to)
     {
         var points = new List<Vector3>();
         long before = 0;
-        foreach (var span in path.Spans)
+        foreach (var span in track.Path.Spans)
         {
+            long start = before;
             long first = Math.Max(from - before, 0), last = Math.Min(to - before, span.LengthMm);
             before += span.LengthMm;
             if (first >= last) continue;
             long steps = span.Curvature == 0 ? 1 : Math.Clamp((last - first) / 2000 + 1, 1, 4096);
             for (long i = points.Count == 0 ? 0 : 1; i <= steps; i++)
-                points.Add(Lift(span.At(first + (last - first) * i / steps)));
+            {
+                long at = first + (last - first) * i / steps;
+                points.Add(Lift(span.At(at), track.Height(start + at)));
+            }
         }
         return [.. points];
     }
@@ -140,11 +145,11 @@ public partial class BuildOverlay : Node2D
         }
         if (start is not { } anchor) return;
         var line = valid ? Allowed : Refused;
-        var origin = Screen(anchor);
+        var origin = camera.UnprojectPosition(Lift(anchor.Pose, anchor.Height));
         var end = cursor;
-        if (path != null)
+        if (path is { } candidate)
         {
-            var points = Line(path, 0, path.LengthMm).Select(p => camera.UnprojectPosition(p)).ToArray();
+            var points = Line(candidate, 0, candidate.Path.LengthMm).Select(p => camera.UnprojectPosition(p)).ToArray();
             DrawPolyline(points, Ink, 9, true);
             DrawPolyline(points, line, 5, true);
             end = points[^1];

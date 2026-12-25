@@ -224,7 +224,7 @@ internal static class RailwayTests
             catch (InvalidDataException) { return; }
             throw new Exception($"Accepted a save with {name}");
         }
-        Damaged("old format", n => n["Version"] = 7);
+        Damaged("old format", n => n["Version"] = 8);
         Damaged("negative clock", n => n["Tick"] = -1);
         Damaged("no tracks", n => n["Railway"]!["Tracks"] = null);
         Damaged("a missing track", n => n["Railway"]!["Tracks"]![0] = null);
@@ -254,7 +254,7 @@ internal static class RailwayTests
         Check(counts.All(c => c is > 9600 and < 10400), "every style is about equally likely");
         Check(Enum.GetValues<MapStyle>().Length == MapStyles.Count && Enum.GetValues<MapStyle>().All(s => MapStyles.Parse(s.Name()) == s), "every style has a name");
         Check(new Session(4000000000).Style == new Session(4000000000).Style, "a seed always gives the same style");
-        foreach (string[] world in new[] { [], new[] { "--pine-crossing" } })
+        foreach (string[] world in new[] { new[] { "--mountains", "flat" }, new[] { "--pine-crossing" } })
         {
             var games = Enum.GetValues<MapStyle>().Select(s => Session.Create(["--seed", "5", "--style", s.Name(), .. world])).ToArray();
             for (int i = 0; i < games.Length; i++)
@@ -350,7 +350,7 @@ internal static class RailwayTests
         double lead = r.Rules.JunctionLead + 0.51;
         for (int i = 0; i < r.Tracks.Length; i++)
         {
-            var (path, start, end) = r.Tracks[i];
+            var (path, start, end, _, _) = r.Tracks[i];
             for (long mm = 0; mm <= path.LengthMm; mm += 700)
             {
                 if (start != null && mm / 1000d < lead || end != null && (path.LengthMm - mm) / 1000d < lead) continue;

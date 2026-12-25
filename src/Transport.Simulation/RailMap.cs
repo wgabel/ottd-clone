@@ -7,7 +7,11 @@ namespace Transport.Simulation;
 public readonly record struct TrackPoint(int Track, long AtMm);
 
 // Start and End name the earlier track that this one joins there, or null.
-public sealed record RailTrack(RailPath Path, TrackPoint? Start, TrackPoint? End);
+// Heights are those of the rails at both ends. Between them track climbs evenly.
+public sealed record RailTrack(RailPath Path, TrackPoint? Start, TrackPoint? End, long StartHeightMm = 0, long EndHeightMm = 0)
+{
+    public long HeightMm(long at) => StartHeightMm + (long)Math.Round((decimal)(EndHeightMm - StartHeightMm) * at / Path.LengthMm);
+}
 
 // Which way trains may pass, relative to the direction in which the track was built.
 public enum SignalWay { Both, Forward, Backward }

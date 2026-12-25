@@ -1,0 +1,30 @@
+# A railway that climbs over hills beside a mountain. Medium mountains are the default of a new world.
+world create --seed 12345 --mountains medium
+land show 8233 10356
+map render 8200 10500 1600
+
+# The land refuses these for three reasons. They are too steep, too deep below a hill and through mountain rock.
+track preview 7600 9900 7760 9900
+track preview 7650 10050 7650 9900
+track preview 8300 10000 8420 10000
+
+# Short pieces follow the land. Track climbs evenly between the ends of each piece.
+track build 7834 10387 7965 10349
+track build 7965 10349 8091 10324
+track build 8091 10324 8233 10356
+track build 8233 10356 8320 10438
+track build 8320 10438 8386 10577
+track build 8386 10577 8461 10712
+track list
+
+depot add 7834 10387
+depot add 8461 10712
+train create 1
+train attach 1 locomotive
+train attach 1 wagon 3
+train send 1 2
+simulation run 900
+train list
+map render 8200 10500 1600
+simulation run 1200
+train list

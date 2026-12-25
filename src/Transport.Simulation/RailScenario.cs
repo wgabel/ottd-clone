@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Transport.World;
 
 namespace Transport.Simulation;
 
@@ -24,6 +25,16 @@ public sealed record RailScenario
     // Joined tracks may run closer than the clearance only this far from their junction.
     public int JunctionLead { get; init; } = 30;
 
+    // How high the mountains are and where they turn to rock, which nobody can build on. A new world chooses the mountains.
+    // Without a choice the land is flat.
+    public Mountains Mountains { get; init; }
+    public int RockHeight { get; init; } = LandShape.DefaultRockHeight;
+    public int RockSlope { get; init; } = LandShape.DefaultRockSlope;
+    [JsonIgnore] public LandShape Land => new(Mountains, RockHeight, RockSlope);
+    // Steepest climb of track in percent, and how many metres track may lie below or above the land.
+    public int MaxSlope { get; init; } = 7;
+    public int MaxDigging { get; init; } = 6;
+
     // Every locomotive and wagon takes up this much track.
     public int VehicleLength { get; init; } = 13;
     // The one kind of locomotive so far. Metres per second and centimetres per second squared.
@@ -41,6 +52,9 @@ public sealed record RailScenario
     {
         if (Width is <= 0 || Height is <= 0 || MinTrack <= 0 || MinRadius <= 0 || Snap < 0 || JunctionLead <= 0 || Clearance <= 0)
             throw new ArgumentException("Expected positive dimensions and track parameters and a nonnegative snap.");
+        if (!Enum.IsDefined(Mountains) || RockHeight <= 0 || RockSlope <= 0 || MaxSlope < 0 || MaxDigging < 0)
+            throw new ArgumentException("Expected positive rock limits and a nonnegative slope and digging limit.");
+        if (PineForest && Mountains != Mountains.Flat) throw new ArgumentException("Pine Crossing is always flat.");
         if (VehicleLength <= 0 || Speed <= 0 || Acceleration <= 0 || Braking <= 0)
             throw new ArgumentException("Expected positive train parameters.");
         // Two trains must not pass through each other within one tick.

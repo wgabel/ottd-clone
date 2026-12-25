@@ -29,6 +29,7 @@ dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
 dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/passing-loop.rail
 dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/turning-loop.rail
 dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/two-trains.rail
+dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/hills.rail
 python3 tests/cli_sessions.py
 ```
 

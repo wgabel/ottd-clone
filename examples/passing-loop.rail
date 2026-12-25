@@ -1,5 +1,5 @@
 # A passing loop made of ordinary track and signals.
-world create --seed 12345
+world create --seed 12345 --mountains flat
 track build 0 0 600 0
 
 # Second track beside the first. It leaves at x = 150 and joins again at x = 450.

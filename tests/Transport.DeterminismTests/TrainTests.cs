@@ -14,7 +14,7 @@ internal static class TrainTests
 
     private static Session Game(string options, params string[] commands)
     {
-        var game = Session.Create(options.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var game = Session.Create(["--mountains", "flat", .. options.Split(' ', StringSplitOptions.RemoveEmptyEntries)]);
         foreach (string command in commands) game.Apply(command.Split(' '));
         return game;
     }
@@ -309,7 +309,7 @@ internal static class TrainTests
         {
             int arrived = 0, crashed = 0, waited = 0, moved = 0, stranded = 0;
             var rng = new Random(seed);
-            var game = Session.Create(["--seed", $"{seed}"]);
+            var game = Session.Create(["--seed", $"{seed}", "--mountains", "flat"]);
             var railway = game.Railway;
             BuildPoint Any()
             {

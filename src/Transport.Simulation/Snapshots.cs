@@ -19,20 +19,22 @@ public sealed partial class Railway
 
     // Rebuilds the exact railway. Placement rules are not applied again, so changing them never invalidates a saved line.
     // Checks only what the simulation relies on and reports the damaged part.
-    public static Railway Restore(RailState state, long tick)
+    public static Railway Restore(RailState state, long tick, uint seed = 0)
     {
         static void Require(bool valid, string part)
         {
             if (!valid) throw new InvalidDataException($"The save is damaged. Invalid {part}.");
         }
         Require(!state.Tracks.IsDefault && !state.Signals.IsDefault, "track or signal list");
-        var railway = new Railway(state.Rules);
+        var railway = new Railway(state.Rules, seed);
         for (int i = 0; i < state.Tracks.Length; i++)
         {
             string name = $"track {i + 1}";
             Require(state.Tracks[i]?.Path != null, name);
-            var (path, start, end) = state.Tracks[i];
-            foreach (var (pose, joint) in new[] { (path.PointAt(0), start), (path.PointAt(path.LengthMm), end) })
+            var (path, start, end, startHeight, endHeight) = state.Tracks[i];
+            // Leaves room for arithmetic with heights anywhere.
+            Require(Math.Abs(startHeight) <= int.MaxValue && Math.Abs(endHeight) <= int.MaxValue, name);
+            foreach (var (pose, joint, height) in new[] { (path.PointAt(0), start, startHeight), (path.PointAt(path.LengthMm), end, endHeight) })
             {
                 if (joint is { } at)
                 {
@@ -40,6 +42,7 @@ public sealed partial class Railway
                     Require(at.Track >= 0 && at.Track < i && at.AtMm >= 0 && at.AtMm <= state.Tracks[at.Track].Path.LengthMm &&
                         RailMap.Resolve(state.Tracks, at) == at, name);
                     var host = state.Tracks[at.Track].Path.PointAt(at.AtMm);
+                    Require(state.Tracks[at.Track].HeightMm(at.AtMm) == height, name);
                     Require(RailCurve.Meets(pose, host) || RailCurve.Meets(pose, host.Reversed), name);
                 }
                 else
