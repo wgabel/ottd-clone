@@ -40,6 +40,7 @@ internal partial class SceneryTiles : Node3D
     public GroundSheet Ground { get; } = new();
     private (uint Seed, bool Pine, LandShape Land) world;
     private Relief relief = new(0, default);
+    private ImmutableArray<Site> sites = [];
     private ImmutableArray<BuiltTrack> built = [];
     private (long Left, long Bottom, long Right, long Top) range;
 
@@ -125,18 +126,18 @@ internal partial class SceneryTiles : Node3D
     }
 
     // Says what should be visible, and what of it is in the picture and not only throws shadows into it. Keeps every tile whose content is still right.
-    public void Aim(uint seed, bool pineForest, Relief land, LandShape shape, ImmutableArray<BuiltTrack> paths, Rect2 view, Rect2 seen, bool wait)
+    public void Aim(uint seed, bool pineForest, Relief land, LandShape shape, ImmutableArray<BuiltTrack> paths, ImmutableArray<Site> places, Rect2 view, Rect2 seen, bool wait)
     {
         Ground.Aim(seed, seen, wait);
         var next = (Cell(view.Position.X), Cell(view.Position.Y), Cell(view.End.X), Cell(view.End.Y));
-        bool other = world != (seed, pineForest, shape), edited = other || paths != built;
+        bool other = world != (seed, pineForest, shape) || !sites.SequenceEqual(places), edited = other || paths != built;
         if (!edited && next == range && tiles.Count > 0) return;
         if (other)
         {
             foreach (var key in tiles.Keys.ToArray()) Drop(key);
             Ink.Ashes(Math.Max(140, 0.378f * shape.Highest));
         }
-        (world, relief, built, range) = ((seed, pineForest, shape), land, paths, next);
+        (world, relief, built, sites, range) = ((seed, pineForest, shape), land, paths, places, next);
 
         // Tiles just outside the view stay for a while, because the camera often turns back.
         foreach (var key in tiles.Keys.Where(k => k.X < range.Left - Spare || k.X > range.Right + Spare ||
@@ -175,7 +176,8 @@ internal partial class SceneryTiles : Node3D
                      .OrderBy(t => Math.Abs(t.Key.X - x) + Math.Abs(t.Key.Y - y)).Take(free).ToArray())
         {
             var bounds = new Transport.World.Window((int)(key.X * Size), (int)(key.Y * Size), (int)((key.X + 1) * Size), (int)((key.Y + 1) * Size));
-            var snapshot = Preview.World(world.Seed, world.Pine, tile.Paths, world.Land);
+            var snapshot = Preview.World(world.Seed, world.Pine, tile.Paths, world.Land,
+                [.. sites.Where(s => s.X + s.Radius >= bounds.Left && s.X - s.Radius <= bounds.Right && s.Y + s.Radius >= bounds.Bottom && s.Y - s.Radius <= bounds.Top)]);
             var land = relief;
             tile.Stale = false;
             tile.Work = Task.Run(() => Generate(snapshot, land, bounds));

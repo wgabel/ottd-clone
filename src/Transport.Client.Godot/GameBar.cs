@@ -6,11 +6,12 @@ using Transport.Simulation;
 internal partial class GameBar : PanelContainer
 {
     public static readonly int[] Speeds = [1, 2, 5, 10];
-    public event Action? PauseToggled, OpenRequested, SaveRequested;
+    public event Action? PauseToggled, OpenRequested, SaveRequested, NewRequested;
     public event Action<int>? SpeedChosen;
     private readonly Label time = new() { CustomMinimumSize = new Vector2(76, 0), HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Button[] speeds = new Button[Speeds.Length];
-    private Button pause = null!;
+    private Button pause = null!, fresh = null!;
+    private ulong askedUntil;
 
     public static StyleBoxFlat Panel(string color, int horizontal = 16, int vertical = 10, int radius = 10)
     {
@@ -38,6 +39,13 @@ internal partial class GameBar : PanelContainer
             speeds[i] = Add($"{speed}x", $"Run at {speed} times normal speed ({i + 1})", 48, () => SpeedChosen?.Invoke(speed));
         }
         row.AddChild(time);
+        fresh = Add("New", "Start a new game on another map", 60, () =>
+        {
+            // Asked twice, because the current game is lost.
+            if (askedUntil < Time.GetTicksMsec()) { askedUntil = Time.GetTicksMsec() + 3000; return; }
+            askedUntil = 0;
+            NewRequested?.Invoke();
+        });
         Add("Open", "Open a saved game (Ctrl+O)", 68, () => OpenRequested?.Invoke());
         Add("Save", "Save this game (Ctrl+S)", 68, () => SaveRequested?.Invoke());
 
@@ -68,6 +76,7 @@ internal partial class GameBar : PanelContainer
     public void Display(bool paused, int speed, long tick)
     {
         // The chosen speed stays marked while paused. The button text always names what it will do.
+        fresh.Text = askedUntil > Time.GetTicksMsec() ? "Sure?" : "New";
         pause.Text = paused ? "Resume" : "Pause";
         for (int i = 0; i < speeds.Length; i++) Mark(speeds[i], Speeds[i] == speed);
         long seconds = tick / GameTime.TicksPerSecond;

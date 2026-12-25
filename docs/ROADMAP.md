@@ -8,7 +8,7 @@ Verify each construction milestone in an empty open world and an explicitly boun
 
 ## Starting point
 
-The CLI runs the headless `Transport.Persistence.Session` with one tick clock and one save format. The traffic model is being replaced, see [below](#traffic-model). The Godot client shows and builds track, signals and blocks. It places depots, assembles and sends trains, and shows them between ticks. It draws trees and rails in 256 m tiles that workers prepare, so moving the camera does not rebuild the scene. Worlds have [hills and mountains](GAME_DESIGN.md#hills-and-mountains), and track may climb. How fast mountains are drawn has not been measured on a real graphics card. Benchmark the linear clearance scan and rebuilding the whole map after each edit before scaling the world. The economy and Windows export verification remain open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and curved grade comparisons remain pending.
+The CLI runs the headless `Transport.Persistence.Session` with one tick clock and one save format. The traffic model is being replaced, see [below](#traffic-model). The Godot client shows and builds track, signals and blocks. It places depots, assembles and sends trains, and shows them between ticks. It draws trees and rails in 256 m tiles that workers prepare, so moving the camera does not rebuild the scene. Worlds have [hills and mountains](GAME_DESIGN.md#hills-and-mountains), and track may climb. How fast mountains are drawn has not been measured on a real graphics card. Benchmark the linear clearance scan and rebuilding the whole map after each edit before scaling the world. The first [sprint](#sprint-1) adds actors, stations, contracts and cards. Windows export verification remains open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and curved grade comparisons remain pending.
 
 **Platform** — Windows desktop first. Godot 4 .NET with Forward+ is the selected graphical client. No browser build. Keep the simulation, CLI and text renderer independent of Godot.
 
@@ -30,7 +30,7 @@ Trains are checked against distances worked out by hand and with random traffic 
 
 One rough measurement on 2026-12-24 (one core of a Xeon at 2.10 GHz, Release, .NET 11, 50 and 200 trains of nine vehicles on separate 20 km lines with a signal every 500 m) took 50 to 140 ns per train and tick and allocated about 10 bytes per train and tick. It did not cover congestion or dense junctions. One tick and picture update in the Godot client took about 2.5 ms for 100 trains of ten vehicles (same machine, Debug, no display).
 
-Open: removing any track rather than only the latest, changing the destination of a train under way, and dense traffic measurements.
+Open: dense traffic measurements.
 
 ## Sprints
 
@@ -40,6 +40,35 @@ Decided by the owner on 2026-12-25. The game is built in short increments. The f
 - Each sprint needs its own [approved description](../AGENTS.md#approval-before-implementation).
 - The [design of actors, upgrades and cards](GAME_DESIGN.md#how-actors-live) is a collection of ideas for these sprints, not a list of work for the first one.
 - Sprints come before the sequence below where the two disagree.
+
+### Sprint 1
+
+Approved on 2026-12-25. Implemented headlessly, in the CLI and in the Godot client. **The owner has not played it yet.** It asks whether it is fun to connect places and choose cards that let you connect more. Build a line, deliver, choose a card, build further.
+
+| System | In this sprint |
+| --- | --- |
+| Resource | Coal, iron and steel |
+| Actor | Coal mine, iron mine, steelworks and a city that uses steel |
+| Station | Built beside track. A train there loads from and unloads to the actor next to it. |
+| Train | Repeats its route between stations by itself. One kind of wagon carries everything. |
+| Contract | Each steelworks and city always asks for an amount of something, and for more each time |
+| Card | A completed contract lets the player choose one of three. It is dragged onto its target. |
+| Goal | Deliver 500 t of steel to the city. The game shows how long it took. |
+
+The player starts with 5 km of track, one locomotive and three wagons and gets more only from cards. Goods are free to take. Any track can be removed and returns to the supply. The [README](../README.md#steel-for-the-city) lists all rules and numbers.
+
+Left out on purpose: supplies for mines, condition, tools, trust, warehouses, deposits, growth of cities, people, fluids, electricity, prospecting, own industries, blueprints, rarity and new kinds of wagon.
+
+These choices were made while building and wait for the owner's opinion:
+
+- A day lasts one minute.
+- A train stops for 5 seconds and does not wait for a full load.
+- Actors take any amount of what they use. With a limit, a train that carries only iron would wait for good at a steelworks without coal. Only what an actor makes has a limit of 200 t.
+- Mines begin with 60 t, so the first train finds something.
+- A station serves the nearest actor within 120 m.
+- Trains turn round in depots on their way.
+
+The numbers should let a game last 30 to 60 minutes and are not tuned. A simple automatic player with one locomotive needed 72, 90 and 150 minutes of game clock on three maps at normal speed. Its first card came after 3 to 6 minutes.
 
 ## Separation required at every step
 

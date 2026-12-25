@@ -204,7 +204,8 @@ internal static class Views
             int Clip(long value) => (int)Math.Clamp(value, int.MinValue, int.MaxValue);
             long half = width / 2L + 1;
             var window = new Window(Clip(x - half), Clip(y - half), Clip(x + half), Clip(y + half));
-            var scene = Preview.World(s.Seed, s.Railway.Rules.PineForest, [.. s.Railway.Tracks.Select(t => t.Path)], s.Railway.Rules.Land);
+            var scene = Preview.World(s.Seed, s.Railway.Rules.PineForest, [.. s.Railway.Tracks.Select(t => t.Path)], s.Railway.Rules.Land,
+                [.. s.Railway.Industry.Actors.Select(a => new Site(a.X, a.Y, Industry.Footprint))]);
             foreach (var tree in ForestGenerator.Sample(scene, window, s.Railway.Land))
                 Put(tree.X, tree.Y, '^');
         }

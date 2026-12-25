@@ -31,7 +31,7 @@ public partial class Main : Node3D
     private readonly SceneryTiles scenery;
     private (RailMap? Map, bool Shown, ImmutableArray<BuiltTrack> Paths) rails = (null, true, []);
     private readonly BuildOverlay overlay = new() { Visible = false };
-    private enum Tool { Track, Signals, Depots }
+    private enum Tool { Track, Signals, Depots, Stations, Remove }
     private Tool tool;
     private bool building, openedConstruction;
     private BuildPoint? anchor;
@@ -50,6 +50,13 @@ public partial class Main : Node3D
     private readonly TrainModels models;
     private readonly FrameMeter meter = new();
     private readonly Inspector inspector = new();
+    private readonly Places places;
+    private readonly CardTable cards = new();
+    private readonly MiniMap minimap = new();
+    // The goal and the supplies, below the caption.
+    private readonly Label goal = new();
+    private readonly PanelContainer goalPanel = new() { SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, Visible = false };
+    private bool Steel => railway.Rules.Industry;
     // Read again only after the game has changed.
     private ImmutableArray<TrainView> trains = [];
     private bool stale = true;
@@ -65,7 +72,7 @@ public partial class Main : Node3D
         Ink.Register();
         shown = game.Style;
         var palette = Palette.Of(shown);
-        (scenery, posts, models) = (new(palette), new(), new(palette));
+        (scenery, posts, models, places) = (new(palette), new(), new(palette), new(palette));
         Ink.Wear(palette);
     }
 
@@ -82,17 +89,30 @@ public partial class Main : Node3D
         Lens.Light(picture, posts);
         AddChild(Ink.Contact());
         AddChild(Ink.Haze());
-        var panel = new PanelContainer { Position = new Vector2(18, 18) };
+        var corner = new VBoxContainer { Position = new Vector2(18, 18), MouseFilter = Control.MouseFilterEnum.Ignore };
+        corner.AddThemeConstantOverride("separation", 8);
+        var panel = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
         panel.AddThemeStyleboxOverride("panel", GameBar.Panel("142638ed"));
         panel.AddChild(caption);
         AddChild(overlay);
-        AddChild(panel);
+        goalPanel.AddThemeStyleboxOverride("panel", GameBar.Panel("142638ed"));
+        goalPanel.AddChild(goal);
+        corner.AddChild(panel);
+        corner.AddChild(goalPanel);
+        AddChild(corner);
         AddChild(posts);
         AddChild(models);
+        AddChild(places);
         AddChild(scenery);
         AddChild(bar);
         AddChild(meter);
+        AddChild(minimap);
         AddChild(inspector);
+        AddChild(cards);
+        cards.Taken += number => Apply("card", "take", $"{number}");
+        cards.Dropped += Play;
+        minimap.Chosen += place => { Face(place.X, place.Y); PositionCamera(); };
+        bar.NewRequested += () => NewGame((uint)Random.Shared.Next(1, 1_000_000));
         inspector.Order = Apply;
         inspector.Created += () => inspector.Choose(trains[^1].Id, null);
         bar.PauseToggled += () => paused = !paused;
@@ -114,7 +134,35 @@ public partial class Main : Node3D
         Ink.Wear(palette);
         scenery.Wear(palette);
         models.Wear(palette);
+        places.Wear(palette);
     }
+
+    // A new game of Steel for the city. The seed decides the map.
+    private void NewGame(uint seed)
+    {
+        Start(Session.Create(["--steel", "--seed", $"{seed}"]));
+        // Begins at the steelworks with the shortest way to a mine.
+        var actors = railway.Industry.Actors;
+        var (works, mine) = (from w in actors where w.Kind == ActorKind.Steelworks from m in actors where m.Kind is ActorKind.CoalMine or ActorKind.IronMine
+                             orderby new Vector2(w.X - m.X, w.Y - m.Y).Length() select (w, m)).First();
+        (yaw, zoom) = (-0.57f, 1100);
+        Face((works.X + mine.X) / 2.0, (works.Y + mine.Y) / 2.0);
+        PositionCamera();
+        Refresh();
+        ShowScenery(true);
+        Tell($"Map {seed}. Bring {railway.Rules.SteelGoal} t of steel to the city");
+    }
+
+    // Drops a card on what lies under it.
+    private void Play(int number, Vector2 pixel)
+    {
+        var target = Target(pixel);
+        if (target.Depot is { } depot) Apply("card", "play", $"{number}", "depot", $"{depot}");
+        else if (target.Actor is { } actor) Apply("card", "play", $"{number}", "actor", $"{actor}");
+        else Tell(railway.Industry.Hand[number - 1] == CardKind.Equipment ? "Drop this card on an actor" : "Drop this card on a depot");
+    }
+
+    private (int? Depot, int? Actor) Target(Vector2 pixel) => models.PickDepot(camera, pixel) is { } depot ? (depot, null) : (null, places.Pick(camera, pixel));
 
     // Follows the camera, the track and the R key. Cheap when nothing changed, so it runs every frame.
     private void ShowScenery(bool wait = false)
@@ -132,7 +180,7 @@ public partial class Main : Node3D
         var down = Toward * high;
         var seen = view.Merge(new(view.Position + down, view.Size));
         view = seen.Merge(new(view.Position + new Vector2(Ink.Sun.X, Ink.Sun.Z) / Ink.Sun.Y * high, view.Size));
-        scenery.Aim(game.Seed, railway.Rules.PineForest, railway.Land, railway.Rules.Land, rails.Paths, view, seen, wait);
+        scenery.Aim(game.Seed, railway.Rules.PineForest, railway.Land, railway.Rules.Land, rails.Paths, [.. railway.Industry.Actors.Select(a => new Site(a.X, a.Y, Industry.Footprint))], view, seen, wait);
         if (wait) scenery.Finish(); else scenery.Advance(3);
         if (top != scenery.Top) PlaceCamera();
     }
@@ -166,9 +214,39 @@ public partial class Main : Node3D
         }
         models.Display(railway, trains, fraction, inspector.Train, inspector.Depot);
         posts.Visible = models.Visible = showRails;
+        places.Display(railway, inspector.Actor);
         inspector.Display(railway, trains);
+        cards.Display(railway.Industry);
+        var size = GetViewport().GetVisibleRect().Size;
+        minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(Ground).Select(p => new Vector2(p.X, p.Z))]);
+        ShowGoal();
         bar.Display(paused, speed, game.Tick);
         if (!building) ShowStatus();
+    }
+
+    private void ShowGoal()
+    {
+        goalPanel.Visible = Steel;
+        if (!Steel) return;
+        var industry = railway.Industry;
+        string Left(long? amount, string unit) => amount is { } a ? $"{a:N0}{unit}" : "any number";
+        string done = industry.FinishedAt is { } at && at / GameTime.TicksPerSecond is var s ? $"   /   Finished in {s / 3600}:{s / 60 % 60:00}:{s % 60:00}" : "";
+        string text = $"Steel for the city   {industry.Delivered} / {railway.Rules.SteelGoal} t{done}\nTrack {Left(railway.TrackLeftMm / 1000, " m")}   Locomotives {Left(railway.LocomotivesLeft, "")}   Wagons {Left(railway.WagonsLeft, "")}";
+        if (goal.Text != text) goal.Text = text;
+    }
+
+    private string Hint()
+    {
+        if (!Steel) return railway.Depots.IsEmpty ? "Press B, then D, to place a depot" : "Click a depot or a train to open it";
+        if (cards.Held is { } held)
+        {
+            var kind = railway.Industry.Hand[held - 1];
+            var (depot, actor) = Target(GetViewport().GetMousePosition());
+            string? why = depot != null ? railway.Industry.WhyNotOnDepot(held) : actor is { } a ? railway.Industry.WhyNotOnActor(held, a) : null;
+            return depot == null && actor == null ? kind == CardKind.Equipment ? "Drop this card on an actor" : "Drop this card on a depot" :
+                why ?? $"Release to play {kind.Title()} on {(depot is { } d ? $"depot {d}" : railway.Industry.Find(actor!.Value)!.Kind.Title())}";
+        }
+        return railway.Tracks.IsEmpty ? "Press B to build a line between two places" : "Click a place, a depot or a train to open it";
     }
 
     private void ShowStatus()
@@ -178,13 +256,14 @@ public partial class Main : Node3D
         if (Time.GetTicksMsec() < captionDue) return;
         captionDue = Time.GetTicksMsec() + 100;
         string state = showRails ? $"Railway   /   {Counts()}" : "Forest view";
-        caption.Text = $"{notice ?? state}\n{(railway.Depots.IsEmpty ? "Press B, then D, to place a depot" : "Click a depot or a train to open it")}\nB build    Q/E rotate    R rail    M map    Home reset";
+        caption.Text = $"{notice ?? state}\n{Hint()}\nB build    Q/E rotate    R rail    M map    Home reset";
     }
 
     private string Counts()
     {
         static string Count(int n, string name) => $"{n} {name}{(n == 1 ? "" : "s")}";
-        return $"{Count(railway.Tracks.Length, "track")}   {Count(railway.Signals.Length, "signal")}   {Count(railway.Map.BlockCount, "block")}   {Count(railway.Depots.Length, "depot")}   {Count(railway.TrainCount, "train")}";
+        string stations = Steel ? $"   {Count(railway.Stations.Length, "station")}" : "";
+        return $"{Count(railway.Tracks.Length, "track")}   {Count(railway.Signals.Length, "signal")}   {Count(railway.Map.BlockCount, "block")}   {Count(railway.Depots.Length, "depot")}   {Count(railway.TrainCount, "train")}{stations}";
     }
 
     private void Tell(string message)
@@ -279,6 +358,7 @@ public partial class Main : Node3D
         Ink.Zoom(zoom);
         Sky.Zoom(zoom);
         models.Zoom(zoom);
+        places.Zoom(zoom);
         PlaceCamera();
     }
 
@@ -310,15 +390,19 @@ public partial class Main : Node3D
         lastCursor = pixel;
         var point = GroundPoint(pixel);
         overlay.Mark(tool != Tool.Depots ? [] : railway.OpenEnds.Where(e => railway.Depots.All(d => d.At != e)).Select(On));
+        overlay.Circle(tool != Tool.Stations ? [] : railway.Industry.Actors.Select(a => new Vector3(a.X, (float)railway.Land.At(a.X, a.Y).Height + 0.5f, a.Y)), Industry.Reach);
         string status = tool switch
         {
             Tool.Signals => PreviewSignal(point, pixel),
             Tool.Depots => PreviewDepot(point, pixel),
+            Tool.Stations => PreviewStation(point, pixel),
+            Tool.Remove => PreviewRemoval(point, pixel),
             _ => PreviewTrack(point, pixel)
         };
-        string tools = $"{(tool == Tool.Signals ? "S lay track" : "S signals")}    {(tool == Tool.Depots ? "D lay track" : "D depots")}";
-        caption.Text = $"{(tool switch { Tool.Signals => "SIGNALS", Tool.Depots => "DEPOTS", _ => "BUILD TRACK" })}   /   {notice ?? status}\n{Counts()}   Each color is one block\n" +
-            $"{tools}    Right click cancel    Z undo track    Middle drag pan    M map    B exit";
+        string Key(string key, Tool other, string name) => $"{key} {(tool == other ? "lay track" : name)}    ";
+        string tools = Key("S", Tool.Signals, "signals") + Key("D", Tool.Depots, "depots") + (Steel ? Key("T", Tool.Stations, "stations") : "") + Key("X", Tool.Remove, "remove track");
+        caption.Text = $"{(tool switch { Tool.Signals => "SIGNALS", Tool.Depots => "DEPOTS", Tool.Stations => "STATIONS", Tool.Remove => "REMOVE TRACK", _ => "BUILD TRACK" })}   /   {notice ?? status}\n{Counts()}   Each color is one block\n" +
+            $"{tools}Right click cancel    Z undo track    Middle drag pan    M map    B exit";
     }
 
     // A place on track with its height in metres.
@@ -377,6 +461,32 @@ public partial class Main : Node3D
         return at == null ? railway.OpenEnds.Any() ? "Click an open end of track, marked with a ring" : "Lay track first. A depot stands at an open end" : error ?? "Click to place a depot";
     }
 
+    private string PreviewStation(BuildPoint point, Vector2 pixel)
+    {
+        if (railway.StationNear(point) is { } near)
+        {
+            overlay.ShowProposal(camera, railway, On(near.At), null, pixel, true, true);
+            return $"Station {near.Id}   /   Click to remove it";
+        }
+        var (at, actor, error) = railway.PreviewStation(point);
+        overlay.ShowProposal(camera, railway, at is { } p ? On(p) : null, null, pixel, error == null, false);
+        return at == null ? "Point at track inside a circle. A train stops there with its front" : error ?? $"Click to place a station for the {actor!.Kind.Title().ToLowerInvariant()}";
+    }
+
+    private string PreviewRemoval(BuildPoint point, Vector2 pixel)
+    {
+        var (found, error) = railway.PreviewRemoval(point);
+        var track = found is { } i ? railway.Tracks[i] : null;
+        overlay.ShowProposal(camera, railway, track == null ? null : On(new(found!.Value, 0)), track is { } t ? new BuiltTrack(t.Path, t.StartHeightMm, t.EndHeightMm) : (BuiltTrack?)null, pixel, error == null, false);
+        return track == null ? "Point at track" : error ?? $"Click to remove {track.Path.LengthMm / 1000.0:F1} m of track";
+    }
+
+    private void ClickStation(BuildPoint point)
+    {
+        if (railway.StationNear(point) is { } near) Apply("station", "remove", $"{near.Id}");
+        else Apply("station", "add", $"{point.X}", $"{point.Y}");
+    }
+
     private void ClickDepot(BuildPoint point)
     {
         if (railway.DepotNear(point) is { } near) Apply("depot", "remove", $"{near.Id}");
@@ -418,10 +528,10 @@ public partial class Main : Node3D
             if (key.Keycode == Key.B) { ToggleBuilder(); return true; }
             if (!building) return false;
             if (key.Keycode == Key.R) return true;
-            if (key.Keycode is not (Key.S or Key.D or Key.Escape or Key.Z)) return false;
+            if (key.Keycode is not (Key.S or Key.D or Key.T or Key.X or Key.Escape or Key.Z)) return false;
             if (key.Keycode == Key.Escape && anchor == null && tool == Tool.Track) { ToggleBuilder(); return true; }
             bool undo = key.Keycode == Key.Z;
-            var wanted = key.Keycode switch { Key.S => Tool.Signals, Key.D => Tool.Depots, _ => Tool.Track };
+            var wanted = key.Keycode switch { Key.S => Tool.Signals, Key.D => Tool.Depots, Key.T => Tool.Stations, Key.X => Tool.Remove, _ => Tool.Track };
             if (!undo) tool = tool == wanted ? Tool.Track : wanted;
             anchor = null;
             lastCursor = null;
@@ -441,6 +551,8 @@ public partial class Main : Node3D
             var point = GroundPoint(button.Position);
             if (tool == Tool.Signals) ClickSignal(point);
             else if (tool == Tool.Depots) ClickDepot(point);
+            else if (tool == Tool.Stations) ClickStation(point);
+            else if (tool == Tool.Remove) Apply("track", "remove", $"{point.X}", $"{point.Y}");
             else if (anchor is not { } from) anchor = point;
             else if (Apply("track", "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}"))
                 anchor = point;
@@ -512,11 +624,12 @@ public partial class Main : Node3D
         if (BuildInput(input)) return;
         if (!building && input is InputEventMouseButton { ButtonIndex: MouseButton.Left } left)
         {
-            if (left.Pressed) pressed = left.Position;
-            else if (pressed is { } from && from.DistanceTo(left.Position) < 6 && showRails)
+            var from = pressed;
+            pressed = left.Pressed ? left.Position : null;
+            if (!left.Pressed && from is { } start && start.DistanceTo(left.Position) < 6 && showRails)
             {
                 var (train, depot) = models.Pick(camera, left.Position);
-                inspector.Choose(train, depot);
+                inspector.Choose(train, depot, train == null && depot == null ? places.Pick(camera, left.Position) : null);
                 Refresh();
             }
             return;
@@ -539,14 +652,25 @@ public partial class Main : Node3D
         else if (input is InputEventKey { Pressed: true, Echo: false } key)
         {
             if (key.Keycode == Key.R) showRails = !showRails;
-            if (key.Keycode == Key.M)
+            if (key.Keycode == Key.M && Steel)
+            {
+                // The small map shows the whole country. This is the widest view of the land.
+                zoom = 1600;
+                yaw = 0;
+            }
+            else if (key.Keycode == Key.M)
             {
                 focus = Vector3.Zero;
                 yaw = 0;
                 var size = GetViewport().GetVisibleRect().Size;
                 zoom = 1.15f * Mathf.Max(2 * PineCrossing.HalfWidth * size.Y / size.X, 2 * PineCrossing.HalfHeight);
             }
-            if (key.Keycode == Key.Home) { focus = Vector3.Zero; yaw = -0.57f; zoom = 65; }
+            if (key.Keycode == Key.Home)
+            {
+                (yaw, zoom) = (-0.57f, Steel ? 1100 : 65);
+                if (Steel && railway.Industry.Actors.First(a => a.Kind == ActorKind.Steelworks) is var works) Face(works.X, works.Y);
+                else focus = Vector3.Zero;
+            }
             captionDue = 0;
         }
         else return;

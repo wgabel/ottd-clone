@@ -189,7 +189,7 @@ Actors are placed once from the world seed and then saved. The first scenario wa
 
 ## 4. Railway traffic
 
-Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and trains are [implemented](ROADMAP.md#traffic-model). Stations, orders, wreckage and the game log are not. The block and signal principles follow OpenTTD.
+Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and trains are [implemented](ROADMAP.md#traffic-model). Simple stations and repeating routes are part of [sprint 1](ROADMAP.md#sprint-1). Full orders, wreckage and the game log are not implemented. The block and signal principles follow OpenTTD.
 
 ### Trains and depots
 

@@ -28,6 +28,11 @@ public partial class BuildOverlay : Node2D
 
     // Places where the chosen tool can work.
     public void Mark(IEnumerable<(RailPose Pose, double Height)> places) => marks = [.. places.Select(p => Lift(p.Pose, p.Height))];
+    // Circles on the land around actors, within which a station serves them.
+    private ImmutableArray<Vector3[]> circles = [];
+    public int CirclesShown => circles.Length;
+    public void Circle(IEnumerable<Vector3> middles, float radius) => circles = [.. middles.Select(m =>
+        Enumerable.Range(0, 49).Select(i => m + new Vector3(MathF.Cos(i * Mathf.Tau / 48), 0, MathF.Sin(i * Mathf.Tau / 48)) * radius).ToArray())];
     private Railway railway = null!;
     private ImmutableArray<(Vector3[] Line, int Color)> lines = [];
     private ImmutableArray<(Vector3 At, Vector3 Ahead, RailSignal Signal)> signals = [];
@@ -137,6 +142,12 @@ public partial class BuildOverlay : Node2D
 
         Color Light(RailSignal signal, bool forward) => railway.IsGreen(signal, forward) ? Allowed : Refused;
 
+        foreach (var circle in circles)
+        {
+            var points = circle.Select(p => camera.UnprojectPosition(p)).ToArray();
+            DrawPolyline(points, Ink, 5, true);
+            DrawPolyline(points, Joined, 2, true);
+        }
         foreach (var place in marks)
         {
             var centre = camera.UnprojectPosition(place);

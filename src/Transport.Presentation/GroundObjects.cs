@@ -42,7 +42,7 @@ public static class GroundObjects
                 else continue;
                 if (x < w.Left || y < w.Bottom || x >= w.Right || y >= w.Top) break;
                 if (relief.At(x, y).Rock) break;
-                if (world.Built.Any(t => t.Path.Within(x, y, Setback)) || world.Alignment?.Within(x, y, Setback) == true) break;
+                if (world.Built.Any(t => t.Path.Within(x, y, Setback)) || world.Sites.Any(s => s.Holds(x, y)) || world.Alignment?.Within(x, y, Setback) == true) break;
                 yield return new(x, y, size, turn, thing, look);
                 break;
             }
