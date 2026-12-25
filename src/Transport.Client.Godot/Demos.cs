@@ -65,9 +65,11 @@ public partial class Main
             Refresh();
             Assemble(railway.Depots[0].Id, 3);
         }
-        Look(8200, 10450, 420, -0.57f);
+        opening = (8450, 10080, 850);
+        Press(Key.Home);
         Refresh();
         ShowScenery(true);
+        Tell($"Map with {height} mountains. Press Space to run time.");
     }
 
     // A straight with a second track 28 m beside it, laid with the track tool alone.
@@ -343,6 +345,15 @@ public partial class Main
         Look(8420, 10000, 1200);
         ShowScenery(true);
         opened &= camera.Position.DistanceTo(focus) - camera.Near >= zoom * 0.44f + top / Away.Normalized().Y;
+        // Both ways to reset the view lead back to the mountains.
+        foreach (var key in new[] { Key.Home, Key.M })
+        {
+            Look(0, 0, 100);
+            Press(key);
+            ShowScenery(true);
+            var middle = OnLand(GetViewport().GetVisibleRect().GetCenter());
+            opened &= middle.DistanceTo(new(opening.X, opening.Y)) < 1 && scenery.Top > 100;
+        }
         if (!passed("Open mountains and point at slopes", opened)) return false;
 
         Look(8233, 10356, 300);

@@ -39,6 +39,9 @@ public partial class Main : Node3D
     private bool showRails = true;
     private float yaw = -0.57f, zoom = 65;
     private Vector3 focus;
+    // Where Home leads, as a place and the height of the view.
+    private static readonly (int X, int Y, float Size) Crossing = (0, 0, 65);
+    private (int X, int Y, float Size) opening = Crossing;
     private const uint Seed = 12345;
     // Elapsed real time becomes whole ticks. The remainder waits for the next frame.
     private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
@@ -238,6 +241,7 @@ public partial class Main : Node3D
         {
             var path = railway.Tracks[0].Path;
             var middle = path.PointAt(path.LengthMm / 2);
+            if (!railway.Rules.PineForest) opening = ((int)middle.X, (int)middle.Y, 260);
             Face(middle.X, middle.Y);
             PositionCamera();
         }
@@ -250,6 +254,7 @@ public partial class Main : Node3D
     {
         if (building) ToggleBuilder();
         game = next;
+        opening = Crossing;
         Wear(game.Style);
         inspector.Choose(null, null);
         stale = true;
@@ -541,12 +546,12 @@ public partial class Main : Node3D
             if (key.Keycode == Key.R) showRails = !showRails;
             if (key.Keycode == Key.M)
             {
-                focus = Vector3.Zero;
                 yaw = 0;
+                Face(opening.X, opening.Y);
                 var size = GetViewport().GetVisibleRect().Size;
-                zoom = 1.15f * Mathf.Max(2 * PineCrossing.HalfWidth * size.Y / size.X, 2 * PineCrossing.HalfHeight);
+                zoom = opening == Crossing ? 1.15f * Mathf.Max(2 * PineCrossing.HalfWidth * size.Y / size.X, 2 * PineCrossing.HalfHeight) : 1600;
             }
-            if (key.Keycode == Key.Home) { focus = Vector3.Zero; yaw = -0.57f; zoom = 65; }
+            if (key.Keycode == Key.Home) { yaw = -0.57f; Face(opening.X, opening.Y); zoom = opening.Size; }
             captionDue = 0;
         }
         else return;
