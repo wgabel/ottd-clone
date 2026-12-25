@@ -1,0 +1,221 @@
+using System.Text.Json.Nodes;
+using Transport.Persistence;
+using Transport.Presentation;
+using Transport.Simulation;
+using Transport.World;
+
+// Height of the land and the rules for track on it.
+internal static class TerrainTests
+{
+    private const uint Seed = 12345;
+    // Regions with mountains in the world of this seed.
+    private static readonly (int X, int Y)[] Regions = [(-17200, -15600), (-7600, -8000), (14000, -10000), (8400, 10000)];
+
+    private static void Check(bool ok, string name)
+    {
+        if (!ok) throw new Exception(name);
+        Console.WriteLine($"PASS {name}");
+    }
+
+    internal static void Run()
+    {
+        Land();
+        Rules();
+        RandomTrack();
+        Growth();
+    }
+
+    private static void Land()
+    {
+        var land = new Relief(Seed, new(Mountains.Medium));
+        // Reference values catch a change of the formula, which would move the land under saved track.
+        var known = Regions.Select(r => land.HeightMm(r.X + 77.3, r.Y - 41.9)).ToArray();
+        Check(known.SequenceEqual(Reference), $"reference heights {string.Join(' ', known)}");
+
+        var places = Enumerable.Range(0, 15000).Select(i => (X: (i % 150 - 75) * 795.5, Y: (i / 150 - 50) * 1203.25)).ToArray();
+        double flat = places.AsParallel().Count(p => land.At(p.X, p.Y).Height == 0) / (double)places.Length;
+        Check(flat is > 0.57 and < 0.65, $"about 60% of the land is flat, here {flat:P0}");
+        var level = new Relief(Seed, default);
+        Check(places.All(p => level.At(p.X, p.Y) == default) && new Relief(1, new(Mountains.Medium)).HeightMm(-7300, -8100) != land.HeightMm(-7300, -8100),
+            "flat worlds have no height and every seed has its own land");
+
+        // Any order, any thread and any neighbour give the same answer, also far away and beside negative numbers.
+        (double X, double Y)[] asked = [.. Regions.SelectMany(r => Enumerable.Range(0, 3000).Select(i => (r.X + i % 60 * 9.7, r.Y + i / 60 * 11.3))), (0, 0), (-0.001, -0.001), (int.MaxValue, int.MinValue)];
+        var first = asked.Select(p => land.At(p.X, p.Y)).ToArray();
+        var other = new Relief(Seed, new(Mountains.Medium));
+        Check(asked.Reverse().AsParallel().AsOrdered().Select(p => other.At(p.X, p.Y)).ToArray().Reverse().SequenceEqual(first), "height does not depend on order or threads");
+
+        double jump = 0;
+        int rock = 0, high = 0;
+        foreach (var (x, y) in Regions)
+            for (int i = 0; i < 40000; i++)
+            {
+                double u = x + i % 200 * 5.1, v = y + i / 200 * 5.3;
+                var (a, b) = (land.At(u, v), land.At(u + 0.01, v));
+                jump = Math.Max(jump, Math.Abs(a.Height - b.Height));
+                if (a.Height > 40.001 && !a.Rock) throw new Exception("High land that is not rock");
+                if (a.Rock) rock++;
+                if (a.Height > 40) high++;
+            }
+        Check(jump < 0.2 && rock > high && high > 1000, $"land is continuous within {jump:F3} m and everything above 40 m is rock, {rock} places of which {high} high");
+        // Corners carry the steepness of the land around them.
+        for (int i = 0; i < 4000; i++)
+        {
+            long a = Regions[1].X / 8 + i % 80, b = Regions[1].Y / 8 + i / 80;
+            double dx = (land.Corner(a + 1, b).Height - land.Corner(a - 1, b).Height) / 16, dy = (land.Corner(a, b + 1).Height - land.Corner(a, b - 1).Height) / 16;
+            double expected = Math.Max(land.Corner(a, b).Height / 40, Math.Sqrt(dx * dx + dy * dy) / 0.58);
+            if (Math.Abs(expected - land.Corner(a, b).Bare) > 1e-9 || land.At(a * 8, b * 8) != land.Corner(a, b)) throw new Exception($"Corner {a},{b}");
+        }
+        Check(true, "rock begins at 58% steepness or 40 m");
+        double Top(Mountains m) { var l = new Relief(Seed, new(m)); return Enumerable.Range(0, 10000).Max(i => l.At(Regions[0].X + i % 100 * 12, Regions[0].Y + i / 100 * 12).Height); }
+        Check(Top(Mountains.Low) < Top(Mountains.Medium) && Top(Mountains.Medium) < Top(Mountains.Tall), "low, medium and tall");
+    }
+    private static readonly long[] Reference = [15519, 38847, 15632, 8819];
+
+    private static Railway World(RailScenario? rules = null, Mountains mountains = Mountains.Medium) => new((rules ?? new()) with { Mountains = mountains }, Seed);
+
+    // Previews of straight track around a region, always the same ones.
+    private static IEnumerable<(BuildPoint From, BuildPoint To)> Lines(int seed, int count, int longest = 160)
+    {
+        var random = new Random(seed);
+        for (int i = 0; i < count; i++)
+        {
+            var (x, y) = Regions[i % Regions.Length];
+            BuildPoint from = new(x + random.Next(-1200, 1200), y + random.Next(-1200, 1200));
+            yield return (from, new(from.X + random.Next(-longest, longest), from.Y + random.Next(-longest, longest)));
+        }
+    }
+
+    private static void Rules()
+    {
+        var railway = World();
+        var proposals = Lines(1, 6000).Select(l => (l.From, l.To, Plan: railway.Preview(l.From, l.To))).ToArray();
+        int Count(string reason) => proposals.Count(p => p.Plan.Error?.Contains(reason) == true);
+        Check(proposals.Count(p => p.Plan is { Valid: true, Slope: > 1 }) > 100 && Count("Too steep") > 100 && Count("Mountain rock") > 100 && Count("below the land") > 5 && Count("above the land") > 5,
+            "track climbs hills and is refused for each reason");
+
+        // Both sides of every limit. The rest of the rules stays out of the way.
+        var climb = proposals.First(p => p.Plan is { Valid: true, Slope: > 3.2 and < 3.8 });
+        Check(World(new() { MaxSlope = 4 }).Preview(climb.From, climb.To).Valid && World(new() { MaxSlope = 3 }).Preview(climb.From, climb.To).Error!.Contains("Too steep"), "both sides of the steepest slope");
+        var dig = proposals.First(p => p.Plan is { Valid: true } plan && Math.Max(plan.CutMm, plan.FillMm) is > 3200 and < 3800);
+        Check(World(new() { MaxDigging = 4 }).Preview(dig.From, dig.To).Valid && World(new() { MaxDigging = 3 }).Preview(dig.From, dig.To).Error!.Contains("More than 3 m"), "both sides of the digging limit");
+        var wide = new RailScenario { MaxSlope = 100, MaxDigging = 500 };
+        var top = proposals.First(p => p.Plan.Error?.Contains("rock") == true);
+        Check(World(wide).Preview(top.From, top.To).Error!.Contains("rock") && World(wide with { RockHeight = 10000, RockSlope = 10000 }).Preview(top.From, top.To).Valid, "rock stops track whatever the other limits are");
+        Check(World(null, Mountains.Low).Preview(top.From, top.To).StartHeightMm <= railway.Preview(top.From, top.To).StartHeightMm, "mountain height belongs to the world");
+        foreach (var bad in new Func<RailScenario>[] { () => new() { RockHeight = 0 }, () => new() { RockSlope = 0 }, () => new() { MaxSlope = -1 }, () => new() { MaxDigging = -1 }, () => new() { Mountains = (Mountains)9 }, () => new() { PineForest = true, Mountains = Mountains.Low } })
+            try { _ = new Railway(bad()); throw new Exception("Bad rules accepted"); } catch (ArgumentException) { }
+        Check(Session.PineCrossing().Railway.Land.IsFlat && Session.Create([]).Railway.Rules.Mountains == Mountains.Medium, "Pine Crossing is flat and new worlds have mountains");
+    }
+
+    // Lays random connected track over hills and compares it with a slower calculation that uses nothing but the land.
+    private static void RandomTrack()
+    {
+        int laid = 0, joined = 0, above = 0, below = 0, moved = 0;
+        for (int seed = 0; seed < 24; seed++)
+        {
+            var random = new Random(seed);
+            var rules = seed % 3 == 0 ? new RailScenario { MaxSlope = 12, MaxDigging = 9, RockHeight = 60 } : new RailScenario { Mountains = seed % 3 == 1 ? Mountains.Low : Mountains.Medium };
+            var game = new Session(Seed, rules with { Mountains = rules.Mountains == default ? Mountains.Medium : rules.Mountains });
+            var railway = game.Railway;
+            var land = new Relief(Seed, railway.Rules.Land);
+            var (cx, cy) = Regions[seed % Regions.Length];
+            for (int i = 0; i < 260; i++)
+            {
+                BuildPoint from = new(cx + random.Next(-900, 900), cy + random.Next(-900, 900));
+                if (!railway.Tracks.IsEmpty && random.Next(4) != 0)
+                {
+                    var host = railway.Tracks[random.Next(railway.Tracks.Length)].Path;
+                    var p = host.PointAt(random.Next(3) == 0 ? random.NextInt64(host.LengthMm) : host.LengthMm);
+                    from = new((int)Math.Round(p.X), (int)Math.Round(p.Y));
+                }
+                railway.Place(from, new(from.X + random.Next(-150, 150), from.Y + random.Next(-150, 150)));
+            }
+            foreach (var track in railway.Tracks)
+            {
+                laid++;
+                double length = track.Path.LengthMm / 1000d;
+                if (Math.Abs(track.EndHeightMm - track.StartHeightMm) / 10d > railway.Rules.MaxSlope * length + 1e-6) throw new Exception("Track is too steep");
+                foreach (var (at, joint) in new[] { (0L, track.Start), (track.Path.LengthMm, track.End) })
+                {
+                    var p = track.Path.PointAt(at);
+                    if (joint is { } j) { joined++; if (railway.Tracks[j.Track].HeightMm(j.AtMm) != track.HeightMm(at)) throw new Exception("A step between joined tracks"); }
+                    else if (Math.Abs(track.HeightMm(at) / 1000d - land.At(p.X, p.Y).Height) > 0.001) throw new Exception("An open end leaves the land");
+                }
+                for (long at = 0; at <= track.Path.LengthMm; at += 1000)
+                {
+                    var p = track.Path.PointAt(at);
+                    var here = land.At(p.X, p.Y);
+                    double off = (track.StartHeightMm + (track.EndHeightMm - track.StartHeightMm) * (at / 1000d) / length) / 1000 - here.Height;
+                    if (here.Rock || Math.Abs(off) > railway.Rules.MaxDigging + 0.002) throw new Exception($"Track {off:F2} m off the land, rock {here.Rock}");
+                    if (off > 1) above++;
+                    if (off < -1) below++;
+                }
+            }
+            // Heights survive a save exactly and undo gives back the very same land.
+            string text = game.ToJson();
+            var again = Session.FromJson(text);
+            if (again.ToJson() != text || !again.Railway.Tracks.Select(t => (t.StartHeightMm, t.EndHeightMm)).SequenceEqual(railway.Tracks.Select(t => (t.StartHeightMm, t.EndHeightMm)))) throw new Exception("Save changed the heights");
+            if (Lines(seed, 40).Any(l => again.Railway.Preview(l.From, l.To).Error != railway.Preview(l.From, l.To).Error)) throw new Exception("A loaded world builds differently");
+            if (railway.Tracks.Length > 0)
+            {
+                var last = railway.Tracks[^1];
+                var ends = (last.Path.PointAt(0), last.Path.PointAt(last.Path.LengthMm));
+                if (railway.Undo() != null) throw new Exception("Undo");
+                if (last.Start == null && last.End == null)
+                {
+                    moved++;
+                    var back = railway.Preview(new((int)Math.Round(ends.Item1.X), (int)Math.Round(ends.Item1.Y)), new((int)Math.Round(ends.Item2.X), (int)Math.Round(ends.Item2.Y)));
+                    if (!back.Valid || back.StartHeightMm != last.StartHeightMm || back.EndHeightMm != last.EndHeightMm) throw new Exception("Undo changed the land");
+                }
+            }
+        }
+        Check(laid > 300 && joined > 150 && above > 300 && below > 300 && moved > 0, $"{laid} random tracks keep to the land, {joined} joints, {above} m on banks, {below} m in cuttings");
+
+        // Speed and distance do not change on a slope.
+        var hill = World();
+        var line = Lines(3, 4000, 220).First(l => hill.Preview(l.From, l.To) is { Valid: true, Slope: > 4 });
+        var plain = new Railway(new() { Mountains = Mountains.Flat }, Seed);
+        foreach (var r in new[] { hill, plain })
+            foreach (var order in new Func<string?>[] { () => r.Place(line.From, line.To), () => r.AddDepot(line.From), () => r.AddDepot(line.To), () => r.CreateTrain(1), () => r.ChangeTrain(1, 1, 1), () => r.SendTrain(1, 2) })
+                if (order() is { } error) throw new Exception(error);
+        double steepest = 0;
+        for (int tick = 0; tick < 2000 && hill.Trains[0].Depot != 2; tick++)
+        {
+            hill.Run(tick, 1); plain.Run(tick, 1);
+            var (a, b) = (hill.PlaceInTrain(1, 0), plain.PlaceInTrain(1, 0));
+            if (a?.Pose != b?.Pose || hill.Trains[0].SpeedUm != plain.Trains[0].SpeedUm) throw new Exception("A slope changed the train");
+            if (a is { } p) steepest = Math.Max(steepest, Math.Abs(p.HeightMm - hill.Tracks[0].StartHeightMm));
+        }
+        Check(hill.Trains[0].Depot == 2 && steepest > 1000, "a train follows the climb at its usual speed");
+
+        // Damaged heights are found.
+        var level = new Session(7);
+        level.Railway.Place(new(0, 0), new(100, 0));
+        level.Railway.Place(new(100, 0), new(200, 0));
+        var save = JsonNode.Parse(level.ToJson())!;
+        save["Railway"]!["Tracks"]![1]!["StartHeightMm"] = 5;
+        try { Session.FromJson(save.ToJsonString()); throw new Exception("Step accepted"); } catch (InvalidDataException) { }
+        save["Railway"]!["Tracks"]![1]!["StartHeightMm"] = 0; save["Railway"]!["Tracks"]![1]!["EndHeightMm"] = long.MaxValue;
+        try { Session.FromJson(save.ToJsonString()); throw new Exception("Height accepted"); } catch (InvalidDataException) { }
+        Console.WriteLine("PASS a save with a step between tracks or an impossible height is rejected");
+    }
+
+    private static void Growth()
+    {
+        var shape = new LandShape(Mountains.Medium);
+        var land = new Relief(Seed, shape);
+        int bare = 0, kept = 0;
+        foreach (var (x, y) in Regions)
+        {
+            var w = new Window(x, y, x + 500, y + 500);
+            var world = Preview.World(Seed, false, [], shape);
+            var trees = ForestGenerator.Sample(world, w).ToArray();
+            var all = ForestGenerator.Sample(world with { Land = default }, w).ToArray();
+            if (!trees.SequenceEqual(all.Where(t => !land.At(t.X, t.Y).Rock))) throw new Exception("Trees on rock");
+            if (Undergrowth.Sample(world, w).Any(p => land.At(p.X, p.Y).Rock) || GroundObjects.Sample(world, w).Any(p => land.At(p.X, p.Y).Rock)) throw new Exception("Plants on rock");
+            (bare, kept) = (bare + all.Length - trees.Length, kept + trees.Length);
+        }
+        Check(bare > 200 && kept > 200, "nothing grows on rock and hills keep their plants");
+    }
+}

@@ -18,10 +18,15 @@ public sealed class WorldMap(string name, double size, WorldMap? main = null)
 }
 
 // All maps of the world. To extend it, add a map here and use it in a rule. Two levels are enough, because one rule can
-// read several maps. A map that needs others may only read those listed before it. Height and water will come first.
+// read several maps. A map that needs others may only read those listed before it. Height comes first and water will follow it.
 public static class WorldMaps
 {
     public static readonly WorldMap
+        // Relief.cs turns these four into height. Mountains tells where regions of mountains lie.
+        Mountains = new("mountains", 3800),
+        MountainKind = new("mountain kind", 620, Mountains),
+        MountainGaps = new("mountain gaps", 480, Mountains),
+        MountainPeaks = new("mountain peaks", 330, Mountains),
         Moisture = new("moisture", 1500),
         TreeType = new("tree type", 600, Moisture),
         Clearings = new("clearings", 170, Moisture),
@@ -33,7 +38,7 @@ public static class WorldMaps
         Rubble = new("rubble", 60, Ruin);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [Moisture, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
+        [Mountains, MountainKind, MountainGaps, MountainPeaks, Moisture, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.
@@ -52,7 +57,7 @@ internal static class Noise
     }
 
     // Gradient noise. Every corner of a unit grid has a slope in one of eight directions.
-    private static double Smooth(uint key, double x, double y)
+    public static double Smooth(uint key, double x, double y)
     {
         double left = Math.Floor(x), low = Math.Floor(y), u = x - left, v = y - low;
         uint i = unchecked((uint)(long)left), j = unchecked((uint)(long)low);

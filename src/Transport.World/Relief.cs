@@ -1,0 +1,264 @@
+namespace Transport.World;
+
+// How high the mountains of a world are. Chosen once for the whole world.
+public enum Mountains { Flat, Low, Medium, Tall }
+
+// Remembers the latest answers to save time. A new one replaces an old one in the same slot, so it never grows. Any thread
+// may use it, because an entry never changes once it is there.
+internal sealed class Memory<T>(int size, Func<long, long, T?> make) where T : class
+{
+    private sealed record Entry(long I, long J, T? Value);
+    private readonly Entry?[] slots = new Entry?[size];
+
+    public T? Get(long i, long j)
+    {
+        ref var slot = ref slots[Noise.Mix(unchecked(Noise.Mix((uint)i) + (uint)j)) % (uint)slots.Length];
+        var entry = Volatile.Read(ref slot);
+        if (entry == null || entry.I != i || entry.J != j) Volatile.Write(ref slot, entry = new(i, j, make(i, j)));
+        return entry.Value;
+    }
+}
+
+// Everything that shapes the land besides the seed. Land is rock when it is higher than RockHeight metres or steeper than
+// RockSlope percent.
+public readonly record struct LandShape(Mountains Mountains, int RockHeight = LandShape.DefaultRockHeight, int RockSlope = LandShape.DefaultRockSlope)
+{
+    // 58% is 30 degrees.
+    public const int DefaultRockHeight = 40, DefaultRockSlope = 58;
+    internal double Scale => Mountains switch { Mountains.Low => 0.55, Mountains.Medium => 1, Mountains.Tall => 1.6, _ => 0 };
+}
+
+// Bare reaches 1 where rock begins and passes it inside. Clients draw the same border.
+public readonly record struct LandPoint(double Height, double Bare)
+{
+    public bool Rock => Bare > 1;
+}
+
+// Height of the land, before anybody builds. It is a formula of the seed and the place. Nothing is saved.
+//
+// The land consists of triangles between corners that stand every 8 m. Corner heights are whole millimetres. The rules and
+// every picture read the same triangles, so rock is exactly where it is drawn. Any thread may ask.
+public sealed class Relief
+{
+    public const int Cell = 8;
+    // Corners are computed in small squares and kept only to save time.
+    private const int Side = 8, Row = Side + 1;
+    private sealed record Piece(int[] Heights, double[] Bare);
+    private readonly Memory<Piece> pieces;
+    private readonly MountainShapes shapes;
+    private readonly LandShape shape;
+    private readonly double scale;
+
+    public Relief(uint seed, LandShape shape)
+    {
+        (this.shape, scale, shapes) = (shape, shape.Scale, new(seed));
+        pieces = new(IsFlat ? 1 : 1 << 14, Make);
+    }
+
+    public bool IsFlat => scale == 0;
+
+    public LandPoint At(double x, double y)
+    {
+        if (IsFlat) return default;
+        double a = Math.Floor(x / Cell), b = Math.Floor(y / Cell), u = x / Cell - a, v = y / Cell - b;
+        long i = (long)a, j = (long)b;
+        var (piece, k) = Find(i, j);
+        double Mix(double p00, double p10, double p01, double p11, bool rising) =>
+            rising ? u > v ? p00 + (p10 - p00) * u + (p11 - p10) * v : p00 + (p11 - p01) * u + (p01 - p00) * v
+                   : u + v < 1 ? p00 + (p10 - p00) * u + (p01 - p00) * v : p11 + (p01 - p11) * (1 - u) + (p10 - p11) * (1 - v);
+        int[] h = piece.Heights;
+        double[] r = piece.Bare;
+        bool cut = Rising(h[k], h[k + 1], h[k + Row], h[k + Row + 1]);
+        return new(Mix(h[k], h[k + 1], h[k + Row], h[k + Row + 1], cut) / 1000, Mix(r[k], r[k + 1], r[k + Row], r[k + Row + 1], cut));
+    }
+
+    public long HeightMm(double x, double y) => (long)Math.Round(At(x, y).Height * 1000);
+
+    // One corner of the triangles, at (i * Cell, j * Cell).
+    public LandPoint Corner(long i, long j)
+    {
+        if (IsFlat) return default;
+        var (piece, k) = Find(i, j);
+        return new(piece.Heights[k] / 1000d, piece.Bare[k]);
+    }
+
+    // Each square is cut along the higher diagonal, so the cut follows ridges. Rising means from its lower left corner.
+    public static bool Rising(double p00, double p10, double p01, double p11) => p00 + p11 > p10 + p01;
+
+    private (Piece, int) Find(long i, long j)
+    {
+        long a = i >> 3, b = j >> 3;
+        return (pieces.Get(a, b)!, (int)(j - b * Side) * Row + (int)(i - a * Side));
+    }
+
+    private Piece Make(long a, long b)
+    {
+        long left = a * Side, low = b * Side;
+        // One more corner on every side tells how steep the border is.
+        const int wide = Row + 2;
+        var all = new int[wide * wide];
+        for (int j = 0; j < wide; j++)
+        for (int i = 0; i < wide; i++)
+            all[j * wide + i] = (int)Math.Round(shapes.Height((left + i - 1) * (double)Cell, (low + j - 1) * (double)Cell) * scale * 1000);
+        var heights = new int[Row * Row];
+        var bare = new double[Row * Row];
+        for (int j = 0; j < Row; j++)
+        for (int i = 0; i < Row; i++)
+        {
+            int at = (j + 1) * wide + i + 1, k = j * Row + i;
+            double dx = (all[at + 1] - all[at - 1]) / (2000d * Cell), dy = (all[at + wide] - all[at - wide]) / (2000d * Cell);
+            heights[k] = all[at];
+            bare[k] = Math.Max(all[at] / 1000d / shape.RockHeight, Math.Sqrt(dx * dx + dy * dy) * 100 / shape.RockSlope);
+        }
+        return new(heights, bare);
+    }
+}
+
+// Shapes of the mountains in metres, for medium height. The main map tells how deep inside a mountain region a place is and
+// the sublayers choose what stands there. Uses only arithmetic that gives the same result on every machine.
+internal sealed class MountainShapes
+{
+    // Regions begin above this share of the land, so 60% of every world is plain.
+    private const double Plain = 0.6;
+    private readonly uint seed, key;
+    private readonly Memory<Summit> peakMemory, cragMemory;
+
+    public MountainShapes(uint seed)
+    {
+        (this.seed, key) = (seed, Noise.Mix(unchecked(seed + 0x5bd1e995u)));
+        peakMemory = new(1 << 10, (i, j) => Raise(i, j, 250, true));
+        cragMemory = new(1 << 12, (i, j) => Raise(i, j, 105, false));
+    }
+
+    private static double Clamp(double v) => Math.Min(1, Math.Max(0, v));
+    private static double Step(double from, double to, double v)
+    {
+        double t = Clamp((v - from) / (to - from));
+        return t * t * (3 - 2 * t);
+    }
+    // Powers of 0.75, 1.125 and 1.25 without Math.Pow, which may differ between machines.
+    private static double Root4(double v) => Math.Sqrt(Math.Sqrt(v));
+    private double Wave(double x, double y, double size, uint k) => Noise.Smooth(unchecked(key + k), x / size, y / size);
+    private double Chance(long i, long j, uint k) =>
+        Noise.Mix(unchecked(Noise.Mix(Noise.Mix(key + k * 7919) ^ (uint)i) + (uint)j)) / 4294967296.0;
+
+    // How much mountain the region allows, from 0 on the plain to 1 deep inside. It grows slowly.
+    private double Lift(double x, double y)
+    {
+        double t = Clamp((WorldMaps.Mountains.At(seed, x, y) - Plain) / 0.39);
+        return t * t * (1.5 - 0.5 * t);
+    }
+
+    // The kinds follow each other on one map, so neighbours blend. In order they are table land, hills, crags and ranges.
+    private readonly record struct Kinds(double Table, double Hill, double Crag, double Range);
+    private Kinds KindsAt(double x, double y)
+    {
+        double k = WorldMaps.MountainKind.At(seed, x, y), crag = Step(0.44, 0.56, k) * (1 - Step(0.7, 0.82, k)), range = Step(0.68, 0.84, k);
+        return new(1 - Step(0.1, 0.19, k), 1 - crag - range, crag, range);
+    }
+
+    // Lowers the land into valleys and passes.
+    private double Gap(double x, double y) => 0.22 + 0.95 * Step(0.12, 0.78, WorldMaps.MountainGaps.At(seed, x, y));
+
+    // Two shapes run into each other instead of cutting each other off. Low land blends less, so nothing rises on the plain.
+    private static double Join(double a, double b, double k)
+    {
+        k = Math.Min(k, Math.Max(a, b) * 0.7) + 1e-6;
+        double h = Math.Max(k - Math.Abs(a - b), 0) / k;
+        return Math.Max(a, b) + h * h * k * 0.25;
+    }
+
+    public double Height(double x, double y)
+    {
+        double lift = Lift(x, y);
+        if (lift <= 0) return 0;
+        var kinds = KindsAt(x, y);
+        double g = lift * Gap(x, y), root = Math.Sqrt(g);
+
+        double a = x + Wave(x, y, 130, 73) * 40, b = y + Wave(x, y, 130, 74) * 40;
+        double knoll = Math.Max(0, Wave(a, b, 165, 71) + 0.2);
+        double h = 26 * g + 78 * Math.Sqrt(g * root) * knoll * Math.Sqrt(Root4(knoll)) + 17 * root * Math.Max(0, Wave(a, b, 70, 72) + 0.1);
+        h *= kinds.Hill + 0.75 * kinds.Crag + 0.65 * kinds.Range;
+        if (kinds.Range > 0)
+        {
+            double c = x + Wave(x, y, 170, 81) * 70, d = y + Wave(x, y, 170, 82) * 70;
+            double r = 1 - Math.Min(1, Math.Abs(Wave(c, d, 330, 83)) * 2.3), q = 1 - Math.Min(1, Math.Abs(Wave(c, d, 125, 84)) * 2.5);
+            h = Join(h, kinds.Range * g * (26 + 140 * r * r + 58 * q * (0.3 + r)), 16);
+        }
+        h = Join(h, Highest(x + Wave(x, y, 48, 61) * 13, y + Wave(x, y, 48, 62) * 13, false), 14);
+        h = Join(h, Highest(x + Wave(x, y, 95, 68) * 34, y + Wave(x, y, 95, 69) * 34, true), 26);
+        h = Broken(h, x, y, Clamp(kinds.Crag + kinds.Range + Step(45, 90, h)));
+        if (kinds.Table > 0)
+        {
+            double q = h / 26 + 0.25 + Wave(x, y, 30, 92) * 0.1, f = Math.Floor(q);
+            h += (26 * (f + Step(0, 0.3, q - f) * 0.92 + 0.08 * (q - f)) - 6 - h) * kinds.Table * Step(14, 34, h);
+        }
+        return Math.Max(0, h);
+    }
+
+    // Gullies run down the faces and uneven ledges break them.
+    private double Broken(double h, double x, double y, double much)
+    {
+        if (h < 5) return h;
+        double rise = Math.Min(1, (h - 5) / 45) * much, a = x + Wave(x, y, 60, 63) * 30, b = y + Wave(x, y, 60, 64) * 30;
+        h -= rise * (24 * Math.Abs(Wave(a, b, 46, 65)) + 9 * Math.Abs(Wave(a, b, 19, 66)));
+        double q = h / 21 + Wave(x, y, 80, 67) * 1.6, u = q - Math.Floor(q);
+        return Math.Max(4, h + 21 * (Step(0.12, 0.62, u) - u) * 0.62 * rise);
+    }
+
+    // Summits with flat sides. Each stands where the maps allow it and the land is the highest of them at every place.
+    // Crags are small and stand close together. Peaks are single mountains of any kind of land.
+    private readonly record struct Face(double X, double Y, double Slope, double Start);
+    private sealed record Summit(double X, double Y, double Height, Face[] Faces);
+
+    private double Highest(double x, double y, bool peaks)
+    {
+        double cell = peaks ? 250 : 105, best = 0;
+        long ci = (long)Math.Floor(x / cell), cj = (long)Math.Floor(y / cell);
+        for (long i = ci - 2; i <= ci + 2; i++)
+        for (long j = cj - 2; j <= cj + 2; j++)
+        {
+            var summit = peaks ? peakMemory.Get(i, j) : cragMemory.Get(i, j);
+            if (summit == null || summit.Height <= best) continue;
+            double dx = x - summit.X, dy = y - summit.Y, drop = 0;
+            foreach (var f in summit.Faces) drop = Math.Max(drop, (dx * f.X + dy * f.Y - f.Start) * f.Slope);
+            best = Math.Max(best, summit.Height - drop);
+        }
+        return best;
+    }
+
+    private Summit? Raise(long i, long j, double cell, bool peaks)
+    {
+        double R(uint k) => Chance(i, j, (peaks ? 200u : 100u) + k);
+        double x = (i + 0.15 + 0.7 * R(1)) * cell, y = (j + 0.15 + 0.7 * R(2)) * cell, lift = Lift(x, y);
+        if (lift <= 0) return null;
+        double height = lift * Root4(lift) * (0.6 + 0.7 * R(3)) *
+            (peaks ? 250 * Step(0.64, 0.9, WorldMaps.MountainPeaks.At(seed, x, y)) : 150 * Gap(x, y) * KindsAt(x, y).Crag);
+        if (height < 5) return null;
+        double turn = R(5);
+        if (peaks && R(6) < 0.5)
+        {
+            // Half of the peaks are short sharp ridges, steep on both sides. The crest falls slowly towards its ends.
+            var (c, d) = Direction(turn);
+            double length = 45 + 75 * R(7);
+            return new(x, y, height, [new(-d, c, 1.15 + 0.7 * R(20), 0), new(d, -c, 1.15 + 0.7 * R(21), 0),
+                new(c, d, 0.16 + 0.2 * R(8), 0), new(-c, -d, 0.16 + 0.2 * R(9), 0),
+                new(c, d, 0.8 + 0.4 * R(22), length), new(-c, -d, 0.8 + 0.4 * R(23), length)]);
+        }
+        var faces = new Face[5 + (int)(R(4) * 3)];
+        for (uint k = 0; k < faces.Length; k++)
+        {
+            var (c, d) = Direction(turn + (k + R(10 + k) * 0.55) / faces.Length);
+            faces[k] = new(c, d, peaks ? 0.72 + 0.53 * R(20 + k) : 0.95 + 1.15 * R(20 + k), R(30 + k) * (peaks ? 0.05 : 0.13) * cell);
+        }
+        return new(x, y, height, faces);
+    }
+
+    // Unit vector for a share of a full turn. Close to even and free of sines, which may differ between machines.
+    private static (double X, double Y) Direction(double turn)
+    {
+        double quarter = (turn - Math.Floor(turn)) * 4, side = Math.Floor(quarter), t = quarter - side;
+        double c = (1 - t * t) / (1 + t * t), d = 2 * t / (1 + t * t);
+        return (int)side switch { 0 => (c, d), 1 => (-d, c), 2 => (-c, -d), _ => (d, -c) };
+    }
+}

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Transport.Simulation;
+using Transport.World;
 
 namespace Transport.Persistence;
 
@@ -9,7 +10,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 8;
+    public const int SaveVersion = 9;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -26,7 +27,7 @@ public sealed class Session
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
     };
 
-    public Session(uint seed, RailScenario? scenario = null, MapStyle? style = null) : this(seed, new Railway(scenario), 0, style) { }
+    public Session(uint seed, RailScenario? scenario = null, MapStyle? style = null) : this(seed, new Railway(scenario, seed), 0, style) { }
 
     private Session(uint seed, Railway railway, long tick, MapStyle? style) =>
         (Seed, Railway, Tick, Style) = (seed, railway, tick, style ?? MapStyles.Of(seed));
@@ -36,6 +37,7 @@ public sealed class Session
         uint worldSeed = 12345;
         MapStyle? style = null;
         var rules = new RailScenario();
+        Mountains? mountains = null;
         var seen = new HashSet<string>();
         for (int i = 0; i < options.Length; i++)
         {
@@ -45,6 +47,15 @@ public sealed class Session
             if (++i == options.Length) throw new InvalidDataException($"Missing value for {key}.");
             if (key == "--seed") { worldSeed = uint.Parse(options[i]); continue; }
             if (key == "--style") { style = MapStyles.Parse(options[i]); continue; }
+            if (key == "--mountains")
+            {
+                mountains = options[i] switch
+                {
+                    "flat" => Mountains.Flat, "low" => Mountains.Low, "medium" => Mountains.Medium, "tall" => Mountains.Tall,
+                    var name => throw new InvalidDataException($"Unknown mountains {name}. Choose flat, low, medium, tall.")
+                };
+                continue;
+            }
             int value = int.Parse(options[i]);
             rules = key switch
             {
@@ -58,10 +69,16 @@ public sealed class Session
                 "--speed" => rules with { Speed = value },
                 "--acceleration" => rules with { Acceleration = value },
                 "--braking" => rules with { Braking = value },
+                "--max-slope" => rules with { MaxSlope = value },
+                "--max-digging" => rules with { MaxDigging = value },
+                "--rock-height" => rules with { RockHeight = value },
+                "--rock-slope" => rules with { RockSlope = value },
                 "--junction-lead" => rules with { JunctionLead = value },
                 _ => throw new InvalidDataException($"Unknown world option {key}. Type help world create.")
             };
         }
+        // New worlds have mountains. Pine Crossing lies on flat land.
+        rules = rules with { Mountains = mountains ?? (rules.PineForest ? Mountains.Flat : Mountains.Medium) };
         return rules.PineForest ? PineCrossing(worldSeed, rules, style) : new Session(worldSeed, rules, style);
     }
 
@@ -145,7 +162,7 @@ public sealed class Session
             }
             var save = JsonSerializer.Deserialize<Save>(text, Options)!;
             if (save.Tick < 0) throw new InvalidDataException("The save is damaged. Invalid clock.");
-            return new(save.Seed, Railway.Restore(save.Railway, save.Tick), save.Tick, save.Looks?.Style);
+            return new(save.Seed, Railway.Restore(save.Railway, save.Tick, save.Seed), save.Tick, save.Looks?.Style);
         }
         catch (Exception e) when (e is JsonException or ArgumentException or OverflowException)
         {

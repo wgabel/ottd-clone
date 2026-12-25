@@ -13,7 +13,14 @@ internal static class Views
         var r = s.Railway.Rules;
         Console.WriteLine($"width_m={r.Width?.ToString() ?? "open"} height_m={r.Height?.ToString() ?? "open"} pine_forest={r.PineForest} ticks_per_second={GameTime.TicksPerSecond}");
         Console.WriteLine($"snap_m={r.Snap} min_track_m={r.MinTrack} min_radius_m={r.MinRadius} clearance_m={r.Clearance} junction_lead_m={r.JunctionLead}");
+        Console.WriteLine($"mountains={r.Mountains.ToString().ToLowerInvariant()} rock_height_m={r.RockHeight} rock_slope_percent={r.RockSlope} max_slope_percent={r.MaxSlope} max_digging_m={r.MaxDigging}");
         Console.WriteLine($"vehicle_length_m={r.VehicleLength} speed_mps={r.Speed} acceleration_cmps2={r.Acceleration} braking_cmps2={r.Braking}");
+    }
+
+    internal static void Land(Railway railway, BuildPoint point)
+    {
+        var land = railway.Land.At(point.X, point.Y);
+        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} rock={land.Rock}");
     }
 
     private static string Metres(long mm) => $"{mm / 1000m:F3}";
@@ -21,13 +28,13 @@ internal static class Views
     private static string Joint(TrackPoint? at) => at is { } j ? $"track{j.Track + 1}@{Metres(j.AtMm)}" : "none";
 
     internal static void Proposal(Railway railway, Proposal p) =>
-        Console.WriteLine($"valid={p.Valid} length_m={Metres(p.Path?.LengthMm ?? 0)} joins_start={Joint(p.Start)} joins_end={Joint(p.End)} reason=\"{p.Error ?? "none"}\"");
+        Console.WriteLine($"valid={p.Valid} length_m={Metres(p.Path?.LengthMm ?? 0)} joins_start={Joint(p.Start)} joins_end={Joint(p.End)} climb_m={Metres(p.EndHeightMm - p.StartHeightMm)} slope_percent={p.Slope:F1} cut_m={Metres(p.CutMm)} fill_m={Metres(p.FillMm)} reason=\"{p.Error ?? "none"}\"");
 
     internal static void Tracks(Session s)
     {
         int id = 0;
-        foreach (var (path, start, end) in s.Railway.Tracks)
-            Console.WriteLine($"track={++id} start={Point(path.PointAt(0))} end={Point(path.PointAt(path.LengthMm))} length_m={Metres(path.LengthMm)} joins_start={Joint(start)} joins_end={Joint(end)}");
+        foreach (var (path, start, end, startHeight, endHeight) in s.Railway.Tracks)
+            Console.WriteLine($"track={++id} start={Point(path.PointAt(0))} end={Point(path.PointAt(path.LengthMm))} length_m={Metres(path.LengthMm)} joins_start={Joint(start)} joins_end={Joint(end)} heights_m={Metres(startHeight)},{Metres(endHeight)}");
         if (id == 0) Console.WriteLine("tracks=0");
     }
 
@@ -56,7 +63,7 @@ internal static class Views
         foreach (var depot in s.Railway.Depots)
         {
             var inside = s.Railway.Trains.Where(t => t.Depot == depot.Id).Select(t => t.Id).ToArray();
-            Console.WriteLine($"depot={depot.Id} at={Point(s.Railway.PoseAt(depot.At))} track={depot.At.Track + 1} trains={(inside.Length == 0 ? "none" : string.Join(',', inside))}");
+            Console.WriteLine($"depot={depot.Id} at={Point(s.Railway.PoseAt(depot.At))} track={depot.At.Track + 1} height_m={Metres(s.Railway.HeightMm(depot.At))} trains={(inside.Length == 0 ? "none" : string.Join(',', inside))}");
         }
         if (s.Railway.Depots.IsEmpty) Console.WriteLine("depots=0");
     }
@@ -79,6 +86,7 @@ internal static class Views
             };
             // The front is out of sight once it has entered the destination.
             string at = t.Depot is { } d ? $"depot{d}" : s.Railway.PoseInTrain(t.Id, 0) is { } p ? Point(p) : $"depot{t.Destination}";
+            string height = s.Railway.PlaceInTrain(t.Id, 0) is { } place ? $" height_m={Metres(place.HeightMm)}" : "";
             string wait = t.WaitingBlock is not { } block ? "" : $" waiting_for_block={block + 1} held_by_train={Holders(trains, block)}" +
                 $" waiting_s={t.WaitTicks / (decimal)GameTime.TicksPerSecond:F1}";
             string reason = t.Mode switch
@@ -87,7 +95,7 @@ internal static class Views
                 TrainMode.Crashed => " reason=\"Crashed. Remove the train to clear the track.\"",
                 _ => ""
             };
-            Console.WriteLine($"train={t.Id} state={state} at={at} destination={(t.Destination is { } goal ? $"depot{goal}" : "none")} locomotive={(t.Locomotive ? 1 : 0)} wagons={t.Wagons}" +
+            Console.WriteLine($"train={t.Id} state={state} at={at}{height} destination={(t.Destination is { } goal ? $"depot{goal}" : "none")} locomotive={(t.Locomotive ? 1 : 0)} wagons={t.Wagons}" +
                 $" length_m={Metres(t.LengthMm)} speed_kmh={t.SpeedUm * GameTime.TicksPerSecond * 36 / 10_000_000m:F1}" +
                 $" blocks={(t.Blocks.IsEmpty ? "none" : string.Join(',', t.Blocks.Select(b => b + 1)))}{wait}{reason}");
         }
@@ -133,14 +141,21 @@ internal static class Views
                 Put(p.X, p.Y, mark);
             }
         }
+        // One question to the land for each character.
+        for (int row = 0; row < rows && !s.Railway.Land.IsFlat; row++)
+        for (int col = 0; col < cols; col++)
+        {
+            var land = s.Railway.Land.At(x + ((col + 0.5) / cols - 0.5) * width, y + (row + 0.5 - rows / 2d) * width * 2 / cols);
+            if (land.Rock) grid[row, col] = '#'; else if (land.Height > 2) grid[row, col] = '.';
+        }
         // Detail is a view choice. Never enumerate the entire world to draw a terminal map.
         if (width <= 4000)
         {
             int Clip(long value) => (int)Math.Clamp(value, int.MinValue, int.MaxValue);
             long half = width / 2L + 1;
             var window = new Window(Clip(x - half), Clip(y - half), Clip(x + half), Clip(y + half));
-            var scene = Preview.World(s.Seed, s.Railway.Rules.PineForest, [.. s.Railway.Tracks.Select(t => t.Path)]);
-            foreach (var tree in ForestGenerator.Sample(scene, window))
+            var scene = Preview.World(s.Seed, s.Railway.Rules.PineForest, [.. s.Railway.Tracks.Select(t => t.Path)], s.Railway.Rules.Land);
+            foreach (var tree in ForestGenerator.Sample(scene, window, s.Railway.Land))
                 Put(tree.X, tree.Y, '^');
         }
         foreach (var track in s.Railway.Tracks) Draw(track.Path, '=');
@@ -154,7 +169,7 @@ internal static class Views
             // One mark per vehicle at its middle, the front one last.
             for (int car = train.Wagons; car >= 0; car--)
                 if (s.Railway.PoseInTrain(train.Id, (2 * car + 1) * s.Railway.Rules.VehicleLength * 500L) is { } p) Put(p.X, p.Y, car == 0 ? '@' : 'o');
-        Console.WriteLine($"tick={s.Tick}  ^ forest  = rail  ! signal  1 one-way signal  D depot  @ locomotive  o wagon");
+        Console.WriteLine($"tick={s.Tick}  ^ forest  . hills  # rock  = rail  ! signal  1 one-way signal  D depot  @ locomotive  o wagon");
         for (int row = rows - 1; row >= 0; row--)
         {
             for (int col = 0; col < cols; col++) Console.Write(grid[row, col] == 0 ? ' ' : grid[row, col]);

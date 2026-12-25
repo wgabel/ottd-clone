@@ -11,6 +11,9 @@ public sealed record ScenerySnapshot(uint Seed, int Version, ImmutableArray<Fore
     public ImmutableArray<RailPath> Built { get; init; } = [];
     public RailPath? Alignment { get; init; }
     public double Setback { get; init; } = 8;
+    // Nothing grows on rock.
+    public LandShape Land { get; init; }
+    internal Relief Relief(Relief? known) => known ?? new(Seed, Land);
 }
 
 public static class Vegetation
@@ -43,8 +46,9 @@ public static class ForestGenerator
 
     static long Floor(long x, int size) => x / size - (x % size < 0 ? 1 : 0);
 
-    public static IEnumerable<Tree> Sample(ScenerySnapshot world, Window w)
+    public static IEnumerable<Tree> Sample(ScenerySnapshot world, Window w, Relief? relief = null)
     {
+        relief = world.Relief(relief);
         if (world.Version != Version) throw new NotSupportedException("Unsupported world generator version.");
         if (w.Left >= w.Right || w.Bottom >= w.Top) throw new ArgumentException("Empty window.");
         var forests = world.Planted.Where(f =>
@@ -80,7 +84,7 @@ public static class ForestGenerator
                 break;
             }
             species ??= Planting.Pick(Planting.Trees, world.Seed, x, y, Mix(key ^ 6) / 4294967296.0);
-            if (species is not { } kind) continue;
+            if (species is not { } kind || relief.At(x, y).Rock) continue;
             var tree = new Tree((int)x, (int)y, 7 + (int)(Mix(variant ^ 3) % 15), (int)(Mix(variant ^ 4) % 360), kind, (byte)Mix(variant ^ 5));
             if (tracks.Any(track => track.Excludes(tree)) || world.Built.Any(path => path.Within(x, y, world.Setback)) ||
                 world.Alignment?.Within(x, y, world.Setback) == true) continue;

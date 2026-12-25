@@ -86,7 +86,10 @@ public sealed partial class Railway
 
     // Point on the track under a train, measured back from its front, or null inside a depot. Faces the direction of travel.
     // Just behind the last wagon the track may no longer be known, so it continues straight.
-    public RailPose? PoseInTrain(int id, long behindMm)
+    public RailPose? PoseInTrain(int id, long behindMm) => PlaceInTrain(id, behindMm)?.Pose;
+
+    // The same with the height of the rails.
+    public (RailPose Pose, long HeightMm)? PlaceInTrain(int id, long behindMm)
     {
         if (Find(id) is not { Way.Count: > 0 } t) return null;
         long at = t.Front / Um - behindMm;
@@ -97,14 +100,17 @@ public sealed partial class Railway
             if (Depots.Any(d => d.At == origin)) return null;
             var p = PoseAt(new(first, start));
             if (start > next) p = p.Reversed;
-            return new(p.X + Math.Cos(p.Angle) * at / 1000, p.Y + Math.Sin(p.Angle) * at / 1000, p.Angle);
+            return (new(p.X + Math.Cos(p.Angle) * at / 1000, p.Y + Math.Sin(p.Angle) * at / 1000, p.Angle), HeightMm(new(first, start)));
         }
         foreach (var leg in t.Way)
         {
             var (track, from, to) = leg.Part;
             long length = Math.Abs(to - from);
             if (at <= length)
-                return PoseAt(new(track, from < to ? from + at : from - at)) is var p && from < to ? p : p.Reversed;
+            {
+                var place = new TrackPoint(track, from < to ? from + at : from - at);
+                return (from < to ? PoseAt(place) : PoseAt(place).Reversed, HeightMm(place));
+            }
             at -= length;
         }
         return null;

@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert observed == run("--session", "copy one.json", *query)
         assert query[0] not in ("block", "route") or observed in live, query
     assert "tick=360" in run(*session, "world", "status")
-    assert json.loads((folder/"working.json").read_text())["Version"] == 8
+    assert json.loads((folder/"working.json").read_text())["Version"] == 9
     print("PASS save, load and queries across processes")
 
     # Two trains pass each other. Every command runs in its own process and continues from the saved game.
@@ -65,6 +65,28 @@ with tempfile.TemporaryDirectory() as tmp:
     run(*game, "depot", "remove", "1")
     assert "depot=1" not in run(*game, "depot", "list") and "trains=1" in run(*game, "depot", "list")
     print("PASS two trains, waiting, refusals, stopping and removing across processes")
+
+    # Track climbs hills, a train follows it in new processes and mountains refuse track.
+    hills = run("--script", str(root/"examples/hills.rail"))
+    for reason in ("Too steep, 7.8%. The limit is 7%", "More than 6 m below the land", "Mountain rock"): assert reason in hills, reason
+    assert "heights_m=7.627,14.397" in hills and "height_m=11.519" in hills and "state=parked at=depot2" in hills and "#" in hills
+    climb = ("--session", "hills.json")
+    run(*climb, "--script", "-", stdin=(root/"examples/hills.rail").read_text().split("simulation run 900")[0] + "simulation run 450\n")
+    run(*climb, "simulation", "run", "450")
+    assert run(*climb, "train", "list") in hills and run(*climb, "track", "list") in hills
+    assert "mountains=medium rock_height_m=40 rock_slope_percent=58 max_slope_percent=7 max_digging_m=6" in run(*climb, "world", "status")
+    assert run(*climb, "land", "show", "8233", "10356") == "at=8233,10356 height_m=14.397 rock=False\n"
+    before = (folder/"hills.json").read_bytes()
+    assert "Too steep" in run(*climb, "track", "build", "7600", "9900", "7760", "9900", fail=True)
+    assert "rock" in run(*climb, "track", "build", "8300", "10000", "8420", "10000", fail=True)
+    assert before == (folder/"hills.json").read_bytes()
+    limits = "world create --max-slope {} --max-digging {} --rock-height {}\ntrack preview 7600 9900 7760 9900\nworld status\n"
+    assert "valid=True" in run("--script", "-", stdin=limits.format(8, 20, 500)) and "valid=False" in run("--script", "-", stdin=limits.format(7, 20, 500))
+    assert "valid=True" in run("--script", "-", stdin="world create --mountains flat\ntrack preview 8300 10000 8420 10000\n")
+    assert "Choose flat, low, medium, tall" in run("world", "create", "--mountains", "huge", fail=True)
+    assert "always flat" in run("world", "create", "--pine-crossing", "--mountains", "tall", fail=True)
+    assert "rock limits" in run("world", "create", "--rock-height", "0", fail=True)
+    print("PASS hills, mountains and their limits across processes")
 
     # Refused commands explain themselves and change nothing.
     before = (folder/"working.json").read_bytes()
@@ -107,7 +129,7 @@ with tempfile.TemporaryDirectory() as tmp:
     full = run("help")
     assert full == run("--help") == run("-h")
     for topic in ("world create", "world save", "world load", "world status", "track build", "track preview",
-                  "track undo", "track list", "signal add", "depot add", "depot remove", "depot list", "train create", "train attach", "train detach", "train send",
+                  "track undo", "track list", "land show", "signal add", "depot add", "depot remove", "depot list", "train create", "train attach", "train detach", "train send",
                   "train stop", "train start", "train remove", "train list", "signal turn", "signal remove", "signal list", "block list", "route find",
                   "simulation run", "map render", "shell", "--script", "--session", "exit", "SEED"):
         detail = run("help", *topic.split())
@@ -139,10 +161,10 @@ world status
     assert "Missing value" in run("world", "create", "--style", fail=True)
     assert "Unknown world option" in run("world", "create", "--cars", "2", fail=True)
     assert "pine_forest=True" in run("--script", "-", stdin="world create --pine-crossing\nworld status\ntrack undo\n")
-    for version in (1, 2, 3, 4, 5, 6, 7):
+    for version in (1, 2, 3, 4, 5, 6, 7, 8):
         (folder/"old.json").write_text(json.dumps(dict(Version=version, Seed=12345, Tick=0, Edits=[])))
         assert f"format {version}" in run("--session", "old.json", "world", "status", fail=True)
-    for text in ("", "[]", "{", "{}", "null", '{"Version":8}', '{"Version":8,"Seed":1,"Tick":0,"Railway":null}'):
+    for text in ("", "[]", "{", "{}", "null", '{"Version":9}', '{"Version":9,"Seed":1,"Tick":0,"Railway":null}'):
         (folder/"junk.json").write_text(text)
         assert run("--session", "junk.json", "world", "status", fail=True).strip(), text
     print("PASS custom rules, Pine Crossing and rejected old or broken saves")
