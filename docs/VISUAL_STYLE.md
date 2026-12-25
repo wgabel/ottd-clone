@@ -93,6 +93,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `Sketch.cs` | Collects the faces of a model and makes pen strokes and glints from its edges |
 | `Models.cs` | The models, built in code from boxes, tubes, limbs and strokes |
 | `Places.cs` | Actors, platforms and their labels |
+| `IconButton.cs` | The icons of the toolbar, drawn in code. They have no words. The hint appears above the bar |
 | `Palette.cs` | Every color that a map style changes, by role |
 | `Ink.cs` | Materials, switches of the layers and the texture of brush dabs |
 | `Lens.cs` | Soft light, glow and anti-aliasing |

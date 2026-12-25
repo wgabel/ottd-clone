@@ -80,6 +80,10 @@ internal static class Ink
         return Outlines[outline].Name;
     }
 
+    public static string Outline => Outlines[outline].Name;
+    public static bool Windy => windy;
+    public static bool Shows(int layer) => on[layer];
+
     public static bool ToggleWind()
     {
         windy = !windy;

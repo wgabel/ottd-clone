@@ -40,7 +40,7 @@ public partial class Main
         if (args.Contains("--overview")) Press(Key.M);
         if (args.Contains("--loop-demo"))
         {
-            ToggleBuilder();
+            Press(Key.B);
             BuildLoop();
             SignalLoop();
         }
@@ -76,7 +76,7 @@ public partial class Main
         Press(Key.Home);
         Refresh();
         ShowScenery(true);
-        Tell($"Map with {height} mountains. Press Space to run time.");
+        Tell($"Map with {height} mountains. Press play to let time run.");
     }
 
     // A straight with a second track 28 m beside it, laid with the track tool alone.
@@ -103,13 +103,13 @@ public partial class Main
     // Two trains that meet on the loop. Everything happens through the tools and buttons of the player.
     private void TrainDemo()
     {
-        ToggleBuilder();
+        Press(Key.B);
         BuildLoop();
         SignalLoop();
         Press(Key.D);
         Click(-180, 200);
         Click(180, 200);
-        ToggleBuilder();
+        Take(null);
         Look(30, 190, 270);
         Assemble(railway.Depots[^2].Id, 2);
         Assemble(railway.Depots[^1].Id, 2);
@@ -225,8 +225,25 @@ public partial class Main
         Elapse(0.2);
         if (!Passed("Pause and speed controls", paced && paused && speed == 1 && game.Tick == 94)) return false;
 
+        // Every tool can be taken and put down in the toolbar, one at a time. The keys do the same.
+        bool Lit(Tool? only) => Enum.GetValues<Tool>().All(t => bar.IsLit(t) == (t == only)) && tool == only;
+        bool handy = Lit(null) && !bar.Press(Picture.Station);
+        foreach (var (icon, wanted, key) in new[] { (Picture.Track, Tool.Track, Key.B), (Picture.Signal, Tool.Signals, Key.S), (Picture.Depot, Tool.Depots, Key.D), (Picture.Remove, Tool.Remove, Key.X) })
+        {
+            handy &= bar.Press(icon) && Lit(wanted);
+            Press(key);
+            handy &= Lit(null);
+        }
+        handy &= bar.Press(Picture.Signal) && bar.Press(Picture.Depot) && Lit(Tool.Depots);
+        Click(0, 0, MouseButton.Right);
+        handy &= Lit(null) && bar.Press(Picture.Options) && optionPanel.Visible && bar.Press(Picture.Options) && !optionPanel.Visible;
+        Look(50, 50, 100);
+        handy &= bar.Press(Picture.Map) && zoom > 500 && bar.Press(Picture.Home) && zoom == 65 && bar.Press(Picture.Pause) && !paused && bar.Press(Picture.Pause) && paused;
+        handy &= bar.Hint == "" && bar.Explains(Picture.Depot).Contains("Depots (D)");
+        if (!Passed("Take tools and move the view with the toolbar", handy)) return false;
+
         // Moving the mouse shows what a click would do and changes nothing.
-        ToggleBuilder();
+        Press(Key.B);
         Look(0, 60, 160);
         string before = game.ToJson();
         Click(-50, 55);
@@ -286,8 +303,7 @@ public partial class Main
 
         // Construction does not depend on the scenery around the starting line.
         Press(Key.Escape);
-        Press(Key.Escape);
-        ToggleBuilder();
+        Press(Key.B);
         Press(Key.M);
         var screen = GetViewport().GetVisibleRect();
         foreach (int x in new[] { -PineCrossing.HalfWidth, PineCrossing.HalfWidth })
@@ -366,8 +382,7 @@ public partial class Main
         Look(8233, 10356, 300);
         ShowScenery(true);
         string before = game.ToJson();
-        ToggleBuilder();
-        if (tool != Tool.Track) Press(Key.Escape);
+        Press(Key.B);
         void Hover(int x, int z) { lastCursor = null; PreviewBuild(camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z))); }
         Click(8300, 10000);
         Hover(8420, 10000);
@@ -380,7 +395,7 @@ public partial class Main
         var last = railway.Tracks[^1];
         built &= railway.Tracks.Length == 7 && last.StartHeightMm == railway.Land.HeightMm(8000, 10420) && last.EndHeightMm == railway.Land.HeightMm(8090, 10390);
         Press(Key.Z);
-        ToggleBuilder();
+        Take(null);
         if (!passed("Build on hills and not on rock", built && railway.Tracks.Length == 6)) return false;
 
         Advance(900);
@@ -396,8 +411,7 @@ public partial class Main
     private void SteelDemo()
     {
         NewGame(Seed);
-        ToggleBuilder();
-        if (tool != Tool.Track) Press(Key.Escape);
+        Press(Key.B);
         Look(1700, 1600, 1500);
         foreach (var (x, z) in IronLine) Click(x, z);
         Click(0, 0, MouseButton.Right);
@@ -410,7 +424,7 @@ public partial class Main
         Click(889, 690);
         Press(Key.T);
         Click(878, 775);
-        ToggleBuilder();
+        Take(null);
         inspector.Choose(null, railway.Depots[0].Id);
         Refresh();
         foreach (string button in new[] { "New train", "Add", "+1", "+1", "+1", "Add stop", "Add stop", "Use route", "Start" }) { inspector.Press(button); Refresh(); }
@@ -458,7 +472,7 @@ public partial class Main
         if (!passed("Choose a card and drag it onto its target", played)) return false;
 
         // Remove track anywhere, not only the latest.
-        ToggleBuilder();
+        Press(Key.B);
         Look(1700, 1600, 900);
         long left = railway.TrackLeftMm!.Value;
         foreach (var (x, z) in new[] { (1500, 1300), (1700, 1300), (1900, 1350) }) Click(x, z);
@@ -477,7 +491,7 @@ public partial class Main
         removed &= overlay.CirclesShown == 9 && caption.Text.Contains("Click to remove it");
         Click(2401, 2396);
         removed &= railway.Stations.Length == 2 && notice!.Contains("Train 1 stops here");
-        ToggleBuilder();
+        Take(null);
         var middle = GetViewport().GetVisibleRect().GetCenter();
         minimap._GuiInput(new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left, Position = new(118, 118) });
         removed &= OnLand(middle).DistanceTo(new(2401, 2396)) > 1000;
@@ -502,7 +516,7 @@ public partial class Main
         Click(180, 200);
         placed &= railway.Depots.Length == 1 && models.Sheds == 1;
         Click(180, 200);
-        ToggleBuilder();
+        Take(null);
         if (!passed("Place and remove depots", placed && railway.Depots.Length == 2 && models.Sheds == 2)) return false;
 
         // A click opens a depot, a drag does not.
@@ -527,11 +541,10 @@ public partial class Main
         shown &= inspector.Press("Stop");
         Advance(400);
         shown &= inspector.Text.Contains("Stopped") && trains.Single(t => t.Id == first).SpeedUm == 0;
-        Press(Key.B);
         Press(Key.S);
         Click(75, 200);
         shown &= notice != null && notice.Contains("occupies") && railway.Signals.Length == 4;
-        Press(Key.B);
+        Press(Key.Escape);
         inspector.Choose(first, null);
         Refresh();
         shown &= inspector.Press("Start");
@@ -548,7 +561,6 @@ public partial class Main
             Refresh();
             if (!asked || !inspector.Press("Remove for good?")) return passed("Remove trains", false);
         }
-        Press(Key.B);
         Press(Key.D);
         Click(-180, 200);
         Click(180, 200);

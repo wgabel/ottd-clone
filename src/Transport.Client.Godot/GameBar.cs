@@ -1,17 +1,72 @@
 using Godot;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Transport.Simulation;
 
-// Playback and file controls. Holds no game state.
+internal enum Tool { Track, Signals, Stations, Depots, Remove }
+
+// The toolbar. Every action of the player that is not in a panel of its own. Holds no game state.
 internal partial class GameBar : PanelContainer
 {
     public static readonly int[] Speeds = [1, 2, 5, 10];
-    public event Action? PauseToggled, OpenRequested, SaveRequested, NewRequested;
+    // How tools and hints are called. The hints also name the key.
+    private static readonly (Tool Tool, Picture Icon, string Name, string Hint)[] Tools =
+    [
+        (Tool.Track, Picture.Track, "Track", "Lay track (B)\nClick where it starts, then where it ends"),
+        (Tool.Signals, Picture.Signal, "Signals", "Signals (S)\nThey divide track into blocks, one train in each"),
+        (Tool.Stations, Picture.Station, "Stations", "Stations (T)\nTrains load and unload there"),
+        (Tool.Depots, Picture.Depot, "Depots", "Depots (D)\nYou create trains there, and trains turn round"),
+        (Tool.Remove, Picture.Remove, "Remove track", "Remove track (X)\nIt returns to your supply")
+    ];
+    public static string Title(Tool tool) => Tools.First(t => t.Tool == tool).Name;
+    public event Action? UndoRequested, MapRequested, HomeRequested, PauseToggled, OpenRequested, SaveRequested, NewRequested;
+    public event Action<Tool>? ToolChosen;
     public event Action<int>? SpeedChosen;
-    private readonly Label time = new() { CustomMinimumSize = new Vector2(76, 0), HorizontalAlignment = HorizontalAlignment.Center };
+    public event Action<string>? Asked;
+    public event Action<Control>? OptionsToggled;
+    private readonly Label time = new() { CustomMinimumSize = new Vector2(66, 0), HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Button[] speeds = new Button[Speeds.Length];
-    private Button pause = null!, fresh = null!;
+    private readonly Dictionary<Picture, IconButton> icons = [];
+    // Stands above the bar, so that it never covers another button.
+    private readonly PanelContainer hintPanel = new() { TopLevel = true, ZIndex = 10, Visible = false, MouseFilter = MouseFilterEnum.Ignore };
+    private readonly Label hintText = new();
+    private (Control Button, Func<string> Text)? pointed;
+    public string Hint => hintPanel.Visible ? hintText.Text : "";
     private ulong askedUntil;
+    // -1 or 1 while a button to rotate is held down.
+    public int Turning => icons[Picture.Right].ButtonPressed ? 1 : icons[Picture.Left].ButtonPressed ? -1 : 0;
+    public bool IsLit(Tool tool) => icons[Tools.First(t => t.Tool == tool).Icon].Lit;
+
+    // For demos and checks.
+    public string Explains(Picture icon)
+    {
+        icons[icon].EmitSignal(Control.SignalName.MouseEntered);
+        ShowHint();
+        string hint = Hint;
+        icons[icon].EmitSignal(Control.SignalName.MouseExited);
+        ShowHint();
+        return hint;
+    }
+
+    public bool Press(Picture icon)
+    {
+        if (icons[icon].Disabled || !icons[icon].Visible) return false;
+        icons[icon].EmitSignal(BaseButton.SignalName.Pressed);
+        return true;
+    }
+
+    // Hints appear in the colors of the other panels.
+    public static readonly Theme Hints = MakeHints();
+    private static Theme MakeHints()
+    {
+        var theme = new Theme();
+        var box = Panel("0e1b28", 12, 8, 7);
+        box.SetBorderWidthAll(1);
+        box.BorderColor = new("5b7f9f");
+        theme.SetStylebox("panel", "TooltipPanel", box);
+        return theme;
+    }
 
     public static StyleBoxFlat Panel(string color, int horizontal = 16, int vertical = 10, int radius = 10)
     {
@@ -29,55 +84,106 @@ internal partial class GameBar : PanelContainer
         AddThemeStyleboxOverride("panel", Panel("142638ed", 10, 8));
         SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.Minsize, 18);
         GrowVertical = GrowDirection.Begin;
+        Theme = Hints;
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 6);
+        row.AddThemeConstantOverride("separation", 4);
         AddChild(row);
-        pause = Add("Pause", "Pause or resume (Space)", 84, () => PauseToggled?.Invoke());
+        hintPanel.AddThemeStyleboxOverride("panel", Hints.GetStylebox("panel", "TooltipPanel"));
+        hintPanel.AddChild(hintText);
+        AddChild(hintPanel);
+        foreach (var (tool, icon, _, hint) in Tools) Add(icon, hint, () => ToolChosen?.Invoke(tool));
+        Add(Picture.Undo, "Undo (Z)\nRemoves the latest track", () => UndoRequested?.Invoke());
+        Gap();
+        // These two work as long as they are held down.
+        Add(Picture.Left, "Hold to rotate left (Q)", () => { });
+        Add(Picture.Right, "Hold to rotate right (E)", () => { });
+        Add(Picture.Map, "See as much as possible (M)", () => MapRequested?.Invoke());
+        Add(Picture.Home, "Back to the start (Home)", () => HomeRequested?.Invoke());
+        Gap();
+        Add(Picture.Pause, "", () => PauseToggled?.Invoke());
         for (int i = 0; i < speeds.Length; i++)
         {
             int speed = Speeds[i];
-            speeds[i] = Add($"{speed}x", $"Run at {speed} times normal speed ({i + 1})", 48, () => SpeedChosen?.Invoke(speed));
+            string hint = $"{(speed == 1 ? "Normal speed" : $"{speed} times normal speed")} ({i + 1})";
+            speeds[i] = Button($"{speed}x", "", 36, () => SpeedChosen?.Invoke(speed), 6);
+            Explain(speeds[i], () => hint);
+            row.AddChild(speeds[i]);
         }
         row.AddChild(time);
-        fresh = Add("New", "Start a new game on another map", 60, () =>
+        Gap();
+        Add(Picture.New, "New game on another map", () =>
         {
             // Asked twice, because the current game is lost.
-            if (askedUntil < Time.GetTicksMsec()) { askedUntil = Time.GetTicksMsec() + 3000; return; }
+            if (askedUntil < Time.GetTicksMsec())
+            {
+                askedUntil = Time.GetTicksMsec() + 3000;
+                Asked?.Invoke("Click again for a new game. What you have not saved is lost");
+                return;
+            }
             askedUntil = 0;
             NewRequested?.Invoke();
         });
-        Add("Open", "Open a saved game (Ctrl+O)", 68, () => OpenRequested?.Invoke());
-        Add("Save", "Save this game (Ctrl+S)", 68, () => SaveRequested?.Invoke());
+        Add(Picture.Open, "Open a saved game (Ctrl+O)", () => OpenRequested?.Invoke());
+        Add(Picture.Save, "Save this game (Ctrl+S)", () => SaveRequested?.Invoke());
+        Gap();
+        Add(Picture.Options, "How the picture looks", () => OptionsToggled?.Invoke(icons[Picture.Options]));
 
-        Button Add(string text, string hint, int width, Action action)
+        void Explain(Control button, Func<string> text)
         {
-            var button = Button(text, hint, width, action);
+            button.MouseEntered += () => pointed = (button, text);
+            button.MouseExited += () => { if (pointed?.Button == button) pointed = null; };
+        }
+        void Gap() => row.AddChild(new Control { CustomMinimumSize = new(5, 0) });
+        void Add(Picture icon, string hint, Action action)
+        {
+            var button = new IconButton(icon, hint);
+            button.Pressed += action;
+            Explain(button, () => button.Hint);
+            icons[icon] = button;
             row.AddChild(button);
-            return button;
         }
     }
 
+    private void ShowHint()
+    {
+        hintPanel.Visible = pointed != null;
+        if (pointed is not { } at) return;
+        hintText.Text = at.Text();
+        hintPanel.Size = hintPanel.GetCombinedMinimumSize();
+        hintPanel.Position = new(at.Button.GlobalPosition.X, GlobalPosition.Y - 8 - hintPanel.Size.Y);
+    }
+
     // Buttons never take focus, so Space always means pause.
-    public static Button Button(string text, string hint, int width, Action action)
+    public static Button Button(string text, string hint, int width, Action action, int margin = 10)
     {
         var button = new Button
         {
             Text = text, TooltipText = hint, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(width, 34)
         };
-        button.AddThemeStyleboxOverride("normal", Panel("26405a", 10, 5, 6));
-        button.AddThemeStyleboxOverride("hover", Panel("35587a", 10, 5, 6));
-        button.AddThemeStyleboxOverride("pressed", Panel("ffda66", 10, 5, 6));
-        button.AddThemeStyleboxOverride("disabled", Panel("1c3044", 10, 5, 6));
+        button.AddThemeStyleboxOverride("normal", Panel("26405a", margin, 5, 6));
+        button.AddThemeStyleboxOverride("hover", Panel("35587a", margin, 5, 6));
+        button.AddThemeStyleboxOverride("pressed", Panel("ffda66", margin, 5, 6));
+        button.AddThemeStyleboxOverride("disabled", Panel("1c3044", margin, 5, 6));
         button.AddThemeColorOverride("font_pressed_color", new Color("142638"));
         button.Pressed += action;
         return button;
     }
 
-    public void Display(bool paused, int speed, long tick)
+    public void Display(bool paused, int speed, long tick, Tool? held, bool stations, bool undo, bool options)
     {
-        // The chosen speed stays marked while paused. The button text always names what it will do.
-        fresh.Text = askedUntil > Time.GetTicksMsec() ? "Sure?" : "New";
-        pause.Text = paused ? "Resume" : "Pause";
+        foreach (var (tool, icon, _, _) in Tools) icons[icon].Lit = tool == held;
+        icons[Picture.Station].Visible = stations;
+        if (icons[Picture.Undo].Disabled == undo)
+        {
+            icons[Picture.Undo].Disabled = !undo;
+            icons[Picture.Undo].QueueRedraw();
+        }
+        icons[Picture.New].Lit = askedUntil > Time.GetTicksMsec();
+        icons[Picture.Options].Lit = options;
+        // The picture always shows what a click will do. The chosen speed stays marked while paused.
+        icons[Picture.Pause].Shown = paused ? Picture.Play : Picture.Pause;
+        icons[Picture.Pause].Hint = paused ? "Let time run (Space)" : "Pause (Space)";
+        ShowHint();
         for (int i = 0; i < speeds.Length; i++) Mark(speeds[i], Speeds[i] == speed);
         long seconds = tick / GameTime.TicksPerSecond;
         time.Text = $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}";
@@ -86,8 +192,8 @@ internal partial class GameBar : PanelContainer
         {
             if (button.HasMeta("on") == on) return;
             if (on) button.SetMeta("on", true); else button.RemoveMeta("on");
-            button.AddThemeStyleboxOverride("normal", Panel(on ? "ffda66" : "26405a", 10, 5, 6));
-            button.AddThemeStyleboxOverride("hover", Panel(on ? "ffe694" : "35587a", 10, 5, 6));
+            button.AddThemeStyleboxOverride("normal", Panel(on ? "ffda66" : "26405a", 6, 5, 6));
+            button.AddThemeStyleboxOverride("hover", Panel(on ? "ffe694" : "35587a", 6, 5, 6));
             foreach (string state in new[] { "font_color", "font_hover_color" })
                 if (on) button.AddThemeColorOverride(state, new Color("142638")); else button.RemoveThemeColorOverride(state);
         }

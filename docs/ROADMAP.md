@@ -41,6 +41,10 @@ Decided by the owner on 2026-12-25. The game is built in short increments. The f
 - The [design of actors, upgrades and cards](GAME_DESIGN.md#how-actors-live) is a collection of ideas for these sprints, not a list of work for the first one.
 - Sprints come before the sequence below where the two disagree.
 
+### Toolbar
+
+Approved on 2026-12-25 and implemented in the Godot client. Every action has an icon in one row at the bottom, without words, and a hint while the mouse is over it. Keys are shortcuts. There is no separate mode for building: the player builds while holding a tool.
+
 ### Sprint 1
 
 Approved on 2026-12-25. Implemented headlessly, in the CLI and in the Godot client. **The owner has not played it yet.** It asks whether it is fun to connect places and choose cards that let you connect more. Build a line, deliver, choose a card, build further.

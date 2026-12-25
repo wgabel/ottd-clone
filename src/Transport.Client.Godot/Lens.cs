@@ -35,16 +35,18 @@ internal static class Lens
         RenderingServer.GlobalShaderParameterSet("soft", soft ? 1f : 0f);
     }
 
-    public static string NextSmoothing(Viewport view)
+    public static string Edges => Smoothing[smoothing].Name;
+    public static bool Soft => soft;
+
+    public static void NextSmoothing(Viewport view)
     {
         smoothing = (smoothing + 1) % Smoothing.Length;
-        return Smooth(view);
+        Smooth(view);
     }
 
-    public static string Smooth(Viewport view)
+    public static void Smooth(Viewport view)
     {
-        var (name, edges, picture, scale) = Smoothing[smoothing];
+        var (_, edges, picture, scale) = Smoothing[smoothing];
         (view.Msaa3D, view.ScreenSpaceAA, view.Scaling3DScale) = (edges, picture, scale);
-        return name;
     }
 }
