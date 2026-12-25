@@ -60,7 +60,9 @@ Once per game day every actor eats, works and maintains itself, in that order. A
 output = base + (full - base) * condition * scarcest supply
 ```
 
-The scarcest supply is the lowest share, from 0 to 1, of the people, food and materials that full output needs. Supplies are used up in proportion to the output above the base level. Example: a coal mine has a base of 1 t, a full output of 10 t and a condition of 60%. Food for half the crew gives 1 + 9 * 0.6 * 0.5 = 3.7 t a day.
+The scarcest supply is the lowest share, from 0 to 1, of the people, food and materials that full output needs. Supplies are used up in proportion to the output above the base level. Example: a coal mine has a base of 1 t, a full output of 10 t and a condition of 60%. Food for half the crew and enough timber give 1 + 9 * 0.6 * 0.5 = 3.7 t a day.
+
+Supplies are needed continuously. When one runs out, the actor falls back to its very low base level, or stops if it has none, and everything that depends on its goods soon does the same.
 
 Condition does not wear down. Delivered tools raise it. Only trains move goods. Actors never carry goods to each other.
 
@@ -75,7 +77,7 @@ Tonnes per game day.
 | Actor | Base | Full | Supplies used at full output | Storage |
 | --- | ---: | ---: | --- | ---: |
 | Farm | 2 food | 20 | 0.5 tools | 200 |
-| Coal mine | 1 coal | 10 | 2 food | 100 |
+| Coal mine | 1 coal | 10 | 2 food, 2 timber | 100 |
 | Sawmill | 1 timber | 8 | 1 food | 100 |
 | Steelworks | 0.5 steel | 8 | 8 scrap, 4 coal, 2 food | 100 |
 | Old battlefield, dormant, 800 t | 0 | 10 scrap | 20 workers, 1 food | 100 |
@@ -88,7 +90,7 @@ Next come the iron mine, which replaces scrap when it runs out, and the quarry. 
 
 ### How cities evolve
 
-A city starts with 200 people who feed themselves. Each further person eats 0.05 t of food a day. A city builds amenities from delivered materials, one at a time and in a fixed order. It decides by itself. The player influences it only through deliveries.
+A city starts with 200 people who feed themselves. Every 100 further people use 5 t of food, 1 t of timber and 0.5 t of steel a day. A city builds amenities from delivered materials, one at a time and in a fixed order. It decides by itself. The player influences it only through deliveries.
 
 | Amenity | Cost | Effect |
 | --- | --- | --- |
