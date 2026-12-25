@@ -8,7 +8,7 @@ void vertex() { POSITION = soft > 0.0 ? vec4(VERTEX.xy, 1.0, 1.0) : vec4(2.0, 2.
 
 void fragment() {
 	vec3 at = (INV_VIEW_MATRIX * vec4(place(SCREEN_UV, INV_PROJECTION_MATRIX), 1.0)).xyz;
-	float cloud = (1.0 - open_sky(at.xz - sun.xz / sun.y * at.y)) * sky.x;
+	float cloud = (1.0 - open_sky(at.xz - sun.xz / sun.y * at.y)) * sky;
 	ALBEDO = linear(vec3(0.50, 0.51, 0.57));
 	ALPHA = soft * (0.035 + 0.11 * cloud * (1.0 - 0.7 * smoothstep(0.0, 14.0, at.y)));
 }

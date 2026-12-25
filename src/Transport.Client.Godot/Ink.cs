@@ -36,7 +36,6 @@ internal static class Ink
 
     // A sheet over the whole view that darkens places where surfaces meet.
     public static MeshInstance3D Contact() => Cover("contact", -8);
-    public static ShaderMaterial Rays(float pitch, int side) => Material("ray", -1, ("sun", Sun), ("pitch", pitch), ("side", side));
     // Dust in the air, over ink and under lamps.
     public static MeshInstance3D Haze() => Cover("haze", -2);
 

@@ -14,21 +14,17 @@ internal static class Lens
         ("supersampling 1.5x", Viewport.Msaa.Disabled, Viewport.ScreenSpaceAAEnum.Smaa, 1.5f)
     ];
     private static int smoothing = 3;
-    private static readonly (string Name, bool Soft, bool Moving, bool Rays)[] Lights =
-        [("with clouds and rays", true, true, true), ("with moving clouds", true, true, false), ("with still patches", true, false, false), ("off", false, false, false)];
-    private static int light;
+    private static bool soft = true;
 
-    public static string NextLight(Godot.Environment picture, SignalPosts posts)
+    public static bool ToggleLight(Godot.Environment picture, SignalPosts posts)
     {
-        light = (light + 1) % Lights.Length;
+        soft = !soft;
         Light(picture, posts);
-        return Lights[light].Name;
+        return soft;
     }
 
     public static void Light(Godot.Environment picture, SignalPosts posts)
     {
-        var (_, soft, moving, rays) = Lights[light];
-        Sky.Show(moving, rays);
         picture.GlowEnabled = soft;
         picture.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive;
         // Bloom spreads a little of the whole picture, not only of the lamps.

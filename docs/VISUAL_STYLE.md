@@ -34,9 +34,7 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Pure red and green belong to signals. Use rust, ochre, olive, bone and violet for everything else.
 - Soft light puts thin cold haze and the shadows of drifting clouds over the land. Light is warm in the openings and cold under clouds. Strong glow belongs only to lamps and lit windows.
 - Clouds drift at about 6 m/s with the wind. Like wind they ignore pause and game speed. Land, plants and vehicles share one shadow, and things keep their own shadows under clouds.
-- Rays of light are dust that the sun lights up, so they never move. A ray fades in when an opening comes over its place and fades out when a cloud does.
-- A ray points at the sun. It is narrow at the top and wide at the bottom, has a warm color and fades to nothing at the lower end. Rays are faint and never hide track or signals.
-- Clouds get weaker and rays disappear when the view gets very wide, so that the regions of the land stay readable.
+- Clouds get weaker when the view gets very wide, so that the regions of the land stay readable.
 - Paint never gets brighter than white, or it would start to glow.
 - Paper grain is fixed to surfaces and stays about one pixel wide.
 
@@ -67,7 +65,7 @@ Do not bring these back without asking the owner.
 | Idea | Why it was rejected |
 | --- | --- |
 | Brush strokes on the ground that bend and flow | They looked like hills and valleys on flat land |
-| Rays of light that move with the clouds | Real rays stay in place and only fade in and out |
+| Rays of light below openings in the clouds | Two versions did not look good. The owner paused the idea on 2026-12-25 |
 | A grunge or dirt effect over the picture | The owner did not like it |
 | Blocks of pixels along the edges of models | Several versions did not reach the wanted look. The comic book replaced the idea |
 | Strong black outlines on everything | Too heavy. Ink in the color of the model looked best |
@@ -83,7 +81,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `Models.cs` | The models, built in code from boxes, tubes, limbs and strokes |
 | `Ink.cs` | Materials, switches of the layers and the texture of brush dabs |
 | `Lens.cs` | Soft light, glow and anti-aliasing |
-| `Sky.cs` | The drift of clouds and the places of rays |
+| `Sky.cs` | The drift of clouds |
 | `SceneryTiles.cs` | Puts trees, plants, objects and track into batches for each 256 m tile |
 | `GroundSheet.cs` | The ground and the numbers its shader needs |
 | `shaders/paint.gdshader` | Two tones, materials and painted highlights |
@@ -91,11 +89,11 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `shaders/ground.gdshader`, `land.gdshaderinc` | The painted ground |
 | `shaders/contact.gdshader`, `carried.gdshader` | Ambient occlusion of the map and of vehicles |
 | `shaders/brush.gdshaderinc` | Noise, paper grain and the light below clouds |
-| `shaders/haze.gdshader`, `ray.gdshader`, `wind.gdshaderinc` | Haze, rays and wind |
+| `shaders/haze.gdshader`, `wind.gdshaderinc` | Haze and wind |
 
 `Planting.cs` and `Surface.cs` in `src/Transport.Presentation` decide what grows and lies where. The ground shader and `Surface.cs` read the same numbers and must give the same answer about what the ground is made of. If you change one, change the other.
 
-Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient occlusion of the map, ink, glints, haze, rays, lamps. Lamps come last so that nothing hides a signal.
+Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient occlusion of the map, ink, glints, haze, lamps. Lamps come last so that nothing hides a signal.
 
 ### Add a model
 
@@ -125,4 +123,3 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 ## Not decided
 
 - Which anti-aliasing stays. The game starts with MSAA 4x and SMAA together, and `F7` steps through all choices.
-- Which version of clouds on `F6` stays: with rays, without rays or still. The game starts with rays.
