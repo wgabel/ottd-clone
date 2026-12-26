@@ -95,6 +95,30 @@ These choices were made while building and wait for the owner's opinion:
 
 The numbers should let a game last 30 to 60 minutes and are not tuned. A simple automatic player with one train needed 126, 126 and 128 minutes of game clock at normal speed on three flat maps and completed one to three contracts. A person with several trains should be faster, but nobody has tried.
 
+## Paused
+
+### Fading between levels of detail
+
+Reported by the owner and paused on 2026-12-26. The description below is a proposal. It is **not approved**, so ask before starting.
+
+Trees, the colors of the ground and mountains jump when the view zooms or moves. These causes were read in the code and have not been watched in motion:
+
+| What | Cause | Where |
+| --- | --- | --- |
+| Trees and plants | Each kind loses all its pen strokes at one exact zoom, trees at 330 m. New tiles of 256 m appear whole. | `SceneryTiles.cs` |
+| Ground colors | The sheet of numbers around the camera is replaced by one half as detailed in a single frame. | `GroundSheet.cs` |
+| Mountains | A fine and a coarse mesh change places at a view height of 500 m. | `LandTiles.cs` |
+
+Proposed rule: when only the camera moves, nothing switches in a single frame.
+
+- Pen strokes thin out over a range of zoom.
+- Trees, plants, mountains and new tiles dissolve in or out in about 0.3 seconds, in the shape of brush dabs.
+- The ground blends from the old sheet to the new one in the same time.
+- Switching back needs a slightly larger zoom, so that detail does not flip around a limit.
+- What the player builds or removes changes at once. Trains, track and signals never fade. A new or opened map appears complete.
+
+Open: the shape and length of the fade, and whether it can be switched off. The recommendation is brush dabs, 0.3 seconds and no switch. Land and trees are drawn twice during a fade, so measure the frame rate on a real graphics card. Megatextures would not help, because the ground is calculated and not streamed.
+
 ## Separation required at every step
 
 Follow the [ownership rules](../AGENTS.md#dependency-and-ownership-rules) and [separation checks](../AGENTS.md#separation-checks). Keep world records independent of the simulation clock. The simulation validates commands and publishes immutable state. Clients independently derive text, 2D and 3D views. Verify each gameplay step with no client attached before adding presentation.
