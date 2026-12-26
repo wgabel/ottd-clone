@@ -1,0 +1,48 @@
+# The complete game. A small farm of your own, a train and some supplies are all you have. Nothing is free.
+world create --game --seed 12345
+world status
+actor list
+map render 0 0 6000
+station list
+train list
+
+# Your farm made the food at station 1. The coal mine takes food and gives coal, and the steelworks takes coal and gives steel.
+# Track costs steel, and this preview tells how much.
+track preview -244 -2110 -899 -2613
+track build -244 -2110 -899 -2613
+track build -899 -2613 -925 -2628
+track build -925 -2628 -1588 -2918
+station add -870 -2591
+station add -1560 -2906
+depot add -1588 -2918
+world status
+
+# The train has one covered wagon for food and two open ones for coal. Take food to the mine and coal to the steelworks.
+# On the way back it brings coal home for the locomotive. The number alone of a station means the usual orders.
+train route 1 1+food 2 3 2 1-coal+food 2
+train start 1
+simulation run 1700
+train list
+station list
+
+# Coal has bought steel. No wagon here carries steel, so it waits at station 3 and pays for the next track.
+simulation run 1900
+train list
+station list
+actor list
+
+# A wagon for steel costs 5 t of steel. Track, wagons and locomotives can be changed only in a depot.
+train send 1 1
+simulation run 4000
+train attach 1 flat
+train list
+world status
+
+# Contracts are rare. A place offers one about every 10 minutes, and only what arrives after you accept it counts.
+simulation run 4000
+contract list
+contract accept 1
+contract list
+
+# Coal lies ready for the locomotive wherever a train stops. Any track can be removed, and its steel returns.
+track check -400 -2230 -571 -2362

@@ -10,14 +10,15 @@ public sealed record RailState(RailScenario Rules, ImmutableArray<RailTrack> Tra
     IndustryState Industry);
 
 // FrontUm runs along Way. A train inside a depot has no way. WaitSince and LeavesAt are ticks. Next is a position in Route.
-public sealed record TrainState(int Id, bool Locomotive, int Wagons, TrainMode Mode, int? Depot, int? Destination,
+// Cars counts wagons by kind. RangeUm is how far the coal in the locomotive lasts.
+public sealed record TrainState(int Id, bool Locomotive, ImmutableArray<int> Cars, long RangeUm, TrainMode Mode, int? Depot, int? Destination,
     long SpeedUm, long FrontUm, long? WaitSince, ImmutableArray<TrainLeg> Way,
-    ImmutableArray<int> Route, int Next, long? LeavesAt, ImmutableArray<int> Cargo);
+    ImmutableArray<Stop> Route, int Next, long? LeavesAt, ImmutableArray<int> Cargo);
 
 public sealed partial class Railway
 {
     public RailState Capture() => new(Rules, Tracks, Signals, Depots, nextDepot, Stations, nextStation, [.. trains.Select(t => new TrainState(t.Id, t.Locomotive,
-        t.Wagons, t.Mode, t.Depot, t.Destination, t.Speed, t.Front, t.WaitSince, [.. t.Way.Select(l => l.Part)],
+        [.. t.Cars], t.Range, t.Mode, t.Depot, t.Destination, t.Speed, t.Front, t.WaitSince, [.. t.Way.Select(l => l.Part)],
         t.Route, t.Next, t.LeavesAt, [.. t.Cargo]))], nextTrain, Industry.Capture());
 
     // Rebuilds the exact railway. Placement rules are not applied again, so changing them never invalidates a saved line.
@@ -72,7 +73,8 @@ public sealed partial class Railway
         {
             Require(station != null && station.Id > last && station.At.Track >= 0 && station.At.Track < state.Tracks.Length &&
                 station.At.AtMm > 0 && station.At.AtMm < state.Tracks[station.At.Track].Path.LengthMm && !joints.Contains(station.At) &&
-                taken.Add(station.At) && railway.Industry.Find(station.Actor) != null, $"station after {last}");
+                taken.Add(station.At) &&
+                !station.Stock.IsDefault && station.Stock.Length == Industry.Resources.Length && station.Stock.All(s => s is >= 0 and < int.MaxValue / 2), $"station after {last}");
             last = station!.Id;
         }
         Require(state.NextStation > last, "station number");
@@ -97,24 +99,27 @@ public sealed partial class Railway
         last = 0;
         foreach (var saved in state.Trains)
         {
-            Require(saved != null && saved.Id > last && !saved.Way.IsDefault, $"train after {last}");
+            Require(saved != null && saved.Id > last && !saved.Way.IsDefault && !saved.Cars.IsDefault && saved.Cars.Length == Industry.WagonKinds.Length &&
+                saved.Cars.All(c => c is >= 0 and <= MaxWagons) && saved.Cars.Sum() <= MaxWagons && saved.RangeUm is >= 0 and <= FullTank, $"train after {last}");
             last = saved!.Id;
             string name = $"train {last}";
             var train = new Train
             {
-                Id = last, Locomotive = saved.Locomotive, Wagons = saved.Wagons, Mode = saved.Mode, Depot = saved.Depot,
+                Id = last, Locomotive = saved.Locomotive, Range = saved.RangeUm, Mode = saved.Mode, Depot = saved.Depot,
                 Destination = saved.Destination, Speed = saved.SpeedUm, Front = saved.FrontUm, WaitSince = saved.WaitSince
             };
-            Require(!saved.Route.IsDefault && saved.Route.Length != 1 && saved.Route.All(s => railway.StationWith(s) != null) &&
+            saved.Cars.CopyTo(train.Cars);
+            Require(!saved.Route.IsDefault && saved.Route.Length != 1 && saved.Route.All(s => s != null && railway.StationWith(s.Station) != null &&
+                    new[] { s.Unload, s.Load }.All(g => !g.IsDefault && g.All(Enum.IsDefined) && g.Distinct().Count() == g.Length)) &&
                 saved.Next >= 0 && saved.Next < Math.Max(1, saved.Route.Length) &&
-                saved.Route.Zip(saved.Route.Skip(1).Concat(saved.Route.Take(1))).All(p => p.First != p.Second) &&
-                !saved.Cargo.IsDefault && saved.Cargo.Length == train.Cargo.Length && saved.Cargo.All(c => c >= 0) &&
-                saved.Cargo.Sum(c => (long)c) <= saved.Wagons * (long)Industry.WagonLoad, name);
+                !RepeatsStation(saved.Route) &&
+                !saved.Cargo.IsDefault && saved.Cargo.Length == train.Cargo.Length && saved.Cargo.All(c => c is >= 0 and <= MaxWagons * Industry.WagonLoad), name);
             (train.Route, train.Next, train.LeavesAt) = (saved.Route, saved.Next, saved.LeavesAt);
             saved.Cargo.CopyTo(train.Cargo);
+            Require(Industry.WagonKinds.All(k => train.Room(k) >= 0), name);
             bool running = saved.Mode == TrainMode.Running, inside = saved.Depot != null;
-            Require(Enum.IsDefined(saved.Mode) && saved.Wagons is >= 0 and <= MaxWagons && inside == saved.Way.IsEmpty &&
-                saved.SpeedUm >= 0 && saved.SpeedUm <= state.Rules.SpeedUm && saved.FrontUm >= 0 &&
+            Require(Enum.IsDefined(saved.Mode) && inside == saved.Way.IsEmpty &&
+                saved.SpeedUm >= 0 && saved.SpeedUm <= railway.TopSpeedUm && saved.FrontUm >= 0 &&
                 (saved.Locomotive || inside && !running) && (!running || saved.Destination != null || !saved.Route.IsEmpty) &&
                 (saved.WaitSince is not { } since || running && saved.SpeedUm == 0 && since >= 0 && since <= tick), name);
             if (inside) Require(railway.DepotWith(saved.Depot) != null && saved.SpeedUm == 0 && saved.FrontUm == 0 && saved.LeavesAt == null &&

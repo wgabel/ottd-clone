@@ -21,7 +21,7 @@ depot add 7834 10387
 depot add 8461 10712
 train create 1
 train attach 1 locomotive
-train attach 1 wagon 3
+train attach 1 open 3
 train send 1 2
 simulation run 900
 train list

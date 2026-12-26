@@ -1,5 +1,5 @@
 # Change a line on both sides of a station without removing the station.
-world create --steel --mountains flat --seed 3
+world create --game --start-track 3000 --mountains flat --seed 3
 track build 580 -60 1380 -60
 station add 980 -60
 

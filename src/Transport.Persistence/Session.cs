@@ -10,7 +10,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 11;
+    public const int SaveVersion = 12;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -44,14 +44,14 @@ public sealed class Session
         var rules = new RailScenario();
         Mountains? mountains = null;
         // Applied before the other options, which can change what the player starts with.
-        bool steelGame = options.Contains("--steel");
-        if (steelGame) rules = RailScenario.SteelForTheCity;
+        bool full = options.Contains("--game");
+        if (full) rules = RailScenario.Reconstruction;
         var seen = new HashSet<string>();
         for (int i = 0; i < options.Length; i++)
         {
             string key = options[i];
             if (!seen.Add(key)) throw new InvalidDataException($"Duplicate option {key}.");
-            if (key == "--steel") continue;
+            if (key == "--game") continue;
             if (key == "--pine-crossing") { rules = rules with { PineForest = true }; continue; }
             if (++i == options.Length) throw new InvalidDataException($"Missing value for {key}.");
             if (key == "--seed") { worldSeed = uint.Parse(options[i]); continue; }
@@ -82,13 +82,17 @@ public sealed class Session
                 "--max-digging" => rules with { MaxDigging = value },
                 "--rock-height" => rules with { RockHeight = value },
                 "--rock-slope" => rules with { RockSlope = value },
-                "--steel-goal" when steelGame => rules with { SteelGoal = value },
-                "--start-track" when steelGame => rules with { StartTrack = value },
-                "--start-locomotives" when steelGame => rules with { StartLocomotives = value },
-                "--start-wagons" when steelGame => rules with { StartWagons = value },
-                "--stop-time" when steelGame => rules with { StopTime = value },
-                "--steel-goal" or "--start-track" or "--start-locomotives" or "--start-wagons" or "--stop-time" =>
-                    throw new InvalidDataException($"{key} needs --steel."),
+                "--people-goal" when full => rules with { PeopleGoal = value },
+                "--start-food" when full => rules with { StartFood = value },
+                "--start-coal" when full => rules with { StartCoal = value },
+                "--start-steel" when full => rules with { StartSteel = value },
+                "--start-track" when full => rules with { StartTrack = value },
+                "--start-locomotives" when full => rules with { StartLocomotives = value },
+                "--start-wagons" when full => rules with { StartWagons = value },
+                "--wagon-limit" when full => rules with { WagonLimit = value },
+                "--stop-time" when full => rules with { StopTime = value },
+                "--people-goal" or "--start-food" or "--start-coal" or "--start-steel" or "--start-track" or "--start-locomotives" or "--start-wagons" or "--wagon-limit" or "--stop-time" =>
+                    throw new InvalidDataException($"{key} needs --game."),
                 "--step" => rules with { Step = value },
                 "--step-angle" => rules with { StepAngle = value },
                 _ => throw new InvalidDataException($"Unknown world option {key}. Type help world create.")
@@ -130,6 +134,10 @@ public sealed class Session
     {
         static BuildPoint Point(string x, string y) => new(int.Parse(x), int.Parse(y));
         static int Count(string text) => int.Parse(text) is > 0 and var count ? count : throw new InvalidDataException("Give a positive number of wagons.");
+        static WagonKind Kind(string text) => text switch
+        {
+            "open" => WagonKind.Open, "covered" => WagonKind.Covered, "flat" => WagonKind.Flat, _ => throw new InvalidDataException($"Unknown vehicle {text}. Choose locomotive, open, covered or flat.")
+        };
         string? error = args switch
         {
             ["track", "build", var x, var y, var u, var v] => Railway.Place(Point(x, y), Point(u, v)),
@@ -144,19 +152,21 @@ public sealed class Session
             ["track", "remove", var x, var y, var u, var v] => Railway.RemoveTrack(Point(x, y), Point(u, v)),
             ["station", "add", var x, var y] => Railway.AddStation(Point(x, y)),
             ["station", "remove", var id] => Railway.RemoveStation(int.Parse(id)),
-            ["train", "route", var id, .. var stations] => Railway.RouteTrain(int.Parse(id), [.. stations.Select(int.Parse)]),
+            ["train", "route", var id, .. var stations] => Railway.RouteTrain(int.Parse(id), [.. stations.Select(StopFrom)]),
+            ["contract", "accept", var id] => Railway.AcceptContract(int.Parse(id)),
+            ["card", "play", var card, "depot", var depot, var kind] => Railway.PlayCardOnDepot(int.Parse(card), int.Parse(depot), Kind(kind)),
             ["card", "take", var card] => Railway.TakeCard(int.Parse(card)),
             ["card", "play", var card, "depot", var depot] => Railway.PlayCardOnDepot(int.Parse(card), int.Parse(depot)),
             ["card", "play", var card, "actor", var actor] => Railway.PlayCardOnActor(int.Parse(card), int.Parse(actor)),
             ["depot", "add", var x, var y] => Railway.AddDepot(Point(x, y)),
             ["depot", "remove", var id] => Railway.RemoveDepot(int.Parse(id)),
             ["train", "create", var depot] => Railway.CreateTrain(int.Parse(depot)),
-            ["train", "attach", var id, "locomotive"] => Railway.ChangeTrain(int.Parse(id), 1, 0),
-            ["train", "attach", var id, "wagon"] => Railway.ChangeTrain(int.Parse(id), 0, 1),
-            ["train", "attach", var id, "wagon", var count] => Railway.ChangeTrain(int.Parse(id), 0, Count(count)),
-            ["train", "detach", var id, "locomotive"] => Railway.ChangeTrain(int.Parse(id), -1, 0),
-            ["train", "detach", var id, "wagon"] => Railway.ChangeTrain(int.Parse(id), 0, -1),
-            ["train", "detach", var id, "wagon", var count] => Railway.ChangeTrain(int.Parse(id), 0, -Count(count)),
+            ["train", "attach", var id, "locomotive"] => Railway.ChangeTrain(int.Parse(id), 1),
+            ["train", "attach", var id, var kind] => Railway.ChangeTrain(int.Parse(id), 0, Kind(kind), 1),
+            ["train", "attach", var id, var kind, var count] => Railway.ChangeTrain(int.Parse(id), 0, Kind(kind), Count(count)),
+            ["train", "detach", var id, "locomotive"] => Railway.ChangeTrain(int.Parse(id), -1),
+            ["train", "detach", var id, var kind] => Railway.ChangeTrain(int.Parse(id), 0, Kind(kind), -1),
+            ["train", "detach", var id, var kind, var count] => Railway.ChangeTrain(int.Parse(id), 0, Kind(kind), -Count(count)),
             ["train", "send", var id, var depot] => Railway.SendTrain(int.Parse(id), int.Parse(depot)),
             ["train", "stop", var id] => Railway.StopTrain(int.Parse(id)),
             ["train", "start", var id] => Railway.StartTrain(int.Parse(id)),
@@ -165,6 +175,32 @@ public sealed class Session
         };
         if (error != null) throw new InvalidDataException(error);
     }
+
+    // A stop is the number of a station, then a minus and a name for what to unload there and a plus and a name for what to
+    // load. A number alone means what a train usually does there, and a number with a plus nothing.
+    private Stop StopFrom(string text)
+    {
+        int end = text.IndexOfAny(['+', '-'], 1 < text.Length ? 1 : 0);
+        int station = int.Parse(end < 0 ? text : text[..end]);
+        if (end < 0) return Railway.UsualStop(station);
+        var (unload, load) = (new List<Resource>(), new List<Resource>());
+        if (text[end..] == "+") return new(station, [], []);
+        for (int next; end < text.Length; end = next)
+        {
+            next = text.IndexOfAny(['+', '-'], end + 1) is > 0 and var found ? found : text.Length;
+            string name = text[(end + 1)..next];
+            int at = Industry.Resources.Select(r => r.Name()).ToList().IndexOf(name);
+            var list = text[end] == '-' ? unload : load;
+            if (at < 0) throw new InvalidDataException($"Unknown goods '{name}'. Choose {string.Join(", ", Industry.Resources.Select(r => r.Name()))}.");
+            if (list.Contains(Industry.Resources[at])) throw new InvalidDataException($"The stop {text} names {name} twice.");
+            list.Add(Industry.Resources[at]);
+        }
+        return new(station, [.. unload], [.. load]);
+    }
+
+    // The same text for a stop, which every client can send back.
+    public static string TextOf(Stop stop) => stop.Unload.IsEmpty && stop.Load.IsEmpty ? $"{stop.Station}+" :
+        stop.Station + string.Concat(stop.Unload.Select(r => $"-{r.Name()}")) + string.Concat(stop.Load.Select(r => $"+{r.Name()}"));
 
     public void Write(string file) => WriteFile(file, ToJson());
 
