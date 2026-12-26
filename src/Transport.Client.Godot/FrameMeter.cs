@@ -19,6 +19,16 @@ internal partial class FrameMeter : PanelContainer
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
     }
 
+    // Makes room for the choices of the track tool.
+    private bool raised;
+    public void Raise(bool up)
+    {
+        if (up == raised) return;
+        raised = up;
+        OffsetTop += up ? -64 : 64;
+        OffsetBottom += up ? -64 : 64;
+    }
+
     public override void _Process(double delta)
     {
         since += delta;

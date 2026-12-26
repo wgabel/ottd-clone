@@ -38,6 +38,31 @@ public static class RailCurve
         return Meets(path.PointAt(path.LengthMm), end) ? path : null;
     }
 
+    // Sections of a bend that is no circle.
+    private const int BendSections = 6;
+
+    // A right angle whose tangents are as long as given. It is a quarter of an ellipse, and with equal tangents of a
+    // circle. Arcs follow the ellipse, each through the points and directions of its ends, so the bend grows or fades evenly.
+    public static RailPath? Bend(RailPose start, RailPose end, double first, double second)
+    {
+        if (Math.Abs(first - second) < 0.001) return Between(start, end);
+        double side = Math.Sin(end.Angle - start.Angle) < 0 ? -1 : 1;
+        var (sin, cos) = Math.SinCos(start.Angle);
+        var pieces = new List<(long, double)>();
+        var at = start;
+        for (int i = 1; i <= BendSections; i++)
+        {
+            double turned = Math.PI / 2 * i / BendSections, u = Math.Atan2(first * Math.Sin(turned), second * Math.Cos(turned));
+            double along = first * Math.Sin(u), aside = side * second * (1 - Math.Cos(u));
+            var goal = i == BendSections ? end : new(start.X + along * cos - aside * sin, start.Y + along * sin + aside * cos, start.Angle + side * turned);
+            if (Between(at, goal) is not { } part) return null;
+            foreach (var span in part.Spans) pieces.Add((span.LengthMm, span.Curvature));
+            at = part.PointAt(part.LengthMm);
+        }
+        var path = new RailPath(start, [.. pieces]);
+        return Meets(path.PointAt(path.LengthMm), end) ? path : null;
+    }
+
     public static bool Meets(RailPose a, RailPose b) =>
         double.Hypot(a.X - b.X, a.Y - b.Y) < JoinTolerance && Math.Cos(a.Angle - b.Angle) > 1 - 1e-6;
 

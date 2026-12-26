@@ -1,47 +1,87 @@
 # Freight railway prototype
 
-A railway simulation that runs without graphics. The player builds with two tools, track and signals. Junctions, passing loops and turning loops are ways of laying track, not separate objects.
+A railway game whose simulation runs without graphics. Connect mines, steelworks and a city with a small supply of track. Every completed contract lets you choose a card, and cards are the only way to get more track, locomotives and wagons.
 
-> **There are no stations or cargo yet.** Trains run between depots, and each trip is sent by hand.
+![A train has brought iron to a steelworks, which completes a contract](docs/steel.jpg)
 
-![Two trains pass each other on a loop](docs/two-trains.png)
+> **This is the first sprint.** It is a complete but barebones game. All its numbers are first guesses.
 
 See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved rules.
 
 ## Play on the desktop
 
-On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once. `Play.cmd --trains` starts with two trains on a passing loop. `Play.cmd --loop` opens the loop without trains. `Play.cmd --crowd` sends fifty trains at once, to see how fast your computer draws a busy place. `Play.cmd --mountains` opens a [map with mountains](#build-in-hills-and-mountains) and a line over a hill. Add `low` or `tall` for another height. There is no menu for a new game yet.
+On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once and starts a [new game](#steel-for-the-city) on a random map. The sheet with a plus in the toolbar starts another one, and `Play.cmd --seed 12345` opens a certain map.
 
-To run your first train:
+The older examples have no goal or cargo. `Play.cmd --pine` opens an empty line in a forest. `Play.cmd --trains` starts with two trains on a passing loop. `Play.cmd --loop` opens the loop without trains. `Play.cmd --crowd` sends fifty trains at once, to see how fast your computer draws a busy place. `Play.cmd --mountains` opens a [map with mountains](#build-in-hills-and-mountains) and a line over a hill. Add `low` or `tall` for another height.
 
-1. Press `B` and click twice to lay track.
-2. Press `D`. Rings mark the open ends of track. Click two of them to place depots.
-3. Press `B` to stop building, then click a depot and choose **New train**.
-4. Add a locomotive and wagons, choose the other depot and press **Go**.
+## Steel for the city
 
-| Input | Action |
+Deliver 500 t of steel to the city. You start with 5 km of track, one locomotive and three wagons. The game shows how long you took, and you can go on afterwards.
+
+1. The small map shows coal mines (C), iron mines (I), steelworks (W) and the city (T). Click it to look at a place.
+2. Take the **track** tool in the toolbar at the bottom and click to lay track past a mine and a steelworks, within 120 m of both. It uses up your supply.
+3. Take the **station** tool. Circles show how far a place reaches. Click the track inside a circle to place a station.
+4. Take the **depot** tool and place a depot at each end of the line. Trains turn round there.
+5. Right click to put the tool down. Click a depot and choose **New train**. Add the locomotive and the wagons.
+6. Choose both stations with **Add stop**, press **Use route** and then **Start**. The train repeats its route by itself. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
+7. When a contract is completed, choose one of three cards. Drag it from the bottom of the screen onto its target.
+
+The rules:
+
+- A mine makes 20 t a day. A steelworks turns 20 t of coal and 20 t of iron into 20 t of steel a day. The city uses 40 t of steel a day. A day lasts one minute.
+- Goods are free to take. A train unloads what a place uses and loads what another stop on its route uses. It stays for 5 seconds and does not wait for a full load. A wagon holds 20 t of anything.
+- A place stores up to 200 t of what it makes. It takes any amount of what it uses. Mines begin with 60 t.
+- Every steelworks and the city always have a contract for each thing they use. The first asks for 40 t and each one after it for 20 t more.
+- Removed track, locomotives and wagons return to your supply. [Change track](#lay-track) with the tool with the orange cross.
+
+| Card | Drag it onto | Effect |
+| --- | --- | --- |
+| Track | A depot | 2 km more track |
+| Locomotive | A depot | One more locomotive |
+| Wagons | A depot | Two more wagons |
+| Better equipment | A mine or steelworks | It makes 30% more. Several cards add up. |
+
+## Use the toolbar
+
+![The toolbar with the three ways to lay track and a hint](docs/toolbar.png)
+
+The whole game can be played with the mouse. Point at a button to see what it does and which key does the same.
+
+| Buttons | What they do |
 | --- | --- |
-| `B` | Start or stop building. Each block has its own color while you build. |
-| Left click | Choose where track starts, then where it ends. The next piece continues from there. Green can be built and red shows why not. |
-| `S` | Switch between laying track and placing signals. |
-| Left click with signals | Place a two-way signal. Click it again to make it one-way, to turn it round and to remove it. |
-| `D` | Switch between laying track and placing depots. Click a depot to remove it. |
-| Right click, `Esc` | Cancel the piece, then the tool. `Esc` then stops building. |
-| Left click while not building | Open a depot or a train, to change, send, stop or remove it. |
-| `Z` | Remove the latest track. Remove the signals and depots on it first. |
-| Drag, wheel, `Q`, `E` | Pan, zoom and rotate. Use the middle button to pan while building. |
-| `M`, `Home`, `R` | Show the whole map, reset the view, hide the railway. |
-| `Space`, `1` to `4` | Pause and choose the speed. |
-| `F1`, `F2`, `F4`, `F5` | Switch the paint, ambient occlusion, grain or wind off or on. Without paint there are no brush marks, patches, flowers or rubble. Turn off ambient occlusion first if the game runs slowly. |
-| `F3` | Next strength of the ink outlines: full, medium, off. |
-| `F6` | Switch soft light, meaning haze, the shadows of drifting clouds and the glow around lamps, off or on. |
-| `F7` | Next kind of anti-aliasing: off, SMAA, MSAA 4x, both, supersampling. The game starts with both. |
-| `F8` | Switch highlights on metal and glass off or on. |
-| `F9` | Color the ground by the next map of the land, for example moisture or ruin. Sand is low and blue is high. The last step shows none. |
-| `F10` | Preview the next map style. The map keeps its own style, which returns when you open a game. |
-| `Ctrl+S`, `Ctrl+O` | Save and open. The terminal uses the same files. |
+| Track, signals, stations, depots, remove track | Take a tool. The track tool shows [three ways to lay track](#lay-track). Click it again or right click the land to put it down. Each block has its own color while you hold a tool. |
+| Undo | Removes the latest track, or the last piece of it that is left. Remove the signals, stations and depots on it first. |
+| Rotate left and right, whole map, home | Move the view. Hold a button to keep rotating. |
+| Play or pause, `1x` to `10x` | Control time. |
+| New, open, save | A new game asks for a second click. The terminal uses the same files. |
+| Report a problem | Writes a file with your game, why each train stands, your last 200 actions and errors of the program, and opens its folder. Nothing is sent. Folder names are left out. Send the file to whoever looks into the problem. |
+| Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. A map style is only a preview. |
 
-The meter above the playback buttons shows frames per second, the time for one frame and the time the graphics card needs for it.
+| Mouse | Action |
+| --- | --- |
+| Left click with the track tool | Choose where track starts, then where it ends. The next piece continues from there. Green can be built and red shows why not. |
+| Left click with signals | Place a two-way signal. Click it again to make it one-way, to turn it round and to remove it. |
+| Left click with the remove tool | Remove the part of track up to the nearest junction or end on each side. |
+| Drag along track with the remove tool | Remove only that stretch. Right click while you hold the button to let go of it. |
+| Left click with stations or depots | Place one, or remove the one that is there. |
+| Right click | Cancel the piece, then put the tool down. |
+| Left click without a tool | Open a place, a depot or a train. |
+| Drag, wheel | Pan and zoom. Drag with the middle button while you hold a tool. |
+| Drag a card | Play it on what lies under it. |
+| Click on the small map | Look at that part of the land. |
+
+The keys are shortcuts and never needed.
+
+| Key | Same as |
+| --- | --- |
+| `B`, `S`, `T`, `D`, `X`, `Z` | Track, signals, stations, depots, remove track, undo |
+| `Esc` | Right click |
+| `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
+| `Space`, `1` to `4` | Play or pause, the speeds |
+| `Ctrl+O`, `Ctrl+S` | Open, save |
+| `R`, `F1` to `F10` | The options from top to bottom |
+
+The meter above the toolbar shows frames per second, the time for one frame and the time the graphics card needs for it.
 
 Each lamp on a signal hangs on the side of the block it describes. Green means free. The number above a train turns orange while it waits and red after a crash or when it has no way.
 
@@ -49,7 +89,7 @@ Each lamp on a signal hangs on the side of the block it describes. Green means f
 
 ![The same place in Autumn steppe, Cold valley and Violet desert](docs/map-styles.jpg)
 
-Every map has one of three styles: `autumn-steppe`, `cold-valley` or `violet-desert`. The seed picks it, and the same seed always gives the same style. Choose one yourself with `world create --style cold-valley`. `world status` shows it. A style changes only colors, never the game. The desktop game starts in Autumn steppe. See the [color principles](docs/COLORS.md).
+Every map has one of three styles: `autumn-steppe`, `cold-valley` or `violet-desert`. The seed picks it, and the same seed always gives the same style. Choose one yourself with `world create --style cold-valley`. `world status` shows it. A style changes only colors, never the game. See the [color principles](docs/COLORS.md).
 
 ## Play from the terminal
 
@@ -60,6 +100,9 @@ dotnet run --project src/Transport.CLI -- --script examples/passing-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/turning-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/two-trains.rail
 dotnet run --project src/Transport.CLI -- --script examples/hills.rail
+dotnet run --project src/Transport.CLI -- --script examples/steel.rail
+dotnet run --project src/Transport.CLI -- --script examples/change-line.rail
+dotnet run --project src/Transport.CLI -- --script examples/curves.rail
 dotnet run --project src/Transport.CLI -- --session demo.rail.json shell
 ```
 
@@ -67,36 +110,67 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 
 | Command | Behavior |
 | --- | --- |
-| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`. |
+| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`. `--steel` starts [Steel for the city](#steel-for-the-city). |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
+| `report write FILE`, `report show FILE` | Write a report about a problem or read one. `world load` opens the game inside a report. |
 | `track build X Y X2 Y2` | Lay track in whole metres. |
-| `track preview X Y X2 Y2` | Check track without placing it. Shows how much it climbs and how deep it lies in a cutting or how high on a bank. |
+| `track straight X Y X2 Y2` | Lay straight track in steps of 10 m. |
+| `track curve X Y X2 Y2 X3 Y3` | Lay a bend of 90 degrees along two guiding lines, from the start to the corner and from there to the end. |
+| `track preview [straight\|curve] X Y X2 Y2 [X3 Y3]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs and how deep it lies in a cutting or how high on a bank. |
 | `land show X Y` | Show the height of the land, how steep it is and whether it is rock. |
 | `track list`, `track undo` | List track or remove the latest piece. |
+| `track remove X Y [X2 Y2]` | Remove the part of track at a place, or only the stretch between two places. |
+| `track check X Y [X2 Y2]` | Show what would be removed and why it cannot be. |
 | `signal add X Y [--towards X2 Y2]` | Place a two-way signal, or a one-way signal for trains heading to the side of X2 Y2. |
 | `signal turn X Y` | Change the nearest signal from two-way to one-way, then to the other direction, then back. |
 | `signal remove X Y`, `signal list` | Remove the nearest signal or list all of them with their lights. |
 | `block list` | List the blocks and the trains that occupy them. |
 | `depot add X Y`, `depot remove N`, `depot list` | Place a depot at an open end of track, remove an empty one or list all. |
+| `station add X Y`, `station remove N`, `station list` | Place a station on track for the nearest actor, remove one or list all. |
+| `actor list` | Show what every actor makes, stores and asks for. |
+| `card list`, `card take N` | Show the cards or choose one of the three on offer. |
+| `card play N depot D`, `card play N actor A` | Play a card on its target. |
 | `train create DEPOT` | Create an empty train in a depot. |
 | `train attach N locomotive\|wagon [COUNT]`, `train detach ...` | Change a train parked in a depot. |
-| `train send N DEPOT` | Send a parked train to another depot. |
-| `train stop N`, `train start N` | Brake to a stop, or continue. |
+| `train route N [S S ...]` | Give a train the stations it visits again and again. Without stations the route is deleted. |
+| `train send N DEPOT` | Send a train to a depot. |
+| `train stop N`, `train start N` | Brake to a stop, or start and continue. |
 | `train remove N` | Take a train off the map. |
 | `train list` | Show each train, its speed and blocks, and what it waits for. |
 | `route find X Y X2 Y2 [--towards X3 Y3]` | Show the shortest way for a train that only moves forward. |
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
 | `map render [X Y WIDTH]` | Draw the map. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 9. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 11. Older formats are rejected while the game is in early development.
 
 ## Lay track
 
 Either end of new track can lie in open ground, at the end of other track or anywhere along it. Points within 4 m of track snap to it, and to its end first. Joining track in the middle makes a junction. The game bends the new track so that it meets existing track smoothly.
 
+![A circle, a symmetrical junction and a bend with its guiding lines](docs/curves.jpg)
+
+Three buttons above the toolbar choose how the track tool works:
+
+| Way | Clicks | Result |
+| --- | --- | --- |
+| Straight | Start, end | A straight line |
+| Curved | Start, corner, end | A bend of 90 degrees. The track leaves along the first dotted line and arrives along the second. |
+| Free | Start, end | The shortest smooth shape between two places, without steps |
+
+- Straight and curved track comes in steps of 10 m. In open ground it starts on a multiple of 10 m and leaves in steps of 15 degrees. On other track it follows that track and starts at an end, at a junction or every 10 m.
+- Two lines of the same length give a perfect quarter circle. Four of them close a circle. Otherwise the bend is a quarter of an ellipse, sharpest beside the shorter line. Lines of 50 m and 80 m reach a radius of 31 m, which is almost the limit.
+- The next piece goes on where the last one ended. Right click goes back one step.
+- For a symmetrical junction, lay a bend from the line to the side and a short straight on from its end. Then lay the same bend from the other side to the same place.
+
+These rules hold for all track:
+
 - Curves need a radius of at least 30 m and track needs a length of at least 8 m.
-- Track keeps 6.25 m from other track. Joined tracks may run closer within 30 m of their junction, so a branch has to curve away by then.
-- `track undo` removes track in reverse order. Remove the signals and depots on it first.
+- Track keeps 6.25 m from other track. Joined tracks may run close together from their junction until they have separated. Then they keep apart. Track that never separates is refused.
+- Junctions and ends divide track into parts, and a part can be removed on its own. To change a line beside a station, join short tracks on both sides of the station. Then remove the parts around it. The station and the routes of trains stay.
+- You can also remove only a stretch. It and what remains beside it, up to the next junction or end, must each be at least 8 m long.
+- Signals, stations and depots protect the part or stretch they stand on. Remove them first.
+- When a joined track is removed, its junction disappears and the parts beside it are one again.
+- `track undo` removes the latest piece.
 - Track and signals in a block that a train occupies cannot be changed.
 
 The limits are options of `world create`.
@@ -145,11 +219,14 @@ Trains only move forward. `route find` therefore never reverses. In the [turning
 
 ## Run trains
 
-A train belongs to a depot, which stands at an open end of track. Give the train a locomotive and any number of wagons, then send it to another depot. Each trip is sent by hand. The [example](examples/two-trains.rail) runs two trains past each other.
+![Two trains pass each other on a loop](docs/two-trains.png)
+
+A train belongs to a depot, which stands at an open end of track. Give the train a locomotive and any number of wagons, then send it to another depot or give it a route between stations. The [example](examples/two-trains.rail) runs two trains past each other.
 
 - The locomotive reaches 36 km/h in 20 seconds and stops within 50 m. Each vehicle takes up 13 m.
 - A train asks for the block behind a signal at the last moment it can still brake. If the block is occupied, it stops at the signal.
 - At a junction it takes the shortest way whose next block is free and occupies that block at once. If there is none, it waits before the junction.
+- With a route, a train stops with its front at each station and then goes on to the next. It turns round in any depot on the way.
 - A block is free once the last wagon has left it. When several trains want one block, the lowest number gets it.
 - If the way to the destination is gone, the train stops and reports `lost`. Use `train start` once there is a way again.
 - If a block is shorter than the braking distance, a train can pass a red signal. Trains that touch have crashed. They stay on the track until you remove them.

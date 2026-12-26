@@ -40,7 +40,7 @@ public static class Undergrowth
             // Only stones lie on bare earth and concrete.
             if (kind != Thing.Stone && ground.At(x, y).Kind != Ground.Grass) continue;
             if (relief.At(x, y).Rock) continue;
-            if (world.Built.Any(t => t.Path.Within(x, y, Setback)) || world.Alignment?.Within(x, y, Setback) == true) continue;
+            if (world.Built.Any(t => t.Path.Within(x, y, Setback)) || world.Sites.Any(s => s.Holds(x, y)) || world.Alignment?.Within(x, y, Setback) == true) continue;
             yield return new(x, y, 0.7 + 0.8 * Unit(key ^ 4), (int)(Mix(key ^ 5) % 360), kind);
         }
     }

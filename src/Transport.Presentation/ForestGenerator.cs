@@ -6,9 +6,15 @@ namespace Transport.Presentation;
 // A round forest that somebody put on the map. All others come from the maps of the world.
 public readonly record struct Forest(int X, int Y, int Radius, uint Seed, int Density, Thing Species);
 public readonly record struct Tree(int X, int Y, int Height, int Rotation, Thing Species, byte Tint);
+// A round place that something else fills, such as an actor. Nothing decorative stands on it.
+public readonly record struct Site(int X, int Y, int Radius)
+{
+    public bool Holds(double x, double y) => (x - X) * (x - X) + (y - Y) * (y - Y) < (double)Radius * Radius;
+}
 public sealed record ScenerySnapshot(uint Seed, int Version, ImmutableArray<Forest> Planted, ImmutableArray<Corridor> Tracks)
 {
     public ImmutableArray<BuiltTrack> Built { get; init; } = [];
+    public ImmutableArray<Site> Sites { get; init; } = [];
     public RailPath? Alignment { get; init; }
     public double Setback { get; init; } = 8;
     // Nothing grows on rock.
@@ -86,7 +92,7 @@ public static class ForestGenerator
             species ??= Planting.Pick(Planting.Trees, world.Seed, x, y, Mix(key ^ 6) / 4294967296.0);
             if (species is not { } kind || relief.At(x, y).Rock) continue;
             var tree = new Tree((int)x, (int)y, 7 + (int)(Mix(variant ^ 3) % 15), (int)(Mix(variant ^ 4) % 360), kind, (byte)Mix(variant ^ 5));
-            if (tracks.Any(track => track.Excludes(tree)) || world.Built.Any(t => t.Path.Within(x, y, world.Setback)) ||
+            if (tracks.Any(track => track.Excludes(tree)) || world.Built.Any(t => t.Path.Within(x, y, world.Setback)) || world.Sites.Any(s => s.Holds(x, y)) ||
                 world.Alignment?.Within(x, y, world.Setback) == true) continue;
             yield return tree;
         }

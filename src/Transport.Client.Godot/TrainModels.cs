@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Transport.Simulation;
+using Resource = Transport.Simulation.Resource;
 using Transport.World;
 
 // Draws depots and trains and finds the one under the mouse. Reads the game and holds only pictures.
@@ -20,6 +21,9 @@ internal partial class TrainModels : Node3D
     private readonly (ArrayMesh Near, ArrayMesh Far)[] meshes = [.. Liveries.Select(l => Models.Engine(l.Body, l.Roof)), Models.Wagon(), default];
     private readonly MultiMeshInstance3D[] engines;
     private readonly MultiMeshInstance3D wagons, sheds;
+    // Heaps on loaded wagons, one kind for each resource.
+    private readonly MultiMeshInstance3D[] loads = [.. Enum.GetValues<Resource>().Select(r => Instances(Models.Load(r)))];
+    public int Loaded => loads.Sum(l => l.Visible ? l.Multimesh.VisibleInstanceCount : 0);
     private bool far;
     private readonly List<Label3D> trainNames = [], depotNames = [];
     private readonly List<(int Id, Vector3 Middle, Vector3 Along)> vehicles = [];
@@ -55,6 +59,7 @@ internal partial class TrainModels : Node3D
     {
         foreach (var item in engines) AddChild(item);
         AddChild(wagons);
+        foreach (var item in loads) AddChild(item);
         AddChild(sheds);
     }
 
@@ -66,6 +71,7 @@ internal partial class TrainModels : Node3D
         vehicles.Clear();
         var poses = Liveries.Select(_ => new List<Transform3D>()).ToArray();
         var cars = new List<Transform3D>();
+        var heaps = loads.Select(_ => new List<Transform3D>()).ToArray();
         int named = 0;
         long length = railway.Rules.VehicleLength * 1000L;
         float stretch = length / 1000f / ModelLength;
@@ -76,6 +82,8 @@ internal partial class TrainModels : Node3D
             if (t.Depot != null) continue;
             long behind = (long)(t.SpeedUm * (1 - fraction) / 1000);
             Vector3? name = null;
+            // Wagons fill from the front, one kind after another.
+            int[] full = [.. t.Cargo.SelectMany((tonnes, kind) => Enumerable.Repeat(kind, (tonnes + Industry.WagonLoad - 1) / Industry.WagonLoad))];
             for (int car = 0; car < t.Wagons + 1; car++)
             {
                 long middle = behind + car * length + length / 2;
@@ -86,6 +94,7 @@ internal partial class TrainModels : Node3D
                 float climb = MathF.Atan2((high - low) / 1000f, (float)double.Hypot(front.X - rear.X, front.Y - rear.Y));
                 var pose = new Transform3D(new Basis(Vector3.Up, -(float)angle) * new Basis(Vector3.Back, climb) * Basis.FromScale(new(stretch, 1, 1)), at);
                 (car == 0 ? poses[(t.Id - 1) % Liveries.Length] : cars).Add(pose);
+                if (car > 0 && car <= full.Length) heaps[full[car - 1]].Add(pose);
                 vehicles.Add((t.Id, at + Vector3.Up * 2, pose.Basis.X * ModelLength / 2));
                 name ??= at;
             }
@@ -96,6 +105,7 @@ internal partial class TrainModels : Node3D
         for (int i = named; i < trainNames.Count; i++) trainNames[i].Hide();
         for (int i = 0; i < engines.Length; i++) Show(engines[i], poses[i]);
         Show(wagons, cars);
+        for (int i = 0; i < loads.Length; i++) Show(loads[i], heaps[i]);
     }
 
     private void ShowDepots(Railway railway, int? chosen)
@@ -137,16 +147,21 @@ internal partial class TrainModels : Node3D
         var (depot, depotAway) = Closest(depots);
         return trainAway <= reach && trainAway <= depotAway ? (train, null) : depotAway <= reach + 6 ? (null, depot) : (null, null);
 
-        (int Id, float Distance) Closest(List<(int Id, Vector3 Middle, Vector3 Along)> items)
+        (int Id, float Distance) Closest(List<(int, Vector3, Vector3)> items) => TrainModels.Closest(items, camera, pixel);
+    }
+
+    // The depot below a dropped card, whatever else is there.
+    public int? PickDepot(Camera3D camera, Vector2 pixel) => Closest(depots, camera, pixel) is (var id, < 34) ? id : null;
+
+    private static (int Id, float Distance) Closest(List<(int Id, Vector3 Middle, Vector3 Along)> items, Camera3D camera, Vector2 pixel)
+    {
+        var best = (0, float.PositiveInfinity);
+        foreach (var (id, middle, along) in items)
         {
-            var best = (0, float.PositiveInfinity);
-            foreach (var (id, middle, along) in items)
-            {
-                var near = Geometry2D.GetClosestPointToSegment(pixel, camera.UnprojectPosition(middle - along), camera.UnprojectPosition(middle + along));
-                if (near.DistanceTo(pixel) is var distance && distance < best.Item2) best = (id, distance);
-            }
-            return best;
+            var near = Geometry2D.GetClosestPointToSegment(pixel, camera.UnprojectPosition(middle - along), camera.UnprojectPosition(middle + along));
+            if (near.DistanceTo(pixel) is var distance && distance < best.Item2) best = (id, distance);
         }
+        return best;
     }
 
     // Labels keep one size on the screen, so numbers stay readable at any zoom.
@@ -175,12 +190,12 @@ internal partial class TrainModels : Node3D
         label.OutlineSize = chosen ? 22 : 14;
     }
 
-    private static MultiMeshInstance3D Instances(Mesh mesh) => new()
+    internal static MultiMeshInstance3D Instances(Mesh mesh) => new()
     {
         Multimesh = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh }
     };
 
-    private static void Show(MultiMeshInstance3D node, List<Transform3D> poses)
+    internal static void Show(MultiMeshInstance3D node, List<Transform3D> poses)
     {
         var mesh = node.Multimesh;
         if (mesh.InstanceCount < poses.Count) mesh.InstanceCount = Math.Max(16, poses.Count * 2);

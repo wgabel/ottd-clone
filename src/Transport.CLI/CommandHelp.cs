@@ -1,3 +1,4 @@
+using Transport.Persistence;
 using Transport.Simulation;
 using Transport.World;
 
@@ -22,17 +23,22 @@ internal static class CommandHelp
             new("world create", "[--seed SEED] [OPTIONS]", "Reset the world and clock. " + Seed +
                 "\n--width M, --height M set centered extents independently. Omit for open axes." +
                 "\n--style autumn-steppe|cold-valley|violet-desert sets the colors of the map. Omit to let the seed choose. It never affects the game." +
+                "\n--steel starts the game Steel for the city, with actors, contracts, cards and few supplies. Its options are\n--steel-goal T (500), --start-track M (5000), --start-locomotives N (1), --start-wagons N (3) and --stop-time S (5)." +
                 "\n--pine-crossing starts with a railway through a forest. Default is an empty world." +
                 "\n--mountains flat|low|medium|tall sets how high mountains rise. Default medium. About 60% of the land is always flat. Pine Crossing is flat." +
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +
-                $"\n--junction-lead M ({Defaults.JunctionLead}), how far from a junction joined tracks may run close together." +
+                $"\n--step M ({Defaults.Step}), --step-angle DEGREES ({Defaults.StepAngle}), the steps of straight and curved track. The angle divides 90." +
                 $"\n--max-slope PERCENT ({Defaults.MaxSlope}), the steepest climb of track. --max-digging M ({Defaults.MaxDigging}), how far track may lie below or above the land." +
                 $"\n--rock-height M ({Defaults.RockHeight}), --rock-slope PERCENT ({Defaults.RockSlope}). Land that is higher or steeper is rock and nobody can build on it." +
                 $"\n--vehicle-length M ({Defaults.VehicleLength}), --speed M/S ({Defaults.Speed}), --acceleration CM/S2 ({Defaults.Acceleration}), --braking CM/S2 ({Defaults.Braking})." +
                 "\nPositive integers. Snap, slope and digging may be zero.", "world create --seed 12345"),
             new("world status", "", "Show seed, style, elapsed ticks, the number of tracks, signals, blocks, depots and trains and the active scenario rules."),
             new("world save", "FILE", "Write the session to a JSON path, replacing an existing file.", "world save \"my railway.json\""),
-            new("world load", "FILE", "Replace the session with the saved world and clock from FILE.", "world load \"my railway.json\"")
+            new("world load", "FILE", "Replace the session with the saved world and clock from FILE. Also opens the game inside a report.", "world load \"my railway.json\"")
+        ]),
+        ("Reports", [
+            new("report write", "FILE", $"Write a file for finding out what went wrong. It holds the saved game, why each train stands and the last {Session.ActionsKept} actions.\nThe desktop game writes the same file with the button Report a problem and adds what was on the screen.", "report write problem.json"),
+            new("report show", "FILE", "Show a report in words. Use world load to open the game inside it.", "report show problem.json")
         ]),
         ("Land", [
             new("land show", "X Y", "Show how high the land is at a place, in metres above the plain, and whether it is mountain rock.", "land show -7600 -8000")
@@ -42,12 +48,23 @@ internal static class CommandHelp
                 $"\nEither end may be in open ground or within {railway.Rules.Snap} m of existing track, at its end or anywhere along it." +
                 "\nJoining track makes a junction. The new track curves to meet it smoothly." +
                 $"\nMinimum length {railway.Rules.MinTrack} m, radius {railway.Rules.MinRadius} m. Keep {railway.Rules.TrackSpacing} m from other track." +
-                $"\nJoined tracks may run closer within {railway.Rules.JunctionLead} m of their junction." +
+                "\nJoined tracks may run close together from their junction until they have separated. Then they keep apart." +
                 "\nTrack in open ground starts and ends on the land and joined track has the height of the other track. Between its ends it climbs evenly." +
                 $"\nIt climbs at most {railway.Rules.MaxSlope}% and lies at most {railway.Rules.MaxDigging} m below or above the land. It cannot cross mountain rock.", "track build -180 200 180 200"),
-            new("track preview", "X Y X2 Y2", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs and how deep it cuts into the land.", "track preview -180 200 180 200"),
+            new("track straight", "X Y X2 Y2", $"Lay straight track towards X2 Y2, in steps of {railway.Rules.Step} m." +
+                $"\nIn open ground it starts on a multiple of {railway.Rules.Step} m and its direction is a multiple of {railway.Rules.StepAngle} degrees." +
+                $"\nOn existing track it starts at an end, at a junction or every {railway.Rules.Step} m, and leaves in the direction of that track." +
+                "\nIts end joins track that it meets in the same direction.", "track straight 0 0 200 0"),
+            new("track curve", "X Y X2 Y2 X3 Y3", "Lay a bend of 90 degrees. The first line runs from X Y to X2 Y2 with the steps of track straight." +
+                "\nThe second line starts there at a right angle and reaches as far as X3 Y3, in the same steps. The track leaves along the first line and arrives along the second." +
+                "\nEqual lines give a quarter circle. Otherwise the track is a quarter of an ellipse and bends most beside the shorter line.", "track curve 0 0 50 0 50 50"),
+            new("track preview", "[straight|curve] X Y X2 Y2 [X3 Y3]", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs, how deep it cuts into the land and its tightest and widest radius.", "track preview -180 200 180 200"),
             new("track list", "", "List tracks with their ends, heights, length and the tracks they join."),
-            new("track undo", "", "Remove the latest track. Remove the signals on it first.")
+            new("track undo", "", "Remove the latest track, or the last piece of it that is left. Remove the signals, stations and depots on it first."),
+            new("track remove", "X Y [X2 Y2]", $"Remove the part of track within {railway.Rules.Snap} m of X Y, up to the nearest junction or end on each side." +
+                $"\nWith X2 Y2, remove only the stretch between both points. It and what remains beside it are at least {railway.Rules.MinTrack} m long." +
+                "\nTrack that joined it stays. Its block must be free. Remove signals, stations and depots on it first. The track returns to your supply.", "track remove 0 200 60 200"),
+            new("track check", "X Y [X2 Y2]", "Show what track remove would take and why it cannot, without removing it.", "track check 0 200")
         ]),
         ("Signals, blocks and ways", [
             new("signal add", "X Y [--towards X2 Y2]", $"Place a signal on track within {railway.Rules.Snap} m of X Y. It divides the track into blocks." +
@@ -60,7 +77,16 @@ internal static class CommandHelp
             new("route find", "X Y X2 Y2 [--towards X3 Y3]", "Show the shortest way for a train that only moves forward." +
                 "\nThe train may start to either side, or only to the side of X3 Y3 with --towards.", "route find -100 200 100 200")
         ]),
-        ("Depots and trains", [
+        ("Actors and cards", [
+            new("actor list", "", "List actors with what they make, their stock and what they ask for.\nEach completed contract lets you choose one of three cards."),
+            new("card list", "", "List the cards in your hand and the three to choose from."),
+            new("card take", "N", "Take card N of the three on offer into your hand.", "card take 1"),
+            new("card play", "N depot DEPOT | actor ACTOR", "Play card N of your hand on a depot or an actor. Track, locomotive and wagons go on a depot, better equipment on an actor.", "card play 1 depot 1")
+        ]),
+        ("Stations, depots and trains", [
+            new("station add", "X Y", $"Place a station on track within {railway.Rules.Snap} m of X Y and {Industry.Reach} m of an actor. Trains stop with their front there.", "station add 100 200"),
+            new("station remove", "N", "Remove a station that no route uses. Its block must be free.", "station remove 1"),
+            new("station list", "", "List stations with the actors they serve."),
             new("depot add", "X Y", $"Place a depot at the open end of track within {railway.Rules.Snap} m of X Y. Any number of trains fits inside.", "depot add -180 200"),
             new("depot remove", "N", "Remove an empty depot. Its block must be free.", "depot remove 1"),
             new("depot list", "", "List depots with their numbers and the trains inside."),
@@ -68,7 +94,8 @@ internal static class CommandHelp
             new("train attach", "N locomotive|wagon [COUNT]", $"Add a locomotive or wagons to a train parked in a depot. A train has at most one locomotive." +
                 $"\nEach vehicle takes up {railway.Rules.VehicleLength} m. COUNT is for wagons and defaults to 1.", "train attach 1 wagon 4"),
             new("train detach", "N locomotive|wagon [COUNT]", "Take a locomotive or wagons off a train parked in a depot.", "train detach 1 wagon"),
-            new("train send", "N DEPOT", "Send a parked train to another depot. It leaves when the first block is free.", "train send 1 2"),
+            new("train send", "N DEPOT", "Send a train to a depot, where it parks. It keeps its route. A parked train leaves when the first block is free.", "train send 1 2"),
+            new("train route", "N [STATION STATION ...]", "Give a train the stations that it visits again and again. Omit them to clear the route.\nAt each one it unloads what the actor uses and loads what another station on the route uses.\nStart a parked train with train start. It turns round in depots on its way.", "train route 1 1 2"),
             new("train stop", "N", "Brake to a stop. The train keeps the blocks it occupies.", "train stop 1"),
             new("train start", "N", "Start a train that was stopped or found no way.", "train start 1"),
             new("train remove", "N", "Take a train off the map wherever it is.", "train remove 1"),

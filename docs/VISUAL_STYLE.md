@@ -92,6 +92,8 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | --- | --- |
 | `Sketch.cs` | Collects the faces of a model and makes pen strokes and glints from its edges |
 | `Models.cs` | The models, built in code from boxes, tubes, limbs and strokes |
+| `Places.cs` | Actors, platforms and their labels |
+| `IconButton.cs` | The icons of the toolbar, drawn in code. They have no words. The hint appears above the bar |
 | `Palette.cs` | Every color that a map style changes, by role |
 | `Ink.cs` | Materials, switches of the layers and the texture of brush dabs |
 | `Lens.cs` | Soft light, glow and anti-aliasing |
@@ -106,6 +108,8 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `shaders/haze.gdshader`, `wind.gdshaderinc` | Haze and wind |
 
 `Planting.cs` and `Surface.cs` in `src/Transport.Presentation` decide what grows and lies where. The ground shader and `Surface.cs` read the same numbers and must give the same answer about what the ground is made of. If you change one, change the other.
+
+Random numbers in the painted shaders come from `hash` in `brush.gdshaderinc`, which takes whole numbers and calculates exactly. Never replace it with arithmetic on fractions. Graphics cards round those differently, and then the ground shows straight cuts.
 
 Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient occlusion of the map, ink, glints, haze, lamps. Lamps come last so that nothing hides a signal.
 

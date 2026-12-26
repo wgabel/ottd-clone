@@ -102,17 +102,35 @@ internal sealed class CommandLine
                 game.Write(file);
                 Console.WriteLine($"saved={file}");
                 return;
+            case ["report", "write", var file]:
+                Report.Write(game, file);
+                Console.WriteLine($"report={file}");
+                return;
+            case ["report", "show", var file]:
+                foreach (string line in Report.Read(file)) Console.WriteLine(line);
+                return;
             case ["world", "load", var path]: game = Session.Read(path); break;
             case ["world", "status"]: Views.Status(game); Views.Rules(game); return;
             case ["simulation", "run", var ticks]: game.Run(long.Parse(ticks)); break;
             case ["track", "preview", var ax, var ay, var bx, var by]:
                 Views.Proposal(game.Railway, game.Railway.Preview(Point(ax, ay), Point(bx, by)));
                 return;
+            case ["track", "preview", "straight", var ax, var ay, var bx, var by]:
+                Views.Proposal(game.Railway, game.Railway.PreviewStraight(Point(ax, ay), Point(bx, by)));
+                return;
+            case ["track", "preview", "curve", var ax, var ay, var bx, var by, var cx, var cy]:
+                Views.Proposal(game.Railway, game.Railway.PreviewCurve(Point(ax, ay), Point(bx, by), Point(cx, cy)));
+                return;
             case ["land", "show", var x, var y]: Views.Land(game.Railway, Point(x, y)); return;
             case ["track", "list"]: Views.Tracks(game); return;
             case ["signal", "list"]: Views.Signals(game); return;
             case ["depot", "list"]: Views.Depots(game); return;
             case ["train", "list"]: Views.Trains(game); return;
+            case ["station", "list"]: Views.Stations(game); return;
+            case ["actor", "list"]: Views.Actors(game); return;
+            case ["card", "list"]: Views.Cards(game); return;
+            case ["track", "check", var x, var y]: Views.Removal(game.Railway.PreviewRemoval(Point(x, y))); return;
+            case ["track", "check", var ax, var ay, var bx, var by]: Views.Removal(game.Railway.PreviewRemoval(Point(ax, ay), Point(bx, by))); return;
             case ["block", "list"]: Views.Blocks(game); return;
             case ["route", "find", var ax, var ay, var bx, var by]:
                 Views.Route(game.Railway.FindRoute(Point(ax, ay), Point(bx, by))); return;

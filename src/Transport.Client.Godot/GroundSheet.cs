@@ -38,12 +38,8 @@ internal partial class GroundSheet : MeshInstance3D
     }
 
     // Steps through all maps and ends with none.
-    public string NextMap()
-    {
-        chosen = chosen + 1 == WorldMaps.All.Count ? -1 : chosen + 1;
-        if (Map is not { } map) return "off";
-        return map.Main is { } main ? $"{map.Name}, part of {main.Name}" : map.Name;
-    }
+    public string MapName => Map is not { } map ? "off" : map.Main is { } main ? $"{map.Name}, part of {main.Name}" : map.Name;
+    public void NextMap() => chosen = chosen + 1 == WorldMaps.All.Count ? -1 : chosen + 1;
 
     private WorldMap? Map => chosen < 0 ? null : WorldMaps.All[chosen];
 

@@ -1,0 +1,25 @@
+# Change a line on both sides of a station without removing the station.
+world create --steel --mountains flat --seed 3
+track build 580 -60 1380 -60
+station add 980 -60
+
+# The whole line is one part and the station protects it.
+track check 1300 -60
+
+# Joined track divides the line at its junctions. Now the part on the right can go.
+track build 880 -60 820 -100
+track build 1080 -60 1140 -100
+track check 1300 -60
+track remove 1300 -60
+
+# Remove only a stretch of the part on the left, with two points.
+track check 600 -60 700 -60
+track remove 600 -60 700 -60
+
+# Lay the right side again in another direction. The helpers can go and the station never moved.
+track build 1080 -60 1400 -10
+track remove 1140 -100
+track remove 820 -100
+track list
+station list
+route find 880 -60 1400 -10

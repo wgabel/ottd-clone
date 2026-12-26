@@ -17,7 +17,8 @@ public partial class BuildOverlay : Node2D
 
     private Camera3D camera = null!;
     private (RailPose Pose, double Height)? start;
-    private BuiltTrack? path;
+    private ImmutableArray<BuiltTrack> paths = [];
+    public int Proposed => paths.Length;
     private Vector2 cursor;
     private bool valid, snapped;
 
@@ -28,18 +29,35 @@ public partial class BuildOverlay : Node2D
 
     // Places where the chosen tool can work.
     public void Mark(IEnumerable<(RailPose Pose, double Height)> places) => marks = [.. places.Select(p => Lift(p.Pose, p.Height))];
+    // Circles on the land around actors, within which a station serves them.
+    private ImmutableArray<Vector3[]> circles = [];
+    public int CirclesShown => circles.Length;
+    public void Circle(IEnumerable<Vector3> middles, float radius) => circles = [.. middles.Select(m =>
+        Enumerable.Range(0, 49).Select(i => m + new Vector3(MathF.Cos(i * Mathf.Tau / 48), 0, MathF.Sin(i * Mathf.Tau / 48)) * radius).ToArray())];
     private Railway railway = null!;
     private ImmutableArray<(Vector3[] Line, int Color)> lines = [];
     private ImmutableArray<(Vector3 At, Vector3 Ahead, RailSignal Signal)> signals = [];
     public int ColorsShown => lines.Select(l => l.Color).Distinct().Count();
 
+    // The guiding lines of straight and curved track, one place for every step.
+    private ImmutableArray<Vector3[]> guides = [];
+    public int StepsShown => guides.Sum(g => g.Length - 1);
+    public void Guide(IEnumerable<IEnumerable<(RailPose Pose, double Height)>> along) => guides = [.. along.Select(l => l.Select(p => Lift(p.Pose, p.Height)).ToArray())];
+
     // Start is null when there is nothing to point at yet.
     public void ShowProposal(Camera3D view, Railway railway, (RailPose Pose, double Height)? from, BuiltTrack? candidate,
         Vector2 mouse, bool allowed, bool attached)
     {
+        ShowTracks(view, railway, from, candidate is { } track ? [track] : [], mouse, allowed, attached);
+    }
+
+    // The same with several tracks, for example those a stretch would be removed from.
+    public void ShowTracks(Camera3D view, Railway railway, (RailPose Pose, double Height)? from, ImmutableArray<BuiltTrack> candidates,
+        Vector2 mouse, bool allowed, bool attached)
+    {
         camera = view;
         this.railway = railway;
-        (start, path, cursor, valid, snapped) = (from, candidate, mouse, allowed, attached);
+        (start, paths, cursor, valid, snapped) = (from, candidates, mouse, allowed, attached);
         if (!ReferenceEquals(map, railway.Map)) Trace(railway);
         Show();
         QueueRedraw();
@@ -137,28 +155,47 @@ public partial class BuildOverlay : Node2D
 
         Color Light(RailSignal signal, bool forward) => railway.IsGreen(signal, forward) ? Allowed : Refused;
 
+        foreach (var circle in circles)
+        {
+            var points = circle.Select(p => camera.UnprojectPosition(p)).ToArray();
+            DrawPolyline(points, Ink, 5, true);
+            DrawPolyline(points, Joined, 2, true);
+        }
         foreach (var place in marks)
         {
             var centre = camera.UnprojectPosition(place);
             DrawArc(centre, 13, 0, Mathf.Tau, 32, Ink, 6, true);
             DrawArc(centre, 13, 0, Mathf.Tau, 32, Joined, 3, true);
         }
+        foreach (var guide in guides)
+        {
+            var points = guide.Select(p => camera.UnprojectPosition(p)).ToArray();
+            // Steps too close to tell apart are left out.
+            int every = Mathf.Max(1, Mathf.CeilToInt(9 * (points.Length - 1) / Mathf.Max(1, points[0].DistanceTo(points[^1]))));
+            for (int i = 0; i < points.Length; i++)
+            {
+                if (i % every != 0 && i != points.Length - 1) continue;
+                float size = i == points.Length - 1 ? 6 : 3;
+                DrawCircle(points[i], size + 2, Ink, true, -1, true);
+                DrawCircle(points[i], size, Joined, true, -1, true);
+            }
+        }
         if (start is not { } anchor) return;
         var line = valid ? Allowed : Refused;
         var origin = camera.UnprojectPosition(Lift(anchor.Pose, anchor.Height));
         var end = cursor;
-        if (path is { } candidate)
+        foreach (var candidate in paths)
         {
             var points = Line(candidate, 0, candidate.Path.LengthMm).Select(p => camera.UnprojectPosition(p)).ToArray();
             DrawPolyline(points, Ink, 9, true);
             DrawPolyline(points, line, 5, true);
             end = points[^1];
         }
-        else if (!valid) DrawDashedLine(origin, end, line, 3, 7);
+        if (paths.IsEmpty && !valid) DrawDashedLine(origin, end, line, 3, 7);
         DrawCircle(origin, 9, Ink);
         DrawCircle(origin, 6, snapped ? Joined : line);
         if (snapped) DrawArc(origin, 12, 0, Mathf.Tau, 32, Ink, 2, true);
-        if (path != null || !valid)
+        if (!paths.IsEmpty || !valid)
         {
             DrawCircle(end, 8, Ink);
             DrawCircle(end, 5, line);

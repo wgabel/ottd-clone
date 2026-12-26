@@ -74,11 +74,11 @@ vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm, float 
 		c *= 1.0 - 0.09 * detail * step(0.66, noise(vec2(p.x * 2.6 + p.y * 0.9, p.y * 0.8))) * step(0.45, fine);
 		if (detail > 0.0) {
 			// One flower in each small square at most, never across its border.
-			vec2 cell = floor(p / 0.75), o = vec2(hash(cell + 7.3), hash(cell * 1.7 + 2.9));
+			vec2 cell = floor(p / 0.75), o = vec2(hash(cell + 1009.0), hash(cell + 2003.0));
 			vec2 root = (cell + 0.28 + 0.44 * o) * 0.75, away = p - root, there = spot - away;
-			float r = length(away), size = (0.08 + 0.11 * hash(cell + 31.7)) * detail;
-			if (r < size * 1.35 && hash(cell * 1.3 + 11.1) < textureLod(flowers, on_sheet(there), 0.0).r * smoothstep(0.35, 0.65, noise(root * 0.4 + 90.0))) {
-				vec3 petal = petals[hash(cell + 3.1) > 0.9 ? 0 : bloom(there)];
+			float r = length(away), size = (0.08 + 0.11 * hash(cell + 3001.0)) * detail;
+			if (r < size * 1.35 && hash(cell + 4001.0) < textureLod(flowers, on_sheet(there), 0.0).r * smoothstep(0.35, 0.65, noise(root * 0.4 + 90.0))) {
+				vec3 petal = petals[hash(cell + 5003.0) > 0.9 ? 0 : bloom(there)];
 				c = r < size * 0.3 && size > 0.15 ? petal * vec3(0.72, 0.56, 0.42) : r < size ? petal * (away.y > 0.0 ? 0.84 : 1.05) : c * 0.72;
 			}
 		}

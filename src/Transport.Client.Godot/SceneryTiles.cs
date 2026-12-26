@@ -48,6 +48,7 @@ internal partial class SceneryTiles : Node3D
     private (uint Seed, bool Pine, LandShape Land) world;
     private Relief relief = new(0, default);
     private GullyRecipe gullies = GullyRecipe.Game;
+    private ImmutableArray<Site> sites = [];
     private ImmutableArray<BuiltTrack> built = [];
     private (long Left, long Bottom, long Right, long Top) range;
     // What is in the picture, in tiles.
@@ -135,7 +136,7 @@ internal partial class SceneryTiles : Node3D
     }
 
     // Says what should be visible, and what of it is in the picture and not only throws shadows into it. Keeps every tile whose content is still right.
-    public void Aim(uint seed, bool pineForest, Relief land, LandShape shape, ImmutableArray<BuiltTrack> paths, Rect2 view, Rect2 seen, bool wait, GullyRecipe? carving = null)
+    public void Aim(uint seed, bool pineForest, Relief land, LandShape shape, ImmutableArray<BuiltTrack> paths, ImmutableArray<Site> places, Rect2 view, Rect2 seen, bool wait, GullyRecipe? carving = null)
     {
         Ground.Aim(seed, seen, wait);
         picture = new(seen.Position / Size, seen.Size / Size);
@@ -145,14 +146,14 @@ internal partial class SceneryTiles : Node3D
         var next = (Cell(view.Position.X) - ahead, Cell(view.Position.Y) - ahead, Cell(view.End.X) + ahead, Cell(view.End.Y) + ahead);
         // The tile without details stays in sight until the new one is ready.
         if (detail) foreach (var tile in tiles.Values.Where(t => !t.Detail)) tile.Detail = tile.Stale = true;
-        bool other = world != (seed, pineForest, shape), edited = other || paths != built;
+        bool other = world != (seed, pineForest, shape) || !sites.SequenceEqual(places), edited = other || paths != built;
         // The workshop shapes the same world in another way. Old tiles stay in sight until the new ones are ready.
         bool reshaped = !other && (relief.Recipe != land.Recipe || gullies != (carving ?? GullyRecipe.Game));
         if (reshaped) foreach (var tile in tiles.Values) tile.Stale = true;
         if (!edited && !reshaped && next == range && tiles.Count > 0) return;
         if (other)
             foreach (var key in tiles.Keys.ToArray()) Drop(key);
-        (world, relief, gullies, built, range) = ((seed, pineForest, shape), land, carving ?? GullyRecipe.Game, paths, next);
+        (world, relief, gullies, built, sites, range) = ((seed, pineForest, shape), land, carving ?? GullyRecipe.Game, paths, places, next);
 
         // Tiles just outside the view stay for a while, because the camera often turns back.
         foreach (var key in tiles.Keys.Where(k => k.X < range.Left - Spare || k.X > range.Right + Spare ||
@@ -193,7 +194,8 @@ internal partial class SceneryTiles : Node3D
                      .OrderBy(t => Away(t.Key)).ThenBy(t => Math.Abs(t.Key.X + 0.5f - middle.X) + Math.Abs(t.Key.Y + 0.5f - middle.Y)).Take(free).ToArray())
         {
             var bounds = new Transport.World.Window((int)(key.X * Size), (int)(key.Y * Size), (int)((key.X + 1) * Size), (int)((key.Y + 1) * Size));
-            var snapshot = Preview.World(world.Seed, world.Pine, tile.Paths, world.Land);
+            var snapshot = Preview.World(world.Seed, world.Pine, tile.Paths, world.Land,
+                [.. sites.Where(s => s.X + s.Radius >= bounds.Left && s.X - s.Radius <= bounds.Right && s.Y + s.Radius >= bounds.Bottom && s.Y - s.Radius <= bounds.Top)]);
             var (land, carved, detail) = (relief, gullies, tile.Detail);
             tile.Stale = false;
             tile.Work = Task.Run(() => Generate(snapshot, land, carved, bounds, detail));
