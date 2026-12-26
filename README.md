@@ -243,7 +243,7 @@ The mountain workshop is a development tool, not a part of the finished game. St
 
 ![Craters in Autumn steppe, Cold valley and Violet desert](docs/craters.jpg)
 
-The crater workshop is another development tool. **Games have no craters yet.** Start it with `Play.cmd --crater-workshop`. It opens an empty flat world with the craters of an old war, 40 to 300 m wide. They lie close together on battlefields and are rare elsewhere. Newer ones cut into older ones. Fresh craters are burnt and bare, and old ones are shallow and overgrown. Steep walls are rock, by the same rule as in the mountains.
+The crater workshop is another development tool. **Games have no craters yet.** Start it with `Play.cmd --crater-workshop`. It opens an empty flat world with the craters of an old war, 40 to 300 m wide. They lie close together on battlefields and are rare elsewhere. Newer ones cut into older ones. Rims are broken and bent, and earth slid down the walls. Fresh craters are burnt and bare. Older ones are shallow and full of grass and ferns. Only the steepest places are rock, by the same rule as in the mountains. Many small craters of 4 to 36 m lie between them. They are only painted on the ground.
 
 - Switches, sliders, `N`, `Shift+N`, `Ctrl+S` and `Ctrl+O` work as in the mountain workshop. There is nothing to compare with.
 - The view goes up to 3.6 km from top to bottom.

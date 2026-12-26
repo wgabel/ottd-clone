@@ -550,7 +550,7 @@ public partial class Main
         Look((int)x, (int)y, 200);
         ShowScenery(true);
         var seen = OnLand(GetViewport().GetVisibleRect().Size / 2);
-        bool ok = deep < -15 && seen.DistanceTo(new((float)x, (float)y)) < 1 && railway.Land.IsFlat && !shop.Kind.Steps.Any(s => s.Knobs.Any(k => k.Get(shop.Design) < k.From || k.Get(shop.Design) > k.To));
+        bool ok = deep < -12 && seen.DistanceTo(new((float)x, (float)y)) < 1 && railway.Land.IsFlat && !shop.Kind.Steps.Any(s => s.Knobs.Any(k => k.Get(shop.Design) < k.From || k.Get(shop.Design) > k.To));
         if (!passed("Look into a crater", ok)) return false;
         bool turned = shop.Kind.Steps.All(s => !s.Set(CraterDesign.Usual, !s.Get(CraterDesign.Usual)).Equals(CraterDesign.Usual) && s.Knobs.All(k =>
         {

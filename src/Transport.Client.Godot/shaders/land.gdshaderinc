@@ -4,7 +4,7 @@ uniform sampler2D soil : repeat_disable, filter_linear;
 uniform sampler2D flowers : repeat_disable, filter_linear;
 // How far a place is above or below the shore, with water above 0, and how swampy it is.
 uniform sampler2D shores : repeat_disable, filter_linear;
-// How dry and sandy a place is without the help of a shore.
+// How dry and sandy a place is without the help of a shore, and the chance of a small crater.
 uniform sampler2D dryness : repeat_disable, filter_linear;
 uniform vec2 corner;
 uniform float extent;

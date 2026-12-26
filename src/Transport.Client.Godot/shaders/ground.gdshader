@@ -211,6 +211,39 @@ vec3 scorched(vec3 c, vec2 p, vec4 d, float tone, float metres) {
 	return mix(c, earth[3], detail * step(0.9, noise(p * 1.7 + 27.0)) * step(0.25, much) * 0.7);
 }
 
+uniform int dents;
+uint mixed(uint v) { v = (v ^ (v >> 16u)) * 0x7feb352du; v = (v ^ (v >> 15u)) * 0x846ca68bu; return v ^ (v >> 16u); }
+float drawn(uint own, uint k) { return float(mixed(own + k) & 0xffffu) / 65536.0; }
+
+// Small craters, painted flat. The same whole numbers as in Craters.cs say where they are, so that no tree stands in one. The wall
+// towards the sun lies in the shade and the other one is lit. Old ones are only shade on grass.
+vec3 dented(vec3 c, vec2 spot, vec2 p, vec4 d, float metres) {
+	for (uint level = 0u; level < 3u; level++) {
+		float square = float(14u << level);
+		vec2 cell = floor(spot / square);
+		uint own = mixed(mixed(mixed(uint(dents) + level) ^ uint(int(cell.x))) + uint(int(cell.y)));
+		float radius = square * (0.15 + 0.17 * drawn(own, 1u)), room = square - 2.0 * radius, seen = 1.0 - smoothstep(0.12, 0.3, metres / radius);
+		vec2 middle = cell * square + radius + room * vec2(drawn(own, 2u), drawn(own, 3u)), away = spot - middle;
+		float far = length(away) / radius;
+		if (far > 1.35 || seen <= 0.0 || drawn(own, 4u) >= textureLod(dryness, on_sheet(middle), 0.0).g) continue;
+		// Bent and frayed, never a circle.
+		far += (noise(p * 1.7 / radius + float(own & 63u)) - 0.5) * 0.38 + (noise(p * 5.0 / radius + float(own & 31u)) - 0.5) * 0.2 + (d.b - 0.5) * 0.14;
+		if (far > 1.12) continue;
+		float age = drawn(own, 5u), side = dot(away / max(length(away), 0.001), normalize(sun.xz)) + (d.b - 0.5) * 0.5;
+		vec3 o = c;
+		if (far > 0.88) { if (side < -0.1) o = mix(c, earth[2], 0.5 - 0.3 * age); else if (side > 0.45) o = mix(c, grass[4], 0.35); }
+		else {
+			// Fresh ones show earth.
+			if (age < 0.3) o = far < 0.5 ? mix(earth[0], tone_deep, 0.35) : earth[1];
+			else if (far < 0.45) o = mix(c, mix(grass[0], earth[0], 0.45), 0.6);
+			if (far > 0.34 && side > 0.05) o = mix(o * tone_shade, tone_deep, 0.25);
+			else if (far > 0.5 && side < -0.35) o = mix(o, age < 0.3 ? earth[3] : grass[4], 0.4);
+		}
+		c = mix(c, o, seen * (1.0 - 0.45 * age));
+	}
+	return c;
+}
+
 // Strength of the ink on models, see ink.gdshader. Lines in gullies follow it.
 global uniform vec2 ink;
 
@@ -287,7 +320,8 @@ void fragment() {
 	vec3 c;
 	if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
 	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
-	if (layer_paint && !dug && at.y != 0.0) c = mix(sloped(c, p, n, k, d.b, metres), c, calm * 0.4);
+	if (layer_paint && !dug && at.y != 0.0) c = mix(sloped(c, p, n, behind > 0.0 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
+	if (dents != 0 && !rock && !dug && layer_paint) c = dented(c, at.xz, p, d, metres);
 	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);
 	if (!rock && !dug && level > -0.24) c = layer_paint ? lake(c, p, d, inside, metres, much) : level > 0.0 ? water[1] : c;
 	if (show_map) {
@@ -302,6 +336,13 @@ void fragment() {
 		n = normalize(up);
 		bright = rocky(p, n, d, calm, metres, textureLod(soil, on_sheet(at.xz), 0.0).r, dark, rough);
 	} else if (k < 0.05) bright = dark;
+	else if (behind > 0.0 && at.y != 0.0) {
+		// The walls of craters are not steep enough to lie in the shade of the sun, but without shade nobody sees the bowl.
+		float turned = k + (noise(p * vec2(0.16, 0.34) + 48.0) - 0.5) * 0.18 + (d.b - 0.5) * 0.05;
+		if (turned < 0.40) bright = dark;
+		else if (turned < 0.54) bright *= mix(tone_shade, vec3(1.0), 0.45);
+		else if (turned > 0.84) bright = mix(bright, grass[4] * 1.1, 0.35);
+	}
 	vec3 day = daylight(open_sky(at.xz - sun.xz / sun.y * at.y));
 	lit = linear(grained(day * bright, at.xz * 0.7));
 	shade = linear(grained(day * dark, at.xz * 0.7));

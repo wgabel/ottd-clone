@@ -59,11 +59,17 @@ public static class Planting
     // Fresh craters. Hardly anything is left.
     public static readonly Habitat Burnt = new(0, [new(Thing.DeadTree, 0.008)], [new(Thing.Stone, 0.03)]);
 
-    // Burnt land is nothing else. A place is never both of the others. Swamps need wet land and sand needs dry land.
+    // Craters where plants came back, mostly low ones so that the shape stays visible, and small ones that are too narrow for trees.
+    public static readonly Habitat Hollow = new(0.08, [new(Thing.Leafy, 0.02)], [new(Thing.Grass, 0.5), new(Thing.Fern, 0.28)]);
+    public static readonly Habitat Dent = new(0, [], [new(Thing.Grass, 0.2), new(Thing.Fern, 0.06)]);
+
+    // Burnt land is nothing else, and neither is a small crater. Hollows come after swamps, which are wetter. A place is never a swamp and sand. Swamps need wet land and sand needs dry land.
     public static (Habitat Kind, double Share) At(uint seed, Relief land, double x, double y) => At(seed, land, x, y, Dryness(seed, land, x, y));
     public static (Habitat Kind, double Share) At(uint seed, Relief land, double x, double y, double dryness) =>
-        land.Scorch(x, y) is > 0.1 and var burnt ? (Burnt, burnt) :
-        Swamp(seed, land, x, y) is > 0 and var swamp ? (Marsh, swamp) : (Dunes, Sand(land, x, y, dryness));
+        land.Cover(x, y) is var (burnt, grown) && burnt > 0.1 ? (Burnt, burnt) :
+        land.Dent(x, y) > 0 ? (Dent, 1) :
+        Swamp(seed, land, x, y) is > 0 and var swamp ? (Marsh, swamp) :
+        grown > 0 ? (Hollow, grown) : (Dunes, Sand(land, x, y, dryness));
 
     // How swampy a place is, from 0 to 1. Swamps lie on low land where it is very wet, and more often beside lakes.
     public static double Swamp(uint seed, Relief land, double x, double y)
