@@ -20,7 +20,24 @@ Use the [ownership rules](../AGENTS.md#dependency-and-ownership-rules) and [sepa
 
 ## Verify the current prototype
 
-Run from the root with .NET 11. The tests use an executable runner. A successful build alone does not run the checks.
+On Linux, run everything below and the scene smoke check with one command. It takes about a minute.
+
+```sh
+tools/check-linux.sh
+```
+
+If `dotnet` or `godot` is missing, run `tools/setup-linux.sh` first. It installs the pinned versions of .NET and Godot and a software graphics driver, in about half a minute. A cloud environment can run it as its setup script, so that sessions start with everything installed. Update the versions and checksums in it when the project moves to a newer .NET or Godot.
+
+To see the game without a graphics card, draw some frames to PNG files. This takes about a minute. Replace `--train-demo` with any arguments from `Demos.cs`.
+
+```sh
+mkdir -p /tmp/frames
+xvfb-run -a -s "-screen 0 1280x720x24" godot --path src/Transport.Client.Godot --resolution 1280x720 --write-movie /tmp/frames/f.png --fixed-fps 10 --quit-after 10 -- --train-demo
+```
+
+Never judge the frame rate from these pictures, because the processor draws them. Do not pass `--import` to Godot. It is not needed and leaves `.uid` files in the project.
+
+To run the checks one by one, work from the root with .NET 11. The tests use an executable runner. A successful build alone does not run the checks.
 
 ```sh
 dotnet build -c Release
