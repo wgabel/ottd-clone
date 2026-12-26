@@ -350,8 +350,9 @@ internal static class IndustryTests
                     pieces[k].RemoveRange(0, pieces.Take(k).Sum(p => p.Count));
                     foreach (string c in pieces[k]) if (ok && Try(trial, c) != null) ok = false;
                     lengths[k] = trial.Railway.Tracks.Sum(t => t.Path.LengthMm) / 1000.0;
+                    // Stations are placed after each piece, as in the game.
+                    ok = ok && (k > 0 || Place(trial, order[0].Id)) && Place(trial, order[k + 1].Id);
                 }
-                for (int i = 0; i < 4 && ok; i++) ok = Place(trial, order[i].Id);
                 if (!ok) continue;
                 return new([.. order.Select(o => o.Id)], pieces, lengths);
             }

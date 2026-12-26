@@ -25,7 +25,7 @@ internal static class CommandHelp
                 "\n--style autumn-steppe|cold-valley|violet-desert sets the colors of the map. Omit to let the seed choose. It never affects the game." +
                 "\n--steel starts the game Steel for the city, with actors, contracts, cards and few supplies. Its options are\n--steel-goal T (500), --start-track M (5000), --start-locomotives N (1), --start-wagons N (3) and --stop-time S (5)." +
                 "\n--pine-crossing starts with a railway through a forest. Default is an empty world." +
-                "\n--mountains flat|low|medium|tall sets how high mountains rise. Default medium. About 60% of the land is always flat. Pine Crossing is flat." +
+                "\n--mountains flat|low|medium|tall sets how high mountains rise. Default medium. About 60% of the land is flat on average, more in some parts of the world and less in others. Pine Crossing is flat." +
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +
                 $"\n--step M ({Defaults.Step}), --step-angle DEGREES ({Defaults.StepAngle}), the steps of straight and curved track. The angle divides 90." +
                 $"\n--max-slope PERCENT ({Defaults.MaxSlope}), the steepest climb of track. --max-digging M ({Defaults.MaxDigging}), how far track may lie below or above the land." +

@@ -61,7 +61,7 @@ public partial class Main
     }
 
     // The line of examples/hills.rail. It fits the land of this one map.
-    private static readonly (int X, int Z)[] Hills = [(7834, 10387), (7965, 10349), (8091, 10324), (8233, 10356), (8320, 10438), (8386, 10577), (8461, 10712)];
+    private static readonly (int X, int Z)[] Hills = [(4441, -660), (4555, -704), (4685, -770), (4838, -792), (4968, -775), (5113, -807), (5222, -872)];
 
     private void OpenMountains(string height)
     {
@@ -73,7 +73,7 @@ public partial class Main
             Refresh();
             Assemble(railway.Depots[0].Id, 3);
         }
-        opening = (8450, 10080, 850);
+        opening = (4800, -1050, 850);
         Press(Key.Home);
         Refresh();
         ShowScenery(true);
@@ -452,14 +452,14 @@ public partial class Main
 
         // A point under the mouse is the land that is seen there, and turning keeps it in the middle.
         foreach (float turn in new[] { -0.57f, 1, 2.6f, 4.2f })
-            foreach (var (x, z) in new[] { (8233, 10356), (7965, 10349), (8420, 10560), (8150, 10600) })
+            foreach (var (x, z) in new[] { (4838, -792), (4555, -704), (4870, -540), (4968, -775) })
             {
                 Look(x, z, 300, turn);
                 var middle = camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z));
                 opened &= middle.DistanceTo(GetViewport().GetVisibleRect().GetCenter()) < 1 && OnLand(middle).DistanceTo(new(x, z)) < 0.5f;
             }
         // Nothing sticks out of the picture towards the camera.
-        Look(8420, 10000, 1200);
+        Look(4628, -1302, 1200);
         ShowScenery(true);
         opened &= camera.Position.DistanceTo(focus) - camera.Near >= zoom * 0.44f + top / Away.Normalized().Y;
         // Both ways to reset the view lead back to the mountains.
@@ -473,21 +473,21 @@ public partial class Main
         }
         if (!passed("Open mountains and point at slopes", opened)) return false;
 
-        Look(8233, 10356, 300);
+        Look(4760, -760, 600);
         ShowScenery(true);
         string before = game.ToJson();
         Press(Key.B);
         void Hover(int x, int z) { lastCursor = null; PreviewBuild(camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z))); }
-        Click(8300, 10000);
-        Hover(8420, 10000);
+        Click(4490, -1000);
+        Hover(4490, -1120);
         bool built = caption.Text.Contains("Mountain rock");
         Click(0, 0, MouseButton.Right);
-        Click(8000, 10420);
-        Hover(8090, 10390);
-        built &= caption.Text.Contains("Climbs 3.7 m") && game.ToJson() == before;
-        Click(8090, 10390);
+        Click(4780, -510);
+        Hover(4870, -540);
+        built &= caption.Text.Contains("Climbs 5.5 m") && game.ToJson() == before;
+        Click(4870, -540);
         var last = railway.Tracks[^1];
-        built &= railway.Tracks.Length == 7 && last.StartHeightMm == railway.Land.HeightMm(8000, 10420) && last.EndHeightMm == railway.Land.HeightMm(8090, 10390);
+        built &= railway.Tracks.Length == 7 && last.StartHeightMm == railway.Land.HeightMm(4780, -510) && last.EndHeightMm == railway.Land.HeightMm(4870, -540);
         Press(Key.Z);
         Take(null);
         if (!passed("Build on hills and not on rock", built && railway.Tracks.Length == 6)) return false;
@@ -499,25 +499,25 @@ public partial class Main
     }
 
     // The line of examples/steel.rail. It fits the land of this one map.
-    private static readonly (int X, int Z)[] IronLine = [(2463, 2463), (2327, 2316), (2292, 2280), (919, 887), (891, 846), (878, 798), (879, 748), (889, 690)];
+    private static readonly (int X, int Z)[] IronLine = [(1277, -1026), (1477, -876), (2311, -248), (2511, -98)];
 
     // The first line of the game, built with the tools and buttons of the player.
     private void SteelDemo()
     {
         NewGame(Seed);
         Press(Key.B);
-        Look(1700, 1600, 1500);
+        Look(1900, -560, 1500);
         foreach (var (x, z) in IronLine) Click(x, z);
         Click(0, 0, MouseButton.Right);
-        Look(2400, 2400, 300);
+        Look(1349, -972, 300);
         Press(Key.T);
-        Click(2401, 2396);
+        Click(1349, -972);
         Press(Key.D);
-        Click(2463, 2463);
-        Look(880, 780, 300);
-        Click(889, 690);
+        Click(1277, -1026);
+        Look(2439, -152, 300);
+        Click(2511, -98);
         Press(Key.T);
-        Click(878, 775);
+        Click(2439, -152);
         Take(null);
         inspector.Choose(null, railway.Depots[0].Id);
         Refresh();
@@ -534,15 +534,15 @@ public partial class Main
         bool bare = scenery.Trees == wild.Count(t => !sites.Any(s => s.Holds(t.X, t.Y))) && scenery.Trees < wild.Length;
         SteelDemo();
         industry = railway.Industry;
-        bool begun = goalPanel.Visible && minimap.Visible && places.Actors == 9 && places.Stations == 2 && railway.Tracks.Length == 7 && railway.WagonsLeft == 0 &&
+        bool begun = goalPanel.Visible && minimap.Visible && places.Actors == 9 && places.Stations == 2 && railway.Tracks.Length == 3 && railway.WagonsLeft == 0 &&
             goal.Text.Contains("0 / 500 t") && trains[0] is { Mode: TrainMode.Running, Route: [1, 2] };
         begun &= !inspector.Press("+1");
         if (!passed("Start the game and run a train on a route", begun && bare)) return false;
 
         // The window of a check is only 64 pixels high, so it looks at one thing at a time.
-        Look(830, 800, 50);
-        Release(830, 800);
-        bool opened = inspector.Actor == 2 && inspector.Text.Contains("Contract 1: 0 of 40 t of iron");
+        Look(2400, -100, 50);
+        Release(2400, -100);
+        bool opened = inspector.Actor == 3 && inspector.Text.Contains("Contract 1: 0 of 40 t of iron");
         for (int i = 0; i < 700 && models.Loaded == 0; i++) Advance(10);
         opened &= models.Loaded == 3 && cards.OnOffer == 0;
         for (int i = 0; i < 900 && industry.Offers.IsEmpty; i++) Advance(10);
@@ -554,15 +554,15 @@ public partial class Main
         bool played = cards.OnOffer == 0 && cards.InHand == 1;
         bool onActor = industry.Hand[0] == CardKind.Equipment;
         void Drop(int x, int z) { Look(x, z, 50); cards.Drag(1, camera.UnprojectPosition(new Vector3(x, LandHeight(x, z) + 4, z))); }
-        void Depot() => Drop(887, 697);
-        void Works() => Drop(830, 800);
+        void Depot() => Drop(2505, -102);
+        void Works() => Drop(2400, -100);
         if (onActor) Depot(); else Works();
         played &= cards.InHand == 1 && notice!.Contains("Drop this card");
-        Drop(980, 900);
+        Drop(2600, 60);
         played &= cards.InHand == 1 && notice!.Contains("Drop this card");
         string before = goal.Text;
         if (onActor) Works(); else Depot();
-        played &= cards.InHand == 0 && (onActor ? industry.Find(2)!.Upgrades == 1 : goal.Text != before);
+        played &= cards.InHand == 0 && (onActor ? industry.Find(3)!.Upgrades == 1 : goal.Text != before);
         if (!passed("Choose a card and drag it onto its target", played)) return false;
 
         // Remove track anywhere, not only the latest.
@@ -574,7 +574,7 @@ public partial class Main
         Press(Key.X);
         void Hover(int x, int z) { lastCursor = null; PreviewBuild(camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z))); }
         Hover(1600, 1300);
-        bool removed = railway.Tracks.Length == 9 && caption.Text.Contains("Click to remove 200.0 m");
+        bool removed = railway.Tracks.Length == 5 && caption.Text.Contains("Click to remove 200.0 m");
         // A drag takes only a stretch. The right button lets go without removing anything.
         void Drag(int x, int u, int z, bool finish)
         {
@@ -589,24 +589,24 @@ public partial class Main
         removed &= railway.TrackLeftMm == all && tool == Tool.Remove;
         Look(1600, 1300, 250);
         Drag(1540, 1640, 1300, true);
-        removed &= railway.Tracks.Length == 10 && railway.TrackLeftMm is { } more && Math.Abs(more - all - 100_000) < 8000;
+        removed &= railway.Tracks.Length == 6 && railway.TrackLeftMm is { } more && Math.Abs(more - all - 100_000) < 8000;
         Look(1520, 1300, 100);
         Release(1520, 1300);
         Look(1670, 1300, 100);
         Release(1670, 1300);
-        removed &= railway.Tracks.Length == 8 && railway.TrackLeftMm < left;
-        Look(2400, 2400, 300);
-        Release(2401, 2396);
-        removed &= railway.Tracks.Length == 8 && notice!.Contains("station");
+        removed &= railway.Tracks.Length == 4 && railway.TrackLeftMm < left;
+        Look(1349, -972, 300);
+        Release(1349, -972);
+        removed &= railway.Tracks.Length == 4 && notice!.Contains("station");
         Press(Key.T);
-        Hover(2401, 2396);
+        Hover(1349, -972);
         removed &= overlay.CirclesShown == 9 && caption.Text.Contains("Click to remove it");
-        Click(2401, 2396);
+        Click(1349, -972);
         removed &= railway.Stations.Length == 2 && notice!.Contains("Train 1 stops here");
         Take(null);
         var middle = GetViewport().GetVisibleRect().GetCenter();
         minimap._GuiInput(new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left, Position = new(118, 118) });
-        removed &= OnLand(middle).DistanceTo(new(2401, 2396)) > 1000;
+        removed &= OnLand(middle).DistanceTo(new(1349, -972)) > 1000;
         string state = game.ToJson();
         for (int i = 0; i < 5; i++) Refresh();
         return passed("Remove track and stations, and look around on the small map", removed && game.ToJson() == state && Session.FromJson(state).ToJson() == state);

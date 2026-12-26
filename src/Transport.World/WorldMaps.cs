@@ -5,31 +5,49 @@ namespace Transport.World;
 // stored and every place can be asked in any order.
 // Size is the usual size of its shapes in metres. A sublayer has smaller shapes and belongs to a main map. Rules read it
 // only together with that map.
-public sealed class WorldMap(string name, double size, WorldMap? main = null)
+// Region is a much larger map that this one leans on. Pull says how strongly. Where the region is high, high values are common
+// here, and rare elsewhere. A value above 0.7 still marks 30% of all land, but no longer 30% of every part of it.
+// A broad map has large plain shapes and is meant to be a region.
+public sealed class WorldMap(string name, double size, WorldMap? main = null, WorldMap? region = null, double pull = 0, bool broad = false)
 {
     public string Name { get; } = name;
     public double Size { get; } = size;
     public WorldMap? Main { get; } = main;
+    public WorldMap? Region { get; } = region;
     // Random numbers come from the name, so adding or reordering maps never changes the others.
     private readonly uint channel = name.Aggregate(2166136261u, (hash, letter) => unchecked((hash ^ letter) * 16777619));
+    private readonly double[] shares = Noise.Shares(broad, region == null ? 0 : pull);
 
-    public double At(uint seed, double x, double y) =>
-        Noise.Share(Noise.Bent(Noise.Mix(unchecked(Noise.Mix(seed) + channel)), x / Size, y / Size));
+    public double At(uint seed, double x, double y)
+    {
+        double value = Field(seed, x, y);
+        return Noise.Share(shares, Region == null ? value : value + pull * Region.Field(seed, x, y));
+    }
+
+    private double Field(uint seed, double x, double y)
+    {
+        uint key = Noise.Mix(unchecked(Noise.Mix(seed) + channel));
+        return broad ? Noise.Broad(key, x / Size, y / Size) : Noise.Bent(key, x / Size, y / Size);
+    }
 }
 
-// All maps of the world. To extend it, add a map here and use it in a rule. Two levels are enough, because one rule can
-// read several maps. A map that needs others may only read those listed before it. Height comes first and water will follow it.
+// All maps of the world. To extend it, add a map here and use it in a rule. Main maps and sublayers are enough for rules,
+// because one rule can read several maps. Regions only make parts of the world differ from each other. No rule reads them. A map that needs others may only read those listed before it. Height comes first and water will follow it.
 public static class WorldMaps
 {
     public static readonly WorldMap
+        // Some parts of the world have broad ranges and others hardly a hill.
+        HighLand = new("high land", 11000, broad: true),
         // Relief.cs turns these four into height. Mountains tells where regions of mountains lie.
-        Mountains = new("mountains", 3800),
+        Mountains = new("mountains", 3800, region: HighLand, pull: 0.7),
         MountainKind = new("mountain kind", 620, Mountains),
         MountainGaps = new("mountain gaps", 480, Mountains),
         MountainPeaks = new("mountain peaks", 330, Mountains),
-        Moisture = new("moisture", 1500),
+        // Wet parts of the world have great forests with few clearings and dry ones are open plains.
+        WetLand = new("wet land", 9000, broad: true),
+        Moisture = new("moisture", 1500, region: WetLand, pull: 0.9),
         TreeType = new("tree type", 600, Moisture),
-        Clearings = new("clearings", 170, Moisture),
+        Clearings = new("clearings", 170, Moisture, WetLand, 0.5),
         Meadow = new("meadow", 45, Moisture),
         Flowers = new("flowers", 70, Moisture),
         FlowerColor = new("flower color", 160, Moisture),
@@ -38,14 +56,12 @@ public static class WorldMaps
         Rubble = new("rubble", 60, Ruin);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [Mountains, MountainKind, MountainGaps, MountainPeaks, Moisture, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
+        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, WetLand, Moisture, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.
 internal static class Noise
 {
-    private static readonly double[] shares = Measure();
-
     public static uint Mix(uint v)
     {
         unchecked
@@ -82,8 +98,16 @@ internal static class Noise
         return Smooth(key ^ 3, a, b) + Smooth(key ^ 4, a * 2.1, b * 2.1) * 0.45 + Smooth(key ^ 5, a * 4.3, b * 4.3) * 0.2;
     }
 
+    // Two sizes of plain shapes, which is enough for regions and quick. Noise is always zero at the corners of its grid, so
+    // every world starts at another place in it. Otherwise the middle of no world could lie deep in a region.
+    public static double Broad(uint key, double x, double y)
+    {
+        double a = x + Mix(key ^ 6) / 4294967296.0, b = y + Mix(key ^ 7) / 4294967296.0;
+        return Smooth(key ^ 3, a, b) + Smooth(key ^ 4, a * 2.1, b * 2.1) * 0.45;
+    }
+
     // The share of all land where the field is lower than the given value.
-    public static double Share(double value)
+    public static double Share(double[] shares, double value)
     {
         int last = shares.Length - 1, low = 0, high = last;
         if (value <= shares[0]) return 0;
@@ -96,12 +120,16 @@ internal static class Noise
         return (low + (value - shares[low]) / (shares[high] - shares[low])) / last;
     }
 
-    // Every map has the same spread of values, so one fixed sample serves them all.
-    private static double[] Measure()
+    // The spread of values does not depend on the seed, so one fixed sample serves every world.
+    public static double[] Shares(bool broad, double pull)
     {
         const int side = 128, steps = 256;
         var values = new double[side * side];
-        for (int i = 0; i < values.Length; i++) values[i] = Bent(77, i % side * 0.73, i / side * 0.73);
+        for (int i = 0; i < values.Length; i++)
+        {
+            double x = i % side * 0.73, y = i / side * 0.73;
+            values[i] = (broad ? Broad(77, x, y) : Bent(77, x, y)) + (pull == 0 ? 0 : pull * Broad(78, x, y));
+        }
         Array.Sort(values);
         return [.. Enumerable.Range(0, steps + 1).Select(i => values[(int)((long)i * (values.Length - 1) / steps)])];
     }

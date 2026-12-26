@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert observed == run("--session", "copy one.json", *query)
         assert query[0] not in ("block", "route") or observed in live, query
     assert "tick=360" in run(*session, "world", "status")
-    assert json.loads((folder/"working.json").read_text())["Version"] == 11
+    assert json.loads((folder/"working.json").read_text())["Version"] == 12
     print("PASS save, load and queries across processes")
 
     # Two trains pass each other. Every command runs in its own process and continues from the saved game.
@@ -68,21 +68,21 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # Track climbs hills, a train follows it in new processes and mountains refuse track.
     hills = run("--script", str(root/"examples/hills.rail"))
-    for reason in ("Too steep, 7.8%. The limit is 7%", "More than 6 m below the land", "Mountain rock"): assert reason in hills, reason
-    assert "heights_m=7.627,14.397" in hills and "height_m=11.519" in hills and "state=parked at=depot2" in hills and "#" in hills
+    for reason in ("Too steep, 8.3%. The limit is 7%", "More than 6 m below the land", "Mountain rock"): assert reason in hills, reason
+    assert "heights_m=11.544,15.626" in hills and "height_m=13.644" in hills and "state=parked at=depot2" in hills and "#" in hills
     climb = ("--session", "hills.json")
     run(*climb, "--script", "-", stdin=(root/"examples/hills.rail").read_text().split("simulation run 900")[0] + "simulation run 450\n")
     run(*climb, "simulation", "run", "450")
     assert run(*climb, "train", "list") in hills and run(*climb, "track", "list") in hills
     assert "mountains=medium rock_height_m=40 rock_slope_percent=58 max_slope_percent=7 max_digging_m=6" in run(*climb, "world", "status")
-    assert run(*climb, "land", "show", "8233", "10356") == "at=8233,10356 height_m=14.397 rock=False\n"
+    assert run(*climb, "land", "show", "4838", "-792") == "at=4838,-792 height_m=15.626 rock=False\n"
     before = (folder/"hills.json").read_bytes()
-    assert "Too steep" in run(*climb, "track", "build", "7600", "9900", "7760", "9900", fail=True)
-    assert "rock" in run(*climb, "track", "build", "8300", "10000", "8420", "10000", fail=True)
+    assert "Too steep" in run(*climb, "track", "build", "3890", "-520", "3890", "-430", fail=True)
+    assert "rock" in run(*climb, "track", "build", "4490", "-1170", "4650", "-1170", fail=True)
     assert before == (folder/"hills.json").read_bytes()
-    limits = "world create --max-slope {} --max-digging {} --rock-height {}\ntrack preview 7600 9900 7760 9900\nworld status\n"
-    assert "valid=True" in run("--script", "-", stdin=limits.format(8, 20, 500)) and "valid=False" in run("--script", "-", stdin=limits.format(7, 20, 500))
-    assert "valid=True" in run("--script", "-", stdin="world create --mountains flat\ntrack preview 8300 10000 8420 10000\n")
+    limits = "world create --max-slope {} --max-digging {} --rock-height {}\ntrack preview 3890 -520 3890 -430\nworld status\n"
+    assert "valid=True" in run("--script", "-", stdin=limits.format(9, 20, 500)) and "valid=False" in run("--script", "-", stdin=limits.format(7, 20, 500))
+    assert "valid=True" in run("--script", "-", stdin="world create --mountains flat\ntrack preview 4490 -1170 4650 -1170\n")
     assert "Choose flat, low, medium, tall" in run("world", "create", "--mountains", "huge", fail=True)
     assert "always flat" in run("world", "create", "--pine-crossing", "--mountains", "tall", fail=True)
     assert "rock limits" in run("world", "create", "--rock-height", "0", fail=True)
@@ -91,20 +91,20 @@ with tempfile.TemporaryDirectory() as tmp:
     # The first game: supplies, stations, a route that repeats, a contract and a card. Every step is a new process.
     steel = run("--script", str(root/"examples/steel.rail"))
     assert "steel_t=0/500 offers=0 hand=0 track_left_m=5000 locomotives_left=1 wagons_left=3" in steel
-    assert 'station=2 at=877.081,774.989 track=6 actor=2 kind="Steelworks"' in steel and "cargo_t=iron:60 capacity_t=60" in steel
+    assert 'station=2 at=2438.868,-151.823 track=3 actor=3 kind="Steelworks"' in steel and "cargo_t=iron:60 capacity_t=60" in steel
     assert "wants_iron=20/60 completed=1" in steel and "offers=1 choose=1:" in steel and "cards=0" in steel and "card=1 name=" in steel
     game = ("--session", "steel.json")
     run(*game, "--script", "-", stdin=(root/"examples/steel.rail").read_text().split("simulation run 4100")[0])
     before = (folder/"steel.json").read_bytes()
-    for command, reason in (("track build -9000 0 -6000 0", "m are left"), ("station add 0 0", "No track"), ("station add 2216 2205", "No actor"),
-                            ("station add 2401 2396", "already a station"), ("station remove 1", "Train 1 stops here"), ("station remove 7", "no station 7"),
+    for command, reason in (("track build -9000 0 -5000 0", "m are left"), ("station add 0 0", "No track"), ("station add 1900 -558", "No actor"),
+                            ("station add 1349 -972", "already a station"), ("station remove 1", "Train 1 stops here"), ("station remove 7", "no station 7"),
                             ("train route 1 1", "at least two"), ("train route 1 1 1", "twice in a row"), ("train route 1 1 9", "no station 9"),
                             ("train route 1", "Stop the train"), ("train route 5 1 2", "no train 5"), ("train attach 1 wagon", "parked"),
                             ("card take 1", "no cards"), ("card play 1 depot 1", "no card 1"), ("card play 1 sofa 1", "Unknown command"),
-                            ("track remove 2216 2205", "occupies"), ("track remove 0 0", "No track")):
+                            ("track remove 1900 -558", "occupies"), ("track remove 0 0", "No track")):
         error = run(*game, *command.split(), fail=True)
         assert reason in error, (command, error)
-    assert "valid=False" in run(*game, "track", "check", "2216", "2205") and before == (folder/"steel.json").read_bytes()
+    assert "valid=False" in run(*game, "track", "check", "1900", "-558") and before == (folder/"steel.json").read_bytes()
     for _ in range(4): run(*game, "simulation", "run", "1025")
     assert run(*game, "train", "list") in steel and run(*game, "actor", "list") in steel and run(*game, "card", "list") in steel
     assert run(*game, "card", "take", "1") and "hand=1" in run(*game, "world", "status")
@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "state=parked at=depot1" in run(*game, "train", "list")
     run(*game, "train", "detach", "1", "wagon", "3")
     assert "wagons_left=3" in run(*game, "world", "status")
-    run(*game, "track", "build", "2000", "0", "2000", "-500", fail=True)
+    run(*game, "track", "build", "1290", "700", "1290", "300", fail=True)
     run(*game, "track", "build", "3000", "-3000", "3100", "-3000")
     left = run(*game, "world", "status").split("track_left_m=")[1].split()[0]
     run(*game, "track", "remove", "3050", "-3000")

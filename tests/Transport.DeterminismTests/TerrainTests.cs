@@ -9,7 +9,7 @@ internal static class TerrainTests
 {
     private const uint Seed = 12345;
     // Regions with mountains in the world of this seed.
-    private static readonly (int X, int Y)[] Regions = [(-17200, -15600), (-7600, -8000), (14000, -10000), (8400, 10000)];
+    private static readonly (int X, int Y)[] Regions = [(-17200, -15600), (-7600, -8000), (4300, -8900), (4200, -1300)];
 
     private static void Check(bool ok, string name)
     {
@@ -71,7 +71,7 @@ internal static class TerrainTests
         double Top(Mountains m) { var l = new Relief(Seed, new(m)); return Enumerable.Range(0, 10000).Max(i => l.At(Regions[0].X + i % 100 * 12, Regions[0].Y + i / 100 * 12).Height); }
         Check(Top(Mountains.Low) < Top(Mountains.Medium) && Top(Mountains.Medium) < Top(Mountains.Tall), "low, medium and tall");
     }
-    private static readonly long[] Reference = [15519, 38847, 15632, 8819];
+    private static readonly long[] Reference = [18962, 109652, 30667, 35397];
 
     private static Railway World(RailScenario? rules = null, Mountains mountains = Mountains.Medium) => new((rules ?? new()) with { Mountains = mountains }, Seed);
 
@@ -225,14 +225,16 @@ internal static class TerrainTests
     {
         var railway = World();
         var land = railway.Land;
-        foreach (var x in new[] { 8140, 8300 }) railway.Place(new(x, x == 8140 ? 10420 : 10540), new(x == 8140 ? 8360 : 8460, x == 8140 ? 10420 : 10540));
+        // The line of examples/hills.rail.
+        BuildPoint[] hill = [new(4441, -660), new(4555, -704), new(4685, -770), new(4838, -792), new(4968, -775), new(5113, -807), new(5222, -872)];
+        foreach (var (from, to) in hill.Zip(hill.Skip(1))) railway.Place(from, to);
         var ground = new Earthworks(land, [.. railway.Tracks.Select(t => new BuiltTrack(t.Path, t.StartHeightMm, t.EndHeightMm))]);
 
         // Corners that neighbouring windows share are the same in both, also where track crosses the border.
         var corners = new Dictionary<(double, double), LandCorner>();
-        var middle = new Window(8192, 10240, 8448, 10496);
+        var middle = new Window(4608, -1024, 4864, -768);
         int shared = 0, moved = 0;
-        foreach (var w in new[] { middle, new(7936, 10240, 8192, 10496), new(8192, 10496, 8448, 10752), new(8448, 10240, 8704, 10496) })
+        foreach (var w in new[] { middle, new(4352, -1024, 4608, -768), new(4608, -768, 4864, -512), new(4864, -1024, 5120, -768) })
         {
             var mesh = new LandMesh(ground, w);
             foreach (var c in mesh.Corners)
@@ -253,7 +255,7 @@ internal static class TerrainTests
         // Squares of different sizes meet without gaps, close to track, at the border of rock and in the mesh for wide views.
         int joints = 0, carved = 0;
         foreach (int step in new[] { 2, 4 })
-        foreach (var w in new[] { middle, new(8960, 9728, 9216, 9984), new(8960, 9984, 9216, 10240) })
+        foreach (var w in new[] { middle, new(4352, -1536, 4608, -1280), new(4352, -1280, 4608, -1024) })
         {
             var mesh = new LandMesh(ground, w, step);
             var known = mesh.Corners.ToDictionary(c => (c.X, c.Y), c => c.Height);
@@ -289,14 +291,14 @@ internal static class TerrainTests
                 }
             }
         Check(off < 0.05, $"ground follows the track within {off * 1000:F0} mm");
-        Check(new Earthworks(land, []).At(8250, 10420) is { Dug: false } wild && wild.Height == land.At(8250, 10420).Height, "without track the land is as it was");
+        Check(new Earthworks(land, []).At(4760, -781) is { Dug: false } wild && wild.Height == land.At(4760, -781).Height, "without track the land is as it was");
 
         // A line of sight stops at the first land in its way.
         var random = new Random(3);
         int highest = land.IsFlat ? 0 : new LandShape(Mountains.Medium).Highest;
         for (int i = 0; i < 300; i++)
         {
-            double turn = random.NextDouble() * Math.Tau, x = 8420 + random.Next(-300, 300), y = 10000 + random.Next(-300, 300), rx = Math.Cos(turn) * 0.9, ry = Math.Sin(turn) * 0.9;
+            double turn = random.NextDouble() * Math.Tau, x = 4628 + random.Next(-300, 300), y = -1302 + random.Next(-300, 300), rx = Math.Cos(turn) * 0.9, ry = Math.Sin(turn) * 0.9;
             var hit = ground.Hit(x, y, highest, rx, ry);
             double down = Math.Abs(rx) > Math.Abs(ry) ? (hit.X - x) / rx : (hit.Y - y) / ry, h = highest - down;
             if (Math.Abs(h - ground.At(hit.X, hit.Y).Height) > 0.2) throw new Exception("Line of sight misses the land");

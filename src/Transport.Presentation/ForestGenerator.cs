@@ -32,7 +32,7 @@ public static class Vegetation
 
 public static class ForestGenerator
 {
-    public const int Version = 2;
+    public const int Version = 3;
     const int Step = 6;
 
     static uint Mix(uint v)

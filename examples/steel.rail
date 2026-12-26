@@ -5,17 +5,13 @@ actor list
 map render 0 0 6000
 
 # A line from an iron mine to a steelworks, with a depot at each end where the train turns round.
-track build 2463 2463 2327 2316
-track build 2327 2316 2292 2280
-track build 2292 2280 919 887
-track build 919 887 891 846
-track build 891 846 878 798
-track build 878 798 879 748
-track build 879 748 889 690
-depot add 2463 2463
-depot add 889 690
-station add 2401 2396
-station add 878 775
+track build 1277 -1026 1477 -876
+track build 1477 -876 2311 -248
+track build 2311 -248 2511 -98
+depot add 1277 -1026
+depot add 2511 -98
+station add 1349 -972
+station add 2439 -152
 station list
 
 # One train that goes back and forth by itself. It turns round in the depots.
@@ -38,4 +34,4 @@ card play 1 depot 1
 world status
 
 # Any track can be removed and returns to the supply, but not while a train uses its block.
-track check 2216 2205
+track check 1900 -558

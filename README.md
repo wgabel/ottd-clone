@@ -141,7 +141,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
 | `map render [X Y WIDTH]` | Draw the map. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 11. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 12. Older formats are rejected while the game is in early development.
 
 ## Lay track
 
@@ -179,7 +179,7 @@ The limits are options of `world create`.
 
 ![Mountains in Autumn steppe, Cold valley and Violet desert](docs/mountains.jpg)
 
-About 60% of a new world is flat. The rest has hills and mountains of several kinds that blend into each other. Choose their height with `world create --mountains flat`, `low`, `medium` or `tall`. Without the option a new world has medium mountains. Pine Crossing is always flat.
+About 60% of a new world is flat on average. Large regions make some parts mountainous and others almost flat. Forests vary in the same way, from open plains to great forests. The rest of the land has hills and mountains of several kinds that blend into each other. Choose their height with `world create --mountains flat`, `low`, `medium` or `tall`. Without the option a new world has medium mountains. Pine Crossing is always flat.
 
 You can see where you can build. **Grass can be built on and bare rock cannot.** Land is rock where it is steeper than about 30° or higher than 40 m above the plain. Lay track around it.
 
