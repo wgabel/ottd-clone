@@ -404,6 +404,32 @@ vec3 rocky(vec2 p, vec3 n, vec4 d, float calm, float metres, float wet, out vec3
 	return bright;
 }
 
+uniform bool contours = true;
+
+// Lines of equal height, from 0 to 1. A thin one every 2 m and a bold one every 10 m, always equally wide on the screen. They
+// show numbers, so nothing here is brushed. Land in a triangle is flat, so the distance to a line is exact.
+float contoured(float metres, float screen) {
+	vec2 climb = vec2(dFdx(at.y), dFdy(at.y));
+	float rise = length(climb);
+	if (rise < 0.0005 * metres) return 0.0;
+	float step_of = round(at.y / 2.0), height = step_of * 2.0;
+	bool bold = mod(abs(step_of) + 0.5, 5.0) < 1.0;
+	if (step_of == 0.0) {
+		// The plain has no line. A hollow has one just below its edge, where it does not follow the corners of triangles.
+		if (at.y >= 0.0) return 0.0;
+		height = -0.1;
+	}
+	float sharp = max(1.0, screen / 1080.0), seen = bold ? 1.0 - smoothstep(3.0, 5.0, metres)
+		: (1.0 - smoothstep(0.9, 1.4, metres)) * smoothstep(2.5, 4.0, 2.0 / rise / sharp);
+	if (at.y < 0.0) {
+		// Dashes count along the axis that the line follows most closely, so they run on from one triangle to the next.
+		vec3 face = cross(dFdy(at), dFdx(at));
+		float along = abs(face.x) > abs(face.z) ? at.z : at.x, dash = exp2(ceil(log2(metres * sharp * 10.0)));
+		if (fract(along / dash) > 0.62) return 0.0;
+	}
+	return clamp((bold ? 0.9 : 0.6) * sharp - abs(at.y - height) / rise + 0.5, 0.0, 1.0) * seen;
+}
+
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	up = NORMAL;
@@ -468,6 +494,13 @@ void fragment() {
 	vec3 day = daylight(open_sky(at.xz - sun.xz / sun.y * at.y));
 	lit = linear(grained(day * bright, at.xz * 0.7));
 	shade = linear(grained(day * dark, at.xz * 0.7));
+	if (contours && !rock && !dug) {
+		// The same color in light and shade.
+		float line = contoured(metres, VIEWPORT_SIZE.y);
+		vec3 pen = linear(tone_deep * 0.3);
+		lit = mix(lit, pen, line);
+		shade = mix(shade, pen, line);
+	}
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
