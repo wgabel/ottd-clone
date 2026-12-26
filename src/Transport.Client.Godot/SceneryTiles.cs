@@ -21,7 +21,8 @@ internal partial class SceneryTiles : Node3D
     private const int Pines = 4, Leaves = 3, Grasses = 3, Flowers = 3, Tufts = 2, Rubbles = 2, ReedKinds = 2, LilyKinds = 3;
     // The order of the pieces below and of the batches of a tile.
     private const int Bed = 0, Sleeper = 1, Rail = 2, Pine = 3, Leafy = Pine + Pines, Dead = Leafy + Leaves, Grass = Dead + 1, Fern = Grass + Grasses, Rock = Fern + 1,
-        Flower = Rock + 1, Tuft = Flower + Flowers, Rubble = Tuft + Tufts, Reeds = Rubble + Rubbles, WaterReeds = Reeds + ReedKinds, Iris = WaterReeds + ReedKinds, Lily = Iris + 1, Kinds = Lily + LilyKinds;
+        Flower = Rock + 1, Tuft = Flower + Flowers, Rubble = Tuft + Tufts, Reeds = Rubble + Rubbles, WaterReeds = Reeds + ReedKinds, Iris = WaterReeds + ReedKinds, Lily = Iris + 1,
+        House = Lily + LilyKinds, Hall = House + RelicModels.Houses, Chimney = Hall + RelicModels.Halls, Car = Chimney + 1, Pylon = Car + RelicModels.Cars, Downed = Pylon + 1, Wire = Downed + 1, Strand = Wire + 1, Kinds = Strand + 1;
     private sealed record Content(float[][] Batches, int Trees, LandTile Land)
     {
         public int Extras => Batches[Flower..Reeds].Sum(b => b.Length) / Batch.Stride;
@@ -39,11 +40,17 @@ internal partial class SceneryTiles : Node3D
     }
 
     // Paint and ink are drawn separately, because ink disappears from high above. Far is the widest view that still shows it.
-    private sealed record Piece(ArrayMesh? Paint, ArrayMesh? Ink, float Far, bool Shadow, bool Patch = false);
+    private sealed record Piece(ArrayMesh? Paint, ArrayMesh? Ink, float Far, bool Shadow, bool Patch = false)
+    {
+        // Remains of the old world have a switch of their own, and their paint disappears in wider views than this.
+        public float? Remains { get; init; }
+    }
     // Views wider than this show only land, from the narrowest of these that is wide enough. Only the workshop has such views.
     public const float Widest = 1600;
     // Plants in lakes disappear in wider views than this, where waves fade out too.
     private const float Lakeside = 200;
+    // Wrecks of cars go first when the view gets wider, then houses and pylons. Roads are painted on the ground and stay.
+    private const float Wrecks = 500, Walls = 1100;
     private readonly (float Widest, WideTiles Tiles)[] wide = [(3600, new(16)), (float.PositiveInfinity, new(32))];
     private readonly Node3D close = new();
     // What is in sight. It changes when what the view asks for is ready.
@@ -59,6 +66,7 @@ internal partial class SceneryTiles : Node3D
     private Relief relief = new(0, default);
     private GullyRecipe gullies = GullyRecipe.Game;
     private ImmutableArray<Site> sites = [];
+    private Remains? old;
     private ImmutableArray<BuiltTrack> built = [];
     private (long Left, long Bottom, long Right, long Top) range;
     // What is in the picture, in tiles.
@@ -114,7 +122,13 @@ internal partial class SceneryTiles : Node3D
             .. Enumerable.Range(0, ReedKinds).Select(i => Make(Models.Reeds(p, i), 300, true, reed)),
             .. Enumerable.Range(0, ReedKinds).Select(i => Make(Models.Reeds(p, ReedKinds + i, true), Lakeside, true, reed) with { Patch = true }),
             Make(Models.Irises(p), Lakeside, true, flower) with { Patch = true },
-            .. Enumerable.Range(0, LilyKinds).Select(i => Make(Models.Lilies(p, i), Lakeside, false) with { Patch = true })
+            .. Enumerable.Range(0, LilyKinds).Select(i => Make(Models.Lilies(p, i), Lakeside, false) with { Patch = true }),
+            .. Enumerable.Range(0, RelicModels.Houses).Select(i => Make(RelicModels.House(p, i), 400, true) with { Remains = Walls }),
+            .. Enumerable.Range(0, RelicModels.Halls).Select(i => Make(RelicModels.Hall(p, i), 500, true) with { Remains = Walls }),
+            Make(RelicModels.Chimney(p), 400, true) with { Remains = Walls },
+            .. Enumerable.Range(0, RelicModels.Cars).Select(i => Make(RelicModels.Car(p, i), 300, true) with { Remains = Wrecks }),
+            Make(RelicModels.Pylon(p, false), 400, true) with { Remains = Walls }, Make(RelicModels.Pylon(p, true), 400, true) with { Remains = Walls },
+            Make(RelicModels.Wire(), 700, false) with { Remains = Walls }, Make(RelicModels.Strand(), 500, false) with { Remains = Walls }
         ];
     }
 
@@ -164,13 +178,13 @@ internal partial class SceneryTiles : Node3D
     private void Sharpen(Node3D node)
     {
         foreach (var child in node.GetChildren().OfType<GeometryInstance3D>())
-            if (child.HasMeta("far")) child.Visible = width <= (float)child.GetMeta("far") && (!child.HasMeta("near") || width > (float)child.GetMeta("near")) && (Ink.Objects || !child.HasMeta("patch") || !(bool)child.GetMeta("patch"));
+            if (child.HasMeta("far")) child.Visible = width <= (float)child.GetMeta("far") && (!child.HasMeta("near") || width > (float)child.GetMeta("near")) && (Ink.Objects || !child.HasMeta("patch") || !(bool)child.GetMeta("patch")) && (Ink.Remains || !child.HasMeta("remains"));
     }
 
     // Says what should be visible, and what of it is in the picture and not only throws shadows into it. Keeps every tile whose content is still right.
-    public void Aim(uint seed, bool pineForest, Relief land, LandShape shape, ImmutableArray<BuiltTrack> paths, ImmutableArray<Site> places, Rect2 view, Rect2 seen, bool wait, GullyRecipe? carving = null)
+    public void Aim(uint seed, bool pineForest, Relief land, LandShape shape, ImmutableArray<BuiltTrack> paths, ImmutableArray<Site> places, Rect2 view, Rect2 seen, bool wait, Remains? remains = null, GullyRecipe? carving = null)
     {
-        Ground.Aim(seed, land, shape, seen, wait);
+        Ground.Aim(seed, land, shape, seen, wait, remains, paths);
         picture = new(seen.Position / Size, seen.Size / Size);
         if (Asked is { } far)
         {
@@ -184,13 +198,14 @@ internal partial class SceneryTiles : Node3D
         var next = (Cell(view.Position.X) - ahead, Cell(view.Position.Y) - ahead, Cell(view.End.X) + ahead, Cell(view.End.Y) + ahead);
         // The tile without details stays in sight until the new one is ready.
         if (detail) foreach (var tile in tiles.Values.Where(t => !t.Detail)) tile.Detail = tile.Stale = true;
-        bool other = world != (seed, pineForest, shape) || !sites.SequenceEqual(places), edited = other || paths != built;
+        bool other = world != (seed, pineForest, shape) || !sites.SequenceEqual(places) || old != remains, edited = other || paths != built;
         // The workshop shapes the same world in another way. Old tiles stay in sight until the new ones are ready.
         bool reshaped = !other && (relief.Recipe != land.Recipe || gullies != (carving ?? GullyRecipe.Game));
         if (reshaped) foreach (var tile in tiles.Values) tile.Stale = true;
         if (!edited && !reshaped && next == range && tiles.Count > 0) return;
         if (other)
             foreach (var key in tiles.Keys.ToArray()) Drop(key);
+        old = remains;
         (world, relief, gullies, built, sites, range) = ((seed, pineForest, shape), land, carving ?? GullyRecipe.Game, paths, places, next);
 
         // Tiles just outside the view stay for a while, because the camera often turns back.
@@ -237,11 +252,13 @@ internal partial class SceneryTiles : Node3D
                      .OrderBy(t => Away(t.Key)).ThenBy(t => Math.Abs(t.Key.X + 0.5f - middle.X) + Math.Abs(t.Key.Y + 0.5f - middle.Y)).Take(free).ToArray())
         {
             var bounds = new Transport.World.Window((int)(key.X * Size), (int)(key.Y * Size), (int)((key.X + 1) * Size), (int)((key.Y + 1) * Size));
+            // Remains of a tile next to this one keep trees away here, and ask for the same room.
+            const int more = 2 * Remains.Reach;
             var snapshot = Preview.World(world.Seed, world.Pine, tile.Paths, world.Land,
-                [.. sites.Where(s => s.X + s.Radius >= bounds.Left && s.X - s.Radius <= bounds.Right && s.Y + s.Radius >= bounds.Bottom && s.Y - s.Radius <= bounds.Top)]);
-            var (land, carved, detail) = (relief, gullies, tile.Detail);
+                [.. sites.Where(s => s.X + s.Radius + more >= bounds.Left && s.X - s.Radius - more <= bounds.Right && s.Y + s.Radius + more >= bounds.Bottom && s.Y - s.Radius - more <= bounds.Top)]);
+            var (land, carved, detail, remains) = (relief, gullies, tile.Detail, old);
             tile.Stale = false;
-            tile.Work = Task.Run(() => Generate(snapshot, land, carved, bounds, detail));
+            tile.Work = Task.Run(() => Generate(snapshot with { Old = remains?.In(bounds, snapshot.Built, snapshot.Sites) }, land, carved, bounds, detail));
         }
     }
 
@@ -277,6 +294,8 @@ internal partial class SceneryTiles : Node3D
         // Cuttings and banks reach farther than track.
         double reach = Size * 0.7072 + (relief.IsFlat ? 10 : Earthworks.Reach + 2 * Relief.Cell);
         double x = (key.X + 0.5) * Size, y = (key.Y + 0.5) * Size;
+        // Track also makes remains disappear.
+        if (old != null && !built.IsEmpty) reach = Math.Max(reach, Size * 0.7072 + (old.HasLine(x, y, Size / 2 + Remains.Reach) ? Remains.LineReach : 2 * Remains.Reach + 10));
         return [.. built.Where(t => t.Path.Within(x, y, reach))];
     }
 
@@ -306,9 +325,11 @@ internal partial class SceneryTiles : Node3D
             {
                 node.SetMeta("piece", i);
                 node.SetMeta("ink", ink);
-                if (fades)
+                float far = Math.Min(fades ? piece.Far : float.PositiveInfinity, piece.Remains ?? float.PositiveInfinity);
+                if (piece.Remains != null) node.SetMeta("remains", true);
+                if (fades || piece.Remains != null)
                 {
-                    node.SetMeta("far", piece.Far);
+                    node.SetMeta("far", far);
                     node.SetMeta("patch", piece.Patch);
                 }
                 tile.Node.AddChild(node);
@@ -332,6 +353,7 @@ internal partial class SceneryTiles : Node3D
             float h = tree.Height * (dead ? 0.6f : tree.Species == Thing.Leafy ? 0.7f : 0.85f), shade = 0.82f + tree.Tint / 255f * 0.3f;
             batches[kind].Add(Upright(tree.X, tree.Y, h, tree.Rotation), dead ? Colors.White : new(shade, shade, shade));
         }
+        if (snapshot.Old is { } old) Remain(old);
         if (!detail) return Done();
         var ground = Surface.Around(snapshot.Seed, land, bounds);
         foreach (var plant in Undergrowth.Sample(snapshot, bounds, ground, land))
@@ -353,6 +375,27 @@ internal partial class SceneryTiles : Node3D
         }
         return Done();
 
+        void Remain(Standing old)
+        {
+            foreach (var r in old.Ruins)
+            {
+                int kind = r.Kind switch { Relic.House => House + r.Look % RelicModels.Houses, Relic.Hall => Hall + r.Look % RelicModels.Halls, Relic.Chimney => Chimney, _ => Car + r.Look % RelicModels.Cars };
+                var pose = new Transform3D((r.Kind == Relic.Car ? Lean(r.X, r.Y) : Basis.Identity) * new Basis(Vector3.Up, -(float)r.Turn), new((float)r.X, Height(r.X, r.Y), (float)r.Y));
+                batches[kind].Add(pose, Colors.White);
+            }
+            foreach (var p in old.Pylons) batches[p.Fallen ? Downed : Pylon].Add(Stand(p), Colors.White);
+            foreach (var (from, to, look) in old.Spans)
+                for (int i = 0; i < RelicModels.Arms.Length; i++)
+                {
+                    var (up, side) = RelicModels.Arms[i];
+                    Vector3 a = Stand(from) * new Vector3(0, up, side), b = Stand(to) * new Vector3(0, up, side), way = b - a;
+                    // Half of the wires are still up. Some hang down from one end and the others are gone.
+                    uint fate = look >> i * 4 & 15;
+                    if (fate < 7) batches[Wire].Add(new(new Basis(way, Vector3.Up, way.Cross(Vector3.Up).Normalized()), a), Colors.White);
+                    else if (fate < 13) batches[Strand].Add(new(new Basis(Vector3.Up, (fate % 2 == 0 ? 0 : Mathf.Pi) - (float)from.Turn), fate % 2 == 0 ? a : b), Colors.White);
+                }
+            Transform3D Stand(Pylon p) => new(new Basis(Vector3.Up, -(float)p.Turn) * new Basis(Vector3.Right, (float)(p.Fallen ? 0 : p.Lean * p.Side)), new((float)p.X, Height(p.X, p.Y), (float)p.Y));
+        }
         Content Done()
         {
             foreach (var track in snapshot.Built) Track(batches, track, bounds);

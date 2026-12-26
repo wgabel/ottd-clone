@@ -19,6 +19,8 @@ public sealed record ScenerySnapshot(uint Seed, int Version, ImmutableArray<Fore
     public double Setback { get; init; } = 8;
     // Nothing grows on rock and in lakes.
     public LandShape Land { get; init; }
+    // What is left of the old world around the window that is asked for.
+    public Standing? Old { get; init; }
     internal Relief Relief(Relief? known) => known ?? new(Seed, Land);
 }
 
@@ -96,7 +98,7 @@ public static class ForestGenerator
             }
             if (species is not { } kind || !relief.At(x, y).Usable) continue;
             var tree = new Tree((int)x, (int)y, 7 + (int)(Mix(variant ^ 3) % 15), (int)(Mix(variant ^ 4) % 360), kind, (byte)Mix(variant ^ 5));
-            if (tracks.Any(track => track.Excludes(tree)) || world.Built.Any(t => t.Path.Within(x, y, world.Setback)) || world.Sites.Any(s => s.Holds(x, y)) ||
+            if (tracks.Any(track => track.Excludes(tree)) || world.Built.Any(t => t.Path.Within(x, y, world.Setback)) || world.Sites.Any(s => s.Holds(x, y)) || world.Old?.Blocks(x, y) == true ||
                 world.Alignment?.Within(x, y, world.Setback) == true) continue;
             yield return tree;
         }

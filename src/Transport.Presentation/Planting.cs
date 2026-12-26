@@ -2,7 +2,7 @@ using Transport.World;
 
 namespace Transport.Presentation;
 
-public enum Thing : byte { Conifer, Leafy, DeadTree, Grass, Fern, Stone, Patch, Concrete, Flowers, Rubble, Reeds, Irises, Lilies }
+public enum Thing : byte { Conifer, Leafy, DeadTree, Grass, Fern, Stone, Patch, Concrete, Flowers, Rubble, Reeds, Irises, Lilies, Village }
 
 // None is the value of a map where a thing never appears and Full the value from which the map no longer holds it back.
 // Between them the chance changes evenly, so regions blend into each other. None can be the higher one.
@@ -125,6 +125,12 @@ public static class Planting
     public static readonly Rule Concrete = new(Thing.Concrete, 1, new(Ruin, 0.55, 0.75), new(WorldMaps.Concrete, 0.2, 0.45));
     public static readonly Rule Flowers = new(Thing.Flowers, 1, new(Wet, 0.3, 0.5), new(WorldMaps.Flowers, 0.62, 0.85));
     public static readonly Rule Rubble = new(Thing.Rubble, 0.3, new Need(WorldMaps.Rubble, 0.4, 0.75));
+
+    // The chance of a dead village in each square of Remains.cs. Where the old world was densest a factory stood instead.
+    public static readonly Rule Villages = new(Thing.Village, 1, new Need(Ruin, 0.55, 0.85));
+    public static bool IsWorks(uint seed, double x, double y) => Ruin.At(seed, x, y) > 0.85;
+    // How much of an old road is left, up to 1. More is gone where the land is most ruined, but a trace always stays.
+    public static double RoadLeft(uint seed, double x, double y) => Math.Clamp((1.06 - 0.2 * Ruin.At(seed, x, y) - WorldMaps.RoadWear.At(seed, x, y)) / 0.2, 0.2, 1);
 
     // Chance decides between all rules of a list at once, so things mix where several fit.
     public static Thing? Pick(Rule[] rules, Rule[] own, double kept, double share, uint seed, double x, double y, double chance)

@@ -58,7 +58,7 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - The border between two kinds of ground carries most of the look. It has ragged blades of grass, a thin broken dark line and dry dabs around it.
 - Flowers grow in drifts of mostly one color: pale, warm or violet, in the shades of the map's palette. Never on earth or concrete.
 - At most one flower clump, edge tuft or piece of rubble stands on every 50 square metres on average.
-- Everything decorative follows the [maps of the land](../AGENTS.md#maps-of-the-land). Never place something with its own private noise.
+- Everything decorative follows the [maps of the land](../AGENTS.md#maps-of-the-land). Never place something with its own private noise. The one exception is that old roads and pylons follow the places.
 - Trees, plants and objects keep clear of track and come back when it is removed.
 - The floor of a forest gets dark as the view gets wider, because the shadows between trees are lost there. It follows the same map as the trees, so forests stay dark masses with light clearings. Close views do not change.
 
@@ -121,6 +121,18 @@ The owner chose this look on 2026-12-26 with five example pictures: distinct, de
 - Actors show their front to where the camera stands when a game begins.
 - Molten slag glows orange, never red. It is the only strong glow besides lamps and lit windows.
 
+### Old world remains
+
+![The same places before and after, in the three styles](remains.jpg)
+
+The upper row shows the land without them. The owner approved [their rules](GAME_DESIGN.md#old-world-remains) on 2026-12-26.
+
+- They are gray and dusty in every map style and never have a light. Color and light belong to working places.
+- Roads are paint: broken asphalt with weeds in its cracks. Where the asphalt is gone a trace of dirt stays, so that the line still leads somewhere. In wide views they are faint dark lines, always weaker than track.
+- Wrecked cars disappear in views wider than 500 m, houses and pylons in views wider than 1100 m. Roads stay.
+- Trees stay off roads and out of houses. Grass grows where a road is gone.
+- The option Old world hides them. The ground they stood on stays empty.
+
 ## Tried and rejected
 
 Do not bring these back without asking the owner.
@@ -144,6 +156,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `Models.cs` | The models, built in code from boxes, tubes, limbs and strokes |
 | `Places.cs` | Puts actors, platforms and their labels on the map |
 | `ActorModels.cs` | The drawings of actors |
+| `RelicModels.cs` | The drawings of old houses, factories, pylons and cars |
 | `ActorGround.cs` | The worn ground around actors, as one small picture for each kind that `ground.gdshader` reads |
 | `Workshop.cs` | The panel of both workshops. `MountainDesign.cs` and `CraterDesign.cs` hold their steps and sliders |
 | `IconButton.cs` | The icons of the toolbar, drawn in code. They have no words. The hint appears above the bar |
@@ -204,6 +217,7 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 - Compare pictures from the same place before and after: close to a train, a normal view, a forest, a ruined place and the whole map.
 - Look at a moving train with the camera still. Nothing on it may slide or flicker.
 - Switch every layer off and on.
+- Look at old remains with `--remains House 190`. `Hall`, `Car` and `Pylon` work too. It finds the nearest one on any map.
 - Look at actors with `--actor KIND HEIGHT`, for example `--actor Steelworks 150`. It finds the first one on any map, so it needs no exact place.
 - Look at mountains, at a line over a hill and at two tracks at different heights. `--mountains medium --view X Z HEIGHT` opens a place and `--style` a palette.
 - Look for signals at every zoom, and at all three styles with `F10`.

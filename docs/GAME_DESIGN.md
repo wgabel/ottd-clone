@@ -116,6 +116,21 @@ Approved by the owner on 2026-12-26.
 
 Not included: raised dunes, blowing sand, sand as a cargo and a choice of the amount.
 
+### Old world remains
+
+Approved by the owner on 2026-12-26. The numbers are starting values to tune by eye.
+
+- They show that people once lived and worked here. They are a look, like forests and swamps. They give no goods and block nothing.
+- **Roads** join all places that never run out, along the shortest set of roads. They are about 6 m wide with a few wrecked cars, and they are broken up in places.
+- **Pylons** run from each steelworks to its nearest coal mine, one every 120 m. Some lean, some have fallen, and wires hang in pieces.
+- **Dead villages** of 5 to 12 houses without roofs stand where the ruin map is high, at most one in every square of 600 m. The most ruined land has a factory hall and a fallen chimney instead. A village within 400 m of a road gets a side road.
+- Nothing stands on rock, in water or in large craters. Roads and wires break off there and go on behind them.
+- They make room for track, stations, depots and places, and come back when those are removed.
+- They have no lights, smoke, labels or clicks, so nobody takes them for working places. The small map does not show them.
+- They come from the seed and the places. Nothing is saved.
+
+Not included: salvaging them, any effect on building or trains, bridges, traffic and people.
+
 ## 3. Map actors and ownership
 
 A Map Actor is a persistent world entity with identity, spatial location or extent, and composable state/behavior. Examples: city, mine, farm, steelworks, salvage site, mobile raider band. A depot is a railway building and not an actor, because it has no people, stock or needs. A map actor may own inventories, facilities, assets, production processes, needs, projects, agreements, relationships and contract offers. Not every actor has every capability. A location can contain multiple actors or facilities; ownership is distinct from location. Avoid a rigid type hierarchy.

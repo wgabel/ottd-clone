@@ -101,6 +101,9 @@ internal static class Ink
     public static bool Windy => windy;
     public static bool Contours { get; private set; } = true;
     public static void ToggleContours() => land.SetShaderParameter("contours", Contours = !Contours);
+    // Roads, pylons and villages of the old world.
+    public static bool Remains { get; private set; } = true;
+    public static void ToggleRemains() => land.SetShaderParameter("remains", Remains = !Remains);
     public static bool Shows(int layer) => on[layer];
 
     public static bool ToggleWind()

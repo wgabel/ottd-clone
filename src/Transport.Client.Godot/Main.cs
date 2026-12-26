@@ -241,9 +241,21 @@ public partial class Main : Node3D
         // Craters above the picture reach down into it.
         var seen = view.Merge(new(view.Position + down, view.Size)).Merge(new(view.Position + Toward * Land.Lowest, view.Size));
         view = seen.Merge(new(view.Position + new Vector2(Ink.Sun.X, Ink.Sun.Z) / Ink.Sun.Y * high, view.Size));
-        scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, [.. railway.Industry.Actors.SelectMany(a => Scars.Around(a.Kind.ToString(), a.Id, a.X, a.Y, Industry.Footprint))], view, seen, wait, workshop?.Gullies);
+        scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, [.. railway.Industry.Actors.SelectMany(a => Scars.Around(a.Kind.ToString(), a.Id, a.X, a.Y, Industry.Footprint))], view, seen, wait, Remains(), workshop?.Gullies);
         if (wait) scenery.Finish(); else scenery.Advance(3);
         if (top != scenery.Top || low != scenery.Low) PlaceCamera();
+    }
+
+    // What is left of the old world follows the places that never run out. The workshops show only land.
+    private Remains? remains;
+    private (uint Seed, Relief? Land) remainsOf;
+    private Remains? Remains()
+    {
+        if (workshop != null) return remains = null;
+        var lasting = railway.Industry.Actors.Where(a => Industry.RecipeOf(a.Kind).Lasts).Select(a => new Lasting(a.Id, a.Kind.ToString(), a.X, a.Y));
+        if (remains != null && remainsOf == (game.Seed, Land) && remains.Places.SequenceEqual(lasting)) return remains;
+        remainsOf = (game.Seed, Land);
+        return remains = new(game.Seed, Land, [.. lasting]);
     }
 
     // Turns real time into whole ticks. A frame never makes up for more than a quarter of a second.
@@ -808,7 +820,7 @@ public partial class Main : Node3D
         return true;
     }
 
-    // What R, L, F1 to F10 and the panel of options change.
+    // What R, L, F1 to F11 and the panel of options change.
     private Option[] Options()
     {
         static string Is(bool on) => on ? "on" : "off";
@@ -826,7 +838,8 @@ public partial class Main : Node3D
             new("Anti-aliasing", Key.F7, "Smooth edges", () => Lens.Edges, () => Lens.NextSmoothing(GetViewport())),
             Layer("Highlights", Key.F8, 3, "Glints on metal and glass"),
             new("Map of the land", Key.F9, "Colors the ground by one map, for example moisture", () => scenery.Ground.MapName, () => scenery.Ground.NextMap()),
-            new("Map style", Key.F10, "Only a preview. The map keeps its own style", () => $"{Palette.Of(shown).Title}{(shown == game.Style ? "" : ", a preview")}", () => Wear((MapStyle)(((int)shown + 1) % MapStyles.Count)))
+            new("Map style", Key.F10, "Only a preview. The map keeps its own style", () => $"{Palette.Of(shown).Title}{(shown == game.Style ? "" : ", a preview")}", () => Wear((MapStyle)(((int)shown + 1) % MapStyles.Count))),
+            new("Old world", Key.F11, "Broken roads, pylons and dead villages. They never block anything", () => Is(Ink.Remains), () => { Ink.ToggleRemains(); scenery.Sharpen(); })
         ];
     }
 

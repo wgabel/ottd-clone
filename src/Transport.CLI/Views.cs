@@ -223,6 +223,9 @@ internal static class Views
             var window = new Window(Clip(x - half), Clip(y - half), Clip(x + half), Clip(y + half));
             var scene = Preview.World(s.Seed, s.Railway.Rules.PineForest, [.. s.Railway.Tracks.Select(t => t.Path)], s.Railway.Rules.Land,
                 [.. s.Railway.Industry.Actors.SelectMany(a => Scars.Around(a.Kind.ToString(), a.Id, a.X, a.Y, Industry.Footprint))]);
+            // Trees make room for old roads and villages, which this map does not show.
+            var old = new Remains(s.Seed, s.Railway.Land, [.. s.Railway.Industry.Actors.Where(a => Industry.RecipeOf(a.Kind).Lasts).Select(a => new Lasting(a.Id, a.Kind.ToString(), a.X, a.Y))]);
+            scene = scene with { Old = old.In(window, scene.Built, scene.Sites) };
             foreach (var tree in ForestGenerator.Sample(scene, window, s.Railway.Land))
                 Put(tree.X, tree.Y, '^');
         }

@@ -80,6 +80,16 @@ public partial class Main
             var place = railway.Industry.Actors.First(a => a.Kind == kind);
             Look(place.X, place.Y, float.Parse(args[actor + 2], System.Globalization.CultureInfo.InvariantCulture));
         }
+        // For pictures of what is left of the old world, wherever it stands: --remains House, Hall or Car HEIGHT, or Pylon HEIGHT.
+        int old = Array.IndexOf(args, "--remains");
+        if (old >= 0 && Remains() is { } left)
+        {
+            const int far = 5000;
+            var all = left.In(new(-far, -far, far, far), [], []);
+            var found = (args[old + 1] == "Pylon" ? all.Pylons.Select(p => (p.X, p.Y)) : all.Ruins.Where(r => r.Kind == Enum.Parse<Relic>(args[old + 1])).Select(r => (r.X, r.Y))).MinBy(p => double.Hypot(p.X - opening.X, p.Y - opening.Y));
+            GD.Print($"--view {(int)found.X} {(int)found.Y} {args[old + 2]}");
+            Look((int)found.X, (int)found.Y, float.Parse(args[old + 2], System.Globalization.CultureInfo.InvariantCulture));
+        }
         // For pictures of one place: --view X Z HEIGHT.
         int view = Array.IndexOf(args, "--view");
         if (view >= 0) Look(int.Parse(args[view + 1]), int.Parse(args[view + 2]), float.Parse(args[view + 3], System.Globalization.CultureInfo.InvariantCulture));

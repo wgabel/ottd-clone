@@ -279,6 +279,33 @@ vec3 dented(vec3 c, vec2 spot, vec2 p, vec4 d, float metres) {
 	return c;
 }
 
+// Roads of the old world, see Remains.Picture: how close the nearest one is and how much of it is left there.
+uniform sampler2D roads : repeat_disable, filter_linear;
+uniform float road_range = 0.0;
+uniform bool remains = true;
+
+// Gray broken asphalt with grass in its cracks. Its edges are torn by dabs. In wide views it is a faint line.
+vec3 asphalt(vec3 c, vec2 spot, vec2 p, vec4 d, float v, float metres, float calm) {
+	vec2 r = textureLod(roads, on_sheet(spot), 0.0).rg;
+	if (r.r <= 0.0 || r.g <= 0.0) return c;
+	float away = (1.0 - r.r) * road_range, detail = 1.0 - smoothstep(0.2, 0.7, metres);
+	float torn = (d.b - 0.5) * 0.9 + (noise(p * 0.5 + 33.0) - 0.5) * 1.1 + (noise(p * 1.7 + 12.0) - 0.5) * 0.5;
+	float whole = r.g + (noise(p * 0.21 + 57.0) - 0.5) * 0.7 + (d.b - 0.5) * 0.35, wide = 2.9 + metres * 0.8;
+	// Dust and earth beside it, and where it is gone.
+	if (away + torn > wide || whole < 0.5) return away + torn < wide + 1.1 && r.g > 0.1 && d.b > 0.25 ? mix(c, earth[2], 0.55) : c;
+	float tone = clamp(v * 0.7 + (noise(p * 0.33 + 41.0) - 0.5) * 0.7 + (d.b - 0.5) * 0.2, 0.0, 1.0);
+	vec3 s = mix(mix(stone[0], stone[1], 0.55), mix(stone[1], stone[2], 0.6), step(0.40, tone) * 0.55 + step(0.62, tone) * 0.45);
+	if (detail > 0.0) {
+		// Cracks run across and along it, and weeds grow in the wider ones.
+		float crack = min(abs(noise(p * 0.42 + 9.0) - 0.5), abs(noise(p * 0.31 + 77.0) - 0.5)), weeds = noise(p * 0.75 + 19.0);
+		if (crack < 0.022) s = mix(s, weeds > 0.52 ? grass[2] * 0.9 : stone[0] * 0.45, detail);
+		if (weeds > 0.80) s = mix(s, grass[1], detail * 0.9);
+		// What is left of the white line at each edge.
+		if (abs(away - 2.25) < 0.11 && noise(p * 0.6 + 3.0) > 0.56) s = mix(s, stone[3] * 1.05, 0.8 * detail);
+	}
+	return mix(s, mix(c, stone[0] * 0.80, 0.62), calm);
+}
+
 // The worn ground around actors, painted by hand in ActorGround.cs. A yard holds where an actor stands, how far it is turned and its
 // kind. Its picture holds bare earth, dust, how close a road is and what is special: slag, paving, crops or a furrow.
 uniform sampler2DArray yard_maps : repeat_disable, filter_linear;
@@ -468,6 +495,7 @@ void fragment() {
 	if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
 	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
 	if (layer_paint && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
+	if (road_range > 0.0 && remains && !rock && !dug) c = layer_paint ? asphalt(c, at.xz, p, d, plain, metres, calm) : (1.0 - textureLod(roads, on_sheet(at.xz), 0.0).r) * road_range < 3.0 && textureLod(roads, on_sheet(at.xz), 0.0).g > 0.5 ? stone[0] : c;
 	if (dents != 0 && !rock && !dug && layer_paint) c = dented(c, at.xz, p, d, metres);
 	if (!rock && !dug && layer_paint) c = worn(c, at.xz, p, d, plain, metres);
 	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);

@@ -127,7 +127,7 @@ The keys are shortcuts and never needed.
 | `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
-| `R`, `L`, `F1` to `F10` | The options from top to bottom |
+| `R`, `L`, `F1` to `F11` | The options from top to bottom |
 
 The meter above the toolbar shows frames per second, the time for one frame and the time the graphics card needs for it.
 
@@ -290,6 +290,12 @@ Sand is the opposite. Dune patches of 100 to 300 m lie on the driest land and co
 ![A dune patch between two lakes and a beach, in Autumn steppe, Cold valley and Violet desert](docs/sand.jpg)
 
 The [example](examples/lakes.rail) shows a refusal and runs a train around a lake.
+
+### Old world remains
+
+![The same places without and with remains](docs/remains.jpg)
+
+Broken roads join the places that never run out, so a road is a hint that something lies at its end. Pylons lead from steelworks to coal mines, and dead villages and factories stand on ruined land. They are only a look. Build straight through them: they make room for track and come back when you remove it. `F11` hides them.
 
 ## Divide track into blocks
 

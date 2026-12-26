@@ -23,6 +23,20 @@ public static class Scars
     // The marks of a kind of actor by its name, because this project does not know the simulation.
     public static IReadOnlyList<Spot[]> Of(string kind) => Lines.TryGetValue(kind, out var lines) ? lines : [];
 
+    // Where the tracks on the ground of an actor lead away. Old roads begin there. The same places are in ActorGround.cs.
+    private static readonly Dictionary<string, (double X, double Y)[]> Ends = new()
+    {
+        ["CoalMine"] = [(-108, 34), (84, 70)],
+        ["IronMine"] = [(106, 20), (56, -92)],
+        ["Steelworks"] = [(108, 34), (82, -44)],
+        ["City"] = [(-108, 18), (106, -10), (6, 106), (44, -98)],
+        ["Farm"] = [(-106, -8), (106, 32)],
+        ["OwnFarm"] = [(-90, 16)]
+    };
+    // A bit short of the end, because the tracks fade out there. A kind without tracks has a road in front.
+    public static IEnumerable<(double X, double Y)> Exits(string kind) =>
+        (Ends.TryGetValue(kind, out var ends) ? ends : [(0, 100)]).Select(e => (e.X * 0.9, e.Y * 0.9));
+
     // How far an actor is turned, in radians. Its front looks more or less to where the camera stands when a game begins.
     public static double Turn(int id) => -0.24 + 0.4 * Math.Sin(id * 2.4);
 
