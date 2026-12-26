@@ -1,6 +1,6 @@
 # Pleasing track. Straight track and bends of 90 degrees follow guiding lines in steps of 10 m.
 # Clicks need not be exact. Every point snaps to the nearest step.
-world create --mountains flat
+world create --mountains flat --craters none
 
 # Two lines of the same length give a quarter circle. Four of them close a circle.
 track curve 0 200 50 200 50 250

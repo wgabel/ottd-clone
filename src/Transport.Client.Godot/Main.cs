@@ -180,13 +180,13 @@ public partial class Main : Node3D
         places.Wear(palette);
     }
 
-    // How much water new worlds have.
-    private string lakes = "medium";
+    // How much water and how many craters new worlds have.
+    private string lakes = "medium", craters = "medium";
 
     // The complete game. The seed decides the map.
-    private void NewGame(uint seed, string? water = null)
+    private void NewGame(uint seed, string? water = null, string? impacts = null)
     {
-        Start(Session.Create(["--game", "--seed", $"{seed}", "--lakes", water ?? lakes]));
+        Start(Session.Create(["--game", "--seed", $"{seed}", "--lakes", water ?? lakes, "--craters", impacts ?? craters]));
         ShowStart();
         Refresh();
         ShowScenery(true);
@@ -238,11 +238,12 @@ public partial class Main : Node3D
         // Mountains below the picture reach up into it and those on the side of the sun cast long shadows.
         float high = Land.Highest;
         var down = Toward * high;
-        var seen = view.Merge(new(view.Position + down, view.Size));
+        // Craters above the picture reach down into it.
+        var seen = view.Merge(new(view.Position + down, view.Size)).Merge(new(view.Position + Toward * Land.Lowest, view.Size));
         view = seen.Merge(new(view.Position + new Vector2(Ink.Sun.X, Ink.Sun.Z) / Ink.Sun.Y * high, view.Size));
         scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, [.. railway.Industry.Actors.Select(a => new Site(a.X, a.Y, Industry.Footprint))], view, seen, wait, workshop?.Gullies);
         if (wait) scenery.Finish(); else scenery.Advance(3);
-        if (top != scenery.Top) PlaceCamera();
+        if (top != scenery.Top || low != scenery.Low) PlaceCamera();
     }
 
     // Turns real time into whole ticks. A frame never makes up for more than a quarter of a second.
@@ -431,7 +432,7 @@ public partial class Main : Node3D
     private Vector3 Away => new Vector3(0, 140, 124).Rotated(Vector3.Up, yaw);
     private Vector2 Toward => new Vector2(Away.X, Away.Z) / Away.Y;
     // The highest land around the view when the camera was placed last.
-    private float top;
+    private float top, low;
 
     private void PositionCamera()
     {
@@ -447,19 +448,19 @@ public partial class Main : Node3D
 
     private void PlaceCamera()
     {
-        top = scenery.Top;
+        (top, low) = (scenery.Top, scenery.Low);
         // Back away at wide orthographic zoom so the near plane stays above the ground and the mountains.
         float half = zoom * 0.45f, rise = top / Away.Normalized().Y;
         camera.Position = focus + Away.Normalized() * Mathf.Max(187, half + rise + 60);
         camera.LookAt(focus);
         // Shadows keep their shape only when the map behind them is fine. For this kind of camera Godot stretches the
         // map from the near to the far plane, so both stay close to the tallest things and the ground in the picture.
-        float away = camera.Position.DistanceTo(focus), far = away + half + 10 - Land.Lowest / Away.Normalized().Y;
+        float away = camera.Position.DistanceTo(focus), far = away + half + 10 - low / Away.Normalized().Y;
         camera.Near = Mathf.Max(0.05f, away - half - rise - 40);
         camera.Far = sun.DirectionalShadowMaxDistance = far;
         // Nothing else is as far away as the plain is moved.
-        if (Land.Lowest < 0) camera.Far *= 2;
-        Ink.MovePlain(Land.Lowest < 0 ? far : 0);
+        if (low < 0) camera.Far *= 2;
+        Ink.MovePlain(low < 0 ? far : 0);
         sun.ShadowEnabled = zoom <= 800;
     }
 
@@ -758,8 +759,8 @@ public partial class Main : Node3D
         int high = Land.Highest;
         if (high == 0 && Land.Lowest == 0) return new(plain.X, plain.Z);
         var start = new Vector2(plain.X, plain.Z) + Toward * high;
-        // Craters lie below the plain. There the line goes on behind it, and only the workshop has them, without track.
-        var line = new Rect2(plain.X, plain.Z, 0, 0).Expand(start).Grow((float)Earthworks.Reach);
+        // Craters lie below the plain. There the line goes on behind it.
+        var line = new Rect2(plain.X, plain.Z, 0, 0).Expand(start).Expand(new Vector2(plain.X, plain.Z) + Toward * Land.Lowest).Grow((float)Earthworks.Reach);
         var near = railway.Tracks.Where(t => t.Path.Within(line.GetCenter().X, line.GetCenter().Y, line.Size.Length() / 2)).Select(Scenery.Of);
         var (x, y) = new Earthworks(Land, [.. near], workshop?.Gullies).Hit(start.X, start.Y, high, -Toward.X, -Toward.Y);
         return new((float)x, (float)y);

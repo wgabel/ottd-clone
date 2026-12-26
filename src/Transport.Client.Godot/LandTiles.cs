@@ -10,24 +10,26 @@ internal sealed class LandTile
 {
     // Views wider than this show the coarser mesh.
     public const float Close = 500;
-    private readonly Godot.Collections.Array? near, far;
+    private readonly Godot.Collections.Array? near, far, level;
     public float Top { get; }
+    public float Low { get; }
 
     // Without detail only the coarser mesh is made and shown in every view.
     public LandTile(Earthworks ground, Transport.World.Window bounds, bool detail)
     {
         var coarse = new LandMesh(ground, bounds, 4);
-        Top = (float)coarse.Top;
+        (Top, Low) = ((float)coarse.Top, (float)coarse.Low);
+        level = Arrays(coarse.Corners, coarse.Level);
         far = Arrays(coarse.Corners, coarse.Triangles);
         if (!detail) return;
         var fine = new LandMesh(ground, bounds);
-        Top = (float)fine.Top;
+        (Top, Low) = ((float)fine.Top, (float)fine.Low);
         // Without rock both are the same.
         if (fine.Triangles.Count != coarse.Triangles.Count) near = Arrays(fine.Corners, fine.Triangles);
     }
 
     // For views from very high above.
-    public LandTile(WideLand land) => (far, Top) = (Arrays(land.Corners, land.Triangles), (float)land.Top);
+    public LandTile(WideLand land) => (far, Top, Low) = (Arrays(land.Corners, land.Triangles), (float)land.Top, (float)land.Low);
 
     private static Godot.Collections.Array? Arrays(List<LandCorner> corners, List<int> triangles)
     {
@@ -35,20 +37,24 @@ internal sealed class LandTile
         var mesh = Sketch.Arrays();
         mesh[(int)Mesh.ArrayType.Vertex] = corners.Select(c => new Vector3((float)c.X, (float)c.Height, (float)c.Y)).ToArray();
         mesh[(int)Mesh.ArrayType.Normal] = corners.Select(c => new Vector3((float)c.NormalX, 1, (float)c.NormalY).Normalized()).ToArray();
-        // The shader reads how bare the land is, whether somebody dug here, how deep it lies, how burnt it is and where the gullies are.
+        // The shader reads how bare the land is, whether somebody dug here, how deep it lies, whether it is a mountain and where the gullies are.
+        // Mountains have 0, and craters from 1 for green to 2 for burnt.
         mesh[(int)Mesh.ArrayType.TexUV] = corners.Select(c => new Vector2((float)c.Bare, c.Dug ? 1 : 0)).ToArray();
-        mesh[(int)Mesh.ArrayType.TexUV2] = corners.Select(c => new Vector2((float)c.Foot, (float)c.Scorch)).ToArray();
+        mesh[(int)Mesh.ArrayType.TexUV2] = corners.Select(c => new Vector2((float)c.Foot, c.Crater ? 1 + (float)c.Scorch : 0)).ToArray();
         mesh[(int)Mesh.ArrayType.Custom0] = corners.SelectMany(c => new[] { (float)c.Large.Across, (float)c.Large.Down, (float)c.Small.Across, (float)c.Small.Down }).ToArray();
         mesh[(int)Mesh.ArrayType.Index] = triangles.ToArray();
         return mesh;
     }
 
+    // The plain in between, in every view. It has no edges that throw a shadow.
+    public MeshInstance3D? Plain() => level == null ? null : new() { Mesh = Sketch.Surface(new(), level, Ink.Ground(), Format), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+
+    private const long Format = (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift;
     // Each with the narrowest and widest view that shows it.
     public IEnumerable<(MeshInstance3D Node, float From, float To)> Nodes()
     {
-        const long format = (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift;
-        if (near != null) yield return (new() { Mesh = Sketch.Surface(new(), near, Ink.Ground(), format) }, 0, Close);
-        if (far != null) yield return (new() { Mesh = Sketch.Surface(new(), far, Ink.Ground(), format) }, near == null ? 0 : Close, float.PositiveInfinity);
+        if (near != null) yield return (new() { Mesh = Sketch.Surface(new(), near, Ink.Ground(), Format) }, 0, Close);
+        if (far != null) yield return (new() { Mesh = Sketch.Surface(new(), far, Ink.Ground(), Format) }, near == null ? 0 : Close, float.PositiveInfinity);
     }
 }
 

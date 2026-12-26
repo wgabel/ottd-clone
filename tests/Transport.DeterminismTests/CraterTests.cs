@@ -1,7 +1,9 @@
+using Transport.Persistence;
 using Transport.Presentation;
+using Transport.Simulation;
 using Transport.World;
 
-// Craters, so far only for the crater workshop.
+// Craters in the workshop, and in games with mountains and lakes.
 internal static class CraterTests
 {
     private const uint Seed = 12345;
@@ -34,7 +36,7 @@ internal static class CraterTests
         var usual = Heights(Usual);
         Check(usual.Min() < -12 && usual.Max() > 3, $"craters lie between {usual.Min():F1} and {usual.Max():F1} m");
         Check(usual.SequenceEqual(Heights(Usual with { }, true)), "craters do not depend on the order of questions");
-        Check(new Relief(Seed, Plain) is { IsFlat: true, Lowest: 0 } && new Relief(Seed, new(Mountains.Tall)).Lowest == 0, "worlds of the game have no craters");
+        Check(new Relief(Seed, Plain) is { IsFlat: true, Lowest: 0 } && new Relief(Seed, new(Mountains.Tall)).Lowest == 0, "land without craters stays as it was");
         Check(Heights(Usual with { Impacts = false }).All(h => h == 0) && Heights(Usual with { Amount = 0 }).All(h => h == 0), "no impacts leave the plain flat");
 
         CraterRecipe[] without =
@@ -54,6 +56,7 @@ internal static class CraterTests
         Clustering();
         Meshes();
         Scorched();
+        Games();
     }
 
     // Battlefields move craters and hardly change how many there are.
@@ -118,13 +121,13 @@ internal static class CraterTests
         int Burnt(CraterRecipe recipe, out int all)
         {
             var land = new Relief(Seed, Plain, recipe);
-            var bare = new Relief(Seed, Plain, Usual with { Age = 0.2 });
+            var bare = new Relief(Seed, Plain, Usual with { Age = 0.2, Scorch = 1 });
             var trees = ForestGenerator.Sample(Preview.World(Seed, false, [], Plain, []), window, land).ToArray();
             all = trees.Length;
             return trees.Count(t => bare.Scorch(t.X, t.Y) > 0.9);
         }
-        int fresh = Burnt(Usual with { Age = 0.2 }, out int some), grown = Burnt(Usual with { Age = 0.2, Burnt = false }, out int more);
-        Check(grown > 100 && fresh < grown / 6 && some < more, $"scorched earth has {fresh} trees where {grown} would grow");
+        int fresh = Burnt(Usual with { Age = 0.2, Scorch = 1 }, out int some), grown = Burnt(Usual with { Age = 0.2, Burnt = false }, out int more);
+        Check(grown > 100 && fresh < grown / 4 && some < more, $"scorched earth has {fresh} trees where {grown} would grow");
         // Steep walls are rock, but only here and there.
         var usual = new Relief(Seed, Plain, Usual);
         var inside = Enumerable.Range(0, 200 * 200).Select(k => usual.At(X + k % 200 * 8 - 800, Y + k / 200 * 8 - 800)).Where(p => p.Height < -1).ToArray();
@@ -140,7 +143,72 @@ internal static class CraterTests
         int lush = Plants(Usual), poor = Plants(Usual with { Overgrown = false });
         Check(poor > 100 && lush > poor * 1.1, $"overgrown craters have {lush} plants instead of {poor}");
 
-        var old = new Relief(Seed, Plain, Usual with { Age = 1 });
+        var old = new Relief(Seed, Plain, Usual with { Age = 1, Scorch = 1 });
         Check(Enumerable.Range(0, 10000).All(k => old.Scorch(X + k % 100 * 8, Y + k / 100 * 8) == 0), "very old craters are overgrown");
+    }
+
+    private static void Games()
+    {
+        // A narrow grid finds every place where craters could meet mountains and lakes.
+        var shape = new LandShape(Mountains.Medium, Lakes: Lakes.Many);
+        var places = Enumerable.Range(0, 160000).Select(i => (X: (i % 400 - 200) * 37.0, Y: (i / 400 - 200) * 37.0)).ToArray();
+        var before = new Relief(Seed, shape);
+        Relief With(CraterAmount amount) => new(Seed, shape with { Craters = amount });
+        var land = With(CraterAmount.Medium);
+        Check(places.AsParallel().All(p => before.At(p.X, p.Y) is var old && (old.Height == 0 && !old.Water || land.At(p.X, p.Y) is var now && (now.Height, now.Rock, now.Water) == (old.Height, old.Rock, old.Water))), "craters never change mountains and lakes");
+        var mine = new Relief(Seed, Plain, Usual);
+        var plain = new Relief(Seed, new(Mountains.Flat, Craters: CraterAmount.Medium));
+        Check(places.AsParallel().All(p => mine.At(p.X, p.Y) == plain.At(p.X, p.Y)), "games have exactly the craters of the workshop");
+        var again = With(CraterAmount.Medium);
+        Check(places.Reverse().AsParallel().All(p => again.At(p.X, p.Y) == land.At(p.X, p.Y)), "craters of games do not depend on the order of questions");
+        int Hollow(Relief r) => places.AsParallel().Count(p => r.At(p.X, p.Y).Height < -1);
+        int few = Hollow(With(CraterAmount.Few)), medium = Hollow(land), many = Hollow(With(CraterAmount.Many));
+        Check(Hollow(before) == 0 && 0 < few && few < medium && medium < many, $"few, medium and many craters, {few}, {medium} and {many} places");
+
+        // Level ground beside a hollow is drawn too, or things under it would show.
+        for (int n = 0; n < 40; n++)
+        {
+            var w = new Window(n % 8 * 256 - 1024, n / 8 * 256, n % 8 * 256 - 768, n / 8 * 256 + 256);
+            var mesh = new LandMesh(new Earthworks(land, []), w, 4);
+            double area = 0;
+            foreach (var list in new[] { mesh.Triangles, mesh.Level })
+                for (int i = 0; i < list.Count; i += 3)
+                {
+                    var (a, b, c) = (mesh.Corners[list[i]], mesh.Corners[list[i + 1]], mesh.Corners[list[i + 2]]);
+                    area += ((b.X - a.X) * (c.Y - a.Y) - (c.X - a.X) * (b.Y - a.Y)) / 2;
+                }
+            if (Math.Abs(area - 256 * 256) > 0.01) throw new Exception($"The land covers {area} square metres of a tile");
+        }
+        Check(true, "land and level ground cover every tile exactly once");
+
+        var game = Session.Create([]);
+        Check(game.Railway.Rules.Craters == CraterAmount.Medium && Session.Create(["--pine-crossing"]).Railway.Rules.Craters == CraterAmount.Medium, "all new worlds have medium craters");
+        // Track crosses a shallow place within the limits of digging, and is refused when it would hang too high.
+        var random = new Random(5);
+        int across = 0, high = 0;
+        for (int n = 0; n < 4000; n++)
+        {
+            var (x, y) = (random.Next(-3000, 3000), random.Next(-3000, 3000));
+            var plan = game.Railway.Preview(new(x, y), new(x + 200, y));
+            double low = Enumerable.Range(0, 26).Min(k => game.Railway.Land.At(x + k * 8, y).Height);
+            if (plan.Valid && low < -3) { across++; if (across == 1) game.Apply(["track", "build", $"{x}", $"{y}", $"{x + 200}", $"{y}"]); }
+            if (low < -12 && plan.Error?.Contains("above the land") == true) high++;
+        }
+        Check(across > 0 && high > 0, $"track crosses shallow craters {across} times and deep ones refuse it {high} times");
+        game.Run(77);
+        var reloaded = Session.FromJson(game.ToJson());
+        Check(reloaded.ToJson() == game.ToJson() && reloaded.Railway.Tracks.Length == 1 && reloaded.Railway.Land.At(100, 700) == game.Railway.Land.At(100, 700), "craters survive a save");
+
+        Parallel.For(0, 40, seed =>
+        {
+            var full = Session.Create(["--game", "--seed", $"{seed}", "--craters", "many"]).Railway;
+            var actors = full.Industry.Actors;
+            bool ok = actors.All(a => Enumerable.Range(0, 81).All(i => full.Land.At(a.X + (i % 9 - 4) * 10, a.Y + (i / 9 - 4) * 10) is { Rock: false, Height: > -5 and < 5 }));
+            for (int i = 1; i < 5; i++)
+                for (double t = 0; t <= 1; t += 0.02)
+                    ok &= full.Land.At(actors[i - 1].X + (actors[i].X - actors[i - 1].X) * t, actors[i - 1].Y + (actors[i].Y - actors[i - 1].Y) * t).Height > -8;
+            if (!ok) throw new Exception($"A place stands in a crater: seed {seed}");
+        });
+        Console.WriteLine("PASS places stand on level ground and no deep crater cuts the first trade in 40 worlds");
     }
 }

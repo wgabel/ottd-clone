@@ -95,7 +95,7 @@ internal static class TerrainTests
         var railway = World();
         var proposals = Lines(1, 6000).Select(l => (l.From, l.To, Plan: railway.Preview(l.From, l.To))).ToArray();
         int Count(string reason) => proposals.Count(p => p.Plan.Error?.Contains(reason) == true);
-        Check(proposals.Count(p => p.Plan is { Valid: true, Slope: > 1 }) > 100 && Count("Too steep") > 100 && Count("Mountain rock") > 100 && Count("below the land") > 5 && Count("above the land") > 5,
+        Check(proposals.Count(p => p.Plan is { Valid: true, Slope: > 1 }) > 100 && Count("Too steep") > 100 && Count("Rock. Go") > 100 && Count("below the land") > 5 && Count("above the land") > 5,
             "track climbs hills and is refused for each reason");
 
         // Both sides of every limit. The rest of the rules stays out of the way.
@@ -104,8 +104,8 @@ internal static class TerrainTests
         var dig = proposals.First(p => p.Plan is { Valid: true } plan && Math.Max(plan.CutMm, plan.FillMm) is > 3200 and < 3800);
         Check(World(new() { MaxDigging = 4 }).Preview(dig.From, dig.To).Valid && World(new() { MaxDigging = 3 }).Preview(dig.From, dig.To).Error!.Contains("More than 3 m"), "both sides of the digging limit");
         var wide = new RailScenario { MaxSlope = 100, MaxDigging = 500 };
-        var top = proposals.First(p => p.Plan.Error?.Contains("rock") == true);
-        Check(World(wide).Preview(top.From, top.To).Error!.Contains("rock") && World(wide with { RockHeight = 10000, RockSlope = 10000 }).Preview(top.From, top.To).Valid, "rock stops track whatever the other limits are");
+        var top = proposals.First(p => p.Plan.Error?.Contains("Rock. Go") == true);
+        Check(World(wide).Preview(top.From, top.To).Error!.Contains("Rock. Go") && World(wide with { RockHeight = 10000, RockSlope = 10000 }).Preview(top.From, top.To).Valid, "rock stops track whatever the other limits are");
         Check(World(null, Mountains.Low).Preview(top.From, top.To).StartHeightMm <= railway.Preview(top.From, top.To).StartHeightMm, "mountain height belongs to the world");
         foreach (var bad in new Func<RailScenario>[] { () => new() { RockHeight = 0 }, () => new() { RockSlope = 0 }, () => new() { MaxSlope = -1 }, () => new() { MaxDigging = -1 }, () => new() { Mountains = (Mountains)9 }, () => new() { PineForest = true, Mountains = Mountains.Low } })
             try { _ = new Railway(bad()); throw new Exception("Bad rules accepted"); } catch (ArgumentException) { }

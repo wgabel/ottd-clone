@@ -7,9 +7,7 @@ public sealed record CraterDesign(CraterRecipe Craters) : IDesign
 {
     public static readonly CraterDesign Usual = new(CraterRecipe.Usual);
     [System.Text.Json.Serialization.JsonIgnore] public LandRecipe Land => Craters;
-    // Gullies are made for mountains and would tear the low walls of a crater apart.
-    private static readonly GullyRecipe smooth = GullyRecipe.Game with { Gullies = false };
-    [System.Text.Json.Serialization.JsonIgnore] public GullyRecipe Gullies => smooth;
+    [System.Text.Json.Serialization.JsonIgnore] public GullyRecipe Gullies => GullyRecipe.Game;
     [System.Text.Json.Serialization.JsonIgnore] public RockPaint Paint => RockPaint.Game;
     public double Region(uint seed, double x, double y) => WorldMaps.Impacts.At(seed, x, y);
 

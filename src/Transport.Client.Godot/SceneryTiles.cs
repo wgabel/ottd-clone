@@ -35,7 +35,7 @@ internal partial class SceneryTiles : Node3D
         public Task<Content>? Work;
         public Node3D? Node;
         public int Trees, Extras;
-        public float Top;
+        public float Top, Low;
     }
 
     // Paint and ink are drawn separately, because ink disappears from high above. Far is the widest view that still shows it.
@@ -70,6 +70,7 @@ internal partial class SceneryTiles : Node3D
     public int Count => tiles.Count;
     // The highest land that is loaded, in metres.
     public float Top => shown is WideTiles far ? far.Top : tiles.Count == 0 ? 0 : tiles.Values.Max(t => t.Top);
+    public float Low => shown is WideTiles far ? far.Low : tiles.Count == 0 ? 0 : tiles.Values.Min(t => t.Low);
     public bool InWideView => shown != close;
     public int WideTriangles => shown is WideTiles far ? far.Triangles : 0;
     // Flower clumps, edge tufts and rubble in the fullest tile, and how many a tile may have.
@@ -274,7 +275,7 @@ internal partial class SceneryTiles : Node3D
     private ImmutableArray<BuiltTrack> Near((long X, long Y) key)
     {
         // Cuttings and banks reach farther than track.
-        double reach = Size * 0.7072 + (world.Land.Mountains == Mountains.Flat ? 10 : Earthworks.Reach + 2 * Relief.Cell);
+        double reach = Size * 0.7072 + (relief.IsFlat ? 10 : Earthworks.Reach + 2 * Relief.Cell);
         double x = (key.X + 0.5) * Size, y = (key.Y + 0.5) * Size;
         return [.. built.Where(t => t.Path.Within(x, y, reach))];
     }
@@ -285,6 +286,8 @@ internal partial class SceneryTiles : Node3D
         tile.Node?.QueueFree();
         close.AddChild(tile.Node = new Node3D());
         (tile.Trees, tile.Extras, tile.Top) = (content.Trees, content.Extras, content.Land.Top);
+        tile.Low = content.Land.Low;
+        if (content.Land.Plain() is { } plain) tile.Node.AddChild(plain);
         foreach (var (land, from, to) in content.Land.Nodes())
         {
             land.SetMeta("near", from);

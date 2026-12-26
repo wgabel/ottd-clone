@@ -61,7 +61,7 @@ internal static class LakeTests
     private static void Rules()
     {
         // A row of places through the middle of a lake, with dry land on both sides.
-        var game = Session.Create(["--mountains", "flat"]);
+        var game = Session.Create(["--mountains", "flat", "--craters", "none"]);
         var land = game.Railway.Land;
         Check(game.Railway.Rules.Lakes == Lakes.Medium && Session.PineCrossing().Railway.Land.IsEmpty, "new worlds have medium lakes and Pine Crossing has none");
         int y = 0, west = 0, east = 0;
@@ -79,7 +79,7 @@ internal static class LakeTests
         while (!land.At(shore + 1, y).Water) shore++;
         Check(Refused(west - 60, y, east + 60, y) == "Water. Go around it" && Refused(west - 60, y, middle, y) == "Water. Go around it" && Refused(middle - 20, y, middle + 20, y) == "Water. Go around it", "nobody builds on water, also not from shore to shore");
         Check(Refused(shore - 50, y, shore, y) == null && Refused(shore - 50, y, shore + 1, y) == "Water. Go around it", "track may reach the shore and not one metre more");
-        var dry = Session.Create(["--mountains", "flat", "--lakes", "none"]);
+        var dry = Session.Create(["--mountains", "flat", "--lakes", "none", "--craters", "none"]);
         Check(dry.Railway.Preview(new(west - 60, y), new(east + 60, y)).Error == null, "the same track is allowed without lakes");
 
         // Track that ends at the shore survives a save, and so does the amount of water.
@@ -90,7 +90,7 @@ internal static class LakeTests
 
         Parallel.For(0, 40, seed =>
         {
-            var full = Session.Create(["--game", "--seed", $"{seed}", "--lakes", "many"]).Railway;
+            var full = Session.Create(["--game", "--seed", $"{seed}", "--lakes", "many", "--craters", "none"]).Railway;
             var actors = full.Industry.Actors;
             bool ok = actors.All(a => Enumerable.Range(0, 61 * 61).All(i => !full.Land.At(a.X + (i % 61 - 30) * 1.5, a.Y + (i / 61 - 30) * 1.5).Water || double.Hypot(i % 61 - 30, i / 61 - 30) * 1.5 > Industry.Footprint - 10));
             // The first five places form the first trade.
@@ -240,7 +240,7 @@ internal static class LakeTests
         Check(seen > 1000 && grass > 0 && wide <= seen / 50, $"sand has no living trees and hardly any bare earth, {wide} of {seen} places");
 
         // Sand never stops anybody and any thread gives the same answer.
-        var plains = Session.Create(["--mountains", "flat", "--lakes", "none"]).Railway;
+        var plains = Session.Create(["--mountains", "flat", "--lakes", "none", "--craters", "none"]).Railway;
         var free = new Relief(Seed, default);
         var spot = Enumerable.Range(0, 10000).Select(i => (X: (i % 100 - 50) * 80, Y: (i / 100 - 50) * 80)).First(p => Planting.Sand(Seed, free, p.X, p.Y) == 1);
         Check(plains.Preview(new(spot.X, spot.Y), new(spot.X + 100, spot.Y)).Error == null, "track is allowed on sand");

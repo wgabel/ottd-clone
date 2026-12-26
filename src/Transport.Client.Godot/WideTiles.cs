@@ -21,7 +21,7 @@ internal partial class WideTiles : Node3D
         public Relief? Asked;
         public Task<LandTile>? Work;
         public MeshInstance3D? Node;
-        public float Top;
+        public float Top, Low;
     }
     private readonly Dictionary<(int X, int Y), Tile> tiles = new();
     private Relief? land;
@@ -30,6 +30,7 @@ internal partial class WideTiles : Node3D
     public WideTiles(int step) => (this.step, size) = (step, step * Cells);
 
     public float Top => tiles.Values.Select(t => t.Top).DefaultIfEmpty().Max();
+    public float Low => tiles.Values.Select(t => t.Low).DefaultIfEmpty().Min();
     public int Count => tiles.Count;
     public int Triangles => tiles.Values.Sum(t => t.Node?.Mesh is ArrayMesh mesh ? mesh.SurfaceGetArrayIndexLen(0) / 3 : 0);
     // Whether everything in the picture is there.
@@ -62,7 +63,7 @@ internal partial class WideTiles : Node3D
             var made = work.GetAwaiter().GetResult();
             tile.Node?.QueueFree();
             tile.Node = null;
-            (tile.Shown, tile.Top) = (land, made.Top);
+            (tile.Shown, tile.Top, tile.Low) = (land, made.Top, made.Low);
             foreach (var (node, _, _) in made.Nodes())
             {
                 node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;

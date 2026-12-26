@@ -321,7 +321,7 @@ public sealed partial class Railway
         return Check(0, (mm + 499) / 500);
     }
 
-    // Checks the climb and the land under new track. Mountains and lakes stop it, hills are cut or filled as far as the rules allow.
+    // Checks the climb and the land under new track. Rock and lakes stop it, hills and craters are cut or filled as far as the rules allow.
     // Rock and water come first, because no other place for the ends would help.
     private string? Terrain(RailTrack track, out long cut, out long fill)
     {
@@ -334,7 +334,7 @@ public sealed partial class Railway
             long at = Math.Min(mm, index * 1000);
             var p = track.Path.PointAt(at);
             var land = Land.At(p.X, p.Y);
-            if (land.Rock) return "Mountain rock. Go around it";
+            if (land.Rock) return "Rock. Go around it";
             if (land.Water) return "Water. Go around it";
             long above = track.HeightMm(at) - (long)Math.Round(land.Height * 1000);
             (cut, fill) = (Math.Max(cut, -above), Math.Max(fill, above));
