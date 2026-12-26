@@ -42,6 +42,8 @@ public sealed record MassifRecipe : LandRecipe
     public double GrooveSize { get; init; } = 46;
     public bool Ledges { get; init; } = true;
     public double LedgeHeight { get; init; } = 21;
+    // Usual width of their shapes along the slope.
+    public double LedgeSize { get; init; } = 80;
     public double LedgeStrength { get; init; } = 0.5;
 
     // In some areas the way up has a wide flat step at one height, so low mountains have a flat top. Share is that of the land with mountains.
@@ -125,7 +127,7 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
         if (recipe.Grooves) h -= much * recipe.GrooveDepth * (Math.Abs(Wave(a, b, recipe.GrooveSize, 10)) + 0.4 * Math.Abs(Wave(a, b, recipe.GrooveSize * 0.4, 11)));
         if (recipe.Ledges)
         {
-            double q = h / recipe.LedgeHeight + Wave(x, y, 80, 12) * 1.6, u = q - Math.Floor(q);
+            double q = h / recipe.LedgeHeight + Wave(x, y, recipe.LedgeSize, 12) * 1.6, u = q - Math.Floor(q);
             h += recipe.LedgeHeight * (Step(0.12, 0.62, u) - u) * recipe.LedgeStrength * much;
         }
         if (recipe.Tables && recipe.TableShare > 0)

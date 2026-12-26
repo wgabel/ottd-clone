@@ -409,7 +409,7 @@ internal static class TerrainTests
         MassifRecipe[] ends =
         [
             usual with { Height = 600, BumpHeight = 200, CragHeight = 150, Steepness = 1 }, usual with { Height = 600, Steepness = 5, RidgeDepth = 0.95, ShapeSize = 300 },
-            usual with { Height = 50, TableShare = 1, TableHeight = 200 }, usual with { Profile = false, LedgeHeight = 60, LedgeStrength = 1, GrooveDepth = 0 }
+            usual with { Height = 50, TableShare = 1, TableHeight = 200 }, usual with { Profile = false, LedgeHeight = 150, LedgeSize = 20, LedgeStrength = 1, GrooveDepth = 0 }, usual with { LedgeHeight = 150, LedgeSize = 600, LedgeStrength = 1 }
         ];
         foreach (var recipe in ends) Heights(recipe, small);
         Check(Heights(usual with { }, small).SequenceEqual(few), "every step of the new mountains can be left out and none rises too high");
