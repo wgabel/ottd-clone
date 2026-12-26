@@ -94,7 +94,7 @@ internal sealed class CraterShapes : ILandShapes
     private readonly Memory<Crater[]> near;
     private readonly double spread, unevenness;
 
-    // Free tells how much of a crater is left at a place, from 0 in a lake to 1. Without it they lie everywhere.
+    // Free tells how much of a crater is left at a place, from 0 in lakes and mountains to 1. Without it they lie everywhere.
     public CraterShapes(uint seed, CraterRecipe recipe, Func<double, double, double>? free = null)
     {
         this.free = free;

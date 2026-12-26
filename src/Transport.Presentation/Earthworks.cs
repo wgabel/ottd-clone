@@ -43,13 +43,7 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
         if (natural.Rock)
         {
             double t = Math.Min(1, (natural.Bare - 1) / 0.3), share = t * t * (3 - 2 * t);
-            double crater = Land.Cratered(x, y), shape = crater < 1 ? erosion.Height(x, y, out large, out small) : 0;
-            if (crater > 0)
-            {
-                shape += ((smooth ??= new(Land, GullyRecipe.Game with { Gullies = false })).Height(x, y, out _, out _) - shape) * crater;
-                large = new(large.Across * (1 - crater), large.Down * (1 - crater));
-                small = new(small.Across * (1 - crater), small.Down * (1 - crater));
-            }
+            double shape = (Land.Cratered(x, y) ? smooth ??= new(Land, GullyRecipe.Game with { Gullies = false }) : erosion).Height(x, y, out large, out small);
             natural = natural with { Height = natural.Height + (Math.Max(Math.Min(0, natural.Height), shape) - natural.Height) * share };
             large = new(large.Across * share, large.Down * share);
             small = new(small.Across * share, small.Down * share);
@@ -182,7 +176,7 @@ public sealed class LandMesh
                 (sx, sy) = (sx + (fx - sx) * share, sy + (fy - sy) * share);
             }
             (Top, Low) = (Math.Max(Top, height), Math.Min(Low, height));
-            Corners.Add(new(x, y, height, -sx, -sy, here.Bare, here.Dug, foot, large, small, land.Scorch(x, y), land.Cratered(x, y) > 0.5));
+            Corners.Add(new(x, y, height, -sx, -sy, here.Bare, here.Dug, foot, large, small, land.Scorch(x, y), land.Cratered(x, y)));
             if (usual) known[slot] = Corners.Count; else close[(x, y)] = Corners.Count;
             return Corners.Count - 1;
         }

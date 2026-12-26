@@ -155,7 +155,7 @@ internal static class CraterTests
         var before = new Relief(Seed, shape);
         Relief With(CraterAmount amount) => new(Seed, shape with { Craters = amount });
         var land = With(CraterAmount.Medium);
-        Check(places.AsParallel().All(p => before.At(p.X, p.Y) is var old && (!old.Water || land.At(p.X, p.Y) is { Water: true, Height: 0 })), "craters never change a lake");
+        Check(places.AsParallel().All(p => before.At(p.X, p.Y) is var old && (old.Height == 0 && !old.Water || land.At(p.X, p.Y) is var now && (now.Height, now.Rock, now.Water) == (old.Height, old.Rock, old.Water))), "craters never change mountains and lakes");
         var mine = new Relief(Seed, Plain, Usual);
         var plain = new Relief(Seed, new(Mountains.Flat, Craters: CraterAmount.Medium));
         Check(places.AsParallel().All(p => mine.At(p.X, p.Y) == plain.At(p.X, p.Y)), "games have exactly the craters of the workshop");

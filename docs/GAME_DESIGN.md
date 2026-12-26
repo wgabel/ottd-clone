@@ -99,7 +99,7 @@ Not included: rivers, bridges, ships, fishing, water as a cargo and lakes in mou
 Approved by the owner on 2026-12-26, with the numbers the owner chose in the workshop.
 
 - Every new world has craters 65 to 400 m wide, close together on old battlefields and rare elsewhere. The player chooses none, few, medium or many. Medium is the default, few is half and many is one and a half times as many.
-- They lie everywhere, exactly as in the workshop. In the mountains they are cut into the slopes. Lakes cover them, and a bowl runs out at the shore. Pine Crossing has them too, and its railway crosses them on banks and in cuttings.
+- They lie where the workshop has them, but mountains and lakes take precedence. A crater runs out at the foot of a mountain and at a shore. Pine Crossing has them too, and its railway crosses them on banks and in cuttings.
 - They are real land, and building follows the same rules as on hills. Steep walls are rock, track climbs at most 7% and lies at most 6 m below or above the land.
 - Places stand on level ground, and no deep crater lies straight between the first places of a new game.
 - Small craters of 4 to 36 m are painted on the ground and never affect the game.
