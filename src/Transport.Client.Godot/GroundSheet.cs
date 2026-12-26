@@ -23,7 +23,7 @@ internal partial class GroundSheet : MeshInstance3D
     public GroundSheet()
     {
         // The same material paints raised land. The plane has no slope, no rock and no earthworks.
-        const float far = 8000;
+        const float far = 16000;
         var plane = Sketch.Arrays();
         plane[(int)Godot.Mesh.ArrayType.Vertex] = new Vector3[] { new(-far, 0, -far), new(far, 0, -far), new(far, 0, far), new(-far, 0, far) };
         plane[(int)Godot.Mesh.ArrayType.Normal] = Enumerable.Repeat(Vector3.Up, 4).ToArray();

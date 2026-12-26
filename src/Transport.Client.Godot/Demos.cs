@@ -560,6 +560,19 @@ public partial class Main
         }
         finally { File.Delete(file); }
 
+        // Only the workshop shows whole ranges. Trees and fine rock are left out there, and come back.
+        Press(Key.M);
+        ShowScenery(true);
+        bool far = zoom > 5000 && scenery.InWideView && scenery.WideTriangles is > 10000 and < 1500000 && scenery.Top > 0;
+        shop.Compare();
+        ShowScenery(true);
+        far &= scenery.InWideView && scenery.Top > 40;
+        shop.Compare();
+        Press(Key.Home);
+        ShowScenery(true);
+        far &= !scenery.InWideView && scenery.Trees > 0;
+        if (!passed("See whole mountain ranges", far)) return false;
+
         // The rules never see the design, and nobody can build.
         Press(Key.B);
         bool apart = !building && game.ToJson() == before && railway.Land.Recipe == MountainRecipe.Game;

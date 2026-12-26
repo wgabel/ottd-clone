@@ -781,13 +781,16 @@ public partial class Main : Node3D
         Refresh();
     }
 
+    // The network must stay readable, so only the workshop, which has none, shows more.
+    private float Widest => workshop == null ? SceneryTiles.Widest : 8000;
+
     // As much as possible, seen from above the start.
     private void ShowAll()
     {
         yaw = 0;
         Face(opening.X, opening.Y);
         var size = GetViewport().GetVisibleRect().Size;
-        zoom = opening == Crossing ? 1.15f * Mathf.Max(2 * PineCrossing.HalfWidth * size.Y / size.X, 2 * PineCrossing.HalfHeight) : 1600;
+        zoom = opening == Crossing ? 1.15f * Mathf.Max(2 * PineCrossing.HalfWidth * size.Y / size.X, 2 * PineCrossing.HalfHeight) : Widest;
         PositionCamera();
     }
 
@@ -826,7 +829,7 @@ public partial class Main : Node3D
                  button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
         {
             var anchor = Ground(button.Position);
-            zoom = Mathf.Clamp(zoom * (button.ButtonIndex == MouseButton.WheelUp ? 0.88f : 1 / 0.88f), 24, 1600);
+            zoom = Mathf.Clamp(zoom * (button.ButtonIndex == MouseButton.WheelUp ? 0.88f : 1 / 0.88f), 24, Widest);
             camera.Size = zoom;
             focus += anchor - Ground(button.Position);
         }

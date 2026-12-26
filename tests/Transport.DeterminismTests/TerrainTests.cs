@@ -26,6 +26,7 @@ internal static class TerrainTests
         Drawing();
         Recipes();
         Massifs();
+        WideViews();
     }
 
     private static void Land()
@@ -427,5 +428,29 @@ internal static class TerrainTests
         ];
         foreach (var recipe in ends) Heights(recipe, small);
         Check(Heights(usual with { }, small).SequenceEqual(few), "every step of the new mountains can be left out and none rises too high");
+    }
+
+    // Very wide views have fewer corners, but those stand exactly on the land of the rules.
+    private static void WideViews()
+    {
+        int count = 0;
+        foreach (LandRecipe recipe in new LandRecipe[] { MountainRecipe.Game, MassifRecipe.Usual })
+            foreach (var region in Regions)
+            foreach (int step in new[] { 16, 32 })
+            {
+                var land = new Relief(Seed, new(Mountains.Medium), recipe);
+                var (x, y) = (region.X / 1024 * 1024, region.Y / 1024 * 1024);
+                WideLand left = new(land, new(x - 1024, y, x, y + 1024), step), right = new(land, new(x, y, x + 1024, y + 1024), step);
+                foreach (var c in left.Corners.Concat(right.Corners))
+                {
+                    if (c.Height != land.Corner((long)c.X / 8, (long)c.Y / 8).Height) throw new Exception($"Wide land differs at {c.X}, {c.Y}");
+                    count++;
+                }
+                // Raised land goes on in the next window without a gap.
+                var border = right.Corners.Where(c => c.X == x).ToDictionary(c => c.Y, c => c.Height);
+                if (left.Corners.Any(c => c.X == x && c.Height > 0 && (!border.TryGetValue(c.Y, out double h) || h != c.Height))) throw new Exception("Gap between wide windows");
+                if (left.Triangles.Count > 6 * (1024 / step) * (1024 / step)) throw new Exception("Too many triangles");
+            }
+        Check(count > 5000 && new WideLand(new(Seed, default), new(0, 0, 1024, 1024), 32).Triangles.Count == 0, $"wide views stand on the land at {count} corners and have no gaps");
     }
 }

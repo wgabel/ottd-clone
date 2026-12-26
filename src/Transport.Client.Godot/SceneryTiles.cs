@@ -40,6 +40,14 @@ internal partial class SceneryTiles : Node3D
 
     // Paint and ink are drawn separately, because ink disappears from high above. Far is the widest view that still shows it.
     private sealed record Piece(ArrayMesh? Paint, ArrayMesh? Ink, float Far, bool Shadow, bool Patch = false);
+    // Views wider than this show only land, from the narrowest of these that is wide enough. Only the workshop has such views.
+    public const float Widest = 1600;
+    private readonly (float Widest, WideTiles Tiles)[] wide = [(3600, new(16)), (float.PositiveInfinity, new(32))];
+    private readonly Node3D close = new();
+    // What is in sight. It changes when what the view asks for is ready.
+    private Node3D shown;
+    private uint wideSeed;
+    private WideTiles? Asked => width <= Widest ? null : wide.First(w => width <= w.Widest).Tiles;
     private Piece[] pieces;
     private float width;
 
@@ -59,7 +67,9 @@ internal partial class SceneryTiles : Node3D
     public int Trees => tiles.Values.Sum(t => t.Trees);
     public int Count => tiles.Count;
     // The highest land that is loaded, in metres.
-    public float Top => tiles.Count == 0 ? 0 : tiles.Values.Max(t => t.Top);
+    public float Top => shown is WideTiles far ? far.Top : tiles.Count == 0 ? 0 : tiles.Values.Max(t => t.Top);
+    public bool InWideView => shown != close;
+    public int WideTriangles => shown is WideTiles far ? far.Triangles : 0;
     // Flower clumps, edge tufts and rubble in the fullest tile, and how many a tile may have.
     public int Extras => tiles.Values.Max(t => t.Extras);
     public static int MostExtras => Size * Size / 50;
@@ -67,7 +77,7 @@ internal partial class SceneryTiles : Node3D
     public Transport.World.Window Bounds =>
         new((int)range.Left * Size, (int)range.Bottom * Size, (int)(range.Right + 1) * Size, (int)(range.Top + 1) * Size);
 
-    public SceneryTiles(Palette palette) => pieces = Pieces(palette);
+    public SceneryTiles(Palette palette) => (pieces, shown) = (Pieces(palette), close);
 
     // Puts the same scenery into other colors. Nothing is generated again.
     public void Wear(Palette palette)
@@ -101,7 +111,22 @@ internal partial class SceneryTiles : Node3D
         ];
     }
 
-    public override void _Ready() => AddChild(Ground);
+    public override void _Ready()
+    {
+        AddChild(Ground);
+        AddChild(close);
+        foreach (var (_, far) in wide) { far.Hide(); AddChild(far); }
+    }
+
+    private void Swap()
+    {
+        Node3D next = Asked is { } far ? far : close;
+        if (next == shown || (next is WideTiles ready ? !ready.Complete : tiles.Any(t => (t.Value.Stale || t.Value.Work != null) && Away(t.Key) == 0))) return;
+        shown.Hide();
+        // Its tiles are of no use until the view is that wide again.
+        if (shown is WideTiles old) old.Clear();
+        (shown = next).Show();
+    }
 
     private static MultiMeshInstance3D Instances(Mesh mesh, float[] buffer, bool shadow) => new()
     {
@@ -140,6 +165,12 @@ internal partial class SceneryTiles : Node3D
     {
         Ground.Aim(seed, seen, wait);
         picture = new(seen.Position / Size, seen.Size / Size);
+        if (Asked is { } far)
+        {
+            far.Aim(land, wideSeed != seed, seen);
+            wideSeed = seed;
+            return;
+        }
         // Tiles around the view are prepared before the camera gets there. Wide views move faster.
         bool detail = width <= Wide;
         int ahead = detail ? 1 : 2;
@@ -176,6 +207,12 @@ internal partial class SceneryTiles : Node3D
     // Starts missing work and shows what is ready, for at most the given time.
     public void Advance(double milliseconds)
     {
+        if (Asked is { } far)
+        {
+            far.Advance(milliseconds);
+            Swap();
+            return;
+        }
         var clock = Stopwatch.StartNew();
         foreach (var tile in tiles.Values)
         {
@@ -185,11 +222,10 @@ internal partial class SceneryTiles : Node3D
             if (!tile.Stale) Show(tile, work.GetAwaiter().GetResult());
             if (clock.Elapsed.TotalMilliseconds >= milliseconds) break;
         }
+        Swap();
         int free = Running - tiles.Values.Count(t => t.Work != null);
         if (free <= 0 || !tiles.Values.Any(t => t.Stale)) return;
         var middle = picture.GetCenter();
-        // How many tiles away from the picture. Those in it come first.
-        float Away((long X, long Y) key) => Math.Max(0, Math.Max(Math.Max(picture.Position.X - key.X - 1, key.X - picture.End.X), Math.Max(picture.Position.Y - key.Y - 1, key.Y - picture.End.Y)));
         foreach (var (key, tile) in tiles.Where(t => t.Value is { Stale: true, Work: null })
                      .OrderBy(t => Away(t.Key)).ThenBy(t => Math.Abs(t.Key.X + 0.5f - middle.X) + Math.Abs(t.Key.Y + 0.5f - middle.Y)).Take(free).ToArray())
         {
@@ -202,14 +238,24 @@ internal partial class SceneryTiles : Node3D
         }
     }
 
+    // How many tiles away from the picture. Those in it come first.
+    private float Away((long X, long Y) key) => Math.Max(0, Math.Max(Math.Max(picture.Position.X - key.X - 1, key.X - picture.End.X), Math.Max(picture.Position.Y - key.Y - 1, key.Y - picture.End.Y)));
+
     // Waits for everything in view. Only for opening a world and for checks.
     public void Finish()
     {
+        if (Asked is { } far)
+        {
+            far.Finish();
+            Swap();
+            return;
+        }
         while (tiles.Values.Any(t => t.Stale || t.Work != null))
         {
             Task.WaitAll(tiles.Values.Select(t => t.Work).OfType<Task>().ToArray());
             Advance(double.PositiveInfinity);
         }
+        Swap();
     }
 
     private void Drop((long, long) key)
@@ -231,7 +277,7 @@ internal partial class SceneryTiles : Node3D
     {
         Builds++;
         tile.Node?.QueueFree();
-        AddChild(tile.Node = new Node3D());
+        close.AddChild(tile.Node = new Node3D());
         (tile.Trees, tile.Extras, tile.Top) = (content.Trees, content.Extras, content.Land.Top);
         foreach (var (land, from, to) in content.Land.Nodes())
         {

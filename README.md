@@ -200,6 +200,7 @@ The mountain workshop is a development tool, not a part of the finished game. St
 
 - Switch a step off to see what it adds. Click its name to open its sliders. A star marks a changed step.
 - Land is made again when you release a slider, first where you look. Paint changes at once.
+- The view goes up to 8 km from top to bottom, five times wider than in the game. `M` shows all of it. Above 1.6 km there are no trees and less detail.
 - `C` compares your design with the mountains of the game. `N` goes to other mountains and `Shift+N` to another world.
 - `Ctrl+S` saves the design as a small text file and `Ctrl+O` opens one.
 

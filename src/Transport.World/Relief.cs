@@ -101,6 +101,13 @@ public sealed class Relief
         return new(piece.Heights[k] / 1000d, piece.Bare[k]);
     }
 
+    // Height of one corner without its neighbours, for clients that show few of them. The same as that of Corner.
+    public double Alone(long i, long j) => IsFlat ? 0 : Millimetres(i, j) / 1000d;
+    private int Millimetres(long i, long j) => (int)Math.Round(shapes.Height(i * (double)Cell, j * (double)Cell) * scale * 1000);
+
+    // How bare land of a height in metres is that rises by so much on every metre.
+    public double Bareness(double height, double dx, double dy) => Math.Max(height / shape.RockHeight, Math.Sqrt(dx * dx + dy * dy) * 100 / shape.RockSlope);
+
     // Each square is cut along the higher diagonal, so the cut follows ridges. Rising means from its lower left corner.
     public static bool Rising(double p00, double p10, double p01, double p11) => p00 + p11 > p10 + p01;
 
@@ -118,7 +125,7 @@ public sealed class Relief
         var all = new int[wide * wide];
         for (int j = 0; j < wide; j++)
         for (int i = 0; i < wide; i++)
-            all[j * wide + i] = (int)Math.Round(shapes.Height((left + i - 1) * (double)Cell, (low + j - 1) * (double)Cell) * scale * 1000);
+            all[j * wide + i] = Millimetres(left + i - 1, low + j - 1);
         var heights = new int[Row * Row];
         var bare = new double[Row * Row];
         for (int j = 0; j < Row; j++)
@@ -127,7 +134,7 @@ public sealed class Relief
             int at = (j + 1) * wide + i + 1, k = j * Row + i;
             double dx = (all[at + 1] - all[at - 1]) / (2000d * Cell), dy = (all[at + wide] - all[at - wide]) / (2000d * Cell);
             heights[k] = all[at];
-            bare[k] = Math.Max(all[at] / 1000d / shape.RockHeight, Math.Sqrt(dx * dx + dy * dy) * 100 / shape.RockSlope);
+            bare[k] = Bareness(all[at] / 1000d, dx, dy);
         }
         return new(heights, bare);
     }

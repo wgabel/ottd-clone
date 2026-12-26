@@ -46,7 +46,7 @@ vec3 wash(vec3 a, vec3 b, vec3 c, vec3 d, float v, float w, float own) {
 }
 
 // Spot is the place in the world. P and q are shifted, so that every world has its own strokes.
-vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm, float lean) {
+vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm, float lean, float high) {
 	vec4 here = textureLod(soil, on_sheet(spot), 0.0);
 	float broad = noise(p * vec2(0.017, 0.022) + 5.0), fine = noise(p * vec2(0.09, 0.14) + 31.0);
 	float w = noise(q * vec2(0.017, 0.022) + 5.0) * 0.6 + noise(q * vec2(0.09, 0.14) + 31.0) * 0.4 + (d.b - 0.5) * 0.3;
@@ -102,7 +102,10 @@ vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm, float 
 		if (depth < 0.22 && noise(p * 0.9 + 60.0) > 0.36) c = mix(c, c * tone_shade, detail);
 	}
 	// From high above, patches stay but their contrast goes.
-	return mix(c, mix(mix(grass[1], grass[2], 0.3), c, 0.62), calm);
+	c = mix(c, mix(mix(grass[1], grass[2], 0.3), c, 0.62), calm);
+	// Views above SceneryTiles.Widest have no trees. Forests are dark dabs there.
+	float wood = smoothstep(0.3, 0.65, here.g + (d.b - 0.5) * 0.35 + (fine - 0.5) * 0.3);
+	return mix(c, mix(grass[0], litter[1], 0.25) * (0.72 + 0.4 * d.b), (d.b > 0.35 ? 0.62 : 0.3) * wood * smoothstep(1500.0, 1700.0, high));
 }
 
 // Pen strokes down the shaded side of a hill, light ones towards the sun, and dust where rock begins.
@@ -183,7 +186,7 @@ void fragment() {
 	float k = dot(n, sun), lean = at.y > 0.0 ? (k - sun.y) * 3.6 + min(at.y, 60.0) * 0.003 : 0.0;
 	vec3 c;
 	if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
-	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
+	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1])) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
 	if (layer_paint && !dug && at.y > 0.0) c = mix(sloped(c, p, n, k, d.b, metres), c, calm * 0.4);
 	if (show_map) {
 		// Ten steps from sand to deep blue. Red and green belong to signals.
