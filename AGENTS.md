@@ -12,7 +12,7 @@ Give each restriction an owner and a reason. Derive geometric and operational li
 
 ## Rules for every change
 
-Consult [the skill index and verification commands](docs/AGENT_SKILLS.md) and read the relevant local guides before substantive work. Follow the project contracts below. Report fresh results and untested areas.
+Consult [the skill index and verification commands](docs/AGENT_SKILLS.md) and read the relevant local guides before substantive work. On Linux, `tools/check-linux.sh` runs every check and `tools/setup-linux.sh` installs missing tools. Follow the project contracts below. Report fresh results and untested areas.
 
 - Keep the simulation lightweight. Trains carry cargo and passengers. A passenger is a person or an animal. Count passengers in groups with the same load, unload and permission rules as cargo. People are a resource of cities and their total is conserved. Do not simulate individual citizens, commuting or passengers who choose their own route. People drawn as decoration remain client-only.
 - The place decides who owns goods. Loaded into a player's train or unloaded into their warehouse, goods are the player's. Unloaded into a map actor's warehouse they are that actor's and the player cannot take them back. An actor must allow unloading, through a contract, a trade or its own operating need.

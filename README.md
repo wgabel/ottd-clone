@@ -153,6 +153,8 @@ dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
 python3 tests/cli_sessions.py
 ```
 
+On Linux, `tools/setup-linux.sh` installs what is needed and `tools/check-linux.sh` runs all the checks at once.
+
 On Windows use `py -3 tests/cli_sessions.py`. Check the desktop game with `.\Play.ps1 -Smoke`. It plays through the building tools without a window and ends with `Smoke check passed`.
 
 See [the roadmap](docs/ROADMAP.md), [the visual style](docs/VISUAL_STYLE.md) and [architecture](AGENTS.md).
