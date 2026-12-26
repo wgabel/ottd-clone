@@ -16,13 +16,15 @@ internal static class IndustryTests
         Trade();
         Fuel();
         People();
+        Growth();
         Contracts();
         Cards();
         BrokenSaves();
         string[] games = ["--seed 1", "--seed 12345 --lakes none", "--seed 12 --mountains flat"];
-        var results = new Result[games.Length * 2];
-        Parallel.For(0, results.Length, i => results[i] = PlayGame(games[i / 2], reload: i % 2 == 1));
-        for (int i = 0; i < games.Length; i++) Check(results[2 * i].End == results[2 * i + 1].End, results[2 * i].Summary + ", the same with reloads");
+        // One train and up to three, each with and without reloading.
+        var results = new Result[games.Length * 6];
+        Parallel.For(0, results.Length, i => results[i] = PlayGame(games[i / 6], i % 2 == 1, i / 2 % 3 + 1));
+        for (int i = 0; i < results.Length; i += 2) Check(results[i].End == results[i + 1].End, results[i].Summary + ", the same with reloads");
     }
 
     internal static void Check(bool ok, string name)
@@ -106,10 +108,15 @@ internal static class IndustryTests
         string before = game.ToJson();
         Check(railway.Preview(new((int)end.X, (int)end.Y), new(0, 0)) is var _ && Try(game, $"track build {Ahead(250)} {Ahead(1000)}")!.Contains("have 6 t") && game.ToJson() == before, "track that is too dear changes nothing");
         Check(railway.PreviewRemoval(new((int)Math.Round(end.X + 100 * Math.Cos(end.Angle)), (int)Math.Round(end.Y + 100 * Math.Sin(end.Angle)))).Steel == 2 && Try(game, "track undo") == null && Steel(game) == 8 && railway.Industry.SpareTrackMm == 100_000, "undone track gives its steel back to the metre");
-        Check(Try(game, "train attach 1 flat 2")!.Contains("Needs 10 t") && Try(game, "train attach 1 flat") == null && Steel(game) == 3 && Try(game, "train attach 1 locomotive") != null &&
+        Check(Try(game, "train attach 1 flat 2")!.Contains("Needs 10 t") && Try(game, "train attach 1 flat") == null && Steel(game) == 3 && Try(game, "train attach 1 locomotive")!.Contains("can have one") &&
             Try(game, "train detach 1 open 3")!.Contains("so many") && Try(game, "train detach 1 open 2") == null && Steel(game) == 13 && railway.Trains[0].Cars.SequenceEqual([0, 1, 1]), "a wagon costs 5 t of steel and gives them back");
-        Check(Try(game, "train attach 1 boiler")!.Contains("Unknown vehicle") && Try(game, "train attach 1 open 7")!.Contains("at most 8 wagons") && Try(game, "train detach 1 locomotive") == null && railway.Industry.SpareLocomotives == 1 &&
-            Try(game, "train remove 1") == null && Steel(game) == 23 && Reloads(game), "a train has at most eight wagons and a removed train gives everything back");
+        Check(Try(game, "train attach 1 boiler")!.Contains("Unknown vehicle") && Try(game, "train attach 1 open 7")!.Contains("at most 8 wagons") && Try(game, "train detach 1 locomotive") == null && Steel(game) == 33 && railway.Industry.SpareLocomotives == 0 &&
+            Try(game, "train attach 1 locomotive") == null && Steel(game) == 13 && Try(game, "train remove 1") == null && Steel(game) == 43 && Reloads(game), "a train has at most eight wagons and a removed train gives everything back");
+        game = Flat("--start-steel 19", "train create 1");
+        before = game.ToJson();
+        Check(Try(game, "train attach 2 locomotive")!.Contains("Needs 20 t of steel. Connected stations have 19 t") && game.ToJson() == before, "a locomotive that is too dear changes nothing");
+        game = Flat("--start-steel 20 --start-locomotives 1", "train create 1", "train attach 2 locomotive", "train create 1");
+        Check(Steel(game) == 20 && game.Railway.Industry.SpareLocomotives == 0 && Try(game, "train attach 3 locomotive") == null && Steel(game) == 0 && Reloads(game), "a spare locomotive is used first and the next one costs 20 t of steel");
 
         // A line of five with branches at its joints. The middle goes and the rest stays joined.
         game = Flat("--start-track 9000", "track build 9000 0 9100 0", "track build 9100 0 9200 0", "track build 9200 0 9300 0", "track build 9200 0 9240 14",
@@ -123,7 +130,7 @@ internal static class IndustryTests
         Check(railway.Tracks[5] is { Start: not null, End: not null } && railway.FindRoute(new(9000, 0), new(9300, 0)).Route != null, "the gap can be closed again");
         game = Flat("--start-track 9000 --start-locomotives 1 --start-wagons 2", "track build 9000 0 9300 0", "track build 9000 200 9300 200", "depot add 9000 200", "depot add 9300 200",
             "train create 2", "train attach 2 locomotive", "train attach 2 open", "train create 2");
-        Check(Try(game, "train attach 3 locomotive")!.Contains("no locomotive left") && Try(game, "train attach 3 open 2")!.Contains("Needs 5 t") && Try(game, "train attach 3 open") == null &&
+        Check(Try(game, "train attach 3 locomotive")!.Contains("Needs 20 t of steel") && Try(game, "train attach 3 open 2")!.Contains("Needs 5 t") && Try(game, "train attach 3 open") == null &&
             Try(game, "train remove 3") == null && game.Railway.Industry.SpareWagons.SequenceEqual([1, 2, 2]), "spare wagons keep their kind and return where no station is");
         Do(game, "train send 2 3");
         game.Run(100);
@@ -355,10 +362,10 @@ internal static class IndustryTests
         Do(game, "train create 2", "train attach 2 locomotive", "train attach 2 covered 5", "train route 2 3+food 2", "train start 2");
         Visit(game, 2);
         var industry = game.Railway.Industry;
-        Check(industry.Hand.SequenceEqual([CardKind.People]) && industry.Find(city)!.Fed == 4000 && Second(game).Cargo.Sum() == 0, "100 t of food make one People card and 40 t count towards the next");
+        Check(industry.Hand.SequenceEqual([CardKind.People]) && industry.Find(city) is { Size: 1 } first && first.Fed[(int)Resource.Food] == 4000 && Second(game).Cargo.Sum() == 0, "100 t of food make one People card and 40 t count towards the next");
         Do(game, $"card play 1 actor {city}");
         Visit(game, 2);
-        Check(industry.Hand.SequenceEqual([CardKind.People, CardKind.People, CardKind.People]) && industry.Find(city)!.Fed == 1000 && industry.PeopleSettled == 1 && industry.FinishedAt == null, "people in a city make every tonne count for half as much again");
+        Check(industry.Hand.SequenceEqual([CardKind.People, CardKind.People]) && industry.Find(city) is { Size: 3 } third && third.Fed[(int)Resource.Food] == 7000 && industry.PeopleSettled == 1 && industry.FinishedAt == null, "people in a city make every tonne count for half as much again");
         var mine = The(game, ActorKind.CoalMine);
         Do(game, $"card play 2 actor {mine.Id}");
         Check(Industry.WorkPercent(The(game, ActorKind.CoalMine)) == 150 && industry.FinishedAt == game.Tick && Reloads(game), "people move into a mine, which reaches the goal");
@@ -366,6 +373,42 @@ internal static class IndustryTests
         game.Run(5000);
         Do(game, $"card play 1 actor {mine.Id}");
         Check(Industry.WorkPercent(The(game, ActorKind.CoalMine)) == 200 && industry.FinishedAt == at, "the game goes on, cards add up and the time stays");
+    }
+
+    // A city that has grown before, so that it needs more than food.
+    private static void Growth()
+    {
+        (Session Game, int City) Grown(int size, int food, int coal, int steel)
+        {
+            var (game, city) = Beside(ActorKind.City);
+            game = Changed(game, n =>
+            {
+                n["Industry"]!["Actors"]![city - 1]!["Size"] = size;
+                (int Resource, int Tonnes)[] all = [((int)Resource.Food, food), ((int)Resource.Coal, coal), ((int)Resource.Steel, steel)];
+                foreach (var (r, t) in all) Give(n, 3, (Resource)r, t);
+            });
+            Do(game, "train create 2", "train attach 2 locomotive", "train attach 2 covered 10", "train attach 2 open 8", "train attach 2 flat 2", "train route 2 3+food+coal+steel 2-food-coal-steel", "train start 2");
+            Visit(game, 2);
+            return (game, city);
+        }
+        static bool Has(Session game, int city, int size, int food, int coal, int steel) => game.Railway.Industry.Find(city) is { } a && a.Size == size &&
+            a.Fed.SequenceEqual([coal * 100, 0, steel * 100, food * 100, 0]) && game.Railway.Industry.Hand.Length == 0 && Reloads(game);
+
+        var (game, city) = Grown(0, 0, 70, 20);
+        Check(Has(game, city, 0, 0, 0, 0) && game.Railway.UsualStop(2).Unload.SequenceEqual([Resource.Food]) && Goods(game, 2, Resource.Steel) == 20 && Goods(game, 2, Resource.Coal) >= 65,
+            "a small city takes only food, and other goods wait at the player's station");
+        (game, city) = Grown(3, 0, 50, 20);
+        int brought = (int)(game.Railway.Industry.Find(city)!.Fed[(int)Resource.Coal] / 100);
+        Check(brought is >= 45 and <= 50 && Has(game, city, 3, 0, brought, 0) && game.Railway.UsualStop(2).Unload.SequenceEqual([Resource.Food, Resource.Coal]), "after three steps it takes coal too, and half of what it needs is no step");
+        (game, city) = Grown(6, 130, 0, 0);
+        Check(Has(game, city, 6, 130, 0, 0), "food alone does not let a larger city grow");
+        (game, city) = Grown(6, 130, 140, 30);
+        var a = game.Railway.Industry.Find(city)!;
+        Check(a.Size == 7 && a.Fed[(int)Resource.Food] == 7000 && a.Fed[(int)Resource.Steel] == 1000 && a.Fed[(int)Resource.Coal] is >= 7000 and <= 8000 &&
+            game.Railway.Industry.Hand.SequenceEqual([CardKind.People]) && Reloads(game), "with food, coal and steel it grows once and the rest counts for the next step");
+        (game, city) = Grown(2, 130, 0, 0);
+        Check(game.Railway.Industry.Find(city) is { Size: 3 } b && b.Fed[(int)Resource.Food] == 7000 && game.Railway.Industry.Hand.Length == 1, "a new need stops the next step until it has arrived");
+        Check(Enumerable.Range(0, 10).All(size => string.Join(' ', Industry.NextNeedsOf(a with { Size = size }).Select(n => n.Resource)) == (size == 2 ? "Coal" : size == 5 ? "Steel" : "")), "a city tells one step ahead what it will need");
     }
 
     private static void Contracts()
@@ -452,8 +495,12 @@ internal static class IndustryTests
         Damaged("negative stock", n => n["Industry"]!["Actors"]![1]!["Stock"]![0] = -1);
         Damaged("coal in the city", n => n["Industry"]!["Actors"]![4]!["Stock"]![0] = 5);
         Damaged("too much stock", n => n["Industry"]!["Actors"]![1]!["Stock"]![0] = long.MaxValue);
-        Damaged("an overfed city", n => n["Industry"]!["Actors"]![4]!["Fed"] = 6000);
-        Damaged("a fed mine", n => n["Industry"]!["Actors"]![1]!["Fed"] = 1);
+        Damaged("an overfed city", n => n["Industry"]!["Actors"]![4]!["Fed"]![3] = 6000);
+        Damaged("coal that a small city does not need", n => n["Industry"]!["Actors"]![4]!["Fed"]![0] = 1);
+        Damaged("a city without needs", n => n["Industry"]!["Actors"]![4]!["Fed"] = new JsonArray(0, 0));
+        Damaged("a city of negative size", n => n["Industry"]!["Actors"]![4]!["Size"] = -1);
+        Damaged("a mine that grows", n => n["Industry"]!["Actors"]![1]!["Size"] = 1);
+        Damaged("a fed mine", n => n["Industry"]!["Actors"]![1]!["Fed"]![3] = 1);
         Damaged("people in a wreck", n => n["Industry"]!["Actors"]![12]!["People"] = 1);
         Damaged("an empty wreck", n => n["Industry"]!["Actors"]![12]!["Stock"]![4] = 0);
         Damaged("a contract with nobody", n => n["Industry"]!["Contracts"]![0]!["Actor"] = 77);
@@ -543,18 +590,48 @@ internal static class IndustryTests
         return false;
     }
 
-    private sealed record Result(string End, string Summary);
+    // A second track beside the middle of a straight. Each direction has its own track, so three trains never block each other.
+    private static bool AddLoop(ref Session game, string straight)
+    {
+        double[] p = [.. straight.Split(' ').Skip(2).Select(double.Parse)];
+        double length = double.Hypot(p[2] - p[0], p[3] - p[1]), dx = (p[2] - p[0]) / length, dy = (p[3] - p[1]) / length;
+        if (length < 640) return false;
+        foreach (int side in new[] { 28, -28 })
+        {
+            string At(double along, double off) => FormattableString.Invariant($"{(p[0] + p[2]) / 2 + along * dx - off * dy:0} {(p[1] + p[3]) / 2 + along * dy + off * dx:0}");
+            var trial = Session.FromJson(game.ToJson());
+            // Trains need 200 m to brake, and more with cards.
+            string[] commands =
+            [
+                $"track build {At(-280, 0)} {At(-235, side / 2)}", $"track build {At(-235, side / 2)} {At(-190, side)}", $"track build {At(-190, side)} {At(190, side)}",
+                $"track build {At(190, side)} {At(235, side / 2)}", $"track build {At(235, side / 2)} {At(280, 0)}",
+                $"signal add {At(-230, 0)} --towards {At(0, 0)}", $"signal add {At(230, 0)} --towards {At(300, 0)}",
+                $"signal add {At(185, side)} --towards {At(0, side)}", $"signal add {At(-185, side)} --towards {At(-235, side / 2)}"
+            ];
+            if (commands.Any(c => Try(trial, c) != null)) continue;
+            game = trial;
+            return true;
+        }
+        return false;
+    }
 
-    // Plays with the same commands as a player. One train on one line, which goes home to get more wagons and longer track.
-    private static Result PlayGame(string options, bool reload)
+    private sealed record Result(string End, string Summary, double Minutes);
+
+    // Plays with the same commands as a player, with trains on one line that has passing loops if there are several.
+    private static Result PlayGame(string options, bool reload, int fleet)
     {
         var game = Session.Create(["--game", .. options.Split(' ')]);
         var plan = Design(game) ?? throw new Exception($"No line found for {options}");
         var (railway, industry) = (game.Railway, game.Railway.Industry);
         var line = railway.Tracks[0].Path.PointAt(railway.Tracks[0].Path.LengthMm);
-        int built = 0, contracts = 0, spurs = 0;
+        int built = 0, contracts = 0, loops = 0;
+        bool widened = fleet == 1;
         var log = new List<string>();
+        // What each train brings to the city on its present trip besides food.
+        var brings = new Dictionary<int, Resource[]>();
         string Minutes() => $"{game.Tick / 1200.0:0}";
+        void Use(Session next) => (game, railway, industry) = (next, next.Railway, next.Railway.Industry);
+        TrainView Train(int id) => railway.Trains.Single(t => t.Id == id);
         bool Affordable() => built < 4 && plan.Lengths[built] / 100 + 4 < Steel(game) + industry.SpareTrackMm / 100_000;
         void Build()
         {
@@ -572,7 +649,6 @@ internal static class IndustryTests
                     var trial = Session.FromJson(game.ToJson());
                     if (spur.Any(c => Try(trial, c) != null)) continue;
                     Do(game, spur);
-                    spurs++;
                     break;
                 }
             if (!Place(game, plan.Actors[built])) throw new Exception("No place for a station");
@@ -581,26 +657,35 @@ internal static class IndustryTests
             Do(game, $"depot add {Math.Round(end.X)} {Math.Round(end.Y)}");
             log.Add($"place {built} at {Minutes()} min");
         }
-        // First food for coal and coal for steel, until there is enough for the next place and a full train.
-        // Then steel for food and food for people. While coal waits at the mine, the train need not go home.
-        const string grow = "1+food 2 3 2", home = "1+food 2 3 4 5 4+food 3+ 2-food+coal", loop = "3 4 5 4+food 3+ 2-food+coal";
-        bool Full() => built == 4 && railway.Trains[0].Wagons >= railway.WagonLimit;
-        string route = "";
-        void Go(string next) { if (route != next) Do(game, $"train route 1 {route = next}"); }
-        // 60 t of coal become 20 t of steel and 80 t of food.
-        WagonKind Wanted(TrainView t) => t.Cars[0] > 3 * t.Cars[2] ? WagonKind.Flat : 4 * t.Cars[0] < 3 * t.Cars[1] ? WagonKind.Open : WagonKind.Covered;
+        // Two flat wagons, because steel goes to the farm and to the city, and as many open as covered ones.
+        WagonKind Wanted(TrainView t) => t.Cars[2] < (t.Wagons < 5 ? 1 : 2) ? WagonKind.Flat : t.Cars[0] <= t.Cars[1] ? WagonKind.Open : WagonKind.Covered;
+        // What the city still lacks for this step and the next one, without what is on the way.
+        bool Lacks(Resource r, int train)
+        {
+            var city = industry.Find(plan.Actors[3])!;
+            long coming = railway.Trains.Where(t => t.Id != train && brings.GetValueOrDefault(t.Id, []).Contains(r)).Sum(t => t.Cars[(int)Industry.WagonFor(r)] * 20L) * Industry.WorkPercent(city);
+            return Industry.NeedsOf(city).FirstOrDefault(n => n.Resource == r) is { } need && city.Fed[(int)r] + coming < need.Tonnes * Math.Min(2, railway.Rules.PeopleGoal - city.Size) * 100;
+        }
+        // From the mine to the city and back, or only to the steelworks if the city lacks nothing. Until every train is there and long, steel is saved.
+        void Trip(int id)
+        {
+            bool saving = railway.Trains.Length < fleet || railway.Trains.Any(t => t.Wagons < railway.WagonLimit - industry.Longer);
+            brings[id] = saving ? [] : [.. new[] { Resource.Food, Resource.Coal, Resource.Steel }.Where(r => Lacks(r, id))];
+            // Steel buys food only while little lies at the farm.
+            string works = brings[id].Contains(Resource.Coal) ? "3+steel" : "3", farm = Goods(game, 4, Resource.Food) < 100 ? "4" : "4+food";
+            Do(game, $"train route {id} " + (brings[id].Length > 0 ? $"{works} {(brings[id].Contains(Resource.Steel) ? "4+food" : farm)} 5 4+food 3-steel 2-food+coal" :
+                Goods(game, 2, Resource.Coal) >= 60 ? "3-coal 2-food+coal" : $"3 {farm} 3-steel 2-food+coal"));
+        }
         Build();
         if (Affordable()) Build();
-        Go(built == 1 ? "1-coal+food 2" : grow);
-        Do(game, "train start 1");
+        // First food for coal and coal for steel, until there is enough for the next place.
+        string Grow() => built == 1 ? "train route 1 1-coal+food 2" : "train route 1 1+food 2 3 2";
+        Do(game, Grow(), "train start 1");
+        string complete = "no";
         while (industry.FinishedAt == null && game.Tick < 20 * 3600 * 9)
         {
             game.Run(20);
-            if (reload && game.Tick % 4460 == 0)
-            {
-                game = Session.FromJson(game.ToJson());
-                (railway, industry) = (game.Railway, game.Railway.Industry);
-            }
+            if (reload && game.Tick % 4460 == 0) Use(Session.FromJson(game.ToJson()));
             foreach (var c in industry.Contracts.Where(c => c.Stage == ContractStage.Offered)) Do(game, $"contract accept {c.Id}");
             while (industry.Offers is [var offer, ..])
             {
@@ -611,25 +696,48 @@ internal static class IndustryTests
             while (!industry.Hand.IsEmpty)
                 Do(game, Industry.GoesOnPlace(industry.Hand[0]) ? $"card play 1 actor {plan.Actors[..3].Select(id => industry.Find(id)!).MinBy(Industry.WorkPercent)!.Id}" :
                     $"card play 1 depot 1{(industry.Hand[0] == CardKind.Wagons ? " " + Wanted(railway.Trains[0]).ToString().ToLowerInvariant() : "")}");
-            var train = railway.Trains[0];
-            bool more = built == 4 && train.Wagons < railway.WagonLimit && (Steel(game) >= 5 || industry.SpareWagons[(int)Wanted(train)] > 0);
-            if (route == loop && train is { AtStation: true, NextStation: 2 } && Goods(game, 2, Resource.Coal) < 60) Go(home);
-            if (route == home && train is { AtStation: true, NextStation: 2 } && Goods(game, 2, Resource.Coal) >= 150) Go(loop);
-            if (train is not { AtStation: true, NextStation: 1 }) continue;
-            if (!more && !Affordable()) { Go(Full() ? home : grow); continue; }
-            // Track in use cannot be changed, so the train goes home first.
-            Do(game, "train send 1 1");
-            while (railway.Trains[0].Mode != TrainMode.Idle) game.Run(20);
-            if (more)
+            // Another train starts small and grows like the first one.
+            if (built == 4 && widened && railway.Trains.Length < fleet && Steel(game) >= Railway.LocomotiveSteel + 3 * Railway.WagonSteel)
             {
-                Do(game, $"train attach 1 {Wanted(train).ToString().ToLowerInvariant()}");
+                Do(game, "train create 1");
+                int id = railway.Trains[^1].Id;
+                Do(game, $"train attach {id} locomotive", $"train attach {id} covered", $"train attach {id} open 2", $"train route {id} 1+food 2", $"train start {id}");
+                log.Add($"train {railway.Trains.Length} at {Minutes()} min");
             }
-            if (Affordable()) Build();
-            Go(Full() ? home : grow);
-            Do(game, "train start 1");
+            if (complete == "no" && railway.Trains.Length == fleet && railway.Trains.All(t => t.Wagons >= railway.WagonLimit - industry.Longer)) complete = Minutes();
+            foreach (int id in railway.Trains.Select(t => t.Id))
+            {
+                var train = Train(id);
+                bool more = built == 4 && train.Wagons < railway.WagonLimit && (Steel(game) >= 2 * Railway.WagonSteel || industry.SpareWagons[(int)Wanted(train)] > 0);
+                bool widen = built == 4 && !widened && Steel(game) >= 10;
+                if (built == 4 && train is { AtStation: true, NextStation: 2 })
+                {
+                    // Home for a wagon, for longer track or because the mine has no coal without food.
+                    bool home = more || widen || Goods(game, 2, Resource.Coal) + train.Cargo[(int)Resource.Coal] < 20;
+                    if (home && train.Route.Length > 2) { brings[id] = []; Do(game, $"train route {id} 1+food 2"); }
+                    else Trip(id);
+                }
+                if (train is not { AtStation: true, NextStation: 1 } || !more && !widen && !Affordable()) continue;
+                // Track in use cannot be changed, so the train goes home first.
+                Do(game, $"train send {id} 1");
+                for (int i = 0; Train(id).Mode != TrainMode.Idle; i++) { if (i == 5000) throw new Exception($"Train {id} cannot get home with {options}: {railway.Explain(Train(id))}"); game.Run(20); }
+                if (widen)
+                {
+                    foreach (var piece in plan.Pieces) if (Steel(game) >= 5 && AddLoop(ref game, piece[^1])) loops++;
+                    Use(game);
+                    if (loops == 0) throw new Exception($"No room for a passing loop with {options}");
+                    widened = true;
+                    log.Add($"{loops} loops at {Minutes()} min");
+                }
+                while (more && Train(id).Wagons < railway.WagonLimit && Try(game, $"train attach {id} {Wanted(Train(id)).ToString().ToLowerInvariant()}") == null) { }
+                if (Affordable()) Build();
+                Do(game, built == 4 ? $"train route {id} 1+food 2" : Grow(), $"train start {id}");
+            }
         }
-        string cars = string.Join('/', railway.Trains[0].Cars);
-        if (industry.FinishedAt == null) throw new Exception($"No victory with {options}: {industry.PeopleSettled} people, wagons {cars}, steel {Steel(game)}, {string.Join(", ", log)}, {railway.Explain(railway.Trains[0])}");
-        return new(game.ToJson(), $"{options}: {plan.Lengths.Sum():0} m of line, {string.Join(", ", log)}, {spurs} spurs, {contracts} contracts, wagons {cars}, 10 people after {Minutes()} min");
+        string cars = string.Join(" and ", railway.Trains.Select(t => string.Join('/', t.Cars)));
+        log.Add($"long trains at {complete} min");
+        string summary = $"{options}: {plan.Lengths.Sum():0} m of line, {string.Join(", ", log)}, {contracts} contracts, wagons {cars}, stocks {string.Join(' ', plan.Actors.Select(a => Industry.Ready(industry.Find(a)!)))}";
+        if (industry.FinishedAt is not { } at) throw new Exception($"No victory with {summary}: {industry.PeopleSettled} people, steel {Steel(game)}, {string.Join(", ", railway.Trains.Select(t => railway.Explain(t)))}");
+        return new(game.ToJson(), $"{summary}, 10 people after {Minutes()} min", at / 1200.0);
     }
 }

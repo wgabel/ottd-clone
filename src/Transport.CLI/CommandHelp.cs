@@ -82,7 +82,7 @@ internal static class CommandHelp
                 "\nThe train may start to either side, or only to the side of X3 Y3 with --towards.", "route find -100 200 100 200")
         ]),
         ("Places, contracts and cards", [
-            new("actor list", "", $"List places with what they take and give, what they make a day and their stock.\nA city makes a People card from every {Industry.FoodForPeople} t of food."),
+            new("actor list", "", $"List places with what they take and give, what they make a day and their stock.\nA city grows each time everything that it needs has arrived, and each step makes one People card.\nneeds_t shows what has arrived for this step. next_step_adds shows what the city will need as well after it."),
             new("contract list", "", "List contracts that are offered, taken and completed. A new one comes about every 10 minutes."),
             new("contract accept", "N", "Take contract N. Only what arrives from now on counts. The place pays as usual, and a completed contract lets you choose one of three cards.", "contract accept 1"),
             new("card list", "", "List the cards in your hand and the three to choose from."),
@@ -99,7 +99,7 @@ internal static class CommandHelp
             new("train create", "DEPOT", "Create an empty train in a depot. Trains are numbered from 1.", "train create 1"),
             new("train attach", "N locomotive|open|covered|flat [COUNT]", $"Add a locomotive or wagons to a train parked in a depot. A train has at most one locomotive." +
                 $"\nOpen wagons carry coal, iron and scrap, covered ones food and flat ones steel. Each holds {Industry.WagonLoad} t." +
-                $"\nIn the complete game a wagon costs {Railway.WagonSteel} t of steel from connected stations, and locomotives come only from cards." +
+                $"\nIn the complete game a wagon costs {Railway.WagonSteel} t and a locomotive {Railway.LocomotiveSteel} t of steel from connected stations. Spare ones from cards are used first." +
                 $"\nEach vehicle takes up {railway.Rules.VehicleLength} m. COUNT is for wagons and defaults to 1.", "train attach 1 open 4"),
             new("train detach", "N locomotive|open|covered|flat [COUNT]", "Take a locomotive or wagons off a train parked in a depot. The steel goes to a connected station. Cargo that no longer fits is lost.", "train detach 1 open"),
             new("train send", "N DEPOT", "Send a train to a depot, where it parks. It keeps its route. A parked train leaves when the first block is free.", "train send 1 2"),

@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert observed == run("--session", "copy one.json", *query)
         assert query[0] not in ("block", "route") or observed in live, query
     assert "tick=360" in run(*session, "world", "status")
-    assert json.loads((folder/"working.json").read_text())["Version"] == 14
+    assert json.loads((folder/"working.json").read_text())["Version"] == 15
     print("PASS save, load and queries across processes")
 
     # Two trains pass each other. Every command runs in its own process and continues from the saved game.
@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run(*climb, "land", "show", "8233", "10356") == "at=8233,10356 height_m=14.397 rock=False water=False\n"
     before = (folder/"hills.json").read_bytes()
     assert "Too steep" in run(*climb, "track", "build", "7600", "9900", "7760", "9900", fail=True)
-    assert "rock" in run(*climb, "track", "build", "8300", "10000", "8420", "10000", fail=True)
+    assert "Rock" in run(*climb, "track", "build", "8300", "10000", "8420", "10000", fail=True)
     assert before == (folder/"hills.json").read_bytes()
     limits = "world create --craters none --max-slope {} --max-digging {} --rock-height {}\ntrack preview 7600 9900 7760 9900\nworld status\n"
     assert "valid=True" in run("--script", "-", stdin=limits.format(8, 20, 500)) and "valid=False" in run("--script", "-", stdin=limits.format(7, 20, 500))
@@ -135,6 +135,26 @@ with tempfile.TemporaryDirectory() as tmp:
     run(*game, "simulation", "run", "4000")
     run(*game, "contract", "accept", "1")
     assert "already" in run(*game, "contract", "accept", "1", fail=True) and "contract=1 stage=taken" in run(*game, "contract", "list")
+    # A city grows in steps and wants more kinds of goods, and a locomotive costs steel. The second half continues from a save.
+    grown = run("--script", str(root/"examples/growing-city.rail"))
+    for text in ("trade=1food size=0 needs_t=food:0/60 next_step_adds=none", "trade=1food size=2 needs_t=food:0/60 next_step_adds=coal",
+                 "trade=1food,1coal size=5 needs_t=food:0/60,coal:120/60 next_step_adds=steel", "trade=1food,1coal,1steel size=7", "hand=7"): assert text in grown, text
+    lines, city = (root/"examples/growing-city.rail").read_text().splitlines(), ("--session", "city.json")
+    half = lines.index("simulation run 12000") + 1
+    run(*city, "--script", "-", stdin="\n".join(lines[:half]))
+    steel = lambda: run(*city, "world", "status").split(" steel_t=")[1].split()[0]
+    assert steel() == "91" and "can have one locomotive" in run(*city, "train", "attach", "2", "locomotive", fail=True)
+    run(*city, "train", "detach", "2", "locomotive")
+    assert steel() == "111"
+    run(*city, "train", "attach", "2", "locomotive")
+    assert steel() == "91"
+    run(*city, "--script", "-", stdin="\n".join(lines[half:]))
+    for listed in ("train", "actor", "station"): assert run(*city, listed, "list") in grown, listed
+    # Too little steel buys nothing. A spare locomotive is used first.
+    poor = "world create --game --craters none --start-steel 19 --start-locomotives {}\ntrain create 1\ntrain attach 2 locomotive\nworld status\n"
+    assert "20 t of steel" in run("--script", "-", stdin=poor.format(0), fail=True)
+    assert "steel_t=19 spare_track_m=0.000 spare_locomotives=0" in run("--script", "-", stdin=poor.format(1))
+    print("PASS a growing city and the price of a locomotive across processes")
     small = run("--script", "-", stdin="world create --game --people-goal 7 --start-food 9 --start-coal 8 --start-steel 1 --start-track 99 --start-wagons 2 --wagon-limit 3 --stop-time 1\nworld status\n")
     assert "people_goal=7 start_food_t=9 start_coal_t=8 start_steel_t=1 start_track_m=99 start_locomotives=0 start_wagons=2 wagon_limit=3 stop_time_s=1" in small
     assert "needs --game" in run("world", "create", "--people-goal", "7", fail=True) and "no actors" in run("world", "create", "--game", "--pine-crossing", "--mountains", "flat", fail=True)
@@ -247,7 +267,7 @@ world status
     assert "Missing value" in run("world", "create", "--style", fail=True)
     assert "Unknown world option" in run("world", "create", "--cars", "2", fail=True)
     assert "pine_forest=True" in run("--script", "-", stdin="world create --pine-crossing --craters none\nworld status\ntrack undo\n")
-    for version in range(1, 13):
+    for version in range(1, 15):
         (folder/"old.json").write_text(json.dumps(dict(Version=version, Seed=12345, Tick=0, Edits=[])))
         assert f"format {version}" in run("--session", "old.json", "world", "status", fail=True)
     for text in ("", "[]", "{", "{}", "null", '{"Version":11}', '{"Version":11,"Seed":1,"Tick":0,"Railway":null}'):

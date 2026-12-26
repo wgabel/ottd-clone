@@ -726,6 +726,34 @@ public partial class Main
         routed &= inspector.Station == 1 && inspector.Actor == null;
         if (!passed("Trade food for coal with typed wagons", routed)) return false;
 
+        // A larger city shows a bar for each need, looks different and tells when it grows. A locomotive costs steel.
+        string small = game.ToJson();
+        var larger = System.Text.Json.Nodes.JsonNode.Parse(small)!;
+        var town = larger["Railway"]!["Industry"]!["Actors"]![4]!;
+        (town["Size"], town["Fed"]![0]) = (5, 5900);
+        town["Fed"]![3] = 5900;
+        Start(Session.FromJson(larger.ToJsonString()));
+        inspector.Choose(null, null, 5);
+        Refresh();
+        bool grows = inspector.Text.Contains("Has grown 5 times") && inspector.Text.Contains("59 of 60 t of coal") && !inspector.Text.Contains("steel") && places.Smoking == 3 && notice?.Contains("has grown") != true;
+        (town["Size"], town["Fed"]![0]) = (6, 0);
+        town["Fed"]![3] = 0;
+        Start(Session.FromJson(larger.ToJsonString()));
+        inspector.Choose(null, null, 5);
+        Refresh();
+        grows &= inspector.Text.Contains("0 of 20 t of steel") && places.Smoking == 3;
+        Start(Session.FromJson(small));
+        Apply("train", "create", "1");
+        inspector.Choose(trains[^1].Id, null);
+        Refresh();
+        int saved = railway.SteelFrom(0);
+        grows &= inspector.Press("Engine") == saved >= Railway.LocomotiveSteel && railway.SteelFrom(0) == saved - (saved >= Railway.LocomotiveSteel ? Railway.LocomotiveSteel : 0);
+        Refresh();
+        Start(Session.FromJson(small));
+        Refresh();
+        industry = railway.Industry;
+        if (!passed("Show a growing city and the price of a locomotive", grows)) return false;
+
         // One stop of the route gets other orders, and a wagon costs steel.
         Apply("train", "send", "1", "1");
         for (int i = 0; i < 1000 && trains[0].Mode != TrainMode.Idle; i++) Advance(10);

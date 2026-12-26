@@ -18,7 +18,8 @@ internal partial class Inspector : PanelContainer
     // Stops that the player has chosen and not yet given to the train. One of them is open and shows what it does.
     private readonly List<Stop> plan = [];
     private int? stop, open;
-    private ProgressBar? fed;
+    // One bar for each thing that a city needs.
+    private readonly List<(Resource Resource, ProgressBar Bar)> fed = [];
     private Railway railway = null!;
     public string Text => status.Text;
 
@@ -74,10 +75,10 @@ internal partial class Inspector : PanelContainer
         {
             if (railway.Industry.Find(place) is not { } actor) { Choose(null, null); return; }
             Contract[] contracts = [.. railway.Industry.Contracts.Where(c => c.Actor == place && c.Stage != ContractStage.Completed)];
-            Rebuild($"actor {place} {string.Join(',', contracts.AsEnumerable())}", () => BuildActor(actor, contracts));
+            Rebuild($"actor {place} {actor.Size} {string.Join(',', contracts.AsEnumerable())}", () => BuildActor(actor, contracts));
             status.Text = Describe(actor);
             status.Visible = status.Text != "";
-            if (fed != null) fed.Value = actor.Fed / 100.0;
+            foreach (var (r, bar) in fed) bar.Value = actor.Fed[(int)r] / 100.0;
         }
         else if (Station is { } here)
         {
@@ -101,12 +102,25 @@ internal partial class Inspector : PanelContainer
             row.AddChild(new Label { Text = "\u2192" });
             Amount(row, deal.Get, recipe.Gives!.Value);
         }
-        if (recipe.RaisesPeople)
+        foreach (var need in Industry.NeedsOf(a))
         {
-            fed = new() { MaxValue = Industry.FoodForPeople, Step = 0.01, CustomMinimumSize = new(300, 26), ShowPercentage = false, TooltipText = $"{Industry.FoodForPeople} t of food make a People card" };
-            fed.AddThemeStyleboxOverride("background", GameBar.Panel("26405a", 4, 4, 6));
-            fed.AddThemeStyleboxOverride("fill", GameBar.Panel("a8527a", 4, 4, 6));
-            body.AddChild(fed);
+            var row = Row();
+            row.AddChild(new GoodsIcon(need.Resource));
+            var bar = new ProgressBar
+            {
+                MaxValue = need.Tonnes, Step = 0.01, CustomMinimumSize = new(270, 26), SizeFlagsVertical = SizeFlags.ShrinkCenter, ShowPercentage = false,
+                TooltipText = $"The city needs {need.Tonnes} t of {need.Resource.Name()} to grow. It grows when every bar is full, and that makes a People card"
+            };
+            bar.AddThemeStyleboxOverride("background", GameBar.Panel("26405a", 4, 4, 6));
+            bar.AddThemeStyleboxOverride("fill", GameBar.Panel("a8527a", 4, 4, 6));
+            row.AddChild(bar);
+            fed.Add((need.Resource, bar));
+        }
+        if (Industry.NextNeedsOf(a).ToArray() is { Length: > 0 } later)
+        {
+            var row = Row();
+            row.AddChild(new Label { Text = "Next step also needs" });
+            foreach (var need in later) { row.AddChild(new Label { Text = $"{need.Tonnes} t" }); row.AddChild(new GoodsIcon(need.Resource)); }
         }
         foreach (var c in contracts)
         {
@@ -139,7 +153,11 @@ internal partial class Inspector : PanelContainer
         var recipe = Industry.RecipeOf(a.Kind);
         string Stock(Resource r) => $"{a.Stock[(int)r] / Industry.Tonne} t of {r.Name()}";
         var lines = new List<string>();
-        if (recipe.RaisesPeople) lines.Add($"{a.Fed / 100.0:0.#} of {Industry.FoodForPeople} t for the next People card");
+        if (recipe.Grows)
+        {
+            lines.Add(a.Size == 0 ? "Has not grown yet" : $"Has grown {a.Size} {(a.Size == 1 ? "time" : "times")}");
+            foreach (var n in Industry.NeedsOf(a)) lines.Add($"{a.Fed[(int)n.Resource] / 100.0:0.#} of {n.Tonnes} t of {n.Resource.Name()}");
+        }
         else if (!recipe.Lasts) lines.Add($"{Stock(recipe.Gives!.Value)} left");
         else
         {
@@ -158,7 +176,8 @@ internal partial class Inspector : PanelContainer
         if (built == wanted) return;
         built = wanted;
         foreach (var child in body.GetChildren()) { body.RemoveChild(child); child.QueueFree(); }
-        (goals, fed) = (null, null);
+        goals = null;
+        fed.Clear();
         build();
         Show();
         // Text that wraps gets its height on the next frame.
@@ -193,7 +212,10 @@ internal partial class Inspector : PanelContainer
         if (parked)
         {
             var engine = Line("Locomotive");
-            Button(engine, t.Locomotive ? "Remove" : "Add", "A train has one locomotive", () => Order(["train", t.Locomotive ? "detach" : "attach", id, "locomotive"])).Disabled = !t.Locomotive && railway.Rules.Industry && railway.Industry.SpareLocomotives == 0;
+            string cost = !railway.Rules.Industry || t.Locomotive ? "" : railway.Industry.SpareLocomotives > 0 ? "\nUses a spare one" : $"\nCosts {Railway.LocomotiveSteel} t of steel. Connected stations have {steel} t";
+            var add = Button(engine, t.Locomotive ? "Remove" : "Add", "A train has one locomotive" + cost, () => Order(["train", t.Locomotive ? "detach" : "attach", id, "locomotive"]));
+            add.Name = "Engine";
+            add.Disabled = !t.Locomotive && railway.Rules.Industry && railway.Industry.SpareLocomotives == 0 && steel < Railway.LocomotiveSteel;
             foreach (var kind in Industry.WagonKinds)
             {
                 string word = kind.ToString().ToLowerInvariant();

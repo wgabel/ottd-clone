@@ -11,19 +11,23 @@ public enum CardKind { Track, Locomotive, Wagons, Equipment, Faster, Longer, Peo
 // The place takes Pay tonnes and hands over Get tonnes of what it gives.
 public sealed record Deal(Resource Takes, int Pay, int Get);
 
+// Tonnes of a resource that a city needs for each step of its growth, once it has grown From times.
+public sealed record Need(Resource Resource, int Tonnes, int From);
+
 // All that differs between kinds of places. PerDay is made from nothing. A place that can use supplies makes up to
 // FromSupplies more, each tonne from one of coal and one of iron or scrap. A place that makes nothing is a deposit and
 // disappears once Start has been handed out.
 public sealed record Recipe(ImmutableArray<Deal> Deals, Resource? Gives, int PerDay = 0, int FromSupplies = 0, int Start = 0)
 {
-    public bool Lasts => Gives == null || PerDay > 0;
-    // Food turns into people here.
-    public bool RaisesPeople => Gives == null;
+    // A place with needs grows. Each step makes one People card.
+    public ImmutableArray<Need> Needs { get; init; } = [];
+    public bool Grows => !Needs.IsEmpty;
+    public bool Lasts => Grows || PerDay > 0;
 }
 
-// Stock is counted in parts of a tonne and listed by resource. Fed is the progress towards the next People card, in
-// hundredths of a tonne of food.
-public sealed record ActorState(int Id, ActorKind Kind, int X, int Y, ImmutableArray<long> Stock, int Equipment, int People, int Fed);
+// Stock is counted in parts of a tonne and listed by resource. Size is how many times the place has grown. Fed is
+// what has arrived for the next step, by resource and in hundredths of a tonne.
+public sealed record ActorState(int Id, ActorKind Kind, int X, int Y, ImmutableArray<long> Stock, int Equipment, int People, int Size, ImmutableArray<long> Fed);
 
 public enum ContractStage { Offered, Taken, Completed }
 // A place asks for goods. Only what arrives after the player has taken the contract counts. At is the tick of the offer.
@@ -48,8 +52,6 @@ public sealed class Industry
     // Track keeps this far from the middle of an actor, and a station serves an actor within reach.
     public const int Footprint = 45, Reach = 120;
     public const int TrackCard = 1000, WagonCard = 2, EquipmentPercent = 30, PeoplePercent = 50, FasterPercent = 15;
-    // Food for one People card.
-    public const int FoodForPeople = 60;
     // Ticks between two contracts, how far one may come earlier or later, and how many wait for an answer at most.
     public const int ContractEvery = 10 * TicksPerDay, ContractSpread = 2 * TicksPerDay, MostOffered = 3;
 
@@ -67,13 +69,19 @@ public sealed class Industry
         [ActorKind.CoalMine] = new([new(Resource.Food, 1, 2)], Resource.Coal, 20, Start: 100),
         [ActorKind.IronMine] = new([new(Resource.Food, 1, 2)], Resource.Iron, 20, Start: 100),
         [ActorKind.Steelworks] = new([new(Resource.Coal, 3, 1), new(Resource.Iron, 3, 1), new(Resource.Scrap, 3, 1)], Resource.Steel, 4, FromSupplies: 20, Start: 40),
-        [ActorKind.City] = new([new(Resource.Food, 1, 0)], null),
+        [ActorKind.City] = new([], null) { Needs = [new(Resource.Food, 60, 0), new(Resource.Coal, 60, 3), new(Resource.Steel, 20, 6)] },
         [ActorKind.Farm] = new([new(Resource.Steel, 1, 4)], Resource.Food, 20, Start: 100),
         [ActorKind.OwnFarm] = new([], Resource.Food, 4),
         [ActorKind.ScrapPile] = new([new(Resource.Food, 1, 2)], Resource.Scrap, Start: 160),
         [ActorKind.Wreck] = new([new(Resource.Food, 1, 2)], Resource.Scrap, Start: 400)
     }.ToImmutableDictionary();
     public static Recipe RecipeOf(ActorKind kind) => Recipes[kind];
+
+    // What a place needs for its next step, and what the step after that adds.
+    public static IEnumerable<Need> NeedsOf(ActorState actor) => RecipeOf(actor.Kind).Needs.Where(n => n.From <= actor.Size);
+    public static IEnumerable<Need> NextNeedsOf(ActorState actor) => RecipeOf(actor.Kind).Needs.Where(n => n.From == actor.Size + 1);
+    // What a place takes now. A city gives nothing at once for what it needs.
+    public static IEnumerable<Deal> DealsOf(ActorState actor) => RecipeOf(actor.Kind).Deals.Concat(NeedsOf(actor).Select(n => new Deal(n.Resource, 1, 0)));
 
     // Whether some place always makes more of it. Contracts ask for nothing else.
     private static bool Endless(Resource resource) => Recipes.Values.Any(r => r.Gives == resource && r.PerDay > 0);
@@ -122,7 +130,9 @@ public sealed class Industry
                     (recipe.Gives == r ? recipe.Lasts ? Storage : recipe.Start : Supplies(a.Kind, r) ? MostStock : 0)) &&
                 (recipe.Lasts || a.Stock[(int)recipe.Gives!] > 0) &&
                 a.Equipment is >= 0 and < MostCards && a.People is >= 0 and < MostCards && (recipe.Lasts || a.Equipment + a.People == 0) &&
-                a.Fed >= 0 && a.Fed < (recipe.RaisesPeople ? FoodForPeople * 100 : 1), $"actor {a.Id}");
+                a.Size >= 0 && a.Size < (recipe.Grows ? MostCards : 1) && !a.Fed.IsDefault && a.Fed.Length == Resources.Length &&
+                Resources.All(r => a.Fed[(int)r] >= 0 && a.Fed[(int)r] <= (NeedsOf(a).Any(n => n.Resource == r) ? MostStock : 0)) &&
+                !(recipe.Grows && HasAll(a.Fed, NeedsOf(a))), $"actor {a.Id}");
             actors.Add(a);
         }
         Require(state.SpareTrackMm is >= 0 and < long.MaxValue / 4 && state.SpareLocomotives is >= 0 and < int.MaxValue / 2 && state.SpareWagons.Length == WagonKinds.Length &&
@@ -130,7 +140,7 @@ public sealed class Industry
         int last = 0;
         foreach (var c in state.Contracts)
         {
-            Require(c != null && c.Id > last && Find(c.Actor) is { } giver && Enum.IsDefined(c.Resource) && RecipeOf(giver.Kind).Deals.Any(d => d.Takes == c.Resource) &&
+            Require(c != null && c.Id > last && Find(c.Actor) is { } giver && Enum.IsDefined(c.Resource) && DealsOf(giver).Any(d => d.Takes == c.Resource) &&
                 c.Amount > 0 && c.At > 0 && c.At <= tick && Enum.IsDefined(c.Stage) && (c.Stage switch
                 {
                     ContractStage.Offered => c.Delivered == 0, ContractStage.Taken => c.Delivered >= 0 && c.Delivered < c.Amount, _ => c.Delivered == c.Amount
@@ -230,7 +240,7 @@ public sealed class Industry
                 return;
             }
             var random = new Dice(seed, 0xA5C0, unchecked((int)nextContract));
-            var asks = actors.Where(a => RecipeOf(a.Kind).Lasts).SelectMany(a => RecipeOf(a.Kind).Deals.Where(d => Endless(d.Takes)).Select(d => (a.Id, d.Takes))).ToArray();
+            var asks = actors.Where(a => RecipeOf(a.Kind).Lasts).SelectMany(a => DealsOf(a).Where(d => Endless(d.Takes)).Select(d => (a.Id, d.Takes))).ToArray();
             var (giver, resource) = asks[random.Below(asks.Length)];
             Contracts = Contracts.Add(new(Contracts.IsEmpty ? 1 : Contracts[^1].Id + 1, giver, resource, 60 + 20 * random.Below(4), 0, ContractStage.Offered, DueAt(nextContract)));
             nextContract++;
@@ -269,7 +279,7 @@ public sealed class Industry
         Settle(tick);
         var actor = Find(id)!;
         var recipe = RecipeOf(actor.Kind);
-        if (recipe.Deals.FirstOrDefault(d => d.Takes == resource) is not { } deal) return (0, 0);
+        if (DealsOf(actor).FirstOrDefault(d => d.Takes == resource) is not { } deal) return (0, 0);
         int times = offered / deal.Pay;
         if (deal.Get > 0) times = Math.Min(times, Ready(actor) / deal.Get);
         if (times == 0) return (0, 0);
@@ -277,18 +287,27 @@ public sealed class Industry
         var stock = actor.Stock.ToBuilder();
         if (recipe.Gives is { } gives) stock[(int)gives] -= given * Tonne;
         if (Supplies(actor.Kind, resource)) stock[(int)resource] += taken * Tonne;
-        int fed = actor.Fed;
-        if (recipe.RaisesPeople)
-        {
-            long full = fed + (long)taken * WorkPercent(actor);
-            for (; full >= FoodForPeople * 100; full -= FoodForPeople * 100) Hand = Hand.Add(CardKind.People);
-            fed = (int)full;
-        }
-        Keep(actor with { Stock = stock.ToImmutable(), Fed = fed });
+        actor = actor with { Stock = stock.ToImmutable() };
+        Keep(recipe.Grows ? Grow(actor with { Fed = actor.Fed.SetItem((int)resource, actor.Fed[(int)resource] + (long)taken * WorkPercent(actor)) }) : actor);
         Count(id, resource, taken);
         // An empty deposit disappears.
         if (!recipe.Lasts && stock[(int)recipe.Gives!] == 0) actors.RemoveAll(a => a.Id == id);
         return (taken, given);
+    }
+
+    private static bool HasAll(ImmutableArray<long> fed, IEnumerable<Need> needs) => needs.All(n => fed[(int)n.Resource] >= n.Tonnes * 100);
+
+    // Takes a step each time everything for it has arrived. What is left over counts for the next one.
+    private ActorState Grow(ActorState a)
+    {
+        while (HasAll(a.Fed, NeedsOf(a)))
+        {
+            var fed = a.Fed.ToBuilder();
+            foreach (var n in NeedsOf(a)) fed[(int)n.Resource] -= n.Tonnes * 100;
+            a = a with { Size = a.Size + 1, Fed = fed.ToImmutable() };
+            Hand = Hand.Add(CardKind.People);
+        }
+        return a;
     }
 
     // The player's own farm asks for nothing.

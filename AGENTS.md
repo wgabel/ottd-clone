@@ -14,7 +14,7 @@ Give each restriction an owner and a reason. Derive geometric and operational li
 
 Consult [the skill index and verification commands](docs/AGENT_SKILLS.md) and read the relevant local guides before substantive work. On Linux, `tools/check-linux.sh` runs every check and `tools/setup-linux.sh` installs missing tools. Follow the project contracts below. Report fresh results and untested areas.
 
-- Keep the simulation lightweight. Trains carry cargo. [People are a card](docs/GAME_DESIGN.md#people) that cities make from food, and no train carries them. Do not simulate individual citizens, commuting or passengers who choose their own route. People drawn as decoration remain client-only.
+- Keep the simulation lightweight. Trains carry cargo. [People are a card](docs/GAME_DESIGN.md#people) that cities make when they grow, and no train carries them. Do not simulate individual citizens, commuting or passengers who choose their own route. People drawn as decoration remain client-only.
 - The place decides who owns goods. Loaded into a player's train or unloaded into their warehouse, goods are the player's. Unloaded into a map actor's warehouse they are that actor's and the player cannot take them back. An actor must allow unloading, through a contract, a trade or its own operating need.
 - Never reserve goods and never track customer-owned cargo on a train. Lost cargo is the player's loss and leaves the contract unchanged.
 - There is no money. Trade, rewards and penalties use goods, services, access or trust.
@@ -231,6 +231,7 @@ dotnet run --project src/Transport.CLI -- --script examples/hills.rail
 dotnet run --project src/Transport.CLI -- --script examples/lakes.rail
 dotnet run --project src/Transport.CLI -- --script examples/craters.rail
 dotnet run --project src/Transport.CLI -- --script examples/game.rail
+dotnet run --project src/Transport.CLI -- --script examples/growing-city.rail
 dotnet run --project src/Transport.CLI -- --script examples/change-line.rail
 dotnet run --project src/Transport.CLI -- --script examples/curves.rail
 dotnet run --project tests/Transport.DeterminismTests -c Release

@@ -190,7 +190,7 @@ public partial class Main : Node3D
         ShowStart();
         Refresh();
         ShowScenery(true);
-        Tell($"Map {seed}. Feed a city and settle {railway.Rules.PeopleGoal} People cards");
+        Tell($"Map {seed}. Help the city grow and settle {railway.Rules.PeopleGoal} People cards");
     }
 
     // The first station.
@@ -277,6 +277,7 @@ public partial class Main : Node3D
         posts.Visible = models.Visible = showRails;
         places.Display(railway, inspector.Actor, inspector.Station);
         contracts.Display(railway.Industry);
+        TellGrowth();
         inspector.Display(railway, trains, paused);
         pausePanel.Visible = paused && workshop == null;
         cards.Display(railway.Industry);
@@ -327,6 +328,22 @@ public partial class Main : Node3D
         captionDue = Time.GetTicksMsec() + 100;
         if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    Q/E rotate    Drag pan    Wheel zoom    F10 style"; return; }
         caption.Text = notice ?? Hint();
+    }
+
+    // How often each city of this game had grown at the last look.
+    private (Session? Game, int[] Sizes) grown;
+    private void TellGrowth()
+    {
+        var all = railway.Industry.Actors;
+        int[] sizes = [.. all.Where(a => Industry.RecipeOf(a.Kind).Grows).Select(a => a.Size)];
+        var before = grown;
+        if (ReferenceEquals(before.Game, game) && before.Sizes.SequenceEqual(sizes)) return;
+        grown = (game, sizes);
+        // A game that was just opened tells nothing.
+        if (!ReferenceEquals(before.Game, game)) return;
+        var city = all.Where(a => Industry.RecipeOf(a.Kind).Grows).Zip(before.Sizes).First(p => p.First.Size != p.Second).First;
+        string more = string.Join(" and ", Industry.NeedsOf(city).Where(n => n.From == city.Size).Select(n => n.Resource.Name()));
+        Tell($"The city has grown and gives you a People card{(more == "" ? "" : $". It now needs {more} too")}");
     }
 
     private void Tell(string message)

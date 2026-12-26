@@ -123,8 +123,29 @@ internal static class Models
         return s.Both(false);
     }
 
+    // The houses of a city in the order in which they are built. The first four are there from the start.
+    private static readonly (float X, float Z, float W, float H, float D)[] Houses =
+    [
+        (-22, -14, 14, 30, 12), (24, 3, 14, 24, 13), (-10, 24, 18, 14, 11), (-4, -22, 16, 20, 11), (-25, 6, 12, 16, 14), (16, -18, 12, 36, 12), (13, 23, 13, 28, 12),
+        (-10.5f, -9, 7, 12, 9), (11, 10, 8, 15, 8), (-12, 9, 8, 20, 10), (10, -5, 7, 11, 9), (27, -13, 8, 17, 8), (1.5f, 14, 8, 10, 6), (26, 16, 8, 21, 8)
+    ];
+    // After this many steps a city looks the same.
+    public const int CityLooks = 10;
+    private static int Homes(int size) => 4 + Math.Min(size, CityLooks);
+    // The tops of chimneys that smoke. One more every other step.
+    public static IEnumerable<Vector3> Chimneys(int size) => Houses.Take((Math.Min(size, CityLooks) + 1) / 2).Select(h => new Vector3(h.X + h.W * 0.2f, h.H + 4.2f, h.Z - h.D * 0.15f));
+
+    // A flat lump of smoke, one metre wide before it is stretched.
+    public static (ArrayMesh Near, ArrayMesh Far) Puff(Palette p)
+    {
+        var s = new Sketch(71) { Wobble = 0.04f, Own = p.Footing };
+        s.Tube(Sketch.At(0, -0.22f, 0), 0.3f, 0.5f, 0.3f, p.Footing, Stuff.Plain, 8, 0.12f, 0.7f);
+        s.Tube(Sketch.At(0, 0.13f, 0), 0.5f, 0.24f, 0.4f, p.Footing, Stuff.Plain, 8, 0.12f, 0.7f);
+        return s.Both(true);
+    }
+
     // Everything of an actor stands within 38 m of its middle. Track keeps farther away.
-    public static (ArrayMesh Near, ArrayMesh Far) Actor(Palette p, ActorKind kind)
+    public static (ArrayMesh Near, ArrayMesh Far) Actor(Palette p, ActorKind kind, int size = 0)
     {
         var s = new Sketch(60 + (int)kind) { Wobble = 0.12f, Own = p.Footing };
         switch (kind)
@@ -260,11 +281,16 @@ internal static class Models
             for (int i = 0; i < 16; i++) Junk(s, s.Next(-28, 30), 0.8f, s.Next(-22, 22), s.Next(1.6f, 3.6f));
         }
 
-        // Blocks of flats of different heights, most of them dark, around a water tower.
+        // Blocks of flats of different heights around a water tower. Each step of growth adds one and lights more windows.
         void Town()
         {
-            foreach (var (x, z, w, h, d) in new[] { (-22f, -14f, 14f, 30f, 12f), (-4, -22, 16, 20, 11), (16, -18, 12, 36, 12), (-25, 6, 12, 16, 14), (24, 3, 14, 24, 13), (-10, 24, 18, 14, 11), (13, 23, 13, 28, 12) })
-                House(x, z, w, h, d, s.Pick(p.Footing, p.Concrete[3], p.Brick), Math.Max(2, (int)(h / 6)));
+            for (int i = 0; i < Homes(size); i++)
+            {
+                // Every house keeps its color and its lamps while the city grows.
+                var own = new Random(100 + i);
+                var (x, z, w, h, d) = Houses[i];
+                House(x, z, w, h, d, new[] { p.Footing, p.Concrete[3], p.Brick }[own.Next(3)], Math.Max(2, (int)(h / 6)), () => own.NextDouble() < 0.06 + 0.045 * Math.Min(size, CityLooks));
+            }
             foreach (int x in new[] { -1, 1 })
                 foreach (int z in new[] { -1, 1 }) s.Limb(new(x * 4, 0, z * 4 + 2), new(x * 3, 17, z * 3 + 2), 0.55f, 0.5f, p.Planks[1], Stuff.Rust, 5, 0.16f);
             s.Tube(Sketch.At(0, 21, 2), 5.4f, 5.4f, 8, p.Sheets[2], Stuff.Rust, 12, 0.2f);
@@ -272,7 +298,7 @@ internal static class Models
         }
 
         // Walls on a footing, a flat roof with an edge and rows of windows on the two long sides.
-        void House(float x, float z, float w, float h, float d, string color, int floors)
+        void House(float x, float z, float w, float h, float d, string color, int floors, Func<bool>? lamp = null)
         {
             s.Box(x, 0.4f, z, w + 1.4f, 2.4f, d + 1.4f, p.Footing, Stuff.Plaster, 0.16f);
             s.Box(x, h / 2 + 1, z, w, h, d, color, color == p.Brick ? Stuff.Brick : color == p.Planks[0] ? Stuff.Wood : Stuff.Plaster, 0.2f);
@@ -283,7 +309,7 @@ internal static class Models
                 for (int i = 0; i < columns; i++)
                     foreach (int e in new[] { -1, 1 })
                     {
-                        bool lit = s.Chance(0.14);
+                        bool lit = lamp?.Invoke() ?? s.Chance(0.14);
                         s.Box(x + (i + 0.5f - columns / 2f) * w / columns, 1 + h * (floor + 0.5f) / floors, z + e * d / 2, w / columns * 0.5f, h / floors * 0.48f, 0.4f, lit ? Glow : Dark, lit ? Stuff.Glow : Stuff.Glass, 0.1f, 0.7f);
                     }
         }

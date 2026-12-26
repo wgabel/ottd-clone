@@ -8,7 +8,7 @@ public sealed partial class Railway
 {
     // One tonne of steel makes this much track.
     public const long TrackPerSteel = 100_000;
-    public const int WagonSteel = 5;
+    public const int WagonSteel = 5, LocomotiveSteel = 20;
     // How far a locomotive runs on a tonne of coal and with a full tank, in micrometres.
     private const long TonneRange = KilometresPerTonne * 1_000_000_000L;
     public const int TankTonnes = 5, KilometresPerTonne = 3;
@@ -100,25 +100,34 @@ public sealed partial class Railway
         Stations = Stations.Replace(s, s with { Stock = s.Stock.SetItem((int)Resource.Steel, s.Stock[(int)Resource.Steel] + steel) });
     }
 
-    // Wagons ----------------------------------------------------------------------------------------------------------
+    // Vehicles --------------------------------------------------------------------------------------------------------
 
-    private string? PayWagons(int track, WagonKind kind, int count)
+    // Spare vehicles are used first and the others cost steel. Changes nothing if there is too little.
+    private string? PayVehicles(int track, int locomotives, WagonKind kind, int wagons)
     {
-        if (!Rules.Industry) return null;
-        int spare = Industry.SpareWagons[(int)kind], bought = Math.Max(0, count - spare), steel = bought * WagonSteel;
+        if (!Rules.Industry || locomotives + wagons == 0) return null;
+        int spareEngines = Math.Min(locomotives, Industry.SpareLocomotives), spareCars = Math.Min(wagons, Industry.SpareWagons[(int)kind]);
+        int steel = (locomotives - spareEngines) * LocomotiveSteel + (wagons - spareCars) * WagonSteel;
         var stations = StationsFrom([track]);
         int have = stations.Sum(s => s.Stock[(int)Resource.Steel]);
         if (steel > have) return TooDear(steel, have) + ".";
         TakeSteel(stations, steel);
-        Industry.SpareWagons = Industry.SpareWagons.SetItem((int)kind, spare - (count - bought));
+        AddSpare(-spareEngines, kind, -spareCars);
         return null;
     }
 
-    private void ReturnWagons(int track, WagonKind kind, int count)
+    // The steel goes to the first connected station. Without one the vehicles become spare.
+    private void ReturnVehicles(int track, int locomotives, WagonKind kind, int wagons)
     {
-        if (!Rules.Industry || count == 0) return;
-        if (StationsFrom([track]).Length > 0) TakeSteelBack(track, count * WagonSteel);
-        else Industry.SpareWagons = Industry.SpareWagons.SetItem((int)kind, Industry.SpareWagons[(int)kind] + count);
+        if (!Rules.Industry || locomotives + wagons == 0) return;
+        if (StationsFrom([track]).Length > 0) TakeSteelBack(track, locomotives * LocomotiveSteel + wagons * WagonSteel);
+        else AddSpare(locomotives, kind, wagons);
+    }
+
+    private void AddSpare(int locomotives, WagonKind kind, int wagons)
+    {
+        Industry.SpareLocomotives += locomotives;
+        Industry.SpareWagons = Industry.SpareWagons.SetItem((int)kind, Industry.SpareWagons[(int)kind] + wagons);
     }
 
     // Start -----------------------------------------------------------------------------------------------------------

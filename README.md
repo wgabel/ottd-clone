@@ -1,10 +1,10 @@
 # Freight railway prototype
 
-A railway game whose simulation runs without graphics. Start with a small farm, one train and some steel in a ruined land. Swap food for coal and coal for steel, and use the steel for more track. Feed a city to bring people back.
+A railway game whose simulation runs without graphics. Start with a small farm, one train and some steel in a ruined land. Swap food for coal and coal for steel, and use the steel for more track and trains. Help a city grow to bring people back.
 
 ![A train passes a coal mine on its way home with steel](docs/game.jpg)
 
-> **This is the second sprint.** It is a complete but barebones game. All its numbers are first guesses.
+> **This is the third sprint.** It is a complete but barebones game. All its numbers are first guesses.
 
 See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved rules.
 
@@ -16,7 +16,7 @@ The older examples have no goal or cargo. `Play.cmd --pine` opens an empty line 
 
 ## Rebuild the land
 
-Settle ten People cards. A city makes one from every 60 t of food. The game shows how long you took, and you can go on afterwards.
+Settle ten People cards. A [city](#the-city) makes one each time it grows. The game shows how long you took, and you can go on afterwards.
 
 You start with a small farm of your own. Beside it are a station with 60 t of food, 40 t of coal and 40 t of steel, a piece of track and a depot with a train.
 
@@ -36,13 +36,28 @@ Nothing is free, but nobody uses money. When a train unloads what a place takes,
 | 1 t of food | 2 t of coal, iron or scrap | Coal mine, iron mine, scrap pile or wreck |
 | 3 t of coal, iron or scrap | 1 t of steel | Steelworks |
 | 1 t of steel | 4 t of food | Farm |
-| 60 t of food | A People card | City |
+| All that the city needs for a step | A People card | [City](#the-city) |
 
 - The payment lies at your station. If the train has no wagon for it, it waits there for one that has.
 - A place takes only what it can pay for. The rest stays on the train.
 - Every station is also your stockpile. Build one anywhere on the track to store goods between two lines.
 - Your own farm brings 4 t of food a day for nothing. If you lose everything else, you can start again with it. A day lasts one minute.
 - Mines and farms make 20 t a day and store up to 200 t. A steelworks makes 4 t, and 20 t more from the coal, iron and scrap that it gets. Scrap piles and wrecks run out and disappear.
+
+### The city
+
+The city grows in steps. When everything for a step has arrived it grows, gives you a People card and starts on the next step. Later steps need more kinds of goods.
+
+| Step | Food | Coal | Steel |
+| --- | --- | --- | --- |
+| 1 to 3 | 60 t | | |
+| 4 to 6 | 60 t | 60 t | |
+| 7 and later | 60 t | 60 t | 20 t |
+
+- Its panel shows a bar for each need and what the next step adds. Each step brings another house and more lit windows, and later more smoke.
+- The city does not trade goods that it does not need yet. They stay in your station beside it. More than a step needs counts for the next one.
+- The city never shrinks. It keeps growing after you have reached the goal.
+- When a need is new, add it to the stop of a train. The orders of a stop do not change by themselves.
 
 ### Trains and steel
 
@@ -53,7 +68,7 @@ Nothing is free, but nobody uses money. When a train unloads what a place takes,
 | Flat | Steel |
 
 - A wagon holds 20 t. A train has at most 8 wagons.
-- 100 m of track cost 1 t of steel and a wagon costs 5 t. The steel comes from stations that are connected to the track or depot. Whatever you remove gives it back.
+- 100 m of track cost 1 t of steel, a wagon costs 5 t and a locomotive 20 t. To get another train, click a depot, add a train and give it a locomotive and wagons. The steel comes from stations that are connected to the track or depot. Whatever you remove gives it back.
 - The locomotive burns 1 t of coal every 3 km and has room for 5 t. It fills up at every stop where you have coal. Without coal it crawls at a quarter of its speed.
 - A train stays for 5 seconds at a stop and does not wait for a full load.
 
@@ -65,10 +80,10 @@ A completed contract lets you choose one of three cards. Drag a card from the bo
 
 | Card | Drag it onto | Effect |
 | --- | --- | --- |
-| People | A place | It works 50% better for good. In a city, food counts 50% more. |
+| People | A place | It works 50% better for good. In a city, all deliveries count 50% more. |
 | Track | A depot | 1 km of track without steel |
 | Wagons | A depot | Two wagons of a kind you choose |
-| Locomotive | A depot | One more locomotive |
+| Locomotive | A depot | One locomotive without steel |
 | Better equipment | A place | It works 30% better for good |
 | Faster trains | A depot | All trains are 15% faster |
 | Longer trains | A depot | Every train can have one more wagon |
@@ -136,6 +151,7 @@ dotnet run --project src/Transport.CLI -- --script examples/hills.rail
 dotnet run --project src/Transport.CLI -- --script examples/lakes.rail
 dotnet run --project src/Transport.CLI -- --script examples/craters.rail
 dotnet run --project src/Transport.CLI -- --script examples/game.rail
+dotnet run --project src/Transport.CLI -- --script examples/growing-city.rail
 dotnet run --project src/Transport.CLI -- --script examples/change-line.rail
 dotnet run --project src/Transport.CLI -- --script examples/curves.rail
 dotnet run --project src/Transport.CLI -- --session demo.rail.json shell

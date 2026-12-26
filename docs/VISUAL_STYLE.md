@@ -35,6 +35,7 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Ambient occlusion is painted in steps of the shade color, never as a soft gray blur.
 - Pure red and green mean stop and go, in signals and in tools. Scenery takes its colors from the palette of the map.
 - Soft light puts thin cold haze and the shadows of drifting clouds over the land. Light is warm in the openings and cold under clouds. Strong glow belongs only to lamps and lit windows.
+- Chimneys of a growing city smoke. The smoke is a row of flat inked lumps in the color of footings that rise, drift and shrink. It disappears in wide views.
 - Clouds drift at about 6 m/s with the wind. Like wind they ignore pause and game speed. Land, plants and vehicles share one shadow, and things keep their own shadows under clouds.
 - Clouds get weaker when the view gets very wide, so that the regions of the land stay readable.
 - Paint never gets brighter than white, or it would start to glow.
