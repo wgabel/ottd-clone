@@ -8,7 +8,7 @@ using Transport.Simulation;
 using Resource = Transport.Simulation.Resource;
 
 // Shows the chosen depot, train, place or station and sends the player's orders. Every order is a command of the game.
-internal partial class Inspector : PanelContainer
+internal partial class Inspector : PopupWindow
 {
     public Func<string[], bool> Order = _ => false;
     public int? Depot { get; private set; }
@@ -18,12 +18,10 @@ internal partial class Inspector : PanelContainer
     // Stops that the player has chosen and not yet given to the train. One of them is open and shows what it does.
     private readonly List<Stop> plan = [];
     private int? stop, open;
-    // One bar for each thing that a city needs.
-    private readonly List<(Resource Resource, ProgressBar Bar)> fed = [];
+    // What follows a place while its window is open.
+    private readonly List<Action<ActorState>> live = [];
     private Railway railway = null!;
-    public string Text => status.Text;
 
-    private readonly VBoxContainer body = new();
     private Label status = new();
     private OptionButton? goals;
     // What the controls were built for. They stay in place while only the text changes, so that a click never misses.
@@ -33,20 +31,15 @@ internal partial class Inspector : PanelContainer
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", GameBar.Panel("142638ed", 16, 12));
-        SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight, LayoutPresetMode.Minsize, 18);
-        GrowHorizontal = GrowDirection.Begin;
-        CustomMinimumSize = new(300, 0);
-        body.AddThemeConstantOverride("separation", 8);
-        AddChild(body);
-        Hide();
+        Body.CustomMinimumSize = new(340, 0);
+        Closed += () => Choose(null, null);
     }
 
     public void Choose(int? train, int? depot, int? actor = null, int? station = null)
     {
         (Train, Depot, Actor, Station, goal, stop, open, sure, built) = (train, depot, actor, station, null, null, null, false, "");
         plan.Clear();
-        if (train == null && depot == null && actor == null && station == null) Hide();
+        if (train == null && depot == null && actor == null && station == null) Close();
     }
 
     public void Display(Railway railway, IReadOnlyList<TrainView> trains, bool paused)
@@ -78,7 +71,7 @@ internal partial class Inspector : PanelContainer
             Rebuild($"actor {place} {actor.Size} {string.Join(',', contracts.AsEnumerable())}", () => BuildActor(actor, contracts));
             status.Text = Describe(actor);
             status.Visible = status.Text != "";
-            foreach (var (r, bar) in fed) bar.Value = actor.Fed[(int)r] / 100.0;
+            foreach (var follow in live) follow(actor);
         }
         else if (Station is { } here)
         {
@@ -89,11 +82,35 @@ internal partial class Inspector : PanelContainer
         }
     }
 
-    // One line for everything that the place swaps, then what it makes and its contracts.
+    // What it makes or needs, then what it swaps, then its contracts.
     private void BuildActor(ActorState a, Contract[] contracts)
     {
-        Header(a.Kind.Title());
         var recipe = Industry.RecipeOf(a.Kind);
+        (Title, Subtitle, Image) = (a.Kind.Title(), recipe.Grows ? $"Growth step {a.Size}" : $"Place {a.Id}", recipe.Grows ? "city" : "miner");
+        foreach (var need in Industry.NeedsOf(a))
+            Bar(need.Resource.ToString(), need.Resource, need.Tonnes, now => now.Fed[(int)need.Resource] / 100.0,
+                $"The city needs {need.Tonnes} t of {need.Resource.Name()} to grow. It grows when every bar is full, and that makes a People card");
+        if (recipe.Grows)
+        {
+            var missing = Ui.Label(Ui.Strong, "");
+            Body.AddChild(missing);
+            live.Add(now => Write(missing, string.Join(" and ", Industry.NeedsOf(now).Select(n => (n, Left: n.Tonnes - now.Fed[(int)n.Resource] / 100.0)).Where(m => m.Left > 0)
+                .Select(m => $"{m.Left:0.#} t of {m.n.Resource.Name()}")) + " to grow"));
+        }
+        else if (recipe.Gives is { } gives)
+        {
+            if (recipe.Lasts)
+            {
+                Bar($"{gives} ready", gives, Industry.Storage, now => now.Stock[(int)gives] / Industry.Tonne, "What the place has for you. It stops when it is full");
+                Pair("Production", now => $"{recipe.PerDay * Industry.WorkPercent(now) / 100.0:0.#} t/day");
+                if (recipe.FromSupplies > 0) Pair("From supplies", now => $"+{recipe.FromSupplies * Industry.WorkPercent(now) / 100.0:0.#} t/day");
+            }
+            else Pair($"{gives} left", now => $"{now.Stock[(int)gives] / Industry.Tonne} t");
+        }
+        status = new();
+        Body.AddChild(status);
+
+        if (recipe.Deals.Any()) Body.AddChild(Ui.Rule());
         foreach (var deal in recipe.Deals)
         {
             var row = Row();
@@ -102,48 +119,71 @@ internal partial class Inspector : PanelContainer
             row.AddChild(new Label { Text = "\u2192" });
             Amount(row, deal.Get, recipe.Gives!.Value);
         }
-        foreach (var need in Industry.NeedsOf(a))
+        if (recipe.Deals.Any(d => d.Get > 0)) Body.AddChild(Ui.Label(Ui.Note, "Paid into your station"));
+        if (recipe.Grows)
         {
             var row = Row();
-            row.AddChild(new GoodsIcon(need.Resource));
-            var bar = new ProgressBar
-            {
-                MaxValue = need.Tonnes, Step = 0.01, CustomMinimumSize = new(270, 26), SizeFlagsVertical = SizeFlags.ShrinkCenter, ShowPercentage = false,
-                TooltipText = $"The city needs {need.Tonnes} t of {need.Resource.Name()} to grow. It grows when every bar is full, and that makes a People card"
-            };
-            bar.AddThemeStyleboxOverride("background", GameBar.Panel("26405a", 4, 4, 6));
-            bar.AddThemeStyleboxOverride("fill", GameBar.Panel("a8527a", 4, 4, 6));
-            row.AddChild(bar);
-            fed.Add((need.Resource, bar));
-        }
-        if (Industry.NextNeedsOf(a).ToArray() is { Length: > 0 } later)
-        {
-            var row = Row();
-            row.AddChild(new Label { Text = "Next step also needs" });
-            foreach (var need in later) { row.AddChild(new Label { Text = $"{need.Tonnes} t" }); row.AddChild(new GoodsIcon(need.Resource)); }
+            row.AddChild(new PictureView(Picture.People, "", 30));
+            row.AddChild(Ui.Label(Ui.Note, "Reward"));
+            row.AddChild(new Label { Text = "1 People card" });
+            if (Industry.NextNeedsOf(a).ToArray() is { Length: > 0 } later)
+                Body.AddChild(Ui.Label(Ui.Note, $"The next step adds {string.Join(" and ", later.Select(n => $"{n.Tonnes} t of {n.Resource.Name()}"))}"));
         }
         foreach (var c in contracts)
         {
+            Body.AddChild(Ui.Rule());
             var row = Row();
-            row.AddChild(new Label { Text = c.Stage == ContractStage.Offered ? "New contract" : "Contract" });
-            row.AddChild(new GoodsIcon(c.Resource));
-            row.AddChild(new Label { Text = c.Stage == ContractStage.Offered ? $"{c.Amount} t" : $"{c.Delivered} / {c.Amount} t", SizeFlagsHorizontal = SizeFlags.ExpandFill });
-            if (c.Stage == ContractStage.Offered) Button(row, "Accept", "Only what arrives from now on counts. The reward is one of three cards", () => Order(["contract", "accept", $"{c.Id}"]));
+            var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            words.AddThemeConstantOverride("separation", 0);
+            bool offered = c.Stage == ContractStage.Offered;
+            var name = Ui.Label(Ui.Note, offered ? "New contract" : "Contract");
+            name.AddThemeFontSizeOverride("font_size", 21);
+            words.AddChild(name);
+            words.AddChild(Ui.Label(Ui.Strong, offered ? $"Deliver {c.Amount} t of {c.Resource.Name()}" : $"{c.Delivered} of {c.Amount} t of {c.Resource.Name()}"));
+            words.AddChild(Ui.Label(Ui.Note, "Choose 1 of 3 cards"));
+            row.AddChild(words);
+            if (!offered) continue;
+            var accept = Button(row, "Accept", "Only what arrives from now on counts", () => Order(["contract", "accept", $"{c.Id}"]));
+            (accept.CustomMinimumSize, accept.SizeFlagsVertical) = (new(96, 34), SizeFlags.ShrinkCenter);
         }
 
-        static void Amount(HBoxContainer row, int tonnes, Resource r) { row.AddChild(new Label { Text = $"{tonnes}" }); row.AddChild(new GoodsIcon(r)); }
+        static void Amount(HBoxContainer row, int tonnes, Resource r)
+        {
+            row.AddChild(new PictureView(Pictures.Of(r), r.ToString(), 30));
+            row.AddChild(new Label { Text = $"{tonnes} t {r.Name()}" });
+        }
     }
+
+    // A name at the left and a number at the right that follows the game.
+    private void Pair(string name, Func<ActorState, string> value)
+    {
+        var number = new Label();
+        Line(name).AddChild(number);
+        live.Add(now => Write(number, value(now)));
+    }
+
+    private void Bar(string name, Resource r, int most, Func<ActorState, double> value, string hint)
+    {
+        Pair(name, now => $"{value(now):0.#} / {most} t");
+        var bar = new ProgressBar { MaxValue = most, Step = 0.01, CustomMinimumSize = new(0, 12), ShowPercentage = false, TooltipText = hint };
+        bar.AddThemeStyleboxOverride("fill", Ui.Box(Pictures.Tint(Pictures.Of(r)), 2, 2, edge: Ui.Ink));
+        Body.AddChild(bar);
+        live.Add(now => bar.Value = value(now));
+    }
+
+    private static void Write(Label label, string text) { if (label.Text != text) label.Text = text; }
 
     private void BuildStation(Station station, string name, ImmutableArray<int> goods)
     {
-        Header($"Station {station.Id}   {name}");
+        Header(name);
+        Subtitle = $"Station {station.Id}";
         if (goods.All(t => t == 0)) { status.Text = "Empty. Trains leave goods here for later."; return; }
         status.Hide();
         foreach (var r in Industry.Resources)
         {
             if (goods[(int)r] == 0) continue;
             var row = Row();
-            row.AddChild(new GoodsIcon(r));
+            row.AddChild(new PictureView(r));
             row.AddChild(new Label { Text = $"{goods[(int)r]} t of {r.Name()}" });
         }
     }
@@ -151,21 +191,8 @@ internal partial class Inspector : PanelContainer
     private static string Describe(ActorState a)
     {
         var recipe = Industry.RecipeOf(a.Kind);
-        string Stock(Resource r) => $"{a.Stock[(int)r] / Industry.Tonne} t of {r.Name()}";
         var lines = new List<string>();
-        if (recipe.Grows)
-        {
-            lines.Add(a.Size == 0 ? "Has not grown yet" : $"Has grown {a.Size} {(a.Size == 1 ? "time" : "times")}");
-            foreach (var n in Industry.NeedsOf(a)) lines.Add($"{a.Fed[(int)n.Resource] / 100.0:0.#} of {n.Tonnes} t of {n.Resource.Name()}");
-        }
-        else if (!recipe.Lasts) lines.Add($"{Stock(recipe.Gives!.Value)} left");
-        else
-        {
-            string more = recipe.FromSupplies > 0 ? $", and {recipe.FromSupplies * Industry.WorkPercent(a) / 100.0:0.#} t from supplies" : "";
-            lines.Add($"Makes {recipe.PerDay * Industry.WorkPercent(a) / 100.0:0.#} t of {recipe.Gives!.Value.Name()} a minute{more}");
-            lines.Add($"Ready: {Stock(recipe.Gives!.Value)}, at most {Industry.Storage} t");
-            foreach (var deal in recipe.Deals) if (recipe.FromSupplies > 0 && a.Stock[(int)deal.Takes] >= Industry.Tonne) lines.Add($"Supplies: {Stock(deal.Takes)}");
-        }
+        foreach (var deal in recipe.Deals) if (recipe.FromSupplies > 0 && a.Stock[(int)deal.Takes] >= Industry.Tonne) lines.Add($"Supplies: {a.Stock[(int)deal.Takes] / Industry.Tonne} t of {deal.Takes.Name()}");
         if (a.Equipment > 0) lines.Add($"Better equipment: {a.Equipment}");
         if (a.People > 0) lines.Add($"People: {a.People}");
         return string.Join('\n', lines);
@@ -175,13 +202,12 @@ internal partial class Inspector : PanelContainer
     {
         if (built == wanted) return;
         built = wanted;
-        foreach (var child in body.GetChildren()) { body.RemoveChild(child); child.QueueFree(); }
+        foreach (var child in Body.GetChildren()) { Body.RemoveChild(child); child.QueueFree(); }
         goals = null;
-        fed.Clear();
+        live.Clear();
+        Subtitle = "";
         build();
-        Show();
-        // Text that wraps gets its height on the next frame.
-        Callable.From(ResetSize).CallDeferred();
+        Open();
     }
 
     private void BuildDepot(int number, TrainView[] inside)
@@ -193,8 +219,8 @@ internal partial class Inspector : PanelContainer
         var scroll = new ScrollContainer { CustomMinimumSize = new(0, Math.Min(inside.Length, 6) * 40), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(list);
-        if (inside.Length > 0) body.AddChild(scroll);
-        Button(body, "New train", "Create an empty train in this depot", () =>
+        if (inside.Length > 0) Body.AddChild(scroll);
+        Button(Body, "New train", "Create an empty train in this depot", () =>
         {
             if (Order(["train", "create", $"{number}"])) Created?.Invoke();
         });
@@ -221,7 +247,7 @@ internal partial class Inspector : PanelContainer
                 string word = kind.ToString().ToLowerInvariant();
                 int spare = railway.Industry.SpareWagons[(int)kind], count = t.Cars[(int)kind];
                 var cars = Line($"{kind} wagons   {count}{(spare > 0 ? $"   ({spare} spare)" : "")}");
-                foreach (var r in Industry.Resources) if (Industry.WagonFor(r) == kind) cars.AddChild(new GoodsIcon(r));
+                foreach (var r in Industry.Resources) if (Industry.WagonFor(r) == kind) cars.AddChild(new PictureView(r));
                 string price = !railway.Rules.Industry ? "" : spare > 0 ? "\nUses a spare one" : $"\nCosts {Railway.WagonSteel} t of steel. Connected stations have {steel} t";
                 var less = Button(cars, "-1", $"Take off one {word} wagon", () => Order(["train", "detach", id, word]));
                 var more = Button(cars, "+1", $"Add one {word} wagon for {Goods.Carries(kind)}{price}", () => Order(["train", "attach", id, word]));
@@ -233,7 +259,7 @@ internal partial class Inspector : PanelContainer
         if (stops.Length > 0 && t.Mode != TrainMode.Crashed) BuildRoute(t, id, stops);
         if (t.Mode != TrainMode.Crashed && (parked || t.Destination == null))
         {
-            if (others.Length == 0) body.AddChild(new Label { Text = "Build another depot to send the train to." });
+            if (others.Length == 0) Body.AddChild(new Label { Text = "Build another depot to send the train to." });
             else
             {
                 var trip = Line("Send to");
@@ -248,22 +274,19 @@ internal partial class Inspector : PanelContainer
                 go.Disabled = !t.Locomotive;
             }
         }
-        if (t.Mode == TrainMode.Running) Button(body, "Stop", "Brake to a stop. The train keeps its blocks", () => Order(["train", "stop", id]));
-        else if (t.Mode != TrainMode.Crashed && (!parked || !t.Route.IsEmpty)) Button(body, "Start", "Continue to the destination or along the route", () => Order(["train", "start", id])).Disabled = !t.Locomotive;
+        if (t.Mode == TrainMode.Running) Button(Body, "Stop", "Brake to a stop. The train keeps its blocks", () => Order(["train", "stop", id]));
+        else if (t.Mode != TrainMode.Crashed && (!parked || !t.Route.IsEmpty)) Button(Body, "Start", "Continue to the destination or along the route", () => Order(["train", "start", id])).Disabled = !t.Locomotive;
         // Asked twice, because a removed train cannot be brought back.
-        Button(body, sure ? "Remove for good?" : "Remove train", "Take the train off the map wherever it is", () =>
+        Button(Body, sure ? "Remove for good?" : "Remove train", "Take the train off the map wherever it is", () =>
         {
             if (sure) Order(["train", "remove", id]); else sure = true;
         });
-        if (t.Depot is { } depot) Button(body, $"Back to depot {depot}", "Show all trains in this depot", () => Choose(null, depot));
+        if (t.Depot is { } depot) Button(Body, $"Back to depot {depot}", "Show all trains in this depot", () => Choose(null, depot));
     }
 
     private static OptionButton List(string hint)
     {
-        var list = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new(100, 34), TooltipText = hint };
-        list.AddThemeStyleboxOverride("normal", GameBar.Panel("26405a", 10, 5, 6));
-        list.AddThemeStyleboxOverride("hover", GameBar.Panel("35587a", 10, 5, 6));
-        return list;
+        return new() { FocusMode = FocusModeEnum.None, CustomMinimumSize = new(100, 34), TooltipText = hint };
     }
 
     // The player puts stops together one by one, says what each one does and then gives them all to the train.
@@ -277,9 +300,9 @@ internal partial class Inspector : PanelContainer
         IReadOnlyList<Stop> shown = plan.Count > 0 ? plan : t.Route;
         for (int i = 0; i < shown.Count; i++) AddStop(list, i, shown[i], stops.First(o => o.Id == shown[i].Station).Name);
         // A long route still leaves room for the rest.
-        var scroll = new ScrollContainer { CustomMinimumSize = new(320, Math.Min(270, shown.Count * 38 + (plan.Count > 0 && open < plan.Count ? 118 : 0))), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var scroll = new ScrollContainer { CustomMinimumSize = new(320, Math.Min(230, shown.Count * 38 + (plan.Count > 0 && open < plan.Count ? 118 : 0))), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         scroll.AddChild(list);
-        if (shown.Count > 0) body.AddChild(scroll);
+        if (shown.Count > 0) Body.AddChild(scroll);
         var row = Line("Next stop");
         var next = List("The train visits the stops one after another, again and again");
         foreach (var (number, name) in stops) next.AddItem(name, number);
@@ -309,7 +332,7 @@ internal partial class Inspector : PanelContainer
         {
             if (goods.IsEmpty) continue;
             row.AddChild(new Label { Text = sign });
-            foreach (var r in goods) row.AddChild(new GoodsIcon(r));
+            foreach (var r in goods) row.AddChild(new PictureView(r));
         }
         list.AddChild(row);
         if (!change || open != index) return;
@@ -319,11 +342,11 @@ internal partial class Inspector : PanelContainer
             line.AddThemeConstantOverride("separation", 4);
             line.AddChild(new Label { Text = "   " + verb, SizeFlagsHorizontal = SizeFlags.ExpandFill });
             foreach (var r in Industry.Resources)
-                line.AddChild(new GoodsButton(r, verb, goods.Contains(r), () =>
+                line.AddChild(new IconButton(Pictures.Of(r), $"{verb} {r.Name()}: {(goods.Contains(r) ? "yes" : "no")}", () =>
                 {
                     var now = goods.Contains(r) ? goods.Remove(r) : goods.Add(r);
                     plan[index] = verb == "Unload" ? s with { Unload = now } : s with { Load = now };
-                }));
+                }) { Name = $"{verb}{r}", Lit = goods.Contains(r) });
             list.AddChild(line);
         }
         var end = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
@@ -367,17 +390,15 @@ internal partial class Inspector : PanelContainer
 
     private void Header(string title)
     {
-        var row = Line(title);
-        row.GetChild<Label>(0).AddThemeFontSizeOverride("font_size", 20);
-        Button(row, "Close", "Close this panel (Esc)", () => Choose(null, null));
-        body.AddChild(status = new());
+        (Title, Image) = (title, "train");
+        Body.AddChild(status = new());
     }
 
     private HBoxContainer Row()
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 6);
-        body.AddChild(row);
+        Body.AddChild(row);
         return row;
     }
 
@@ -386,21 +407,21 @@ internal partial class Inspector : PanelContainer
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 6);
         row.AddChild(new Label { Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        body.AddChild(row);
+        Body.AddChild(row);
         return row;
     }
 
     private static Button Button(Container parent, string text, string hint, Action action)
     {
-        var button = GameBar.Button(text, hint, 44, action);
+        var button = Ui.Button(text, hint, 44, action);
         parent.AddChild(button);
         return button;
     }
 
-    // For checks. Presses the button with this text or name as a player would.
+    // For demos. Presses the button with this text or name as a player would.
     public bool Press(string text)
     {
-        if (body.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => (b.Text == text || b.Name == text) && !b.Disabled) is not { } button) return false;
+        if (Body.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => (b.Text.Equals(text, StringComparison.OrdinalIgnoreCase) || b.Name == text) && !b.Disabled) is not { } button) return false;
         button.EmitSignal(BaseButton.SignalName.Pressed);
         return true;
     }

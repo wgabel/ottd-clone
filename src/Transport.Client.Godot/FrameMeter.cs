@@ -1,6 +1,6 @@
 using Godot;
 
-// Frames per second and the time the processor and the graphics card need for one frame. Sits above the playback buttons.
+// Frames per second and the time the processor and the graphics card need for one frame. Sits in the lower left corner.
 internal partial class FrameMeter : PanelContainer
 {
     private readonly Label text = new() { Text = "– FPS" };
@@ -9,24 +9,12 @@ internal partial class FrameMeter : PanelContainer
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", GameBar.Panel("142638ed", 10, 5, 6));
+        AddThemeStyleboxOverride("panel", Ui.Mist(new(Ui.Panel, 0.6f), 40, 4, 0));
+        text.AddThemeFontSizeOverride("font_size", 14);
         AddChild(text);
-        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.Minsize, 18);
-        GrowVertical = GrowDirection.Begin;
-        OffsetTop -= 60;
-        OffsetBottom -= 60;
+        Ui.Pin(this, LayoutPreset.BottomLeft, 12);
         MouseFilter = MouseFilterEnum.Ignore;
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
-    }
-
-    // Makes room for the choices of the track tool.
-    private bool raised;
-    public void Raise(bool up)
-    {
-        if (up == raised) return;
-        raised = up;
-        OffsetTop += up ? -64 : 64;
-        OffsetBottom += up ? -64 : 64;
     }
 
     public override void _Process(double delta)
