@@ -26,7 +26,8 @@ internal static class CommandHelp
                 "\n--style autumn-steppe|cold-valley|violet-desert sets the colors of the map. Omit to let the seed choose. It never affects the game." +
                 $"\n--game starts the complete game with places that trade, contracts, cards, a small farm of your own and a train. Its options are\n--people-goal N ({Game.PeopleGoal}), --start-food T ({Game.StartFood}), --start-coal T ({Game.StartCoal}), --start-steel T ({Game.StartSteel}), --wagon-limit N ({Game.WagonLimit}), --stop-time S ({Game.StopTime}),\nand spare parts with --start-track M (0), --start-locomotives N (0) and --start-wagons N (0) of each kind." +
                 "\n--pine-crossing starts with a railway through a forest. Default is an empty world." +
-                "\n--mountains flat|low|medium|tall sets how high mountains rise. Default medium. About 60% of the land is flat on average, more in some parts of the world and less in others. Pine Crossing is flat." +
+                "\n--mountains flat|low|medium|tall sets how high mountains rise. Default medium. About 60% of the land has none on average, more in some parts of the world and less in others. Pine Crossing is flat." +
+                "\n--hills none|few|medium|many sets how much of that flat land rises into gentle hills up to 25 m high. About 100, 60, 20 or 11% of it stays level. Default medium. Pine Crossing has none." +
                 "\n--lakes none|few|medium|many sets how much of the flat land is water, about 0, 3, 6 or 12%. Default medium. Nobody can build on water. Pine Crossing has none." +
                 "\n--craters none|few|medium|many sets how many craters the land has outside mountains and lakes. Default medium. Few is half and many is one and a half times as many." +
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +
@@ -55,7 +56,7 @@ internal static class CommandHelp
                 "\nJoined tracks may run close together from their junction until they have separated. Then they keep apart." +
                 "\nTrack in open ground starts and ends on the land and joined track has the height of the other track. Between its ends it climbs evenly." +
                 $"\nIt climbs at most {railway.Rules.MaxSlope}% and lies at most {railway.Rules.MaxDigging} m below or above the land. It cannot cross mountain rock or water." +
-                $"\nIn the complete game every {Railway.TrackPerSteel / 1000} m cost 1 t of steel from stations that the track is connected to. What is left over is spare track and used first.", "track build -180 200 180 200"),
+                $"\nIn the complete game every {Railway.TrackPerSteel / 1000} m cost 1 t of steel from stations that the track is connected to. Every metre that track lies below or above the land adds 50% to its price there, but the first metre is free. What is left over is spare track and used first.", "track build -180 200 180 200"),
             new("track straight", "X Y X2 Y2", $"Lay straight track towards X2 Y2, in steps of {railway.Rules.Step} m." +
                 $"\nIn open ground it starts on a multiple of {railway.Rules.Step} m and its direction is a multiple of {railway.Rules.StepAngle} degrees." +
                 $"\nOn existing track it starts at an end, at a junction or every {railway.Rules.Step} m, and leaves in the direction of that track." +
@@ -70,12 +71,12 @@ internal static class CommandHelp
             new("track double", "straight|curve X Y X2 Y2 [X3 Y3]", $"Lay two tracks {railway.Rules.Beside} m apart. The points work as in track straight and track curve and describe the first track." +
                 "\nThe second runs on its left, seen in the direction of building. It runs on the right if only there it continues track, so that a pair goes on from either end." +
                 "\nBoth are placed or none. Signals are yours to place. In a bend the inner track needs the minimum radius too.", "track double straight 0 0 200 0"),
-            new("track preview", "[beside|[double] straight|curve] X Y X2 Y2 [X3 Y3]", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs, how deep it cuts into the land and its tightest and widest radius.", "track preview -180 200 180 200"),
+            new("track preview", "[beside|[double] straight|curve] X Y X2 Y2 [X3 Y3]", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs, how fast a full train goes up, how deep it cuts into the land, what the earthworks cost and its tightest and widest radius.", "track preview -180 200 180 200"),
             new("track list", "", "List tracks with their ends, heights, length and the tracks they join."),
             new("track undo", "", "Remove the latest track, or the last piece of it that is left. Remove the signals, stations and depots on it first."),
             new("track remove", "X Y [X2 Y2]", $"Remove the part of track within {railway.Rules.Snap} m of X Y, up to the nearest junction or end on each side." +
                 $"\nWith X2 Y2, remove only the stretch between both points. It and what remains beside it are at least {railway.Rules.MinTrack} m long." +
-                "\nTrack that joined it stays. Its block must be free. Remove signals, stations and depots on it first. In the complete game a connected station gets 1 t of steel for every 100 m.", "track remove 0 200 60 200"),
+                "\nTrack that joined it stays. Its block must be free. Remove signals, stations and depots on it first. In the complete game a connected station gets back what the track and its earthworks cost.", "track remove 0 200 60 200"),
             new("track check", "X Y [X2 Y2]", "Show what track remove would take and why it cannot, without removing it.", "track check 0 200")
         ]),
         ("Signals, blocks and ways", [

@@ -11,6 +11,8 @@ public sealed record Plan(ImmutableArray<Proposal> Parts, string? Error, bool Pa
     internal ImmutableArray<int> Followed { get; init; } = [];
     public bool Valid => Error is null && !Parts.IsEmpty;
     public long LengthMm => Parts.Sum(p => p.Path!.LengthMm);
+    // A part of the price, as in a proposal.
+    public long EarthworksMm => Parts.Sum(p => p.EarthworksMm);
     public long ClimbMm => Parts.IsEmpty ? 0 : (Paired ? Parts[0] : Parts[^1]).EndHeightMm - Parts[0].StartHeightMm;
     public double Slope => Parts.Select(p => p.Slope).DefaultIfEmpty().Max();
     public long CutMm => Parts.Select(p => p.CutMm).DefaultIfEmpty().Max();
@@ -184,7 +186,7 @@ public sealed partial class Railway
     private string? Place(Plan plan)
     {
         if (!plan.Valid) return plan.Error;
-        PayTrack(StationsFor(plan), plan.Steel, plan.LengthMm);
+        PayTrack(StationsFor(plan), plan.Steel, plan.LengthMm + plan.EarthworksMm);
         Change(Tracks.AddRange(plan.Parts.Select(p => new RailTrack(p.Path!, p.Start, p.End, p.StartHeightMm, p.EndHeightMm))), Signals);
         return null;
     }

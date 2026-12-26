@@ -1,5 +1,5 @@
 # Two tracks for trains that keep right. The land is flat and empty.
-world create --mountains flat --lakes none --craters none
+world create --mountains flat --lakes none --craters none --hills none
 
 # Two tracks at once. The second one runs 10 m to the left of the first.
 track double straight 0 0 200 0

@@ -8,7 +8,7 @@ using Transport.Presentation;
 using Transport.Simulation;
 using Transport.World;
 
-// Playable client. Demos are in Demos.cs.
+// Playable client. Launch.cs reads the options for starting it.
 public partial class Main : Node3D
 {
     // One shadow map without splits. PositionCamera fits it to the view.
@@ -181,13 +181,13 @@ public partial class Main : Node3D
         places.Wear(palette);
     }
 
-    // How much water and how many craters new worlds have.
-    private string lakes = "medium", craters = "medium";
+    // What the land of new worlds is like.
+    private string mountains = "medium", hills = "medium", lakes = "medium", craters = "medium";
 
     // The complete game. The seed decides the map.
-    private void NewGame(uint seed, string? water = null, string? impacts = null)
+    private void NewGame(uint seed)
     {
-        Start(Session.Create(["--game", "--seed", $"{seed}", "--lakes", water ?? lakes, "--craters", impacts ?? craters]));
+        Start(Session.Create(["--game", "--seed", $"{seed}", "--mountains", mountains, "--hills", hills, "--lakes", lakes, "--craters", craters]));
         ShowStart();
         Refresh();
         ShowScenery(true);
@@ -627,11 +627,14 @@ public partial class Main : Node3D
         (RailPose, double) Pose(TrackPoint? at, BuildPoint open) => at is { } p ? On(p) : (new(open.X, open.Y, 0), railway.Land.At(open.X, open.Y).Height);
     }
 
-    private static string Climb(Proposal p) => Climb(p.EndHeightMm - p.StartHeightMm, p.Slope, p.CutMm, p.FillMm);
-    private static string Climb(Plan p) => Climb(p.ClimbMm, p.Slope, p.CutMm, p.FillMm);
-    private static string Climb(long climb, double slope, long cut, long fill) =>
+    // What the slope and the earthworks of new track mean. Both directions count, because trains come back.
+    private string Climb(Proposal p) => Climb(p.EndHeightMm - p.StartHeightMm, p.Slope, railway.FullTrainUm(p), p.CutMm, p.FillMm, p.EarthworksMm);
+    private string Climb(Plan p) => Climb(p.ClimbMm, p.Slope, railway.FullTrainUm(p), p.CutMm, p.FillMm, p.EarthworksMm);
+    private static string Climb(long climb, double slope, long speed, long cut, long fill, long earthworks) =>
         (climb == 0 ? "" : $"   /   {(climb > 0 ? "Climbs" : "Falls")} {Math.Abs(climb) / 1000.0:F1} m, {slope:F1}%") +
-        (cut > 500 ? $"   /   Cuts {cut / 1000.0:F1} m deep" : "") + (fill > 500 ? $"   /   Bank {fill / 1000.0:F1} m high" : "");
+        (slope == 0 ? "" : $"   /   Full train up {speed * GameTime.TicksPerSecond * 36 / 10_000_000.0:F0} km/h") +
+        (cut > 500 ? $"   /   Cuts {cut / 1000.0:F1} m deep" : "") + (fill > 500 ? $"   /   Bank {fill / 1000.0:F1} m high" : "") +
+        (earthworks == 0 ? "" : $"   /   Earthworks {earthworks / (double)Railway.TrackPerSteel:F1} t of steel");
 
     private string PreviewSignal(BuildPoint point, Vector2 pixel)
     {

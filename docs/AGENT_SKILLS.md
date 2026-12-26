@@ -29,11 +29,11 @@ dotnet build src/Transport.Client.Godot
 
 If `dotnet` or `godot` is missing, run `tools/setup-linux.sh` first. It installs the pinned versions of .NET and Godot and a software graphics driver, in about half a minute. A cloud environment can run it as its setup script. Update the versions and checksums in it when the project moves to a newer .NET or Godot.
 
-To see the game without a graphics card, draw some frames to PNG files. The processor draws them, so a round of 3 or 4 pictures takes about two minutes. Replace `--train-demo` with any arguments from `Demos.cs`.
+To see the game without a graphics card, draw some frames to PNG files. The processor draws them, so a round of 3 or 4 pictures takes about two minutes. Replace `--seed 12345` with any arguments from `Launch.cs`.
 
 ```sh
 mkdir -p /tmp/frames
-xvfb-run -a -s "-screen 0 1280x720x24" godot --path src/Transport.Client.Godot --resolution 1280x720 --write-movie /tmp/frames/f.png --fixed-fps 10 --quit-after 10 -- --train-demo
+xvfb-run -a -s "-screen 0 1280x720x24" godot --path src/Transport.Client.Godot --resolution 1280x720 --write-movie /tmp/frames/f.png --fixed-fps 10 --quit-after 10 -- --seed 12345
 ```
 
 Never judge the frame rate from these pictures. Do not pass `--import` to Godot. It is not needed and leaves `.uid` files in the project.

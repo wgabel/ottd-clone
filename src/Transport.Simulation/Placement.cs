@@ -40,7 +40,7 @@ internal static class Placement
             int away = attempt / 40 * 250, half = Region / 2;
             int cx = away == 0 ? 0 : random.Below(2 * away) - away, cy = away == 0 ? 0 : random.Below(2 * away) - away;
             var places = new List<(int X, int Y)>();
-            for (int tries = 0; tries < 400 && places.Count < Kinds.Length; tries++)
+            for (int tries = 0; tries < 3000 && places.Count < Kinds.Length; tries++)
             {
                 int within = Kinds[places.Count].Within, side = within > 0 ? 2 * within : Region;
                 var (mx, my) = within > 0 ? places[^1] : (cx, cy);
@@ -61,28 +61,34 @@ internal static class Placement
         return new(id, kind, x, y, [.. Industry.Resources.Select(r => recipe.Gives == r ? recipe.Start * Industry.Tonne : 0)], 0, 0, 0, [.. Industry.Resources.Select(_ => 0L)]);
     }
 
+    // Whether a place can stand here. Its own ground is nearly level, and stations and track can be built around it.
     private static bool Flat(Relief land, int x, int y)
     {
         if (land.IsEmpty) return true;
-        // Lakes and craters can be smaller than the gaps between the places below.
+        // Most places fail here. Single corners of the land are quick to ask, and the exact answer follows below.
+        for (int i = -1; i < 8; i++)
+        {
+            double angle = i * Math.PI / 4, far = i < 0 ? 0 : Industry.Footprint;
+            if (Math.Abs(land.Alone((long)Math.Round((x + Math.Cos(angle) * far) / Relief.Cell), (long)Math.Round((y + Math.Sin(angle) * far) / Relief.Cell))) > 3) return false;
+        }
+        for (int i = 0; i < 8; i++)
+            if (land.At(x + Math.Cos(i * Math.PI / 4) * Industry.Reach, y + Math.Sin(i * Math.PI / 4) * Industry.Reach) is { Usable: false } or { Height: < -6 }) return false;
+        // Lakes and craters can be smaller than the gaps between the places above.
         for (int dy = -Industry.Footprint; dy <= Industry.Footprint; dy += 15)
             for (int dx = -Industry.Footprint; dx <= Industry.Footprint; dx += 15)
-                if (land.At(x + dx, y + dy) is { Usable: false } or { Height: > 2 or < -2 }) return false;
-        for (int i = 0; i < 16; i++)
-        {
-            double angle = i * Math.PI / 4, far = i < 8 ? Industry.Reach : Industry.Footprint;
-            if (land.At(x + Math.Cos(angle) * far, y + Math.Sin(angle) * far) is { Usable: false } or { Height: > 2 or < -2 }) return false;
-        }
+                if (!Level(land.At(x + dx, y + dy))) return false;
         return true;
+
+        static bool Level(LandPoint at) => at is { Usable: true, Height: <= 2 and >= -2 };
     }
 
-    // Close enough, and nothing high, no deep crater and no lake lies between them.
+    // Close enough, and no mountain, deep crater or lake lies between them. Hills may.
     private static bool Open(Relief land, (int X, int Y) p, (int X, int Y) q, int limit)
     {
         double length = double.Hypot(p.X - q.X, p.Y - q.Y);
         if (length > limit) return false;
         for (double at = 0; !land.IsEmpty && at < length; at += 25)
-            if (land.At(p.X + (q.X - p.X) * at / length, p.Y + (q.Y - p.Y) * at / length) is { Usable: false } or { Height: > 6 or < -6 }) return false;
+            if (land.At(p.X + (q.X - p.X) * at / length, p.Y + (q.Y - p.Y) * at / length) is { Usable: false } or { Height: < -6 }) return false;
         return true;
     }
 }

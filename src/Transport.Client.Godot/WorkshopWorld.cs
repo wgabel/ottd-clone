@@ -14,7 +14,7 @@ public partial class Main
     private int place;
 
     private Session Empty(Mountains height, uint seed) =>
-        Session.Create(["--seed", $"{seed}", "--mountains", height.ToString().ToLowerInvariant(), "--lakes", "none", "--craters", "none", "--style", shown.Name()]);
+        Session.Create(["--seed", $"{seed}", "--mountains", height.ToString().ToLowerInvariant(), "--hills", "none", "--lakes", "none", "--craters", "none", "--style", shown.Name()]);
 
     private void OpenWorkshop(WorkshopKind kind, Mountains height, uint seed)
     {
@@ -65,7 +65,7 @@ public partial class Main
         var (x, y) = Enumerable.Range(0, 40).Select(_ => (X: random.Next(-20000, 20000), Y: random.Next(-20000, 20000)))
             .MaxBy(p => workshop!.Design.Region(game.Seed, p.X, p.Y));
         opening = (x, y, 850);
-        Press(Key.Home);
+        ShowStart();
     }
 
     private void NextSeed()

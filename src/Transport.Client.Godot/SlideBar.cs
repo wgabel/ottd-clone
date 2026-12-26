@@ -90,12 +90,4 @@ internal abstract partial class SlideBar : PanelContainer
         else place = new(at.GetCenter().X - size.X / 2, upwards ? GlobalPosition.Y - 8 - size.Y : GetGlobalRect().End.Y + 8);
         hintPanel.Position = place.Clamp(new Vector2(8, 8), new Vector2(Mathf.Max(8, screen.X - 8 - size.X), Mathf.Max(8, screen.Y - 8 - size.Y)));
     }
-
-    // For demos. Presses a button as a player would.
-    public bool Press(Picture picture)
-    {
-        if (!icons.TryGetValue(picture, out var button) || button.Disabled || !button.Visible) return false;
-        button.EmitSignal(BaseButton.SignalName.Pressed);
-        return true;
-    }
 }

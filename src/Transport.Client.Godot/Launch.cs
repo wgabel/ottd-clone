@@ -1,0 +1,55 @@
+using Godot;
+using System;
+using System.Linq;
+using Transport.Persistence;
+using Transport.Simulation;
+using Transport.World;
+
+// Options for starting the client. Maps are random, so none of them expects anything at an exact place.
+public partial class Main
+{
+    private void Look(int x, int z, float size, float turn = -0.24f)
+    {
+        (zoom, yaw) = (size, turn);
+        Face(x, z);
+        PositionCamera();
+    }
+
+    private void RunArguments(string[] args)
+    {
+        string? After(string name) => Array.IndexOf(args, name) is >= 0 and var at ? args[at + 1] : null;
+        static float Number(string text) => float.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+        uint? seed = After("--seed") is { } given ? uint.Parse(given) : null;
+        // What new worlds are like: --mountains flat, low, medium or tall, and none, few, medium or many for the others.
+        (mountains, hills, lakes, craters) = (After("--mountains") ?? mountains, After("--hills") ?? hills, After("--lakes") ?? lakes, After("--craters") ?? craters);
+
+        // Development tools: --mountain-workshop low, medium or tall, and --crater-workshop. --design FILE starts from a saved design.
+        string? shop = OS.IsDebugBuild() ? After("--mountain-workshop") : null;
+        bool shells = OS.IsDebugBuild() && args.Contains("--crater-workshop");
+        if (shop != null || shells)
+        {
+            OpenWorkshop(shells ? WorkshopKind.Craters : WorkshopKind.Mountains, shells ? Mountains.Flat : Enum.Parse<Mountains>(shop!, true), seed ?? Seed);
+            if (After("--design") is { } design) OpenDesign(design);
+        }
+        else if (After("--open") is { } file) OpenGame(file);
+        // The forest line as a world to play in.
+        else if (args.Contains("--pine")) Start(Session.Create(["--pine-crossing", "--seed", $"{seed ?? Seed}", "--craters", craters, "--style", "autumn-steppe"]));
+        else NewGame(seed ?? (uint)Random.Shared.Next(1, 1_000_000));
+
+        if (After("--style") is { } style) Wear(Enum.Parse<MapStyle>(style, true));
+        if (args.Contains("--overview")) ShowAll();
+        // For pictures of a later moment: --ticks N.
+        if (After("--ticks") is { } later) Advance(int.Parse(later));
+        // For pictures of the first actor of a kind, wherever it stands on this map: --actor KIND HEIGHT.
+        int actor = Array.IndexOf(args, "--actor");
+        if (actor >= 0)
+        {
+            var kind = Enum.Parse<ActorKind>(args[actor + 1], true);
+            var place = railway.Industry.Actors.First(a => a.Kind == kind);
+            Look(place.X, place.Y, Number(args[actor + 2]));
+        }
+        // For pictures of one place: --view X Z HEIGHT.
+        int view = Array.IndexOf(args, "--view");
+        if (view >= 0) Look(int.Parse(args[view + 1]), int.Parse(args[view + 2]), Number(args[view + 3]));
+    }
+}

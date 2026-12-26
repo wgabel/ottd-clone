@@ -10,7 +10,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 17;
+    public const int SaveVersion = 18;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -45,6 +45,7 @@ public sealed class Session
         Mountains? mountains = null;
         Lakes? lakes = null;
         CraterAmount? craters = null;
+        HillAmount? hills = null;
         // Applied before the other options, which can change what the player starts with.
         bool full = options.Contains("--game");
         if (full) rules = RailScenario.Reconstruction;
@@ -73,6 +74,15 @@ public sealed class Session
                 {
                     "none" => Lakes.None, "few" => Lakes.Few, "medium" => Lakes.Medium, "many" => Lakes.Many,
                     var name => throw new InvalidDataException($"Unknown lakes {name}. Choose none, few, medium, many.")
+                };
+                continue;
+            }
+            if (key == "--hills")
+            {
+                hills = options[i] switch
+                {
+                    "none" => HillAmount.None, "few" => HillAmount.Few, "medium" => HillAmount.Medium, "many" => HillAmount.Many,
+                    var name => throw new InvalidDataException($"Unknown hills {name}. Choose none, few, medium, many.")
                 };
                 continue;
             }
@@ -119,9 +129,9 @@ public sealed class Session
                 _ => throw new InvalidDataException($"Unknown world option {key}. Type help world create.")
             };
         }
-        // New worlds have mountains, lakes and craters. Pine Crossing has only craters.
+        // New worlds have mountains, hills, lakes and craters. Pine Crossing has only craters.
         rules = rules with { Mountains = mountains ?? (rules.PineForest ? Mountains.Flat : Mountains.Medium), Lakes = lakes ?? (rules.PineForest ? Lakes.None : Lakes.Medium),
-            Craters = craters ?? CraterAmount.Medium };
+            Craters = craters ?? CraterAmount.Medium, Hills = hills ?? (rules.PineForest ? HillAmount.None : HillAmount.Medium) };
         return rules.PineForest ? PineCrossing(worldSeed, rules, style) : new Session(worldSeed, rules, style);
     }
 

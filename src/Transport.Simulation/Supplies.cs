@@ -8,6 +8,9 @@ public sealed partial class Railway
 {
     // One tonne of steel makes this much track.
     public const long TrackPerSteel = 100_000;
+    // Track may lie this far from the natural land for nothing. Every further metre adds so many percent to its price.
+    private const long FreeDiggingMm = 1000;
+    private const int DiggingPercent = 50;
     public const int WagonSteel = 5, LocomotiveSteel = 20;
     // How far a locomotive runs on a tonne of coal and with a full tank, in micrometres.
     private const long TonneRange = KilometresPerTonne * 1_000_000_000L;
@@ -70,45 +73,50 @@ public sealed partial class Railway
     private Proposal Price(Proposal p)
     {
         if (!Rules.Industry || p.Path is null) return p;
-        var (steel, have) = Cost(p.Path.LengthMm, StationsFrom(Joined(p)));
+        p = p with { EarthworksMm = p.Error == null ? Digging(p) : 0 };
+        var (steel, have) = Cost(p.Path.LengthMm + p.EarthworksMm, StationsFrom(Joined(p)));
         return p with { Steel = steel, SteelAtHand = have, Error = p.Error ?? (steel > have ? TooDear(steel, have) : null) };
     }
+
+    // Refused track shows the price of its length alone.
+    private long Digging(Proposal p) => EarthworksMm(new(p.Path!, p.Start, p.End, p.StartHeightMm, p.EndHeightMm));
 
     // The same for tracks that are bought together. Stations count if any of the tracks is connected to them.
     private Plan Price(Plan plan, IEnumerable<int> followed)
     {
         if (!Rules.Industry || plan.Parts.IsEmpty) return plan;
         plan = plan with { Followed = [.. followed] };
-        var (steel, have) = Cost(plan.LengthMm, StationsFor(plan));
+        if (plan.Error == null) plan = plan with { Parts = [.. plan.Parts.Select(p => p with { EarthworksMm = Digging(p) })] };
+        var (steel, have) = Cost(plan.LengthMm + plan.EarthworksMm, StationsFor(plan));
         return plan with { Steel = steel, SteelAtHand = have, Error = plan.Error ?? (steel > have ? TooDear(steel, have) : null) };
     }
 
     // Later pieces of a plan join earlier ones, which are not built yet.
     private Station[] StationsFor(Plan plan) => StationsFrom(plan.Parts.SelectMany(Joined).Where(t => t < Tracks.Length).Concat(plan.Followed));
 
-    private (int Steel, int AtHand) Cost(long lengthMm, Station[] stations)
+    private (int Steel, int AtHand) Cost(long worthMm, Station[] stations)
     {
-        long missing = Math.Max(0, lengthMm - Industry.SpareTrackMm);
+        long missing = Math.Max(0, worthMm - Industry.SpareTrackMm);
         return ((int)Math.Min(int.MaxValue, (missing + TrackPerSteel - 1) / TrackPerSteel), stations.Sum(s => s.Stock[(int)Resource.Steel]));
     }
 
     // Steel becomes track in whole tonnes. What is left over is spare track for the next piece, so nothing is ever lost.
-    private void PayTrack(Station[] stations, int steel, long lengthMm)
+    private void PayTrack(Station[] stations, int steel, long worthMm)
     {
         if (!Rules.Industry) return;
         TakeSteel(stations, steel);
-        Industry.SpareTrackMm += steel * TrackPerSteel - lengthMm;
+        Industry.SpareTrackMm += steel * TrackPerSteel - worthMm;
     }
 
     // Steel that removed track would give back.
-    private int SteelFor(int track, long lengthMm) => Rules.Industry && StationsFrom([track]).Length > 0 ? (int)(lengthMm / TrackPerSteel) : 0;
+    private int SteelFor(int track, long worthMm) => Rules.Industry && StationsFrom([track]).Length > 0 ? (int)(worthMm / TrackPerSteel) : 0;
 
     // Goes to the first connected station. The rest becomes spare track, or everything if there is no station.
-    private void ReturnTrack(int track, long lengthMm)
+    private void ReturnTrack(int track, long worthMm)
     {
         if (!Rules.Industry) return;
-        int steel = SteelFor(track, lengthMm);
-        Industry.SpareTrackMm += lengthMm - steel * TrackPerSteel;
+        int steel = SteelFor(track, worthMm);
+        Industry.SpareTrackMm += worthMm - steel * TrackPerSteel;
         if (steel > 0) TakeSteelBack(track, steel);
     }
 
