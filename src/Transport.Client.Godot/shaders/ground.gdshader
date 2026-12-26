@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 #include "brush.gdshaderinc"
 #include "land.gdshaderinc"
+#include "wind.gdshaderinc"
 uniform sampler2D shown : repeat_disable, filter_linear;
 uniform bool show_map;
 // The plain is drawn this far behind everything else, so that hollows show in front of it. The camera has no perspective, so it
@@ -40,7 +41,7 @@ uniform vec3 slate[2];
 uniform vec3 ash[2];
 // Ink in the gullies of rock.
 uniform vec3 crease;
-// Lakes from the shore to the deep, pale strokes on them, and the mud of swamps.
+// Lakes from the shore to the deep, their waves, and the mud of swamps.
 uniform vec3 water[3];
 uniform vec3 ripple;
 uniform vec3 mud[3];
@@ -93,28 +94,61 @@ vec3 dunes(vec3 c, float much, vec2 p, vec4 d, float v, float w, float metres) {
 	return mix(s, sand[0] * 0.72, detail * step(0.9, noise(p * 2.4 + 12.0)) * 0.6);
 }
 
-// Flat paint of a lake, darker towards the deep, with pale pen strokes that follow the shore. Outside is a strip of wet earth.
-// Inside tells how many metres away the shore is, negative on land.
-vec3 lake(vec3 c, vec2 p, vec4 d, float inside, float metres, float much) {
-	float torn = inside + ((d.b - 0.5) * 1.6 + (noise(p * 0.55) - 0.5) * 1.4) * (1.0 + smoothstep(0.3, 2.0, metres) * 3.0), detail = 1.0 - smoothstep(0.35, 1.1, metres);
+// The bed of a lake, painted on the plain: sand off a beach, dark earth elsewhere, with weeds and stones. It never moves.
+vec3 lakebed(vec2 p, vec4 d, float metres, bool beach) {
+	float tone = noise(p * vec2(0.10, 0.17) + 38.0) + (d.b - 0.5) * 0.3, detail = 1.0 - smoothstep(0.2, 0.7, metres);
+	vec3 c = beach ? (tone < 0.45 ? sand[0] : sand[1]) : tone < 0.45 ? earth[0] : tone < 0.62 ? earth[1] : earth[2];
+	if (noise(p * 0.12 + 81.0) > 0.66 && noise(vec2(p.x * 1.9 + p.y * 0.7, p.y * 0.45) + 29.0) > 0.58) c = mix(c, grass[0] * 0.6, 0.8 * detail);
+	// Stones are lit on top and dark below.
+	float stony = noise(p * 0.95 + 54.0), above = noise((p + vec2(0.0, 0.35)) * 0.95 + 54.0);
+	if (stony > 0.80) c = mix(c, stone[2], detail);
+	else if (above > 0.80) c = mix(c, tone_deep, 0.6 * detail);
+	return c;
+}
+
+// Foam that rolls to the shore, from 0 to 1. A new line comes every 5 s, 4 m behind the last one. It appears 8 m from the shore,
+// swells, and dies at the bank. Each line has its own gaps, and its timing changes along the shore.
+float surf(vec2 p, vec4 d, float inside, float metres, float time) {
+	if (inside > 8.5) return 0.0;
+	float phase = inside / 4.0 + time / 5.0 + (noise(p * 0.035 + 11.0) - 0.5) * 1.6 + (noise(p * 0.45 + 66.0) - 0.5) * 0.16;
+	float own = floor(phase), off = (phase - own - 0.5) * 4.0;
+	float swell = smoothstep(8.0, 4.0, inside) * smoothstep(0.1, 1.8, inside) * smoothstep(0.38, 0.62, noise(p * 0.13 + own * 37.0));
+	// The front is a stroke of the brush. Dry flecks trail behind it.
+	float pen = max(0.42, metres * 0.9) * swell * (0.7 + 0.6 * noise(p * 1.3 + 7.0));
+	if (abs(off) < pen) return 0.85;
+	return off > 0.0 && off < 1.5 * swell && noise(p * vec2(1.6, 2.1) + own * 13.0) + (d.b - 0.5) * 0.2 > 0.68 ? 0.4 : 0.0;
+}
+
+// Clear water over a painted bed. It hides the bed in steps made of dabs, and beyond about 30 m only the dark paint of the deep is
+// left. Outside is a strip of wet earth. Inside tells how many metres away the shore is, negative on land. The shore itself never
+// moves, because it shows where nobody can build. Waves end there and fade out with the wind.
+vec3 lake(vec3 c, vec2 p, vec4 d, float inside, float metres, float much, float time) {
+	float torn = inside + ((d.b - 0.5) * 1.6 + (noise(p * 0.55) - 0.5) * 1.4) * (1.0 + smoothstep(0.3, 2.0, metres) * 3.0);
+	bool beach = much > 0.5;
 	if (torn < 0.0) {
 		// Wet sand on a beach.
-		bool beach = much > 0.5;
 		if (torn > -3.2) c = mix(c, beach ? sand[0] * 0.82 : mix(earth[0], earth[1], step(0.5, d.b)), 0.8);
 		else if (torn > -6.5 && d.b > 0.55) c = mix(c, beach ? sand[0] : earth[1], 0.45);
 		return c;
 	}
-	float far = inside + (d.b - 0.5) * 9.0 + (noise(p * 0.03 + 8.0) - 0.5) * 16.0;
+	// The border between two depths frays more where the water is deeper.
+	float far = inside + ((d.b - 0.5) * 9.0 + (noise(p * 0.03 + 8.0) - 0.5) * 16.0) * smoothstep(-4.0, 24.0, inside);
 	vec3 o = far < 9.0 ? water[0] : far < 34.0 ? water[1] : water[2];
+	float seen = far < 4.0 ? 0.72 : far < 9.0 ? 0.58 : far < 16.0 ? 0.42 : far < 24.0 ? 0.26 : far < 32.0 ? 0.12 : 0.0;
+	// Water swallows red first. So the bed looks blue even where it is shallow and is never taken for mud.
+	if (seen > 0.0) o = mix(o, lakebed(p, d, metres, beach) * vec3(0.50, 0.84, 1.08), seen);
 	o *= 0.96 + 0.08 * d.b;
-	// A dark broken line below the bank, then strokes along it and a few on open water.
-	float pen = max(0.28, metres * 0.8), along = noise(p * 0.16 + 33.0);
-	if (inside < pen * 2.6 + 0.6 && noise(p * 0.4 + 60.0) > 0.3) o = mix(o, water[2] * 0.6, 0.8);
-	float bend = inside + (noise(p * 0.11 + 5.0) - 0.5) * 1.6;
-	bool line = abs(bend - 4.2) < pen * smoothstep(0.42, 0.7, along) || abs(bend - 8.6) < pen * 0.8 * smoothstep(0.52, 0.8, noise(p * 0.12 + 90.0));
-	if (line) o = mix(o, ripple, 0.75 * detail);
-	if (inside > 14.0 && noise(vec2(p.x * 0.09, p.y * 1.1) + 17.0) > 0.86 && noise(p * 0.035 + 3.0) > 0.52) o = mix(o, ripple, 0.5 * detail);
-	return o;
+	// A dark broken line below the bank.
+	if (inside < max(0.28, metres * 0.8) * 2.6 + 0.6 && noise(p * 0.4 + 60.0) > 0.3) o = mix(o, water[2] * 0.6, 0.8);
+	if (wind <= 0.0) return o;
+	// Lighter and darker water drifts with the wind, and so do short strokes that come and go in groups.
+	vec2 q = vec2(dot(p, WAY), dot(p, vec2(-WAY.y, WAY.x)));
+	float open = smoothstep(9.0, 16.0, inside), tone = noise(vec2(q.x * 0.10 - time * 0.07, q.y * 0.035) + 23.0) + (d.b - 0.5) * 0.25;
+	o *= 1.0 + wind * open * (tone > 0.62 ? 0.09 : tone < 0.38 ? -0.08 : 0.0);
+	float crest = noise(vec2((q.x - time * 0.6 + noise(p * 0.09 + 5.0) * 3.0) * 1.5, q.y * 0.07) + 17.0);
+	float group = noise(vec2(q.x * 0.035 - time * 0.03, q.y * 0.035 + time * 0.045) + 3.0);
+	if (crest > 1.0 - 0.15 * open * smoothstep(0.45, 0.65, group)) o = mix(o, ripple, 0.5 * wind);
+	return mix(o, ripple, surf(p, d, inside, metres, time) * wind);
 }
 
 // Spot is the place in the world. P and q are shifted, so that every world has its own strokes.
@@ -323,7 +357,7 @@ void fragment() {
 	if (layer_paint && !dug && at.y != 0.0) c = mix(sloped(c, p, n, behind > 0.0 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
 	if (dents != 0 && !rock && !dug && layer_paint) c = dented(c, at.xz, p, d, metres);
 	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);
-	if (!rock && !dug && level > -0.24) c = layer_paint ? lake(c, p, d, inside, metres, much) : level > 0.0 ? water[1] : c;
+	if (!rock && !dug && level > -0.24) c = layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
 	if (show_map) {
 		// Ten steps from sand to deep blue. Red and green belong to signals.
 		float share = floor(textureLod(shown, on_sheet(at.xz), 0.0).r * 9.99) / 9.0;

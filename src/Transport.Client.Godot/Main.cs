@@ -802,7 +802,7 @@ public partial class Main : Node3D
             Layer("Ambient occlusion", Key.F2, 1, "Dark corners. Turn it off first if the game runs slowly"),
             new("Ink outlines", Key.F3, "Strength of the pen strokes", () => Ink.Outline, () => Ink.NextOutline()),
             Layer("Grain", Key.F4, 2, "The grain of paper"),
-            new("Wind", Key.F5, "Plants sway", () => Is(Ink.Windy), () => Ink.ToggleWind()),
+            new("Wind", Key.F5, "Plants sway and lakes have waves", () => Is(Ink.Windy), () => Ink.ToggleWind()),
             new("Soft light", Key.F6, "Haze, shadows of clouds and the glow around lamps", () => Is(Lens.Soft), () => Lens.ToggleLight(picture, posts)),
             new("Anti-aliasing", Key.F7, "Smooth edges", () => Lens.Edges, () => Lens.NextSmoothing(GetViewport())),
             Layer("Highlights", Key.F8, 3, "Glints on metal and glass"),
