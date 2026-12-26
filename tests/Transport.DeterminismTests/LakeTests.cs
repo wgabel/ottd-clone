@@ -19,6 +19,7 @@ internal static class LakeTests
         Amounts();
         Rules();
         Swamps();
+        InWater();
         Sand();
     }
 
@@ -142,6 +143,45 @@ internal static class LakeTests
         Check(reeds > 500 && dead > 100 && living < before * 0.12, $"swamps have reeds and dead trees and few living ones, here {reeds}, {dead} and {living}");
         double shore = pairs.Where(p => p.Shore).Average(p => p.Swamp), away = pairs.Where(p => !p.Shore).Average(p => p.Swamp);
         Check(shore > away * 1.3, $"swamps are more common beside lakes, {shore:P0} against {away:P0}");
+    }
+
+    // Reeds, irises and lilies in lakes keep to their distance from the shore and leave most of the water free.
+    private static void InWater()
+    {
+        var shape = new LandShape(Mountains.Flat, Lakes: Lakes.Many);
+        var land = new Relief(Seed, shape);
+        var world = Preview.World(Seed, false, [], shape);
+        var counts = new Dictionary<Thing, int>();
+        int near = 0, free = 0;
+        RailPath? track = null;
+        foreach (var (x, y) in Enumerable.Range(0, 144).Select(i => ((i % 12 - 6) * 256, (i / 12 - 6) * 256)))
+        {
+            var plants = Undergrowth.InWater(world, new(x, y, x + 256, y + 256), land).ToArray();
+            foreach (var plant in plants)
+            {
+                counts[plant.Kind] = counts.GetValueOrDefault(plant.Kind) + 1;
+                var belt = Planting.InWater.Single(b => b.Rule.Thing == plant.Kind);
+                double inside = land.Water.Inside(plant.X, plant.Y);
+                if (!land.At(plant.X, plant.Y).Water || inside < belt.From || inside > belt.To) throw new Exception("A water plant in the wrong place");
+            }
+            for (int k = 0; k < 64 * 64; k++)
+            {
+                double a = x + k % 64 * 4, b = y + k / 64 * 4;
+                if (land.Water.Inside(a, b) is < 1 or > 17) continue;
+                near++;
+                if (WorldMaps.Reedbeds.At(Seed, a, b) < 0.42 || WorldMaps.Moisture.At(Seed, a, b) < 0.15) free++;
+            }
+            if (track != null || plants.Length < 100) continue;
+            // The same plants in two halves, and room for track along the shore.
+            var halves = new[] { new Window(x, y, x + 100, y + 256), new Window(x + 100, y, x + 256, y + 256) }.SelectMany(w => Undergrowth.InWater(world, w, land));
+            if (!halves.ToHashSet().SetEquals(plants)) throw new Exception("Water plants depend on the window");
+            track = RailCurve.Straight(x, (int)plants[50].Y, x + 256, (int)plants[50].Y)!;
+            var left = Undergrowth.InWater(world with { Built = [track] }, new(x, y, x + 256, y + 256), land).ToArray();
+            if (left.Length == plants.Length || !left.SequenceEqual(plants.Where(p => !track.Within(p.X, p.Y, 3.6)))) throw new Exception("Water plants did not make room for track");
+        }
+        Check(track != null && Planting.InWater.All(b => counts.GetValueOrDefault(b.Rule.Thing) > 100) && free > near * 0.4,
+            $"reeds, irises and lilies stand in lakes and leave shores free, here {string.Join(' ', counts.Select(c => $"{c.Value} {c.Key}"))} and {(double)free / near:P0} free");
+        Check(!Undergrowth.InWater(Preview.World(Seed, false, [], new(Mountains.Flat)), new(-2000, -2000, 2000, 2000)).Any(), "worlds without lakes have no water plants");
     }
 
     private static void Sand()
