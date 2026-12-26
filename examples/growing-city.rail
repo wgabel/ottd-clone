@@ -1,5 +1,5 @@
 # A city grows and wants more kinds of goods. The start has plenty of supplies, so that no trade is needed.
-world create --game --seed 12345 --mountains flat --lakes none --start-food 500 --start-coal 300 --start-steel 160
+world create --game --seed 12345 --mountains flat --lakes none --craters none --start-food 500 --start-coal 300 --start-steel 160
 track build -244 -2110 -800 -1800
 track build -800 -1800 -980 -1300
 station add -945 -1335

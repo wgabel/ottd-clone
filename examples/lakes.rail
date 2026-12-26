@@ -1,5 +1,5 @@
 # A railway around a lake. New worlds have a medium amount of lakes.
-world create --seed 12345 --lakes medium
+world create --seed 12345 --lakes medium --craters none
 land show -400 -2200
 map render -450 -2100 500
 
@@ -28,6 +28,6 @@ simulation run 3000
 train list
 
 # Without lakes the straight way is open.
-world create --seed 12345 --lakes none
+world create --seed 12345 --lakes none --craters none
 land show -400 -2200
 track preview -700 -2200 -200 -2200

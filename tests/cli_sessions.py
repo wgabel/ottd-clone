@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert observed == run("--session", "copy one.json", *query)
         assert query[0] not in ("block", "route") or observed in live, query
     assert "tick=360" in run(*session, "world", "status")
-    assert json.loads((folder/"working.json").read_text())["Version"] == 14
+    assert json.loads((folder/"working.json").read_text())["Version"] == 15
     print("PASS save, load and queries across processes")
 
     # Two trains pass each other. Every command runs in its own process and continues from the saved game.
@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # Track climbs hills, a train follows it in new processes and mountains refuse track.
     hills = run("--script", str(root/"examples/hills.rail"))
-    for reason in ("Too steep, 7.8%. The limit is 7%", "More than 6 m below the land", "Mountain rock"): assert reason in hills, reason
+    for reason in ("Too steep, 7.8%. The limit is 7%", "More than 6 m below the land", "Rock. Go around it"): assert reason in hills, reason
     assert "heights_m=7.627,14.397" in hills and "height_m=11.519" in hills and "state=parked at=depot2" in hills and "#" in hills
     climb = ("--session", "hills.json")
     run(*climb, "--script", "-", stdin=(root/"examples/hills.rail").read_text().split("simulation run 900")[0] + "simulation run 450\n")
@@ -78,11 +78,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run(*climb, "land", "show", "8233", "10356") == "at=8233,10356 height_m=14.397 rock=False water=False\n"
     before = (folder/"hills.json").read_bytes()
     assert "Too steep" in run(*climb, "track", "build", "7600", "9900", "7760", "9900", fail=True)
-    assert "rock" in run(*climb, "track", "build", "8300", "10000", "8420", "10000", fail=True)
+    assert "Rock" in run(*climb, "track", "build", "8300", "10000", "8420", "10000", fail=True)
     assert before == (folder/"hills.json").read_bytes()
-    limits = "world create --max-slope {} --max-digging {} --rock-height {}\ntrack preview 7600 9900 7760 9900\nworld status\n"
+    limits = "world create --craters none --max-slope {} --max-digging {} --rock-height {}\ntrack preview 7600 9900 7760 9900\nworld status\n"
     assert "valid=True" in run("--script", "-", stdin=limits.format(8, 20, 500)) and "valid=False" in run("--script", "-", stdin=limits.format(7, 20, 500))
-    assert "valid=True" in run("--script", "-", stdin="world create --mountains flat\ntrack preview 8300 10000 8420 10000\n")
+    assert "valid=True" in run("--script", "-", stdin="world create --craters none --mountains flat\ntrack preview 8300 10000 8420 10000\n")
     assert "Choose flat, low, medium, tall" in run("world", "create", "--mountains", "huge", fail=True)
     assert "always flat" in run("world", "create", "--pine-crossing", "--mountains", "tall", fail=True)
     assert "rock limits" in run("world", "create", "--rock-height", "0", fail=True)
@@ -151,7 +151,7 @@ with tempfile.TemporaryDirectory() as tmp:
     run(*city, "--script", "-", stdin="\n".join(lines[half:]))
     for listed in ("train", "actor", "station"): assert run(*city, listed, "list") in grown, listed
     # Too little steel buys nothing. A spare locomotive is used first.
-    poor = "world create --game --start-steel 19 --start-locomotives {}\ntrain create 1\ntrain attach 2 locomotive\nworld status\n"
+    poor = "world create --game --craters none --start-steel 19 --start-locomotives {}\ntrain create 1\ntrain attach 2 locomotive\nworld status\n"
     assert "20 t of steel" in run("--script", "-", stdin=poor.format(0), fail=True)
     assert "steel_t=19 spare_track_m=0.000 spare_locomotives=0" in run("--script", "-", stdin=poor.format(1))
     print("PASS a growing city and the price of a locomotive across processes")
@@ -166,7 +166,7 @@ with tempfile.TemporaryDirectory() as tmp:
                  "start=200.000,200.000 end=250.000,280.000 radius_m=31.3-128.1", "start=200.000,200.000 end=280.000,250.000 radius_m=31.3-128.1",
                  "track=8 start=100.000,0.000 end=-0.000,100.000 length_m=157.080 joins_start=track5@400.000 joins_end=track6@157.080"): assert text in curves, text
     bends = ("--session", "bends.json")
-    run(*bends, "--script", "-", stdin="world create --mountains flat --step 8 --step-angle 45\ntrack straight 3 3 199 20\nsimulation run 9\n")
+    run(*bends, "--script", "-", stdin="world create --craters none --mountains flat --step 8 --step-angle 45\ntrack straight 3 3 199 20\nsimulation run 9\n")
     assert "start=0.000,0.000 end=200.000,0.000" in run(*bends, "track", "list") and "step_m=8 step_angle_deg=45" in run(*bends, "world", "status")
     assert "start=104.000,0.000 end=168.000,-64.000 radius_m=64.0-64.0" in run(*bends, "track", "preview", "curve", "103", "1", "169", "3", "166", "-63")
     run(*bends, "track", "curve", "103", "1", "169", "3", "166", "-63")
@@ -209,8 +209,8 @@ with tempfile.TemporaryDirectory() as tmp:
                             ("train add", "Unknown command"), ("route list", "Unknown command")):
         error = run(*session, *command.split(), fail=True)
         assert error.strip() and reason in error, (command, error)
-    run(*session, "--script", "-", stdin="world create\ntrack build 0 0 0 0\n", fail=True)
-    assert "line 2" in run("--script", "-", stdin="world create\ntrack build 0 0 0 0\n", fail=True)
+    run(*session, "--script", "-", stdin="world create --craters none\ntrack build 0 0 0 0\n", fail=True)
+    assert "line 2" in run("--script", "-", stdin="world create --craters none\ntrack build 0 0 0 0\n", fail=True)
     assert before == (folder/"working.json").read_bytes()
     print("PASS refused commands and failed scripts leave the save unchanged")
 
@@ -248,7 +248,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "seed=46" in run("shell", stdin="world create --seed 46\nworld status\nexit\n")
     print("PASS help and shell")
 
-    custom = run("--script", "-", stdin="""world create --width 100 --snap 2 --min-track 4 --min-radius 15
+    custom = run("--script", "-", stdin="""world create --craters none --width 100 --snap 2 --min-track 4 --min-radius 15
 track build -50 10000 0 10000
 world save custom.json
 world status
@@ -260,14 +260,14 @@ world status
     assert "slower than 130 m/s" in run("world", "create", "--speed", "130", fail=True)
     assert "speed_mps=129" in run("--script", "-", stdin="world create --speed 129\nworld status\n")
     for style in ("autumn-steppe", "cold-valley", "violet-desert"):
-        run("--script", "-", stdin=f"world create --seed 8 --style {style}\ntrack build 0 0 100 0\nsimulation run 77\nworld save style.json\n")
+        run("--script", "-", stdin=f"world create --seed 8 --style {style} --craters none\ntrack build 0 0 100 0\nsimulation run 77\nworld save style.json\n")
         assert f"seed=8 style={style} tick=77" in run("--session", "style.json", "world", "status")
     assert run("shell", stdin="world create --seed 8\nworld status\nexit\n") == run("shell", stdin="world create --seed 8\nworld status\nexit\n")
     assert "Choose autumn-steppe, cold-valley, violet-desert" in run("world", "create", "--style", "swamp", fail=True)
     assert "Missing value" in run("world", "create", "--style", fail=True)
     assert "Unknown world option" in run("world", "create", "--cars", "2", fail=True)
-    assert "pine_forest=True" in run("--script", "-", stdin="world create --pine-crossing\nworld status\ntrack undo\n")
-    for version in range(1, 13):
+    assert "pine_forest=True" in run("--script", "-", stdin="world create --pine-crossing --craters none\nworld status\ntrack undo\n")
+    for version in range(1, 15):
         (folder/"old.json").write_text(json.dumps(dict(Version=version, Seed=12345, Tick=0, Edits=[])))
         assert f"format {version}" in run("--session", "old.json", "world", "status", fail=True)
     for text in ("", "[]", "{", "{}", "null", '{"Version":11}', '{"Version":11,"Seed":1,"Tick":0,"Railway":null}'):

@@ -28,6 +28,7 @@ internal static class CommandHelp
                 "\n--pine-crossing starts with a railway through a forest. Default is an empty world." +
                 "\n--mountains flat|low|medium|tall sets how high mountains rise. Default medium. About 60% of the land is always flat. Pine Crossing is flat." +
                 "\n--lakes none|few|medium|many sets how much of the flat land is water, about 0, 3, 6 or 12%. Default medium. Nobody can build on water. Pine Crossing has none." +
+                "\n--craters none|few|medium|many sets how many craters the land has outside mountains and lakes. Default medium. Few is half and many is one and a half times as many." +
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +
                 $"\n--step M ({Defaults.Step}), --step-angle DEGREES ({Defaults.StepAngle}), the steps of straight and curved track. The angle divides 90." +
                 $"\n--max-slope PERCENT ({Defaults.MaxSlope}), the steepest climb of track. --max-digging M ({Defaults.MaxDigging}), how far track may lie below or above the land." +

@@ -1,5 +1,5 @@
 # A railway that climbs over hills beside a mountain. Medium mountains are the default of a new world.
-world create --seed 12345 --mountains medium
+world create --seed 12345 --mountains medium --craters none
 land show 8233 10356
 map render 8200 10500 1600
 

@@ -99,15 +99,20 @@ The numbers should let a game last 30 to 60 minutes and are not tuned. A simple 
 
 Approved on 2026-12-26. Implemented headlessly, in the CLI and in the Godot client. **The owner has not played it yet.** In sprint 2 one train on one line won the game and nothing changed after the first ten minutes. Now a second train can be bought with steel and the city asks for more kinds of goods as it grows. The [README](../README.md#the-city) holds the numbers.
 
-The sprint should show that several trains win clearly faster than one. An automatic player played three flat maps with up to one, two and three trains on one line. The table shows minutes of game clock at normal speed until the goal.
+The sprint should show that several trains win clearly faster than one. An automatic player played three maps with up to one, two and three trains on one line, first without craters and then with the usual amount. The table shows minutes of game clock at normal speed until the goal.
 
 | Map | One train | Two trains | Three trains |
 | --- | ---: | ---: | ---: |
-| Seed 1 | 257 | 225 | 218 |
-| Seed 12345 | 305 | 235 | 248 |
-| Seed 12 | 297 | 305 | 299 |
+| Seed 1, no craters | 257 | 225 | 218 |
+| Seed 12345, no craters | 305 | 235 | 248 |
+| Seed 12, no craters | 297 | 305 | 299 |
+| Seed 1 | 261 | 272 | 320 |
+| Seed 12345 | 323 | 329 | 337 |
+| Seed 12 | 264 | 289 | 283 |
 
-**The goal is only partly reached.** Two trains save 32 and 70 minutes on two maps and nothing on the third. A third train hardly helps. The player buys its second train only after 75 to 79 minutes, and a game takes about twice as long as in sprint 2. The likely cause is that one chain yields too little steel, because a steelworks makes 4 t a day by itself. This has not been tested alone. The player builds a single line and one chain and spends its steel in a fixed order, so a person may do better. Whether decisions stay interesting after minute 30 needs a person to play.
+**The goal is not reached.** Without craters more trains save 39 and 70 minutes on two maps and nothing on the third. With craters, which every new game has, one train is the fastest on all three. The player buys its second train only after 72 to 86 minutes, and a game takes about twice as long as in sprint 2.
+
+Two likely causes have not been tested alone. One chain may yield too little steel, because a steelworks makes 4 t a day by itself. The player also needs 640 m of straight track for a passing loop. With craters it built one loop on each map, and without them up to three. It builds a single line and one chain and spends its steel in a fixed order, so a person may do better. Whether decisions stay interesting after minute 30 needs a person to play.
 
 These things came up while building and wait for the owner's opinion:
 
@@ -121,7 +126,7 @@ These things came up while building and wait for the owner's opinion:
 Development tools for trying land before games use it. Each needs a separate decision by the owner before it changes a game.
 
 - **Mountains.** A new way to make them with one main shape. See the [README](../README.md#try-other-mountains).
-- **Craters.** Approved on 2026-12-26 as a workshop only and implemented. The owner found the first version too even and too rocky. The second has broken rims, more plants and small painted craters. Open for games: craters near mountains and lakes, how track and actors deal with them, and whether water or wrecks lie inside. See the [README](../README.md#try-craters).
+- **Craters.** Approved on 2026-12-26. The owner chose the numbers in the workshop, and all new games have them. See the [README](../README.md#build-around-craters). Open: whether water or wrecks lie inside.
 
 One rough measurement of craters on 2026-12-26 (one core of a cloud machine, Release, .NET 11, 16 tiles of 256 m, median of four runs) took 12 ms to prepare the land and trees of one tile on a battlefield. The empty plain took 3 ms and mountains of the game 19 ms. A battlefield tile had 2,500 triangles on average and one with mountains 14,100. The frame rate on a real graphics card has not been measured.
 
