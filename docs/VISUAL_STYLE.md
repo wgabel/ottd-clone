@@ -121,6 +121,29 @@ The owner chose this look on 2026-12-26 with five example pictures: distinct, de
 - Actors show their front to where the camera stands when a game begins.
 - Molten slag glows orange, never red. It is the only strong glow besides lamps and lit windows.
 
+### Interface
+
+The owner asked for one uniform interface on 2026-12-26, gave mockups for it and then corrected the first version. These are the owner's decisions:
+
+- Nothing has rounded corners or a border around it, except cards. Round buttons and thin square text buttons are fine.
+- A window is light paper that fades into the land until nothing is left. It has a large picture at the left and its words at the right. It does not follow the place it is about.
+- Text in windows has distinct kinds: a large serif name, a spaced narrow line below it, narrow text for facts and serif italics for remarks.
+- The bar at the top is a light gray strip with small icons and small text. The one at the bottom is dark mist without an edge.
+- The hand is a deck folded at the left edge of which only a strip shows. A click pulls one card out. Cards have a slight light edge and pictures in the same washed out colors.
+- The pictures of windows and cards in `pictures/` are placeholders, cut from the mockups. Animated smoke is paused.
+
+How it is built:
+
+- Everything is built from the same parts. If one is missing, extend it instead of making another.
+- `Ui.cs` holds the colors, fonts, themes and kinds of text. `Ui.Mist` makes every background that fades. `Ui.Pin` fixes a control to an edge of the screen.
+- `Pictures.cs` holds every icon, also those of goods and cards. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars. Icons are made for the dark, so on paper they stand on a dark disc.
+- `IconButton.cs` is the only button with an icon: round in bars, square in windows and a row in menus and in the bar at the top. What is chosen or open is gold.
+- `PopupWindow` is every window, menu and message. Set `Title`, `Subtitle` and `Image` and fill `Body`. Paper windows open at the same place, one at a time. Menus and messages are dark mist. All of them fit their content and scroll when they are too tall.
+- `SlideMenu` is a vertical list of small buttons. A menu with tools stays open while the player holds one of them.
+- `SlideBar` is a bar whose buttons slide out menus. It shows one hint where it covers no button.
+- While a card is dragged, a green edge means that the place under it accepts the card and a red one that it does not. The caption says why.
+- Fonts are Barlow Condensed and Alegreya, both under the SIL Open Font License, which lies beside them in `fonts/`. Fonts and pictures are read as plain files. An exported game must include both folders.
+
 ## Tried and rejected
 
 Do not bring these back without asking the owner.
@@ -146,7 +169,8 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `ActorModels.cs` | The drawings of actors |
 | `ActorGround.cs` | The worn ground around actors, as one small picture for each kind that `ground.gdshader` reads |
 | `Workshop.cs` | The panel of both workshops. `MountainDesign.cs` and `CraterDesign.cs` hold their steps and sliders |
-| `IconButton.cs` | The icons of the toolbar, drawn in code. They have no words. The hint appears above the bar |
+| `Ui.cs`, `Pictures.cs`, `IconButton.cs`, `PopupWindow.cs`, `SlideBar.cs` | The shared parts of the [interface](#interface) |
+| `GameBar.cs`, `TopBar.cs`, `CardTable.cs` | The two bars and the cards of the player |
 | `Palette.cs` | Every color that a map style changes, by role |
 | `Ink.cs` | Materials, switches of the layers and the texture of brush dabs |
 | `Lens.cs` | Soft light, glow and anti-aliasing |

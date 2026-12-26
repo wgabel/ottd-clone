@@ -58,21 +58,21 @@ public partial class Main : Node3D
     private bool paused;
     private int speed = 1;
     private readonly SignalPosts posts;
+    // Holds everything of the interface and gives it the theme.
+    private readonly Control screen = new() { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = Ui.Theme };
     private readonly GameBar bar = new();
+    private readonly TopBar upper;
     private readonly ErrorLog errors = new();
     private readonly TrainModels models;
     private readonly FrameMeter meter = new();
     private readonly Inspector inspector = new();
     private readonly Places places;
     private readonly CardTable cards = new();
-    private readonly ContractPanel contracts = new();
+    private ContractPanel contracts = null!;
     private readonly MiniMap minimap = new();
     private readonly Option[] options;
     private readonly OptionPanel optionPanel;
-    private readonly PanelContainer pausePanel = new() { SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, Visible = false };
-    // The goal and the supplies, below the caption.
-    private readonly Label goal = new();
-    private readonly PanelContainer goalPanel = new() { SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, Visible = false };
+    private readonly Label pausePanel = Ui.Label("Time is paused. Click play", 0, Ui.Lit);
     private bool Full => railway.Rules.Industry;
     // Read again only after the game has changed.
     private ImmutableArray<TrainView> trains = [];
@@ -94,6 +94,7 @@ public partial class Main : Node3D
         Ink.Wear(palette);
         options = Options();
         optionPanel = new(options, Step);
+        upper = new(optionPanel);
     }
 
     public override void _Ready()
@@ -110,54 +111,51 @@ public partial class Main : Node3D
         Lens.Light(picture, posts);
         AddChild(Ink.Contact());
         AddChild(Ink.Haze());
-        var corner = new VBoxContainer { Position = new Vector2(18, 18), MouseFilter = Control.MouseFilterEnum.Ignore };
-        corner.AddThemeConstantOverride("separation", 8);
-        var panel = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
-        panel.AddThemeStyleboxOverride("panel", GameBar.Panel("142638ed"));
-        panel.AddChild(caption);
         AddChild(overlay);
-        goalPanel.AddThemeStyleboxOverride("panel", GameBar.Panel("142638ed"));
-        goalPanel.AddChild(goal);
-        corner.AddChild(panel);
-        corner.AddChild(goalPanel);
-        pausePanel.AddThemeStyleboxOverride("panel", GameBar.Panel("ffda66"));
-        var stands = new Label { Text = "Time is paused. Click play" };
-        stands.AddThemeColorOverride("font_color", new Color("142638"));
-        pausePanel.AddChild(stands);
-        corner.AddChild(pausePanel);
-        AddChild(corner);
         AddChild(posts);
         AddChild(models);
         AddChild(places);
         AddChild(scenery);
-        AddChild(bar);
-        AddChild(meter);
-        AddChild(minimap);
-        AddChild(inspector);
-        AddChild(contracts);
-        AddChild(cards);
-        AddChild(optionPanel);
+        AddChild(screen);
+        screen.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var corner = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        var told = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        corner.AddChild(told);
+        (caption.AutowrapMode, caption.CustomMinimumSize) = (TextServer.AutowrapMode.WordSmart, new(300, 0));
+        told.AddChild(caption);
+        told.AddChild(pausePanel);
+        Ui.Pin(corner, Control.LayoutPreset.BottomLeft, Ui.Margin, -26);
+        contracts = new();
+        // Windows come after the bars, so that they lie on top.
+        foreach (var part in new Control[] { bar, corner, meter, minimap, inspector, optionPanel, contracts, cards, upper }) screen.AddChild(part);
         cards.Taken += number => Apply("card", "take", $"{number}");
         cards.Dropped += Play;
+        cards.Accepts = (number, pixel) => Receiver(number, pixel) is { } to ? to.Why == null : null;
         contracts.Order = Apply;
         contracts.Shown += id => { if (railway.Industry.Find(id) is { } a) { Take(null); inspector.Choose(null, null, id); Face(a.X, a.Y); PositionCamera(); } };
         bar.ContractsToggled += contracts.Toggle;
         minimap.Chosen += place => { Face(place.X, place.Y); PositionCamera(); };
-        bar.NewRequested += () => NewGame((uint)Random.Shared.Next(1, 1_000_000));
-        bar.Asked += Tell;
+        upper.NewRequested += () => NewGame((uint)Random.Shared.Next(1, 1_000_000));
+        upper.Asked += Tell;
         bar.ToolChosen += Hold;
         bar.LayingChosen += Lay;
         bar.UndoRequested += Undo;
         bar.MapRequested += ShowAll;
         bar.HomeRequested += ShowStart;
-        bar.OptionsToggled += optionPanel.Toggle;
+        bar.TrainChosen += id =>
+        {
+            Take(null);
+            inspector.Choose(id, null);
+            var at = railway.PoseInTrain(id, 0) ?? (trains.FirstOrDefault(t => t.Id == id)?.Depot is { } depot ? railway.PoseAt(railway.Depots.First(d => d.Id == depot).At) : null);
+            if (at is { } pose) { Face(pose.X, pose.Y); PositionCamera(); }
+        };
         inspector.Order = Apply;
         inspector.Created += () => inspector.Choose(trains[^1].Id, null);
-        bar.PauseToggled += () => paused = !paused;
-        bar.SpeedChosen += chosen => { speed = chosen; paused = false; };
-        bar.OpenRequested += () => AskForFile(false);
-        bar.SaveRequested += () => AskForFile(true);
-        bar.ReportRequested += () => { if (WriteReport() is { } file) OS.ShellShowInFileManager(file); };
+        upper.PauseToggled += () => paused = !paused;
+        upper.SpeedChosen += chosen => { speed = chosen; paused = false; };
+        upper.OpenRequested += () => AskForFile(false);
+        upper.SaveRequested += () => AskForFile(true);
+        upper.ReportRequested += () => { if (WriteReport() is { } file) OS.ShellShowInFileManager(file); };
         files = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, Filters = gameFiles, UseNativeDialog = true };
         files.FileSelected += file =>
         {
@@ -204,12 +202,11 @@ public partial class Main : Node3D
     // Drops a card on what lies under it.
     private void Play(int number, Vector2 pixel)
     {
-        var target = Target(pixel);
-        if (target.Depot is { } d && railway.Industry.Hand[number - 1] == CardKind.Wagons)
-            cards.AskKind(kind => Apply("card", "play", $"{number}", "depot", $"{d}", kind.ToString().ToLowerInvariant()));
-        else if (target.Depot is { } depot) Apply("card", "play", $"{number}", "depot", $"{depot}");
-        else if (target.Actor is { } actor) Apply("card", "play", $"{number}", "actor", $"{actor}");
-        else Tell(Needs(railway.Industry.Hand[number - 1]));
+        var kind = railway.Industry.Hand[number - 1];
+        if (Receiver(number, pixel) is not { } to) Tell(Needs(kind));
+        else if (to.Why != null) Tell(to.Why);
+        else if (kind == CardKind.Wagons) cards.AskKind(wagons => Apply(["card", "play", $"{number}", .. to.Command, wagons.ToString().ToLowerInvariant()]));
+        else Apply(["card", "play", $"{number}", .. to.Command]);
     }
 
     // A platform is smaller than the ground of a place, so it is tried first.
@@ -222,7 +219,13 @@ public partial class Main : Node3D
 
     private static string Needs(CardKind card) => Industry.GoesOnPlace(card) ? "Drop this card on a place" : "Drop this card on a depot";
 
-    private (int? Depot, int? Actor) Target(Vector2 pixel) => models.PickDepot(camera, pixel) is { } depot ? (depot, null) : (null, places.Pick(camera, pixel));
+    // What a card would be played on at this place, and why that is not possible.
+    private (string[] Command, string Name, string? Why)? Receiver(int number, Vector2 pixel)
+    {
+        if (models.PickDepot(camera, pixel) is { } depot) return (["depot", $"{depot}"], $"depot {depot}", railway.Industry.WhyNotOnDepot(number));
+        if (places.Pick(camera, pixel) is { } actor) return (["actor", $"{actor}"], railway.Industry.Find(actor)!.Kind.Title(), railway.Industry.WhyNotOnActor(number, actor));
+        return null;
+    }
 
     // Follows the camera, the track and the R key. Cheap when nothing changed, so it runs every frame.
     private void ShowScenery(bool wait = false)
@@ -284,25 +287,10 @@ public partial class Main : Node3D
         var size = GetViewport().GetVisibleRect().Size;
         minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(Ground).Select(p => new Vector2(p.X, p.Z))]);
         minimap.Avoid(bar);
-        ShowGoal();
-        bar.Display(paused, speed, game.Tick, tool, laying, Full, railway.Industry.Contracts.Count(c => c.Stage == ContractStage.Offered), contracts.Open, railway.Tracks.Length > 0, optionPanel.Visible);
-        meter.Raise(tool == Tool.Track);
+        bar.Display(tool, laying, Full, railway.Industry.Contracts.Count(c => c.Stage == ContractStage.Offered), contracts.Open, railway.Tracks.Length > 0, trains);
+        upper.Display(railway, game.Tick, paused, speed);
         optionPanel.Display();
         if (!building) ShowStatus();
-    }
-
-    private void ShowGoal()
-    {
-        goalPanel.Visible = Full;
-        if (!Full) return;
-        var industry = railway.Industry;
-        string done = industry.FinishedAt is { } at && at / GameTime.TicksPerSecond is var s ? $"   /   Finished in {s / 3600}:{s / 60 % 60:00}:{s % 60:00}" : "";
-        // Spare parts come from cards and are used before steel.
-        string[] spare = [.. new[] { (industry.SpareTrackMm / 1000, "m of track"), (industry.SpareLocomotives, "locomotives") }
-            .Concat(Industry.WagonKinds.Select(k => ((long)industry.SpareWagons[(int)k], $"{k.ToString().ToLowerInvariant()} wagons"))).Where(p => p.Item1 > 0).Select(p => $"{p.Item1:N0} {p.Item2}")];
-        string text = $"People settled   {industry.PeopleSettled} / {railway.Rules.PeopleGoal}{done}\nSteel   {railway.Stations.Sum(t => t.Stock[(int)Transport.Simulation.Resource.Steel])} t" +
-            (spare.Length > 0 ? $"\nSpare   {string.Join(", ", spare)}" : "");
-        if (goal.Text != text) goal.Text = text;
     }
 
     private string Hint()
@@ -312,10 +300,7 @@ public partial class Main : Node3D
         if (cards.Held is { } held)
         {
             var kind = railway.Industry.Hand[held - 1];
-            var (depot, actor) = Target(GetViewport().GetMousePosition());
-            string? why = depot != null ? railway.Industry.WhyNotOnDepot(held) : actor is { } a ? railway.Industry.WhyNotOnActor(held, a) : null;
-            return depot == null && actor == null ? Needs(kind) :
-                why ?? $"Release to play {kind.Title()} on {(depot is { } d ? $"depot {d}" : railway.Industry.Find(actor!.Value)!.Kind.Title())}";
+            return Receiver(held, GetViewport().GetMousePosition()) is not { } to ? Needs(kind) : to.Why ?? $"Release to play {kind.Title()} on {to.Name}";
         }
         return railway.Tracks.Length < 2 && railway.Stations.Length < 2 ? "Your farm feeds you slowly. Lay track from it to the coal mine and place a station there" : "Click a place, a depot or a train to open it";
     }
@@ -571,6 +556,7 @@ public partial class Main : Node3D
 
     private void Lay(Laying way)
     {
+        if (tool != Tool.Track) Take(Tool.Track);
         (laying, corner, lastCursor, notice) = (way, null, null, null);
         Refresh();
         PreviewBuild(GetViewport().GetMousePosition());
@@ -799,7 +785,7 @@ public partial class Main : Node3D
         else if (key.Keycode == Key.Space) paused = !paused;
         else if (key.Keycode is >= Key.Key1 and <= Key.Key4)
         {
-            speed = GameBar.Speeds[key.Keycode - Key.Key1];
+            speed = TopBar.Speeds[key.Keycode - Key.Key1];
             paused = false;
         }
         else if (options.FirstOrDefault(o => o.Key == key.Keycode) is { } option) Step(option);
@@ -866,6 +852,7 @@ public partial class Main : Node3D
         {
             var from = pressed;
             pressed = left.Pressed ? left.Position : null;
+            if (left.Pressed) PopupWindow.Dismiss(GetTree(), true);
             if (!left.Pressed && from is { } start && start.DistanceTo(left.Position) < 6 && showRails)
             {
                 var (train, depot) = models.Pick(camera, left.Position);
@@ -874,7 +861,7 @@ public partial class Main : Node3D
             }
             return;
         }
-        if (input is InputEventKey { Pressed: true, Keycode: Key.Escape }) { inspector.Choose(null, null); return; }
+        if (input is InputEventKey { Pressed: true, Keycode: Key.Escape }) { if (!PopupWindow.Dismiss(GetTree())) inspector.Choose(null, null); return; }
         if (input is InputEventMouseMotion motion &&
             motion.ButtonMask.HasFlag(building ? MouseButtonMask.Middle : MouseButtonMask.Left))
         {
