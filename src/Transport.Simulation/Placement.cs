@@ -58,7 +58,7 @@ internal static class Placement
     private static ActorState New(int id, ActorKind kind, int x, int y)
     {
         var recipe = Industry.RecipeOf(kind);
-        return new(id, kind, x, y, [.. Industry.Resources.Select(r => recipe.Gives == r ? recipe.Start * Industry.Tonne : 0)], 0, 0, 0);
+        return new(id, kind, x, y, [.. Industry.Resources.Select(r => recipe.Gives == r ? recipe.Start * Industry.Tonne : 0)], 0, 0, 0, [.. Industry.Resources.Select(_ => 0L)]);
     }
 
     private static bool Flat(Relief land, int x, int y)

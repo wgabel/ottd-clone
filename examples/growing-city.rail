@@ -1,0 +1,42 @@
+# A city grows and wants more kinds of goods. The start has plenty of supplies, so that no trade is needed.
+world create --game --seed 12345 --mountains flat --lakes none --start-food 500 --start-coal 300 --start-steel 160
+track build -244 -2110 -800 -1800
+track build -800 -1800 -980 -1300
+station add -945 -1335
+depot add -980 -1300
+actor list
+
+# A locomotive costs 20 t of steel and a wagon 5 t. Removing one returns its steel.
+train create 1
+world status
+train attach 2 locomotive
+world status
+train detach 2 locomotive
+train attach 2 locomotive
+train attach 1 covered 2
+train attach 2 open 4
+train attach 2 flat 1
+world status
+
+# The first three steps need only food, and 60 t of it each time. What is left counts for the next step.
+train route 1 1+food 2-food
+train start 1
+simulation run 12000
+actor list
+world status
+
+# From the fourth step on the city wants coal too. A second train brings it. The line has no passing loop, so the trains take turns.
+train route 2 1+coal 2-coal
+train start 2
+simulation run 26000
+actor list
+
+# After the sixth step it also wants steel. Goods that it does not need yet would stay in your station beside it.
+train stop 2
+train route 2 1+coal+steel 2-coal-steel
+train start 2
+simulation run 20000
+train list
+station list
+actor list
+world status

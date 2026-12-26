@@ -212,7 +212,7 @@ Actors are placed once from the world seed and then saved. The first scenario wa
 
 ### Trade, steel and people
 
-Approved by the project owner on 2026-12-26 and implemented as [sprint 2](ROADMAP.md#sprint-2). The [README](../README.md#rebuild-the-land) lists the numbers, which may be tuned.
+Approved by the project owner on 2026-12-26 and implemented as [sprint 2](ROADMAP.md#sprint-2) and [sprint 3](ROADMAP.md#sprint-3). The [README](../README.md#rebuild-the-land) lists the numbers, which may be tuned.
 
 The main loop is to fetch a resource from a producer and decide what to do with it: trade it, build with it or store it for later.
 
@@ -222,7 +222,7 @@ The main loop is to fetch a resource from a producer and decide what to do with 
 - **Producers.** Mines produce without end. Scrap piles and wrecks run out and disappear.
 - **Wagons.** Each kind carries only its own goods.
 - **Orders.** The player chooses for every stop what to unload and load.
-- **Steel** pays for track and wagons. Removing them returns it. The price stands beside the pointer as a list with one icon and amount per line.
+- **Steel** pays for track, wagons and locomotives. Removing them returns it. The price stands beside the pointer as a list with one icon and amount per line.
 - **Coal** drives the locomotives. They take it at stops where the player has some, so the player decides where to store it. Without coal a train crawls and never stands still for good.
 
 #### Contracts
@@ -231,7 +231,11 @@ A contract is something special. A place offers one about every ten minutes and 
 
 #### People
 
-People are a card and not a separate system. A city fills a bar with food, and each full bar makes one People card. Dragged onto a place, the card makes that place work better for good. The goal of the scenario is to settle ten of them. No train carries people.
+People are a card and not a separate system. The city grows in steps and each step makes one People card. A step has a list of goods. When all of them have arrived the city grows. Later steps need more kinds: first food, then coal as well, then steel. A larger city has more houses, lit windows and smoke.
+
+The city takes only what the current step needs. What is too much of it counts for the next step. It never shrinks and grows on after the goal. Its panel shows the needs of this step and what the next one adds. Contracts of a city ask for anything it currently needs.
+
+Dragged onto a place, the card makes that place work better for good. On a city it makes all deliveries count more. The goal of the scenario is to settle ten of them. No train carries people.
 
 #### Cards
 
@@ -248,7 +252,7 @@ Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and 
 - A train has at most one locomotive for now.
 - A train without a locomotive still exists but cannot leave the depot.
 - Locomotives differ in statistics such as speed, acceleration and power. A more powerful one can pull more tonnes of cargo. The first locomotive reaches 36 km/h in 20 seconds and brakes within 50 m. Weight does not matter yet.
-- A depot stands at an open end of track and holds any number of trains. It can be removed only when empty. Depots and trains cost nothing yet.
+- A depot stands at an open end of track and holds any number of trains. It can be removed only when empty. Depots cost nothing. Locomotives and wagons [cost steel](#trade-steel-and-people).
 - A train inside a depot occupies no track. It leaves when the first block is free. It always leaves front first, so a depot at the end of a line also lets trains turn round.
 
 ### Track, blocks and signals

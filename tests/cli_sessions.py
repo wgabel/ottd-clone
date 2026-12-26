@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert observed == run("--session", "copy one.json", *query)
         assert query[0] not in ("block", "route") or observed in live, query
     assert "tick=360" in run(*session, "world", "status")
-    assert json.loads((folder/"working.json").read_text())["Version"] == 13
+    assert json.loads((folder/"working.json").read_text())["Version"] == 14
     print("PASS save, load and queries across processes")
 
     # Two trains pass each other. Every command runs in its own process and continues from the saved game.
@@ -135,6 +135,26 @@ with tempfile.TemporaryDirectory() as tmp:
     run(*game, "simulation", "run", "4000")
     run(*game, "contract", "accept", "1")
     assert "already" in run(*game, "contract", "accept", "1", fail=True) and "contract=1 stage=taken" in run(*game, "contract", "list")
+    # A city grows in steps and wants more kinds of goods, and a locomotive costs steel. The second half continues from a save.
+    grown = run("--script", str(root/"examples/growing-city.rail"))
+    for text in ("trade=1food size=0 needs_t=food:0/60 next_step_adds=none", "trade=1food size=2 needs_t=food:0/60 next_step_adds=coal",
+                 "trade=1food,1coal size=5 needs_t=food:0/60,coal:120/60 next_step_adds=steel", "trade=1food,1coal,1steel size=7", "hand=7"): assert text in grown, text
+    lines, city = (root/"examples/growing-city.rail").read_text().splitlines(), ("--session", "city.json")
+    half = lines.index("simulation run 12000") + 1
+    run(*city, "--script", "-", stdin="\n".join(lines[:half]))
+    steel = lambda: run(*city, "world", "status").split(" steel_t=")[1].split()[0]
+    assert steel() == "91" and "can have one locomotive" in run(*city, "train", "attach", "2", "locomotive", fail=True)
+    run(*city, "train", "detach", "2", "locomotive")
+    assert steel() == "111"
+    run(*city, "train", "attach", "2", "locomotive")
+    assert steel() == "91"
+    run(*city, "--script", "-", stdin="\n".join(lines[half:]))
+    for listed in ("train", "actor", "station"): assert run(*city, listed, "list") in grown, listed
+    # Too little steel buys nothing. A spare locomotive is used first.
+    poor = "world create --game --start-steel 19 --start-locomotives {}\ntrain create 1\ntrain attach 2 locomotive\nworld status\n"
+    assert "20 t of steel" in run("--script", "-", stdin=poor.format(0), fail=True)
+    assert "steel_t=19 spare_track_m=0.000 spare_locomotives=0" in run("--script", "-", stdin=poor.format(1))
+    print("PASS a growing city and the price of a locomotive across processes")
     small = run("--script", "-", stdin="world create --game --people-goal 7 --start-food 9 --start-coal 8 --start-steel 1 --start-track 99 --start-wagons 2 --wagon-limit 3 --stop-time 1\nworld status\n")
     assert "people_goal=7 start_food_t=9 start_coal_t=8 start_steel_t=1 start_track_m=99 start_locomotives=0 start_wagons=2 wagon_limit=3 stop_time_s=1" in small
     assert "needs --game" in run("world", "create", "--people-goal", "7", fail=True) and "no actors" in run("world", "create", "--game", "--pine-crossing", "--mountains", "flat", fail=True)

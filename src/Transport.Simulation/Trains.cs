@@ -240,10 +240,8 @@ public sealed partial class Railway
         if (cars < 0) return "The train does not have so many wagons of this kind.";
         if (wagons > 0 && all > WagonLimit) return $"A train can have at most {WagonLimit} wagons.";
         int track = DepotWith(t.Depot)!.At.Track;
-        if (Rules.Industry && locomotives > 0 && Industry.SpareLocomotives < locomotives) return "There is no locomotive left. A card brings one more.";
-        if (wagons > 0 && PayWagons(track, kind, wagons) is { } error) return error;
-        if (Rules.Industry && locomotives != 0) Industry.SpareLocomotives -= locomotives;
-        if (wagons < 0) ReturnWagons(track, kind, -wagons);
+        if (PayVehicles(track, Math.Max(0, locomotives), kind, Math.Max(0, wagons)) is { } error) return error;
+        ReturnVehicles(track, Math.Max(0, -locomotives), kind, Math.Max(0, -wagons));
         (t.Locomotive, t.Cars[(int)kind]) = (engines == 1, (int)cars);
         // What no longer fits is lost.
         foreach (var r in Industry.Resources)
@@ -274,8 +272,8 @@ public sealed partial class Railway
     public Stop UsualStop(int station)
     {
         if (StationWith(station) is not { } s) return new(station, [], []);
-        var recipe = ActorAt(s) is { } actor ? Industry.RecipeOf(actor.Kind) : null;
-        return new(station, recipe == null ? Industry.Resources : [.. recipe.Deals.Select(d => d.Takes)], recipe?.Gives is { } gives ? [gives] : []);
+        if (ActorAt(s) is not { } actor) return new(station, Industry.Resources, []);
+        return new(station, [.. Industry.DealsOf(actor).Select(d => d.Takes)], Industry.RecipeOf(actor.Kind).Gives is { } gives ? [gives] : []);
     }
 
     // Stations that the train visits one after another, again and again. Changes the orders of a moving train at once.
@@ -319,8 +317,8 @@ public sealed partial class Railway
     {
         if (Find(id) is not { } t) return NoTrain(id);
         int track = t.Depot is { } depot ? DepotWith(depot)!.At.Track : t.Way[0].Part.Track;
-        if (Rules.Industry && t.Locomotive) Industry.SpareLocomotives++;
-        foreach (var kind in Industry.WagonKinds) ReturnWagons(track, kind, t.Cars[(int)kind]);
+        foreach (var kind in Industry.WagonKinds) ReturnVehicles(track, 0, kind, t.Cars[(int)kind]);
+        if (t.Locomotive) ReturnVehicles(track, 1, WagonKind.Open, 0);
         t.Way.Clear();
         Hold(t);
         trains.Remove(t);
@@ -538,11 +536,11 @@ public sealed partial class Railway
         {
             ref int cargo = ref t.Cargo[(int)r];
             if (cargo == 0) continue;
-            if (ActorAt(station) is { } actor && Industry.RecipeOf(actor.Kind) is var recipe && recipe.Deals.Any(d => d.Takes == r))
+            if (ActorAt(station) is { } actor && Industry.DealsOf(actor).Any(d => d.Takes == r))
             {
                 var (taken, given) = Industry.Swap(actor.Id, r, cargo, now);
                 cargo -= taken;
-                if (recipe.Gives is { } gives) stock[(int)gives] += given;
+                if (Industry.RecipeOf(actor.Kind).Gives is { } gives) stock[(int)gives] += given;
             }
             else (cargo, stock[(int)r]) = (0, stock[(int)r] + cargo);
         }
