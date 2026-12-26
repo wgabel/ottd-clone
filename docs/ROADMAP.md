@@ -45,6 +45,10 @@ Decided by the owner on 2026-12-25. The game is built in short increments. The f
 
 Approved on 2026-12-25 and implemented in the Godot client. Every action has an icon in one row at the bottom, without words, and a hint while the mouse is over it. Keys are shortcuts. There is no separate mode for building: the player builds while holding a tool.
 
+### Straight and curved track
+
+Approved on 2026-12-26 and implemented headlessly, in the CLI and in the Godot client. The player chooses between straight, curved and [free track](../README.md#lay-track). Straight and curved track follows guiding lines in steps of 10 m and 15 degrees. A bend always turns by 90 degrees and is a quarter of an ellipse, which is a circle when both lines are equally long. The same decision replaced the limit of 30 m within which a branch had to leave its track. Joined tracks may now stay close until they have separated.
+
 ### Sprint 1
 
 Approved on 2026-12-25. Implemented headlessly, in the CLI and in the Godot client. **The owner has not played it yet.** It asks whether it is fun to connect places and choose cards that let you connect more. Build a line, deliver, choose a card, build further.

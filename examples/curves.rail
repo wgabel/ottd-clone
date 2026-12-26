@@ -1,0 +1,20 @@
+# Pleasing track. Straight track and bends of 90 degrees follow guiding lines in steps of 10 m.
+# Clicks need not be exact. Every point snaps to the nearest step.
+world create --mountains flat
+
+# Two lines of the same length give a quarter circle. Four of them close a circle.
+track curve 0 200 50 200 50 250
+track curve 50 250 50 300 0 300
+track curve 0 300 -50 300 -50 250
+track curve -50 250 -50 200 0 200
+
+# Lines of different length give a bend that is sharpest beside the shorter one.
+track preview curve 200 200 250 200 250 280
+track preview curve 200 200 280 200 280 250
+
+# A symmetrical junction. Two bends of 100 m leave the line in both directions and meet in the middle.
+track straight -300 0 300 0
+track curve -100 0 0 0 0 100
+track straight 0 100 0 160
+track curve 100 0 0 0 0 100
+track list

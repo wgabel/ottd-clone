@@ -228,6 +228,7 @@ dotnet run --project src/Transport.CLI -- --script examples/two-trains.rail
 dotnet run --project src/Transport.CLI -- --script examples/hills.rail
 dotnet run --project src/Transport.CLI -- --script examples/steel.rail
 dotnet run --project src/Transport.CLI -- --script examples/change-line.rail
+dotnet run --project src/Transport.CLI -- --script examples/curves.rail
 dotnet run --project tests/Transport.DeterminismTests -c Release
 ```
 

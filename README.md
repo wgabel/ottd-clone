@@ -43,13 +43,13 @@ The rules:
 
 ## Use the toolbar
 
-![The toolbar with the hint of the track tool](docs/toolbar.png)
+![The toolbar with the three ways to lay track and a hint](docs/toolbar.png)
 
 The whole game can be played with the mouse. Point at a button to see what it does and which key does the same.
 
 | Buttons | What they do |
 | --- | --- |
-| Track, signals, stations, depots, remove track | Take a tool. Click it again or right click the land to put it down. Each block has its own color while you hold a tool. |
+| Track, signals, stations, depots, remove track | Take a tool. The track tool shows [three ways to lay track](#lay-track). Click it again or right click the land to put it down. Each block has its own color while you hold a tool. |
 | Undo | Removes the latest track, or the last piece of it that is left. Remove the signals, stations and depots on it first. |
 | Rotate left and right, whole map, home | Move the view. Hold a button to keep rotating. |
 | Play or pause, `1x` to `10x` | Control time. |
@@ -102,6 +102,7 @@ dotnet run --project src/Transport.CLI -- --script examples/two-trains.rail
 dotnet run --project src/Transport.CLI -- --script examples/hills.rail
 dotnet run --project src/Transport.CLI -- --script examples/steel.rail
 dotnet run --project src/Transport.CLI -- --script examples/change-line.rail
+dotnet run --project src/Transport.CLI -- --script examples/curves.rail
 dotnet run --project src/Transport.CLI -- --session demo.rail.json shell
 ```
 
@@ -113,7 +114,9 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
 | `report write FILE`, `report show FILE` | Write a report about a problem or read one. `world load` opens the game inside a report. |
 | `track build X Y X2 Y2` | Lay track in whole metres. |
-| `track preview X Y X2 Y2` | Check track without placing it. Shows how much it climbs and how deep it lies in a cutting or how high on a bank. |
+| `track straight X Y X2 Y2` | Lay straight track in steps of 10 m. |
+| `track curve X Y X2 Y2 X3 Y3` | Lay a bend of 90 degrees along two guiding lines, from the start to the corner and from there to the end. |
+| `track preview [straight\|curve] X Y X2 Y2 [X3 Y3]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs and how deep it lies in a cutting or how high on a bank. |
 | `land show X Y` | Show the height of the land, how steep it is and whether it is rock. |
 | `track list`, `track undo` | List track or remove the latest piece. |
 | `track remove X Y [X2 Y2]` | Remove the part of track at a place, or only the stretch between two places. |
@@ -138,14 +141,31 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
 | `map render [X Y WIDTH]` | Draw the map. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 10. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 11. Older formats are rejected while the game is in early development.
 
 ## Lay track
 
 Either end of new track can lie in open ground, at the end of other track or anywhere along it. Points within 4 m of track snap to it, and to its end first. Joining track in the middle makes a junction. The game bends the new track so that it meets existing track smoothly.
 
+![A circle, a symmetrical junction and a bend with its guiding lines](docs/curves.jpg)
+
+Three buttons above the toolbar choose how the track tool works:
+
+| Way | Clicks | Result |
+| --- | --- | --- |
+| Straight | Start, end | A straight line |
+| Curved | Start, corner, end | A bend of 90 degrees. The track leaves along the first dotted line and arrives along the second. |
+| Free | Start, end | The shortest smooth shape between two places, without steps |
+
+- Straight and curved track comes in steps of 10 m. In open ground it starts on a multiple of 10 m and leaves in steps of 15 degrees. On other track it follows that track and starts at an end, at a junction or every 10 m.
+- Two lines of the same length give a perfect quarter circle. Four of them close a circle. Otherwise the bend is a quarter of an ellipse, sharpest beside the shorter line. Lines of 50 m and 80 m reach a radius of 31 m, which is almost the limit.
+- The next piece goes on where the last one ended. Right click goes back one step.
+- For a symmetrical junction, lay a bend from the line to the side and a short straight on from its end. Then lay the same bend from the other side to the same place.
+
+These rules hold for all track:
+
 - Curves need a radius of at least 30 m and track needs a length of at least 8 m.
-- Track keeps 6.25 m from other track. Joined tracks may run closer within 30 m of their junction, so a branch has to curve away by then.
+- Track keeps 6.25 m from other track. Joined tracks may run close together from their junction until they have separated. Then they keep apart. Track that never separates is refused.
 - Junctions and ends divide track into parts, and a part can be removed on its own. To change a line beside a station, join short tracks on both sides of the station. Then remove the parts around it. The station and the routes of trains stay.
 - You can also remove only a stretch. It and what remains beside it, up to the next junction or end, must each be at least 8 m long.
 - Signals, stations and depots protect the part or stretch they stand on. Remove them first.

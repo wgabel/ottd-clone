@@ -348,6 +348,8 @@ public sealed partial class Railway
     private void Extend(Train t, List<int> steps)
     {
         foreach (int state in steps) t.Way.Add(LegOf(state));
+        // The answer was about the old end. A train that could not stop asks again at the next one.
+        t.RefusedAt = -1;
         Hold(t);
     }
 

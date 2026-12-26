@@ -307,33 +307,4 @@ public sealed class RailMap
 
     // Block behind the first signal on a way.
     internal int NextBlock(List<int> way) => BlockOf(way.Skip(1).FirstOrDefault(StartsAtSignal, way[^1]));
-
-    // Distance along connected track from a point to the nearest part of each track, in any direction, up to a limit.
-    internal Dictionary<int, long> Reach(TrackPoint from, long limitMm)
-    {
-        var reach = new Dictionary<int, long>();
-        var settled = new HashSet<Node>();
-        var queue = new PriorityQueue<Node, long>();
-        void Visit(int piece, long distance)
-        {
-            int track = Pieces[piece].Track;
-            if (!reach.TryGetValue(track, out long known) || distance < known) reach[track] = distance;
-        }
-        foreach (var (piece, offset) in At(from))
-        {
-            Visit(piece, 0);
-            queue.Enqueue(starts[piece].Node, offset);
-            queue.Enqueue(ends[piece].Node, Pieces[piece].LengthMm - offset);
-        }
-        while (queue.TryDequeue(out var node, out long distance) && distance <= limitMm)
-        {
-            if (!settled.Add(node)) continue;
-            foreach (var (piece, atEnd) in node.Before.Concat(node.After))
-            {
-                Visit(piece, distance);
-                queue.Enqueue((atEnd ? starts[piece] : ends[piece]).Node, distance + Pieces[piece].LengthMm);
-            }
-        }
-        return reach;
-    }
 }

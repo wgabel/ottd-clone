@@ -27,7 +27,7 @@ internal static class CommandHelp
                 "\n--pine-crossing starts with a railway through a forest. Default is an empty world." +
                 "\n--mountains flat|low|medium|tall sets how high mountains rise. Default medium. About 60% of the land is always flat. Pine Crossing is flat." +
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +
-                $"\n--junction-lead M ({Defaults.JunctionLead}), how far from a junction joined tracks may run close together." +
+                $"\n--step M ({Defaults.Step}), --step-angle DEGREES ({Defaults.StepAngle}), the steps of straight and curved track. The angle divides 90." +
                 $"\n--max-slope PERCENT ({Defaults.MaxSlope}), the steepest climb of track. --max-digging M ({Defaults.MaxDigging}), how far track may lie below or above the land." +
                 $"\n--rock-height M ({Defaults.RockHeight}), --rock-slope PERCENT ({Defaults.RockSlope}). Land that is higher or steeper is rock and nobody can build on it." +
                 $"\n--vehicle-length M ({Defaults.VehicleLength}), --speed M/S ({Defaults.Speed}), --acceleration CM/S2 ({Defaults.Acceleration}), --braking CM/S2 ({Defaults.Braking})." +
@@ -48,10 +48,17 @@ internal static class CommandHelp
                 $"\nEither end may be in open ground or within {railway.Rules.Snap} m of existing track, at its end or anywhere along it." +
                 "\nJoining track makes a junction. The new track curves to meet it smoothly." +
                 $"\nMinimum length {railway.Rules.MinTrack} m, radius {railway.Rules.MinRadius} m. Keep {railway.Rules.TrackSpacing} m from other track." +
-                $"\nJoined tracks may run closer within {railway.Rules.JunctionLead} m of their junction." +
+                "\nJoined tracks may run close together from their junction until they have separated. Then they keep apart." +
                 "\nTrack in open ground starts and ends on the land and joined track has the height of the other track. Between its ends it climbs evenly." +
                 $"\nIt climbs at most {railway.Rules.MaxSlope}% and lies at most {railway.Rules.MaxDigging} m below or above the land. It cannot cross mountain rock.", "track build -180 200 180 200"),
-            new("track preview", "X Y X2 Y2", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs and how deep it cuts into the land.", "track preview -180 200 180 200"),
+            new("track straight", "X Y X2 Y2", $"Lay straight track towards X2 Y2, in steps of {railway.Rules.Step} m." +
+                $"\nIn open ground it starts on a multiple of {railway.Rules.Step} m and its direction is a multiple of {railway.Rules.StepAngle} degrees." +
+                $"\nOn existing track it starts at an end, at a junction or every {railway.Rules.Step} m, and leaves in the direction of that track." +
+                "\nIts end joins track that it meets in the same direction.", "track straight 0 0 200 0"),
+            new("track curve", "X Y X2 Y2 X3 Y3", "Lay a bend of 90 degrees. The first line runs from X Y to X2 Y2 with the steps of track straight." +
+                "\nThe second line starts there at a right angle and reaches as far as X3 Y3, in the same steps. The track leaves along the first line and arrives along the second." +
+                "\nEqual lines give a quarter circle. Otherwise the track is a quarter of an ellipse and bends most beside the shorter line.", "track curve 0 0 50 0 50 50"),
+            new("track preview", "[straight|curve] X Y X2 Y2 [X3 Y3]", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs, how deep it cuts into the land and its tightest and widest radius.", "track preview -180 200 180 200"),
             new("track list", "", "List tracks with their ends, heights, length and the tracks they join."),
             new("track undo", "", "Remove the latest track, or the last piece of it that is left. Remove the signals, stations and depots on it first."),
             new("track remove", "X Y [X2 Y2]", $"Remove the part of track within {railway.Rules.Snap} m of X Y, up to the nearest junction or end on each side." +

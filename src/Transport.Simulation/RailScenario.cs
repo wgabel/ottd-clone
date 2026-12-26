@@ -22,8 +22,9 @@ public sealed record RailScenario
     public int MinTrack { get; init; } = 8;
     public int MinRadius { get; init; } = 30;
     public int Clearance { get; init; } = 6;
-    // Joined tracks may run closer than the clearance only this far from their junction.
-    public int JunctionLead { get; init; } = 30;
+    // Straight and curved track comes in whole steps of this length. In open ground it leaves in steps of this angle, in degrees.
+    public int Step { get; init; } = 10;
+    public int StepAngle { get; init; } = 15;
 
     // How high the mountains are and where they turn to rock, which nobody can build on. A new world chooses the mountains.
     // Without a choice the land is flat.
@@ -62,8 +63,8 @@ public sealed record RailScenario
 
     public RailScenario Validate()
     {
-        if (Width is <= 0 || Height is <= 0 || MinTrack <= 0 || MinRadius <= 0 || Snap < 0 || JunctionLead <= 0 || Clearance <= 0)
-            throw new ArgumentException("Expected positive dimensions and track parameters and a nonnegative snap.");
+        if (Width is <= 0 || Height is <= 0 || MinTrack <= 0 || MinRadius <= 0 || Snap < 0 || Step <= 0 || StepAngle is <= 0 or > 90 || 90 % StepAngle != 0 || Clearance <= 0)
+            throw new ArgumentException("Expected positive dimensions and track parameters, a nonnegative snap and a step angle that divides 90 degrees.");
         if (!Enum.IsDefined(Mountains) || RockHeight <= 0 || RockSlope <= 0 || MaxSlope < 0 || MaxDigging < 0)
             throw new ArgumentException("Expected positive rock limits and a nonnegative slope and digging limit.");
         if (PineForest && Mountains != Mountains.Flat) throw new ArgumentException("Pine Crossing is always flat.");

@@ -10,7 +10,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 10;
+    public const int SaveVersion = 11;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -89,7 +89,8 @@ public sealed class Session
                 "--stop-time" when steelGame => rules with { StopTime = value },
                 "--steel-goal" or "--start-track" or "--start-locomotives" or "--start-wagons" or "--stop-time" =>
                     throw new InvalidDataException($"{key} needs --steel."),
-                "--junction-lead" => rules with { JunctionLead = value },
+                "--step" => rules with { Step = value },
+                "--step-angle" => rules with { StepAngle = value },
                 _ => throw new InvalidDataException($"Unknown world option {key}. Type help world create.")
             };
         }
@@ -132,6 +133,8 @@ public sealed class Session
         string? error = args switch
         {
             ["track", "build", var x, var y, var u, var v] => Railway.Place(Point(x, y), Point(u, v)),
+            ["track", "straight", var x, var y, var u, var v] => Railway.PlaceStraight(Point(x, y), Point(u, v)),
+            ["track", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceCurve(Point(x, y), Point(u, v), Point(s, t)),
             ["track", "undo"] => Railway.Undo(),
             ["signal", "add", var x, var y] => Railway.AddSignal(Point(x, y)),
             ["signal", "add", var x, var y, "--towards", var u, var v] => Railway.AddSignal(Point(x, y), Point(u, v)),

@@ -36,6 +36,7 @@ internal static class TrainTests
         Accidents();
         Editing();
         Saves();
+        PassedSignal();
         RandomTraffic();
     }
 
@@ -303,6 +304,29 @@ internal static class TrainTests
     private static string Text(TrainView t) => $"{t with { Blocks = [] }} {string.Join(',', t.Blocks)}";
 
     private static readonly string[] Steel = ["--steel", "--start-track", "20000", "--start-locomotives", "10", "--start-wagons", "80"];
+
+    // Signals so close together that a train passes a red one. It must ask about the next one, just like after loading.
+    private static void PassedSignal()
+    {
+        var game = Session.Create(["--mountains", "flat"]);
+        foreach (string command in new[] { "track build 0 0 1000 0", "track build 430 0 530 60", "signal add 400 0", "signal add 410 0", "signal add 460 0",
+            "depot add 0 0", "depot add 1000 0", "depot add 530 60", "train create 3", "train attach 1 locomotive", "train attach 1 wagon 1", "train send 1 1" })
+            if (Try(game, command) is { } error) throw new Exception($"{command}: {error}");
+        game.Run(100);
+        foreach (string command in new[] { "train stop 1", "train create 1", "train attach 2 locomotive", "train attach 2 wagon 8", "train send 2 2" })
+            if (Try(game, command) is { } error) throw new Exception($"{command}: {error}");
+        var again = Session.FromJson(game.ToJson());
+        long slowest = long.MaxValue;
+        for (int tick = 0; tick < 1500; tick++)
+        {
+            game.Run(1);
+            again = Session.FromJson(again.ToJson());
+            again.Run(1);
+            if (game.ToJson() != again.ToJson()) throw new Exception($"A reloaded game differs at {game.Tick}");
+            if (tick > 100) slowest = Math.Min(slowest, game.Railway.Trains[1].SpeedUm);
+        }
+        Check(slowest > 0, "a train that passed a red signal goes on at the next free one");
+    }
 
     private static void RandomTraffic()
     {

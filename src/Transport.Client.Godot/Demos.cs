@@ -44,6 +44,7 @@ public partial class Main
             BuildLoop();
             SignalLoop();
         }
+        if (args.Contains("--curve-demo")) CurveDemo();
         if (args.Contains("--train-demo")) TrainDemo();
         if (args.Contains("--crowd")) Crowd();
         if (args.Contains("--steel-demo")) SteelDemo();
@@ -92,6 +93,81 @@ public partial class Main
         Click(50, 228);
         Click(130, 200);
         Click(0, 0, MouseButton.Right);
+    }
+
+    // A circle, a symmetrical junction and a bend that waits for its last click, all with the buttons of the player.
+    private void CurveDemo()
+    {
+        Start(Session.Create(["--seed", $"{Seed}", "--mountains", "flat"]));
+        Press(Key.B);
+        Look(0, 110, 420);
+        CurveCircle();
+        bar.Press(Picture.Straight);
+        Click(-150, 0);
+        Click(150, 0);
+        Click(0, 0, MouseButton.Right);
+        bar.Press(Picture.Curved);
+        Click(-60, 0);
+        Click(0, 0);
+        Click(0, 60);
+        bar.Press(Picture.Straight);
+        Click(0, 90);
+        Click(0, 0, MouseButton.Right);
+        bar.Press(Picture.Curved);
+        Click(60, 0);
+        Click(0, 0);
+        Click(0, 60);
+        Click(0, 0, MouseButton.Right);
+        Click(70, 190);
+        Click(120, 190);
+        Point(120, 110);
+    }
+
+    // Clicks beside the exact places, as a player would.
+    private void CurveCircle()
+    {
+        bar.Press(Picture.Curved);
+        foreach (var (x, z) in new[] { (-120, 121), (-68, 119), (-71, 172), (-70, 218), (-119, 222), (-168, 219), (-171, 170), (-169, 122), (-120, 120) }) Click(x, z);
+        Click(0, 0, MouseButton.Right);
+    }
+
+    private void Point(int x, int z) { lastCursor = null; PreviewBuild(camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z))); }
+
+    private bool SmokeCurves(Func<string, bool, bool> passed)
+    {
+        CurveDemo();
+        var tracks = railway.Tracks;
+        bool built = tracks.Length == 8 && tracks[3].End == new TrackPoint(0, 0) && tracks.Take(4).All(t => t.Path.Spans.All(s => Math.Abs(1 / s.Curvature - 50) < 0.01)) &&
+            tracks[5].Path.LengthMm == tracks[7].Path.LengthMm && tracks[7] is { Start.Track: 4, End.Track: 5 };
+        if (!passed("Draw a circle and a symmetrical junction", built)) return false;
+
+        // The waiting bend shows both lines. Right click goes back one step at a time and builds nothing.
+        string before = game.ToJson();
+        bool steps = caption.Text.Contains("50 m, then 80 m") && caption.Text.Contains("Radius 31 to 128 m") && overlay.StepsShown == 13 && bar.IsLit(Laying.Curved) && !bar.IsLit(Laying.Free);
+        Point(120, 90);
+        steps &= caption.Text.Contains("Minimum radius 30 m. Here it would be 25 m");
+        Click(120, 90);
+        steps &= game.ToJson() == before && corner != null;
+        Click(0, 0, MouseButton.Right);
+        steps &= corner == null && anchor != null;
+        Point(120, 190);
+        steps &= overlay.StepsShown == 5 && caption.Text.Contains("fix the first line");
+        Click(0, 0, MouseButton.Right);
+        steps &= anchor == null && building;
+        bar.Press(Picture.Free);
+        Click(70, 190);
+        Point(97, 193);
+        steps &= overlay.StepsShown == 0 && caption.Text.Contains("27.2 m") && bar.Explains(Picture.Curved).Contains("90 degrees");
+        // A place without any track to show, because a depot stands there.
+        Apply("depot", "add", "-150", "0");
+        before = game.ToJson();
+        Click(0, 0, MouseButton.Right);
+        bar.Press(Picture.Straight);
+        Click(-150, 0);
+        Point(-250, 0);
+        steps &= caption.Text.Contains("A depot stands") && overlay.Proposed == 0;
+        Take(null);
+        return passed("Guiding lines snap, warn and go back", steps && game.ToJson() == before && !bar.IsLit(Laying.Free));
     }
 
     private void SignalLoop()
@@ -364,7 +440,7 @@ public partial class Main
         Press(Key.Home);
         bool reset = camera.Transform.IsEqualApprox(home) && camera.Size == 65;
         _UnhandledInput(new InputEventMouseButton { Pressed = true, Position = new Vector2(400, 250), ButtonIndex = MouseButton.WheelUp });
-        return Passed("Zoom and reset", reset && camera.Size < 65) && SmokeMountains(Passed) && SmokeSteel(Passed);
+        return Passed("Zoom and reset", reset && camera.Size < 65) && SmokeCurves(Passed) && SmokeMountains(Passed) && SmokeSteel(Passed);
     }
 
     private bool SmokeMountains(Func<string, bool, bool> passed)

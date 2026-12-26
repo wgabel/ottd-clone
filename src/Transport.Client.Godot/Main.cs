@@ -36,6 +36,9 @@ public partial class Main : Node3D
     private bool building => tool != null;
     private bool openedConstruction;
     private BuildPoint? anchor;
+    // The end of the first guiding line of a curve.
+    private BuildPoint? corner;
+    private Laying laying = Laying.Free;
     private Vector2? lastCursor;
     // Where the left button went down with the tool that removes track.
     private (BuildPoint From, Vector2 Pixel)? cut;
@@ -135,6 +138,7 @@ public partial class Main : Node3D
         bar.NewRequested += () => NewGame((uint)Random.Shared.Next(1, 1_000_000));
         bar.Asked += Tell;
         bar.ToolChosen += Hold;
+        bar.LayingChosen += Lay;
         bar.UndoRequested += Undo;
         bar.MapRequested += ShowAll;
         bar.HomeRequested += ShowStart;
@@ -251,7 +255,8 @@ public partial class Main : Node3D
         var size = GetViewport().GetVisibleRect().Size;
         minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(Ground).Select(p => new Vector2(p.X, p.Z))]);
         ShowGoal();
-        bar.Display(paused, speed, game.Tick, tool, Steel, railway.Tracks.Length > 0, optionPanel.Visible);
+        bar.Display(paused, speed, game.Tick, tool, laying, Steel, railway.Tracks.Length > 0, optionPanel.Visible);
+        meter.Raise(tool == Tool.Track);
         optionPanel.Display();
         if (!building) ShowStatus();
     }
@@ -433,6 +438,7 @@ public partial class Main : Node3D
         lastCursor = pixel;
         var point = GroundPoint(pixel);
         overlay.Mark(tool != Tool.Depots ? [] : railway.OpenEnds.Where(e => railway.Depots.All(d => d.At != e)).Select(On));
+        overlay.Guide([]);
         overlay.Circle(tool != Tool.Stations ? [] : railway.Industry.Actors.Select(a => new Vector3(a.X, (float)railway.Land.At(a.X, a.Y).Height + 0.5f, a.Y)), Industry.Reach);
         string status = tool switch
         {
@@ -442,18 +448,79 @@ public partial class Main : Node3D
             Tool.Remove => PreviewRemoval(point, pixel),
             _ => PreviewTrack(point, pixel)
         };
-        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(anchor != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the middle button to move the view.";
+        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(corner != null ? "goes back one step" : anchor != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the middle button to move the view.";
     }
 
     // A place on track with its height in metres.
     private (RailPose Pose, double Height) On(TrackPoint at) => (railway.PoseAt(at), railway.HeightMm(at) / 1000d);
 
-    private string PreviewTrack(BuildPoint point, Vector2 pixel)
+    private string PreviewTrack(BuildPoint point, Vector2 pixel) => laying == Laying.Free ? PreviewFree(point, pixel) : PreviewGuided(point, pixel);
+
+    private Proposal Guided(BuildPoint from, BuildPoint to) =>
+        laying == Laying.Straight ? railway.PreviewStraight(from, to) : railway.PreviewCurve(from, corner!.Value, to);
+
+    private string PreviewGuided(BuildPoint point, Vector2 pixel)
+    {
+        (RailPose, double) At(RailPose p) => (p, railway.Land.At(p.X, p.Y).Height);
+        var guide = railway.Aim(anchor ?? point, corner ?? point, laying == Laying.Curved && corner != null ? point : null);
+        var start = guide.At is { } place ? On(place) : At(guide.Start);
+        if (anchor is not { } from)
+        {
+            overlay.ShowProposal(camera, railway, start, null, pixel, true, guide.At != null);
+            return guide.At != null ? "Click to join this track" : "Click to start";
+        }
+        var first = Line(guide.Start, guide.Corner, guide.First);
+        if (guide.Second == 0) overlay.Guide([first]); else overlay.Guide([first, Line(guide.Corner, guide.End, guide.Second)]);
+        if (laying == Laying.Curved && corner == null)
+        {
+            overlay.ShowProposal(camera, railway, start, null, pixel, true, guide.At != null);
+            return $"{guide.First} m   /   Click to fix the first line. The track leaves along it";
+        }
+        var plan = Guided(from, point);
+        overlay.ShowProposal(camera, railway, start, Track(plan), pixel, plan.Valid, guide.At != null);
+        string lines = laying == Laying.Straight ? $"{guide.First} m" : $"{guide.First} m, then {guide.Second} m";
+        string radius = plan.Radii is not { } r ? "" : r.Most - r.Least < 0.5 ? $"   /   Circle of {r.Least:F0} m" : $"   /   Radius {r.Least:F0} to {r.Most:F0} m";
+        return $"{lines}{(plan.Error is { } error ? $"   /   {error}" : $"{radius}{Climb(plan)}{(plan.End != null ? "   /   Joins track" : "")}   /   Click to place")}";
+
+        (RailPose, double)[] Line(RailPose a, RailPose b, int length)
+        {
+            // More steps than the screen can show would only cost time.
+            int steps = Math.Clamp(length / railway.Rules.Step, 1, 400);
+            return [.. Enumerable.Range(0, steps + 1).Select(i => At(new(a.X + (b.X - a.X) * i / steps, a.Y + (b.Y - a.Y) * i / steps, a.Angle)))];
+        }
+    }
+
+    private static BuiltTrack? Track(Proposal p) => p.Path is null ? (BuiltTrack?)null : new BuiltTrack(p.Path, p.StartHeightMm, p.EndHeightMm);
+
+    // The next piece goes on where this one ends.
+    private void ClickTrack(BuildPoint point)
+    {
+        if (anchor is not { } from) { anchor = point; return; }
+        if (laying == Laying.Free)
+        {
+            if (Apply("track", "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}")) anchor = point;
+            return;
+        }
+        if (laying == Laying.Curved && corner == null) { corner = point; return; }
+        var end = Guided(from, point).Path is { } path ? path.PointAt(path.LengthMm) : new(0, 0, 0);
+        if (!(corner is { } c ? Apply("track", "curve", $"{from.X}", $"{from.Y}", $"{c.X}", $"{c.Y}", $"{point.X}", $"{point.Y}") :
+            Apply("track", "straight", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}"))) return;
+        (anchor, corner) = (new((int)Math.Round(end.X), (int)Math.Round(end.Y)), null);
+    }
+
+    private void Lay(Laying way)
+    {
+        (laying, corner, lastCursor, notice) = (way, null, null, null);
+        Refresh();
+        PreviewBuild(GetViewport().GetMousePosition());
+    }
+
+    private string PreviewFree(BuildPoint point, Vector2 pixel)
     {
         if (anchor is { } from && from != point)
         {
             var proposal = railway.Preview(from, point);
-            overlay.ShowProposal(camera, railway, Pose(proposal.Start, from), proposal.Path is { } path ? new BuiltTrack(path, proposal.StartHeightMm, proposal.EndHeightMm) : (BuiltTrack?)null, pixel, proposal.Valid, proposal.Start != null);
+            overlay.ShowProposal(camera, railway, Pose(proposal.Start, from), Track(proposal), pixel, proposal.Valid, proposal.Start != null);
             string joins = proposal.End != null ? "   /   Joins track" : "";
             return proposal.Error ?? $"{proposal.Path!.LengthMm / 1000.0:F1} m{Climb(proposal)}{joins}   /   Click to place";
         }
@@ -567,7 +634,7 @@ public partial class Main : Node3D
     {
         if (wanted == Tool.Stations && !Steel) return;
         if (tool == null && wanted != null) inspector.Choose(null, null);
-        (tool, anchor, cut, lastCursor, notice, captionDue, pressed) = (wanted, null, null, null, null, 0, null);
+        (tool, anchor, corner, cut, lastCursor, notice, captionDue, pressed) = (wanted, null, null, null, null, null, 0, null);
         if (wanted == null) { overlay.Hide(); Refresh(); return; }
         if (!openedConstruction)
         {
@@ -582,7 +649,7 @@ public partial class Main : Node3D
 
     private void Undo()
     {
-        (anchor, cut, lastCursor, notice) = (null, null, null, null);
+        (anchor, corner, cut, lastCursor, notice) = (null, null, null, null, null);
         Apply("track", "undo");
     }
 
@@ -616,9 +683,7 @@ public partial class Main : Node3D
             else if (tool == Tool.Depots) ClickDepot(point);
             else if (tool == Tool.Stations) ClickStation(point);
             else if (tool == Tool.Remove) cut = (point, button.Position);
-            else if (anchor is not { } from) anchor = point;
-            else if (Apply("track", "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}"))
-                anchor = point;
+            else ClickTrack(point);
         }
         else return false;
         lastCursor = null;
@@ -626,9 +691,15 @@ public partial class Main : Node3D
         return true;
     }
 
-    // First the piece that was begun, then the tool.
+    // First the corner of a curve, then the piece that was begun, then the tool.
     private void PutDown()
     {
+        if (corner != null)
+        {
+            (corner, lastCursor, notice) = (null, null, null);
+            PreviewBuild(GetViewport().GetMousePosition());
+            return;
+        }
         if (anchor == null && cut == null) { Take(null); return; }
         (anchor, cut, lastCursor, notice) = (null, null, null, null);
         PreviewBuild(GetViewport().GetMousePosition());

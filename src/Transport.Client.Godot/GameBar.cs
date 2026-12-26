@@ -5,6 +5,8 @@ using System.Linq;
 using Transport.Simulation;
 
 internal enum Tool { Track, Signals, Stations, Depots, Remove }
+// How the track tool lays track.
+internal enum Laying { Straight, Curved, Free }
 
 // The toolbar. Every action of the player that is not in a panel of its own. Holds no game state.
 internal partial class GameBar : PanelContainer
@@ -13,12 +15,22 @@ internal partial class GameBar : PanelContainer
     // How tools and hints are called. The hints also name the key.
     private static readonly (Tool Tool, Picture Icon, string Name, string Hint)[] Tools =
     [
-        (Tool.Track, Picture.Track, "Track", "Lay track (B)\nClick where it starts, then where it ends"),
+        (Tool.Track, Picture.Track, "Track", "Lay track (B)\nChoose above how it runs"),
         (Tool.Signals, Picture.Signal, "Signals", "Signals (S)\nThey divide track into blocks, one train in each"),
         (Tool.Stations, Picture.Station, "Stations", "Stations (T)\nTrains load and unload there"),
         (Tool.Depots, Picture.Depot, "Depots", "Depots (D)\nYou create trains there, and trains turn round"),
         (Tool.Remove, Picture.Remove, "Remove track", "Remove track (X)\nClick a part, or drag along the track to take a stretch")
     ];
+    private static readonly (Laying Way, Picture Icon, string Hint)[] Ways =
+    [
+        (Laying.Straight, Picture.Straight, "Straight track in steps\nClick where it starts, then where it ends"),
+        (Laying.Curved, Picture.Curved, "Bend of 90 degrees in steps\nClick the start, the corner and the end. Equal lines give a circle"),
+        (Laying.Free, Picture.Free, "Free track\nClick where it starts and ends. The shortest smooth shape is chosen")
+    ];
+    // Stands above the bar while the player holds the track tool.
+    private readonly PanelContainer ways = new() { TopLevel = true, Visible = false };
+    public event Action<Laying>? LayingChosen;
+    public bool IsLit(Laying way) => ways.Visible && icons[Ways.First(w => w.Way == way).Icon].Lit;
     public static string Title(Tool tool) => Tools.First(t => t.Tool == tool).Name;
     public event Action? UndoRequested, MapRequested, HomeRequested, PauseToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested;
     public event Action<Tool>? ToolChosen;
@@ -95,6 +107,12 @@ internal partial class GameBar : PanelContainer
         AddChild(hintPanel);
         foreach (var (tool, icon, _, hint) in Tools) Add(icon, hint, () => ToolChosen?.Invoke(tool));
         Add(Picture.Undo, "Undo (Z)\nRemoves the latest track", () => UndoRequested?.Invoke());
+        ways.AddThemeStyleboxOverride("panel", Panel("142638ed", 8, 8));
+        AddChild(ways);
+        var above = new HBoxContainer();
+        above.AddThemeConstantOverride("separation", 3);
+        ways.AddChild(above);
+        foreach (var (way, icon, hint) in Ways) Add(icon, hint, () => LayingChosen?.Invoke(way), above);
         Gap();
         // These two work as long as they are held down.
         Add(Picture.Left, "Hold to rotate left (Q)", () => { });
@@ -137,13 +155,13 @@ internal partial class GameBar : PanelContainer
             button.MouseExited += () => { if (pointed?.Button == button) pointed = null; };
         }
         void Gap() => row.AddChild(new Control { CustomMinimumSize = new(2, 0) });
-        void Add(Picture icon, string hint, Action action)
+        void Add(Picture icon, string hint, Action action, HBoxContainer? into = null)
         {
             var button = new IconButton(icon, hint);
             button.Pressed += action;
             Explain(button, () => button.Hint);
             icons[icon] = button;
-            row.AddChild(button);
+            (into ?? row).AddChild(button);
         }
     }
 
@@ -153,7 +171,7 @@ internal partial class GameBar : PanelContainer
         if (pointed is not { } at) return;
         hintText.Text = at.Text();
         hintPanel.Size = hintPanel.GetCombinedMinimumSize();
-        hintPanel.Position = new(at.Button.GlobalPosition.X, GlobalPosition.Y - 8 - hintPanel.Size.Y);
+        hintPanel.Position = new(at.Button.GlobalPosition.X, (ways.Visible ? ways.GlobalPosition.Y : GlobalPosition.Y) - 8 - hintPanel.Size.Y);
     }
 
     // Buttons never take focus, so Space always means pause.
@@ -172,9 +190,13 @@ internal partial class GameBar : PanelContainer
         return button;
     }
 
-    public void Display(bool paused, int speed, long tick, Tool? held, bool stations, bool undo, bool options)
+    public void Display(bool paused, int speed, long tick, Tool? held, Laying laying, bool stations, bool undo, bool options)
     {
         foreach (var (tool, icon, _, _) in Tools) icons[icon].Lit = tool == held;
+        foreach (var (way, icon, _) in Ways) icons[icon].Lit = way == laying;
+        ways.Visible = held == Tool.Track;
+        ways.Size = ways.GetCombinedMinimumSize();
+        ways.Position = new(GlobalPosition.X, GlobalPosition.Y - 6 - ways.Size.Y);
         icons[Picture.Station].Visible = stations;
         if (icons[Picture.Undo].Disabled == undo)
         {

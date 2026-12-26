@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert observed == run("--session", "copy one.json", *query)
         assert query[0] not in ("block", "route") or observed in live, query
     assert "tick=360" in run(*session, "world", "status")
-    assert json.loads((folder/"working.json").read_text())["Version"] == 10
+    assert json.loads((folder/"working.json").read_text())["Version"] == 11
     print("PASS save, load and queries across processes")
 
     # Two trains pass each other. Every command runs in its own process and continues from the saved game.
@@ -123,6 +123,22 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "needs --steel" in run("world", "create", "--steel-goal", "7", fail=True) and "no actors" in run("world", "create", "--steel", "--pine-crossing", "--mountains", "flat", fail=True)
     print("PASS the first game across processes, its supplies and refusals")
 
+    # Straight track and bends follow guiding lines, also in a later process and with other steps.
+    curves = run("--script", str(root/"examples/curves.rail"))
+    for text in ("track=4 start=-50.000,249.999 end=-0.000,200.000 length_m=78.539 joins_start=track3@78.540 joins_end=track1@0.000",
+                 "start=200.000,200.000 end=250.000,280.000 radius_m=31.3-128.1", "start=200.000,200.000 end=280.000,250.000 radius_m=31.3-128.1",
+                 "track=8 start=100.000,0.000 end=-0.000,100.000 length_m=157.080 joins_start=track5@400.000 joins_end=track6@157.080"): assert text in curves, text
+    bends = ("--session", "bends.json")
+    run(*bends, "--script", "-", stdin="world create --mountains flat --step 8 --step-angle 45\ntrack straight 3 3 199 20\nsimulation run 9\n")
+    assert "start=0.000,0.000 end=200.000,0.000" in run(*bends, "track", "list") and "step_m=8 step_angle_deg=45" in run(*bends, "world", "status")
+    assert "start=104.000,0.000 end=168.000,-64.000 radius_m=64.0-64.0" in run(*bends, "track", "preview", "curve", "103", "1", "169", "3", "166", "-63")
+    run(*bends, "track", "curve", "103", "1", "169", "3", "166", "-63")
+    assert "joins_start=track1@104.000" in run(*bends, "track", "list")
+    assert "Minimum radius 30 m. Here it would be 24 m" in run(*bends, "track", "curve", "0", "80", "24", "80", "24", "104", fail=True)
+    run(*bends, "track", "curve", "0", "80", "24", "80", fail=True)
+    assert "divides 90" in run("world", "create", "--step-angle", "40", fail=True)
+    print("PASS straight track and bends along guiding lines")
+
     # A line is changed beside its station. The report of the same session opens like a save.
     change = run("--script", str(root/"examples/change-line.rail"))
     for text in ('valid=False length_m=800.000 parts=track1:0.000-800.000 reason="Remove the station on this track first."',
@@ -181,7 +197,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     full = run("help")
     assert full == run("--help") == run("-h")
-    for topic in ("world create", "world save", "world load", "world status", "track build", "track preview",
+    for topic in ("world create", "world save", "world load", "world status", "track build", "track straight", "track curve", "track preview",
                   "report write", "report show", "track undo", "track remove", "track check", "track list", "station add", "station remove", "station list", "actor list", "card list", "card take", "card play", "train route", "land show", "signal add", "depot add", "depot remove", "depot list", "train create", "train attach", "train detach", "train send",
                   "train stop", "train start", "train remove", "train list", "signal turn", "signal remove", "signal list", "block list", "route find",
                   "simulation run", "map render", "shell", "--script", "--session", "exit", "SEED"):

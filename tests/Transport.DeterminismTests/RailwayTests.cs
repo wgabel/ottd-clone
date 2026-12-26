@@ -51,6 +51,7 @@ internal static class RailwayTests
         Saves();
         Styles();
         Curves();
+        Guided();
         RandomLayouts();
     }
 
@@ -296,10 +297,65 @@ internal static class RailwayTests
         Check(found > 19000, $"{found} random curves meet both ends smoothly");
     }
 
+    // Straight track and bends of 90 degrees along guiding lines in whole steps.
+    private static void Guided()
+    {
+        string? Curve(Railway r, int x, int y, int u, int v, int s, int t) => r.PlaceCurve(new(x, y), new(u, v), new(s, t));
+        // Clicks need not be exact. These draw a circle of 50 m.
+        var circle = new Railway();
+        Check(Curve(circle, 3, -4, 48, 6, 52, 53) == null && Curve(circle, 50, 50, 50, 100, 0, 100) == null &&
+            Curve(circle, 0, 100, -50, 100, -50, 50) == null && Curve(circle, -50, 50, -50, 0, 0, 0) == null &&
+            circle.Tracks.All(t => t.Path.Spans.All(s => Math.Abs(1 / s.Curvature - 50) < 0.01)) && circle.Tracks[3] is { Start.Track: 2, End: { Track: 0, AtMm: 0 } },
+            "four equal bends close a perfect circle");
+
+        foreach (var (first, second) in new[] { (50, 80), (80, 50), (30, 30), (100, 330), (60, 120), (120, 60), (400, 200) })
+        {
+            var plan = new Railway().PreviewCurve(new(0, 0), new(first, 0), new(first, second));
+            var spans = plan.Path!.Spans;
+            // Every point lies on the ellipse, and the bend only grows or only fades.
+            double worst = Enumerable.Range(0, 200).Max(i => plan.Path.PointAt(plan.Path.LengthMm * i / 200) is var p ?
+                Math.Abs(double.Hypot(p.X / first, (p.Y - second) / second) - 1) : 0);
+            var radii = spans.Select(s => 1 / s.Curvature).ToArray();
+            if (!plan.Valid || worst > 0.005 || !radii.Zip(radii.Skip(1)).All(p => first <= second ? p.First <= p.Second + 1e-6 : p.First >= p.Second - 1e-6) ||
+                !RailCurve.Meets(plan.Path.PointAt(plan.Path.LengthMm), new(first, second, Math.PI / 2))) throw new Exception($"Bend {first} {second}: {plan.Error} {worst} {string.Join(" ", radii)}");
+        }
+        Proposal Lines(RailScenario rules, int first, int second) => new Railway(rules).PreviewCurve(new(0, 0), new(first, 0), new(first, second));
+        Check(Lines(new(), 50, 90).Error == "Minimum radius 30 m. Here it would be 27 m" && !Lines(new(), 20, 20).Valid && !Lines(new(), 100, 340).Valid &&
+            Lines(new() { MinRadius = 27 }, 50, 90).Valid && Lines(new() { MinRadius = 20 }, 20, 20).Valid, "both sides of the tightest bend");
+
+        // Two branches meet in the middle and give a symmetrical junction, at any size.
+        foreach (int size in new[] { 30, 50, 100, 300, 1000 })
+        {
+            var tee = Build((-2000, 0, 2000, 0));
+            Check(Curve(tee, -size, 0, 0, 0, 0, size) == null && tee.PlaceStraight(new(0, size), new(0, size + 60)) == null &&
+                Curve(tee, size, 0, 0, 0, 0, size) == null && tee.Tracks[1].Path.LengthMm == tee.Tracks[3].Path.LengthMm &&
+                tee.Tracks[3].End == new TrackPoint(1, tee.Tracks[1].Path.LengthMm) && tee.Map.BlockCount == 1, $"symmetrical junction of {size} m");
+        }
+        var stub = Build((-200, 0, 200, 0));
+        Check(Curve(stub, -50, 0, 0, 0, 0, 50) == null && Curve(stub, 50, 0, 0, 0, 0, 50)!.StartsWith("Lay the track beyond this point first") &&
+            stub.PlaceStraight(new(100, 100), new(100, 0)) == "Other track crosses here in another direction", "a guided end joins only what trains can follow");
+
+        // The step and the angle belong to the scenario.
+        var guide = new Railway().Aim(new(14, 16), new(100, 60));
+        Check(guide is { At: null, First: 100, Start: { X: 10, Y: 20 } } && Math.Abs(guide.Start.Angle - Math.PI / 6) < 1e-9, "open ground has steps of 10 m and 15 degrees");
+        guide = new Railway(new() { Step = 8, StepAngle = 45 }).Aim(new(14, 16), new(104, 40), new(100, -64));
+        Check(guide is { First: 88, Side: -1, Start: { X: 16, Y: 16, Angle: 0 } } && guide.Second == 80, "other steps from the scenario");
+        var line = Build((0, 0, 203, 0));
+        guide = line.Aim(new(57, 3), new(10, 30));
+        Check(guide is { At: { Track: 0, AtMm: 60000 }, First: 50 } && Math.Abs(Math.Abs(guide.Start.Angle) - Math.PI) < 1e-9 && line.Aim(new(201, 1), new(300, 50)).Start.X == 203 &&
+            line.Aim(new(201, 1), new(0, 50)).Start.Angle == 0, "guides follow existing track and prefer its ends");
+        Check(!line.PreviewStraight(new(60, 0), new(100, 0)).Valid && !new Railway().PreviewCurve(new(int.MinValue, 0), new(int.MaxValue, 0), new(0, int.MaxValue)).Valid, "guides on top of track and very far away");
+
+        // Joined track may stay close until it has separated, but it has to separate.
+        Check(Build((0, 0, 400, 0)).Place(new(100, 0), new(200, 50)) == null && Build((0, 0, 1000, 0)).Place(new(100, 0), new(300, 20)) == null &&
+            Build((0, 0, 1000, 0)).Place(new(100, 0), new(300, 5))!.Contains("Curve away") &&
+            Build((0, 0, 400, 0), (100, 0, 200, 50)).Place(new(100, 0), new(200, 56))!.Contains("Curve away"), "wide branches need only separate");
+    }
+
     private static void RandomLayouts()
     {
         int joined = 0, twice = 0, ways = 0, none = 0, signals = 0;
-        for (int seed = 0; seed < 150; seed++)
+        Parallel.For(0, 150, seed =>
         {
             var rng = new Random(seed);
             var session = new Session((uint)seed);
@@ -316,15 +372,15 @@ internal static class RailwayTests
                 string before = session.ToJson();
                 var (a, b) = (Any(), Any());
                 int action = rng.Next(20);
-                string? error = action < 15 ? railway.Place(a, b) : action < 17 ? railway.AddSignal(a) :
+                string? error = action < 9 ? railway.Place(a, b) : action < 12 ? railway.PlaceCurve(a, b, Any()) : action < 15 ? railway.PlaceStraight(a, b) : action < 17 ? railway.AddSignal(a) :
                     action < 19 ? railway.AddSignal(a, b) : rng.Next(3) switch { 0 => railway.RemoveSignal(a), 1 => railway.TurnSignal(a), _ => railway.Undo() };
                 if (error != null && session.ToJson() != before) throw new Exception($"Seed {seed} step {i}: refused change altered the railway");
             }
             string json = session.ToJson();
             if (Session.FromJson(json).ToJson() != json) throw new Exception($"Seed {seed}: reload differs");
-            joined += railway.Tracks.Count(t => t.Start != null || t.End != null);
-            twice += railway.Tracks.Count(t => t.Start != null && t.End != null);
-            signals += railway.Signals.Length;
+            Interlocked.Add(ref joined, railway.Tracks.Count(t => t.Start != null || t.End != null));
+            Interlocked.Add(ref twice, railway.Tracks.Count(t => t.Start != null && t.End != null));
+            Interlocked.Add(ref signals, railway.Signals.Length);
             CheckClearance(railway, seed);
             CheckBlocks(railway, seed);
             for (int i = 0; i < 40 && !railway.Tracks.IsEmpty; i++)
@@ -335,25 +391,27 @@ internal static class RailwayTests
                 var route = railway.Map.FindRoute(from, to, towards);
                 long? expected = Slowly(railway, from, to, towards);
                 if (route?.LengthMm != expected) throw new Exception($"Seed {seed} way {i}: {route?.LengthMm} instead of {expected}");
-                if (route == null) { none++; continue; }
-                ways++;
+                if (route == null) { Interlocked.Increment(ref none); continue; }
+                Interlocked.Increment(ref ways);
                 CheckRoute(railway, route, from, to, seed);
             }
-        }
+        });
         Check(joined > 700 && twice > 300 && ways > 1000 && none > 200 && signals > 300,
             $"150 random railways, {joined} joined tracks, {twice} at both ends, {signals} signals, {ways} ways found and {none} impossible");
     }
 
-    // Track may come close only where it is joined.
+    // Track may come close only from a joined end until it has separated.
     private static void CheckClearance(Railway r, int seed)
     {
-        double lead = r.Rules.JunctionLead + 0.51;
         for (int i = 0; i < r.Tracks.Length; i++)
         {
             var (path, start, end, _, _) = r.Tracks[i];
-            for (long mm = 0; mm <= path.LengthMm; mm += 700)
+            bool Beside(long mm) => path.PointAt(mm) is var p && Enumerable.Range(0, i).Any(j => r.Tracks[j].Path.Within(p.X, p.Y, r.Rules.TrackSpacing));
+            long first = 0, last = path.LengthMm;
+            if (start != null) while (first < path.LengthMm && Beside(first)) first += 100;
+            if (end != null) while (last > 0 && Beside(last)) last -= 100;
+            for (long mm = first; mm <= last; mm += 700)
             {
-                if (start != null && mm / 1000d < lead || end != null && (path.LengthMm - mm) / 1000d < lead) continue;
                 var p = path.PointAt(mm);
                 for (int j = 0; j < i; j++)
                     if (r.Tracks[j].Path.Nearest(p.X, p.Y).Distance < r.Rules.TrackSpacing - 0.6)

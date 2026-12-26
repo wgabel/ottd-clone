@@ -2,7 +2,7 @@ using Godot;
 using System;
 using System.Linq;
 
-internal enum Picture { Track, Signal, Station, Depot, Remove, Undo, Left, Right, Map, Home, Pause, Play, New, Open, Save, Report, Options }
+internal enum Picture { Track, Signal, Station, Depot, Remove, Undo, Left, Right, Map, Home, Pause, Play, New, Open, Save, Report, Options, Straight, Curved, Free }
 
 // A button with a picture instead of a word. The hint under the mouse says what it does.
 internal partial class IconButton : Button
@@ -44,6 +44,14 @@ internal partial class IconButton : Button
         void Line(float width, params float[] at) => DrawPolyline([.. at.Chunk(2).Select(p => new Vector2(p[0], p[1]))], ink, width, true);
         void Fill(Color color, params float[] at) => DrawColoredPolygon([.. at.Chunk(2).Select(p => new Vector2(p[0], p[1]))], color);
         void Box(float x, float y, float w, float h, Color color) => DrawRect(new(x, y, w, h), color);
+        void Ends(params float[] at)
+        {
+            foreach (float[] p in at.Chunk(2))
+            {
+                DrawCircle(new(p[0], p[1]), 5.2f, back, true, -1, true);
+                DrawCircle(new(p[0], p[1]), 3.6f, dark ? Dark : Tint(Accent), true, -1, true);
+            }
+        }
         void Rails()
         {
             foreach (var (y, half) in new[] { (4.5f, 7f), (10.5f, 9f), (17f, 11.5f), (24f, 14f) }) Line(3, 14 - half, y, 14 + half, y);
@@ -144,6 +152,24 @@ internal partial class IconButton : Button
                 Fill(ink, 2, 3, 26, 3, 26, 20, 14, 20, 7, 27, 7, 20, 2, 20);
                 Box(12.4f, 6, 3.2f, 7, back);
                 Box(12.4f, 14.6f, 3.2f, 3, back);
+                break;
+            // Track between the places where the player clicks.
+            case Picture.Straight:
+                Line(4, 5, 23, 23, 5);
+                Ends(5, 23, 23, 5);
+                break;
+            case Picture.Curved:
+                for (int i = 1; i < 4; i++)
+                {
+                    DrawCircle(new(5, 23 - 4.5f * i), 1.3f, ink, true, -1, true);
+                    DrawCircle(new(5 + 4.5f * i, 5), 1.3f, ink, true, -1, true);
+                }
+                DrawArc(new(23, 23), 18, Mathf.Pi, Mathf.Pi * 1.5f, 24, ink, 4, true);
+                Ends(5, 23, 5, 5, 23, 5);
+                break;
+            case Picture.Free:
+                DrawPolyline([.. Enumerable.Range(0, 21).Select(i => i / 20f).Select(t => new Vector2(3.5f + 21 * t, 14 - 8.5f * MathF.Sin(Mathf.Tau * t)))], ink, 4, true);
+                Ends(3.8f, 14, 24.2f, 14);
                 break;
             case Picture.Options:
                 for (int i = 0; i < 3; i++)

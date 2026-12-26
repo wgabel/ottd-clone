@@ -32,6 +32,7 @@ dotnet run -c Release --no-build --project src/Transport.CLI -- --script example
 dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/hills.rail
 dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/steel.rail
 dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/change-line.rail
+dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/curves.rail
 python3 tests/cli_sessions.py
 ```
 

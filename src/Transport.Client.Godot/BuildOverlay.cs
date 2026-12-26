@@ -18,6 +18,7 @@ public partial class BuildOverlay : Node2D
     private Camera3D camera = null!;
     private (RailPose Pose, double Height)? start;
     private ImmutableArray<BuiltTrack> paths = [];
+    public int Proposed => paths.Length;
     private Vector2 cursor;
     private bool valid, snapped;
 
@@ -37,6 +38,11 @@ public partial class BuildOverlay : Node2D
     private ImmutableArray<(Vector3[] Line, int Color)> lines = [];
     private ImmutableArray<(Vector3 At, Vector3 Ahead, RailSignal Signal)> signals = [];
     public int ColorsShown => lines.Select(l => l.Color).Distinct().Count();
+
+    // The guiding lines of straight and curved track, one place for every step.
+    private ImmutableArray<Vector3[]> guides = [];
+    public int StepsShown => guides.Sum(g => g.Length - 1);
+    public void Guide(IEnumerable<IEnumerable<(RailPose Pose, double Height)>> along) => guides = [.. along.Select(l => l.Select(p => Lift(p.Pose, p.Height)).ToArray())];
 
     // Start is null when there is nothing to point at yet.
     public void ShowProposal(Camera3D view, Railway railway, (RailPose Pose, double Height)? from, BuiltTrack? candidate,
@@ -160,6 +166,19 @@ public partial class BuildOverlay : Node2D
             var centre = camera.UnprojectPosition(place);
             DrawArc(centre, 13, 0, Mathf.Tau, 32, Ink, 6, true);
             DrawArc(centre, 13, 0, Mathf.Tau, 32, Joined, 3, true);
+        }
+        foreach (var guide in guides)
+        {
+            var points = guide.Select(p => camera.UnprojectPosition(p)).ToArray();
+            // Steps too close to tell apart are left out.
+            int every = Mathf.Max(1, Mathf.CeilToInt(9 * (points.Length - 1) / Mathf.Max(1, points[0].DistanceTo(points[^1]))));
+            for (int i = 0; i < points.Length; i++)
+            {
+                if (i % every != 0 && i != points.Length - 1) continue;
+                float size = i == points.Length - 1 ? 6 : 3;
+                DrawCircle(points[i], size + 2, Ink, true, -1, true);
+                DrawCircle(points[i], size, Joined, true, -1, true);
+            }
         }
         if (start is not { } anchor) return;
         var line = valid ? Allowed : Refused;
