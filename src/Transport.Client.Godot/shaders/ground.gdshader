@@ -100,7 +100,10 @@ vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm, float 
 		if (depth < 0.22 && noise(p * 0.9 + 60.0) > 0.36) c = mix(c, c * tone_shade, detail);
 	}
 	// From high above, patches stay but their contrast goes.
-	return mix(c, mix(mix(grass[1], grass[2], 0.3), c, 0.62), calm);
+	c = mix(c, mix(mix(grass[1], grass[2], 0.3), c, 0.62), calm);
+	// Wide views lose the shadows between trees, so there the floor of a forest gets dark. It has the shape of the map of trees,
+	// torn by dabs.
+	return mix(c, mix(litter[0], tone_deep, 0.3), 0.85 * calm * smoothstep(0.25, 0.75, here.g + (d.b - 0.5) * 0.3));
 }
 
 // Pen strokes down the shaded side of a hill, light ones towards the sun, and dust where rock begins.
