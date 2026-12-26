@@ -59,6 +59,7 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - At most one flower clump, edge tuft or piece of rubble stands on every 50 square metres on average.
 - Everything decorative follows the [maps of the land](../AGENTS.md#maps-of-the-land). Never place something with its own private noise.
 - Trees, plants and objects keep clear of track and come back when it is removed.
+- The floor of a forest gets dark as the view gets wider, because the shadows between trees are lost there. It follows the same map as the trees, so forests stay dark masses with light clearings. Close views do not change.
 
 ### Hills and mountains
 
