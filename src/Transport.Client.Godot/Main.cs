@@ -41,6 +41,8 @@ public partial class Main : Node3D
     // The end of the first guiding line of a curve.
     private BuildPoint? corner;
     private Laying laying = Laying.Free;
+    // Whether straight and curved track comes in pairs.
+    private bool twice;
     private Vector2? lastCursor;
     // Where the left button went down with the tool that removes track.
     private (BuildPoint From, Vector2 Pixel)? cut;
@@ -147,6 +149,7 @@ public partial class Main : Node3D
         bar.Asked += Tell;
         bar.ToolChosen += Hold;
         bar.LayingChosen += Lay;
+        bar.DoubleToggled += () => { twice = !twice; Lay(laying, this.corner); };
         bar.UndoRequested += Undo;
         bar.MapRequested += ShowAll;
         bar.HomeRequested += ShowStart;
@@ -285,7 +288,7 @@ public partial class Main : Node3D
         minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(Ground).Select(p => new Vector2(p.X, p.Z))]);
         minimap.Avoid(bar);
         ShowGoal();
-        bar.Display(paused, speed, game.Tick, tool, laying, Full, railway.Industry.Contracts.Count(c => c.Stage == ContractStage.Offered), contracts.Open, railway.Tracks.Length > 0, optionPanel.Visible);
+        bar.Display(paused, speed, game.Tick, tool, laying, twice, Full, railway.Industry.Contracts.Count(c => c.Stage == ContractStage.Offered), contracts.Open, railway.Tracks.Length > 0, optionPanel.Visible);
         meter.Raise(tool == Tool.Track);
         optionPanel.Display();
         if (!building) ShowStatus();
@@ -511,7 +514,10 @@ public partial class Main : Node3D
     // A place on track with its height in metres.
     private (RailPose Pose, double Height) On(TrackPoint at) => (railway.PoseAt(at), railway.HeightMm(at) / 1000d);
 
-    private string PreviewTrack(BuildPoint point, Vector2 pixel) => laying == Laying.Free ? PreviewFree(point, pixel) : PreviewGuided(point, pixel);
+    private string PreviewTrack(BuildPoint point, Vector2 pixel) => laying switch
+    {
+        Laying.Free => PreviewFree(point, pixel), Laying.Beside => PreviewBeside(point, pixel), _ => PreviewGuided(point, pixel)
+    };
 
     private Proposal Guided(BuildPoint from, BuildPoint to) =>
         laying == Laying.Straight ? railway.PreviewStraight(from, to) : railway.PreviewCurve(from, corner!.Value, to);
@@ -533,10 +539,16 @@ public partial class Main : Node3D
             overlay.ShowProposal(camera, railway, start, null, pixel, true, guide.At != null);
             return $"{guide.First} m   /   Click to fix the first line. The track leaves along it";
         }
+        string lines = laying == Laying.Straight ? $"{guide.First} m" : $"{guide.First} m, then {guide.Second} m";
+        if (twice)
+        {
+            var pair = Pair(from, point);
+            Show(pair, start, pixel, guide.At != null);
+            return $"{lines}{(pair.Error is { } wrong ? $"   /   {wrong}" : $"   /   Two tracks{Climb(pair)}{(pair.Parts.Any(p => p.End != null) ? "   /   Joins track" : "")}   /   Click to place")}";
+        }
         var plan = Guided(from, point);
         Tag(plan);
         overlay.ShowProposal(camera, railway, start, Track(plan), pixel, plan.Valid, guide.At != null);
-        string lines = laying == Laying.Straight ? $"{guide.First} m" : $"{guide.First} m, then {guide.Second} m";
         string radius = plan.Radii is not { } r ? "" : r.Most - r.Least < 0.5 ? $"   /   Circle of {r.Least:F0} m" : $"   /   Radius {r.Least:F0} to {r.Most:F0} m";
         return $"{lines}{(plan.Error is { } error ? $"   /   {error}" : $"{radius}{Climb(plan)}{(plan.End != null ? "   /   Joins track" : "")}   /   Click to place")}";
 
@@ -546,6 +558,32 @@ public partial class Main : Node3D
             int steps = Math.Clamp(length / railway.Rules.Step, 1, 400);
             return [.. Enumerable.Range(0, steps + 1).Select(i => At(new(a.X + (b.X - a.X) * i / steps, a.Y + (b.Y - a.Y) * i / steps, a.Angle)))];
         }
+    }
+
+    private Plan Pair(BuildPoint from, BuildPoint to) =>
+        laying == Laying.Straight ? railway.PlanDoubleStraight(from, to) : railway.PlanDoubleCurve(from, corner!.Value, to);
+
+    private string PreviewBeside(BuildPoint point, Vector2 pixel)
+    {
+        var place = railway.PreviewBeside(anchor ?? point);
+        (RailPose, double)? start = place is { } p ? (p.Pose, p.HeightMm / 1000d) : null;
+        if (anchor is not { } from || from == point)
+        {
+            overlay.ShowProposal(camera, railway, start, null, pixel, true, false);
+            return start == null ? "Point next to track" : anchor == null ? "Click to start beside this track" : "Move along the track";
+        }
+        var plan = railway.PlanBeside(from, point);
+        Show(plan, start, pixel, plan.Parts.Length > 0 && plan.Parts[0].Start != null);
+        return plan.Error ?? $"{plan.LengthMm / 1000.0:F1} m{Climb(plan)}{(plan.Parts[^1].End != null ? "   /   Joins track" : "")}   /   Click to place";
+    }
+
+    // Tracks that are laid together, with their common price.
+    private void Show(Plan plan, (RailPose, double)? start, Vector2 pixel, bool joins)
+    {
+        if (Full && !plan.Parts.IsEmpty) overlay.Tag((Transport.Simulation.Resource.Steel, $"{plan.Steel}", plan.Steel <= plan.SteelAtHand));
+        var tracks = plan.Parts.Select(p => Track(p)!.Value);
+        // The track that the player draws comes last, because the pointer is at its end.
+        overlay.ShowTracks(camera, railway, start, [.. plan.Paired ? tracks.Reverse() : tracks], pixel, plan.Valid, joins);
     }
 
     // Only an icon and an amount beside the pointer.
@@ -562,16 +600,26 @@ public partial class Main : Node3D
             if (Apply("track", "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}")) anchor = point;
             return;
         }
+        if (laying == Laying.Beside)
+        {
+            if (Apply("track", "beside", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}")) anchor = null;
+            return;
+        }
         if (laying == Laying.Curved && corner == null) { corner = point; return; }
         var end = Guided(from, point).Path is { } path ? path.PointAt(path.LengthMm) : new(0, 0, 0);
-        if (!(corner is { } c ? Apply("track", "curve", $"{from.X}", $"{from.Y}", $"{c.X}", $"{c.Y}", $"{point.X}", $"{point.Y}") :
-            Apply("track", "straight", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}"))) return;
+        string[] order = corner is { } c ? ["curve", $"{from.X}", $"{from.Y}", $"{c.X}", $"{c.Y}", $"{point.X}", $"{point.Y}"] :
+            ["straight", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}"];
+        if (!Apply(twice ? ["track", "double", .. order] : ["track", .. order])) return;
         (anchor, corner) = (new((int)Math.Round(end.X), (int)Math.Round(end.Y)), null);
     }
 
-    private void Lay(Laying way)
+    private void Lay(Laying way) => Lay(way, null);
+
+    // A piece that was begun goes on, except between track beside other track and the other ways, whose start means another place.
+    private void Lay(Laying way, BuildPoint? kept)
     {
-        (laying, corner, lastCursor, notice) = (way, null, null, null);
+        if (way != laying && (way == Laying.Beside || laying == Laying.Beside)) anchor = null;
+        (laying, corner, lastCursor, notice) = (way, kept, null, null);
         Refresh();
         PreviewBuild(GetViewport().GetMousePosition());
     }
@@ -593,12 +641,11 @@ public partial class Main : Node3D
         (RailPose, double) Pose(TrackPoint? at, BuildPoint open) => at is { } p ? On(p) : (new(open.X, open.Y, 0), railway.Land.At(open.X, open.Y).Height);
     }
 
-    private static string Climb(Proposal p)
-    {
-        long climb = p.EndHeightMm - p.StartHeightMm;
-        return (climb == 0 ? "" : $"   /   {(climb > 0 ? "Climbs" : "Falls")} {Math.Abs(climb) / 1000.0:F1} m, {p.Slope:F1}%") +
-            (p.CutMm > 500 ? $"   /   Cuts {p.CutMm / 1000.0:F1} m deep" : "") + (p.FillMm > 500 ? $"   /   Bank {p.FillMm / 1000.0:F1} m high" : "");
-    }
+    private static string Climb(Proposal p) => Climb(p.EndHeightMm - p.StartHeightMm, p.Slope, p.CutMm, p.FillMm);
+    private static string Climb(Plan p) => Climb(p.ClimbMm, p.Slope, p.CutMm, p.FillMm);
+    private static string Climb(long climb, double slope, long cut, long fill) =>
+        (climb == 0 ? "" : $"   /   {(climb > 0 ? "Climbs" : "Falls")} {Math.Abs(climb) / 1000.0:F1} m, {slope:F1}%") +
+        (cut > 500 ? $"   /   Cuts {cut / 1000.0:F1} m deep" : "") + (fill > 500 ? $"   /   Bank {fill / 1000.0:F1} m high" : "");
 
     private string PreviewSignal(BuildPoint point, Vector2 pixel)
     {

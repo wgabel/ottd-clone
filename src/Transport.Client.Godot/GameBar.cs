@@ -6,7 +6,7 @@ using Transport.Simulation;
 
 internal enum Tool { Track, Signals, Stations, Depots, Remove }
 // How the track tool lays track.
-internal enum Laying { Straight, Curved, Free }
+internal enum Laying { Straight, Curved, Free, Beside }
 
 // The toolbar. Every action of the player that is not in a panel of its own. Holds no game state.
 internal partial class GameBar : PanelContainer
@@ -25,11 +25,13 @@ internal partial class GameBar : PanelContainer
     [
         (Laying.Straight, Picture.Straight, "Straight track in steps\nClick where it starts, then where it ends"),
         (Laying.Curved, Picture.Curved, "Bend of 90 degrees in steps\nClick the start, the corner and the end. Equal lines give a circle"),
-        (Laying.Free, Picture.Free, "Free track\nClick where it starts and ends. The shortest smooth shape is chosen")
+        (Laying.Free, Picture.Free, "Free track\nClick where it starts and ends. The shortest smooth shape is chosen"),
+        (Laying.Beside, Picture.Beside, "Track beside other track\nClick next to a track, then farther along it. The new track follows every bend")
     ];
     // Stands above the bar while the player holds the track tool.
     private readonly PanelContainer ways = new() { TopLevel = true, Visible = false };
     public event Action<Laying>? LayingChosen;
+    public event Action? DoubleToggled;
     public bool IsLit(Laying way) => ways.Visible && icons[Ways.First(w => w.Way == way).Icon].Lit;
     public static string Title(Tool tool) => Tools.First(t => t.Tool == tool).Name;
     public event Action? UndoRequested, MapRequested, HomeRequested, PauseToggled, ContractsToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested;
@@ -113,6 +115,7 @@ internal partial class GameBar : PanelContainer
         above.AddThemeConstantOverride("separation", 3);
         ways.AddChild(above);
         foreach (var (way, icon, hint) in Ways) Add(icon, hint, () => LayingChosen?.Invoke(way), above);
+        Add(Picture.Double, "Two tracks at once\nThe second runs on the left, so that trains can keep right. Place one-way signals to make them do it", () => DoubleToggled?.Invoke(), above);
         Add(Picture.Contracts, "", () => ContractsToggled?.Invoke());
         Gap();
         // These two work as long as they are held down.
@@ -191,10 +194,13 @@ internal partial class GameBar : PanelContainer
         return button;
     }
 
-    public void Display(bool paused, int speed, long tick, Tool? held, Laying laying, bool full, int offered, bool contracts, bool undo, bool options)
+    public void Display(bool paused, int speed, long tick, Tool? held, Laying laying, bool twice, bool full, int offered, bool contracts, bool undo, bool options)
     {
         foreach (var (tool, icon, _, _) in Tools) icons[icon].Lit = tool == held;
         foreach (var (way, icon, _) in Ways) icons[icon].Lit = way == laying;
+        // Only straight and curved track can be double.
+        icons[Picture.Double].Visible = laying is Laying.Straight or Laying.Curved;
+        icons[Picture.Double].Lit = twice;
         ways.Visible = held == Tool.Track;
         ways.Size = ways.GetCombinedMinimumSize();
         ways.Position = new(GlobalPosition.X, GlobalPosition.Y - 6 - ways.Size.Y);

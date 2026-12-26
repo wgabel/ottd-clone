@@ -71,7 +71,7 @@ internal static class Views
     {
         var r = s.Railway.Rules;
         Console.WriteLine($"width_m={r.Width?.ToString() ?? "open"} height_m={r.Height?.ToString() ?? "open"} pine_forest={r.PineForest} ticks_per_second={GameTime.TicksPerSecond}");
-        Console.WriteLine($"snap_m={r.Snap} min_track_m={r.MinTrack} min_radius_m={r.MinRadius} clearance_m={r.Clearance} step_m={r.Step} step_angle_deg={r.StepAngle}");
+        Console.WriteLine($"snap_m={r.Snap} min_track_m={r.MinTrack} min_radius_m={r.MinRadius} clearance_m={r.Clearance} step_m={r.Step} step_angle_deg={r.StepAngle} beside_m={r.Beside}");
         Console.WriteLine($"mountains={r.Mountains.ToString().ToLowerInvariant()} rock_height_m={r.RockHeight} rock_slope_percent={r.RockSlope} max_slope_percent={r.MaxSlope} max_digging_m={r.MaxDigging} lakes={r.Lakes.ToString().ToLowerInvariant()} craters={r.Craters.ToString().ToLowerInvariant()}");
         if (r.Industry) Console.WriteLine($"people_goal={r.PeopleGoal} start_food_t={r.StartFood} start_coal_t={r.StartCoal} start_steel_t={r.StartSteel} start_track_m={r.StartTrack} start_locomotives={r.StartLocomotives} start_wagons={r.StartWagons} wagon_limit={r.WagonLimit?.ToString() ?? "none"} stop_time_s={r.StopTime}");
         Console.WriteLine($"vehicle_length_m={r.VehicleLength} speed_mps={r.Speed} acceleration_cmps2={r.Acceleration} braking_cmps2={r.Braking}");
@@ -89,6 +89,13 @@ internal static class Views
 
     internal static void Proposal(Railway railway, Proposal p) =>
         Console.WriteLine($"valid={p.Valid} length_m={Metres(p.Path?.LengthMm ?? 0)} joins_start={Joint(p.Start)} joins_end={Joint(p.End)} climb_m={Metres(p.EndHeightMm - p.StartHeightMm)} slope_percent={p.Slope:F1} cut_m={Metres(p.CutMm)} fill_m={Metres(p.FillMm)}{(railway.Rules.Industry ? $" steel_t={p.Steel} steel_at_hand_t={p.SteelAtHand}" : "")}{Shape(p)} reason=\"{p.Error ?? "none"}\"");
+
+    // The whole plan in one line, then each of its tracks.
+    internal static void Plan(Railway railway, Plan plan)
+    {
+        Console.WriteLine($"valid={plan.Valid} tracks={plan.Parts.Length} length_m={Metres(plan.LengthMm)} climb_m={Metres(plan.ClimbMm)} slope_percent={plan.Slope:F1} cut_m={Metres(plan.CutMm)} fill_m={Metres(plan.FillMm)}{(railway.Rules.Industry ? $" steel_t={plan.Steel} steel_at_hand_t={plan.SteelAtHand}" : "")} reason=\"{plan.Error ?? "none"}\"");
+        foreach (var p in plan.Parts) Console.WriteLine($"new_track length_m={Metres(p.Path!.LengthMm)} joins_start={Joint(p.Start)} joins_end={Joint(p.End)}{Shape(p)}");
+    }
 
     // Tightest and widest radius, and where the track begins and ends.
     private static string Shape(Proposal p) => p.Path == null ? "" :

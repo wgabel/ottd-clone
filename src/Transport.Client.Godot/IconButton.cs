@@ -2,7 +2,7 @@ using Godot;
 using System;
 using System.Linq;
 
-internal enum Picture { Track, Signal, Station, Depot, Remove, Undo, Left, Right, Map, Home, Pause, Play, New, Open, Save, Report, Options, Straight, Curved, Free, Contracts }
+internal enum Picture { Track, Signal, Station, Depot, Remove, Undo, Left, Right, Map, Home, Pause, Play, New, Open, Save, Report, Options, Straight, Curved, Free, Beside, Double, Contracts }
 
 // A button with a picture instead of a word. The hint under the mouse says what it does.
 internal partial class IconButton : Button
@@ -178,6 +178,19 @@ internal partial class IconButton : Button
             case Picture.Free:
                 DrawPolyline([.. Enumerable.Range(0, 21).Select(i => i / 20f).Select(t => new Vector2(3.5f + 21 * t, 14 - 8.5f * MathF.Sin(Mathf.Tau * t)))], ink, 4, true);
                 Ends(3.8f, 14, 24.2f, 14);
+                break;
+            case Picture.Beside:
+                // New track with its places to click, along track that is there already.
+                DrawArc(new(29, 29), 26, Mathf.Pi, Mathf.Pi * 1.5f, 24, ink with { A = 0.55f }, 3, true);
+                DrawArc(new(29, 29), 15, Mathf.Pi * 1.05f, Mathf.Pi * 1.45f, 24, ink, 4, true);
+                Ends(14.2f, 26.7f, 26.7f, 14.2f);
+                break;
+            case Picture.Double:
+                // Two tracks with the way that trains take on each.
+                Line(3.4f, 8, 26, 8, 10);
+                Fill(ink, 8, 2, 13, 11, 3, 11);
+                Line(3.4f, 20, 2, 20, 18);
+                Fill(ink, 20, 26, 15, 17, 25, 17);
                 break;
             case Picture.Options:
                 for (int i = 0; i < 3; i++)

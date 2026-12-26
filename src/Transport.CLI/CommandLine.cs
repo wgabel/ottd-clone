@@ -121,6 +121,15 @@ internal sealed class CommandLine
             case ["track", "preview", "curve", var ax, var ay, var bx, var by, var cx, var cy]:
                 Views.Proposal(game.Railway, game.Railway.PreviewCurve(Point(ax, ay), Point(bx, by), Point(cx, cy)));
                 return;
+            case ["track", "preview", "beside", var ax, var ay, var bx, var by]:
+                Views.Plan(game.Railway, game.Railway.PlanBeside(Point(ax, ay), Point(bx, by)));
+                return;
+            case ["track", "preview", "double", "straight", var ax, var ay, var bx, var by]:
+                Views.Plan(game.Railway, game.Railway.PlanDoubleStraight(Point(ax, ay), Point(bx, by)));
+                return;
+            case ["track", "preview", "double", "curve", var ax, var ay, var bx, var by, var cx, var cy]:
+                Views.Plan(game.Railway, game.Railway.PlanDoubleCurve(Point(ax, ay), Point(bx, by), Point(cx, cy)));
+                return;
             case ["land", "show", var x, var y]: Views.Land(game.Railway, Point(x, y)); return;
             case ["track", "list"]: Views.Tracks(game); return;
             case ["signal", "list"]: Views.Signals(game); return;
