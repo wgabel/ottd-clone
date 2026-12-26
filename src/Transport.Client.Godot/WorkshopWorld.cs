@@ -20,8 +20,9 @@ public partial class Main
     {
         Start(Empty(height, seed));
         bar.Hide();
+        upper.Hide();
         workshop = new(kind);
-        AddChild(workshop);
+        screen.AddChild(workshop);
         workshop.Head(seed, height);
         workshop.PlaceRequested += NextPlace;
         workshop.SeedRequested += NextSeed;
@@ -38,12 +39,13 @@ public partial class Main
     private void CloseWorkshop()
     {
         if (workshop == null) return;
-        RemoveChild(workshop);
+        screen.RemoveChild(workshop);
         workshop.QueueFree();
         (workshop, shaped) = (null, null);
         files.Filters = gameFiles;
         files.CurrentFile = "";
         bar.Show();
+        upper.Show();
     }
 
     // The camera stays where it is.

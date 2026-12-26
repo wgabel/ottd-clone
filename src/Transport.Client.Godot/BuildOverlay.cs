@@ -14,7 +14,7 @@ public partial class BuildOverlay : Node2D
     // Free of the green and red that mark a proposal. Neighbouring blocks never share a color while one is left.
     private static readonly Color[] BlockColors =
         [new("ffda66"), new("5aa9ff"), new("ff7ad9"), new("ff9a3c"), new("b48cff"), new("f4f4f4"), new("46d6ee")];
-    private static readonly Color Ink = new("112536"), Allowed = new("63f56b"), Refused = new("ff5a4a"), Joined = new("ffce56");
+    private static readonly Color Ink = new("112536"), Joined = new("ffce56");
 
     private Camera3D camera = null!;
     private (RailPose Pose, double Height)? start;
@@ -77,13 +77,13 @@ public partial class BuildOverlay : Node2D
         const int row = 28, size = 20;
         float wide = 46 + price.Max(p => font.GetStringSize(p.Amount, HorizontalAlignment.Left, -1, size).X);
         var corner = cursor + new Vector2(22, 20);
-        var box = GameBar.Panel("142638ed", 0, 0, 8);
+        var box = Ui.Box(Ui.Panel, 0, 0);
         DrawStyleBox(box, new(corner, new(wide, row * price.Length + 8)));
         for (int i = 0; i < price.Length; i++)
         {
             var at = corner + new Vector2(20, 4 + row * (i + 0.5f));
-            Goods.Draw(this, price[i].Kind, at, 22);
-            DrawString(font, at + new Vector2(17, 7), price[i].Amount, HorizontalAlignment.Left, -1, size, price[i].Enough ? new Color("fff4cd") : Refused);
+            Pictures.Draw(this, Pictures.Of(price[i].Kind), at, 22, Ui.Panel);
+            DrawString(font, at + new Vector2(17, 7), price[i].Amount, HorizontalAlignment.Left, -1, size, price[i].Enough ? Ui.Text : Ui.Refused);
         }
     }
 
@@ -177,7 +177,7 @@ public partial class BuildOverlay : Node2D
             DrawColoredPolygon([centre + along * 7, centre - along * 4 + across * 5, centre - along * 4 - across * 5], Light(signal, forward));
         }
 
-        Color Light(RailSignal signal, bool forward) => railway.IsGreen(signal, forward) ? Allowed : Refused;
+        Color Light(RailSignal signal, bool forward) => railway.IsGreen(signal, forward) ? Ui.Allowed : Ui.Refused;
 
         foreach (var circle in circles)
         {
@@ -205,7 +205,7 @@ public partial class BuildOverlay : Node2D
             }
         }
         if (start is not { } anchor) return;
-        var line = valid ? Allowed : Refused;
+        var line = valid ? Ui.Allowed : Ui.Refused;
         var origin = camera.UnprojectPosition(Lift(anchor.Pose, anchor.Height));
         var end = cursor;
         foreach (var candidate in paths)
