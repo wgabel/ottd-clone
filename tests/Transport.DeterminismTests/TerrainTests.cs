@@ -398,6 +398,20 @@ internal static class TerrainTests
         Check(summits > 10 && lowest > 2 / 3d, $"all {summits} summits stand on the highest {1 - lowest:P0} of the main shape");
         Check(edges > 100 && walls == 0, $"mountains fade out at {edges} edges of the plain");
 
+        // Hills belong to the foot of the mountains. Neither their height nor their size may move land above them.
+        var bare = Heights(plain);
+        int raised = 0;
+        foreach (var (high, size) in new[] { (50, 165), (190, 60), (190, 500) })
+        {
+            var hills = Heights(plain with { Bumps = true, BumpHeight = high, BumpSize = size });
+            for (int k = 0; k < bare.Length; k++)
+            {
+                if (hills[k] != bare[k]) raised++;
+                if (bare[k] >= high ? hills[k] != bare[k] : hills[k] < bare[k] || hills[k] > high + 0.01) throw new Exception($"Hills up to {high} m change land from {bare[k]} to {hills[k]} m");
+            }
+        }
+        Check(raised > 10000, "hills raise only land below their height");
+
         const int small = 72;
         var few = Heights(usual, small);
         MassifRecipe[] without =

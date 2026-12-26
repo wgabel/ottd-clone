@@ -41,6 +41,7 @@ public sealed record MassifRecipe : LandRecipe
     public double RidgeSize { get; init; } = 300;
     public double RidgeSharpness { get; init; } = 2;
 
+    // Round hills on low land. They reach up to this height above the plain, and higher land stays as it is.
     public bool Bumps { get; init; } = true;
     public double BumpHeight { get; init; } = 50;
     public double BumpSize { get; init; } = 165;
@@ -70,7 +71,7 @@ public sealed record MassifRecipe : LandRecipe
     {
         get
         {
-            double all = Height + 1.2 * BumpHeight + CragHeight + LedgeHeight * 0.5;
+            double all = Math.Max(Height, BumpHeight) + CragHeight + LedgeHeight * 0.5;
             // The sides of table land are twice as steep, so they can rise above everything else.
             return Math.Max(all, Tables ? Math.Min(2 * all, 1.1 * TableHeight + 0.06 * all) : 0);
         }
@@ -205,7 +206,12 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
             double crest = 0.75 * Fold(a, b, recipe.RidgeSize, recipe.RidgeSharpness, 3) + 0.25 * Fold(a, b, recipe.RidgeSize * 0.4, recipe.RidgeSharpness, 4);
             h *= 1 - recipe.RidgeDepth * (1 - crest) * (1 - near * near);
         }
-        if (recipe.Bumps) h += recipe.BumpHeight * mass * (Math.Max(0, Wave(a, b, recipe.BumpSize, 5) + 0.2) + 0.35 * Math.Max(0, Wave(a, b, recipe.BumpSize * 0.42, 6)));
+        if (recipe.Bumps && h < recipe.BumpHeight)
+        {
+            // What is missing up to the height of hills, less and less towards it, so they end without an edge on a slope.
+            double room = 1 - h / recipe.BumpHeight, bump = Math.Max(0, Wave(a, b, recipe.BumpSize, 5) + 0.2) + 0.35 * Math.Max(0, Wave(a, b, recipe.BumpSize * 0.42, 6));
+            h += recipe.BumpHeight * room * room * Math.Min(1, bump) * Step(0, 0.5, mass);
+        }
         if (recipe.Crags)
         {
             double fold = Fold(a, b, recipe.CragSize, 2.2, 7);
