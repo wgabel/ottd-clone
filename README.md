@@ -127,7 +127,7 @@ The keys are shortcuts and never needed.
 | `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
-| `R`, `F1` to `F10` | The options from top to bottom |
+| `R`, `L`, `F1` to `F10` | The options from top to bottom |
 
 The meter above the toolbar shows frames per second, the time for one frame and the time the graphics card needs for it.
 
@@ -234,6 +234,10 @@ The limits are options of `world create`.
 About 60% of a new world is flat on average. Large regions make some parts mountainous and others almost flat. Forests vary in the same way, from open plains to great forests. The rest of the land has hills and mountains of several kinds that blend into each other. Choose their height with `world create --mountains flat`, `low`, `medium` or `tall`. Without the option a new world has medium mountains. Pine Crossing is always flat.
 
 You can see where you can build. **Grass can be built on and bare rock cannot.** Land is rock where it is steeper than about 30° or higher than 40 m above the plain. Lay track around it.
+
+![Contour lines on hills beside a railway](docs/contours.jpg)
+
+**Contour lines** show the height of the land you can build on. A thin line stands for every 2 m and a bold one for every 10 m. The closer they are, the steeper the land. Where thin lines are less than about 29 m apart, the land is steeper than the 7% that track may climb, so cross it at an angle or let the track cut into it. Dashed lines lie below the plain, in craters. The plain, rock, cuttings and banks have none. Wide views show only the bold lines. Switch them with `L` or in the options. `land show X Y` tells the exact height of one place in the terminal.
 
 ![A train on a line over a hill, with cuttings and banks](docs/hills.jpg)
 
