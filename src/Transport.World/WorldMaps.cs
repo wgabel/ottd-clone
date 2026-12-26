@@ -13,8 +13,10 @@ public sealed class WorldMap(string name, double size, WorldMap? main = null)
     // Random numbers come from the name, so adding or reordering maps never changes the others.
     private readonly uint channel = name.Aggregate(2166136261u, (hash, letter) => unchecked((hash ^ letter) * 16777619));
 
-    public double At(uint seed, double x, double y) =>
-        Noise.Share(Noise.Bent(Noise.Mix(unchecked(Noise.Mix(seed) + channel)), x / Size, y / Size));
+    public double At(uint seed, double x, double y) => At(seed, x, y, Size);
+    // With shapes of another size.
+    public double At(uint seed, double x, double y, double size) =>
+        Noise.Share(Noise.Bent(Noise.Mix(unchecked(Noise.Mix(seed) + channel)), x / size, y / size));
 }
 
 // All maps of the world. To extend it, add a map here and use it in a rule. Two levels are enough, because one rule can
@@ -27,6 +29,8 @@ public static class WorldMaps
         MountainKind = new("mountain kind", 620, Mountains),
         MountainGaps = new("mountain gaps", 480, Mountains),
         MountainPeaks = new("mountain peaks", 330, Mountains),
+        // The main shape of single mountains. Only the mountain workshop reads it so far.
+        MountainMass = new("mountain mass", 1400, Mountains),
         Moisture = new("moisture", 1500),
         TreeType = new("tree type", 600, Moisture),
         Clearings = new("clearings", 170, Moisture),
@@ -38,7 +42,7 @@ public static class WorldMaps
         Rubble = new("rubble", 60, Ruin);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [Mountains, MountainKind, MountainGaps, MountainPeaks, Moisture, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
+        [Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, Moisture, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.

@@ -17,14 +17,14 @@ public readonly record struct Shaped(double Height, double Bare, bool Dug);
 
 // The land as it looks around track, with cuttings and banks. The rules of the game never read it. They use the natural land.
 // Only one thread may use an instance.
-public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built)
+public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, GullyRecipe? gullies = null)
 {
     // The ground is level this far from the middle of track. Then it leans until it meets the land, and after Steep metres
     // it becomes a wall, so that it always meets the land within Reach.
     private const double Shoulder = 4, Lean = 0.8, Steep = 10, Wall = 20;
     public const double Reach = Shoulder + Steep + 4;
     public Relief Land { get; } = land;
-    private readonly Erosion erosion = new(land);
+    private readonly Erosion erosion = new(land, gullies);
 
     public bool Near(double x, double y, double radius)
     {

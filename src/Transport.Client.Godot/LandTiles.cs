@@ -18,25 +18,28 @@ internal sealed class LandTile
     {
         var coarse = new LandMesh(ground, bounds, 4);
         Top = (float)coarse.Top;
-        far = Arrays(coarse);
+        far = Arrays(coarse.Corners, coarse.Triangles);
         if (!detail) return;
         var fine = new LandMesh(ground, bounds);
         Top = (float)fine.Top;
         // Without rock both are the same.
-        if (fine.Triangles.Count != coarse.Triangles.Count) near = Arrays(fine);
+        if (fine.Triangles.Count != coarse.Triangles.Count) near = Arrays(fine.Corners, fine.Triangles);
     }
 
-    private static Godot.Collections.Array? Arrays(LandMesh land)
+    // For views from very high above.
+    public LandTile(WideLand land) => (far, Top) = (Arrays(land.Corners, land.Triangles), (float)land.Top);
+
+    private static Godot.Collections.Array? Arrays(List<LandCorner> corners, List<int> triangles)
     {
-        if (land.Triangles.Count == 0) return null;
+        if (triangles.Count == 0) return null;
         var mesh = Sketch.Arrays();
-        mesh[(int)Mesh.ArrayType.Vertex] = land.Corners.Select(c => new Vector3((float)c.X, (float)c.Height, (float)c.Y)).ToArray();
-        mesh[(int)Mesh.ArrayType.Normal] = land.Corners.Select(c => new Vector3((float)c.NormalX, 1, (float)c.NormalY).Normalized()).ToArray();
+        mesh[(int)Mesh.ArrayType.Vertex] = corners.Select(c => new Vector3((float)c.X, (float)c.Height, (float)c.Y)).ToArray();
+        mesh[(int)Mesh.ArrayType.Normal] = corners.Select(c => new Vector3((float)c.NormalX, 1, (float)c.NormalY).Normalized()).ToArray();
         // The shader reads how bare the land is, whether somebody dug here, how deep it lies and where the gullies are.
-        mesh[(int)Mesh.ArrayType.TexUV] = land.Corners.Select(c => new Vector2((float)c.Bare, c.Dug ? 1 : 0)).ToArray();
-        mesh[(int)Mesh.ArrayType.TexUV2] = land.Corners.Select(c => new Vector2((float)c.Foot, 0)).ToArray();
-        mesh[(int)Mesh.ArrayType.Custom0] = land.Corners.SelectMany(c => new[] { (float)c.Large.Across, (float)c.Large.Down, (float)c.Small.Across, (float)c.Small.Down }).ToArray();
-        mesh[(int)Mesh.ArrayType.Index] = land.Triangles.ToArray();
+        mesh[(int)Mesh.ArrayType.TexUV] = corners.Select(c => new Vector2((float)c.Bare, c.Dug ? 1 : 0)).ToArray();
+        mesh[(int)Mesh.ArrayType.TexUV2] = corners.Select(c => new Vector2((float)c.Foot, 0)).ToArray();
+        mesh[(int)Mesh.ArrayType.Custom0] = corners.SelectMany(c => new[] { (float)c.Large.Across, (float)c.Large.Down, (float)c.Small.Across, (float)c.Small.Down }).ToArray();
+        mesh[(int)Mesh.ArrayType.Index] = triangles.ToArray();
         return mesh;
     }
 
