@@ -5,8 +5,9 @@ namespace Transport.Simulation;
 
 public readonly record struct BuildPoint(int X, int Y);
 // CutMm and FillMm tell how deep the rails lie below the land and how high above it at most. Only valid track has them.
+// Steel is the price in tonnes, and SteelAtHand what lies at stations that the track would be connected to.
 public readonly record struct Proposal(RailPath? Path, TrackPoint? Start, TrackPoint? End, string? Error,
-    long StartHeightMm = 0, long EndHeightMm = 0, long CutMm = 0, long FillMm = 0)
+    long StartHeightMm = 0, long EndHeightMm = 0, long CutMm = 0, long FillMm = 0, int Steel = 0, int SteelAtHand = 0)
 {
     // In percent, always positive.
     public double Slope => Path is null ? 0 : Math.Abs(EndHeightMm - StartHeightMm) * 100d / Path.LengthMm;
@@ -39,7 +40,10 @@ public sealed partial class Railway
     // Actors, contracts, cards and the player's supplies.
     public Industry Industry { get; }
 
-    public Railway(RailScenario? rules = null, uint seed = 0) : this(rules, seed, land => new((rules ?? new()).Validate(), seed, land)) { }
+    public Railway(RailScenario? rules = null, uint seed = 0) : this(rules, seed, land => new((rules ?? new()).Validate(), seed, land))
+    {
+        if (Rules.Industry) LayStart();
+    }
 
     private Railway(RailScenario? rules, uint seed, Func<Relief, Industry> industry)
     {
@@ -186,7 +190,10 @@ public sealed partial class Railway
 
     // Slack is the share by which arcs may be tighter than the rules, for shapes whose own radius was already checked.
     // Applies the rules for new track to every shape between two places. The shortest one that passes wins.
-    private Proposal Judge(TrackPoint? start, RailPose a, TrackPoint? end, RailPose b, Func<IEnumerable<RailPath?>> shapes, string? refusal = null, double slack = 0)
+    private Proposal Judge(TrackPoint? start, RailPose a, TrackPoint? end, RailPose b, Func<IEnumerable<RailPath?>> shapes, string? refusal = null, double slack = 0) =>
+        Price(Choose(start, a, end, b, shapes, refusal, slack));
+
+    private Proposal Choose(TrackPoint? start, RailPose a, TrackPoint? end, RailPose b, Func<IEnumerable<RailPath?>> shapes, string? refusal, double slack)
     {
         long startHeight = 0, endHeight = 0;
         Proposal Reject(string reason, RailPath? path = null) => new(path, start, end, reason, startHeight, endHeight);
@@ -213,8 +220,6 @@ public sealed partial class Railway
             long cut = 0, fill = 0;
             string? error = path.Spans.Any(s => Math.Abs(s.Curvature) > (1 + slack) / Rules.MinRadius + 1e-12) ?
                 $"Minimum radius {Rules.MinRadius} m" : Obstacle(path, start, end) ?? Terrain(new(path, start, end, startHeight, endHeight), out cut, out fill);
-            if (error == null && TrackLeftMm is { } left && path.LengthMm > left)
-                error = $"Needs {Math.Ceiling(path.LengthMm / 1000m)} m of track and {left / 1000} m are left";
             if (error == null) return new(path, start, end, null, startHeight, endHeight, cut, fill);
             reason ??= error;
         }
@@ -349,6 +354,7 @@ public sealed partial class Railway
     private string? Place(Proposal plan)
     {
         if (!plan.Valid) return plan.Error;
+        PayTrack(plan);
         Change(Tracks.Add(new(plan.Path!, plan.Start, plan.End, plan.StartHeightMm, plan.EndHeightMm)), Signals);
         return null;
     }
@@ -361,6 +367,7 @@ public sealed partial class Railway
         if (Depots.Any(d => d.At.Track == Tracks.Length - 1)) return "Remove the depot on the latest track first.";
         if (Stations.Any(s => s.At.Track == Tracks.Length - 1)) return "Remove the station on the latest track first.";
         if (Map.Pieces.Any(p => p.Track == Tracks.Length - 1 && !IsFree(p.Block))) return Busy;
+        ReturnTrack(Tracks.Length - 1, Tracks[^1].Path.LengthMm);
         Change(Tracks.RemoveAt(Tracks.Length - 1), Signals);
         return null;
     }

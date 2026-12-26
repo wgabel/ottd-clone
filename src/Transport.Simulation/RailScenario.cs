@@ -43,17 +43,25 @@ public sealed record RailScenario
     public int Acceleration { get; init; } = 50;
     public int Braking { get; init; } = 100;
 
-    // Whether actors stand on the map, how much steel cities need and what the player starts with. Null means no limit.
+    // Whether actors stand on the map. Only then do track and wagons cost steel and do locomotives need coal.
     public bool Industry { get; init; }
-    public int SteelGoal { get; init; } = 500;
-    public int? StartTrack { get; init; }
-    public int? StartLocomotives { get; init; }
-    public int? StartWagons { get; init; }
+    // How many People cards the player has to play.
+    public int PeopleGoal { get; init; } = 10;
+    // Tonnes at the player's first station.
+    public int StartFood { get; init; } = 60;
+    public int StartCoal { get; init; } = 40;
+    public int StartSteel { get; init; } = 40;
+    // Spare parts besides the first line and its train. Metres of track, locomotives, and wagons of each kind.
+    public int StartTrack { get; init; }
+    public int StartLocomotives { get; init; }
+    public int StartWagons { get; init; }
+    // The most wagons in one train before any cards. Null means no limit.
+    public int? WagonLimit { get; init; }
     // Seconds a train stands at a station.
     public int StopTime { get; init; } = 5;
 
-    // The first complete game. Bring steel to the city with little track and one locomotive.
-    public static RailScenario SteelForTheCity => new() { Industry = true, StartTrack = 5000, StartLocomotives = 1, StartWagons = 3 };
+    // The complete game. Trade from a small farm of your own up to people for every place.
+    public static RailScenario Reconstruction => new() { Industry = true, WagonLimit = 8, Speed = 20 };
 
     [JsonIgnore] public double TrackSpacing => Clearance + 0.25;
     // Micrometres per tick, and per tick squared, are whole numbers for every setting.
@@ -70,8 +78,8 @@ public sealed record RailScenario
         if (PineForest && Mountains != Mountains.Flat) throw new ArgumentException("Pine Crossing is always flat.");
         if (VehicleLength <= 0 || Speed <= 0 || Acceleration <= 0 || Braking <= 0)
             throw new ArgumentException("Expected positive train parameters.");
-        if (SteelGoal <= 0 || StopTime <= 0 || StartTrack < 0 || StartLocomotives < 0 || StartWagons < 0)
-            throw new ArgumentException("Expected a positive goal and stop time and nonnegative supplies.");
+        if (PeopleGoal <= 0 || StopTime <= 0 || WagonLimit <= 0 || new[] { StartFood, StartCoal, StartSteel, StartTrack, StartLocomotives, StartWagons }.Any(n => n is < 0 or > 1_000_000))
+            throw new ArgumentException("Expected a positive goal, stop time and wagon limit and nonnegative supplies of at most 1000000.");
         if (PineForest && Industry) throw new ArgumentException("Pine Crossing has no actors.");
         // Two trains must not pass through each other within one tick.
         if (2 * SpeedUm >= VehicleLength * 1_000_000L)

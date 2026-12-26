@@ -29,7 +29,7 @@ public partial class Main
     {
         // Players start with the game. Demos and checks begin at Pine Crossing.
         int seed = Array.IndexOf(args, "--seed");
-        if (args.Length == 0 || seed >= 0 || args.Contains("--steel")) NewGame(seed >= 0 ? uint.Parse(args[seed + 1]) : (uint)Random.Shared.Next(1, 1_000_000));
+        if (args.Length == 0 || seed >= 0 || args.Contains("--game")) NewGame(seed >= 0 ? uint.Parse(args[seed + 1]) : (uint)Random.Shared.Next(1, 1_000_000));
         int open = Array.IndexOf(args, "--open");
         if (open >= 0) OpenGame(args[open + 1]);
         // Another map with mountains: --mountains low, medium or tall.
@@ -55,7 +55,7 @@ public partial class Main
         if (args.Contains("--curve-demo")) CurveDemo();
         if (args.Contains("--train-demo")) TrainDemo();
         if (args.Contains("--crowd")) Crowd();
-        if (args.Contains("--steel-demo")) SteelDemo();
+        if (args.Contains("--game-demo")) GameDemo();
         // For pictures of a later moment: --ticks N.
         int later = Array.IndexOf(args, "--ticks");
         if (later >= 0) Advance(int.Parse(args[later + 1]));
@@ -213,7 +213,7 @@ public partial class Main
             Apply("train", "create", from);
             string id = $"{railway.Trains[^1].Id}";
             Apply("train", "attach", id, "locomotive");
-            Apply("train", "attach", id, "wagon", "8");
+            Apply("train", "attach", id, "open", "8");
             Apply("train", "send", id, to);
         }
         // Everything is already moving when the view opens.
@@ -227,7 +227,7 @@ public partial class Main
         inspector.Choose(null, depot);
         Refresh();
         bool ok = Do("New train") && Do("Add");
-        for (int i = 0; i < wagons; i++) ok &= Do("+1");
+        for (int i = 0; i < wagons; i++) ok &= Do("MoreOpen");
         return ok && Do("Go");
     }
 
@@ -449,7 +449,7 @@ public partial class Main
         Press(Key.Home);
         bool reset = camera.Transform.IsEqualApprox(home) && camera.Size == 65;
         _UnhandledInput(new InputEventMouseButton { Pressed = true, Position = new Vector2(400, 250), ButtonIndex = MouseButton.WheelUp });
-        return Passed("Zoom and reset", reset && camera.Size < 65) && SmokeCurves(Passed) && SmokeMountains(Passed) && SmokeSteel(Passed) && SmokeWorkshop(Passed);
+        return Passed("Zoom and reset", reset && camera.Size < 65) && SmokeCurves(Passed) && SmokeMountains(Passed) && SmokeGame(Passed) && SmokeWorkshop(Passed);
     }
 
     private bool SmokeMountains(Func<string, bool, bool> passed)
@@ -587,84 +587,128 @@ public partial class Main
         return passed("The workshop stays apart from the game", apart && workshop == null && ReferenceEquals(Land, railway.Land));
     }
 
-    // The line of examples/steel.rail. It fits the land of this one map.
-    private static readonly (int X, int Z)[] IronLine = [(2463, 2463), (2327, 2316), (2292, 2280), (919, 887), (891, 846), (878, 798), (879, 748), (889, 690)];
+    // The line of examples/game.rail from the first station to a coal mine and a steelworks. It fits the land of this one map.
+    private static readonly (int X, int Z)[] CoalLine = [(-244, -2110), (-899, -2613), (-925, -2628), (-1588, -2918)];
 
     // The first line of the game, built with the tools and buttons of the player.
-    private void SteelDemo()
+    private void GameDemo()
     {
         NewGame(Seed);
         Press(Key.B);
-        Look(1700, 1600, 1500);
-        foreach (var (x, z) in IronLine) Click(x, z);
+        Look(-900, -2500, 1500);
+        foreach (var (x, z) in CoalLine) Click(x, z);
         Click(0, 0, MouseButton.Right);
-        Look(2400, 2400, 300);
         Press(Key.T);
-        Click(2401, 2396);
+        Look(-870, -2591, 300);
+        Click(-870, -2591);
+        Look(-1560, -2906, 300);
+        Click(-1560, -2906);
         Press(Key.D);
-        Click(2463, 2463);
-        Look(880, 780, 300);
-        Click(889, 690);
-        Press(Key.T);
-        Click(878, 775);
+        Click(-1588, -2918);
         Take(null);
-        inspector.Choose(null, railway.Depots[0].Id);
+        inspector.Choose(trains[0].Id, null);
         Refresh();
-        foreach (string button in new[] { "New train", "Add", "+1", "+1", "+1", "Add stop", "Add stop", "Use route", "Start" }) { inspector.Press(button); Refresh(); }
+        foreach (string button in new[] { "Add stop", "Add stop", "Add stop", "Use route", "Start" }) { inspector.Press(button); Refresh(); }
+        Look(-870, -2570, 260);
     }
 
-    private bool SmokeSteel(Func<string, bool, bool> passed)
+    private bool SmokeGame(Func<string, bool, bool> passed)
     {
         // Nothing grows where actors stand.
         NewGame(Seed);
-        var industry = railway.Industry;
-        var sites = industry.Actors.Select(a => new Site(a.X, a.Y, Industry.Footprint)).ToArray();
+        var sites = railway.Industry.Actors.Select(a => new Site(a.X, a.Y, Industry.Footprint)).ToArray();
         var wild = ForestGenerator.Sample(Preview.World(game.Seed, false, rails.Paths, railway.Rules.Land), scenery.Bounds, railway.Land).ToArray();
-        bool bare = scenery.Trees == wild.Count(t => !sites.Any(s => s.Holds(t.X, t.Y))) && scenery.Trees < wild.Length;
-        SteelDemo();
-        industry = railway.Industry;
-        bool begun = goalPanel.Visible && minimap.Visible && places.Actors == 9 && places.Stations == 2 && railway.Tracks.Length == 7 && railway.WagonsLeft == 0 &&
-            goal.Text.Contains("0 / 500 t") && trains[0] is { Mode: TrainMode.Running, Route: [1, 2] };
-        begun &= !inspector.Press("+1");
-        if (!passed("Start the game and run a train on a route", begun && bare)) return false;
+        bool begun = scenery.Trees == wild.Count(t => !sites.Any(s => s.Holds(t.X, t.Y))) && scenery.Trees < wild.Length;
+        begun &= goalPanel.Visible && minimap.Visible && places.Actors == 13 && places.Stations == 1 && models.Sheds == 1 && goal.Text.Contains("0 / 10") && goal.Text.Contains("40 t");
+        if (!passed("Start the game beside the own farm", begun)) return false;
 
-        // The window of a check is only 64 pixels high, so it looks at one thing at a time.
-        Look(830, 800, 50);
-        Release(830, 800);
-        bool opened = inspector.Actor == 2 && inspector.Text.Contains("Contract 1: 0 of 40 t of iron");
+        // The price stands beside the pointer, and track that is too dear stays a preview.
+        void Hover(int x, int z) { lastCursor = null; PreviewBuild(camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z))); }
+        string before = game.ToJson();
+        Press(Key.B);
+        Look(-1500, -3300, 5000);
+        Click(-244, -2110);
+        Hover(-899, -2613);
+        bool priced = overlay.Price == "9" && overlay.Affordable && caption.Text.Contains("Click to place");
+        Hover(-3846, -4876);
+        priced &= !overlay.Affordable;
+        Click(-3846, -4876);
+        priced &= game.ToJson() == before;
+        Click(0, 0, MouseButton.Right);
+        Take(null);
+        if (!passed("Show the price of track beside the pointer", priced)) return false;
+
+        GameDemo();
+        var industry = railway.Industry;
+        bool routed = places.Stations == 3 && railway.Tracks.Length == 4 && trains[0] is { Mode: TrainMode.Running, Cars: [2, 1, 0] } &&
+            trains[0].Route.Select(Session.TextOf).SequenceEqual(["1+food", "2-food+coal", "3-coal-iron-scrap+steel"]);
         for (int i = 0; i < 700 && models.Loaded == 0; i++) Advance(10);
-        opened &= models.Loaded == 3 && cards.OnOffer == 0;
-        for (int i = 0; i < 900 && industry.Offers.IsEmpty; i++) Advance(10);
-        opened &= inspector.Text.Contains("Contract 2: 20 of 60 t of iron") && cards.OnOffer == 3 && cards.InHand == 0;
-        if (!passed("Open an actor, load, deliver and complete a contract", opened)) return false;
+        routed &= models.Loaded == 2 && trains[0].Cargo.SequenceEqual([40, 0, 0, 0, 0]);
+        // Clicks open the mine and the station beside it.
+        Look(-940, -2550, 50);
+        Release(-940, -2550);
+        routed &= inspector.Actor == 2 && inspector.Text.Contains("Makes 20 t of coal");
+        var stock = railway.PoseAt(railway.Stations[0].At);
+        Look((int)stock.X, (int)stock.Y, 100);
+        Release((int)stock.X, (int)stock.Y);
+        routed &= inspector.Station == 1 && inspector.Actor == null;
+        if (!passed("Trade food for coal with typed wagons", routed)) return false;
 
-        // Choose a card and drag it. A wrong target explains itself and keeps the card.
+        // One stop of the route gets other orders, and a wagon costs steel.
+        Apply("train", "send", "1", "1");
+        for (int i = 0; i < 1000 && trains[0].Mode != TrainMode.Idle; i++) Advance(10);
+        inspector.Choose(1, null);
+        Refresh();
+        int steel = railway.SteelFrom(0);
+        foreach (string button in new[] { "MoreFlat", "Change", "Coal mine" }) { inspector.Press(button); Refresh(); }
+        bool ordered = trains[0].Cars.SequenceEqual([2, 1, 1]) && railway.SteelFrom(0) == steel - Railway.WagonSteel;
+        foreach (string button in new[] { "S2 Coal mine", "UnloadFood", "LoadIron", "Use route" }) { ordered &= inspector.Press(button); Refresh(); }
+        ordered &= Session.TextOf(trains[0].Route[1]) == "2+coal+iron" && trains[0].Mode == TrainMode.Idle;
+        if (!passed("Buy a wagon and change what a stop does", ordered)) return false;
+
+        // A new contract announces itself and is accepted in the panel.
+        for (int i = 0; i < 2000 && industry.Contracts.IsEmpty; i++) Advance(10);
+        bool told = contracts.Announced && !contracts.Open && contracts.Press("Show");
+        Refresh();
+        told &= contracts.Open && !contracts.Announced && contracts.Press("Accept") && industry.Contracts[0].Stage == ContractStage.Taken;
+        Refresh();
+        told &= contracts.Press(industry.Find(industry.Contracts[0].Actor)!.Kind.Title()) && inspector.Actor == industry.Contracts[0].Actor;
+        Press(Key.C);
+        told &= !contracts.Open;
+        if (!passed("Announce, list and accept a contract", told)) return false;
+
+        // Two cards from the hand of a changed save. A wrong target explains itself and keeps the card.
+        var node = System.Text.Json.Nodes.JsonNode.Parse(game.ToJson())!;
+        node["Railway"]!["Industry"]!["Hand"] = new System.Text.Json.Nodes.JsonArray("People", "Wagons");
+        node["Railway"]!["Industry"]!["Offers"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"Cards":["Track","Faster","Longer"]}]""");
+        node["Railway"]!["Industry"]!["OffersMade"] = 1;
+        Start(Session.FromJson(node.ToJsonString()));
+        Refresh();
+        industry = railway.Industry;
+        bool played = cards.OnOffer == 3 && cards.InHand == 2;
         cards.Take(1);
-        bool played = cards.OnOffer == 0 && cards.InHand == 1;
-        bool onActor = industry.Hand[0] == CardKind.Equipment;
-        void Drop(int x, int z) { Look(x, z, 50); cards.Drag(1, camera.UnprojectPosition(new Vector3(x, LandHeight(x, z) + 4, z))); }
-        void Depot() => Drop(887, 697);
-        void Works() => Drop(830, 800);
-        if (onActor) Depot(); else Works();
-        played &= cards.InHand == 1 && notice!.Contains("Drop this card");
-        Drop(980, 900);
-        played &= cards.InHand == 1 && notice!.Contains("Drop this card");
-        string before = goal.Text;
-        if (onActor) Works(); else Depot();
-        played &= cards.InHand == 0 && (onActor ? industry.Find(2)!.Upgrades == 1 : goal.Text != before);
-        if (!passed("Choose a card and drag it onto its target", played)) return false;
+        played &= cards.OnOffer == 0 && cards.InHand == 3;
+        void Drop(int card, int x, int z) { Look(x, z, 50); cards.Drag(card, camera.UnprojectPosition(new Vector3(x, LandHeight(x, z) + 4, z))); }
+        Drop(1, -90, -1993);
+        played &= cards.InHand == 3 && notice!.Contains("Drop this card");
+        Drop(1, -940, -2550);
+        played &= cards.InHand == 2 && industry.Find(2)!.People == 1 && goal.Text.Contains("1 / 10");
+        Drop(1, -90, -1993);
+        played &= cards.Asking && cards.InHand == 2;
+        cards.Pick(WagonKind.Covered);
+        played &= !cards.Asking && cards.InHand == 1 && industry.SpareWagons.SequenceEqual([0, 2, 0]) && goal.Text.Contains("2 covered wagons");
+        Drop(1, -90, -1993);
+        played &= cards.InHand == 0 && goal.Text.Contains("1,020 m of track");
+        if (!passed("Choose a card and drag cards onto their targets", played)) return false;
 
-        // Remove track anywhere, not only the latest.
+        // Remove track anywhere. A drag takes only a stretch and the right button lets go without removing anything.
         Press(Key.B);
         Look(1700, 1600, 900);
-        long left = railway.TrackLeftMm!.Value;
         foreach (var (x, z) in new[] { (1500, 1300), (1700, 1300), (1900, 1350) }) Click(x, z);
         Click(0, 0, MouseButton.Right);
         Press(Key.X);
-        void Hover(int x, int z) { lastCursor = null; PreviewBuild(camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z))); }
         Hover(1600, 1300);
-        bool removed = railway.Tracks.Length == 9 && caption.Text.Contains("Click to remove 200.0 m");
-        // A drag takes only a stretch. The right button lets go without removing anything.
+        bool removed = railway.Tracks.Length == 6 && caption.Text.Contains("Click to remove 200.0 m");
         void Drag(int x, int u, int z, bool finish)
         {
             Click(x, z);
@@ -673,29 +717,30 @@ public partial class Main
             if (!finish) { Click(u, z, MouseButton.Right); return; }
             _UnhandledInput(new InputEventMouseButton { Pressed = false, ButtonIndex = MouseButton.Left, Position = camera.UnprojectPosition(new Vector3(u, LandHeight(u, z), z)) });
         }
-        long all = railway.TrackLeftMm!.Value;
+        long all = industry.SpareTrackMm;
         Drag(1540, 1640, 1300, false);
-        removed &= railway.TrackLeftMm == all && tool == Tool.Remove;
+        removed &= industry.SpareTrackMm == all && tool == Tool.Remove;
         Look(1600, 1300, 250);
         Drag(1540, 1640, 1300, true);
-        removed &= railway.Tracks.Length == 10 && railway.TrackLeftMm is { } more && Math.Abs(more - all - 100_000) < 8000;
-        Look(1520, 1300, 100);
-        Release(1520, 1300);
-        Look(1670, 1300, 100);
-        Release(1670, 1300);
-        removed &= railway.Tracks.Length == 8 && railway.TrackLeftMm < left;
-        Look(2400, 2400, 300);
-        Release(2401, 2396);
-        removed &= railway.Tracks.Length == 8 && notice!.Contains("station");
+        removed &= railway.Tracks.Length == 7 && Math.Abs(industry.SpareTrackMm - all - 100_000) < 8000;
+        // Track that leads to a station gives back steel.
+        Look(-570, -2360, 400);
+        Click(-571, -2362);
+        Hover(-400, -2230);
+        removed &= overlay.Price == "+2";
+        Click(0, 0, MouseButton.Right);
+        Look(-870, -2591, 300);
+        Release(-870, -2591);
+        removed &= railway.Tracks.Length == 7 && notice!.Contains("station");
         Press(Key.T);
-        Hover(2401, 2396);
-        removed &= overlay.CirclesShown == 9 && caption.Text.Contains("Click to remove it");
-        Click(2401, 2396);
-        removed &= railway.Stations.Length == 2 && notice!.Contains("Train 1 stops here");
+        Hover(-870, -2591);
+        removed &= overlay.CirclesShown == 13 && caption.Text.Contains("Click to remove it");
+        Click(-870, -2591);
+        removed &= railway.Stations.Length == 3 && notice!.Contains("Train 1 stops here");
         Take(null);
         var middle = GetViewport().GetVisibleRect().GetCenter();
         minimap._GuiInput(new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left, Position = new(118, 118) });
-        removed &= OnLand(middle).DistanceTo(new(2401, 2396)) > 1000;
+        removed &= OnLand(middle).DistanceTo(new(-870, -2591)) > 1000;
         string state = game.ToJson();
         for (int i = 0; i < 5; i++) Refresh();
         return passed("Remove track and stations, and look around on the small map", removed && game.ToJson() == state && Session.FromJson(state).ToJson() == state);

@@ -17,7 +17,7 @@ internal partial class GameBar : PanelContainer
     [
         (Tool.Track, Picture.Track, "Track", "Lay track (B)\nChoose above how it runs"),
         (Tool.Signals, Picture.Signal, "Signals", "Signals (S)\nThey divide track into blocks, one train in each"),
-        (Tool.Stations, Picture.Station, "Stations", "Stations (T)\nTrains load and unload there"),
+        (Tool.Stations, Picture.Station, "Stations", "Stations (T)\nTrains load and unload there, and your goods lie there"),
         (Tool.Depots, Picture.Depot, "Depots", "Depots (D)\nYou create trains there, and trains turn round"),
         (Tool.Remove, Picture.Remove, "Remove track", "Remove track (X)\nClick a part, or drag along the track to take a stretch")
     ];
@@ -32,7 +32,7 @@ internal partial class GameBar : PanelContainer
     public event Action<Laying>? LayingChosen;
     public bool IsLit(Laying way) => ways.Visible && icons[Ways.First(w => w.Way == way).Icon].Lit;
     public static string Title(Tool tool) => Tools.First(t => t.Tool == tool).Name;
-    public event Action? UndoRequested, MapRequested, HomeRequested, PauseToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested;
+    public event Action? UndoRequested, MapRequested, HomeRequested, PauseToggled, ContractsToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested;
     public event Action<Tool>? ToolChosen;
     public event Action<int>? SpeedChosen;
     public event Action<string>? Asked;
@@ -113,6 +113,7 @@ internal partial class GameBar : PanelContainer
         above.AddThemeConstantOverride("separation", 3);
         ways.AddChild(above);
         foreach (var (way, icon, hint) in Ways) Add(icon, hint, () => LayingChosen?.Invoke(way), above);
+        Add(Picture.Contracts, "", () => ContractsToggled?.Invoke());
         Gap();
         // These two work as long as they are held down.
         Add(Picture.Left, "Hold to rotate left (Q)", () => { });
@@ -190,14 +191,16 @@ internal partial class GameBar : PanelContainer
         return button;
     }
 
-    public void Display(bool paused, int speed, long tick, Tool? held, Laying laying, bool stations, bool undo, bool options)
+    public void Display(bool paused, int speed, long tick, Tool? held, Laying laying, bool full, int offered, bool contracts, bool undo, bool options)
     {
         foreach (var (tool, icon, _, _) in Tools) icons[icon].Lit = tool == held;
         foreach (var (way, icon, _) in Ways) icons[icon].Lit = way == laying;
         ways.Visible = held == Tool.Track;
         ways.Size = ways.GetCombinedMinimumSize();
         ways.Position = new(GlobalPosition.X, GlobalPosition.Y - 6 - ways.Size.Y);
-        icons[Picture.Station].Visible = stations;
+        icons[Picture.Station].Visible = icons[Picture.Contracts].Visible = full;
+        icons[Picture.Contracts].Lit = contracts;
+        icons[Picture.Contracts].Hint = $"Contracts (C)\n{(offered == 0 ? "None is" : $"{offered} {(offered == 1 ? "is" : "are")}")} waiting for your answer";
         if (icons[Picture.Undo].Disabled == undo)
         {
             icons[Picture.Undo].Disabled = !undo;

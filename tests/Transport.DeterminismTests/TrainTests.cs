@@ -27,7 +27,7 @@ internal static class TrainTests
     // Front of a train on a straight along the x axis in millimetres, or -1 inside a depot.
     private static long X(Session game, int id) => game.Railway.PoseInTrain(id, 0) is { } p ? (long)Math.Round(p.X * 1000) : -1;
     private static string[] NewTrain(int id, int depot, int wagons) =>
-        [$"train create {depot}", $"train attach {id} locomotive", .. wagons > 0 ? new[] { $"train attach {id} wagon {wagons}" } : []];
+        [$"train create {depot}", $"train attach {id} locomotive", .. wagons > 0 ? new[] { $"train attach {id} open {wagons}" } : []];
 
     internal static void Run()
     {
@@ -44,7 +44,7 @@ internal static class TrainTests
     {
         var game = Game("", ["track build 0 0 600 0", "depot add 0 0", "depot add 599 1", .. NewTrain(1, 1, 4)]);
         Check(Try(game, "train send 1 1") != null && Try(game, "train start 1") != null && Try(game, "train create 3") != null &&
-            Try(game, "train attach 1 locomotive") != null && Try(game, "train detach 1 wagon 5") != null, "depot orders explain themselves");
+            Try(game, "train attach 1 locomotive") != null && Try(game, "train detach 1 open 5") != null, "depot orders explain themselves");
         game.Apply(["train", "detach", "1", "locomotive"]);
         Check(Try(game, "train send 1 2")!.Contains("locomotive") && Train(game, 1) is { Locomotive: false, Wagons: 4, LengthMm: 52000 }, "no locomotive, no departure");
         game.Apply(["train", "attach", "1", "locomotive"]);
@@ -286,7 +286,7 @@ internal static class TrainTests
         Damaged("repeated train numbers", n => n["Trains"]![1]!["Id"] = 1);
         Damaged("a missing train", n => n["Trains"]![0] = null);
         Damaged("no locomotive", n => n["Trains"]![0]!["Locomotive"] = false);
-        Damaged("negative wagons", n => n["Trains"]![1]!["Wagons"] = -1);
+        Damaged("negative wagons", n => n["Trains"]![1]!["Cars"]![0] = -1);
         Damaged("excessive speed", n => n["Trains"]![0]!["SpeedUm"] = 500001);
         Damaged("a front beyond the way", n => n["Trains"]![0]!["FrontUm"] = 900000000);
         Damaged("a train outside its way", n => n["Trains"]![0]!["FrontUm"] = -1);
@@ -303,17 +303,17 @@ internal static class TrainTests
 
     private static string Text(TrainView t) => $"{t with { Blocks = [] }} {string.Join(',', t.Blocks)}";
 
-    private static readonly string[] Steel = ["--steel", "--start-track", "20000", "--start-locomotives", "10", "--start-wagons", "80"];
+    private static readonly string[] Steel = ["--game", "--start-track", "20000", "--start-locomotives", "10", "--start-wagons", "80", "--wagon-limit", "20"];
 
     // Signals so close together that a train passes a red one. It must ask about the next one, just like after loading.
     private static void PassedSignal()
     {
         var game = Session.Create(["--mountains", "flat"]);
         foreach (string command in new[] { "track build 0 0 1000 0", "track build 430 0 530 60", "signal add 400 0", "signal add 410 0", "signal add 460 0",
-            "depot add 0 0", "depot add 1000 0", "depot add 530 60", "train create 3", "train attach 1 locomotive", "train attach 1 wagon 1", "train send 1 1" })
+            "depot add 0 0", "depot add 1000 0", "depot add 530 60", "train create 3", "train attach 1 locomotive", "train attach 1 open 1", "train send 1 1" })
             if (Try(game, command) is { } error) throw new Exception($"{command}: {error}");
         game.Run(100);
-        foreach (string command in new[] { "train stop 1", "train create 1", "train attach 2 locomotive", "train attach 2 wagon 8", "train send 2 2" })
+        foreach (string command in new[] { "train stop 1", "train create 1", "train attach 2 locomotive", "train attach 2 open 8", "train send 2 2" })
             if (Try(game, command) is { } error) throw new Exception($"{command}: {error}");
         var again = Session.FromJson(game.ToJson());
         long slowest = long.MaxValue;
@@ -339,7 +339,7 @@ internal static class TrainTests
             bool steel = seed % 5 == 0;
             var game = Session.Create(["--seed", $"{seed}", "--mountains", "flat", .. steel ? Steel : []]);
             var railway = game.Railway;
-            var (cx, cy) = steel && railway.Industry.Actors[1] is var works ? (works.X, works.Y) : (0, 0);
+            var (cx, cy) = steel && railway.Industry.Actors[2] is var works ? (works.X, works.Y) : (0, 0);
             BuildPoint Any()
             {
                 if (railway.Tracks.IsEmpty || rng.Next(6) == 0) return new(cx + rng.Next(-300, 301), cy + rng.Next(-300, 301));
@@ -351,15 +351,18 @@ internal static class TrainTests
             {
                 var (a, b) = (Any(), Any());
                 int train = rng.Next(1, 12), depot = rng.Next(1, 9);
-                return rng.Next(steel ? 38 : 32) switch
+                return rng.Next(steel ? 40 : 32) switch
                 {
                     < 8 => $"track build {a.X} {a.Y} {b.X} {b.Y}", < 11 => $"signal add {a.X} {a.Y}", 11 => $"signal add {a.X} {a.Y} --towards {b.X} {b.Y}",
                     12 => $"signal remove {a.X} {a.Y}", 13 => $"signal turn {a.X} {a.Y}", 14 => "track undo", < 18 => $"depot add {a.X} {a.Y}",
                     18 => $"depot remove {depot}", 19 => $"train stop {train}", < 22 => $"train start {train}", 22 => $"train remove {train}",
                     < 30 => $"train send {train} {depot}", 30 => $"track remove {a.X} {a.Y}", 31 => $"track remove {a.X} {a.Y} {b.X} {b.Y}", < 34 => $"station add {a.X} {a.Y}", 34 => $"station remove {depot}",
-                    _ => $"train route {train} {rng.Next(1, 7)} {rng.Next(1, 7)}"
+                    < 38 => $"train route {train} {Stop()} {Stop()}", 38 => $"contract accept {rng.Next(1, 4)}",
+                    _ => $"track build {a.X} {a.Y} {a.X + rng.Next(-60, 61)} {a.Y + rng.Next(-60, 61)}"
                 };
             }
+            // Half of the stops have the usual orders and the others some of their own.
+            string Stop() => rng.Next(1, 7) + (rng.Next(2) == 0 ? "" : (rng.Next(3) == 0 ? "-food-iron" : "-scrap-coal") + (rng.Next(3) == 0 ? "+steel+food" : "+scrap+iron"));
             // Most railways start with a passing loop, and all get a depot at every open end.
             if (seed % 4 != 0 && !steel) foreach (string command in Loop) game.Apply(command.Split(' '));
             for (int i = 0; i < 60; i++) if (Command() is var command && !command.StartsWith("track undo") && !command.StartsWith("track remove")) Try(game, command);
@@ -367,8 +370,23 @@ internal static class TrainTests
                 foreach (long mm in new[] { 0, track.Path.LengthMm })
                     if (track.Path.PointAt(mm) is var p) Try(game, $"depot add {Math.Round(p.X)} {Math.Round(p.Y)}");
             int[] depots = [.. railway.Depots.Select(d => d.Id)];
-            for (int id = 1; id <= 10 && depots.Length > 0; id++)
-                foreach (string command in NewTrain(id, depots[rng.Next(depots.Length)], rng.Next(0, 9))) game.Apply(command.Split(' '));
+            // Worlds with actors begin with a first train.
+            int first = steel ? 2 : 1;
+            for (int id = first; id < first + 10 && depots.Length > 0; id++)
+            {
+                int depot = depots[rng.Next(depots.Length)];
+                foreach (string command in NewTrain(id, depot, rng.Next(0, 9))) game.Apply(command.Split(' '));
+                if (steel) foreach (string kind in new[] { "covered", "flat" }) game.Apply(["train", "attach", $"{id}", kind, $"{rng.Next(1, 4)}"]);
+            }
+            if (steel)
+            {
+                // Goods at every station and little coal in every second train.
+                var node = System.Text.Json.Nodes.JsonNode.Parse(game.ToJson())!;
+                foreach (var station in node["Railway"]!["Stations"]!.AsArray()) for (int r = 0; r < 5; r++) station!["Stock"]![r] = rng.Next(0, 60);
+                foreach (var train in node["Railway"]!["Trains"]!.AsArray()) if (rng.Next(2) == 0) train!["RangeUm"] = rng.Next(0, 300) * 1_000_000L;
+                game = Session.FromJson(node.ToJsonString());
+                railway = game.Railway;
+            }
             string start = game.ToJson();
             var log = new List<(string? Command, int Ticks)>();
             for (int i = 0; i < 60; i++)

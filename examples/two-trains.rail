@@ -15,10 +15,10 @@ depot add 0 0
 depot add 600 0
 train create 1
 train attach 1 locomotive
-train attach 1 wagon 4
+train attach 1 open 4
 train create 2
 train attach 2 locomotive
-train attach 2 wagon 4
+train attach 2 open 4
 train send 1 2
 simulation run 600
 train send 2 1

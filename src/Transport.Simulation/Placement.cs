@@ -1,0 +1,84 @@
+using System.Collections.Immutable;
+using Transport.World;
+
+namespace Transport.Simulation;
+
+// Reproducible random numbers. Every purpose has its own stream, so that one never shifts another.
+internal struct Dice(uint seed, int purpose, int number)
+{
+    private ulong state = ((ulong)seed << 32) ^ ((ulong)(uint)purpose * 0x9E3779B1) ^ ((ulong)(uint)number * 0xD6E8FEB86659FD93);
+
+    public int Below(int limit)
+    {
+        state += 0x9E3779B97F4A7C15;
+        ulong z = state;
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
+        return (int)((z ^ (z >> 31)) % (ulong)limit);
+    }
+}
+
+// Decides where actors stand when a world is created.
+internal static class Placement
+{
+    // Side of the square that holds all actors, and the least distance between two of them.
+    private const int Region = 6000, Spacing = 800;
+    // The first five form the first trade in their order. Each stands within reach of a short line from the one before it.
+    private static readonly (ActorKind Kind, int Within)[] Kinds =
+    [
+        (ActorKind.OwnFarm, 0), (ActorKind.CoalMine, 1200), (ActorKind.Steelworks, 1300), (ActorKind.Farm, 1600), (ActorKind.City, 1800),
+        (ActorKind.IronMine, 0), (ActorKind.Steelworks, 0), (ActorKind.CoalMine, 0), (ActorKind.IronMine, 0), (ActorKind.Farm, 0), (ActorKind.ScrapPile, 0), (ActorKind.ScrapPile, 0), (ActorKind.Wreck, 0)
+    ];
+
+    // Tries one layout after another until one has flat ground everywhere and a first chain in reach.
+    // The square moves away from the origin if mountains cover the land there.
+    public static List<ActorState> Find(RailScenario rules, uint seed, Relief land)
+    {
+        for (int attempt = 0; attempt < 4000; attempt++)
+        {
+            var random = new Dice(seed, 0xAC70, attempt);
+            int away = attempt / 40 * 250, half = Region / 2;
+            int cx = away == 0 ? 0 : random.Below(2 * away) - away, cy = away == 0 ? 0 : random.Below(2 * away) - away;
+            var places = new List<(int X, int Y)>();
+            for (int tries = 0; tries < 400 && places.Count < Kinds.Length; tries++)
+            {
+                int within = Kinds[places.Count].Within, side = within > 0 ? 2 * within : Region;
+                var (mx, my) = within > 0 ? places[^1] : (cx, cy);
+                var (x, y) = (mx + random.Below(side / 10) * 10 - side / 2, my + random.Below(side / 10) * 10 - side / 2);
+                bool inside = Math.Abs(x - cx) <= half && Math.Abs(y - cy) <= half &&
+                    (rules.Width is not { } w || Math.Abs(x) + Industry.Reach <= w / 2) && (rules.Height is not { } h || Math.Abs(y) + Industry.Reach <= h / 2);
+                if (inside && places.All(p => double.Hypot(p.X - x, p.Y - y) >= Spacing) && Flat(land, x, y) && (within == 0 || Open(land, places[^1], (x, y), within))) places.Add((x, y));
+            }
+            if (places.Count < Kinds.Length) continue;
+            return [.. places.Select((p, i) => New(i + 1, Kinds[i].Kind, p.X, p.Y))];
+        }
+        throw new ArgumentException("There is no room for the actors on this map. Choose another seed or a larger map.");
+    }
+
+    private static ActorState New(int id, ActorKind kind, int x, int y)
+    {
+        var recipe = Industry.RecipeOf(kind);
+        return new(id, kind, x, y, [.. Industry.Resources.Select(r => recipe.Gives == r ? recipe.Start * Industry.Tonne : 0)], 0, 0, 0);
+    }
+
+    private static bool Flat(Relief land, int x, int y)
+    {
+        if (land.IsFlat) return true;
+        for (int i = 0; i < 16; i++)
+        {
+            double angle = i * Math.PI / 4, far = i < 8 ? Industry.Reach : Industry.Footprint;
+            if (land.At(x + Math.Cos(angle) * far, y + Math.Sin(angle) * far) is { Rock: true } or { Height: > 2 }) return false;
+        }
+        return true;
+    }
+
+    // Close enough, and nothing high stands between them.
+    private static bool Open(Relief land, (int X, int Y) p, (int X, int Y) q, int limit)
+    {
+        double length = double.Hypot(p.X - q.X, p.Y - q.Y);
+        if (length > limit) return false;
+        for (double at = 0; !land.IsFlat && at < length; at += 25)
+            if (land.At(p.X + (q.X - p.X) * at / length, p.Y + (q.Y - p.Y) * at / length) is { Rock: true } or { Height: > 6 }) return false;
+        return true;
+    }
+}

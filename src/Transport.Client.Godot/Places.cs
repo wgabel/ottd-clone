@@ -14,9 +14,11 @@ internal partial class Places : Node3D
     private readonly (ArrayMesh Near, ArrayMesh Far)[] meshes = new (ArrayMesh, ArrayMesh)[Enum.GetValues<ActorKind>().Length + 1];
     private readonly MultiMeshInstance3D[] nodes;
     private readonly List<Label3D> actorNames = [], stationNames = [];
-    private readonly List<(int Id, Vector3 At)> actors = [];
+    private readonly List<(int Id, Vector3 At)> actors = [], stations = [];
+    private int? opened;
     private RailMap? placed;
     private Relief? land;
+    private int count;
     private bool far, narrow = true;
     public int Actors => actors.Count;
     public int Stations => stationNames.Count(n => n.Visible);
@@ -52,12 +54,14 @@ internal partial class Places : Node3D
         foreach (var (node, mesh) in nodes.Zip(meshes)) node.Multimesh.Mesh = far ? mesh.Far : mesh.Near;
     }
 
-    public void Display(Railway railway, int? chosen)
+    public void Display(Railway railway, int? chosen, int? platform)
     {
+        opened = platform;
         var all = railway.Industry.Actors;
-        if (!ReferenceEquals(land, railway.Land))
+        // Scrap piles and wrecks disappear.
+        if (!ReferenceEquals(land, railway.Land) || count != all.Length)
         {
-            land = railway.Land;
+            (land, count) = (railway.Land, all.Length);
             actors.Clear();
             var poses = Enum.GetValues<ActorKind>().Select(_ => new List<Transform3D>()).ToArray();
             foreach (var a in all)
@@ -71,23 +75,27 @@ internal partial class Places : Node3D
         for (int i = 0; i < all.Length; i++)
         {
             // Far away only the name fits.
-            string wants = string.Concat(all[i].Contracts.Select(c => $"\n{c.Resource.ToString().ToLowerInvariant()} {c.Delivered} / {c.Amount} t"));
+            string wants = string.Concat(railway.Industry.Contracts.Where(c => c.Actor == all[i].Id && c.Stage != ContractStage.Completed)
+                .Select(c => c.Stage == ContractStage.Offered ? "\nNew contract" : $"\nContract: {c.Resource.Name()} {c.Delivered} / {c.Amount} t"));
+            if (Industry.RecipeOf(all[i].Kind).RaisesPeople) wants = $"\nFood {all[i].Fed / 100} / {Industry.FoodForPeople}" + wants;
             Write(actorNames, i, all[i].Kind.Title() + (narrow || all[i].Id == chosen ? wants : ""), actors[i].At + Vector3.Up * 46, all[i].Id == chosen);
         }
         Hide(actorNames, all.Length);
+        ShowGoods(railway);
         if (ReferenceEquals(placed, railway.Map)) return;
         placed = railway.Map;
         var platforms = new List<Transform3D>();
+        stations.Clear();
         foreach (var station in railway.Stations)
         {
-            var (pose, actor) = (railway.PoseAt(station.At), railway.Industry.Find(station.Actor)!);
+            var (pose, actor) = (railway.PoseAt(station.At), railway.ActorAt(station));
             // On the side of the actor, unless other track is there.
-            double side = Math.Cos(pose.Angle) * (actor.Y - pose.Y) - Math.Sin(pose.Angle) * (actor.X - pose.X) >= 0 ? 5 : -5;
+            double side = actor == null || Math.Cos(pose.Angle) * (actor.Y - pose.Y) - Math.Sin(pose.Angle) * (actor.X - pose.X) >= 0 ? 5 : -5;
             if (Blocked(side) && !Blocked(-side)) side = -side;
             var spot = pose.Offset(side);
             var at = new Vector3((float)spot.X, railway.HeightMm(station.At) / 1000f, (float)spot.Y);
             platforms.Add(new(new Basis(Vector3.Up, -(float)pose.Angle + (side > 0 ? 0 : Mathf.Pi)), at));
-            Write(stationNames, platforms.Count - 1, $"S{station.Id}", at + Vector3.Up * 12, false);
+            stations.Add((station.Id, at));
 
             bool Blocked(double lateral)
             {
@@ -95,8 +103,29 @@ internal partial class Places : Node3D
                 return railway.Tracks.Any(t => t.Path.Within(p.X, p.Y, 4.5));
             }
         }
-        Hide(stationNames, platforms.Count);
+        ShowGoods(railway);
         TrainModels.Show(nodes[^1], platforms);
+    }
+
+    // The number of each station, and in closer views what lies there.
+    private void ShowGoods(Railway railway)
+    {
+        int shown = 0;
+        foreach (var (id, at) in stations)
+        {
+            if (railway.StationWith(id) is not { } station) continue;
+            var goods = narrow ? railway.GoodsAt(station).Select((t, r) => (t, r)).Where(g => g.t > 0).Select(g => $"\n{g.t} t {((Resource)g.r).Name()}") : [];
+            Write(stationNames, shown++, $"S{id}{string.Concat(goods)}", at + Vector3.Up * 12, id == opened);
+        }
+        Hide(stationNames, shown);
+    }
+
+    // The station whose platform is under a point on the screen.
+    public int? PickStation(Camera3D camera, Vector2 pixel)
+    {
+        float metre = GetViewport().GetVisibleRect().Size.Y / camera.Size;
+        return stations.Select(s => (s.Id, Away: camera.UnprojectPosition(s.At + Vector3.Up * 3).DistanceTo(pixel)))
+            .Where(s => s.Away < Math.Max(16, 14 * metre)).OrderBy(s => s.Away).Select(s => (int?)s.Id).FirstOrDefault();
     }
 
     // The actor whose ground is under a point on the screen, or close to it in wide views.

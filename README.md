@@ -1,49 +1,81 @@
 # Freight railway prototype
 
-A railway game whose simulation runs without graphics. Connect mines, steelworks and a city with a small supply of track. Every completed contract lets you choose a card, and cards are the only way to get more track, locomotives and wagons.
+A railway game whose simulation runs without graphics. Start with a small farm, one train and some steel in a ruined land. Swap food for coal and coal for steel, and use the steel for more track. Feed a city to bring people back.
 
-![A train has brought iron to a steelworks, which completes a contract](docs/steel.jpg)
+![A train passes a coal mine on its way home with steel](docs/game.jpg)
 
-> **This is the first sprint.** It is a complete but barebones game. All its numbers are first guesses.
+> **This is the second sprint.** It is a complete but barebones game. All its numbers are first guesses.
 
 See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved rules.
 
 ## Play on the desktop
 
-On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once and starts a [new game](#steel-for-the-city) on a random map. The sheet with a plus in the toolbar starts another one, and `Play.cmd --seed 12345` opens a certain map.
+On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once and starts a [new game](#rebuild-the-land) on a random map. The sheet with a plus in the toolbar starts another one, and `Play.cmd --seed 12345` opens a certain map.
 
 The older examples have no goal or cargo. `Play.cmd --pine` opens an empty line in a forest. `Play.cmd --trains` starts with two trains on a passing loop. `Play.cmd --loop` opens the loop without trains. `Play.cmd --crowd` sends fifty trains at once, to see how fast your computer draws a busy place. `Play.cmd --mountains` opens a [map with mountains](#build-in-hills-and-mountains) and a line over a hill. Add `low` or `tall` for another height.
 
-## Steel for the city
+## Rebuild the land
 
-Deliver 500 t of steel to the city. You start with 5 km of track, one locomotive and three wagons. The game shows how long you took, and you can go on afterwards.
+Settle ten People cards. A city makes one from every 60 t of food. The game shows how long you took, and you can go on afterwards.
 
-1. The small map shows coal mines (C), iron mines (I), steelworks (W) and the city (T). Click it to look at a place.
-2. Take the **track** tool in the toolbar at the bottom and click to lay track past a mine and a steelworks, within 120 m of both. It uses up your supply.
+You start with a small farm of your own. Beside it are a station with 60 t of food, 40 t of coal and 40 t of steel, a piece of track and a depot with a train.
+
+1. The small map shows your farm (Y), coal mines (C), iron mines (I), steelworks (W), farms (F), the city (T), scrap piles (P) and a wreck (K). Click it to look at a place.
+2. Take the **track** tool in the toolbar at the bottom and lay track from your farm past a coal mine and a steelworks, within 120 m of both. The price stands beside the pointer.
 3. Take the **station** tool. Circles show how far a place reaches. Click the track inside a circle to place a station.
-4. Take the **depot** tool and place a depot at each end of the line. Trains turn round there.
-5. Right click to put the tool down. Click a depot and choose **New train**. Add the locomotive and the wagons.
-6. Choose both stations with **Add stop**, press **Use route** and then **Start**. The train repeats its route by itself. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
-7. When a contract is completed, choose one of three cards. Drag it from the bottom of the screen onto its target.
+4. Take the **depot** tool and place a depot at the far end of the line. Trains turn round there.
+5. Right click to put the tool down. Click your train and choose the stations with **Add stop**. Each stop shows what the train unloads and loads there. Click a stop to change that.
+6. Press **Use route** and then **Start**. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
 
-The rules:
+### Trade
 
-- A mine makes 20 t a day. A steelworks turns 20 t of coal and 20 t of iron into 20 t of steel a day. The city uses 40 t of steel a day. A day lasts one minute.
-- Goods are free to take. A train unloads what a place uses and loads what another stop on its route uses. It stays for 5 seconds and does not wait for a full load. A wagon holds 20 t of anything.
-- A place stores up to 200 t of what it makes. It takes any amount of what it uses. Mines begin with 60 t.
-- Every steelworks and the city always have a contract for each thing they use. The first asks for 40 t and each one after it for 20 t more.
-- Removed track, locomotives and wagons return to your supply. [Change track](#lay-track) with the tool with the orange cross.
+Nothing is free, but nobody uses money. When a train unloads what a place takes, the place pays at once with what it makes.
+
+| You bring | You get | From |
+| --- | --- | --- |
+| 1 t of food | 2 t of coal, iron or scrap | Coal mine, iron mine, scrap pile or wreck |
+| 3 t of coal, iron or scrap | 1 t of steel | Steelworks |
+| 1 t of steel | 4 t of food | Farm |
+| 60 t of food | A People card | City |
+
+- The payment lies at your station. If the train has no wagon for it, it waits there for one that has.
+- A place takes only what it can pay for. The rest stays on the train.
+- Every station is also your stockpile. Build one anywhere on the track to store goods between two lines.
+- Your own farm brings 4 t of food a day for nothing. If you lose everything else, you can start again with it. A day lasts one minute.
+- Mines and farms make 20 t a day and store up to 200 t. A steelworks makes 4 t, and 20 t more from the coal, iron and scrap that it gets. Scrap piles and wrecks run out and disappear.
+
+### Trains and steel
+
+| Wagon | Carries |
+| --- | --- |
+| Open | Coal, iron and scrap |
+| Covered | Food |
+| Flat | Steel |
+
+- A wagon holds 20 t. A train has at most 8 wagons.
+- 100 m of track cost 1 t of steel and a wagon costs 5 t. The steel comes from stations that are connected to the track or depot. Whatever you remove gives it back.
+- The locomotive burns 1 t of coal every 3 km and has room for 5 t. It fills up at every stop where you have coal. Without coal it crawls at a quarter of its speed.
+- A train stays for 5 seconds at a stop and does not wait for a full load.
+
+### Contracts and cards
+
+About every ten minutes a place offers a contract, for example 80 t of food for a mine. A message tells you. Accept it in the panel of the place or in the list of contracts. Only what arrives afterwards counts, and the place still pays as usual. There is no time limit.
+
+A completed contract lets you choose one of three cards. Drag a card from the bottom of the screen onto its target. People cards come only from cities.
 
 | Card | Drag it onto | Effect |
 | --- | --- | --- |
-| Track | A depot | 2 km more track |
+| People | A place | It works 50% better for good. In a city, food counts 50% more. |
+| Track | A depot | 1 km of track without steel |
+| Wagons | A depot | Two wagons of a kind you choose |
 | Locomotive | A depot | One more locomotive |
-| Wagons | A depot | Two more wagons |
-| Better equipment | A mine or steelworks | It makes 30% more. Several cards add up. |
+| Better equipment | A place | It works 30% better for good |
+| Faster trains | A depot | All trains are 15% faster |
+| Longer trains | A depot | Every train can have one more wagon |
 
 ## Use the toolbar
 
-![The toolbar with the three ways to lay track and a hint](docs/toolbar.png)
+![The toolbar with the three ways to lay track](docs/toolbar.png)
 
 The whole game can be played with the mouse. Point at a button to see what it does and which key does the same.
 
@@ -65,7 +97,7 @@ The whole game can be played with the mouse. Point at a button to see what it do
 | Drag along track with the remove tool | Remove only that stretch. Right click while you hold the button to let go of it. |
 | Left click with stations or depots | Place one, or remove the one that is there. |
 | Right click | Cancel the piece, then put the tool down. |
-| Left click without a tool | Open a place, a depot or a train. |
+| Left click without a tool | Open a place, a station, a depot or a train. |
 | Drag, wheel | Pan and zoom. Drag with the middle button while you hold a tool. |
 | Drag a card | Play it on what lies under it. |
 | Click on the small map | Look at that part of the land. |
@@ -76,6 +108,7 @@ The keys are shortcuts and never needed.
 | --- | --- |
 | `B`, `S`, `T`, `D`, `X`, `Z` | Track, signals, stations, depots, remove track, undo |
 | `Esc` | Right click |
+| `C` | Contracts |
 | `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
@@ -100,7 +133,7 @@ dotnet run --project src/Transport.CLI -- --script examples/passing-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/turning-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/two-trains.rail
 dotnet run --project src/Transport.CLI -- --script examples/hills.rail
-dotnet run --project src/Transport.CLI -- --script examples/steel.rail
+dotnet run --project src/Transport.CLI -- --script examples/game.rail
 dotnet run --project src/Transport.CLI -- --script examples/change-line.rail
 dotnet run --project src/Transport.CLI -- --script examples/curves.rail
 dotnet run --project src/Transport.CLI -- --session demo.rail.json shell
@@ -110,7 +143,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 
 | Command | Behavior |
 | --- | --- |
-| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`. `--steel` starts [Steel for the city](#steel-for-the-city). |
+| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
 | `report write FILE`, `report show FILE` | Write a report about a problem or read one. `world load` opens the game inside a report. |
 | `track build X Y X2 Y2` | Lay track in whole metres. |
@@ -126,13 +159,14 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `signal remove X Y`, `signal list` | Remove the nearest signal or list all of them with their lights. |
 | `block list` | List the blocks and the trains that occupy them. |
 | `depot add X Y`, `depot remove N`, `depot list` | Place a depot at an open end of track, remove an empty one or list all. |
-| `station add X Y`, `station remove N`, `station list` | Place a station on track for the nearest actor, remove one or list all. |
-| `actor list` | Show what every actor makes, stores and asks for. |
+| `station add X Y`, `station remove N`, `station list` | Place a station on track, remove one or list all with the goods there. |
+| `actor list` | Show what every place takes, gives, makes and stores. |
+| `contract list`, `contract accept N` | Show the contracts or take one. |
 | `card list`, `card take N` | Show the cards or choose one of the three on offer. |
-| `card play N depot D`, `card play N actor A` | Play a card on its target. |
+| `card play N depot D [open\|covered\|flat]`, `card play N actor A` | Play a card on its target. The card Wagons needs their kind. |
 | `train create DEPOT` | Create an empty train in a depot. |
-| `train attach N locomotive\|wagon [COUNT]`, `train detach ...` | Change a train parked in a depot. |
-| `train route N [S S ...]` | Give a train the stations it visits again and again. Without stations the route is deleted. |
+| `train attach N locomotive\|open\|covered\|flat [COUNT]`, `train detach ...` | Change a train parked in a depot. |
+| `train route N [STOP STOP ...]` | Give a train the stops it visits again and again. `2-food+coal` unloads food and loads coal at station 2, and `2` alone means its usual orders. Without stops the route is deleted. |
 | `train send N DEPOT` | Send a train to a depot. |
 | `train stop N`, `train start N` | Brake to a stop, or start and continue. |
 | `train remove N` | Take a train off the map. |
@@ -141,7 +175,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
 | `map render [X Y WIDTH]` | Draw the map. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 11. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 12. Older formats are rejected while the game is in early development.
 
 ## Lay track
 
@@ -222,7 +256,7 @@ Trains only move forward. `route find` therefore never reverses. In the [turning
 
 A train belongs to a depot, which stands at an open end of track. Give the train a locomotive and any number of wagons, then send it to another depot or give it a route between stations. The [example](examples/two-trains.rail) runs two trains past each other.
 
-- The locomotive reaches 36 km/h in 20 seconds and stops within 50 m. Each vehicle takes up 13 m.
+- The locomotive reaches 36 km/h in 20 seconds and stops within 50 m. In the complete game its top speed is 72 km/h. Each vehicle takes up 13 m.
 - A train asks for the block behind a signal at the last moment it can still brake. If the block is occupied, it stops at the signal.
 - At a junction it takes the shortest way whose next block is free and occupies that block at once. If there is none, it waits before the junction.
 - With a route, a train stops with its front at each station and then goes on to the next. It turns round in any depot on the way.

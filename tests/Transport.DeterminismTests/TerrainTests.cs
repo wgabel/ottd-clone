@@ -181,7 +181,7 @@ internal static class TerrainTests
         var line = Lines(3, 4000, 220).First(l => hill.Preview(l.From, l.To) is { Valid: true, Slope: > 4 });
         var plain = new Railway(new() { Mountains = Mountains.Flat }, Seed);
         foreach (var r in new[] { hill, plain })
-            foreach (var order in new Func<string?>[] { () => r.Place(line.From, line.To), () => r.AddDepot(line.From), () => r.AddDepot(line.To), () => r.CreateTrain(1), () => r.ChangeTrain(1, 1, 1), () => r.SendTrain(1, 2) })
+            foreach (var order in new Func<string?>[] { () => r.Place(line.From, line.To), () => r.AddDepot(line.From), () => r.AddDepot(line.To), () => r.CreateTrain(1), () => r.ChangeTrain(1, 1, WagonKind.Open, 1), () => r.SendTrain(1, 2) })
                 if (order() is { } error) throw new Exception(error);
         double steepest = 0;
         for (int tick = 0; tick < 2000 && hill.Trains[0].Depot != 2; tick++)

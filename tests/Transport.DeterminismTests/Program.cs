@@ -3,6 +3,7 @@ using System.Text.Json;
 using Transport.World;
 
 if (args is ["industry"]) { IndustryTests.Run(); return; }
+if (args is ["trains"]) { TrainTests.Run(); return; }
 
 static void Check(bool ok, string name)
 {

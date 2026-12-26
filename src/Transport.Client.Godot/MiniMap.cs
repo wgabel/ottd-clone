@@ -29,6 +29,13 @@ internal partial class MiniMap : Control
         Hide();
     }
 
+    // In a narrow window the toolbar reaches below the map, which then moves up.
+    public void Avoid(Control bar)
+    {
+        float bottom = bar.GetGlobalRect().End.X > GetViewport().GetVisibleRect().Size.X - 18 - Side ? -18 - bar.Size.Y - 8 : -18;
+        if (OffsetBottom != bottom) (OffsetTop, OffsetBottom) = (bottom - Side, bottom);
+    }
+
     // Only the parts of the state that this map shows.
     public void Display(Railway game, IReadOnlyList<TrainView> all, Vector2[] corners)
     {
@@ -98,8 +105,8 @@ internal partial class MiniMap : Control
         DrawRect(new(Vector2.Zero, Size), new Color("142638"), false, 3);
     }
 
-    private static string Letter(ActorKind kind) => kind switch { ActorKind.CoalMine => "C", ActorKind.IronMine => "I", ActorKind.Steelworks => "W", _ => "T" };
-    private static string Tint(ActorKind kind) => kind switch { ActorKind.CoalMine => "b9b3c0", ActorKind.IronMine => "e08a5a", ActorKind.Steelworks => "8fc0dc", _ => "f6dc8c" };
+    private static string Letter(ActorKind kind) => kind switch { ActorKind.CoalMine => "C", ActorKind.IronMine => "I", ActorKind.Steelworks => "W", ActorKind.City => "T", ActorKind.Farm => "F", ActorKind.OwnFarm => "Y", ActorKind.ScrapPile => "P", _ => "K" };
+    private static string Tint(ActorKind kind) => kind switch { ActorKind.CoalMine => "b9b3c0", ActorKind.IronMine => "e08a5a", ActorKind.Steelworks => "8fc0dc", ActorKind.City => "f4f0e4", ActorKind.OwnFarm => "ffda66", ActorKind.Farm => "c9b45a", _ => "a08a7c" };
 
     public override void _GuiInput(InputEvent input)
     {

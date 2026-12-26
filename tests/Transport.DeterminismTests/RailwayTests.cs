@@ -261,7 +261,7 @@ internal static class RailwayTests
             for (int i = 0; i < games.Length; i++)
             {
                 foreach (string command in new[] { "track build 0 300 600 300", "signal add 300 300", "depot add 0 300", "depot add 600 300",
-                    "train create 1", "train attach 1 locomotive", "train attach 1 wagon 3", "train send 1 2" }) games[i].Apply(command.Split(' '));
+                    "train create 1", "train attach 1 locomotive", "train attach 1 open 3", "train send 1 2" }) games[i].Apply(command.Split(' '));
                 games[i].Run(400);
                 games[i] = Session.FromJson(games[i].ToJson());
                 games[i].Run(333);

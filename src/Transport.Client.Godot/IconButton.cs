@@ -2,7 +2,7 @@ using Godot;
 using System;
 using System.Linq;
 
-internal enum Picture { Track, Signal, Station, Depot, Remove, Undo, Left, Right, Map, Home, Pause, Play, New, Open, Save, Report, Options, Straight, Curved, Free }
+internal enum Picture { Track, Signal, Station, Depot, Remove, Undo, Left, Right, Map, Home, Pause, Play, New, Open, Save, Report, Options, Straight, Curved, Free, Contracts }
 
 // A button with a picture instead of a word. The hint under the mouse says what it does.
 internal partial class IconButton : Button
@@ -152,6 +152,14 @@ internal partial class IconButton : Button
                 Fill(ink, 2, 3, 26, 3, 26, 20, 14, 20, 7, 27, 7, 20, 2, 20);
                 Box(12.4f, 6, 3.2f, 7, back);
                 Box(12.4f, 14.6f, 3.2f, 3, back);
+                break;
+            case Picture.Contracts:
+                // A sheet with a seal.
+                Fill(ink, 4, 2, 24, 2, 24, 26, 4, 26);
+                Box(7.5f, 6.5f, 13, 2.2f, back);
+                Box(7.5f, 11.5f, 13, 2.2f, back);
+                DrawCircle(new(18.5f, 20.5f), 5.4f, back, true, -1, true);
+                DrawCircle(new(18.5f, 20.5f), 4, Tint(dark ? Dark : Accent), true, -1, true);
                 break;
             // Track between the places where the player clicks.
             case Picture.Straight:
