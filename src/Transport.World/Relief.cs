@@ -68,7 +68,7 @@ public sealed class Relief
     private readonly CraterShapes? craters;
     private readonly LandShape shape;
     private readonly double scale;
-    private readonly Func<double, double, bool> plain;
+    private readonly Func<double, double, double> plain;
 
     // Only the workshop passes a recipe.
     public Relief(uint seed, LandShape shape, LandRecipe? recipe = null)
@@ -78,15 +78,10 @@ public sealed class Relief
         Water = new(seed, shape);
         craters = shapes as CraterShapes;
         bool mountains = craters == null && scale > 0;
-        plain = (x, y) => !mountains || WorldMaps.Mountains.At(seed, x, y) < 0.6;
-        if (recipe == null && shape.Craters != CraterAmount.None) craters = new(seed, CraterRecipe.Of(shape.Craters), Free);
-
-        // How much room craters have, from 0 to 1. They end before the land rises and before the shore, as lakes end before the mountains.
-        double Free(double x, double y)
-        {
-            double free = mountains ? Math.Clamp((0.58 - WorldMaps.Mountains.At(seed, x, y)) / 0.04, 0, 1) : 1;
-            return free == 0 || Water.IsDry ? free : Math.Min(free, Math.Clamp((-0.04 - Water.At(x, y)) / 0.03, 0, 1));
-        }
+        plain = (x, y) => mountains ? Math.Clamp((0.64 - WorldMaps.Mountains.At(seed, x, y)) / 0.04, 0, 1) : 1;
+        // Craters lie everywhere, as in the workshop. Only lakes cover them, and the bowl runs out at the shore.
+        if (recipe == null && shape.Craters != CraterAmount.None)
+            craters = new(seed, CraterRecipe.Of(shape.Craters), Water.IsDry ? null : (x, y) => Math.Clamp((-0.04 - Water.At(x, y)) / 0.03, 0, 1));
         pieces = new(IsFlat ? 1 : 1 << 14, Make);
     }
 
@@ -97,11 +92,11 @@ public sealed class Relief
     // Whether every place is the same open plain.
     public bool IsEmpty => IsFlat && Water.IsDry;
     // No land rises above this many metres.
-    public int Highest => (int)Math.Ceiling(Math.Max(Recipe.Highest * scale, craters?.Recipe.Highest ?? 0));
+    public int Highest => (int)Math.Ceiling(craters == shapes ? Recipe.Highest : Recipe.Highest * scale + (craters?.Recipe.Highest ?? 0));
     // No land lies below this many metres. Only craters go below the plain.
     public int Lowest => (int)Math.Floor(craters?.Recipe.Lowest ?? 0);
-    // Whether what rises or falls here is a crater and no mountain.
-    public bool Cratered(double x, double y) => craters != null && plain(x, y);
+    // Whether what rises or falls here is a crater, 1, or a mountain, 0. They blend where mountains begin.
+    public double Cratered(double x, double y) => craters == null ? 0 : plain(x, y);
     // What craters did to a place, from 0 to 1. Only a look. Dents are small craters that are painted and not a part of the land.
     public double Scorch(double x, double y) => Cover(x, y).Burnt;
     public (double Burnt, double Grown) Cover(double x, double y) => craters?.Cover(x, y) ?? default;
@@ -145,8 +140,8 @@ public sealed class Relief
     private int Millimetres(long i, long j)
     {
         double x = i * (double)Cell, y = j * (double)Cell, h = craters?.Height(x, y) ?? 0;
-        // Craters and mountains never share a place.
-        if (h == 0 && craters != shapes && scale > 0) h = shapes.Height(x, y) * scale;
+        // Craters in the mountains are cut into them.
+        if (craters != shapes && scale > 0) h += shapes.Height(x, y) * scale;
         return (int)Math.Round(h * 1000);
     }
 

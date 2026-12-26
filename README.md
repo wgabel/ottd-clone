@@ -251,9 +251,9 @@ The crater workshop is another development tool. Games use the same craters, see
 
 ## Build around craters
 
-New worlds have craters on the plain, close together on old battlefields. Large ones are real hollows with a raised rim. **Track can cross a shallow crater but not a deep one**, because it may lie at most 6 m above the land. Steep walls are rock. Small craters are only painted. The small map shows hollows dark and the terminal shows them as `,`.
+Every new world has the craters of the workshop, close together on old battlefields. Large ones are real hollows with a raised rim. **Track can cross a shallow crater but not a deep one**, because it may lie at most 6 m above the land. Steep walls are rock. Small craters are only painted. The small map shows hollows dark and the terminal shows them as `,`.
 
-Choose how many a new world has with `world create --craters none`, `few`, `medium` or `many`, or start with `Play.cmd --craters many`. Without the option a new world has a medium amount. Pine Crossing has none. The [example](examples/craters.rail) shows a refusal and a way around a crater.
+Choose how many a new world has with `world create --craters none`, `few`, `medium` or `many`, or start with `Play.cmd --craters many`. Without the option a new world has a medium amount. Only lakes cover craters. The [example](examples/craters.rail) shows a refusal and a way around a crater.
 
 ## Build around lakes
 

@@ -34,6 +34,8 @@ public partial class Main
         // The same words for --craters.
         if (impacts >= 0) craters = args[impacts + 1];
         if (args.Length == 0 || seed >= 0 || args is ["--lakes" or "--craters", _] || args.Contains("--game")) NewGame(seed >= 0 ? uint.Parse(args[seed + 1]) : (uint)Random.Shared.Next(1, 1_000_000));
+        // The forest line as a world to play in.
+        if (args.Contains("--pine")) Start(Session.Create(["--pine-crossing", "--seed", $"{Seed}", "--craters", craters, "--style", "autumn-steppe"]));
         int open = Array.IndexOf(args, "--open");
         if (open >= 0) OpenGame(args[open + 1]);
         // Another map with mountains: --mountains low, medium or tall.

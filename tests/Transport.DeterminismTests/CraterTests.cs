@@ -3,7 +3,7 @@ using Transport.Presentation;
 using Transport.Simulation;
 using Transport.World;
 
-// Craters with the numbers of the workshop alone, and in games between mountains and lakes.
+// Craters in the workshop, and in games with mountains and lakes.
 internal static class CraterTests
 {
     private const uint Seed = 12345;
@@ -155,7 +155,10 @@ internal static class CraterTests
         var before = new Relief(Seed, shape);
         Relief With(CraterAmount amount) => new(Seed, shape with { Craters = amount });
         var land = With(CraterAmount.Medium);
-        Check(places.AsParallel().All(p => before.At(p.X, p.Y) is var old && (old.Height == 0 && !old.Water || land.At(p.X, p.Y) is var now && (now.Height, now.Rock, now.Water) == (old.Height, old.Rock, old.Water) && land.Dent(p.X, p.Y) == 0)), "craters end before mountains and lakes and never change them");
+        Check(places.AsParallel().All(p => before.At(p.X, p.Y) is var old && (!old.Water || land.At(p.X, p.Y) is { Water: true, Height: 0 })), "craters never change a lake");
+        var mine = new Relief(Seed, Plain, Usual);
+        var plain = new Relief(Seed, new(Mountains.Flat, Craters: CraterAmount.Medium));
+        Check(places.AsParallel().All(p => mine.At(p.X, p.Y) == plain.At(p.X, p.Y)), "games have exactly the craters of the workshop");
         var again = With(CraterAmount.Medium);
         Check(places.Reverse().AsParallel().All(p => again.At(p.X, p.Y) == land.At(p.X, p.Y)), "craters of games do not depend on the order of questions");
         int Hollow(Relief r) => places.AsParallel().Count(p => r.At(p.X, p.Y).Height < -1);
@@ -179,8 +182,7 @@ internal static class CraterTests
         Check(true, "land and level ground cover every tile exactly once");
 
         var game = Session.Create([]);
-        Check(game.Railway.Rules.Craters == CraterAmount.Medium && Session.PineCrossing().Railway.Land.IsEmpty, "new worlds have medium craters and Pine Crossing has none");
-        try { _ = new Railway(new() { PineForest = true, Craters = CraterAmount.Few }); throw new Exception("Bad rules accepted"); } catch (ArgumentException) { }
+        Check(game.Railway.Rules.Craters == CraterAmount.Medium && Session.Create(["--pine-crossing"]).Railway.Rules.Craters == CraterAmount.Medium, "all new worlds have medium craters");
         // Track crosses a shallow place within the limits of digging, and is refused when it would hang too high.
         var random = new Random(5);
         int across = 0, high = 0;

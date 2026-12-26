@@ -255,7 +255,7 @@ internal static class RailwayTests
         Check(counts.All(c => c is > 9600 and < 10400), "every style is about equally likely");
         Check(Enum.GetValues<MapStyle>().Length == MapStyles.Count && Enum.GetValues<MapStyle>().All(s => MapStyles.Parse(s.Name()) == s), "every style has a name");
         Check(new Session(4000000000).Style == new Session(4000000000).Style, "a seed always gives the same style");
-        foreach (string[] world in new[] { new[] { "--mountains", "flat" }, new[] { "--pine-crossing" } })
+        foreach (string[] world in new[] { new[] { "--mountains", "flat" }, new[] { "--pine-crossing", "--craters", "none" } })
         {
             var games = Enum.GetValues<MapStyle>().Select(s => Session.Create(["--seed", "5", "--style", s.Name(), .. world])).ToArray();
             for (int i = 0; i < games.Length; i++)

@@ -1,9 +1,9 @@
 namespace Transport.World;
 
-// How many craters the plain has. Chosen once for the whole world.
+// How many craters the land has. Chosen once for the whole world.
 public enum CraterAmount { None, Few, Medium, Many }
 
-// Numbers of craters on the plain, in metres unless they say otherwise. The owner chose the usual ones in the workshop on 2026-12-26. All craters
+// Numbers of craters, in metres unless they say otherwise. The owner chose the usual ones in the workshop on 2026-12-26. All craters
 // follow one recipe: a bowl, a raised rim and thrown-out earth around it. The steps are in the order in which CraterShapes
 // takes them, and each can be left out.
 public sealed record CraterRecipe : LandRecipe
@@ -94,7 +94,7 @@ internal sealed class CraterShapes : ILandShapes
     private readonly Memory<Crater[]> near;
     private readonly double spread, unevenness;
 
-    // Free tells how much room craters have at a place, from 0 to 1. Without it they lie everywhere.
+    // Free tells how much of a crater is left at a place, from 0 in a lake to 1. Without it they lie everywhere.
     public CraterShapes(uint seed, CraterRecipe recipe, Func<double, double, double>? free = null)
     {
         this.free = free;
@@ -138,13 +138,6 @@ internal sealed class CraterShapes : ILandShapes
         double chance = recipe.Impacts ? recipe.Amount * (high - low) / low : 0;
         if (Random(3) >= chance * Fighting(x, y)) return null;
         double width = low + (high - low) * Random(4), age = recipe.Ages ? recipe.Age + (2 * Random(5) - 1) * Math.Min(recipe.Age, 1 - recipe.Age) : 0;
-        // The whole bowl with its rim needs room. Only the thin earth around it may end sooner.
-        for (int k = 0; free != null && k < 17; k++)
-        {
-            double far = k == 0 ? 0 : (k < 9 ? 1.4 : 0.7) * width / 2, tilt = 0.7071067811865476;
-            var (ex, ey) = (k & 7) switch { 0 => (1.0, 0.0), 1 => (tilt, tilt), 2 => (0, 1), 3 => (-tilt, tilt), 4 => (-1, 0), 5 => (-tilt, -tilt), 6 => (0, -1), _ => (tilt, -tilt) };
-            if (free(x + ex * far, y + ey * far) < 1) return null;
-        }
         return new(x, y, width, age, own) { Reach = width / 2 * spread * (1 + Bend * unevenness) };
     }
 

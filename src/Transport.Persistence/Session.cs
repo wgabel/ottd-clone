@@ -118,9 +118,9 @@ public sealed class Session
                 _ => throw new InvalidDataException($"Unknown world option {key}. Type help world create.")
             };
         }
-        // New worlds have mountains, lakes and craters. Pine Crossing lies on flat dry land.
+        // New worlds have mountains, lakes and craters. Pine Crossing has only craters.
         rules = rules with { Mountains = mountains ?? (rules.PineForest ? Mountains.Flat : Mountains.Medium), Lakes = lakes ?? (rules.PineForest ? Lakes.None : Lakes.Medium),
-            Craters = craters ?? (rules.PineForest ? CraterAmount.None : CraterAmount.Medium) };
+            Craters = craters ?? CraterAmount.Medium };
         return rules.PineForest ? PineCrossing(worldSeed, rules, style) : new Session(worldSeed, rules, style);
     }
 

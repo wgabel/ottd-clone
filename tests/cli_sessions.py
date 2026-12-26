@@ -246,7 +246,7 @@ world status
     assert "Choose autumn-steppe, cold-valley, violet-desert" in run("world", "create", "--style", "swamp", fail=True)
     assert "Missing value" in run("world", "create", "--style", fail=True)
     assert "Unknown world option" in run("world", "create", "--cars", "2", fail=True)
-    assert "pine_forest=True" in run("--script", "-", stdin="world create --pine-crossing\nworld status\ntrack undo\n")
+    assert "pine_forest=True" in run("--script", "-", stdin="world create --pine-crossing --craters none\nworld status\ntrack undo\n")
     for version in range(1, 13):
         (folder/"old.json").write_text(json.dumps(dict(Version=version, Seed=12345, Tick=0, Edits=[])))
         assert f"format {version}" in run("--session", "old.json", "world", "status", fail=True)

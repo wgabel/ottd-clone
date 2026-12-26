@@ -40,7 +40,7 @@ public sealed class WideLand
             // As steep a hollow counts as deep as in LandMesh, which looks 14 m around.
             double foot = Math.Min(1, deep * 14 / (72 * 1.2 * step));
             double x = w.Left + (k % wide - 1) * step, y = w.Bottom + (k / wide - 1) * step;
-            Corners.Add(new(x, y, here, -dx, -dy, land.Bareness(here, dx, dy), false, foot, default, default, land.Scorch(x, y), land.Cratered(x, y)));
+            Corners.Add(new(x, y, here, -dx, -dy, land.Bareness(here, dx, dy), false, foot, default, default, land.Scorch(x, y), land.Cratered(x, y) > 0.5));
             return (known[k] = Corners.Count) - 1;
         }
         foreach (double h in heights) (Top, Low) = (Math.Max(Top, h), Math.Min(Low, h));
