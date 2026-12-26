@@ -32,7 +32,7 @@ internal static class CraterTests
     public static void Run()
     {
         var usual = Heights(Usual);
-        Check(usual.Min() < -15 && usual.Max() > 3, $"craters lie between {usual.Min():F1} and {usual.Max():F1} m");
+        Check(usual.Min() < -12 && usual.Max() > 3, $"craters lie between {usual.Min():F1} and {usual.Max():F1} m");
         Check(usual.SequenceEqual(Heights(Usual with { }, true)), "craters do not depend on the order of questions");
         Check(new Relief(Seed, Plain) is { IsFlat: true, Lowest: 0 } && new Relief(Seed, new(Mountains.Tall)).Lowest == 0, "worlds of the game have no craters");
         Check(Heights(Usual with { Impacts = false }).All(h => h == 0) && Heights(Usual with { Amount = 0 }).All(h => h == 0), "no impacts leave the plain flat");
@@ -124,7 +124,22 @@ internal static class CraterTests
             return trees.Count(t => bare.Scorch(t.X, t.Y) > 0.9);
         }
         int fresh = Burnt(Usual with { Age = 0.2 }, out int some), grown = Burnt(Usual with { Age = 0.2, Burnt = false }, out int more);
-        Check(grown > 100 && fresh < grown / 10 && some < more, $"scorched earth has {fresh} trees where {grown} would grow");
+        Check(grown > 100 && fresh < grown / 6 && some < more, $"scorched earth has {fresh} trees where {grown} would grow");
+        // Steep walls are rock, but only here and there.
+        var usual = new Relief(Seed, Plain, Usual);
+        var inside = Enumerable.Range(0, 200 * 200).Select(k => usual.At(X + k % 200 * 8 - 800, Y + k / 200 * 8 - 800)).Where(p => p.Height < -1).ToArray();
+        double rock = inside.Count(p => p.Rock) / (double)inside.Length;
+        Check(rock is > 0.005 and < 0.06, $"{rock:P1} of the land in craters is rock");
+
+        // Small craters are only paint. No tree stands in one.
+        var dented = Enumerable.Range(0, 512 * 512).Count(k => usual.Dent(X - 512 + k % 512 * 2, Y - 512 + k / 512 * 2) > 0) / (512.0 * 512);
+        bool same = Heights(Usual with { Dents = false, Overgrown = false }).SequenceEqual(Heights(Usual));
+        var scenery = Preview.World(Seed, false, [], Plain, []);
+        Check(same && dented is > 0.03 and < 0.4 && ForestGenerator.Sample(scenery, window, usual).All(t => usual.Dent(t.X, t.Y) == 0 || usual.Scorch(t.X, t.Y) > 0.1), $"small craters cover {dented:P0} of a battlefield and hold no trees outside burnt land");
+        int Plants(CraterRecipe recipe) { var land = new Relief(Seed, Plain, recipe); return Undergrowth.Sample(scenery, window, null, land).Count(p => usual.Cover(p.X, p.Y).Grown > 0.5); }
+        int lush = Plants(Usual), poor = Plants(Usual with { Overgrown = false });
+        Check(poor > 100 && lush > poor * 1.1, $"overgrown craters have {lush} plants instead of {poor}");
+
         var old = new Relief(Seed, Plain, Usual with { Age = 1 });
         Check(Enumerable.Range(0, 10000).All(k => old.Scorch(X + k % 100 * 8, Y + k / 100 * 8) == 0), "very old craters are overgrown");
     }

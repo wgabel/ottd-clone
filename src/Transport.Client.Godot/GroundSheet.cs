@@ -93,10 +93,12 @@ internal partial class GroundSheet : MeshInstance3D
             return bytes;
         }
         Set("shores", Image.Format.Rgf, Bytes(sheet.Land.Wet));
-        Set("dryness", Image.Format.Rf, Bytes(sheet.Land.Dryness));
+        Set("dryness", Image.Format.Rgf, Bytes(sheet.Land.Dryness));
         Set("shown", Image.Format.R8, sheet.Shown);
         paint.SetShaderParameter("corner", sheet.Area.Position);
         paint.SetShaderParameter("extent", sheet.Area.Size.X);
+        // 0 without small craters.
+        paint.SetShaderParameter("dents", unchecked((int)sheet.Relief.DentKey));
         paint.SetShaderParameter("shift", new Vector2(sheet.Land.Shift.X, sheet.Land.Shift.Y));
         paint.SetShaderParameter("show_map", sheet.Map != null);
     }

@@ -44,8 +44,11 @@ public abstract record LandRecipe
 internal interface ILandShapes
 {
     double Height(double x, double y);
-    // How burnt a place is, from 0 to 1.
-    double Scorch(double x, double y) => 0;
+    // What craters did to a place, see Craters.cs.
+    (double Burnt, double Grown) Cover(double x, double y) => default;
+    double Dent(double x, double y) => 0;
+    double DentChance(double x, double y) => 0;
+    uint DentKey => 0;
 }
 
 // Bare reaches 1 where rock begins and passes it inside. Clients draw the same border.
@@ -90,8 +93,12 @@ public sealed class Relief
     // No land rises above this many metres.
     public int Highest => (int)Math.Ceiling(Recipe.Highest * scale);
     public int Lowest => (int)Math.Floor(Recipe.Lowest * scale);
-    // How burnt a place is, from 0 to 1. Only a look.
-    public double Scorch(double x, double y) => IsFlat ? 0 : shapes.Scorch(x, y);
+    // What craters did to a place, from 0 to 1. Only a look. Dents are small craters that are painted and not a part of the land.
+    public double Scorch(double x, double y) => Cover(x, y).Burnt;
+    public (double Burnt, double Grown) Cover(double x, double y) => IsFlat ? default : shapes.Cover(x, y);
+    public double Dent(double x, double y) => IsFlat ? 0 : shapes.Dent(x, y);
+    public double DentChance(double x, double y) => IsFlat ? 0 : shapes.DentChance(x, y);
+    public uint DentKey => shapes.DentKey;
 
     public LandPoint At(double x, double y)
     {
