@@ -82,7 +82,7 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Broken strokes of foam roll to every shore, one about every 5 seconds, from about 8 m away. They never form a closed ring and they end at the bank. Keep them calm, so that the network comes first.
 - Short strokes and slightly lighter and darker water drift with the wind on open water. The bed never moves.
 - Waves belong to the wind. They ignore pause and game speed, stop with its switch and fade out in wide views, where water is flat and quiet.
-- Reeds stand up to about 8 m from the shore, irises right at the bank and water lilies farther out. They grow in patches from the map of reedbeds, not on dry shores, and leave most of the water free, so that it still reads as water. They disappear in views wider than 200 m, asked for by the owner on 2026-12-26.
+- Reeds stand up to about 8 m from the shore, irises right at the bank and water lilies farther out. They grow in patches from the map of reedbeds, not on dry shores, and leave most of the water free, so that it still reads as water. They hide with the Paint option and in views wider than 200 m, asked for by the owner on 2026-12-26.
 - Water has no mirror reflections, no sun glitter and no smooth gradient.
 - A swamp is dark mud with moss on its higher spots, reeds, ferns and dead trees. Few living trees grow in it.
 
