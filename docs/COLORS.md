@@ -38,7 +38,7 @@ Color is a budget and the player's attention is what it buys. Every strong color
 
 The seed picks the style with equal chances. `world create --style` overrides it. The style is saved with the map and never changes the game.
 
-- A style changes the ground, earth, concrete, plants, trees, stones, track bed, depots, haze and shade.
+- A style changes the ground, earth, water, mud, concrete, plants, trees, stones, track bed, depots, haze and shade.
 - A style never changes signals, colors of waiting and problems, tools, rails, sleepers, trains or the interface.
 - `Palette.cs` holds one list of colors per style, named by role. Never write a color that a style changes anywhere else. Shaders receive theirs from it.
 

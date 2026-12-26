@@ -2,7 +2,7 @@ using Transport.World;
 
 namespace Transport.Presentation;
 
-public enum Thing : byte { Conifer, Leafy, DeadTree, Grass, Fern, Stone, Patch, Concrete, Flowers, Rubble }
+public enum Thing : byte { Conifer, Leafy, DeadTree, Grass, Fern, Stone, Patch, Concrete, Flowers, Rubble, Reeds }
 
 // None is the value of a map where a thing never appears and Full the value from which the map no longer holds it back.
 // Between them the chance changes evenly, so regions blend into each other. None can be the higher one.
@@ -51,6 +51,24 @@ public static class Planting
         new(Thing.Grass, 0.03)
     ];
 
+    // What a swamp adds, and how much it takes away from everything else that lives there.
+    public static readonly Rule[] SwampTrees = [new(Thing.DeadTree, 0.09)];
+    public static readonly Rule[] SwampPlants = [new(Thing.Reeds, 0.42), new(Thing.Fern, 0.14)];
+    private const double Drowned = 0.85;
+
+    // How swampy a place is, from 0 to 1. Swamps lie on low land where it is very wet, and more often beside lakes.
+    public static double Swamp(uint seed, Relief land, double x, double y)
+    {
+        double wet = Wet.At(seed, x, y);
+        if (wet < 0.62) return 0;
+        // 1 on the shore. A lake is noticed up to a few hundred metres away.
+        double shore = land.Water.IsDry ? 0 : Math.Clamp(1 + land.Water.At(x, y) / 0.08, 0, 1);
+        double share = Math.Clamp((wet + 0.12 * shore - 0.74) / 0.08, 0, 1);
+        if (share > 0) share *= Math.Clamp((WorldMaps.Swamp.At(seed, x, y) + 0.3 * shore - 0.48) / 0.16, 0, 1);
+        if (share == 0 || land.IsFlat) return share;
+        return share * Math.Clamp(1 - land.Alone((long)Math.Round(x / Relief.Cell), (long)Math.Round(y / Relief.Cell)) / 2, 0, 1);
+    }
+
     // The chance that a splat of bare ground lies somewhere, and that it is concrete.
     public static readonly Rule[] Patches =
         [new(Thing.Patch, 0.3), new(Thing.Patch, 0.55, new Need(Wet, 0.5, 0.1)), new(Thing.Patch, 0.6, new Need(Ruin, 0.6, 0.85))];
@@ -59,17 +77,23 @@ public static class Planting
     public static readonly Rule Rubble = new(Thing.Rubble, 0.3, new Need(WorldMaps.Rubble, 0.4, 0.75));
 
     // Chance decides between all rules of a list at once, so things mix where several fit.
-    public static Thing? Pick(Rule[] rules, uint seed, double x, double y, double chance)
+    public static Thing? Pick(Rule[] rules, Rule[] swampy, double swamp, uint seed, double x, double y, double chance)
     {
+        foreach (var rule in swampy)
+        {
+            chance -= rule.Chance * swamp;
+            if (chance < 0) return rule.Thing;
+        }
+        double alive = 1 - Drowned * swamp;
         foreach (var rule in rules)
         {
-            chance -= rule.At(seed, x, y);
+            chance -= rule.At(seed, x, y) * alive;
             if (chance < 0) return rule.Thing;
         }
         return null;
     }
 
     // How closely trees stand, from 0 to 1. Forests have their own floor.
-    public static double Forest(uint seed, double x, double y) =>
+    public static double Forest(uint seed, double x, double y, double swamp) => (1 - Drowned * swamp) *
         Math.Min(1, Trees[0].At(seed, x, y) / Trees[0].Chance + Trees[1].At(seed, x, y) / Trees[1].Chance);
 }

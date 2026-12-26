@@ -27,6 +27,7 @@ internal static class CommandHelp
                 $"\n--game starts the complete game with places that trade, contracts, cards, a small farm of your own and a train. Its options are\n--people-goal N ({Game.PeopleGoal}), --start-food T ({Game.StartFood}), --start-coal T ({Game.StartCoal}), --start-steel T ({Game.StartSteel}), --wagon-limit N ({Game.WagonLimit}), --stop-time S ({Game.StopTime}),\nand spare parts with --start-track M (0), --start-locomotives N (0) and --start-wagons N (0) of each kind." +
                 "\n--pine-crossing starts with a railway through a forest. Default is an empty world." +
                 "\n--mountains flat|low|medium|tall sets how high mountains rise. Default medium. About 60% of the land is always flat. Pine Crossing is flat." +
+                "\n--lakes none|few|medium|many sets how much of the flat land is water, about 0, 3, 6 or 12%. Default medium. Nobody can build on water. Pine Crossing has none." +
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +
                 $"\n--step M ({Defaults.Step}), --step-angle DEGREES ({Defaults.StepAngle}), the steps of straight and curved track. The angle divides 90." +
                 $"\n--max-slope PERCENT ({Defaults.MaxSlope}), the steepest climb of track. --max-digging M ({Defaults.MaxDigging}), how far track may lie below or above the land." +
@@ -42,7 +43,7 @@ internal static class CommandHelp
             new("report show", "FILE", "Show a report in words. Use world load to open the game inside it.", "report show problem.json")
         ]),
         ("Land", [
-            new("land show", "X Y", "Show how high the land is at a place, in metres above the plain, and whether it is mountain rock.", "land show -7600 -8000")
+            new("land show", "X Y", "Show how high the land is at a place, in metres above the plain, and whether it is mountain rock or water.", "land show -7600 -8000")
         ]),
         ("Track", [
             new("track build", "X Y X2 Y2", Points +
@@ -51,7 +52,7 @@ internal static class CommandHelp
                 $"\nMinimum length {railway.Rules.MinTrack} m, radius {railway.Rules.MinRadius} m. Keep {railway.Rules.TrackSpacing} m from other track." +
                 "\nJoined tracks may run close together from their junction until they have separated. Then they keep apart." +
                 "\nTrack in open ground starts and ends on the land and joined track has the height of the other track. Between its ends it climbs evenly." +
-                $"\nIt climbs at most {railway.Rules.MaxSlope}% and lies at most {railway.Rules.MaxDigging} m below or above the land. It cannot cross mountain rock." +
+                $"\nIt climbs at most {railway.Rules.MaxSlope}% and lies at most {railway.Rules.MaxDigging} m below or above the land. It cannot cross mountain rock or water." +
                 $"\nIn the complete game every {Railway.TrackPerSteel / 1000} m cost 1 t of steel from stations that the track is connected to. What is left over is spare track and used first.", "track build -180 200 180 200"),
             new("track straight", "X Y X2 Y2", $"Lay straight track towards X2 Y2, in steps of {railway.Rules.Step} m." +
                 $"\nIn open ground it starts on a multiple of {railway.Rules.Step} m and its direction is a multiple of {railway.Rules.StepAngle} degrees." +

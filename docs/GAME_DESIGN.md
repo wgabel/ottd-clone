@@ -79,7 +79,20 @@ Approved by the project owner on 2026-12-25 and implemented.
 - Depots stand level. Distance is measured on the map.
 - Mountains can hide track. The player turns the camera.
 
-Later: trains slow down on the way up, and tunnels. Not decided: bridges, water and shaping the land by hand.
+Later: trains slow down on the way up, and tunnels. Not decided: bridges, rivers and shaping the land by hand.
+
+### Lakes and swamps
+
+Approved by the owner on 2026-12-26.
+
+- A map of water lowers the plain into gentle hollows. Land below the water is a lake. All lakes have one level, and they fade out towards mountains.
+- Nothing can be built on water: no track, depots, signals, stations or places. Track may reach the shore. There are no banks through shallow water.
+- The player chooses the amount when creating a world: none, few, medium or many, about 0, 3, 6 or 12% of the plain. Medium is the default.
+- The first places of a new game never have a lake straight between them, the same rule as for mountains.
+- Swamps are a look, like forests. They grow on low land where moisture is highest, often beside lakes. They do not affect the game, and anything can be built there.
+- Open water always means that nobody can build there, and mud always means that everybody can.
+
+Not included: rivers, bridges, ships, fishing, water as a cargo and lakes in mountains.
 
 ## 3. Map actors and ownership
 

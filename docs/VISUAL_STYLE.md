@@ -72,6 +72,15 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Cuttings and banks show bare earth. A steep wall divides neighbouring tracks at different heights.
 - On flat land nothing changes. Strokes that suggest slopes appear only where there is one.
 
+### Lakes and swamps
+
+![Lakes and swamps in the three styles](lakes.jpg)
+
+- Open water means that nothing can be built there, and mud means that it can. Never draw one as the other. Puddles in a swamp stay small and brown.
+- Water is flat and dark, in two or three steps from the shore to the deep. A few pale pen strokes follow the shore, and wet earth lies around it. The border follows the rules of the game and only its edge is brushed.
+- Water stands still. It has no reflections, no foam and no gradient.
+- A swamp is dark mud with moss on its higher spots, reeds, ferns and dead trees. Few living trees grow in it.
+
 ## Tried and rejected
 
 Do not bring these back without asking the owner.

@@ -4,6 +4,7 @@ using Transport.World;
 
 if (args is ["industry"]) { IndustryTests.Run(); return; }
 if (args is ["trains"]) { TrainTests.Run(); return; }
+if (args is ["lakes"]) { LakeTests.Run(); return; }
 
 static void Check(bool ok, string name)
 {
@@ -51,7 +52,7 @@ try
     throw new Exception("Unknown version accepted");
 }
 catch (NotSupportedException) { Console.WriteLine("PASS version guard"); }
-Check(baseline.Length == 11971 && baseline[0] == new Tree(-629, -506, 8, 267, Thing.DeadTree, 163), $"v2 reference {baseline.Length} {baseline[0]}");
+Check(baseline.Length == 10761 && baseline[0] == new Tree(-629, -506, 8, 267, Thing.DeadTree, 163), $"v3 reference {baseline.Length} {baseline[0]}");
 
 var diagonal = new Corridor(0, 0, 69, 92, 5, Structure.Surface);
 var boundary = new Tree(67, 81, 10, 0, Thing.Conifer, 0);
@@ -155,7 +156,7 @@ Console.WriteLine("PASS vehicles follow the S bend on both bogies");
 
 var centreWindow = new Window(-144, -120, 144, 120);
 var centreTrees = ForestGenerator.Sample(curvedScene, centreWindow).ToArray();
-Check(centreTrees.Length == 815 && ForestGenerator.Sample(curvedScene, Preview.Bounds)
+Check(centreTrees.Length == 798 && ForestGenerator.Sample(curvedScene, Preview.Bounds)
     .Where(t => t.X >= -144 && t.X < 144 && t.Y >= -120 && t.Y < 120).SequenceEqual(centreTrees),
     $"wider map preserves the original seeded forest {centreTrees.Length}");
 
@@ -175,6 +176,7 @@ Check(cleared.Length < plants.Length && cleared.SequenceEqual(plants.Where(p => 
 
 LandTests.Run();
 TerrainTests.Run();
+LakeTests.Run();
 RailwayTests.Run();
 TrainTests.Run();
 IndustryTests.Run();

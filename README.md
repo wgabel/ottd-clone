@@ -12,7 +12,7 @@ See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved ru
 
 On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once and starts a [new game](#rebuild-the-land) on a random map. The sheet with a plus in the toolbar starts another one, and `Play.cmd --seed 12345` opens a certain map.
 
-The older examples have no goal or cargo. `Play.cmd --pine` opens an empty line in a forest. `Play.cmd --trains` starts with two trains on a passing loop. `Play.cmd --loop` opens the loop without trains. `Play.cmd --crowd` sends fifty trains at once, to see how fast your computer draws a busy place. `Play.cmd --mountains` opens a [map with mountains](#build-in-hills-and-mountains) and a line over a hill. Add `low` or `tall` for another height.
+The older examples have no goal or cargo. `Play.cmd --pine` opens an empty line in a forest. `Play.cmd --trains` starts with two trains on a passing loop. `Play.cmd --loop` opens the loop without trains. `Play.cmd --crowd` sends fifty trains at once, to see how fast your computer draws a busy place. `Play.cmd --mountains` opens a [map with mountains](#build-in-hills-and-mountains) and a line over a hill. Add `low` or `tall` for another height. `Play.cmd --lakes none` starts a new game [without lakes](#build-around-lakes).
 
 ## Rebuild the land
 
@@ -133,6 +133,7 @@ dotnet run --project src/Transport.CLI -- --script examples/passing-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/turning-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/two-trains.rail
 dotnet run --project src/Transport.CLI -- --script examples/hills.rail
+dotnet run --project src/Transport.CLI -- --script examples/lakes.rail
 dotnet run --project src/Transport.CLI -- --script examples/game.rail
 dotnet run --project src/Transport.CLI -- --script examples/change-line.rail
 dotnet run --project src/Transport.CLI -- --script examples/curves.rail
@@ -143,14 +144,14 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 
 | Command | Behavior |
 | --- | --- |
-| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
+| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--lakes` is `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
 | `report write FILE`, `report show FILE` | Write a report about a problem or read one. `world load` opens the game inside a report. |
 | `track build X Y X2 Y2` | Lay track in whole metres. |
 | `track straight X Y X2 Y2` | Lay straight track in steps of 10 m. |
 | `track curve X Y X2 Y2 X3 Y3` | Lay a bend of 90 degrees along two guiding lines, from the start to the corner and from there to the end. |
 | `track preview [straight\|curve] X Y X2 Y2 [X3 Y3]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs and how deep it lies in a cutting or how high on a bank. |
-| `land show X Y` | Show the height of the land, how steep it is and whether it is rock. |
+| `land show X Y` | Show the height of the land, how steep it is and whether it is rock or water. |
 | `track list`, `track undo` | List track or remove the latest piece. |
 | `track remove X Y [X2 Y2]` | Remove the part of track at a place, or only the stretch between two places. |
 | `track check X Y [X2 Y2]` | Show what would be removed and why it cannot be. |
@@ -175,7 +176,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
 | `map render [X Y WIDTH]` | Draw the map. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 12. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 13. Older formats are rejected while the game is in early development.
 
 ## Lay track
 
@@ -237,6 +238,18 @@ The mountain workshop is a development tool, not a part of the finished game. St
 - The view goes up to 8 km from top to bottom, five times wider than in the game. `M` shows all of it. Above 1.6 km there are no trees and less detail.
 - `C` compares your design with the mountains of the game. `N` goes to other mountains and `Shift+N` to another world.
 - `Ctrl+S` saves the design as a small text file and `Ctrl+O` opens one.
+
+## Build around lakes
+
+![A lake and a swamp in Autumn steppe, Cold valley and Violet desert](docs/lakes.jpg)
+
+Lakes lie in gentle hollows of the plain, away from the mountains. **Nothing can be built on water.** Lay track around it, right up to the shore. There are no bridges yet. The small map shows lakes in blue and the terminal shows them as `~`.
+
+Choose how much water a new world has with `world create --lakes none`, `few`, `medium` or `many`. That is about 0, 3, 6 or 12% of the plain. Without the option a new world has a medium amount. Pine Crossing has none. A lake never lies straight between the places of your first trade.
+
+Swamps are a kind of forest on low, wet land and often lie beside lakes. They have mud, reeds, dead trees and small brown puddles. They only change the look, so you can build there as anywhere else.
+
+The [example](examples/lakes.rail) shows a refusal and runs a train around a lake.
 
 ## Divide track into blocks
 

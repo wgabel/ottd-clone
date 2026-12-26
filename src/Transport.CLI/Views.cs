@@ -72,7 +72,7 @@ internal static class Views
         var r = s.Railway.Rules;
         Console.WriteLine($"width_m={r.Width?.ToString() ?? "open"} height_m={r.Height?.ToString() ?? "open"} pine_forest={r.PineForest} ticks_per_second={GameTime.TicksPerSecond}");
         Console.WriteLine($"snap_m={r.Snap} min_track_m={r.MinTrack} min_radius_m={r.MinRadius} clearance_m={r.Clearance} step_m={r.Step} step_angle_deg={r.StepAngle}");
-        Console.WriteLine($"mountains={r.Mountains.ToString().ToLowerInvariant()} rock_height_m={r.RockHeight} rock_slope_percent={r.RockSlope} max_slope_percent={r.MaxSlope} max_digging_m={r.MaxDigging}");
+        Console.WriteLine($"mountains={r.Mountains.ToString().ToLowerInvariant()} rock_height_m={r.RockHeight} rock_slope_percent={r.RockSlope} max_slope_percent={r.MaxSlope} max_digging_m={r.MaxDigging} lakes={r.Lakes.ToString().ToLowerInvariant()}");
         if (r.Industry) Console.WriteLine($"people_goal={r.PeopleGoal} start_food_t={r.StartFood} start_coal_t={r.StartCoal} start_steel_t={r.StartSteel} start_track_m={r.StartTrack} start_locomotives={r.StartLocomotives} start_wagons={r.StartWagons} wagon_limit={r.WagonLimit?.ToString() ?? "none"} stop_time_s={r.StopTime}");
         Console.WriteLine($"vehicle_length_m={r.VehicleLength} speed_mps={r.Speed} acceleration_cmps2={r.Acceleration} braking_cmps2={r.Braking}");
     }
@@ -80,7 +80,7 @@ internal static class Views
     internal static void Land(Railway railway, BuildPoint point)
     {
         var land = railway.Land.At(point.X, point.Y);
-        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} rock={land.Rock}");
+        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} rock={land.Rock} water={land.Water}");
     }
 
     private static string Metres(long mm) => $"{mm / 1000m:F3}";
@@ -209,11 +209,11 @@ internal static class Views
             }
         }
         // One question to the land for each character.
-        for (int row = 0; row < rows && !s.Railway.Land.IsFlat; row++)
+        for (int row = 0; row < rows && !s.Railway.Land.IsEmpty; row++)
         for (int col = 0; col < cols; col++)
         {
             var land = s.Railway.Land.At(x + ((col + 0.5) / cols - 0.5) * width, y + (row + 0.5 - rows / 2d) * width * 2 / cols);
-            if (land.Rock) grid[row, col] = '#'; else if (land.Height > 2) grid[row, col] = '.';
+            if (land.Rock) grid[row, col] = '#'; else if (land.Water) grid[row, col] = '~'; else if (land.Height > 2) grid[row, col] = '.';
         }
         // Detail is a view choice. Never enumerate the entire world to draw a terminal map.
         if (width <= 4000)
@@ -240,7 +240,7 @@ internal static class Views
         foreach (var station in s.Railway.Stations) Put(s.Railway.PoseAt(station.At).X, s.Railway.PoseAt(station.At).Y, 'S');
         foreach (var actor in s.Railway.Industry.Actors) Put(actor.X, actor.Y, "CIWTFYPK"[(int)actor.Kind]);
         if (s.Railway.Rules.Industry) Console.WriteLine("C coal mine  I iron mine  W steelworks  T city  F farm  Y your farm  P scrap pile  K wreck  S station");
-        Console.WriteLine($"tick={s.Tick}  ^ forest  . hills  # rock  = rail  ! signal  1 one-way signal  D depot  @ locomotive  o wagon");
+        Console.WriteLine($"tick={s.Tick}  ^ forest  . hills  # rock  ~ water  = rail  ! signal  1 one-way signal  D depot  @ locomotive  o wagon");
         for (int row = rows - 1; row >= 0; row--)
         {
             for (int col = 0; col < cols; col++) Console.Write(grid[row, col] == 0 ? ' ' : grid[row, col]);

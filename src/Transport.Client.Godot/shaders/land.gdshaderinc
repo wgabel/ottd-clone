@@ -2,6 +2,8 @@
 uniform sampler2D splats : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D soil : repeat_disable, filter_linear;
 uniform sampler2D flowers : repeat_disable, filter_linear;
+// How far a place is above or below the shore, with water above 0, and how swampy it is.
+uniform sampler2D shores : repeat_disable, filter_linear;
 uniform vec2 corner;
 uniform float extent;
 uniform vec2 shift;

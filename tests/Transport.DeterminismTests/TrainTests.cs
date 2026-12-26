@@ -14,7 +14,7 @@ internal static class TrainTests
 
     private static Session Game(string options, params string[] commands)
     {
-        var game = Session.Create(["--mountains", "flat", .. options.Split(' ', StringSplitOptions.RemoveEmptyEntries)]);
+        var game = Session.Create(["--mountains", "flat", "--lakes", "none", .. options.Split(' ', StringSplitOptions.RemoveEmptyEntries)]);
         foreach (string command in commands) game.Apply(command.Split(' '));
         return game;
     }
@@ -308,7 +308,7 @@ internal static class TrainTests
     // Signals so close together that a train passes a red one. It must ask about the next one, just like after loading.
     private static void PassedSignal()
     {
-        var game = Session.Create(["--mountains", "flat"]);
+        var game = Session.Create(["--mountains", "flat", "--lakes", "none"]);
         foreach (string command in new[] { "track build 0 0 1000 0", "track build 430 0 530 60", "signal add 400 0", "signal add 410 0", "signal add 460 0",
             "depot add 0 0", "depot add 1000 0", "depot add 530 60", "train create 3", "train attach 1 locomotive", "train attach 1 open 1", "train send 1 1" })
             if (Try(game, command) is { } error) throw new Exception($"{command}: {error}");
@@ -337,7 +337,7 @@ internal static class TrainTests
             var rng = new Random(seed);
             // Some worlds have actors. Their railways lie around a steelworks.
             bool steel = seed % 5 == 0;
-            var game = Session.Create(["--seed", $"{seed}", "--mountains", "flat", .. steel ? Steel : []]);
+            var game = Session.Create(["--seed", $"{seed}", "--mountains", "flat", "--lakes", "none", .. steel ? Steel : []]);
             var railway = game.Railway;
             var (cx, cy) = steel && railway.Industry.Actors[2] is var works ? (works.X, works.Y) : (0, 0);
             BuildPoint Any()

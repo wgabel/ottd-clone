@@ -512,6 +512,20 @@ internal static class Models
         return s;
     }
 
+    // Tall thin stalks in a clump, some with a dark head.
+    public static Sketch Reeds(Palette p, int kind)
+    {
+        var s = new Sketch(90 + kind) { Wobble = 0, Rows = 2, Own = p.Reeds[0] };
+        for (int i = 0; i < 15; i++)
+        {
+            float a = s.Next(0, Mathf.Tau), r = 1.3f * MathF.Sqrt(s.Next(0, 1)), h = s.Next(1.3f, 2.7f), lean = s.Next(0.05f, 0.45f);
+            Vector3 root = new(MathF.Cos(a) * r, -0.05f, MathF.Sin(a) * r), tip = root + new Vector3(MathF.Cos(a) * lean + 0.12f, h, MathF.Sin(a) * lean);
+            s.Stroke(root, tip, 0.13f, 1, s.Next(-0.12f, 0.12f), i % 3 == 0 ? p.Reeds[1] : p.Reeds[0]);
+            if (i % 4 == 1) s.Stroke(root.Lerp(tip, 0.8f), root.Lerp(tip, 1.02f), 0.26f, 1, 0, p.Reeds[2]);
+        }
+        return s;
+    }
+
     public static Sketch Fern(Palette p)
     {
         var s = new Sketch(70) { Wobble = 0, Own = p.Fern[0] };

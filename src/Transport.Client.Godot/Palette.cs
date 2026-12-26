@@ -21,6 +21,12 @@ internal sealed record Palette
     public required string[] Ash { get; init; }
     public required string Crease { get; init; }
 
+    // Lakes from the shore to the deep, the pale strokes on them, and the mud and murky puddles of swamps from dark to light.
+    public required string[] Water { get; init; }
+    public required string Ripple { get; init; }
+    public required string[] Mud { get; init; }
+    public required string[] Reeds { get; init; }
+
     // Shade multiplies a color and is mixed with a deep tone. It is always cooler than the sunlit side.
     public required string Shade { get; init; }
     public required string Deep { get; init; }
@@ -71,6 +77,7 @@ internal sealed record Palette
         Concrete = ["67616f", "857f86", "a19a97", "b8aea2"],
         Litter = ["54484e", "7d6852"],
         Cliff = ["78544c", "a17863"], Slate = ["787085", "a89c9e"], Ash = ["ccc2bd", "ebe0cf"], Crease = "2b1a26",
+        Water = ["56707c", "41586c", "31425a"], Ripple = "b9c3bd", Mud = ["3f3438", "544640", "6b5b48"], Reeds = ["8c8354", "b39c62", "6b4a3a"],
         Shade = "7a72a6", Deep = "2b2850", Corner = "a294c4", Haze = "80828f",
         Pines = ["4c5a49", "56634a", "455249"], BrightPine = "7c6a4a", Leaves = ["7c7148", "6f6b4a", "8a6a4c"], Bark = "b3a08e",
         Blades = "6f6b3e", Tips = ["8f9a5e", "a39a68", "5f7678", "b08358"], Fern = ["5d7a62", "8f9f5e"],
@@ -88,6 +95,7 @@ internal sealed record Palette
         Concrete = ["55656c", "71828a", "8d9b9d", "a7b1ac"],
         Litter = ["33474a", "5c6a52"],
         Cliff = ["6a6458", "94897a"], Slate = ["5c7078", "8c9c9e"], Ash = ["bccbcc", "e2e8dc"], Crease = "14262e",
+        Water = ["3f7280", "2c596e", "1d4158"], Ripple = "b4d0cc", Mud = ["2b3432", "3c4538", "545741"], Reeds = ["6f8a55", "a3a566", "5a4634"],
         Shade = "5a8299", Deep = "0e2c40", Corner = "86acba", Haze = "7b8f96",
         Pines = ["2f5450", "386052", "2b4c4d"], BrightPine = "7f7850", Leaves = ["5f7a50", "4f6e50", "86784e"], Bark = "a3a596",
         Blades = "4a6a48", Tips = ["7f9f68", "98a870", "4f8286", "c08a4e"], Fern = ["3f7a68", "7fa060"],
@@ -105,6 +113,7 @@ internal sealed record Palette
         Concrete = ["83708f", "a08ba0", "bba4aa", "d0bab0"],
         Litter = ["6b4d6c", "94756c"],
         Cliff = ["8f5c70", "bf8c7e"], Slate = ["7a628e", "ac94ac"], Ash = ["dcc6c8", "f6e6d4"], Crease = "331a3c",
+        Water = ["5d7a96", "4a5c86", "3a4170"], Ripple = "d8cfe0", Mud = ["4a3148", "5f4252", "7a5a5c"], Reeds = ["8f9470", "c4aa78", "6e4450"],
         Shade = "8464a8", Deep = "2e1a58", Corner = "ab8ccb", Haze = "968ba6",
         Pines = ["42606e", "4d6d74", "3b5569"], BrightPine = "7c668a", Leaves = ["5f8080", "6f8a80", "86708c"], Bark = "cdb0a4",
         Blades = "7a6a5c", Tips = ["8aa08a", "b09a70", "5f8f98", "a8709a"], Fern = ["4f8488", "88a890"],
