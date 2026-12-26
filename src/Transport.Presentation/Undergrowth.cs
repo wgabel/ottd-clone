@@ -4,7 +4,7 @@ namespace Transport.Presentation;
 
 public readonly record struct Plant(double X, double Y, double Size, int Rotation, Thing Kind);
 
-// Decorative grass, ferns and stones. Every candidate depends only on the seed and its own cell, so any window gives the
+// Decorative grass, reeds, ferns and stones. Every candidate depends only on the seed and its own cell, so any window gives the
 // same plants.
 public static class Undergrowth
 {
@@ -28,7 +28,7 @@ public static class Undergrowth
     public static IEnumerable<Plant> Sample(ScenerySnapshot world, Window w, Surface? ground = null, Relief? relief = null)
     {
         relief = world.Relief(relief);
-        ground ??= Surface.Around(world.Seed, w);
+        ground ??= Surface.Around(world.Seed, relief, w);
         uint seed = world.Seed ^ 0x51d7a3b9u;
         for (long j = (long)Math.Floor((double)w.Bottom / Step); j * Step < w.Top; j++)
         for (long i = (long)Math.Floor((double)w.Left / Step); i * Step < w.Right; i++)
@@ -36,10 +36,10 @@ public static class Undergrowth
             uint key = At(seed, i, j);
             double x = (i + Unit(key ^ 1)) * Step, y = (j + Unit(key ^ 2)) * Step;
             if (x < w.Left || y < w.Bottom || x >= w.Right || y >= w.Top) continue;
-            if (Planting.Pick(Planting.Undergrowth, world.Seed, x, y, Unit(key ^ 3)) is not { } kind) continue;
+            if (Planting.Pick(Planting.Undergrowth, Planting.SwampPlants, Planting.Swamp(world.Seed, relief, x, y), world.Seed, x, y, Unit(key ^ 3)) is not { } kind) continue;
             // Only stones lie on bare earth and concrete.
             if (kind != Thing.Stone && ground.At(x, y).Kind != Ground.Grass) continue;
-            if (relief.At(x, y).Rock) continue;
+            if (!relief.At(x, y).Usable) continue;
             if (world.Built.Any(t => t.Path.Within(x, y, Setback)) || world.Sites.Any(s => s.Holds(x, y)) || world.Alignment?.Within(x, y, Setback) == true) continue;
             yield return new(x, y, 0.7 + 0.8 * Unit(key ^ 4), (int)(Mix(key ^ 5) % 360), kind);
         }

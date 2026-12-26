@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert observed == run("--session", "copy one.json", *query)
         assert query[0] not in ("block", "route") or observed in live, query
     assert "tick=360" in run(*session, "world", "status")
-    assert json.loads((folder/"working.json").read_text())["Version"] == 12
+    assert json.loads((folder/"working.json").read_text())["Version"] == 13
     print("PASS save, load and queries across processes")
 
     # Two trains pass each other. Every command runs in its own process and continues from the saved game.
@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory() as tmp:
     run(*climb, "simulation", "run", "450")
     assert run(*climb, "train", "list") in hills and run(*climb, "track", "list") in hills
     assert "mountains=medium rock_height_m=40 rock_slope_percent=58 max_slope_percent=7 max_digging_m=6" in run(*climb, "world", "status")
-    assert run(*climb, "land", "show", "8233", "10356") == "at=8233,10356 height_m=14.397 rock=False\n"
+    assert run(*climb, "land", "show", "8233", "10356") == "at=8233,10356 height_m=14.397 rock=False water=False\n"
     before = (folder/"hills.json").read_bytes()
     assert "Too steep" in run(*climb, "track", "build", "7600", "9900", "7760", "9900", fail=True)
     assert "rock" in run(*climb, "track", "build", "8300", "10000", "8420", "10000", fail=True)
@@ -87,6 +87,21 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "always flat" in run("world", "create", "--pine-crossing", "--mountains", "tall", fail=True)
     assert "rock limits" in run("world", "create", "--rock-height", "0", fail=True)
     print("PASS hills, mountains and their limits across processes")
+
+    # Track goes round a lake and a train follows it in new processes. Swamps never stop anybody.
+    lakes = run("--script", str(root/"examples/lakes.rail"))
+    assert lakes.count('reason="Water. Go around it"') == 2 and "at=-400,-2200 height_m=0.000 rock=False water=True" in lakes
+    assert "at=-400,-2200 height_m=0.000 rock=False water=False" in lakes and "state=parked at=depot2" in lakes and "~~~~" in lakes
+    shore = ("--session", "lakes.json")
+    run(*shore, "--script", "-", stdin=(root/"examples/lakes.rail").read_text().split("simulation run 300")[0] + "simulation run 170\n")
+    before = (folder/"lakes.json").read_bytes()
+    assert "Water. Go around it" in run(*shore, "track", "build", "-560", "-2300", "-400", "-2250", fail=True) and before == (folder/"lakes.json").read_bytes()
+    run(*shore, "simulation", "run", "130")
+    assert run(*shore, "train", "list") in lakes and "lakes=medium" in run(*shore, "world", "status")
+    for amount in ("none", "few", "medium", "many"): assert f"lakes={amount}" in run("--script", "-", stdin=f"world create --lakes {amount}\nworld status\n").split(), amount
+    assert "Choose none, few, medium, many" in run("world", "create", "--lakes", "huge", fail=True)
+    assert "no lakes" in run("world", "create", "--pine-crossing", "--lakes", "few", fail=True)
+    print("PASS lakes across processes")
 
     # The complete game: a start with a farm and a train, trade, steel for track and wagons, coal and a contract. Every step is a new process.
     whole = run("--script", str(root/"examples/game.rail"))
@@ -232,7 +247,7 @@ world status
     assert "Missing value" in run("world", "create", "--style", fail=True)
     assert "Unknown world option" in run("world", "create", "--cars", "2", fail=True)
     assert "pine_forest=True" in run("--script", "-", stdin="world create --pine-crossing\nworld status\ntrack undo\n")
-    for version in range(1, 10):
+    for version in range(1, 13):
         (folder/"old.json").write_text(json.dumps(dict(Version=version, Seed=12345, Tick=0, Edits=[])))
         assert f"format {version}" in run("--session", "old.json", "world", "status", fail=True)
     for text in ("", "[]", "{", "{}", "null", '{"Version":11}', '{"Version":11,"Seed":1,"Tick":0,"Railway":null}'):

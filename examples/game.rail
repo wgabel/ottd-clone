@@ -1,5 +1,6 @@
 # The complete game. A small farm of your own, a train and some supplies are all you have. Nothing is free.
-world create --game --seed 12345
+# This line fits a world without lakes. See examples/lakes.rail for the others.
+world create --game --seed 12345 --lakes none
 world status
 actor list
 map render 0 0 6000

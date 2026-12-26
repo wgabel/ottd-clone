@@ -10,7 +10,7 @@ using Transport.World;
 internal partial class GroundSheet : MeshInstance3D
 {
     private const int Side = 256;
-    private sealed record Sheet(uint Seed, WorldMap? Map, Surface Land, byte[] Shown)
+    private sealed record Sheet(uint Seed, Relief Relief, LandShape Shape, WorldMap? Map, Surface Land, byte[] Shown)
     {
         public Rect2 Area => new((float)Land.Left, (float)Land.Bottom, (float)(Side * Land.Pitch), (float)(Side * Land.Pitch));
     }
@@ -43,7 +43,7 @@ internal partial class GroundSheet : MeshInstance3D
 
     private WorldMap? Map => chosen < 0 ? null : WorldMaps.All[chosen];
 
-    public void Aim(uint seed, Rect2 view, bool wait)
+    public void Aim(uint seed, Relief land, LandShape shape, Rect2 view, bool wait)
     {
         var centre = view.GetCenter();
         Position = new(centre.X, 0, centre.Y);
@@ -56,26 +56,27 @@ internal partial class GroundSheet : MeshInstance3D
             Show(done.Result);
         }
         // Leaves room for splats whose middle is outside the view.
-        bool right = shown != null && shown.Seed == seed && shown.Map == Map;
-        if (right && shown!.Land.Pitch == pitch && shown.Area.Encloses(view.Grow(Splats.Reach))) return;
+        bool right = shown != null && shown.Seed == seed && shown.Shape == shape && shown.Map == Map;
+        // The workshop makes other land for the same world. The old sheet stays until the new one is ready.
+        if (right && shown!.Relief == land && shown.Land.Pitch == pitch && shown.Area.Encloses(view.Grow(Splats.Reach))) return;
         // Another world or another map must not wait for a worker.
         wait |= !right;
         if (!wait && work != null) return;
         var map = Map;
         long left = (long)Math.Floor(centre.X / pitch) - Side / 2, bottom = (long)Math.Floor(centre.Y / pitch) - Side / 2;
-        work = Task.Run(() => Prepare(seed, map, left, bottom, pitch));
+        work = Task.Run(() => Prepare(seed, land, shape, map, left, bottom, pitch));
         if (!wait) return;
         Show(work.Result);
         work = null;
     }
 
-    private static Sheet Prepare(uint seed, WorldMap? map, long left, long bottom, double pitch)
+    private static Sheet Prepare(uint seed, Relief land, LandShape shape, WorldMap? map, long left, long bottom, double pitch)
     {
         var colors = new byte[Side * Side];
         if (map != null)
             for (int i = 0; i < colors.Length; i++)
                 colors[i] = (byte)(map.At(seed, (left + i % Side + 0.5) * pitch, (bottom + i / Side + 0.5) * pitch) * 255);
-        return new(seed, map, new(seed, left, bottom, Side, pitch), colors);
+        return new(seed, land, shape, map, new(seed, land, left, bottom, Side, pitch), colors);
     }
 
     private void Show(Sheet sheet)
@@ -85,6 +86,9 @@ internal partial class GroundSheet : MeshInstance3D
             paint.SetShaderParameter(name, ImageTexture.CreateFromImage(Image.CreateFromData(Side, Side, false, format, data)));
         Set("soil", Image.Format.Rgba8, sheet.Land.Soil);
         Set("flowers", Image.Format.Rg8, sheet.Land.Flowers);
+        var wet = new byte[sheet.Land.Wet.Length * sizeof(float)];
+        Buffer.BlockCopy(sheet.Land.Wet, 0, wet, 0, wet.Length);
+        Set("shores", Image.Format.Rgf, wet);
         Set("shown", Image.Format.R8, sheet.Shown);
         paint.SetShaderParameter("corner", sheet.Area.Position);
         paint.SetShaderParameter("extent", sheet.Area.Size.X);

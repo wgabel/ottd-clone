@@ -216,7 +216,10 @@ internal static class TerrainTests
             var world = Preview.World(Seed, false, [], shape);
             var trees = ForestGenerator.Sample(world, w).ToArray();
             var all = ForestGenerator.Sample(world with { Land = default }, w).ToArray();
-            if (!trees.SequenceEqual(all.Where(t => !land.At(t.X, t.Y).Rock))) throw new Exception("Trees on rock");
+            // Swamps lie only on low land, so where the flat world has one the plants differ.
+            var flat = new Relief(Seed, default);
+            bool Firm(Tree t) => Planting.Swamp(Seed, flat, t.X, t.Y) == 0;
+            if (trees.Any(t => land.At(t.X, t.Y).Rock) || !trees.Where(Firm).SequenceEqual(all.Where(t => Firm(t) && !land.At(t.X, t.Y).Rock))) throw new Exception("Trees on rock");
             if (Undergrowth.Sample(world, w).Any(p => land.At(p.X, p.Y).Rock) || GroundObjects.Sample(world, w).Any(p => land.At(p.X, p.Y).Rock)) throw new Exception("Plants on rock");
             (bare, kept) = (bare + all.Length - trees.Length, kept + trees.Length);
         }

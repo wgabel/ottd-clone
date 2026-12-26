@@ -19,39 +19,45 @@ public sealed class Surface
     public byte[] Soil { get; }
     // Two bytes: how thick flowers grow and the choice of their color.
     public byte[] Flowers { get; }
+    // Two numbers: how far the place is above or below the shore, see Water.cs, and how swampy it is.
+    public float[] Wet { get; }
     // Splats have a fixed picture, so every world starts at another place in it.
     public (int X, int Y) Shift { get; }
 
     public static (int X, int Y) ShiftOf(uint seed) => ((int)(seed * 2654435761u >> 20), (int)((seed ^ 0x5bd1e995u) * 2246822519u >> 20));
 
     // The corner is counted in samples from the origin of the world, so all pieces share one grid.
-    public Surface(uint seed, long left, long bottom, int side, double pitch = Step)
+    public Surface(uint seed, Relief land, long left, long bottom, int side, double pitch = Step)
     {
         (this.left, this.bottom) = (left, bottom);
         (Left, Bottom, Side, Pitch, Shift) = (left * pitch, bottom * pitch, side, pitch, ShiftOf(seed));
         Soil = new byte[side * side * 4];
         Flowers = new byte[side * side * 2];
+        Wet = new float[side * side * 2];
         for (int j = 0; j < side; j++)
         for (int i = 0; i < side; i++)
         {
-            double x = Left + (i + 0.5) * pitch, y = Bottom + (j + 0.5) * pitch, forest = Planting.Forest(seed, x, y);
+            double x = Left + (i + 0.5) * pitch, y = Bottom + (j + 0.5) * pitch, swamp = Planting.Swamp(seed, land, x, y), forest = Planting.Forest(seed, x, y, swamp);
             int at = j * side + i;
             Soil[at * 4] = Byte(WorldMaps.Moisture.At(seed, x, y));
             Soil[at * 4 + 1] = Byte(forest);
-            Soil[at * 4 + 2] = Byte(Planting.Patches.Sum(r => r.At(seed, x, y)) * (1 - 0.6 * forest));
+            Soil[at * 4 + 2] = Byte(Planting.Patches.Sum(r => r.At(seed, x, y)) * (1 - 0.6 * forest) * (1 - swamp));
             Soil[at * 4 + 3] = Byte(Planting.Concrete.At(seed, x, y));
-            Flowers[at * 2] = Byte(Planting.Flowers.At(seed, x, y) * (1 - 0.8 * forest));
+            Flowers[at * 2] = Byte(Planting.Flowers.At(seed, x, y) * (1 - 0.8 * forest) * (1 - swamp));
             Flowers[at * 2 + 1] = Byte(WorldMaps.FlowerColor.At(seed, x, y));
+            // The finest samples are those of the rules.
+            Wet[at * 2] = (float)(pitch == Water.Cell ? land.Water.Sample(left + i, bottom + j) : land.Water.Alone(x, y));
+            Wet[at * 2 + 1] = (float)swamp;
         }
         static byte Byte(double v) => (byte)Math.Clamp(v * 255 + 0.5, 0, 255);
     }
 
     // Covers a window and the middles of all splats that reach into it.
-    public static Surface Around(uint seed, Window w)
+    public static Surface Around(uint seed, Relief land, Window w)
     {
         long left = (long)Math.Floor((w.Left - Splats.Reach) / Step) - 1, bottom = (long)Math.Floor((w.Bottom - Splats.Reach) / Step) - 1;
         double size = Math.Max((double)w.Right - w.Left, (double)w.Top - w.Bottom) + 2 * Splats.Reach;
-        return new(seed, left, bottom, (int)Math.Ceiling(size / Step) + 4);
+        return new(seed, land, left, bottom, (int)Math.Ceiling(size / Step) + 4);
     }
 
     // Blends the four nearest samples, as a graphics card does.

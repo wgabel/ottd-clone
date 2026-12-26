@@ -20,7 +20,7 @@ public sealed class WorldMap(string name, double size, WorldMap? main = null)
 }
 
 // All maps of the world. To extend it, add a map here and use it in a rule. Two levels are enough, because one rule can
-// read several maps. A map that needs others may only read those listed before it. Height comes first and water will follow it.
+// read several maps. A map that needs others may only read those listed before it. Height comes first and water follows it.
 public static class WorldMaps
 {
     public static readonly WorldMap
@@ -31,7 +31,10 @@ public static class WorldMaps
         MountainPeaks = new("mountain peaks", 330, Mountains),
         // The main shape of single mountains. Only the mountain workshop reads it so far.
         MountainMass = new("mountain mass", 1400, Mountains),
+        // Water.cs turns this one into lakes.
+        Water = new("water", 1100),
         Moisture = new("moisture", 1500),
+        Swamp = new("swamp", 420, Moisture),
         TreeType = new("tree type", 600, Moisture),
         Clearings = new("clearings", 170, Moisture),
         Meadow = new("meadow", 45, Moisture),
@@ -42,7 +45,7 @@ public static class WorldMaps
         Rubble = new("rubble", 60, Ruin);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, Moisture, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
+        [Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, Water, Moisture, Swamp, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.
