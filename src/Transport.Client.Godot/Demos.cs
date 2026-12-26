@@ -72,6 +72,14 @@ public partial class Main
         // For pictures of a later moment: --ticks N.
         int later = Array.IndexOf(args, "--ticks");
         if (later >= 0) Advance(int.Parse(args[later + 1]));
+        // For pictures of the first actor of a kind, wherever it stands on this map: --actor KIND HEIGHT.
+        int actor = Array.IndexOf(args, "--actor");
+        if (actor >= 0)
+        {
+            var kind = Enum.Parse<ActorKind>(args[actor + 1], true);
+            var place = railway.Industry.Actors.First(a => a.Kind == kind);
+            Look(place.X, place.Y, float.Parse(args[actor + 2], System.Globalization.CultureInfo.InvariantCulture));
+        }
         // For pictures of one place: --view X Z HEIGHT.
         int view = Array.IndexOf(args, "--view");
         if (view >= 0) Look(int.Parse(args[view + 1]), int.Parse(args[view + 2]), float.Parse(args[view + 3], System.Globalization.CultureInfo.InvariantCulture));
