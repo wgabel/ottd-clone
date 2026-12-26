@@ -10,11 +10,20 @@ global uniform sampler2D clouds : repeat_enable, filter_linear;
 global uniform vec3 tone_shade;
 global uniform vec3 tone_deep;
 
-float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
+// Random numbers from 0 to 1 for whole numbers. The arithmetic is exact on purpose. Fractions are rounded differently from one
+// line of a shader to the next on some graphics cards, and then squares of noise disagree about a corner and the ground shows cuts.
+const uvec2 SCATTER = uvec2(2654435761u, 2246822519u);
+float scattered(uint n) {
+	n = (n ^ (n >> 15u)) * 739982445u;
+	n = (n ^ (n >> 12u)) * 695872825u;
+	return float((n ^ (n >> 15u)) >> 8u) / 16777216.0;
+}
+float hash(vec2 whole) { uvec2 n = uvec2(ivec2(whole)) * SCATTER; return scattered(n.x ^ n.y); }
 float noise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
+	uvec2 a = uvec2(ivec2(i)) * SCATTER, b = a + SCATTER;
+	return mix(mix(scattered(a.x ^ a.y), scattered(b.x ^ a.y), f.x), mix(scattered(a.x ^ b.y), scattered(b.x ^ b.y), f.x), f.y);
 }
 // Paper grain fixed to the surface. Its cells double in size as the view moves away, so it always covers about a pixel.
 vec3 grained(vec3 c, vec2 p) {
