@@ -180,10 +180,13 @@ public partial class Main : Node3D
         places.Wear(palette);
     }
 
+    // How much water new worlds have.
+    private string lakes = "medium";
+
     // The complete game. The seed decides the map.
-    private void NewGame(uint seed)
+    private void NewGame(uint seed, string? water = null)
     {
-        Start(Session.Create(["--game", "--seed", $"{seed}"]));
+        Start(Session.Create(["--game", "--seed", $"{seed}", "--lakes", water ?? lakes]));
         ShowStart();
         Refresh();
         ShowScenery(true);

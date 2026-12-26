@@ -28,8 +28,10 @@ public partial class Main
     private void RunArguments(string[] args)
     {
         // Players start with the game. Demos and checks begin at Pine Crossing.
-        int seed = Array.IndexOf(args, "--seed");
-        if (args.Length == 0 || seed >= 0 || args.Contains("--game")) NewGame(seed >= 0 ? uint.Parse(args[seed + 1]) : (uint)Random.Shared.Next(1, 1_000_000));
+        int seed = Array.IndexOf(args, "--seed"), water = Array.IndexOf(args, "--lakes");
+        // How much water new worlds have: --lakes none, few, medium or many.
+        if (water >= 0) lakes = args[water + 1];
+        if (args.Length == 0 || seed >= 0 || args is ["--lakes", _] || args.Contains("--game")) NewGame(seed >= 0 ? uint.Parse(args[seed + 1]) : (uint)Random.Shared.Next(1, 1_000_000));
         int open = Array.IndexOf(args, "--open");
         if (open >= 0) OpenGame(args[open + 1]);
         // Another map with mountains: --mountains low, medium or tall.
@@ -68,12 +70,12 @@ public partial class Main
         GetTree().Quit(ok ? 0 : 1);
     }
 
-    // The line of examples/hills.rail. It fits the land of this one map.
+    // The line of examples/hills.rail. It fits the land of this one map, which has no lakes.
     private static readonly (int X, int Z)[] Hills = [(7834, 10387), (7965, 10349), (8091, 10324), (8233, 10356), (8320, 10438), (8386, 10577), (8461, 10712)];
 
     private void OpenMountains(string height)
     {
-        Start(Session.Create(["--seed", $"{Seed}", "--mountains", height, "--style", "autumn-steppe"]));
+        Start(Session.Create(["--seed", $"{Seed}", "--mountains", height, "--lakes", lakes, "--style", "autumn-steppe"]));
         if (height == "medium")
         {
             foreach (var (from, to) in Hills.Zip(Hills.Skip(1))) Apply("track", "build", $"{from.X}", $"{from.Z}", $"{to.X}", $"{to.Z}");
@@ -106,7 +108,7 @@ public partial class Main
     // A circle, a symmetrical junction and a bend that waits for its last click, all with the buttons of the player.
     private void CurveDemo()
     {
-        Start(Session.Create(["--seed", $"{Seed}", "--mountains", "flat"]));
+        Start(Session.Create(["--seed", $"{Seed}", "--mountains", "flat", "--lakes", "none"]));
         Press(Key.B);
         Look(0, 110, 420);
         CurveCircle();
@@ -449,7 +451,7 @@ public partial class Main
         Press(Key.Home);
         bool reset = camera.Transform.IsEqualApprox(home) && camera.Size == 65;
         _UnhandledInput(new InputEventMouseButton { Pressed = true, Position = new Vector2(400, 250), ButtonIndex = MouseButton.WheelUp });
-        return Passed("Zoom and reset", reset && camera.Size < 65) && SmokeCurves(Passed) && SmokeMountains(Passed) && SmokeGame(Passed) && SmokeWorkshop(Passed);
+        return Passed("Zoom and reset", reset && camera.Size < 65) && SmokeCurves(Passed) && SmokeMountains(Passed) && SmokeLakes(Passed) && SmokeGame(Passed) && SmokeWorkshop(Passed);
     }
 
     private bool SmokeMountains(Func<string, bool, bool> passed)
@@ -504,6 +506,30 @@ public partial class Main
         bool climbed = models.Highest > 5 && models.Steepest > 0.01f;
         Advance(4000);
         return passed("A train crosses the hill", climbed && trains[0].Depot != null && trains[0].Depot != railway.Depots[0].Id);
+    }
+
+    private bool SmokeLakes(Func<string, bool, bool> passed)
+    {
+        // The lake of examples/lakes.rail. Track goes round it and nothing grows in it.
+        NewGame(Seed, "medium");
+        Look(-400, -2200, 700);
+        ShowScenery(true);
+        var land = railway.Land;
+        var grown = ForestGenerator.Sample(Preview.World(game.Seed, false, rails.Paths, railway.Rules.Land), scenery.Bounds, land).ToArray();
+        bool wet = land.At(-400, -2200).Water && grown.Length > 0 && !grown.Any(t => land.At(t.X, t.Y).Water);
+        void Hover(int x, int z) { lastCursor = null; PreviewBuild(camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z))); }
+        string before = game.ToJson();
+        Press(Key.B);
+        Click(-700, -2200);
+        Hover(-650, -2060);
+        wet &= !caption.Text.Contains("Water");
+        Hover(-200, -2200);
+        wet &= caption.Text.Contains("Water. Go around it");
+        Click(-200, -2200);
+        wet &= game.ToJson() == before;
+        Click(0, 0, MouseButton.Right);
+        Take(null);
+        return passed("Refuse track across a lake", wet);
     }
 
     private bool SmokeWorkshop(Func<string, bool, bool> passed)
@@ -587,13 +613,13 @@ public partial class Main
         return passed("The workshop stays apart from the game", apart && workshop == null && ReferenceEquals(Land, railway.Land));
     }
 
-    // The line of examples/game.rail from the first station to a coal mine and a steelworks. It fits the land of this one map.
+    // The line of examples/game.rail from the first station to a coal mine and a steelworks. It fits the land of this one map, which has no lakes.
     private static readonly (int X, int Z)[] CoalLine = [(-244, -2110), (-899, -2613), (-925, -2628), (-1588, -2918)];
 
     // The first line of the game, built with the tools and buttons of the player.
     private void GameDemo()
     {
-        NewGame(Seed);
+        NewGame(Seed, "none");
         Press(Key.B);
         Look(-900, -2500, 1500);
         foreach (var (x, z) in CoalLine) Click(x, z);
@@ -615,7 +641,7 @@ public partial class Main
     private bool SmokeGame(Func<string, bool, bool> passed)
     {
         // Nothing grows where actors stand.
-        NewGame(Seed);
+        NewGame(Seed, "none");
         var sites = railway.Industry.Actors.Select(a => new Site(a.X, a.Y, Industry.Footprint)).ToArray();
         var wild = ForestGenerator.Sample(Preview.World(game.Seed, false, rails.Paths, railway.Rules.Land), scenery.Bounds, railway.Land).ToArray();
         bool begun = scenery.Trees == wild.Count(t => !sites.Any(s => s.Holds(t.X, t.Y))) && scenery.Trees < wild.Length;

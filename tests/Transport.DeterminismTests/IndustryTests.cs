@@ -19,7 +19,7 @@ internal static class IndustryTests
         Contracts();
         Cards();
         BrokenSaves();
-        string[] games = ["--seed 1", "--seed 12345", "--seed 7 --mountains flat"];
+        string[] games = ["--seed 1", "--seed 12345 --lakes none", "--seed 12 --mountains flat"];
         var results = new Result[games.Length * 2];
         Parallel.For(0, results.Length, i => results[i] = PlayGame(games[i / 2], reload: i % 2 == 1));
         for (int i = 0; i < games.Length; i++) Check(results[2 * i].End == results[2 * i + 1].End, results[2 * i].Summary + ", the same with reloads");
@@ -43,7 +43,7 @@ internal static class IndustryTests
     // A flat world whose places are always the same. The start stands near (2000, 1000), so tests build far away.
     private static Session Flat(string options = "", params string[] commands)
     {
-        var game = Session.Create(["--game", "--mountains", "flat", "--seed", "3", .. options.Split(' ', StringSplitOptions.RemoveEmptyEntries)]);
+        var game = Session.Create(["--game", "--mountains", "flat", "--lakes", "none", "--seed", "3", .. options.Split(' ', StringSplitOptions.RemoveEmptyEntries)]);
         Do(game, commands);
         return game;
     }
@@ -78,7 +78,7 @@ internal static class IndustryTests
                 ok &= game.Railway is { Tracks.Length: 1, Depots.Length: 1, Stations.Length: 1, Trains: [{ Locomotive: true, Wagons: 3, Depot: 1 }] } r && r.ActorAt(r.Stations[0])?.Kind == ActorKind.OwnFarm;
                 if (!ok) throw new Exception($"Bad places of actors: seed {seed}, {mountains}");
             });
-        Check(Session.Create(["--mountains", "flat"]).Railway.Industry.Actors.IsEmpty && Session.Create(["--game", "--width", "9000", "--height", "9000"]).Railway.Industry.Actors.All(a => Math.Abs(a.X) <= 4500 && Math.Abs(a.Y) <= 4500),
+        Check(Session.Create(["--mountains", "flat", "--lakes", "none"]).Railway.Industry.Actors.IsEmpty && Session.Create(["--game", "--width", "9000", "--height", "9000"]).Railway.Industry.Actors.All(a => Math.Abs(a.X) <= 4500 && Math.Abs(a.Y) <= 4500),
             "places of 160 worlds stand apart on low ground, with a first line, and the same seed repeats them");
         bool refused = false;
         try { Session.Create(["--game", "--width", "500"]); } catch (ArgumentException) { refused = true; }
@@ -92,7 +92,7 @@ internal static class IndustryTests
         Check(Try(game, "track build 9000 0 9101 0")!.Contains("Needs 1 t of steel. Connected stations have 0 t") && Try(game, "track build 9000 0 9100 0") == null && railway.Industry.SpareTrackMm == 0 &&
             Try(game, "track build 9100 0 9140 0")!.Contains("Needs 1 t"), "without steel only spare track can be laid, to the metre");
         Check(railway.PreviewRemoval(new(9050, 0)).Steel == 0 && Try(game, "track remove 9050 0") == null && railway.Industry.SpareTrackMm == 100_000 && Try(game, "track remove 9050 0")!.Contains("No track"), "removed track without a station becomes spare track");
-        Check(Session.Create(["--mountains", "flat"]) is var free && Try(free, "track build 0 0 9000 0") == null && free.Railway.Preview(new(0, 50), new(500, 50)).Steel == 0, "worlds without places have no prices");
+        Check(Session.Create(["--mountains", "flat", "--lakes", "none"]) is var free && Try(free, "track build 0 0 9000 0") == null && free.Railway.Preview(new(0, 50), new(500, 50)).Steel == 0, "worlds without places have no prices");
 
         // The first line lies at a station with steel. Longer track costs one tonne for each 100 m and the rest stays spare.
         game = Flat("--start-steel 9");
@@ -342,7 +342,7 @@ internal static class IndustryTests
         game = Changed(game, n => Give(n, 2, Resource.Coal, 30));
         Visit(game, 2);
         Check(Second(game).Coal is > 4 and <= 5 && Goods(game, 2, Resource.Coal) is 28 or 27, "and no more than fits");
-        var free = Session.Create(["--mountains", "flat"]);
+        var free = Session.Create(["--mountains", "flat", "--lakes", "none"]);
         Do(free, "track build 0 0 30000 0", "depot add 0 0", "depot add 30000 0", "train create 1", "train attach 1 locomotive", "train send 1 2");
         free.Run(70_000);
         Check(free.Railway.Trains[0].Depot == 2 && free.Railway.Trains[0].Coal == 5, "worlds without places need no coal");

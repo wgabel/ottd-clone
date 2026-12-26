@@ -79,7 +79,30 @@ Approved by the project owner on 2026-12-25 and implemented.
 - Depots stand level. Distance is measured on the map.
 - Mountains can hide track. The player turns the camera.
 
-Later: trains slow down on the way up, and tunnels. Not decided: bridges, water and shaping the land by hand.
+Later: trains slow down on the way up, and tunnels. Not decided: bridges, rivers and shaping the land by hand.
+
+### Lakes and swamps
+
+Approved by the owner on 2026-12-26.
+
+- A map of water lowers the plain into gentle hollows. Land below the water is a lake. All lakes have one level, and they fade out towards mountains.
+- Nothing can be built on water: no track, depots, signals, stations or places. Track may reach the shore. There are no banks through shallow water.
+- The player chooses the amount when creating a world: none, few, medium or many, about 0, 3, 6 or 12% of the plain. Medium is the default.
+- The first places of a new game never have a lake straight between them, the same rule as for mountains.
+- Swamps are a look, like forests. They grow on low land where moisture is highest, often beside lakes. They do not affect the game, and anything can be built there.
+- Open water always means that nobody can build there, and mud always means that everybody can.
+
+Not included: rivers, bridges, ships, fishing, water as a cargo and lakes in mountains.
+
+### Beaches and dunes
+
+Approved by the owner on 2026-12-26.
+
+- There is one kind of sand. It lies where it is dry, and a shore needs less dryness. So dune patches lie on the driest land and beaches only on some shores.
+- Dune patches are flat, about 100 to 300 m across, and cover about 8% of the plain. Beaches are up to 25 m wide and lie on about a third of the shores. A dune patch and a beach that meet are one stretch of sand.
+- Sand is a look, like forests and swamps. It does not affect the game, and anything can be built there. Hills have none.
+
+Not included: raised dunes, blowing sand, sand as a cargo and a choice of the amount.
 
 ## 3. Map actors and ownership
 

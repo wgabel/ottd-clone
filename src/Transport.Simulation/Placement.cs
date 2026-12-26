@@ -30,8 +30,8 @@ internal static class Placement
         (ActorKind.IronMine, 0), (ActorKind.Steelworks, 0), (ActorKind.CoalMine, 0), (ActorKind.IronMine, 0), (ActorKind.Farm, 0), (ActorKind.ScrapPile, 0), (ActorKind.ScrapPile, 0), (ActorKind.Wreck, 0)
     ];
 
-    // Tries one layout after another until one has flat ground everywhere and a first chain in reach.
-    // The square moves away from the origin if mountains cover the land there.
+    // Tries one layout after another until one has flat dry ground everywhere and a first chain in reach.
+    // The square moves away from the origin if mountains or lakes cover the land there.
     public static List<ActorState> Find(RailScenario rules, uint seed, Relief land)
     {
         for (int attempt = 0; attempt < 4000; attempt++)
@@ -63,22 +63,26 @@ internal static class Placement
 
     private static bool Flat(Relief land, int x, int y)
     {
-        if (land.IsFlat) return true;
+        if (land.IsEmpty) return true;
+        // Lakes can be smaller than the gaps between the places below.
+        for (int dy = -Industry.Footprint; dy <= Industry.Footprint; dy += 15)
+            for (int dx = -Industry.Footprint; dx <= Industry.Footprint; dx += 15)
+                if (land.At(x + dx, y + dy).Water) return false;
         for (int i = 0; i < 16; i++)
         {
             double angle = i * Math.PI / 4, far = i < 8 ? Industry.Reach : Industry.Footprint;
-            if (land.At(x + Math.Cos(angle) * far, y + Math.Sin(angle) * far) is { Rock: true } or { Height: > 2 }) return false;
+            if (land.At(x + Math.Cos(angle) * far, y + Math.Sin(angle) * far) is { Usable: false } or { Height: > 2 }) return false;
         }
         return true;
     }
 
-    // Close enough, and nothing high stands between them.
+    // Close enough, and nothing high and no lake lies between them.
     private static bool Open(Relief land, (int X, int Y) p, (int X, int Y) q, int limit)
     {
         double length = double.Hypot(p.X - q.X, p.Y - q.Y);
         if (length > limit) return false;
-        for (double at = 0; !land.IsFlat && at < length; at += 25)
-            if (land.At(p.X + (q.X - p.X) * at / length, p.Y + (q.Y - p.Y) * at / length) is { Rock: true } or { Height: > 6 }) return false;
+        for (double at = 0; !land.IsEmpty && at < length; at += 25)
+            if (land.At(p.X + (q.X - p.X) * at / length, p.Y + (q.Y - p.Y) * at / length) is { Usable: false } or { Height: > 6 }) return false;
         return true;
     }
 }

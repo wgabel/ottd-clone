@@ -66,7 +66,7 @@ internal partial class MiniMap : Control
         QueueRedraw();
     }
 
-    // Rock is where nothing can be built. The rest gets lighter with its height.
+    // Nothing can be built on rock and water. The rest gets lighter with its height.
     private static Image Paint(Relief land, Rect2 area)
     {
         var image = Image.CreateEmpty(Pixels, Pixels, false, Image.Format.Rgb8);
@@ -75,7 +75,7 @@ internal partial class MiniMap : Control
             {
                 var p = area.Position + area.Size * new Vector2(x + 0.5f, y + 0.5f) / Pixels;
                 var at = land.At(p.X, p.Y);
-                image.SetPixel(x, y, at.Rock ? new Color("6d6468") : new Color("2f4a4c").Lerp(new Color("8a8f6c"), Math.Clamp((float)at.Height / 40, 0, 1)));
+                image.SetPixel(x, y, at.Rock ? new Color("6d6468") : at.Water ? new Color("3f7f9f") : new Color("2f4a4c").Lerp(new Color("8a8f6c"), Math.Clamp((float)at.Height / 40, 0, 1)));
             }
         return image;
     }

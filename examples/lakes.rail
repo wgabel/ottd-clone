@@ -1,0 +1,33 @@
+# A railway around a lake. New worlds have a medium amount of lakes.
+world create --seed 12345 --lakes medium
+land show -400 -2200
+map render -450 -2100 500
+
+# Nobody can build on water. The straight way from west to east is refused, and so is track that ends in the lake.
+track preview -700 -2200 -200 -2200
+track preview -700 -2200 -400 -2200
+
+# The way around the southern tip of the lake is longer.
+track build -700 -2200 -650 -2060
+track build -650 -2060 -500 -1960
+track build -500 -1960 -330 -1980
+track build -330 -1980 -220 -2090
+track build -220 -2090 -200 -2200
+track list
+
+depot add -700 -2200
+depot add -200 -2200
+train create 1
+train attach 1 locomotive
+train attach 1 open 3
+train send 1 2
+simulation run 300
+train list
+map render -450 -2100 500
+simulation run 3000
+train list
+
+# Without lakes the straight way is open.
+world create --seed 12345 --lakes none
+land show -400 -2200
+track preview -700 -2200 -200 -2200

@@ -47,6 +47,7 @@ dotnet run -c Release --no-build --project src/Transport.CLI -- --script example
 dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/turning-loop.rail
 dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/two-trains.rail
 dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/hills.rail
+dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/lakes.rail
 dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/game.rail
 dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/change-line.rail
 dotnet run -c Release --no-build --project src/Transport.CLI -- --script examples/curves.rail

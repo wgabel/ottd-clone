@@ -1,0 +1,72 @@
+namespace Transport.World;
+
+// How much of the plain is covered by lakes. Chosen once for the whole world.
+public enum Lakes { None, Few, Medium, Many }
+
+// Lakes of a world. They fill hollows of the plain, and all of them reach up to the plain. It is a formula of the seed and the
+// place. Nothing is saved.
+//
+// Every 8 m has a sample that tells how far a place lies above or below the shore, as a share of the land. Between them it is
+// blended from the four nearest ones, as a graphics card does. The rules and every picture read the same samples, so a lake is
+// exactly where it is drawn. Any thread may ask.
+public sealed class Water
+{
+    public const int Cell = 8;
+    // How far below the shore dry land is told apart.
+    public const double Dry = -0.25;
+    private const int Side = 8;
+    private readonly uint seed;
+    private readonly double cover;
+    private readonly bool mountains;
+    private readonly Memory<double[]> pieces;
+
+    public Water(uint seed, LandShape shape)
+    {
+        (this.seed, mountains) = (seed, shape.Mountains != Mountains.Flat);
+        cover = shape.Lakes switch { Lakes.Few => 0.03, Lakes.Medium => 0.06, Lakes.Many => 0.12, _ => 0 };
+        pieces = new(cover == 0 ? 1 : 1 << 12, Make);
+    }
+
+    public bool IsDry => cover == 0;
+
+    // Above 0 is water.
+    public double At(double x, double y)
+    {
+        if (IsDry) return Dry;
+        double u = x / Cell - 0.5, v = y / Cell - 0.5, west = Math.Floor(u), south = Math.Floor(v);
+        (u, v) = (u - west, v - south);
+        long i = (long)west, j = (long)south;
+        return (Sample(i, j) * (1 - u) + Sample(i + 1, j) * u) * (1 - v) + (Sample(i, j + 1) * (1 - u) + Sample(i + 1, j + 1) * u) * v;
+    }
+
+    // How many metres away the shore is, negative on land. It follows the slope of the level, so it is good near a shore only.
+    // Places far from any lake are at -1000.
+    public double Inside(double x, double y)
+    {
+        double level = At(x, y);
+        if (level <= Dry + 0.01) return -1000;
+        double a = At(x + Cell, y) - At(x - Cell, y), b = At(x, y + Cell) - At(x, y - Cell);
+        return level / Math.Max(Math.Sqrt(a * a + b * b) / (2 * Cell), 0.0004);
+    }
+
+    // One sample, at ((i + 0.5) * Cell, (j + 0.5) * Cell).
+    public double Sample(long i, long j) => IsDry ? Dry : pieces.Get(i >> 3, j >> 3)![(int)(j & 7) * Side + (int)(i & 7)];
+
+    private double[] Make(long a, long b)
+    {
+        var all = new double[Side * Side];
+        for (int k = 0; k < all.Length; k++) all[k] = Alone((a * Side + k % Side + 0.5) * Cell, (b * Side + k / Side + 0.5) * Cell);
+        return all;
+    }
+
+    // The formula itself, for clients that show few places.
+    public double Alone(double x, double y)
+    {
+        if (IsDry) return Dry;
+        double level = WorldMaps.Water.At(seed, x, y) - (1 - cover);
+        if (level <= Dry) return Dry;
+        // Lakes fade out before the land begins to rise, which is where the map of mountains passes 0.6.
+        if (mountains) level -= Math.Clamp((WorldMaps.Mountains.At(seed, x, y) - 0.52) / 0.06, 0, 1) * -Dry;
+        return Math.Max(Dry, level);
+    }
+}

@@ -31,7 +31,9 @@ public sealed record RailScenario
     public Mountains Mountains { get; init; }
     public int RockHeight { get; init; } = LandShape.DefaultRockHeight;
     public int RockSlope { get; init; } = LandShape.DefaultRockSlope;
-    [JsonIgnore] public LandShape Land => new(Mountains, RockHeight, RockSlope);
+    // How much of the plain lakes cover. Nobody can build on them.
+    public Lakes Lakes { get; init; }
+    [JsonIgnore] public LandShape Land => new(Mountains, RockHeight, RockSlope, Lakes);
     // Steepest climb of track in percent, and how many metres track may lie below or above the land.
     public int MaxSlope { get; init; } = 7;
     public int MaxDigging { get; init; } = 6;
@@ -75,6 +77,8 @@ public sealed record RailScenario
             throw new ArgumentException("Expected positive dimensions and track parameters, a nonnegative snap and a step angle that divides 90 degrees.");
         if (!Enum.IsDefined(Mountains) || RockHeight <= 0 || RockSlope <= 0 || MaxSlope < 0 || MaxDigging < 0)
             throw new ArgumentException("Expected positive rock limits and a nonnegative slope and digging limit.");
+        if (!Enum.IsDefined(Lakes)) throw new ArgumentException("Expected a known amount of lakes.");
+        if (PineForest && Lakes != Lakes.None) throw new ArgumentException("Pine Crossing has no lakes.");
         if (PineForest && Mountains != Mountains.Flat) throw new ArgumentException("Pine Crossing is always flat.");
         if (VehicleLength <= 0 || Speed <= 0 || Acceleration <= 0 || Braking <= 0)
             throw new ArgumentException("Expected positive train parameters.");

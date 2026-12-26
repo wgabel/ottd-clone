@@ -21,7 +21,7 @@ internal sealed class Memory<T>(int size, Func<long, long, T?> make) where T : c
 
 // Everything that shapes the land besides the seed. Land is rock when it is higher than RockHeight metres or steeper than
 // RockSlope percent.
-public readonly record struct LandShape(Mountains Mountains, int RockHeight = LandShape.DefaultRockHeight, int RockSlope = LandShape.DefaultRockSlope)
+public readonly record struct LandShape(Mountains Mountains, int RockHeight = LandShape.DefaultRockHeight, int RockSlope = LandShape.DefaultRockSlope, Lakes Lakes = Lakes.None)
 {
     // 58% is 30 degrees.
     public const int DefaultRockHeight = 40, DefaultRockSlope = 58;
@@ -43,9 +43,12 @@ internal interface ILandShapes
 }
 
 // Bare reaches 1 where rock begins and passes it inside. Clients draw the same border.
-public readonly record struct LandPoint(double Height, double Bare)
+// On a lake the height is that of the water.
+public readonly record struct LandPoint(double Height, double Bare, bool Water = false)
 {
     public bool Rock => Bare > 1;
+    // Nobody can build elsewhere and nothing grows there.
+    public bool Usable => !Rock && !Water;
 }
 
 // Height of the land, before anybody builds. It is a formula of the seed and the place. Nothing is saved.
@@ -68,15 +71,26 @@ public sealed class Relief
     {
         Recipe = recipe ?? MountainRecipe.Game;
         (this.shape, scale, shapes) = (shape, shape.Scale, Recipe.Shapes(seed));
+        Water = new(seed, shape);
         pieces = new(IsFlat ? 1 : 1 << 14, Make);
     }
 
     public LandRecipe Recipe { get; }
+    public Water Water { get; }
+    // Whether no place is higher than another. There can still be lakes.
     public bool IsFlat => scale == 0;
+    // Whether every place is the same open plain.
+    public bool IsEmpty => IsFlat && Water.IsDry;
     // No land rises above this many metres.
     public int Highest => (int)Math.Ceiling(Recipe.Highest * scale);
 
     public LandPoint At(double x, double y)
+    {
+        var land = Raised(x, y);
+        return land.Height == 0 && Water.At(x, y) > 0 ? land with { Water = true } : land;
+    }
+
+    private LandPoint Raised(double x, double y)
     {
         if (IsFlat) return default;
         double a = Math.Floor(x / Cell), b = Math.Floor(y / Cell), u = x / Cell - a, v = y / Cell - b;
@@ -93,7 +107,7 @@ public sealed class Relief
 
     public long HeightMm(double x, double y) => (long)Math.Round(At(x, y).Height * 1000);
 
-    // One corner of the triangles, at (i * Cell, j * Cell).
+    // One corner of the triangles, at (i * Cell, j * Cell). It does not tell about water.
     public LandPoint Corner(long i, long j)
     {
         if (IsFlat) return default;

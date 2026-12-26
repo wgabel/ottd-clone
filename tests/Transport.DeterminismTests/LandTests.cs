@@ -12,6 +12,7 @@ static class LandTests
 
     public static void Run()
     {
+        Relief dry(uint seed) => new(seed, default);
         var places = Enumerable.Range(0, 20000).Select(i => (X: (i % 200 - 100) * 997.5, Y: (i / 200 - 50) * 1003.25)).ToArray();
         foreach (var map in WorldMaps.All)
         {
@@ -43,7 +44,7 @@ static class LandTests
                 var w = new Window(i * 3000, -i * 2000, i * 3000 + 256, 256 - i * 2000);
                 trees.AddRange(ForestGenerator.Sample(world, w).Select(t => (t, seed)));
                 things.AddRange(GroundObjects.Sample(world, w).Select(t => (t, seed)));
-                var ground = Surface.Around(seed, w);
+                var ground = Surface.Around(seed, dry(seed), w);
                 if (Undergrowth.Sample(world, w).Any(p => p.Kind != Thing.Stone && ground.At(p.X, p.Y).Kind != Ground.Grass)) throw new Exception("Plant on bare ground");
                 if (GroundObjects.Sample(world, w).Any(o => ground.At(o.X, o.Y).Kind is var k && (o.Kind == GroundKind.Flowers ? k != Ground.Grass : o.Kind == GroundKind.Rubble && k != Ground.Concrete)))
                     throw new Exception("Object on the wrong ground");
@@ -59,10 +60,10 @@ static class LandTests
             conifers.Any(t => Type(t) < 0.55) && leafy.Any(t => Type(t) > 0.45 && Wet(t) > 0.62), "forests follow moisture and mix at their borders");
 
         // Pieces of ground share one grid, so neighbors agree.
-        Surface left = Surface.Around(9, new(0, 0, 256, 256)), right = Surface.Around(9, new(200, 100, 456, 356));
+        Surface left = Surface.Around(9, dry(9), new(0, 0, 256, 256)), right = Surface.Around(9, dry(9), new(200, 100, 456, 356));
         Check(Enumerable.Range(0, 2000).All(i => { double x = 201 + i % 50, y = 101 + i / 50 * 3.7; return left.At(x, y) == right.At(x, y) && left.Bloom(x, y) == right.Bloom(x, y); }),
             "ground does not depend on tiles");
-        Check(Enumerable.Range(0, 400).Any(i => Surface.Around(1, new(0, 0, 200, 200)).At(i % 20 * 10, i / 20 * 10) != Surface.Around(2, new(0, 0, 200, 200)).At(i % 20 * 10, i / 20 * 10)),
+        Check(Enumerable.Range(0, 400).Any(i => Surface.Around(1, dry(1), new(0, 0, 200, 200)).At(i % 20 * 10, i / 20 * 10) != Surface.Around(2, dry(2), new(0, 0, 200, 200)).At(i % 20 * 10, i / 20 * 10)),
             "every world has its own patches");
 
         var line = PineCrossing.Line;

@@ -10,7 +10,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 12;
+    public const int SaveVersion = 13;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -43,6 +43,7 @@ public sealed class Session
         MapStyle? style = null;
         var rules = new RailScenario();
         Mountains? mountains = null;
+        Lakes? lakes = null;
         // Applied before the other options, which can change what the player starts with.
         bool full = options.Contains("--game");
         if (full) rules = RailScenario.Reconstruction;
@@ -62,6 +63,15 @@ public sealed class Session
                 {
                     "flat" => Mountains.Flat, "low" => Mountains.Low, "medium" => Mountains.Medium, "tall" => Mountains.Tall,
                     var name => throw new InvalidDataException($"Unknown mountains {name}. Choose flat, low, medium, tall.")
+                };
+                continue;
+            }
+            if (key == "--lakes")
+            {
+                lakes = options[i] switch
+                {
+                    "none" => Lakes.None, "few" => Lakes.Few, "medium" => Lakes.Medium, "many" => Lakes.Many,
+                    var name => throw new InvalidDataException($"Unknown lakes {name}. Choose none, few, medium, many.")
                 };
                 continue;
             }
@@ -98,8 +108,8 @@ public sealed class Session
                 _ => throw new InvalidDataException($"Unknown world option {key}. Type help world create.")
             };
         }
-        // New worlds have mountains. Pine Crossing lies on flat land.
-        rules = rules with { Mountains = mountains ?? (rules.PineForest ? Mountains.Flat : Mountains.Medium) };
+        // New worlds have mountains and lakes. Pine Crossing lies on flat dry land.
+        rules = rules with { Mountains = mountains ?? (rules.PineForest ? Mountains.Flat : Mountains.Medium), Lakes = lakes ?? (rules.PineForest ? Lakes.None : Lakes.Medium) };
         return rules.PineForest ? PineCrossing(worldSeed, rules, style) : new Session(worldSeed, rules, style);
     }
 

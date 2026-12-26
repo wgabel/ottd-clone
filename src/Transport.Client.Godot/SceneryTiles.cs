@@ -18,13 +18,13 @@ internal partial class SceneryTiles : Node3D
     // Wider views need no fine rock and no grass, flowers and stones, which are as small as a pixel there, so tiles are ready several times sooner. It is wider
     // than any view that shows them, so they are there in time when the view comes closer.
     private const float Wide = LandTile.Close * 1.3f;
-    private const int Pines = 4, Leaves = 3, Grasses = 3, Flowers = 3, Tufts = 2, Rubbles = 2;
+    private const int Pines = 4, Leaves = 3, Grasses = 3, Flowers = 3, Tufts = 2, Rubbles = 2, ReedKinds = 2;
     // The order of the pieces below and of the batches of a tile.
     private const int Bed = 0, Sleeper = 1, Rail = 2, Pine = 3, Leafy = Pine + Pines, Dead = Leafy + Leaves, Grass = Dead + 1, Fern = Grass + Grasses, Rock = Fern + 1,
-        Flower = Rock + 1, Tuft = Flower + Flowers, Rubble = Tuft + Tufts, Kinds = Rubble + Rubbles;
+        Flower = Rock + 1, Tuft = Flower + Flowers, Rubble = Tuft + Tufts, Reeds = Rubble + Rubbles, Kinds = Reeds + ReedKinds;
     private sealed record Content(float[][] Batches, int Trees, LandTile Land)
     {
-        public int Extras => Batches[Flower..].Sum(b => b.Length) / Batch.Stride;
+        public int Extras => Batches[Flower..Reeds].Sum(b => b.Length) / Batch.Stride;
     }
     private sealed class Tile
     {
@@ -97,7 +97,7 @@ internal partial class SceneryTiles : Node3D
         static Piece Make(Sketch s, float far, bool shadow, Vector3 sway = default) =>
             new(s.Painted(Ink.Paint(true, sway)), s.Inked(Ink.Strokes(true, sway)), far, shadow);
         Vector3 tree = new(0.035f, 1, 0.002f), crown = new(0.04f, 1, 0.004f), dead = new(0.015f, 1, 0.002f), grass = new(0.45f, 1.5f, 0.09f), fern = new(0.28f, 1.3f, 0.06f),
-            flower = new(0.3f, 1.4f, 0.05f), tuft = new(0.2f, 0.9f, 0.05f);
+            flower = new(0.3f, 1.4f, 0.05f), tuft = new(0.2f, 0.9f, 0.05f), reed = new(0.3f, 1.4f, 0.07f);
         return
         [
             Make(Models.Bed(p), 0, false), Make(Models.Sleeper(), 200, false), Make(Models.Rail(), float.PositiveInfinity, true),
@@ -107,7 +107,8 @@ internal partial class SceneryTiles : Node3D
             Make(Models.Fern(p), 200, true, fern), Make(Models.Rock(p), 330, true),
             .. Enumerable.Range(0, Flowers).Select(i => Make(Models.Flowers(p, i), 170, false, flower) with { Patch = true }),
             .. Enumerable.Range(0, Tufts).Select(i => Make(Models.Tuft(p, i), 170, false, tuft) with { Patch = true }),
-            .. Enumerable.Range(0, Rubbles).Select(i => Make(Models.Rubble(p, i), 230, true) with { Patch = true })
+            .. Enumerable.Range(0, Rubbles).Select(i => Make(Models.Rubble(p, i), 230, true) with { Patch = true }),
+            .. Enumerable.Range(0, ReedKinds).Select(i => Make(Models.Reeds(p, i), 300, true, reed))
         ];
     }
 
@@ -163,7 +164,7 @@ internal partial class SceneryTiles : Node3D
     // Says what should be visible, and what of it is in the picture and not only throws shadows into it. Keeps every tile whose content is still right.
     public void Aim(uint seed, bool pineForest, Relief land, LandShape shape, ImmutableArray<BuiltTrack> paths, ImmutableArray<Site> places, Rect2 view, Rect2 seen, bool wait, GullyRecipe? carving = null)
     {
-        Ground.Aim(seed, seen, wait);
+        Ground.Aim(seed, land, shape, seen, wait);
         picture = new(seen.Position / Size, seen.Size / Size);
         if (Asked is { } far)
         {
@@ -324,12 +325,12 @@ internal partial class SceneryTiles : Node3D
             batches[kind].Add(Upright(tree.X, tree.Y, h, tree.Rotation), dead ? Colors.White : new(shade, shade, shade));
         }
         if (!detail) return Done();
-        var ground = Surface.Around(snapshot.Seed, bounds);
+        var ground = Surface.Around(snapshot.Seed, land, bounds);
         foreach (var plant in Undergrowth.Sample(snapshot, bounds, ground, land))
         {
             // Clumps of grass lie roughly along one direction, like hatching.
             bool grass = plant.Kind == Thing.Grass;
-            int kind = grass ? Grass + plant.Rotation % Grasses : plant.Kind == Thing.Fern ? Fern : Rock;
+            int kind = grass ? Grass + plant.Rotation % Grasses : plant.Kind == Thing.Fern ? Fern : plant.Kind == Thing.Reeds ? Reeds + plant.Rotation % ReedKinds : Rock;
             batches[kind].Add(Upright(plant.X, plant.Y, (float)plant.Size, grass ? plant.Rotation % 50 : plant.Rotation), Colors.White);
         }
         foreach (var thing in GroundObjects.Sample(snapshot, bounds, ground, land))
