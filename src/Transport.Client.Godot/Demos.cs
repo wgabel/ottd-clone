@@ -166,6 +166,7 @@ public partial class Main
         Click(-150, 0);
         Point(-250, 0);
         steps &= caption.Text.Contains("A depot stands") && overlay.Proposed == 0;
+        bar.Press(Picture.Free);
         Take(null);
         return passed("Guiding lines snap, warn and go back", steps && game.ToJson() == before && !bar.IsLit(Laying.Free));
     }
