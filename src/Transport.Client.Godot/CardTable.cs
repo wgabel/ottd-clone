@@ -19,6 +19,12 @@ internal partial class CardTable : Control
     // Number in the hand of the card that is being dragged.
     public int? Held { get; private set; }
     public int InHand => hand.GetChildCount();
+    private readonly PanelContainer kinds = new() { Visible = false };
+    private Action<WagonKind>? picked;
+    // The player decides what kind of wagons a card brings when it is played.
+    public void AskKind(Action<WagonKind> then) { picked = then; kinds.Show(); }
+    public bool Asking => kinds.Visible;
+    public void Pick(WagonKind kind) { kinds.Hide(); picked?.Invoke(kind); }
     public int OnOffer => offer.Visible ? choice.GetChildCount() : 0;
 
     public override void _Ready()
@@ -43,6 +49,16 @@ internal partial class CardTable : Control
         offer.AddChild(column);
         AddChild(offer);
         offer.Hide();
+        kinds.AddThemeStyleboxOverride("panel", GameBar.Panel("142638f4", 18, 14));
+        kinds.SetAnchorsAndOffsetsPreset(LayoutPreset.Center);
+        (kinds.GrowHorizontal, kinds.GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
+        var line = new HBoxContainer();
+        line.AddThemeConstantOverride("separation", 10);
+        line.AddChild(new Label { Text = "Which wagons?" });
+        foreach (var kind in Industry.WagonKinds) line.AddChild(GameBar.Button(kind.ToString(), $"For {Goods.Carries(kind)}", 80, () => Pick(kind)));
+        line.AddChild(GameBar.Button("Cancel", "Keep the card", 60, kinds.Hide));
+        kinds.AddChild(line);
+        AddChild(kinds);
     }
 
     public void Display(Industry industry)
@@ -50,6 +66,7 @@ internal partial class CardTable : Control
         string wanted = $"{string.Join(',', industry.Hand)} {industry.OffersMade} {string.Join(',', industry.Offers.Select(o => string.Join('/', o.Cards)))}";
         if (built == wanted) return;
         built = wanted;
+        kinds.Hide();
         Release();
         Clear(hand);
         Clear(choice);
@@ -57,7 +74,7 @@ internal partial class CardTable : Control
         {
             int number = i + 1;
             var card = Card(industry.Hand[i], 118, 76);
-            card.TooltipText = industry.Hand[i] == CardKind.Equipment ? "Drag this card onto an actor" : "Drag this card onto a depot";
+            card.TooltipText = Industry.GoesOnPlace(industry.Hand[i]) ? "Drag this card onto a place" : "Drag this card onto a depot";
             card.MouseDefaultCursorShape = CursorShape.PointingHand;
             card.GuiInput += input => { if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Lift(number, industry.Hand[number - 1]); };
             hand.AddChild(card);
@@ -92,7 +109,7 @@ internal partial class CardTable : Control
     // Each kind has a color of its own, away from the red and green of signals.
     private static StyleBoxFlat Face(CardKind kind, bool bright)
     {
-        var box = GameBar.Panel(kind switch { CardKind.Track => "8d6f4f", CardKind.Locomotive => "4d7590", CardKind.Wagons => "a8713c", _ => "76609c" }, 10, 8, 8);
+        var box = GameBar.Panel(kind switch { CardKind.Track => "8d6f4f", CardKind.Locomotive => "4d7590", CardKind.Wagons => "a8713c", CardKind.People => "a8527a", CardKind.Equipment => "76609c", _ => "5a6a8c" }, 10, 8, 8);
         if (bright) box.BgColor = box.BgColor.Lightened(0.18f);
         box.BorderColor = new Color("f3e4c2");
         box.SetBorderWidthAll(2);

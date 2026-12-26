@@ -18,9 +18,11 @@ internal partial class TrainModels : Node3D
 
     // Fine strokes are only worth drawing in views up to this height.
     private const float Close = 130;
-    private readonly (ArrayMesh Near, ArrayMesh Far)[] meshes = [.. Liveries.Select(l => Models.Engine(l.Body, l.Roof)), Models.Wagon(), default];
+    private readonly (ArrayMesh Near, ArrayMesh Far)[] meshes = [.. Liveries.Select(l => Models.Engine(l.Body, l.Roof)), .. Enum.GetValues<WagonKind>().Select(Models.Wagon), default];
     private readonly MultiMeshInstance3D[] engines;
-    private readonly MultiMeshInstance3D wagons, sheds;
+    // One kind of picture for each kind of wagon.
+    private readonly MultiMeshInstance3D[] wagons;
+    private readonly MultiMeshInstance3D sheds;
     // Heaps on loaded wagons, one kind for each resource.
     private readonly MultiMeshInstance3D[] loads = [.. Enum.GetValues<Resource>().Select(r => Instances(Models.Load(r)))];
     public int Loaded => loads.Sum(l => l.Visible ? l.Multimesh.VisibleInstanceCount : 0);
@@ -38,7 +40,8 @@ internal partial class TrainModels : Node3D
     {
         meshes[^1] = Models.Shed(palette);
         engines = [.. meshes[..Liveries.Length].Select(m => Instances(m.Near))];
-        (wagons, sheds) = (Instances(meshes[^2].Near), Instances(meshes[^1].Near));
+        wagons = [.. meshes[Liveries.Length..^1].Select(m => Instances(m.Near))];
+        sheds = Instances(meshes[^1].Near);
     }
 
     // Depots belong to the map. Trains keep their colors everywhere.
@@ -52,13 +55,13 @@ internal partial class TrainModels : Node3D
     {
         if (far == metres > Close) return;
         far = !far;
-        foreach (var (node, mesh) in engines.Append(wagons).Append(sheds).Zip(meshes)) node.Multimesh.Mesh = far ? mesh.Far : mesh.Near;
+        foreach (var (node, mesh) in engines.Concat(wagons).Append(sheds).Zip(meshes)) node.Multimesh.Mesh = far ? mesh.Far : mesh.Near;
     }
 
     public override void _Ready()
     {
         foreach (var item in engines) AddChild(item);
-        AddChild(wagons);
+        foreach (var item in wagons) AddChild(item);
         foreach (var item in loads) AddChild(item);
         AddChild(sheds);
     }
@@ -70,7 +73,7 @@ internal partial class TrainModels : Node3D
         ShowDepots(railway, depot);
         vehicles.Clear();
         var poses = Liveries.Select(_ => new List<Transform3D>()).ToArray();
-        var cars = new List<Transform3D>();
+        var cars = wagons.Select(_ => new List<Transform3D>()).ToArray();
         var heaps = loads.Select(_ => new List<Transform3D>()).ToArray();
         int named = 0;
         long length = railway.Rules.VehicleLength * 1000L;
@@ -82,8 +85,12 @@ internal partial class TrainModels : Node3D
             if (t.Depot != null) continue;
             long behind = (long)(t.SpeedUm * (1 - fraction) / 1000);
             Vector3? name = null;
-            // Wagons fill from the front, one kind after another.
-            int[] full = [.. t.Cargo.SelectMany((tonnes, kind) => Enumerable.Repeat(kind, (tonnes + Industry.WagonLoad - 1) / Industry.WagonLoad))];
+            // Wagons stand in the order of their kinds. Those of one kind fill from the front, one resource after another.
+            var order = Industry.WagonKinds.SelectMany(kind =>
+            {
+                int[] full = [.. Industry.Resources.Where(r => Industry.WagonFor(r) == kind).SelectMany(r => Enumerable.Repeat((int)r, (t.Cargo[(int)r] + Industry.WagonLoad - 1) / Industry.WagonLoad))];
+                return Enumerable.Range(0, t.Cars[(int)kind]).Select(i => (Kind: (int)kind, Load: i < full.Length ? full[i] : -1));
+            }).ToArray();
             for (int car = 0; car < t.Wagons + 1; car++)
             {
                 long middle = behind + car * length + length / 2;
@@ -93,8 +100,9 @@ internal partial class TrainModels : Node3D
                 double angle = Math.Atan2(front.Y - rear.Y, front.X - rear.X);
                 float climb = MathF.Atan2((high - low) / 1000f, (float)double.Hypot(front.X - rear.X, front.Y - rear.Y));
                 var pose = new Transform3D(new Basis(Vector3.Up, -(float)angle) * new Basis(Vector3.Back, climb) * Basis.FromScale(new(stretch, 1, 1)), at);
-                (car == 0 ? poses[(t.Id - 1) % Liveries.Length] : cars).Add(pose);
-                if (car > 0 && car <= full.Length) heaps[full[car - 1]].Add(pose);
+                (car == 0 ? poses[(t.Id - 1) % Liveries.Length] : cars[order[car - 1].Kind]).Add(pose);
+                // Nobody sees into a covered wagon.
+                if (car > 0 && order[car - 1] is { Load: >= 0, Kind: not (int)WagonKind.Covered }) heaps[order[car - 1].Load].Add(pose);
                 vehicles.Add((t.Id, at + Vector3.Up * 2, pose.Basis.X * ModelLength / 2));
                 name ??= at;
             }
@@ -104,7 +112,7 @@ internal partial class TrainModels : Node3D
         }
         for (int i = named; i < trainNames.Count; i++) trainNames[i].Hide();
         for (int i = 0; i < engines.Length; i++) Show(engines[i], poses[i]);
-        Show(wagons, cars);
+        for (int i = 0; i < wagons.Length; i++) Show(wagons[i], cars[i]);
         for (int i = 0; i < loads.Length; i++) Show(loads[i], heaps[i]);
     }
 

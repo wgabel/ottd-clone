@@ -152,9 +152,9 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "depot" in run(*line, "track", "remove", "580", "-60", "700", "-60", fail=True)
     run(*line, "track", "remove", "600", "-60", "700", "-60")
     assert "length_m=20.000" in run(*line, "track", "check", "590", "-60") and run(*line, "station", "list") in change
-    run(*line, "--script", "-", stdin="train attach 1 locomotive\nreport write report.json\n")
+    run(*line, "--script", "-", stdin="train detach 1 covered\nreport write report.json\n")
     report = run("report", "show", "report.json")
-    assert "seed=3 tick=7" in report and "Train 1: is parked in depot 1" in report and "tick=7 train attach 1 locomotive" in report, report
+    assert "seed=3 tick=7" in report and "Train 1: is parked in depot 1" in report and "tick=7 train detach 1 covered" in report, report
     assert run("--script", "-", stdin="world load report.json\ntrain list\n").endswith(run(*line, "train", "list"))
     assert "not a report" in run("report", "show", "line.json", fail=True)
     print("PASS removing parts and stretches of track, and reports")

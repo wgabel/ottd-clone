@@ -6,6 +6,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using Transport.Simulation;
 using Transport.World;
+using Resource = Transport.Simulation.Resource;
 
 // A screen-space guide remains visible over trees. Only the simulation approves placement.
 public partial class BuildOverlay : Node2D
@@ -20,6 +21,11 @@ public partial class BuildOverlay : Node2D
     private ImmutableArray<BuiltTrack> paths = [];
     public int Proposed => paths.Length;
     private Vector2 cursor;
+    // What the proposal takes or gives, shown beside the pointer with one line for each resource.
+    private ImmutableArray<(Resource Kind, string Amount, bool Enough)> price = [];
+    public string Price => string.Join(' ', price.Select(p => p.Amount));
+    public bool Affordable => price.All(p => p.Enough);
+    public void Tag(params (Resource Kind, string Amount, bool Enough)[] lines) => price = [.. lines];
     private bool valid, snapped;
 
     // Lines of the current blocks in world space. Projected again whenever the view moves.
@@ -61,6 +67,24 @@ public partial class BuildOverlay : Node2D
         if (!ReferenceEquals(map, railway.Map)) Trace(railway);
         Show();
         QueueRedraw();
+    }
+
+    // Below and to the right of the pointer, where it hides neither the new track nor its end.
+    private void DrawPrice()
+    {
+        if (price.IsEmpty) return;
+        var font = ThemeDB.FallbackFont;
+        const int row = 28, size = 20;
+        float wide = 46 + price.Max(p => font.GetStringSize(p.Amount, HorizontalAlignment.Left, -1, size).X);
+        var corner = cursor + new Vector2(22, 20);
+        var box = GameBar.Panel("142638ed", 0, 0, 8);
+        DrawStyleBox(box, new(corner, new(wide, row * price.Length + 8)));
+        for (int i = 0; i < price.Length; i++)
+        {
+            var at = corner + new Vector2(20, 4 + row * (i + 0.5f));
+            Goods.Draw(this, price[i].Kind, at, 22);
+            DrawString(font, at + new Vector2(17, 7), price[i].Amount, HorizontalAlignment.Left, -1, size, price[i].Enough ? new Color("fff4cd") : Refused);
+        }
     }
 
     private static Vector3 Lift(RailPose p, double height) => new((float)p.X, (float)height + 0.55f, (float)p.Y);
@@ -200,5 +224,6 @@ public partial class BuildOverlay : Node2D
             DrawCircle(end, 8, Ink);
             DrawCircle(end, 5, line);
         }
+        DrawPrice();
     }
 }

@@ -10,8 +10,8 @@ public sealed partial class Railway
     public const long TrackPerSteel = 100_000;
     public const int WagonSteel = 5;
     // How far a locomotive runs on a tonne of coal and with a full tank, in micrometres.
-    private const long TonneRange = 3_000 * 1_000_000L;
-    public const int TankTonnes = 5;
+    private const long TonneRange = KilometresPerTonne * 1_000_000_000L;
+    public const int TankTonnes = 5, KilometresPerTonne = 3;
     private const long FullTank = TankTonnes * TonneRange;
 
     // Two trains must not pass through each other within one tick, however many cards make them faster.

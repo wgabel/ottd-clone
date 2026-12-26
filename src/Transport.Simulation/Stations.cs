@@ -39,7 +39,7 @@ public sealed partial class Railway
     public ImmutableArray<Station> Stations { get; private set; } = [];
     private int nextStation = 1;
 
-    private Station? StationWith(int id) => Stations.FirstOrDefault(s => s.Id == id);
+    public Station? StationWith(int id) => Stations.FirstOrDefault(s => s.Id == id);
     private static string NoStation(int id) => $"There is no station {id}.";
 
     public Station? StationNear(BuildPoint point) => Stations
