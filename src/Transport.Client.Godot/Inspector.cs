@@ -8,7 +8,7 @@ using Transport.Simulation;
 using Resource = Transport.Simulation.Resource;
 
 // Shows the chosen depot, train, place or station and sends the player's orders. Every order is a command of the game.
-internal partial class Inspector : PanelContainer
+internal partial class Inspector : PopupWindow
 {
     public Func<string[], bool> Order = _ => false;
     public int? Depot { get; private set; }
@@ -21,9 +21,7 @@ internal partial class Inspector : PanelContainer
     // One bar for each thing that a city needs.
     private readonly List<(Resource Resource, ProgressBar Bar)> fed = [];
     private Railway railway = null!;
-    public string Text => status.Text;
 
-    private readonly VBoxContainer body = new();
     private Label status = new();
     private OptionButton? goals;
     // What the controls were built for. They stay in place while only the text changes, so that a click never misses.
@@ -33,20 +31,16 @@ internal partial class Inspector : PanelContainer
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", GameBar.Panel("142638ed", 16, 12));
-        SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight, LayoutPresetMode.Minsize, 18);
-        GrowHorizontal = GrowDirection.Begin;
         CustomMinimumSize = new(300, 0);
-        body.AddThemeConstantOverride("separation", 8);
-        AddChild(body);
-        Hide();
+        Ui.Pin(this, LayoutPreset.TopRight, down: TopBar.Tall);
+        Closed += () => Choose(null, null);
     }
 
     public void Choose(int? train, int? depot, int? actor = null, int? station = null)
     {
         (Train, Depot, Actor, Station, goal, stop, open, sure, built) = (train, depot, actor, station, null, null, null, false, "");
         plan.Clear();
-        if (train == null && depot == null && actor == null && station == null) Hide();
+        if (train == null && depot == null && actor == null && station == null) Close();
     }
 
     public void Display(Railway railway, IReadOnlyList<TrainView> trains, bool paused)
@@ -105,14 +99,13 @@ internal partial class Inspector : PanelContainer
         foreach (var need in Industry.NeedsOf(a))
         {
             var row = Row();
-            row.AddChild(new GoodsIcon(need.Resource));
+            row.AddChild(new PictureView(need.Resource));
             var bar = new ProgressBar
             {
                 MaxValue = need.Tonnes, Step = 0.01, CustomMinimumSize = new(270, 26), SizeFlagsVertical = SizeFlags.ShrinkCenter, ShowPercentage = false,
                 TooltipText = $"The city needs {need.Tonnes} t of {need.Resource.Name()} to grow. It grows when every bar is full, and that makes a People card"
             };
-            bar.AddThemeStyleboxOverride("background", GameBar.Panel("26405a", 4, 4, 6));
-            bar.AddThemeStyleboxOverride("fill", GameBar.Panel("a8527a", 4, 4, 6));
+            bar.AddThemeStyleboxOverride("fill", Ui.Box(Pictures.Tint(Pictures.Of(need.Resource)), 4, 4, 4));
             row.AddChild(bar);
             fed.Add((need.Resource, bar));
         }
@@ -120,18 +113,18 @@ internal partial class Inspector : PanelContainer
         {
             var row = Row();
             row.AddChild(new Label { Text = "Next step also needs" });
-            foreach (var need in later) { row.AddChild(new Label { Text = $"{need.Tonnes} t" }); row.AddChild(new GoodsIcon(need.Resource)); }
+            foreach (var need in later) { row.AddChild(new Label { Text = $"{need.Tonnes} t" }); row.AddChild(new PictureView(need.Resource)); }
         }
         foreach (var c in contracts)
         {
             var row = Row();
             row.AddChild(new Label { Text = c.Stage == ContractStage.Offered ? "New contract" : "Contract" });
-            row.AddChild(new GoodsIcon(c.Resource));
+            row.AddChild(new PictureView(c.Resource));
             row.AddChild(new Label { Text = c.Stage == ContractStage.Offered ? $"{c.Amount} t" : $"{c.Delivered} / {c.Amount} t", SizeFlagsHorizontal = SizeFlags.ExpandFill });
             if (c.Stage == ContractStage.Offered) Button(row, "Accept", "Only what arrives from now on counts. The reward is one of three cards", () => Order(["contract", "accept", $"{c.Id}"]));
         }
 
-        static void Amount(HBoxContainer row, int tonnes, Resource r) { row.AddChild(new Label { Text = $"{tonnes}" }); row.AddChild(new GoodsIcon(r)); }
+        static void Amount(HBoxContainer row, int tonnes, Resource r) { row.AddChild(new Label { Text = $"{tonnes}" }); row.AddChild(new PictureView(r)); }
     }
 
     private void BuildStation(Station station, string name, ImmutableArray<int> goods)
@@ -143,7 +136,7 @@ internal partial class Inspector : PanelContainer
         {
             if (goods[(int)r] == 0) continue;
             var row = Row();
-            row.AddChild(new GoodsIcon(r));
+            row.AddChild(new PictureView(r));
             row.AddChild(new Label { Text = $"{goods[(int)r]} t of {r.Name()}" });
         }
     }
@@ -175,13 +168,11 @@ internal partial class Inspector : PanelContainer
     {
         if (built == wanted) return;
         built = wanted;
-        foreach (var child in body.GetChildren()) { body.RemoveChild(child); child.QueueFree(); }
+        foreach (var child in Body.GetChildren()) { Body.RemoveChild(child); child.QueueFree(); }
         goals = null;
         fed.Clear();
         build();
-        Show();
-        // Text that wraps gets its height on the next frame.
-        Callable.From(ResetSize).CallDeferred();
+        Open();
     }
 
     private void BuildDepot(int number, TrainView[] inside)
@@ -193,8 +184,8 @@ internal partial class Inspector : PanelContainer
         var scroll = new ScrollContainer { CustomMinimumSize = new(0, Math.Min(inside.Length, 6) * 40), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(list);
-        if (inside.Length > 0) body.AddChild(scroll);
-        Button(body, "New train", "Create an empty train in this depot", () =>
+        if (inside.Length > 0) Body.AddChild(scroll);
+        Button(Body, "New train", "Create an empty train in this depot", () =>
         {
             if (Order(["train", "create", $"{number}"])) Created?.Invoke();
         });
@@ -221,7 +212,7 @@ internal partial class Inspector : PanelContainer
                 string word = kind.ToString().ToLowerInvariant();
                 int spare = railway.Industry.SpareWagons[(int)kind], count = t.Cars[(int)kind];
                 var cars = Line($"{kind} wagons   {count}{(spare > 0 ? $"   ({spare} spare)" : "")}");
-                foreach (var r in Industry.Resources) if (Industry.WagonFor(r) == kind) cars.AddChild(new GoodsIcon(r));
+                foreach (var r in Industry.Resources) if (Industry.WagonFor(r) == kind) cars.AddChild(new PictureView(r));
                 string price = !railway.Rules.Industry ? "" : spare > 0 ? "\nUses a spare one" : $"\nCosts {Railway.WagonSteel} t of steel. Connected stations have {steel} t";
                 var less = Button(cars, "-1", $"Take off one {word} wagon", () => Order(["train", "detach", id, word]));
                 var more = Button(cars, "+1", $"Add one {word} wagon for {Goods.Carries(kind)}{price}", () => Order(["train", "attach", id, word]));
@@ -233,7 +224,7 @@ internal partial class Inspector : PanelContainer
         if (stops.Length > 0 && t.Mode != TrainMode.Crashed) BuildRoute(t, id, stops);
         if (t.Mode != TrainMode.Crashed && (parked || t.Destination == null))
         {
-            if (others.Length == 0) body.AddChild(new Label { Text = "Build another depot to send the train to." });
+            if (others.Length == 0) Body.AddChild(new Label { Text = "Build another depot to send the train to." });
             else
             {
                 var trip = Line("Send to");
@@ -248,22 +239,19 @@ internal partial class Inspector : PanelContainer
                 go.Disabled = !t.Locomotive;
             }
         }
-        if (t.Mode == TrainMode.Running) Button(body, "Stop", "Brake to a stop. The train keeps its blocks", () => Order(["train", "stop", id]));
-        else if (t.Mode != TrainMode.Crashed && (!parked || !t.Route.IsEmpty)) Button(body, "Start", "Continue to the destination or along the route", () => Order(["train", "start", id])).Disabled = !t.Locomotive;
+        if (t.Mode == TrainMode.Running) Button(Body, "Stop", "Brake to a stop. The train keeps its blocks", () => Order(["train", "stop", id]));
+        else if (t.Mode != TrainMode.Crashed && (!parked || !t.Route.IsEmpty)) Button(Body, "Start", "Continue to the destination or along the route", () => Order(["train", "start", id])).Disabled = !t.Locomotive;
         // Asked twice, because a removed train cannot be brought back.
-        Button(body, sure ? "Remove for good?" : "Remove train", "Take the train off the map wherever it is", () =>
+        Button(Body, sure ? "Remove for good?" : "Remove train", "Take the train off the map wherever it is", () =>
         {
             if (sure) Order(["train", "remove", id]); else sure = true;
         });
-        if (t.Depot is { } depot) Button(body, $"Back to depot {depot}", "Show all trains in this depot", () => Choose(null, depot));
+        if (t.Depot is { } depot) Button(Body, $"Back to depot {depot}", "Show all trains in this depot", () => Choose(null, depot));
     }
 
     private static OptionButton List(string hint)
     {
-        var list = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new(100, 34), TooltipText = hint };
-        list.AddThemeStyleboxOverride("normal", GameBar.Panel("26405a", 10, 5, 6));
-        list.AddThemeStyleboxOverride("hover", GameBar.Panel("35587a", 10, 5, 6));
-        return list;
+        return new() { FocusMode = FocusModeEnum.None, CustomMinimumSize = new(100, 34), TooltipText = hint };
     }
 
     // The player puts stops together one by one, says what each one does and then gives them all to the train.
@@ -279,7 +267,7 @@ internal partial class Inspector : PanelContainer
         // A long route still leaves room for the rest.
         var scroll = new ScrollContainer { CustomMinimumSize = new(320, Math.Min(270, shown.Count * 38 + (plan.Count > 0 && open < plan.Count ? 118 : 0))), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         scroll.AddChild(list);
-        if (shown.Count > 0) body.AddChild(scroll);
+        if (shown.Count > 0) Body.AddChild(scroll);
         var row = Line("Next stop");
         var next = List("The train visits the stops one after another, again and again");
         foreach (var (number, name) in stops) next.AddItem(name, number);
@@ -309,7 +297,7 @@ internal partial class Inspector : PanelContainer
         {
             if (goods.IsEmpty) continue;
             row.AddChild(new Label { Text = sign });
-            foreach (var r in goods) row.AddChild(new GoodsIcon(r));
+            foreach (var r in goods) row.AddChild(new PictureView(r));
         }
         list.AddChild(row);
         if (!change || open != index) return;
@@ -319,11 +307,11 @@ internal partial class Inspector : PanelContainer
             line.AddThemeConstantOverride("separation", 4);
             line.AddChild(new Label { Text = "   " + verb, SizeFlagsHorizontal = SizeFlags.ExpandFill });
             foreach (var r in Industry.Resources)
-                line.AddChild(new GoodsButton(r, verb, goods.Contains(r), () =>
+                line.AddChild(new IconButton(Pictures.Of(r), $"{verb} {r.Name()}: {(goods.Contains(r) ? "yes" : "no")}", () =>
                 {
                     var now = goods.Contains(r) ? goods.Remove(r) : goods.Add(r);
                     plan[index] = verb == "Unload" ? s with { Unload = now } : s with { Load = now };
-                }));
+                }) { Name = $"{verb}{r}", Lit = goods.Contains(r) });
             list.AddChild(line);
         }
         var end = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
@@ -367,17 +355,15 @@ internal partial class Inspector : PanelContainer
 
     private void Header(string title)
     {
-        var row = Line(title);
-        row.GetChild<Label>(0).AddThemeFontSizeOverride("font_size", 20);
-        Button(row, "Close", "Close this panel (Esc)", () => Choose(null, null));
-        body.AddChild(status = new());
+        Title = title;
+        Body.AddChild(status = new());
     }
 
     private HBoxContainer Row()
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 6);
-        body.AddChild(row);
+        Body.AddChild(row);
         return row;
     }
 
@@ -386,21 +372,21 @@ internal partial class Inspector : PanelContainer
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 6);
         row.AddChild(new Label { Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        body.AddChild(row);
+        Body.AddChild(row);
         return row;
     }
 
     private static Button Button(Container parent, string text, string hint, Action action)
     {
-        var button = GameBar.Button(text, hint, 44, action);
+        var button = Ui.Button(text, hint, 44, action);
         parent.AddChild(button);
         return button;
     }
 
-    // For checks. Presses the button with this text or name as a player would.
+    // For demos. Presses the button with this text or name as a player would.
     public bool Press(string text)
     {
-        if (body.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => (b.Text == text || b.Name == text) && !b.Disabled) is not { } button) return false;
+        if (Body.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => (b.Text == text || b.Name == text) && !b.Disabled) is not { } button) return false;
         button.EmitSignal(BaseButton.SignalName.Pressed);
         return true;
     }

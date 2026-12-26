@@ -85,24 +85,24 @@ internal partial class MiniMap : Control
     public override void _Draw()
     {
         if (railway == null) return;
-        DrawRect(new(Vector2.Zero, Size), new Color("142638"));
+        DrawRect(new(Vector2.Zero, Size), Ui.Dark);
         if (picture != null) DrawTextureRect(picture, new(Vector2.Zero, Size), false);
         foreach (var line in lines) DrawPolyline([.. line.Select(On)], new Color("fff4cd"), 2, true);
         foreach (var a in railway.Industry.Actors)
         {
             var at = On(new(a.X, a.Y));
-            DrawCircle(at, 9, new Color("142638"));
+            DrawCircle(at, 9, Ui.Dark);
             DrawCircle(at, 7.5f, new Color(Tint(a.Kind)));
-            DrawString(GetThemeDefaultFont(), at + new Vector2(-8, 4.5f), Letter(a.Kind), HorizontalAlignment.Center, 16, 12, new Color("142638"));
+            DrawString(GetThemeDefaultFont(), at + new Vector2(-8, 4.5f), Letter(a.Kind), HorizontalAlignment.Center, 16, 12, Ui.Dark);
         }
-        foreach (var train in trains) { DrawCircle(On(train), 4.5f, new Color("142638")); DrawCircle(On(train), 3.2f, new Color("ffda66")); }
+        foreach (var train in trains) { DrawCircle(On(train), 4.5f, Ui.Dark); DrawCircle(On(train), 3.2f, Ui.Lit); }
         if (view.Length == 4)
         {
             // Corners come in reading order. What lies outside the picture is cut at its edge.
             var frame = new[] { view[0], view[1], view[3], view[2], view[0] }.Select(v => On(v).Clamp(Vector2.Zero, Size)).ToArray();
             DrawPolyline(frame, Colors.White, 1.5f, true);
         }
-        DrawRect(new(Vector2.Zero, Size), new Color("142638"), false, 3);
+        DrawRect(new(Vector2.Zero, Size), Ui.Dark, false, 3);
     }
 
     private static string Letter(ActorKind kind) => kind switch { ActorKind.CoalMine => "C", ActorKind.IronMine => "I", ActorKind.Steelworks => "W", ActorKind.City => "T", ActorKind.Farm => "F", ActorKind.OwnFarm => "Y", ActorKind.ScrapPile => "P", _ => "K" };

@@ -96,6 +96,19 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - The edge is torn by dabs and a beach gets wider, narrower and stops. Beside the water the sand is wet and dark.
 - Only dry tufts, stones and a few dead trees stand on it. Old concrete shows through.
 
+### Interface
+
+The owner asked for one uniform interface on 2026-12-26 and chose five mockups as the direction: dark panels with thin lines, round buttons in bars and one color for each kind of goods. Smoke around panels and painted portraits are paused.
+
+- Everything is built from the same parts. If one is missing, extend it instead of making another.
+- `Ui.cs` holds the colors, boxes and theme. All controls stand under one node that has this theme, so most need no style of their own. `Ui.Pin` fixes a control to an edge of the screen.
+- `Pictures.cs` holds every icon, also those of goods and cards. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars.
+- `IconButton.cs` is the only button with an icon: round in bars, square in windows and a row in menus. Chosen and open ones have a gold edge.
+- `PopupWindow` is every window and message. It has a title, a body and a button to close it, fits its content and fades in. It is pinned to an edge or slides out of a button. Only one hangs on a button at a time.
+- `SlideMenu` is a window with a vertical list of small buttons. A menu with tools stays open while the player holds one of them.
+- `SlideBar` is a bar whose buttons slide out menus. It shows one hint where it covers no button.
+- Cards of the hand lie half hidden at the left edge and slide out under the pointer. While one is dragged, a green edge means that the place under it accepts the card and a red one that it does not. The caption says why.
+
 ## Tried and rejected
 
 Do not bring these back without asking the owner.
@@ -119,7 +132,8 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `Models.cs` | The models, built in code from boxes, tubes, limbs and strokes |
 | `Places.cs` | Actors, platforms and their labels |
 | `Workshop.cs` | The panel of both workshops. `MountainDesign.cs` and `CraterDesign.cs` hold their steps and sliders |
-| `IconButton.cs` | The icons of the toolbar, drawn in code. They have no words. The hint appears above the bar |
+| `Ui.cs`, `Pictures.cs`, `IconButton.cs`, `PopupWindow.cs`, `SlideBar.cs` | The shared parts of the [interface](#interface) |
+| `GameBar.cs`, `TopBar.cs`, `CardTable.cs` | The two bars and the cards of the player |
 | `Palette.cs` | Every color that a map style changes, by role |
 | `Ink.cs` | Materials, switches of the layers and the texture of brush dabs |
 | `Lens.cs` | Soft light, glow and anti-aliasing |

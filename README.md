@@ -10,7 +10,7 @@ See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved ru
 
 ## Play on the desktop
 
-On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once and starts a [new game](#rebuild-the-land) on a random map. The sheet with a plus in the toolbar starts another one, and `Play.cmd --seed 12345` opens a certain map.
+On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once and starts a [new game](#rebuild-the-land) on a random map. **New game** in the menu at the top right starts another one, and `Play.cmd --seed 12345` opens a certain map.
 
 The older examples have no goal or cargo. `Play.cmd --pine` opens an empty line in a forest. `Play.cmd --trains` starts with two trains on a passing loop. `Play.cmd --loop` opens the loop without trains. `Play.cmd --crowd` sends fifty trains at once, to see how fast your computer draws a busy place. `Play.cmd --mountains` opens a [map with mountains](#build-in-hills-and-mountains) and a line over a hill. Add `low` or `tall` for another height. `Play.cmd --lakes none` starts a new game [without lakes](#build-around-lakes).
 
@@ -21,9 +21,9 @@ Settle ten People cards. A [city](#the-city) makes one each time it grows. The g
 You start with a small farm of your own. Beside it are a station with 60 t of food, 40 t of coal and 40 t of steel, a piece of track and a depot with a train.
 
 1. The small map shows your farm (Y), coal mines (C), iron mines (I), steelworks (W), farms (F), the city (T), scrap piles (P) and a wreck (K). Click it to look at a place.
-2. Take the **track** tool in the toolbar at the bottom and lay track from your farm past a coal mine and a steelworks, within 120 m of both. The price stands beside the pointer.
-3. Take the **station** tool. Circles show how far a place reaches. Click the track inside a circle to place a station.
-4. Take the **depot** tool and place a depot at the far end of the line. Trains turn round there.
+2. Take the **track** tool in the bar at the bottom and lay track from your farm past a coal mine and a steelworks, within 120 m of both. The price stands beside the pointer.
+3. Click **Buildings** and take the **station** tool. Circles show how far a place reaches. Click the track inside a circle to place a station.
+4. Take the **depot** tool from the same list and place a depot at the far end of the line. Trains turn round there.
 5. Right click to put the tool down. Click your train and choose the stations with **Add stop**. Each stop shows what the train unloads and loads there. Click a stop to change that.
 6. Press **Use route** and then **Start**. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
 
@@ -88,18 +88,32 @@ A completed contract lets you choose one of three cards. Drag a card from the bo
 | Faster trains | A depot | All trains are 15% faster |
 | Longer trains | A depot | Every train can have one more wagon |
 
-## Use the toolbar
+## Use the bars
 
-![The toolbar with the three ways to lay track](docs/toolbar.png)
-
-The whole game can be played with the mouse. Point at a button to see what it does and which key does the same.
+The whole game can be played with the mouse. Point at a button to see what it does and which key does the same. Some buttons slide out a list of smaller ones. Click the button again, the land or `Esc` to close it.
 
 | Buttons | What they do |
 | --- | --- |
-| Track, signals, stations, depots, remove track | Take a tool. The track tool shows [three ways to lay track](#lay-track). Click it again or right click the land to put it down. Each block has its own color while you hold a tool. |
+| Track | Takes the track tool. The list has [three ways to lay track](#lay-track), the tool that removes track and undo. |
+| Signals | Takes the tool for signals. |
+| Buildings | Stations and depots. |
+| Trains | All your trains and what they do. Click one to go there and open it. |
+| Contracts | All contracts. The number says how many wait for your answer. |
+| View | Rotate left and right, whole map and home. Hold a button to keep rotating. |
+
+Click a tool again or right click the land to put it down. Each block has its own color while you hold a tool.
+
+| In the bar at the top | What it does |
+| --- | --- |
+| Goods | What all your stations hold together. Click one to see where it lies. The list of steel also has your spare parts. |
+| People | Settled People cards and the goal. |
+| Day and time | A day lasts one minute at normal speed. |
+| Play or pause, speed | Control time. |
+| Menu | New game, open, save, report a problem and options. |
+
+| In the lists | What it does |
+| --- | --- |
 | Undo | Removes the latest track, or the last piece of it that is left. Remove the signals, stations and depots on it first. |
-| Rotate left and right, whole map, home | Move the view. Hold a button to keep rotating. |
-| Play or pause, `1x` to `10x` | Control time. |
 | New, open, save | A new game asks for a second click. The terminal uses the same files. |
 | Report a problem | Writes a file with your game, why each train stands, your last 200 actions and errors of the program, and opens its folder. Nothing is sent. Folder names are left out. Send the file to whoever looks into the problem. |
 | Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. A map style is only a preview. |
@@ -114,7 +128,7 @@ The whole game can be played with the mouse. Point at a button to see what it do
 | Right click | Cancel the piece, then put the tool down. |
 | Left click without a tool | Open a place, a station, a depot or a train. |
 | Drag, wheel | Pan and zoom. Drag with the middle button while you hold a tool. |
-| Drag a card | Play it on what lies under it. |
+| Drag a card from the left edge | Play it on what lies under it. Its edge turns green over something that accepts it and red over something that does not. Equal cards lie on one another with their number. |
 | Click on the small map | Look at that part of the land. |
 
 The keys are shortcuts and never needed.
@@ -129,7 +143,7 @@ The keys are shortcuts and never needed.
 | `Ctrl+O`, `Ctrl+S` | Open, save |
 | `R`, `F1` to `F10` | The options from top to bottom |
 
-The meter above the toolbar shows frames per second, the time for one frame and the time the graphics card needs for it.
+The meter in the lower left corner shows frames per second, the time for one frame and the time the graphics card needs for it.
 
 Each lamp on a signal hangs on the side of the block it describes. Green means free. The number above a train turns orange while it waits and red after a crash or when it has no way.
 
@@ -201,7 +215,7 @@ Either end of new track can lie in open ground, at the end of other track or any
 
 ![A circle, a symmetrical junction and a bend with its guiding lines](docs/curves.jpg)
 
-Three buttons above the toolbar choose how the track tool works:
+The list above the **Track** button chooses how the track tool works:
 
 | Way | Clicks | Result |
 | --- | --- | --- |

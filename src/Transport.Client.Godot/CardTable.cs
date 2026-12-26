@@ -3,62 +3,47 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Transport.Simulation;
-using Resource = Transport.Simulation.Resource;
 
-// The player's hand and the cards to choose from. A card is dragged from the hand onto its target. Holds no game state.
+// The player's hand at the left edge and the cards to choose from. A card slides out under the pointer and is dragged
+// onto what receives it. Holds no game state.
 internal partial class CardTable : Control
 {
     // Raised when a card is released, with its number in the hand and the place on the screen.
     public event Action<int, Vector2>? Dropped;
     public event Action<int>? Taken;
-    private readonly HBoxContainer hand = new(), choice = new();
-    private readonly PanelContainer offer = new();
-    private readonly Label title = new() { HorizontalAlignment = HorizontalAlignment.Center };
+    // Whether what lies at a place on the screen accepts a card. Null if nothing there could.
+    public Func<int, Vector2, bool?> Accepts = (_, _) => null;
+    private readonly VBoxContainer hand = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private readonly HBoxContainer choice = new();
+    private readonly PopupWindow offer = new(closable: false), kinds = new("Which wagons?");
+    private Action<WagonKind>? picked;
     private string built = "";
-    private PanelContainer? ghost;
+    private CardFace? ghost, source;
     // Number in the hand of the card that is being dragged.
     public int? Held { get; private set; }
-    public int InHand => hand.GetChildCount();
-    private readonly PanelContainer kinds = new() { Visible = false };
-    private Action<WagonKind>? picked;
-    // The player decides what kind of wagons a card brings when it is played.
-    public void AskKind(Action<WagonKind> then) { picked = then; kinds.Show(); }
-    public bool Asking => kinds.Visible;
-    public void Pick(WagonKind kind) { kinds.Hide(); picked?.Invoke(kind); }
-    public int OnOffer => offer.Visible ? choice.GetChildCount() : 0;
+
+    // The player decides what kind of wagons a card brings when it is played. Closing the window keeps the card.
+    public void AskKind(Action<WagonKind> then) { picked = then; kinds.Open(); }
 
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
-        hand.AddThemeConstantOverride("separation", 8);
-        hand.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom, LayoutPresetMode.Minsize, 18);
-        (hand.GrowHorizontal, hand.GrowVertical) = (GrowDirection.Both, GrowDirection.Begin);
-        // Above the playback buttons, which end below.
-        (hand.OffsetTop, hand.OffsetBottom) = (hand.OffsetTop - 62, hand.OffsetBottom - 62);
+        hand.AddThemeConstantOverride("separation", 6);
         AddChild(hand);
-        offer.AddThemeStyleboxOverride("panel", GameBar.Panel("142638f4", 18, 14));
-        offer.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, 110);
-        offer.GrowHorizontal = GrowDirection.Both;
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 10);
+        Ui.Pin(hand, LayoutPreset.CenterLeft, 0);
+
         choice.AddThemeConstantOverride("separation", 12);
-        choice.Alignment = BoxContainer.AlignmentMode.Center;
-        column.AddChild(title);
-        column.AddChild(choice);
-        offer.AddChild(column);
+        offer.Body.AddChild(choice);
         AddChild(offer);
-        offer.Hide();
-        kinds.AddThemeStyleboxOverride("panel", GameBar.Panel("142638f4", 18, 14));
-        kinds.SetAnchorsAndOffsetsPreset(LayoutPreset.Center);
-        (kinds.GrowHorizontal, kinds.GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
+        Ui.Pin(offer, LayoutPreset.CenterTop, 110);
+
         var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 10);
-        line.AddChild(new Label { Text = "Which wagons?" });
-        foreach (var kind in Industry.WagonKinds) line.AddChild(GameBar.Button(kind.ToString(), $"For {Goods.Carries(kind)}", 80, () => Pick(kind)));
-        line.AddChild(GameBar.Button("Cancel", "Keep the card", 60, kinds.Hide));
-        kinds.AddChild(line);
+        foreach (var kind in Industry.WagonKinds)
+            line.AddChild(Ui.Button(kind.ToString(), $"For {Goods.Carries(kind)}", 80, () => { kinds.Close(); picked?.Invoke(kind); }));
+        kinds.Body.AddChild(line);
         AddChild(kinds);
+        Ui.Pin(kinds, LayoutPreset.Center);
     }
 
     public void Display(Industry industry)
@@ -66,92 +51,55 @@ internal partial class CardTable : Control
         string wanted = $"{string.Join(',', industry.Hand)} {industry.OffersMade} {string.Join(',', industry.Offers.Select(o => string.Join('/', o.Cards)))}";
         if (built == wanted) return;
         built = wanted;
-        kinds.Hide();
+        kinds.Close();
         Release();
         Clear(hand);
         Clear(choice);
-        for (int i = 0; i < industry.Hand.Length; i++)
+        // Equal cards lie on one another. The first of them is played.
+        foreach (var same in industry.Hand.Select((kind, i) => (Kind: kind, Number: i + 1)).GroupBy(c => c.Kind).OrderBy(g => g.Key))
         {
-            int number = i + 1;
-            var card = Card(industry.Hand[i], 118, 76);
-            card.TooltipText = Industry.GoesOnPlace(industry.Hand[i]) ? "Drag this card onto a place" : "Drag this card onto a depot";
-            card.MouseDefaultCursorShape = CursorShape.PointingHand;
-            card.GuiInput += input => { if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Lift(number, industry.Hand[number - 1]); };
-            hand.AddChild(card);
+            int number = same.First().Number;
+            var card = new CardFace(same.Key, same.Count()) { TooltipText = Industry.GoesOnPlace(same.Key) ? "Drag this card onto a place" : "Drag this card onto a depot" };
+            card.Clicked += () => Lift(number, card);
+            hand.AddChild(new Pocket(card));
         }
-        offer.Visible = !industry.Offers.IsEmpty;
-        if (!offer.Visible) return;
+        if (industry.Offers.IsEmpty) { offer.Close(); return; }
         int more = industry.Offers.Length - 1;
-        title.Text = $"Contract completed. Choose a card.{(more > 0 ? $"   {more} more to choose after this" : "")}";
-        for (int i = 0; i < industry.Offers[0].Cards.Length; i++)
+        offer.Title = $"Contract completed. Choose a card{(more > 0 ? $"   {more} more to choose after this" : "")}";
+        foreach (var (kind, i) in industry.Offers[0].Cards.Select((kind, i) => (kind, i)))
         {
-            int number = i + 1;
-            var kind = industry.Offers[0].Cards[i];
-            var card = Card(kind, 148, 104);
-            card.MouseDefaultCursorShape = CursorShape.PointingHand;
-            card.MouseEntered += () => card.AddThemeStyleboxOverride("panel", Face(kind, true));
-            card.MouseExited += () => card.AddThemeStyleboxOverride("panel", Face(kind, false));
-            card.GuiInput += input =>
-            {
-                if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
-                // The card disappears at once, so without this the click would go on to the map.
-                GetViewport().SetInputAsHandled();
-                Taken?.Invoke(number);
-            };
+            var card = new CardFace(kind);
+            card.Clicked += () => Taken?.Invoke(i + 1);
             choice.AddChild(card);
         }
-        // Containers measure their content on the next frame.
-        Callable.From(offer.ResetSize).CallDeferred();
+        offer.Open();
 
         static void Clear(Container box) { foreach (var child in box.GetChildren()) { box.RemoveChild(child); child.QueueFree(); } }
     }
 
-    // Each kind has a color of its own, away from the red and green of signals.
-    private static StyleBoxFlat Face(CardKind kind, bool bright)
-    {
-        var box = GameBar.Panel(kind switch { CardKind.Track => "8d6f4f", CardKind.Locomotive => "4d7590", CardKind.Wagons => "a8713c", CardKind.People => "a8527a", CardKind.Equipment => "76609c", _ => "5a6a8c" }, 10, 8, 8);
-        if (bright) box.BgColor = box.BgColor.Lightened(0.18f);
-        box.BorderColor = new Color("f3e4c2");
-        box.SetBorderWidthAll(2);
-        return box;
-    }
-
-    private static PanelContainer Card(CardKind kind, int width, int height)
-    {
-        var card = new PanelContainer { CustomMinimumSize = new(width, height) };
-        card.AddThemeStyleboxOverride("panel", Face(kind, false));
-        var text = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
-        foreach (var (line, size) in new[] { (kind.Title(), 17), (kind.Effect(), 13) })
-        {
-            var label = new Label { Text = line, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new(width - 24, 0) };
-            label.AddThemeFontSizeOverride("font_size", size);
-            text.AddChild(label);
-        }
-        card.AddChild(text);
-        return card;
-    }
-
-    private void Lift(int number, CardKind kind)
+    private void Lift(int number, CardFace card)
     {
         Release();
-        Held = number;
-        ghost = Card(kind, 118, 76);
-        ghost.MouseFilter = MouseFilterEnum.Ignore;
-        ghost.Modulate = new(1, 1, 1, 0.85f);
+        (Held, source) = (number, card);
+        ghost = new(card.Kind) { MouseFilter = MouseFilterEnum.Ignore };
         AddChild(ghost);
         Follow(GetGlobalMousePosition());
-        hand.GetChild<Control>(number - 1).Modulate = new(1, 1, 1, 0.3f);
+        card.Modulate = new(1, 1, 1, 0.4f);
     }
 
-    // The card hangs above the pointer, so that it does not hide the target.
-    private void Follow(Vector2 at) { if (ghost != null) ghost.Position = at - new Vector2(59, 96); }
+    // The card hangs above the pointer, so that it does not hide the target. Its edge says whether it can be played there.
+    private void Follow(Vector2 at)
+    {
+        if (ghost == null || Held is not { } number) return;
+        ghost.Position = at - new Vector2(CardFace.Area.X / 2, CardFace.Area.Y + 20);
+        ghost.Edge(Accepts(number, at) switch { true => Ui.Allowed, false => Ui.Refused, null => Ui.Text });
+    }
 
     private void Release()
     {
-        if (Held is { } held && held <= hand.GetChildCount()) hand.GetChild<Control>(held - 1).Modulate = Colors.White;
-        Held = null;
+        if (source != null) source.Modulate = Colors.White;
         ghost?.QueueFree();
-        ghost = null;
+        (Held, ghost, source) = (null, null, null);
     }
 
     public override void _Input(InputEvent input)
@@ -163,17 +111,78 @@ internal partial class CardTable : Control
             Release();
             // Back over the hand the player changed their mind.
             if (!hand.GetGlobalRect().HasPoint(up.Position)) Dropped?.Invoke(number, up.Position);
-            GetViewport().SetInputAsHandled();
+            // The event goes on to the card, which else would keep the mouse.
         }
     }
+}
 
-    // For checks. The same events as from the mouse.
-    public void Take(int number) => Click(choice.GetChild<Control>(number - 1), true);
-    public void Drag(int number, Vector2 to)
+// Holds a card at the edge of the screen, so that only its picture shows until the pointer is over it.
+internal partial class Pocket : Control
+{
+    public const int Shown = 62;
+    private readonly CardFace card;
+    private Tween? slide;
+
+    public Pocket(CardFace card)
     {
-        Click(hand.GetChild<Control>(number - 1), true);
-        _Input(new InputEventMouseMotion { Position = to });
-        _Input(new InputEventMouseButton { Pressed = false, ButtonIndex = MouseButton.Left, Position = to });
+        this.card = card;
+        (CustomMinimumSize, MouseFilter) = (new(Shown, CardFace.Area.Y), MouseFilterEnum.Ignore);
+        card.Position = new(Shown - CardFace.Area.X, 0);
+        AddChild(card);
+        // Overlaps the edge of the screen a little, so that there is no gap to the left.
+        card.MouseEntered += () => Slide(-8);
+        card.MouseExited += () => Slide(Shown - CardFace.Area.X);
     }
-    private static void Click(Control on, bool down) => on.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { Pressed = down, ButtonIndex = MouseButton.Left });
+
+    private void Slide(float to)
+    {
+        if (!IsInsideTree()) return;
+        slide?.Kill();
+        slide = CreateTween();
+        slide.TweenProperty(card, "position:x", to, 0.14).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+    }
+}
+
+// One card with its name, its effect and its picture at the right. The number counts equal ones.
+internal partial class CardFace : PanelContainer
+{
+    public static readonly Vector2 Area = new(214, 66);
+    public CardKind Kind { get; }
+    public event Action? Clicked;
+    private readonly StyleBoxFlat box = Ui.Box(new(Ui.Fill, 1), 14, 6, 8, Ui.Text, 2);
+
+    public CardFace(CardKind kind, int count = 1)
+    {
+        Kind = kind;
+        (CustomMinimumSize, MouseDefaultCursorShape) = (Area, CursorShape.PointingHand);
+        AddThemeStyleboxOverride("panel", box);
+        var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var words = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        words.AddThemeConstantOverride("separation", 0);
+        foreach (var label in new[] { Ui.Label(kind.Title(), 15), Ui.Label(kind.Effect(), Ui.SmallSize, Ui.Quiet) })
+        {
+            (label.AutowrapMode, label.MouseFilter, label.CustomMinimumSize) = (TextServer.AutowrapMode.WordSmart, MouseFilterEnum.Ignore, new(138, 0));
+            words.AddChild(label);
+        }
+        line.AddChild(words);
+        line.AddChild(new PictureView(Pictures.Of(kind), "", 34, Ui.Fill));
+        AddChild(line);
+        var badge = Ui.Badge();
+        Ui.Count(badge, count, 2);
+        (badge.SizeFlagsHorizontal, badge.SizeFlagsVertical) = (SizeFlags.ShrinkEnd, SizeFlags.ShrinkBegin);
+        AddChild(badge);
+        MouseEntered += () => box.BgColor = Ui.Hover;
+        MouseExited += () => box.BgColor = Ui.Fill;
+    }
+
+    public void Edge(Color color) { if (box.BorderColor != color) box.BorderColor = color; }
+
+    public override void _GuiInput(InputEvent input)
+    {
+        if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+        // The card can disappear at once, so without this the click would go on to the map.
+        AcceptEvent();
+        GetViewport().SetInputAsHandled();
+        Clicked?.Invoke();
+    }
 }

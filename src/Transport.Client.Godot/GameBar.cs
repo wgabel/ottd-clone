@@ -8,222 +8,134 @@ internal enum Tool { Track, Signals, Stations, Depots, Remove }
 // How the track tool lays track.
 internal enum Laying { Straight, Curved, Free }
 
-// The toolbar. Every action of the player that is not in a panel of its own. Holds no game state.
-internal partial class GameBar : PanelContainer
+// The bar at the bottom: tools, trains, contracts and the view. Holds no game state.
+internal partial class GameBar : SlideBar
 {
-    public static readonly int[] Speeds = [1, 2, 5, 10];
     // How tools and hints are called. The hints also name the key.
-    private static readonly (Tool Tool, Picture Icon, string Name, string Hint)[] Tools =
+    private static readonly (Tool Tool, Picture Icon, string Name, string Key, string Hint)[] Tools =
     [
-        (Tool.Track, Picture.Track, "Track", "Lay track (B)\nChoose above how it runs"),
-        (Tool.Signals, Picture.Signal, "Signals", "Signals (S)\nThey divide track into blocks, one train in each"),
-        (Tool.Stations, Picture.Station, "Stations", "Stations (T)\nTrains load and unload there, and your goods lie there"),
-        (Tool.Depots, Picture.Depot, "Depots", "Depots (D)\nYou create trains there, and trains turn round"),
-        (Tool.Remove, Picture.Remove, "Remove track", "Remove track (X)\nClick a part, or drag along the track to take a stretch")
+        (Tool.Track, Picture.Track, "Track", "B", "Lay track (B)\nThe list above chooses how it runs"),
+        (Tool.Signals, Picture.Signal, "Signals", "S", "Signals (S)\nThey divide track into blocks, one train in each"),
+        (Tool.Stations, Picture.Station, "Stations", "T", "Stations (T)\nTrains load and unload there, and your goods lie there"),
+        (Tool.Depots, Picture.Depot, "Depots", "D", "Depots (D)\nYou create trains there, and trains turn round"),
+        (Tool.Remove, Picture.Remove, "Remove track", "X", "Remove track (X)\nClick a part, or drag along the track to take a stretch")
     ];
-    private static readonly (Laying Way, Picture Icon, string Hint)[] Ways =
+    private static readonly (Laying Way, Picture Icon, string Name, string Hint)[] Ways =
     [
-        (Laying.Straight, Picture.Straight, "Straight track in steps\nClick where it starts, then where it ends"),
-        (Laying.Curved, Picture.Curved, "Bend of 90 degrees in steps\nClick the start, the corner and the end. Equal lines give a circle"),
-        (Laying.Free, Picture.Free, "Free track\nClick where it starts and ends. The shortest smooth shape is chosen")
+        (Laying.Straight, Picture.Straight, "Straight", "Straight track in steps\nClick where it starts, then where it ends"),
+        (Laying.Curved, Picture.Curved, "Bend", "Bend of 90 degrees in steps\nClick the start, the corner and the end. Equal lines give a circle"),
+        (Laying.Free, Picture.Free, "Free", "Free track\nClick where it starts and ends. The shortest smooth shape is chosen")
     ];
-    // Stands above the bar while the player holds the track tool.
-    private readonly PanelContainer ways = new() { TopLevel = true, Visible = false };
-    public event Action<Laying>? LayingChosen;
-    public bool IsLit(Laying way) => ways.Visible && icons[Ways.First(w => w.Way == way).Icon].Lit;
-    public static string Title(Tool tool) => Tools.First(t => t.Tool == tool).Name;
-    public event Action? UndoRequested, MapRequested, HomeRequested, PauseToggled, ContractsToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested;
+    public static string Title(Tool tool) => Of(tool).Name;
+    private static (Tool Tool, Picture Icon, string Name, string Key, string Hint) Of(Tool tool) => Tools.First(t => t.Tool == tool);
+
+    public event Action? UndoRequested, MapRequested, HomeRequested, ContractsToggled;
     public event Action<Tool>? ToolChosen;
-    public event Action<int>? SpeedChosen;
-    public event Action<string>? Asked;
-    public event Action<Control>? OptionsToggled;
-    private readonly Label time = new() { CustomMinimumSize = new Vector2(66, 0), HorizontalAlignment = HorizontalAlignment.Center };
-    private readonly Button[] speeds = new Button[Speeds.Length];
-    private readonly Dictionary<Picture, IconButton> icons = [];
-    // Stands above the bar, so that it never covers another button.
-    private readonly PanelContainer hintPanel = new() { TopLevel = true, ZIndex = 10, Visible = false, MouseFilter = MouseFilterEnum.Ignore };
-    private readonly Label hintText = new();
-    private (Control Button, Func<string> Text)? pointed;
-    public string Hint => hintPanel.Visible ? hintText.Text : "";
-    private ulong askedUntil;
+    public event Action<Laying>? LayingChosen;
+    public event Action<int>? TrainChosen;
+    private SlideMenu track = null!, buildings = null!, trains = null!, view = null!;
+    private readonly Label offers = Ui.Badge();
+    // The trains in their menu. The rows stay in place while only their words change, so that a click never misses.
+    private readonly List<(int Id, IconButton Row)> listed = [];
+    private Tool? held;
+
+    public GameBar() : base(true) { }
+
+    // The list of contracts hangs on this button.
+    public Control ContractsButton => this[Picture.Contracts];
     // -1 or 1 while a button to rotate is held down.
-    public int Turning => icons[Picture.Right].ButtonPressed ? 1 : icons[Picture.Left].ButtonPressed ? -1 : 0;
-    public bool IsLit(Tool tool) => icons[Tools.First(t => t.Tool == tool).Icon].Lit;
-
-    public bool IsSpeedLit => speeds.Any(s => s.HasMeta("on"));
-
-    // For demos and checks.
-    public string Explains(Picture icon)
-    {
-        icons[icon].EmitSignal(Control.SignalName.MouseEntered);
-        ShowHint();
-        string hint = Hint;
-        icons[icon].EmitSignal(Control.SignalName.MouseExited);
-        ShowHint();
-        return hint;
-    }
-
-    public bool Press(Picture icon)
-    {
-        if (icons[icon].Disabled || !icons[icon].Visible) return false;
-        icons[icon].EmitSignal(BaseButton.SignalName.Pressed);
-        return true;
-    }
-
-    // Hints appear in the colors of the other panels.
-    public static readonly Theme Hints = MakeHints();
-    private static Theme MakeHints()
-    {
-        var theme = new Theme();
-        var box = Panel("0e1b28", 12, 8, 7);
-        box.SetBorderWidthAll(1);
-        box.BorderColor = new("5b7f9f");
-        theme.SetStylebox("panel", "TooltipPanel", box);
-        return theme;
-    }
-
-    public static StyleBoxFlat Panel(string color, int horizontal = 16, int vertical = 10, int radius = 10)
-    {
-        var box = new StyleBoxFlat
-        {
-            BgColor = new Color(color), ContentMarginLeft = horizontal, ContentMarginRight = horizontal,
-            ContentMarginTop = vertical, ContentMarginBottom = vertical
-        };
-        box.SetCornerRadiusAll(radius);
-        return box;
-    }
+    public int Turning => this[Picture.Right].ButtonPressed ? 1 : this[Picture.Left].ButtonPressed ? -1 : 0;
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", Panel("142638ed", 8, 8));
-        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.Minsize, 18);
-        GrowVertical = GrowDirection.Begin;
-        Theme = Hints;
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 3);
-        AddChild(row);
-        hintPanel.AddThemeStyleboxOverride("panel", Hints.GetStylebox("panel", "TooltipPanel"));
-        hintPanel.AddChild(hintText);
-        AddChild(hintPanel);
-        foreach (var (tool, icon, _, hint) in Tools) Add(icon, hint, () => ToolChosen?.Invoke(tool));
-        Add(Picture.Undo, "Undo (Z)\nRemoves the latest track", () => UndoRequested?.Invoke());
-        ways.AddThemeStyleboxOverride("panel", Panel("142638ed", 8, 8));
-        AddChild(ways);
-        var above = new HBoxContainer();
-        above.AddThemeConstantOverride("separation", 3);
-        ways.AddChild(above);
-        foreach (var (way, icon, hint) in Ways) Add(icon, hint, () => LayingChosen?.Invoke(way), above);
-        Add(Picture.Contracts, "", () => ContractsToggled?.Invoke());
-        Gap();
+        base._Ready();
+        Row.AddThemeConstantOverride("separation", 18);
+        (track, buildings, trains, view) = (Menu(), Menu(), Menu(), Menu());
+
+        Large(Picture.Track, "Track", Of(Tool.Track).Hint, () => ToolChosen?.Invoke(Tool.Track));
+        foreach (var (way, icon, name, hint) in Ways) Add(track, icon, name, "", hint, () => LayingChosen?.Invoke(way), true);
+        AddTool(track, Tool.Remove);
+        Add(track, Picture.Undo, "Undo", "Z", "Undo (Z)\nRemoves the latest track", () => UndoRequested?.Invoke(), true);
+
+        Large(Picture.Signal, "Signals", Of(Tool.Signals).Hint, () => ToolChosen?.Invoke(Tool.Signals));
+
+        Large(Picture.Buildings, "Buildings", "Stations and depots", () => Slide(buildings, this[Picture.Buildings]));
+        AddTool(buildings, Tool.Stations);
+        AddTool(buildings, Tool.Depots);
+
+        Large(Picture.Train, "Trains", "All your trains", () => Slide(trains, this[Picture.Train]));
+
+        var contracts = Large(Picture.Contracts, "Contracts", "", () => ContractsToggled?.Invoke());
+        contracts.AddChild(offers);
+        offers.Position = new(32, -4);
+
+        Large(Picture.View, "View", "Turn and move the view", () => Slide(view, this[Picture.View]));
         // These two work as long as they are held down.
-        Add(Picture.Left, "Hold to rotate left (Q)", () => { });
-        Add(Picture.Right, "Hold to rotate right (E)", () => { });
-        Add(Picture.Map, "See as much as possible (M)", () => MapRequested?.Invoke());
-        Add(Picture.Home, "Back to the start (Home)", () => HomeRequested?.Invoke());
-        Gap();
-        Add(Picture.Pause, "", () => PauseToggled?.Invoke());
-        for (int i = 0; i < speeds.Length; i++)
-        {
-            int speed = Speeds[i];
-            string hint = $"{(speed == 1 ? "Normal speed" : $"{speed} times normal speed")} ({i + 1})";
-            speeds[i] = Button($"{speed}x", "", 36, () => SpeedChosen?.Invoke(speed), 6);
-            Explain(speeds[i], () => hint);
-            row.AddChild(speeds[i]);
-        }
-        row.AddChild(time);
-        Gap();
-        Add(Picture.New, "New game on another map", () =>
-        {
-            // Asked twice, because the current game is lost.
-            if (askedUntil < Time.GetTicksMsec())
-            {
-                askedUntil = Time.GetTicksMsec() + 3000;
-                Asked?.Invoke("Click again for a new game. What you have not saved is lost");
-                return;
-            }
-            askedUntil = 0;
-            NewRequested?.Invoke();
-        });
-        Add(Picture.Open, "Open a saved game (Ctrl+O)", () => OpenRequested?.Invoke());
-        Add(Picture.Save, "Save this game (Ctrl+S)", () => SaveRequested?.Invoke());
-        Add(Picture.Report, "Report a problem\nWrites a file with this game that you can send", () => ReportRequested?.Invoke());
-        Gap();
-        Add(Picture.Options, "How the picture looks", () => OptionsToggled?.Invoke(icons[Picture.Options]));
+        Add(view, Picture.Left, "Rotate left", "Q", "Hold to rotate left (Q)", () => { }, true);
+        Add(view, Picture.Right, "Rotate right", "E", "Hold to rotate right (E)", () => { }, true);
+        Add(view, Picture.Map, "Whole map", "M", "See as much as possible (M)", () => MapRequested?.Invoke(), true);
+        Add(view, Picture.Home, "Start", "Home", "Back to the start (Home)", () => HomeRequested?.Invoke(), true);
 
-        void Explain(Control button, Func<string> text)
+        Ui.Pin(this, LayoutPreset.CenterBottom, 10);
+
+        IconButton Large(Picture icon, string caption, string hint, Action action) => Add(new IconButton(icon, hint, action, Shape.Round, 48), caption);
+        void AddTool(SlideMenu menu, Tool tool)
         {
-            button.MouseEntered += () => pointed = (button, text);
-            button.MouseExited += () => { if (pointed?.Button == button) pointed = null; };
-        }
-        void Gap() => row.AddChild(new Control { CustomMinimumSize = new(2, 0) });
-        void Add(Picture icon, string hint, Action action, HBoxContainer? into = null)
-        {
-            var button = new IconButton(icon, hint);
-            button.Pressed += action;
-            Explain(button, () => button.Hint);
-            icons[icon] = button;
-            (into ?? row).AddChild(button);
+            var (_, icon, name, key, hint) = Of(tool);
+            Add(menu, icon, name, key, hint, () => ToolChosen?.Invoke(tool), true);
         }
     }
 
-    private void ShowHint()
+    public void Display(Tool? tool, Laying laying, bool full, int offered, bool contracts, bool undo, IReadOnlyList<TrainView> all)
     {
-        hintPanel.Visible = pointed != null;
-        if (pointed is not { } at) return;
-        hintText.Text = at.Text();
-        hintPanel.Size = hintPanel.GetCombinedMinimumSize();
-        hintPanel.Position = new(at.Button.GlobalPosition.X, (ways.Visible ? ways.GlobalPosition.Y : GlobalPosition.Y) - 8 - hintPanel.Size.Y);
-    }
-
-    // Buttons never take focus, so Space always means pause.
-    public static Button Button(string text, string hint, int width, Action action, int margin = 10)
-    {
-        var button = new Button
+        if (tool != held)
         {
-            Text = text, TooltipText = hint, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(width, 34)
-        };
-        button.AddThemeStyleboxOverride("normal", Panel("26405a", margin, 5, 6));
-        button.AddThemeStyleboxOverride("hover", Panel("35587a", margin, 5, 6));
-        button.AddThemeStyleboxOverride("pressed", Panel("ffda66", margin, 5, 6));
-        button.AddThemeStyleboxOverride("disabled", Panel("1c3044", margin, 5, 6));
-        button.AddThemeColorOverride("font_pressed_color", new Color("142638"));
-        button.Pressed += action;
-        return button;
-    }
-
-    public void Display(bool paused, int speed, long tick, Tool? held, Laying laying, bool full, int offered, bool contracts, bool undo, bool options)
-    {
-        foreach (var (tool, icon, _, _) in Tools) icons[icon].Lit = tool == held;
-        foreach (var (way, icon, _) in Ways) icons[icon].Lit = way == laying;
-        ways.Visible = held == Tool.Track;
-        ways.Size = ways.GetCombinedMinimumSize();
-        ways.Position = new(GlobalPosition.X, GlobalPosition.Y - 6 - ways.Size.Y);
-        icons[Picture.Station].Visible = icons[Picture.Contracts].Visible = full;
-        icons[Picture.Contracts].Lit = contracts;
-        icons[Picture.Contracts].Hint = $"Contracts (C)\n{(offered == 0 ? "None is" : $"{offered} {(offered == 1 ? "is" : "are")}")} waiting for your answer";
-        if (icons[Picture.Undo].Disabled == undo)
-        {
-            icons[Picture.Undo].Disabled = !undo;
-            icons[Picture.Undo].QueueRedraw();
+            held = tool;
+            // The menu of a tool follows it, also when a key was pressed.
+            if (tool is Tool.Track or Tool.Remove) track.OpenAt(this[Picture.Track], true); else track.Close();
+            if (tool is Tool.Stations or Tool.Depots) buildings.OpenAt(this[Picture.Buildings], true); else buildings.Close();
         }
-        icons[Picture.New].Lit = askedUntil > Time.GetTicksMsec();
-        icons[Picture.Options].Lit = options;
-        // The picture always shows what a click will do. No speed is marked while time stands still.
-        icons[Picture.Pause].Shown = paused ? Picture.Play : Picture.Pause;
-        icons[Picture.Pause].Hint = paused ? "Let time run (Space)" : "Pause (Space)";
+        foreach (var (each, icon, _, _, _) in Tools) this[icon].Lit = each == tool || each == Tool.Track && track.Visible;
+        foreach (var (way, icon, _, _) in Ways) this[icon].Lit = way == laying && tool == Tool.Track;
+        this[Picture.Buildings].Lit = buildings.Visible || tool is Tool.Stations or Tool.Depots;
+        this[Picture.Train].Lit = trains.Visible;
+        this[Picture.View].Lit = view.Visible;
+        this[Picture.Contracts].Lit = contracts;
+        this[Picture.Contracts].Hint = $"Contracts (C)\n{(offered == 0 ? "None is" : $"{offered} {(offered == 1 ? "is" : "are")}")} waiting for your answer";
+        this[Picture.Station].Visible = full;
+        this[Picture.Contracts].GetParent<Control>().Visible = full;
+        Ui.Count(offers, offered);
+        if (this[Picture.Undo].Disabled == undo)
+        {
+            this[Picture.Undo].Disabled = !undo;
+            this[Picture.Undo].QueueRedraw();
+        }
+        if (trains.Visible) List(all);
         ShowHint();
-        for (int i = 0; i < speeds.Length; i++) Mark(speeds[i], !paused && Speeds[i] == speed);
-        long seconds = tick / GameTime.TicksPerSecond;
-        time.Text = $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}";
-
-        static void Mark(Button button, bool on)
-        {
-            if (button.HasMeta("on") == on) return;
-            if (on) button.SetMeta("on", true); else button.RemoveMeta("on");
-            button.AddThemeStyleboxOverride("normal", Panel(on ? "ffda66" : "26405a", 6, 5, 6));
-            button.AddThemeStyleboxOverride("hover", Panel(on ? "ffe694" : "35587a", 6, 5, 6));
-            foreach (string state in new[] { "font_color", "font_hover_color" })
-                if (on) button.AddThemeColorOverride(state, new Color("142638")); else button.RemoveThemeColorOverride(state);
-        }
     }
+
+    private void List(IReadOnlyList<TrainView> all)
+    {
+        if (all.Count == 0 || !listed.Select(l => l.Id).SequenceEqual(all.Select(t => t.Id)))
+        {
+            trains.Clear();
+            listed.Clear();
+            if (all.Count == 0) trains.Note("No trains yet. Create one in a depot");
+            foreach (int id in all.Select(t => t.Id))
+                listed.Add((id, Explain(trains.Add(Picture.Train, "", "", "Show this train", () => TrainChosen?.Invoke(id)), trains)));
+        }
+        foreach (var (train, (_, row)) in all.Zip(listed)) row.Words = $"Train {train.Id}   {State(train)}";
+    }
+
+    private static string State(TrainView t) => t switch
+    {
+        { Mode: TrainMode.Crashed } => "crashed",
+        { Mode: TrainMode.Lost } => "no way",
+        { WaitingBlock: not null } => "waiting",
+        { Mode: TrainMode.Running, AtStation: true } => "loading",
+        { Mode: TrainMode.Running, Depot: not null } => "leaving",
+        { Mode: TrainMode.Running } => "running",
+        { Depot: not null } => "in a depot",
+        _ => "stopped"
+    };
 }

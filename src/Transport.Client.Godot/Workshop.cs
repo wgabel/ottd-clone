@@ -90,7 +90,7 @@ internal partial class Workshop : PanelContainer
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", GameBar.Panel("142638ed", 12, 10));
+        AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 12, 10));
         SetAnchorsAndOffsetsPreset(LayoutPreset.RightWide, LayoutPresetMode.Minsize, 18);
         GrowHorizontal = GrowDirection.Begin;
         var all = new VBoxContainer { CustomMinimumSize = new(330, 0) };
@@ -110,7 +110,7 @@ internal partial class Workshop : PanelContainer
         Button Row(params (string Text, string Hint, Action Action)[] buttons)
         {
             var row = new HBoxContainer();
-            var made = buttons.Select(b => GameBar.Button(b.Text, b.Hint, 100, b.Action)).ToArray();
+            var made = buttons.Select(b => Ui.Button(b.Text, b.Hint, 100, b.Action)).ToArray();
             foreach (var button in made) { button.SizeFlagsHorizontal = SizeFlags.ExpandFill; row.AddChild(button); }
             all.AddChild(row);
             return made[0];
@@ -123,7 +123,7 @@ internal partial class Workshop : PanelContainer
         var on = new CheckBox { TooltipText = step.Hint, FocusMode = FocusModeEnum.None };
         on.Toggled += value => Use(step.Set(Design, value));
         var body = new VBoxContainer { Visible = false };
-        var name = GameBar.Button("", step.Hint, 0, () => { body.Visible = !body.Visible; Update(); });
+        var name = Ui.Button("", step.Hint, 0, () => { body.Visible = !body.Visible; Update(); });
         name.Alignment = HorizontalAlignment.Left;
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(on);
@@ -151,7 +151,7 @@ internal partial class Workshop : PanelContainer
             SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Pass
         };
         var number = new Label { CustomMinimumSize = new(46, 0), HorizontalAlignment = HorizontalAlignment.Right };
-        var reset = GameBar.Button("x", "Back to the first number", 26, () => Use(knob.Set(Design, knob.Get(Kind.Usual))));
+        var reset = Ui.Button("x", "Back to the first number", 26, () => Use(knob.Set(Design, knob.Get(Kind.Usual))));
         foreach (Control part in new Control[] { name, slider, number, reset }) row.AddChild(part);
         list.AddChild(row);
         // Land is made again when the slider is released, paint at once.
