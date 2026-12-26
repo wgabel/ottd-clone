@@ -33,6 +33,10 @@ public abstract record LandRecipe
 {
     // No land rises above this many metres, for medium height.
     internal abstract double Highest { get; }
+    // No land lies below this many metres. Only craters go below the plain.
+    internal virtual double Lowest => 0;
+    // What all heights are multiplied with. Land with 0 is flat.
+    internal virtual double Scale(LandShape shape) => shape.Scale;
     internal abstract ILandShapes Shapes(uint seed);
 }
 
@@ -40,6 +44,8 @@ public abstract record LandRecipe
 internal interface ILandShapes
 {
     double Height(double x, double y);
+    // How burnt a place is, from 0 to 1.
+    double Scorch(double x, double y) => 0;
 }
 
 // Bare reaches 1 where rock begins and passes it inside. Clients draw the same border.
@@ -70,7 +76,7 @@ public sealed class Relief
     public Relief(uint seed, LandShape shape, LandRecipe? recipe = null)
     {
         Recipe = recipe ?? MountainRecipe.Game;
-        (this.shape, scale, shapes) = (shape, shape.Scale, Recipe.Shapes(seed));
+        (this.shape, scale, shapes) = (shape, Recipe.Scale(shape), Recipe.Shapes(seed));
         Water = new(seed, shape);
         pieces = new(IsFlat ? 1 : 1 << 14, Make);
     }
@@ -83,6 +89,9 @@ public sealed class Relief
     public bool IsEmpty => IsFlat && Water.IsDry;
     // No land rises above this many metres.
     public int Highest => (int)Math.Ceiling(Recipe.Highest * scale);
+    public int Lowest => (int)Math.Floor(Recipe.Lowest * scale);
+    // How burnt a place is, from 0 to 1. Only a look.
+    public double Scorch(double x, double y) => IsFlat ? 0 : shapes.Scorch(x, y);
 
     public LandPoint At(double x, double y)
     {

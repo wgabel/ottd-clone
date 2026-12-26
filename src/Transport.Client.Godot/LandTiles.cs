@@ -35,9 +35,9 @@ internal sealed class LandTile
         var mesh = Sketch.Arrays();
         mesh[(int)Mesh.ArrayType.Vertex] = corners.Select(c => new Vector3((float)c.X, (float)c.Height, (float)c.Y)).ToArray();
         mesh[(int)Mesh.ArrayType.Normal] = corners.Select(c => new Vector3((float)c.NormalX, 1, (float)c.NormalY).Normalized()).ToArray();
-        // The shader reads how bare the land is, whether somebody dug here, how deep it lies and where the gullies are.
+        // The shader reads how bare the land is, whether somebody dug here, how deep it lies, how burnt it is and where the gullies are.
         mesh[(int)Mesh.ArrayType.TexUV] = corners.Select(c => new Vector2((float)c.Bare, c.Dug ? 1 : 0)).ToArray();
-        mesh[(int)Mesh.ArrayType.TexUV2] = corners.Select(c => new Vector2((float)c.Foot, 0)).ToArray();
+        mesh[(int)Mesh.ArrayType.TexUV2] = corners.Select(c => new Vector2((float)c.Foot, (float)c.Scorch)).ToArray();
         mesh[(int)Mesh.ArrayType.Custom0] = corners.SelectMany(c => new[] { (float)c.Large.Across, (float)c.Large.Down, (float)c.Small.Across, (float)c.Small.Down }).ToArray();
         mesh[(int)Mesh.ArrayType.Index] = triangles.ToArray();
         return mesh;

@@ -324,7 +324,7 @@ public partial class Main : Node3D
         else if (notice == null) noticeUntil = 0;
         if (Time.GetTicksMsec() < captionDue) return;
         captionDue = Time.GetTicksMsec() + 100;
-        if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place    C compare    Q/E rotate    Drag pan    Wheel zoom    F10 style"; return; }
+        if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    Q/E rotate    Drag pan    Wheel zoom    F10 style"; return; }
         caption.Text = notice ?? Hint();
     }
 
@@ -350,7 +350,7 @@ public partial class Main : Node3D
     {
         files.FileMode = save ? FileDialog.FileModeEnum.SaveFile : FileDialog.FileModeEnum.OpenFile;
         files.Title = $"{(save ? "Save" : "Open")} {(workshop != null ? "design" : "game")}";
-        if (save && string.IsNullOrEmpty(files.CurrentFile)) files.CurrentFile = workshop != null ? "my.mountains.json" : "railway.rail.json";
+        if (save && string.IsNullOrEmpty(files.CurrentFile)) files.CurrentFile = workshop != null ? $"my.{workshop.Kind.Extension}" : "railway.rail.json";
         files.PopupCentered(new Vector2I(820, 520));
     }
 
@@ -454,9 +454,12 @@ public partial class Main : Node3D
         camera.LookAt(focus);
         // Shadows keep their shape only when the map behind them is fine. For this kind of camera Godot stretches the
         // map from the near to the far plane, so both stay close to the tallest things and the ground in the picture.
-        float away = camera.Position.DistanceTo(focus);
+        float away = camera.Position.DistanceTo(focus), far = away + half + 10 - Land.Lowest / Away.Normalized().Y;
         camera.Near = Mathf.Max(0.05f, away - half - rise - 40);
-        camera.Far = sun.DirectionalShadowMaxDistance = away + half + 10;
+        camera.Far = sun.DirectionalShadowMaxDistance = far;
+        // Nothing else is as far away as the plain is moved.
+        if (Land.Lowest < 0) camera.Far *= 2;
+        Ink.MovePlain(Land.Lowest < 0 ? far : 0);
         sun.ShadowEnabled = zoom <= 800;
     }
 
@@ -753,8 +756,9 @@ public partial class Main : Node3D
     {
         var plain = Ground(pixel);
         int high = Land.Highest;
-        if (high == 0) return new(plain.X, plain.Z);
+        if (high == 0 && Land.Lowest == 0) return new(plain.X, plain.Z);
         var start = new Vector2(plain.X, plain.Z) + Toward * high;
+        // Craters lie below the plain. There the line goes on behind it, and only the workshop has them, without track.
         var line = new Rect2(plain.X, plain.Z, 0, 0).Expand(start).Grow((float)Earthworks.Reach);
         var near = railway.Tracks.Where(t => t.Path.Within(line.GetCenter().X, line.GetCenter().Y, line.Size.Length() / 2)).Select(Scenery.Of);
         var (x, y) = new Earthworks(Land, [.. near], workshop?.Gullies).Hit(start.X, start.Y, high, -Toward.X, -Toward.Y);
@@ -815,7 +819,7 @@ public partial class Main : Node3D
     }
 
     // The network must stay readable, so only the workshop, which has none, shows more.
-    private float Widest => workshop == null ? SceneryTiles.Widest : 8000;
+    private float Widest => workshop?.Kind.Widest ?? SceneryTiles.Widest;
 
     // As much as possible, seen from above the start.
     private void ShowAll()

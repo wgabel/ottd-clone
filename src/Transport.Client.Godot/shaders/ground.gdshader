@@ -7,6 +7,10 @@ render_mode ambient_light_disabled, specular_disabled;
 #include "land.gdshaderinc"
 uniform sampler2D shown : repeat_disable, filter_linear;
 uniform bool show_map;
+// The plain is drawn this far behind everything else, so that hollows show in front of it. The camera has no perspective, so it
+// looks the same there. 0 in worlds without land below the plain.
+global uniform float behind;
+varying flat float moved;
 uniform sampler2D dabs : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float span;
 uniform float reach;
@@ -16,6 +20,8 @@ varying vec3 up;
 varying vec2 bare;
 // How deep the place lies below its surroundings.
 varying float foot;
+// How burnt it is.
+varying float burnt;
 // Gullies in rock of two sizes, see Erosion.cs.
 varying vec4 gully;
 varying vec3 shade;
@@ -194,6 +200,17 @@ vec3 sloped(vec3 c, vec2 p, vec3 n, float k, float own, float metres) {
 	return c;
 }
 
+// Bare earth around soot. The edges are made of dabs, so they fray like those of sand.
+vec3 scorched(vec3 c, vec2 p, vec4 d, float tone, float metres) {
+	float much = burnt + (d.b - 0.5) * 0.5 + (noise(p * 0.11 + 65.0) - 0.5) * 0.5, detail = 1.0 - smoothstep(0.2, 0.8, metres);
+	if (much > 0.3) c = mix(earth[0], earth[1], step(0.5, tone + (d.b - 0.5) * 0.4));
+	else if (much > 0.18 && d.b > 0.5) c = mix(c, earth[1], 0.55);
+	if (much > 0.62) c = mix(c, tone_deep, 0.45);
+	if (much > 0.9) c = mix(c, tone_deep, 0.35);
+	// Stones that the impact threw out.
+	return mix(c, earth[3], detail * step(0.9, noise(p * 1.7 + 27.0)) * step(0.25, much) * 0.7);
+}
+
 // Strength of the ink on models, see ink.gdshader. Lines in gullies follow it.
 global uniform vec2 ink;
 
@@ -239,7 +256,11 @@ void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	up = NORMAL;
 	bare = UV;
-	foot = UV2.x;
+	// Only the plain is marked with -1.
+	foot = max(UV2.x, 0.0);
+	moved = UV2.x < 0.0 ? behind : 0.0;
+	VERTEX -= INV_VIEW_MATRIX[2].xyz * moved;
+	burnt = UV2.y;
 	gully = CUSTOM0;
 }
 
@@ -255,7 +276,7 @@ void fragment() {
 	// A steep wall is earth down to its foot.
 	bool dug = bare.y > (face.y < 0.8 ? 0.02 : 0.5), rock = bare.x + (layer_paint ? (d.b - 0.5) * 0.10 + (noise(at.xz * 0.55) - 0.5) * 0.10 : 0.0) > 1.0 && !dug;
 	vec3 n = dug ? face : normalize(up);
-	float k = dot(n, sun), lean = at.y > 0.0 ? (k - sun.y) * 3.6 + min(at.y, 60.0) * 0.003 : 0.0;
+	float k = dot(n, sun), lean = at.y != 0.0 ? (k - sun.y) * 3.6 + min(at.y, 60.0) * 0.003 : 0.0;
 	// How many metres away the nearest shore is, see Water.Inside. Far from any lake every sample is the same.
 	float level = textureLod(shores, on_sheet(at.xz), 0.0).r, inside = -1000.0;
 	if (level > -0.24) {
@@ -266,7 +287,8 @@ void fragment() {
 	vec3 c;
 	if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
 	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
-	if (layer_paint && !dug && at.y > 0.0) c = mix(sloped(c, p, n, k, d.b, metres), c, calm * 0.4);
+	if (layer_paint && !dug && at.y != 0.0) c = mix(sloped(c, p, n, k, d.b, metres), c, calm * 0.4);
+	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);
 	if (!rock && !dug && level > -0.24) c = layer_paint ? lake(c, p, d, inside, metres, much) : level > 0.0 ? water[1] : c;
 	if (show_map) {
 		// Ten steps from sand to deep blue. Red and green belong to signals.
@@ -287,11 +309,12 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	EMISSION = shade;
+	if (moved > 0.0) LIGHT_VERTEX = VERTEX + vec3(0.0, 0.0, moved);
 	if (layer_paint) {
 		// Brushed borders of shadows. On a slope the point moves along the surface and never into it, or it would shade itself.
 		vec3 off = vec3(b * 1.6, 0.0, (noise(at.xz * 2.1) - 0.5) * 1.6), flatly = normalize(up);
-		if (at.y > 0.0) off += flatly * (0.25 + 1.2 * (1.0 - flatly.y) - dot(off, flatly));
-		LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(off, 0.0)).xyz;
+		if (at.y != 0.0) off += flatly * (0.25 + 1.2 * (1.0 - flatly.y) - dot(off, flatly));
+		LIGHT_VERTEX = VERTEX + vec3(0.0, 0.0, moved) + (VIEW_MATRIX * vec4(off, 0.0)).xyz;
 	}
 }
 
