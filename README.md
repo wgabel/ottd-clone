@@ -196,7 +196,7 @@ The [example](examples/hills.rail) shows each refusal and runs a train over a hi
 
 ### Try other mountains
 
-The mountain workshop is a development tool, not a part of the finished game. Start it with `Play.cmd --mountain-workshop`, followed by `low` or `tall` for another height than medium. It opens an empty world whose mountains are made in a new way, which the game does not use yet. One main shape decides where every mountain, its summit and the valleys around it are. All other steps add detail in proportion to it.
+The mountain workshop is a development tool, not a part of the finished game. Start it with `Play.cmd --mountain-workshop`, followed by `low` or `tall` for another height than medium. It opens an empty world whose mountains are made in a new way, which the game does not use yet. One main shape decides where every mountain, its summit and the valleys around it are. Spurs run down its slopes from the main crest, with smaller ones on their sides. All other steps add detail in proportion to it. Ridges, crags and grooves are an older way to add detail. They are switched off at first and can be mixed in.
 
 - Switch a step off to see what it adds. Click its name to open its sliders. A star marks a changed step.
 - Land is made again when you release a slider, first where you look. Paint changes at once.

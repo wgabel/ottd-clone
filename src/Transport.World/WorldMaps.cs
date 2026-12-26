@@ -30,7 +30,7 @@ public static class WorldMaps
         MountainGaps = new("mountain gaps", 480, Mountains),
         MountainPeaks = new("mountain peaks", 330, Mountains),
         // The main shape of single mountains. Only the mountain workshop reads it so far.
-        MountainMass = new("mountain mass", 900, Mountains),
+        MountainMass = new("mountain mass", 1400, Mountains),
         Moisture = new("moisture", 1500),
         TreeType = new("tree type", 600, Moisture),
         Clearings = new("clearings", 170, Moisture),

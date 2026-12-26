@@ -366,7 +366,7 @@ internal static class TerrainTests
     {
         const int side = 260;
         var usual = MassifRecipe.Usual;
-        var plain = usual with { Ridges = false, Bumps = false, Crags = false, Grooves = false, Ledges = false, Tables = false };
+        var plain = usual with { Spurs = false, Bumps = false, Crags = false, Grooves = false, Ledges = false, Tables = false };
         double[] Heights(LandRecipe recipe, int part = side)
         {
             var land = new Relief(Seed, new(Mountains.Medium), recipe);
@@ -402,13 +402,13 @@ internal static class TerrainTests
         var few = Heights(usual, small);
         MassifRecipe[] without =
         [
-            usual with { Regions = false }, usual with { Shape = false }, usual with { Profile = false }, usual with { Ridges = false }, usual with { Bumps = false },
-            usual with { Crags = false }, usual with { Grooves = false }, usual with { Ledges = false }, usual with { Tables = false }
+            usual with { Regions = false }, usual with { Shape = false }, usual with { Profile = false }, usual with { Spurs = false }, usual with { Ridges = true }, usual with { Bumps = false },
+            usual with { Crags = true }, usual with { Grooves = true }, usual with { Ledges = false }, usual with { Tables = false }
         ];
         foreach (var recipe in without) if (Heights(recipe, small).SequenceEqual(few)) throw new Exception($"Nothing changes with {recipe}");
         MassifRecipe[] ends =
         [
-            usual with { Height = 600, BumpHeight = 200, CragHeight = 150, Steepness = 1 }, usual with { Height = 600, Steepness = 5, RidgeDepth = 0.95, ShapeSize = 300 },
+            usual with { Height = 600, BumpHeight = 200, Crags = true, CragHeight = 150, Steepness = 1, SpurSize = 100, SpurShrink = 0.8 }, usual with { Height = 600, Steepness = 5, Ridges = true, RidgeDepth = 0.95, ShapeSize = 300, SpurDepth = 0.95, SpurVariation = 1, SpurBranching = 3 },
             usual with { Height = 50, TableShare = 1, TableHeight = 200 }, usual with { Profile = false, LedgeHeight = 150, LedgeSize = 20, LedgeStrength = 1, GrooveDepth = 0 }, usual with { LedgeHeight = 150, LedgeSize = 600, LedgeStrength = 1 }
         ];
         foreach (var recipe in ends) Heights(recipe, small);
