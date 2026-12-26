@@ -522,7 +522,7 @@ public partial class Main
         ShowScenery(true);
         float usual = scenery.Top;
         // Every slider and switch changes only its own number, and a design survives its file.
-        bool turned = same && !Old() && usual > 100 && Workshop.Steps.All(s => s.Get(MountainDesign.Usual) && s.Set(MountainDesign.Usual, false) != MountainDesign.Usual && s.Knobs.All(k =>
+        bool turned = same && !Old() && usual > 100 && Workshop.Steps.All(s => s.Set(MountainDesign.Usual, !s.Get(MountainDesign.Usual)) != MountainDesign.Usual && s.Knobs.All(k =>
         {
             double was = k.Get(MountainDesign.Usual), to = was == k.To ? k.From : k.To;
             var next = k.Set(MountainDesign.Usual, to);

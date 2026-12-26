@@ -174,7 +174,7 @@ internal partial class Workshop : PanelContainer
         updates.Add(() =>
         {
             on.SetPressedNoSignal(step.Get(Design));
-            bool changed = !step.Get(Design) || step.Knobs.Any(k => k.Get(Design) != k.Get(MountainDesign.Usual));
+            bool changed = step.Get(Design) != step.Get(MountainDesign.Usual) || step.Knobs.Any(k => k.Get(Design) != k.Get(MountainDesign.Usual));
             name.Text = $"{(body.Visible ? "-" : "+")}  {step.Name}{(changed ? " *" : "")}";
         });
         foreach (var knob in step.Knobs) Add(body, knob);

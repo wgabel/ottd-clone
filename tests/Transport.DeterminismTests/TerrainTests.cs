@@ -364,7 +364,7 @@ internal static class TerrainTests
     // The new way to make mountains, so far only for the workshop. Details must follow the main shape.
     private static void Massifs()
     {
-        const int side = 260;
+        const int side = 340;
         var usual = MassifRecipe.Usual;
         var plain = usual with { Spurs = false, Bumps = false, Crags = false, Grooves = false, Ledges = false, Tables = false };
         double[] Heights(LandRecipe recipe, int part = side)
