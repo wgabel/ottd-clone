@@ -31,7 +31,7 @@ internal partial class ContractPanel : Control
         line.AddChild(Ui.Button("Later", "It stays in the list of contracts", 60, news.Close));
         news.Body.AddChild(line);
         AddChild(news);
-        Ui.Pin(news, LayoutPreset.CenterTop, 70);
+        Ui.Pin(news, LayoutPreset.CenterTop, 170);
         rows.AddThemeConstantOverride("separation", 6);
         rows.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(rows);

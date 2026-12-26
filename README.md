@@ -2,7 +2,7 @@
 
 A railway game whose simulation runs without graphics. Start with a small farm, one train and some steel in a ruined land. Swap food for coal and coal for steel, and use the steel for more track and trains. Help a city grow to bring people back.
 
-![A train passes a coal mine on its way home with steel](docs/game.jpg)
+![A coal mine beside the track, with the two bars and the cards of the player](docs/game.jpg)
 
 > **This is the third sprint.** It is a complete but barebones game. All its numbers are first guesses.
 
@@ -89,6 +89,8 @@ A completed contract lets you choose one of three cards. Drag a card from the bo
 | Longer trains | A depot | Every train can have one more wagon |
 
 ## Use the bars
+
+![The bar at the bottom with the list of the track tool](docs/toolbar.png)
 
 The whole game can be played with the mouse. Point at a button to see what it does and which key does the same. Some buttons slide out a list of smaller ones. Click the button again, the land or `Esc` to close it.
 

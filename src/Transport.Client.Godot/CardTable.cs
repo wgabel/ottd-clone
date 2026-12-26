@@ -36,7 +36,7 @@ internal partial class CardTable : Control
         choice.AddThemeConstantOverride("separation", 12);
         offer.Body.AddChild(choice);
         AddChild(offer);
-        Ui.Pin(offer, LayoutPreset.CenterTop, 110);
+        Ui.Pin(offer, LayoutPreset.CenterTop, 230);
 
         var line = new HBoxContainer();
         foreach (var kind in Industry.WagonKinds)
@@ -59,7 +59,7 @@ internal partial class CardTable : Control
         foreach (var same in industry.Hand.Select((kind, i) => (Kind: kind, Number: i + 1)).GroupBy(c => c.Kind).OrderBy(g => g.Key))
         {
             int number = same.First().Number;
-            var card = new CardFace(same.Key, same.Count()) { TooltipText = Industry.GoesOnPlace(same.Key) ? "Drag this card onto a place" : "Drag this card onto a depot" };
+            var card = new CardFace(same.Key, same.Count());
             card.Clicked += () => Lift(number, card);
             hand.AddChild(new Pocket(card));
         }
@@ -129,8 +129,8 @@ internal partial class Pocket : Control
         (CustomMinimumSize, MouseFilter) = (new(Shown, CardFace.Area.Y), MouseFilterEnum.Ignore);
         card.Position = new(Shown - CardFace.Area.X, 0);
         AddChild(card);
-        // Overlaps the edge of the screen a little, so that there is no gap to the left.
-        card.MouseEntered += () => Slide(-8);
+        // Hides only its edge, so that there is no gap to the left.
+        card.MouseEntered += () => Slide(-2);
         card.MouseExited += () => Slide(Shown - CardFace.Area.X);
     }
 

@@ -21,6 +21,7 @@ internal abstract partial class SlideBar : PanelContainer
 
     public override void _Ready()
     {
+        MouseForcePassScrollEvents = false;
         AddChild(Row);
         hintPanel.AddThemeStyleboxOverride("panel", Ui.Theme.GetStylebox("panel", "TooltipPanel"));
         hintPanel.AddChild(hintText);
