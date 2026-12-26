@@ -38,6 +38,8 @@ uniform vec3 crease;
 uniform vec3 water[3];
 uniform vec3 ripple;
 uniform vec3 mud[3];
+// Beaches and dunes.
+uniform vec3 sand[3];
 uniform float ash_from = 140.0;
 // Width and strength of the ink and the contrast between light and shade, see RockPaint in Workshop.cs.
 uniform vec3 rock_look = vec3(1.0);
@@ -64,13 +66,36 @@ vec3 swampy(vec3 c, float swamp, vec2 p, vec4 d, float v, float w, float metres)
 	return m;
 }
 
+// How sandy a place is. Dry land has sand by itself and a shore needs less dryness, see Planting.Sand. Inside tells how many
+// metres away the shore is, negative on land.
+float sandy(vec2 spot, float inside) { return clamp(textureLod(dryness, on_sheet(spot), 0.0).r + 2.45 * clamp(1.0 + inside / 26.0, 0.0, 1.0), 0.0, 1.0); }
+
+// Flat sand in large quiet shapes, with short straight strokes for the ripples that wind leaves. Its edge is made of dabs.
+vec3 dunes(vec3 c, float much, vec2 p, vec4 d, float v, float w, float metres) {
+	if (much <= 0.0) return c;
+	much += (d.b - 0.5) * 0.45 + (noise(p * 0.09 + 25.0) - 0.5) * 0.45;
+	if (much < 0.42) return much > 0.30 && d.b > 0.45 ? mix(c, sand[0], 0.45) : c;
+	float tone = noise(p * vec2(0.022, 0.05) + 52.0) * 0.7 + (d.b > 0.7 ? w : v) * 0.3, detail = 1.0 - smoothstep(0.2, 0.7, metres);
+	vec3 s = tone < 0.40 ? mix(sand[0], sand[1], 0.6) : tone < 0.58 ? sand[1] : sand[2];
+	// Ripples lie in groups, with a dark stroke and a light one below it.
+	float group = noise(p * 0.035 + 71.0), row = noise(vec2(p.x * 0.16, p.y * 1.15) + 14.0), lit_row = noise(vec2(p.x * 0.16, (p.y - 0.45) * 1.15) + 14.0);
+	if (group > 0.42) {
+		if (row > 0.70) s = mix(s, sand[0] * 0.92, 0.75 * detail);
+		else if (lit_row > 0.70) s = mix(s, sand[2] * 1.05, 0.7 * detail);
+	}
+	// Pebbles.
+	return mix(s, sand[0] * 0.72, detail * step(0.9, noise(p * 2.4 + 12.0)) * 0.6);
+}
+
 // Flat paint of a lake, darker towards the deep, with pale pen strokes that follow the shore. Outside is a strip of wet earth.
 // Inside tells how many metres away the shore is, negative on land.
-vec3 lake(vec3 c, vec2 p, vec4 d, float inside, float metres) {
+vec3 lake(vec3 c, vec2 p, vec4 d, float inside, float metres, float much) {
 	float torn = inside + ((d.b - 0.5) * 1.6 + (noise(p * 0.55) - 0.5) * 1.4) * (1.0 + smoothstep(0.3, 2.0, metres) * 3.0), detail = 1.0 - smoothstep(0.35, 1.1, metres);
 	if (torn < 0.0) {
-		if (torn > -3.2) c = mix(c, mix(earth[0], earth[1], step(0.5, d.b)), 0.8);
-		else if (torn > -6.5 && d.b > 0.55) c = mix(c, earth[1], 0.45);
+		// Wet sand on a beach.
+		bool beach = much > 0.5;
+		if (torn > -3.2) c = mix(c, beach ? sand[0] * 0.82 : mix(earth[0], earth[1], step(0.5, d.b)), 0.8);
+		else if (torn > -6.5 && d.b > 0.55) c = mix(c, beach ? sand[0] : earth[1], 0.45);
 		return c;
 	}
 	float far = inside + (d.b - 0.5) * 9.0 + (noise(p * 0.03 + 8.0) - 0.5) * 16.0;
@@ -87,7 +112,7 @@ vec3 lake(vec3 c, vec2 p, vec4 d, float inside, float metres) {
 }
 
 // Spot is the place in the world. P and q are shifted, so that every world has its own strokes.
-vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm, float lean, float high) {
+vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm, float lean, float high, float much) {
 	vec4 here = textureLod(soil, on_sheet(spot), 0.0);
 	float broad = noise(p * vec2(0.017, 0.022) + 5.0), fine = noise(p * vec2(0.09, 0.14) + 31.0);
 	float w = noise(q * vec2(0.017, 0.022) + 5.0) * 0.6 + noise(q * vec2(0.09, 0.14) + 31.0) * 0.4 + (d.b - 0.5) * 0.3;
@@ -142,6 +167,7 @@ vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm, float 
 		// A thin broken line of shade below the blades.
 		if (depth < 0.22 && noise(p * 0.9 + 60.0) > 0.36) c = mix(c, c * tone_shade, detail);
 	}
+	if (kind < 2) c = dunes(c, much, p, d, v, w, metres);
 	c = swampy(c, textureLod(shores, on_sheet(spot), 0.0).g, p, d, v, w, metres);
 	// From high above, patches stay but their contrast goes.
 	c = mix(c, mix(mix(grass[1], grass[2], 0.3), c, 0.62), calm);
@@ -230,20 +256,18 @@ void fragment() {
 	bool dug = bare.y > (face.y < 0.8 ? 0.02 : 0.5), rock = bare.x + (layer_paint ? (d.b - 0.5) * 0.10 + (noise(at.xz * 0.55) - 0.5) * 0.10 : 0.0) > 1.0 && !dug;
 	vec3 n = dug ? face : normalize(up);
 	float k = dot(n, sun), lean = at.y > 0.0 ? (k - sun.y) * 3.6 + min(at.y, 60.0) * 0.003 : 0.0;
+	// How many metres away the nearest shore is, see Water.Inside. Far from any lake every sample is the same.
+	float level = textureLod(shores, on_sheet(at.xz), 0.0).r, inside = -1000.0;
+	if (level > -0.24) {
+		vec2 s = on_sheet(at.xz), e = vec2(8.0 / extent, 0.0);
+		inside = level / max(length(vec2(textureLod(shores, s + e.xy, 0.0).r - textureLod(shores, s - e.xy, 0.0).r, textureLod(shores, s + e.yx, 0.0).r - textureLod(shores, s - e.yx, 0.0).r)) / 16.0, 0.0004);
+	}
+	float much = sandy(at.xz, inside);
 	vec3 c;
 	if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
-	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1])) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
+	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
 	if (layer_paint && !dug && at.y > 0.0) c = mix(sloped(c, p, n, k, d.b, metres), c, calm * 0.4);
-	if (!rock && !dug) {
-		vec2 s = on_sheet(at.xz), e = vec2(8.0 / extent, 0.0);
-		float level = textureLod(shores, s, 0.0).r;
-		// Far from any lake every sample is the same.
-		if (level > -0.24) {
-			float rise = length(vec2(textureLod(shores, s + e.xy, 0.0).r - textureLod(shores, s - e.xy, 0.0).r, textureLod(shores, s + e.yx, 0.0).r - textureLod(shores, s - e.yx, 0.0).r)) / 16.0;
-			float inside = level / max(rise, 0.0004);
-			c = layer_paint ? lake(c, p, d, inside, metres) : level > 0.0 ? water[1] : c;
-		}
-	}
+	if (!rock && !dug && level > -0.24) c = layer_paint ? lake(c, p, d, inside, metres, much) : level > 0.0 ? water[1] : c;
 	if (show_map) {
 		// Ten steps from sand to deep blue. Red and green belong to signals.
 		float share = floor(textureLod(shown, on_sheet(at.xz), 0.0).r * 9.99) / 9.0;

@@ -39,6 +39,16 @@ public sealed class Water
         return (Sample(i, j) * (1 - u) + Sample(i + 1, j) * u) * (1 - v) + (Sample(i, j + 1) * (1 - u) + Sample(i + 1, j + 1) * u) * v;
     }
 
+    // How many metres away the shore is, negative on land. It follows the slope of the level, so it is good near a shore only.
+    // Places far from any lake are at -1000.
+    public double Inside(double x, double y)
+    {
+        double level = At(x, y);
+        if (level <= Dry + 0.01) return -1000;
+        double a = At(x + Cell, y) - At(x - Cell, y), b = At(x, y + Cell) - At(x, y - Cell);
+        return level / Math.Max(Math.Sqrt(a * a + b * b) / (2 * Cell), 0.0004);
+    }
+
     // One sample, at ((i + 0.5) * Cell, (j + 0.5) * Cell).
     public double Sample(long i, long j) => IsDry ? Dry : pieces.Get(i >> 3, j >> 3)![(int)(j & 7) * Side + (int)(i & 7)];
 

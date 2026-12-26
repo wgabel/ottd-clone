@@ -94,6 +94,16 @@ Approved by the owner on 2026-12-26.
 
 Not included: rivers, bridges, ships, fishing, water as a cargo and lakes in mountains.
 
+### Beaches and dunes
+
+Approved by the owner on 2026-12-26.
+
+- There is one kind of sand. It lies where it is dry, and a shore needs less dryness. So dune patches lie on the driest land and beaches only on some shores.
+- Dune patches are flat, about 100 to 300 m across, and cover about 8% of the plain. Beaches are up to 25 m wide and lie on about a third of the shores. A dune patch and a beach that meet are one stretch of sand.
+- Sand is a look, like forests and swamps. It does not affect the game, and anything can be built there. Hills have none.
+
+Not included: raised dunes, blowing sand, sand as a cargo and a choice of the amount.
+
 ## 3. Map actors and ownership
 
 A Map Actor is a persistent world entity with identity, spatial location or extent, and composable state/behavior. Examples: city, mine, farm, steelworks, salvage site, mobile raider band. A depot is a railway building and not an actor, because it has no people, stock or needs. A map actor may own inventories, facilities, assets, production processes, needs, projects, agreements, relationships and contract offers. Not every actor has every capability. A location can contain multiple actors or facilities; ownership is distinct from location. Avoid a rigid type hierarchy.

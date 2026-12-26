@@ -81,6 +81,15 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Water stands still. It has no reflections, no foam and no gradient.
 - A swamp is dark mud with moss on its higher spots, reeds, ferns and dead trees. Few living trees grow in it.
 
+### Beaches and dunes
+
+![Sand in the three styles](sand.jpg)
+
+- Beaches and dunes are the same sand: flat and pale, in three quiet tones, with groups of short straight strokes for ripples. Never bend the ripples, because they would look like hills.
+- Sand is clearly paler than the ground of its map style, also in Violet desert.
+- The edge is torn by dabs and a beach gets wider, narrower and stops. Beside the water the sand is wet and dark.
+- Only dry tufts, stones and a few dead trees stand on it. Old concrete shows through.
+
 ## Tried and rejected
 
 Do not bring these back without asking the owner.

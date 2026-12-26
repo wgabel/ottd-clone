@@ -32,7 +32,7 @@ public static class Vegetation
 
 public static class ForestGenerator
 {
-    public const int Version = 3;
+    public const int Version = 4;
     const int Step = 6;
 
     static uint Mix(uint v)
@@ -89,7 +89,11 @@ public static class ForestGenerator
                 (variant, species) = (own, Mix(own ^ 6) % 19 == 0 ? Thing.DeadTree : f.Species);
                 break;
             }
-            species ??= Planting.Pick(Planting.Trees, Planting.SwampTrees, Planting.Swamp(world.Seed, relief, x, y), world.Seed, x, y, Mix(key ^ 6) / 4294967296.0);
+            if (species == null)
+            {
+                var (land, share) = Planting.At(world.Seed, relief, x, y);
+                species = Planting.Pick(Planting.Trees, land.Trees, land.Kept, share, world.Seed, x, y, Mix(key ^ 6) / 4294967296.0);
+            }
             if (species is not { } kind || !relief.At(x, y).Usable) continue;
             var tree = new Tree((int)x, (int)y, 7 + (int)(Mix(variant ^ 3) % 15), (int)(Mix(variant ^ 4) % 360), kind, (byte)Mix(variant ^ 5));
             if (tracks.Any(track => track.Excludes(tree)) || world.Built.Any(t => t.Path.Within(x, y, world.Setback)) || world.Sites.Any(s => s.Holds(x, y)) ||

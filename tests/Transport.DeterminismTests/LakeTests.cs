@@ -3,7 +3,7 @@ using Transport.Presentation;
 using Transport.Simulation;
 using Transport.World;
 
-// Lakes, which nobody can build on, and swamps, which are only a look.
+// Lakes, which nobody can build on, and swamps and sand, which are only a look.
 internal static class LakeTests
 {
     private const uint Seed = 12345;
@@ -19,6 +19,7 @@ internal static class LakeTests
         Amounts();
         Rules();
         Swamps();
+        Sand();
     }
 
     private static void Amounts()
@@ -141,5 +142,72 @@ internal static class LakeTests
         Check(reeds > 500 && dead > 100 && living < before * 0.12, $"swamps have reeds and dead trees and few living ones, here {reeds}, {dead} and {living}");
         double shore = pairs.Where(p => p.Shore).Average(p => p.Swamp), away = pairs.Where(p => !p.Shore).Average(p => p.Swamp);
         Check(shore > away * 1.3, $"swamps are more common beside lakes, {shore:P0} against {away:P0}");
+    }
+
+    private static void Sand()
+    {
+        int plain = 0, dunes = 0, shore = 0, beach = 0, grass = 0, wide = 0, seen = 0;
+        double widest = 0;
+        Parallel.For(1, 21, n =>
+        {
+            uint seed = (uint)n;
+            var land = new Relief(seed, new(Mountains.Medium, Lakes: Lakes.Medium));
+            int[] own = new int[5];
+            double far = 0;
+            for (int i = 0; i < 40000; i++)
+            {
+                double x = (i % 200 - 100) * 59.7, y = (i / 200 - 100) * 59.3, sand = Planting.Sand(seed, land, x, y), inside = land.Water.Inside(x, y);
+                double height = land.At(x, y).Height;
+                if (sand is < 0 or > 1 || sand > 0 && (height > 2 || Planting.Swamp(seed, land, x, y) > 0 || WorldMaps.Moisture.At(seed, x, y) > 0.62)) throw new Exception("Sand in the wrong place");
+                if (height > 0 || inside > 0) continue;
+                own[0]++;
+                bool dry = Planting.Dryness(seed, land, x, y) > 0.5;
+                if (dry) own[1]++;
+                if (inside > -6) { own[2]++; if (sand > 0.5) own[3]++; }
+                // Without the help of a shore the sand ends where the dunes end.
+                if (inside < -26 && sand > 0.5 != dry) throw new Exception("A beach far from water");
+                if (sand > 0.5 && !dry) far = Math.Max(far, -inside);
+            }
+            lock (typeof(LakeTests)) { (plain, dunes, shore, beach) = (plain + own[0], dunes + own[1], shore + own[2], beach + own[3]); widest = Math.Max(widest, far); }
+        });
+        Check(dunes > plain * 0.06 && dunes < plain * 0.11 && beach > shore * 0.25 && beach < shore * 0.45 && widest is > 10 and <= 26,
+            $"dunes cover {dunes / (double)plain:P1} of the plain and beaches {beach / (double)shore:P0} of the shores, up to {widest:0} m wide");
+
+        // What stands on sand, and what the sheet of the picture says about it.
+        for (uint seed = 1; seed <= 4; seed++)
+        {
+            var shape = new LandShape(Mountains.Medium, Lakes: Lakes.Medium);
+            var land = new Relief(seed, shape);
+            foreach (var (x, y) in Enumerable.Range(0, 900).Select(i => (X: (i % 30 - 15) * 512, Y: (i / 30 - 15) * 512)).Where(p => Planting.Sand(seed, land, p.X + 128, p.Y + 128) == 1).Take(4))
+            {
+                var w = new Window(x, y, x + 256, y + 256);
+                var world = Preview.World(seed, false, [], shape);
+                bool Deep(double a, double b) => Planting.Sand(seed, land, a, b) == 1;
+                var ground = Surface.Around(seed, land, w);
+                if (ForestGenerator.Sample(world, w, land).Any(t => Deep(t.X, t.Y) && t.Species != Thing.DeadTree)) throw new Exception("A living tree on sand");
+                if (Undergrowth.Sample(world, w, ground, land).Any(p => Deep(p.X, p.Y) && p.Kind is not (Thing.Grass or Thing.Stone))) throw new Exception("A wrong plant on sand");
+                for (int i = 0; i < 64 * 64; i++)
+                {
+                    double a = x + i % 64 * 4, b = y + i / 64 * 4;
+                    if (!Deep(a, b) || !Deep(a - 24, b) || !Deep(a + 24, b) || !Deep(a, b - 24) || !Deep(a, b + 24)) continue;
+                    seen++;
+                    var kind = ground.At(a, b).Kind;
+                    if (kind == Ground.Grass) grass++;
+                    if (kind == Ground.Earth) wide++;
+                }
+            }
+        }
+        Check(seen > 1000 && grass > 0 && wide <= seen / 50, $"sand has no living trees and hardly any bare earth, {wide} of {seen} places");
+
+        // Sand never stops anybody and any thread gives the same answer.
+        var plains = Session.Create(["--mountains", "flat", "--lakes", "none"]).Railway;
+        var free = new Relief(Seed, default);
+        var spot = Enumerable.Range(0, 10000).Select(i => (X: (i % 100 - 50) * 80, Y: (i / 100 - 50) * 80)).First(p => Planting.Sand(Seed, free, p.X, p.Y) == 1);
+        Check(plains.Preview(new(spot.X, spot.Y), new(spot.X + 100, spot.Y)).Error == null, "track is allowed on sand");
+        var places = Enumerable.Range(0, 5000).Select(i => (X: i % 100 * 33.0, Y: i / 100 * 31.0)).ToArray();
+        var lakes = new LandShape(Mountains.Medium, Lakes: Lakes.Medium);
+        var one = places.Select(p => Planting.Sand(Seed, new(Seed, lakes), p.X, p.Y)).Take(50).ToArray();
+        var shared = new Relief(Seed, lakes);
+        Check(places.Reverse().AsParallel().AsOrdered().Select(p => Planting.Sand(Seed, shared, p.X, p.Y)).Reverse().Take(50).ToArray().SequenceEqual(one), "sand does not depend on the order of questions");
     }
 }

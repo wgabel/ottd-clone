@@ -35,6 +35,7 @@ public static class WorldMaps
         Water = new("water", 1100),
         Moisture = new("moisture", 1500),
         Swamp = new("swamp", 420, Moisture),
+        Sand = new("sand", 440, Moisture),
         TreeType = new("tree type", 600, Moisture),
         Clearings = new("clearings", 170, Moisture),
         Meadow = new("meadow", 45, Moisture),
@@ -45,7 +46,7 @@ public static class WorldMaps
         Rubble = new("rubble", 60, Ruin);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, Water, Moisture, Swamp, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
+        [Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, Water, Moisture, Swamp, Sand, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.

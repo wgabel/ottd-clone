@@ -36,7 +36,8 @@ public static class Undergrowth
             uint key = At(seed, i, j);
             double x = (i + Unit(key ^ 1)) * Step, y = (j + Unit(key ^ 2)) * Step;
             if (x < w.Left || y < w.Bottom || x >= w.Right || y >= w.Top) continue;
-            if (Planting.Pick(Planting.Undergrowth, Planting.SwampPlants, Planting.Swamp(world.Seed, relief, x, y), world.Seed, x, y, Unit(key ^ 3)) is not { } kind) continue;
+            var (land, share) = Planting.At(world.Seed, relief, x, y);
+            if (Planting.Pick(Planting.Undergrowth, land.Plants, land.Kept, share, world.Seed, x, y, Unit(key ^ 3)) is not { } kind) continue;
             // Only stones lie on bare earth and concrete.
             if (kind != Thing.Stone && ground.At(x, y).Kind != Ground.Grass) continue;
             if (!relief.At(x, y).Usable) continue;

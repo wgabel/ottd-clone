@@ -249,6 +249,10 @@ Choose how much water a new world has with `world create --lakes none`, `few`, `
 
 Swamps are a kind of forest on low, wet land and often lie beside lakes. They have mud, reeds, dead trees and small brown puddles. They only change the look, so you can build there as anywhere else.
 
+Sand is the opposite. Dune patches of 100 to 300 m lie on the driest land and cover about 8% of the plain. The same sand forms beaches along about a third of the shores, where the land around the lake is fairly dry. It only changes the look too.
+
+![A dune patch between two lakes and a beach, in Autumn steppe, Cold valley and Violet desert](docs/sand.jpg)
+
 The [example](examples/lakes.rail) shows a refusal and runs a train around a lake.
 
 ## Divide track into blocks

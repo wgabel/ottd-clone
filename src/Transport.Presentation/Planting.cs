@@ -51,10 +51,15 @@ public static class Planting
         new(Thing.Grass, 0.03)
     ];
 
-    // What a swamp adds, and how much it takes away from everything else that lives there.
-    public static readonly Rule[] SwampTrees = [new(Thing.DeadTree, 0.09)];
-    public static readonly Rule[] SwampPlants = [new(Thing.Reeds, 0.42), new(Thing.Fern, 0.14)];
-    private const double Drowned = 0.85;
+    // Swamps and sand have trees and plants of their own. Of everything else they keep only a share.
+    public sealed record Habitat(double Kept, Rule[] Trees, Rule[] Plants);
+    public static readonly Habitat Marsh = new(0.15, [new(Thing.DeadTree, 0.09)], [new(Thing.Reeds, 0.42), new(Thing.Fern, 0.14)]);
+    public static readonly Habitat Dunes = new(0, [new(Thing.DeadTree, 0.006)], [new(Thing.Grass, 0.06), new(Thing.Stone, 0.012)]);
+
+    // A place is never both. Swamps need wet land and sand needs dry land.
+    public static (Habitat Kind, double Share) At(uint seed, Relief land, double x, double y) => At(seed, land, x, y, Dryness(seed, land, x, y));
+    public static (Habitat Kind, double Share) At(uint seed, Relief land, double x, double y, double dryness) =>
+        Swamp(seed, land, x, y) is > 0 and var swamp ? (Marsh, swamp) : (Dunes, Sand(land, x, y, dryness));
 
     // How swampy a place is, from 0 to 1. Swamps lie on low land where it is very wet, and more often beside lakes.
     public static double Swamp(uint seed, Relief land, double x, double y)
@@ -66,7 +71,32 @@ public static class Planting
         double share = Math.Clamp((wet + 0.12 * shore - 0.74) / 0.08, 0, 1);
         if (share > 0) share *= Math.Clamp((WorldMaps.Swamp.At(seed, x, y) + 0.3 * shore - 0.48) / 0.16, 0, 1);
         if (share == 0 || land.IsFlat) return share;
-        return share * Math.Clamp(1 - land.Alone((long)Math.Round(x / Relief.Cell), (long)Math.Round(y / Relief.Cell)) / 2, 0, 1);
+        return share * Math.Clamp(1 - Height(land, x, y) / 2, 0, 1);
+    }
+
+    private static double Height(Relief land, double x, double y) => land.Alone((long)Math.Round(x / Relief.Cell), (long)Math.Round(y / Relief.Cell));
+
+    // A beach is at most so many metres wide. Its shore makes up for land that is not dry enough for dunes.
+    private const double Beach = 26, Shore = 2.45;
+
+    // How sandy a place is, from 0 to 1. Dunes and beaches are the same sand: it lies where it is dry, and a shore needs less
+    // dryness. The shader adds the shore in the same way, see ground.gdshader.
+    public static double Sand(uint seed, Relief land, double x, double y) => Sand(land, x, y, Dryness(seed, land, x, y));
+    private static double Sand(Relief land, double x, double y, double dryness)
+    {
+        double shore = land.Water.IsDry ? 0 : Math.Clamp(1 + land.Water.Inside(x, y) / Beach, 0, 1);
+        return Math.Clamp(dryness + Shore * shore, 0, 1);
+    }
+
+    // From -3 to 1. Sand begins above 0 without any help from a shore.
+    public static double Dryness(uint seed, Relief land, double x, double y)
+    {
+        double dry = (0.27 - Wet.At(seed, x, y)) / 0.13;
+        if (dry <= -3) return -3;
+        dry = Math.Min(Math.Min(dry, (WorldMaps.Sand.At(seed, x, y) - 0.5) / 0.14), 1);
+        // Hills have none.
+        if (dry > -3 && !land.IsFlat) dry -= 2 * Height(land, x, y);
+        return Math.Max(dry, -3);
     }
 
     // The chance that a splat of bare ground lies somewhere, and that it is concrete.
@@ -77,14 +107,14 @@ public static class Planting
     public static readonly Rule Rubble = new(Thing.Rubble, 0.3, new Need(WorldMaps.Rubble, 0.4, 0.75));
 
     // Chance decides between all rules of a list at once, so things mix where several fit.
-    public static Thing? Pick(Rule[] rules, Rule[] swampy, double swamp, uint seed, double x, double y, double chance)
+    public static Thing? Pick(Rule[] rules, Rule[] own, double kept, double share, uint seed, double x, double y, double chance)
     {
-        foreach (var rule in swampy)
+        foreach (var rule in own)
         {
-            chance -= rule.Chance * swamp;
+            chance -= rule.Chance * share;
             if (chance < 0) return rule.Thing;
         }
-        double alive = 1 - Drowned * swamp;
+        double alive = 1 - (1 - kept) * share;
         foreach (var rule in rules)
         {
             chance -= rule.At(seed, x, y) * alive;
@@ -94,6 +124,6 @@ public static class Planting
     }
 
     // How closely trees stand, from 0 to 1. Forests have their own floor.
-    public static double Forest(uint seed, double x, double y, double swamp) => (1 - Drowned * swamp) *
+    public static double Forest(uint seed, double x, double y, Habitat kind, double share) => (1 - (1 - kind.Kept) * share) *
         Math.Min(1, Trees[0].At(seed, x, y) / Trees[0].Chance + Trees[1].At(seed, x, y) / Trees[1].Chance);
 }

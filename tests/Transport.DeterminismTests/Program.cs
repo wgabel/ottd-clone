@@ -52,7 +52,7 @@ try
     throw new Exception("Unknown version accepted");
 }
 catch (NotSupportedException) { Console.WriteLine("PASS version guard"); }
-Check(baseline.Length == 10761 && baseline[0] == new Tree(-629, -506, 8, 267, Thing.DeadTree, 163), $"v3 reference {baseline.Length} {baseline[0]}");
+Check(baseline.Length == 10611 && baseline[0] == new Tree(-629, -506, 8, 267, Thing.DeadTree, 163), $"v4 reference {baseline.Length} {baseline[0]}");
 
 var diagonal = new Corridor(0, 0, 69, 92, 5, Structure.Surface);
 var boundary = new Tree(67, 81, 10, 0, Thing.Conifer, 0);

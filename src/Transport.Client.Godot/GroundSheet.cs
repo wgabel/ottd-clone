@@ -86,9 +86,14 @@ internal partial class GroundSheet : MeshInstance3D
             paint.SetShaderParameter(name, ImageTexture.CreateFromImage(Image.CreateFromData(Side, Side, false, format, data)));
         Set("soil", Image.Format.Rgba8, sheet.Land.Soil);
         Set("flowers", Image.Format.Rg8, sheet.Land.Flowers);
-        var wet = new byte[sheet.Land.Wet.Length * sizeof(float)];
-        Buffer.BlockCopy(sheet.Land.Wet, 0, wet, 0, wet.Length);
-        Set("shores", Image.Format.Rgf, wet);
+        static byte[] Bytes(float[] from)
+        {
+            var bytes = new byte[from.Length * sizeof(float)];
+            Buffer.BlockCopy(from, 0, bytes, 0, bytes.Length);
+            return bytes;
+        }
+        Set("shores", Image.Format.Rgf, Bytes(sheet.Land.Wet));
+        Set("dryness", Image.Format.Rf, Bytes(sheet.Land.Dryness));
         Set("shown", Image.Format.R8, sheet.Shown);
         paint.SetShaderParameter("corner", sheet.Area.Position);
         paint.SetShaderParameter("extent", sheet.Area.Size.X);
