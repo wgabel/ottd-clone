@@ -18,10 +18,10 @@ internal partial class SceneryTiles : Node3D
     // Wider views need no fine rock and no grass, flowers and stones, which are as small as a pixel there, so tiles are ready several times sooner. It is wider
     // than any view that shows them, so they are there in time when the view comes closer.
     private const float Wide = LandTile.Close * 1.3f;
-    private const int Pines = 4, Leaves = 3, Grasses = 3, Flowers = 3, Tufts = 2, Rubbles = 2, ReedKinds = 2;
+    private const int Pines = 4, Leaves = 3, Grasses = 3, Flowers = 3, Tufts = 2, Rubbles = 2, ReedKinds = 2, LilyKinds = 3;
     // The order of the pieces below and of the batches of a tile.
     private const int Bed = 0, Sleeper = 1, Rail = 2, Pine = 3, Leafy = Pine + Pines, Dead = Leafy + Leaves, Grass = Dead + 1, Fern = Grass + Grasses, Rock = Fern + 1,
-        Flower = Rock + 1, Tuft = Flower + Flowers, Rubble = Tuft + Tufts, Reeds = Rubble + Rubbles, Kinds = Reeds + ReedKinds;
+        Flower = Rock + 1, Tuft = Flower + Flowers, Rubble = Tuft + Tufts, Reeds = Rubble + Rubbles, WaterReeds = Reeds + ReedKinds, Iris = WaterReeds + ReedKinds, Lily = Iris + 1, Kinds = Lily + LilyKinds;
     private sealed record Content(float[][] Batches, int Trees, LandTile Land)
     {
         public int Extras => Batches[Flower..Reeds].Sum(b => b.Length) / Batch.Stride;
@@ -42,6 +42,8 @@ internal partial class SceneryTiles : Node3D
     private sealed record Piece(ArrayMesh? Paint, ArrayMesh? Ink, float Far, bool Shadow, bool Patch = false);
     // Views wider than this show only land, from the narrowest of these that is wide enough. Only the workshop has such views.
     public const float Widest = 1600;
+    // Plants in lakes disappear in wider views than this, where waves fade out too.
+    private const float Lakeside = 200;
     private readonly (float Widest, WideTiles Tiles)[] wide = [(3600, new(16)), (float.PositiveInfinity, new(32))];
     private readonly Node3D close = new();
     // What is in sight. It changes when what the view asks for is ready.
@@ -108,7 +110,10 @@ internal partial class SceneryTiles : Node3D
             .. Enumerable.Range(0, Flowers).Select(i => Make(Models.Flowers(p, i), 170, false, flower) with { Patch = true }),
             .. Enumerable.Range(0, Tufts).Select(i => Make(Models.Tuft(p, i), 170, false, tuft) with { Patch = true }),
             .. Enumerable.Range(0, Rubbles).Select(i => Make(Models.Rubble(p, i), 230, true) with { Patch = true }),
-            .. Enumerable.Range(0, ReedKinds).Select(i => Make(Models.Reeds(p, i), 300, true, reed))
+            .. Enumerable.Range(0, ReedKinds).Select(i => Make(Models.Reeds(p, i), 300, true, reed)),
+            .. Enumerable.Range(0, ReedKinds).Select(i => Make(Models.Reeds(p, ReedKinds + i, true), Lakeside, true, reed) with { Patch = true }),
+            Make(Models.Irises(p), Lakeside, true, flower) with { Patch = true },
+            .. Enumerable.Range(0, LilyKinds).Select(i => Make(Models.Lilies(p, i), Lakeside, false) with { Patch = true })
         ];
     }
 
@@ -332,6 +337,11 @@ internal partial class SceneryTiles : Node3D
             bool grass = plant.Kind == Thing.Grass;
             int kind = grass ? Grass + plant.Rotation % Grasses : plant.Kind == Thing.Fern ? Fern : plant.Kind == Thing.Reeds ? Reeds + plant.Rotation % ReedKinds : Rock;
             batches[kind].Add(Upright(plant.X, plant.Y, (float)plant.Size, grass ? plant.Rotation % 50 : plant.Rotation), Colors.White);
+        }
+        foreach (var plant in Undergrowth.InWater(snapshot, bounds, land))
+        {
+            int kind = plant.Kind switch { Thing.Reeds => WaterReeds + plant.Rotation % ReedKinds, Thing.Irises => Iris, _ => Lily + plant.Rotation % LilyKinds };
+            batches[kind].Add(Upright(plant.X, plant.Y, (float)plant.Size, plant.Rotation), Colors.White);
         }
         foreach (var thing in GroundObjects.Sample(snapshot, bounds, ground, land))
         {

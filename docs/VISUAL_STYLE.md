@@ -74,11 +74,16 @@ The last picture is the map of moisture on `F9`, not the normal look.
 
 ### Lakes and swamps
 
-![Lakes and swamps in the three styles](lakes.jpg)
+![Lakes in the three styles](lakes.jpg)
 
 - Open water means that nothing can be built there, and mud means that it can. Never draw one as the other. Puddles in a swamp stay small and brown.
-- Water is flat and dark, in two or three steps from the shore to the deep. A few pale pen strokes follow the shore, and wet earth lies around it. The border follows the rules of the game and only its edge is brushed.
-- Water stands still. It has no reflections, no foam and no gradient.
+- Water is clear. The bed is painted on the flat plain below it: sand off a beach, dark earth elsewhere, with stones and weeds. It is clear at the shore, fades in steps made of dabs and is gone after about 30 m. The deep is dark paint. The owner approved this and the waves on 2026-12-26, instead of still, opaque water.
+- Even the shallowest water is clearly blue. The border follows the rules of the game, never moves, and only its edge is brushed. Wet earth lies around it.
+- Broken strokes of foam roll to every shore, one about every 5 seconds, from about 8 m away. They never form a closed ring and they end at the bank. Keep them calm, so that the network comes first.
+- Short strokes and slightly lighter and darker water drift with the wind on open water. The bed never moves.
+- Waves belong to the wind. They ignore pause and game speed, stop with its switch and fade out in wide views, where water is flat and quiet.
+- Reeds stand up to about 8 m from the shore, irises right at the bank and water lilies farther out. They grow in patches from the map of reedbeds, not on dry shores, and leave most of the water free, so that it still reads as water. They hide with the Paint option and in views wider than 200 m, asked for by the owner on 2026-12-26.
+- Water has no mirror reflections, no sun glitter and no smooth gradient.
 - A swamp is dark mud with moss on its higher spots, reeds, ferns and dead trees. Few living trees grow in it.
 
 ### Beaches and dunes

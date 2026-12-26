@@ -21,7 +21,7 @@ internal sealed record Palette
     public required string[] Ash { get; init; }
     public required string Crease { get; init; }
 
-    // Lakes from the shore to the deep, the pale strokes on them, and the mud and murky puddles of swamps from dark to light.
+    // Lakes from the shore to the deep, their pale waves, and the mud and murky puddles of swamps from dark to light.
     public required string[] Water { get; init; }
     public required string Ripple { get; init; }
     public required string[] Mud { get; init; }
