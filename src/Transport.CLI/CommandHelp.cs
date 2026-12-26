@@ -26,7 +26,7 @@ internal static class CommandHelp
                 "\n--style autumn-steppe|cold-valley|violet-desert sets the colors of the map. Omit to let the seed choose. It never affects the game." +
                 $"\n--game starts the complete game with places that trade, contracts, cards, a small farm of your own and a train. Its options are\n--people-goal N ({Game.PeopleGoal}), --start-food T ({Game.StartFood}), --start-coal T ({Game.StartCoal}), --start-steel T ({Game.StartSteel}), --wagon-limit N ({Game.WagonLimit}), --stop-time S ({Game.StopTime}),\nand spare parts with --start-track M (0), --start-locomotives N (0) and --start-wagons N (0) of each kind." +
                 "\n--pine-crossing starts with a railway through a forest. Default is an empty world." +
-                "\n--mountains flat|low|medium|tall sets how high mountains rise. Default medium. About 60% of the land is always flat. Pine Crossing is flat." +
+                "\n--mountains flat|low|medium|tall sets how high mountains rise. Default medium. About 60% of the land is flat on average, more in some parts of the world and less in others. Pine Crossing is flat." +
                 "\n--lakes none|few|medium|many sets how much of the flat land is water, about 0, 3, 6 or 12%. Default medium. Nobody can build on water. Pine Crossing has none." +
                 "\n--craters none|few|medium|many sets how many craters the land has outside mountains and lakes. Default medium. Few is half and many is one and a half times as many." +
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +

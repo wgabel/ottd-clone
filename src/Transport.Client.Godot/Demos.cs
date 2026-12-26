@@ -78,7 +78,7 @@ public partial class Main
     }
 
     // The line of examples/hills.rail. It fits the land of this one map, which has no lakes.
-    private static readonly (int X, int Z)[] Hills = [(7834, 10387), (7965, 10349), (8091, 10324), (8233, 10356), (8320, 10438), (8386, 10577), (8461, 10712)];
+    private static readonly (int X, int Z)[] Hills = [(4441, -660), (4555, -704), (4685, -770), (4838, -792), (4968, -775), (5113, -807), (5222, -872)];
 
     private void OpenMountains(string height)
     {
@@ -90,7 +90,7 @@ public partial class Main
             Refresh();
             Assemble(railway.Depots[0].Id, 3);
         }
-        opening = (8450, 10080, 850);
+        opening = (4800, -1050, 850);
         Press(Key.Home);
         Refresh();
         ShowScenery(true);
@@ -209,23 +209,23 @@ public partial class Main
     }
 
     // The line of examples/game.rail from the first station to a coal mine and a steelworks. It fits the land of this one map, which has no lakes.
-    private static readonly (int X, int Z)[] CoalLine = [(-244, -2110), (-899, -2613), (-925, -2628), (-1588, -2918)];
+    private static readonly (int X, int Z)[] CoalLine = [(-244, -2110), (-899, -2613), (-983, -2631), (-2060, -2400)];
 
     // The first line of the game, built with the tools and buttons of the player.
     private void GameDemo()
     {
         NewGame(Seed, "none", "none");
         Press(Key.B);
-        Look(-900, -2500, 1500);
+        Look(-1150, -2400, 1900);
         foreach (var (x, z) in CoalLine) Click(x, z);
         Click(0, 0, MouseButton.Right);
         Press(Key.T);
         Look(-870, -2591, 300);
         Click(-870, -2591);
-        Look(-1560, -2906, 300);
-        Click(-1560, -2906);
+        Look(-2020, -2408, 300);
+        Click(-2020, -2408);
         Press(Key.D);
-        Click(-1588, -2918);
+        Click(-2060, -2400);
         Take(null);
         inspector.Choose(trains[0].Id, null);
         Refresh();

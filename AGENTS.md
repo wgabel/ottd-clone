@@ -223,8 +223,9 @@ Approved by the owner on 2026-12-25. `WorldMaps.cs` in Transport.World lists the
 
 - A map answers one question about any place with a share of the land from 0 to 1. It is a formula of the seed and the place and nothing is stored. It uses only basic arithmetic on doubles, so that the simulation can rely on it later.
 - A main map has large regions. A sublayer has smaller shapes, belongs to one main map and is read only together with it. There are never more than two levels.
+- A region is a very large map that a few other maps lean on, so that parts of the world differ from each other. Mountains lean on high land. Moisture and clearings lean on wet land. Rules never read a region themselves. The owner approved this on 2026-12-26.
 - Random numbers come from the name of the map. Adding a map never changes another one. Renaming a map or changing its size reshapes every world.
-- A map may read only maps listed before it. The order is height, water, moisture, ruin and then details.
+- A map may read only maps listed before it. The order is height, water, moisture, ruin and then details. A region comes before the maps that lean on it.
 - Everything decorative goes through the rules. Never place anything with its own private noise.
 - Moisture and ruin are visual, with one approved exception: they will decide [where actors are placed](docs/GAME_DESIGN.md#how-actors-are-generated) when a world is created. Any other effect on the game needs the owner's approval.
 - Hills and mountains are layers of height. `Relief.cs` in Transport.World turns them into land, and [the rules for them](docs/GAME_DESIGN.md#hills-and-mountains) are approved. The land is a formula of the seed and is never saved. Only the heights of track are. Its numbers are in `MountainRecipe.cs`. The mountain workshop, a development tool approved on 2026-12-26, shows a new way to make mountains in an empty world, `Massifs.cs`, with one main shape that all details follow. Games do not use it until the owner decides so. Rules always read the natural land, never the cuttings and banks that clients draw.

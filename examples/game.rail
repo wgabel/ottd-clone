@@ -11,11 +11,11 @@ train list
 # Track costs steel, and this preview tells how much.
 track preview -244 -2110 -899 -2613
 track build -244 -2110 -899 -2613
-track build -899 -2613 -925 -2628
-track build -925 -2628 -1588 -2918
+track build -899 -2613 -983 -2631
+track build -983 -2631 -2060 -2400
 station add -870 -2591
-station add -1560 -2906
-depot add -1588 -2918
+station add -2020 -2408
+depot add -2060 -2400
 world status
 
 # The train has one covered wagon for food and two open ones for coal. Take food to the mine and coal to the steelworks.
@@ -27,7 +27,7 @@ train list
 station list
 
 # Coal has bought steel. No wagon here carries steel, so it waits at station 3 and pays for the next track.
-simulation run 1900
+simulation run 2500
 train list
 station list
 actor list

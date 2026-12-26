@@ -69,7 +69,7 @@ Discovery, survey knowledge, territorial permission, physical accessibility, sec
 
 Approved by the project owner on 2026-12-25 and implemented.
 
-- About 60% of the world is flat. One map says where whole mountain regions are and how strong they are. Maps inside it choose the kind of mountain, the valleys and the single peaks.
+- About 60% of the world is flat on average. Regions of about 11 km make some parts of the world mountainous and others almost flat. One map says where whole mountain regions are and how strong they are. Maps inside it choose the kind of mountain, the valleys and the single peaks.
 - The player chooses the height of the mountains when creating a world: flat, low, medium or tall. Medium is the default.
 - Land is **rock** where it is steeper than about 30° or higher than 40 m above the plain. Nothing can be built on rock. Everything else can be built on. The two always look different.
 - Track may climb. The limit is 7% and is an option of the world. It may be tuned after playtests.
