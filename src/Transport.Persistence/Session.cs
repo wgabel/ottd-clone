@@ -10,7 +10,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 9;
+    public const int SaveVersion = 11;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -18,7 +18,7 @@ public sealed class Session
     // Looks stand apart from the state of the game. Without them the seed decides again.
     private sealed record Save(int Version, uint Seed, long Tick, RailState Railway, Looks? Looks = null);
     private sealed record Looks(MapStyle Style);
-    private static readonly JsonSerializerOptions Options = new()
+    internal static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
         RespectRequiredConstructorParameters = true,
@@ -26,6 +26,11 @@ public sealed class Session
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
     };
+
+    // The latest orders since the game was started or opened. Only for reports and never saved.
+    public const int ActionsKept = 200;
+    private readonly Queue<PastAction> actions = [];
+    public IReadOnlyCollection<PastAction> Actions => actions;
 
     public Session(uint seed, RailScenario? scenario = null, MapStyle? style = null) : this(seed, new Railway(scenario, seed), 0, style) { }
 
@@ -38,11 +43,15 @@ public sealed class Session
         MapStyle? style = null;
         var rules = new RailScenario();
         Mountains? mountains = null;
+        // Applied before the other options, which can change what the player starts with.
+        bool steelGame = options.Contains("--steel");
+        if (steelGame) rules = RailScenario.SteelForTheCity;
         var seen = new HashSet<string>();
         for (int i = 0; i < options.Length; i++)
         {
             string key = options[i];
             if (!seen.Add(key)) throw new InvalidDataException($"Duplicate option {key}.");
+            if (key == "--steel") continue;
             if (key == "--pine-crossing") { rules = rules with { PineForest = true }; continue; }
             if (++i == options.Length) throw new InvalidDataException($"Missing value for {key}.");
             if (key == "--seed") { worldSeed = uint.Parse(options[i]); continue; }
@@ -73,7 +82,15 @@ public sealed class Session
                 "--max-digging" => rules with { MaxDigging = value },
                 "--rock-height" => rules with { RockHeight = value },
                 "--rock-slope" => rules with { RockSlope = value },
-                "--junction-lead" => rules with { JunctionLead = value },
+                "--steel-goal" when steelGame => rules with { SteelGoal = value },
+                "--start-track" when steelGame => rules with { StartTrack = value },
+                "--start-locomotives" when steelGame => rules with { StartLocomotives = value },
+                "--start-wagons" when steelGame => rules with { StartWagons = value },
+                "--stop-time" when steelGame => rules with { StopTime = value },
+                "--steel-goal" or "--start-track" or "--start-locomotives" or "--start-wagons" or "--stop-time" =>
+                    throw new InvalidDataException($"{key} needs --steel."),
+                "--step" => rules with { Step = value },
+                "--step-angle" => rules with { StepAngle = value },
                 _ => throw new InvalidDataException($"Unknown world option {key}. Type help world create.")
             };
         }
@@ -99,16 +116,38 @@ public sealed class Session
 
     public void Apply(string[] args)
     {
+        string? refused = null;
+        try { Carry(args); }
+        catch (Exception e) { refused = e.Message; throw; }
+        finally
+        {
+            if (actions.Count == ActionsKept) actions.Dequeue();
+            actions.Enqueue(new(Tick, string.Join(' ', args), refused));
+        }
+    }
+
+    private void Carry(string[] args)
+    {
         static BuildPoint Point(string x, string y) => new(int.Parse(x), int.Parse(y));
         static int Count(string text) => int.Parse(text) is > 0 and var count ? count : throw new InvalidDataException("Give a positive number of wagons.");
         string? error = args switch
         {
             ["track", "build", var x, var y, var u, var v] => Railway.Place(Point(x, y), Point(u, v)),
+            ["track", "straight", var x, var y, var u, var v] => Railway.PlaceStraight(Point(x, y), Point(u, v)),
+            ["track", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceCurve(Point(x, y), Point(u, v), Point(s, t)),
             ["track", "undo"] => Railway.Undo(),
             ["signal", "add", var x, var y] => Railway.AddSignal(Point(x, y)),
             ["signal", "add", var x, var y, "--towards", var u, var v] => Railway.AddSignal(Point(x, y), Point(u, v)),
             ["signal", "turn", var x, var y] => Railway.TurnSignal(Point(x, y)),
             ["signal", "remove", var x, var y] => Railway.RemoveSignal(Point(x, y)),
+            ["track", "remove", var x, var y] => Railway.RemoveTrack(Point(x, y)),
+            ["track", "remove", var x, var y, var u, var v] => Railway.RemoveTrack(Point(x, y), Point(u, v)),
+            ["station", "add", var x, var y] => Railway.AddStation(Point(x, y)),
+            ["station", "remove", var id] => Railway.RemoveStation(int.Parse(id)),
+            ["train", "route", var id, .. var stations] => Railway.RouteTrain(int.Parse(id), [.. stations.Select(int.Parse)]),
+            ["card", "take", var card] => Railway.TakeCard(int.Parse(card)),
+            ["card", "play", var card, "depot", var depot] => Railway.PlayCardOnDepot(int.Parse(card), int.Parse(depot)),
+            ["card", "play", var card, "actor", var actor] => Railway.PlayCardOnActor(int.Parse(card), int.Parse(actor)),
             ["depot", "add", var x, var y] => Railway.AddDepot(Point(x, y)),
             ["depot", "remove", var id] => Railway.RemoveDepot(int.Parse(id)),
             ["train", "create", var depot] => Railway.CreateTrain(int.Parse(depot)),
@@ -127,14 +166,16 @@ public sealed class Session
         if (error != null) throw new InvalidDataException(error);
     }
 
-    public void Write(string file)
+    public void Write(string file) => WriteFile(file, ToJson());
+
+    internal static void WriteFile(string file, string text)
     {
         string path = Path.GetFullPath(file);
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             using (var writer = new StreamWriter(File.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None)))
-                writer.Write(ToJson());
+                writer.Write(text);
             File.Move(temp, path, true);
         }
         finally { File.Delete(temp); }
@@ -152,15 +193,14 @@ public sealed class Session
         try
         {
             // Read the version alone first, because other formats have different contents.
-            using (var document = JsonDocument.Parse(text))
-            {
-                if (document.RootElement.ValueKind != JsonValueKind.Object || !document.RootElement.TryGetProperty("Version", out var version) ||
-                    version.ValueKind != JsonValueKind.Number)
-                    throw new InvalidDataException("This file is not a railway save.");
-                if (!version.TryGetInt32(out int number) || number != SaveVersion)
-                    throw new InvalidDataException($"This save uses format {version.GetRawText()}. This build only opens format {SaveVersion}. Start a new world.");
-            }
-            var save = JsonSerializer.Deserialize<Save>(text, Options)!;
+            using var document = JsonDocument.Parse(text);
+            var root = Report.GameIn(document.RootElement);
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("Version", out var version) ||
+                version.ValueKind != JsonValueKind.Number)
+                throw new InvalidDataException("This file is not a railway save.");
+            if (!version.TryGetInt32(out int number) || number != SaveVersion)
+                throw new InvalidDataException($"This save uses format {version.GetRawText()}. This build only opens format {SaveVersion}. Start a new world.");
+            var save = root.Deserialize<Save>(Options)!;
             if (save.Tick < 0) throw new InvalidDataException("The save is damaged. Invalid clock.");
             return new(save.Seed, Railway.Restore(save.Railway, save.Tick, save.Seed), save.Tick, save.Looks?.Style);
         }

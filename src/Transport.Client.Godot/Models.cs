@@ -2,6 +2,8 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Transport.Simulation;
+using Resource = Transport.Simulation.Resource;
 
 // The drawings themselves. Trains face positive x.
 internal static class Models
@@ -64,7 +66,19 @@ internal static class Models
         return s.Both(false);
     }
 
-    // An empty flat wagon, as there is no cargo yet.
+    // What lies on a loaded wagon.
+    public static ArrayMesh Load(Resource kind)
+    {
+        var s = Vehicle(42 + (int)kind);
+        if (kind == Resource.Steel)
+            for (int i = 0; i < 6; i++) s.Box(Sketch.At(s.Next(-0.3f, 0.3f), 1.6f + i / 3 * 0.42f, (i % 3 - 1) * 0.72f), new(9, 0.38f, 0.6f), i % 2 == 0 ? "8fa0a8" : "7a8b95", Stuff.Metal, 0.08f);
+        else
+            foreach (float x in new[] { -3.3f, 0, 3.3f })
+                s.Tube(Sketch.At(x + s.Next(-0.2f, 0.2f), 1.85f, 0, s.Next(0, 3)), 1.75f, 0.5f, 1.1f, Heap(kind), Stuff.Plain, 8, 0.1f);
+        return s.Both(false).Near;
+    }
+    private static string Heap(Resource kind) => kind == Resource.Coal ? "3b3540" : "7a5a48";
+
     public static (ArrayMesh Near, ArrayMesh Far) Wagon()
     {
         var s = Vehicle(41);
@@ -79,6 +93,112 @@ internal static class Models
             s.Box(side * 5.1f, 1.85f, 0, 0.14f, 1.1f, 2.4f, Rust, Stuff.Rust, 0.12f);
         }
         return s.Both(false);
+    }
+
+    // Everything of an actor stands within 38 m of its middle. Track keeps farther away.
+    public static (ArrayMesh Near, ArrayMesh Far) Actor(Palette p, ActorKind kind)
+    {
+        var s = new Sketch(60 + (int)kind) { Wobble = 0.12f, Own = p.Footing };
+        switch (kind)
+        {
+            case ActorKind.CoalMine: Mine(Resource.Coal, 30, -1); break;
+            case ActorKind.IronMine: Mine(Resource.Iron, 19, 1); break;
+            case ActorKind.Steelworks: Works(); break;
+            default: Town(); break;
+        }
+        return s.Both(true);
+
+        // A coal mine has one tall tower. An iron mine is lower, wide and red, with two hoppers.
+        void Mine(Resource resource, float tower, int side)
+        {
+            bool coal = resource == Resource.Coal;
+            House(-14, side * 13, 22, 12, 15, p.Brick, 2);
+            House(17, side * 18, 14, 8, 10, p.Planks[0], 1);
+            // The tower with its winding wheel leans over the shaft.
+            foreach (int x in new[] { -1, 1 })
+                foreach (int z in new[] { -1, 1 }) s.Limb(new(6 + x * 6, 0, z * 5 - side * 6), new(6 + x * 2, tower, z * 2 - side * 6), 0.8f, 0.6f, p.Sheets[2], Stuff.Rust, 5, 0.18f);
+            for (int i = 1; i < 4; i++)
+            {
+                float y = tower * i / 4, wide = 12 - 8f * i / 4;
+                s.Box(6, y, -side * 6, wide + 1, 0.7f, wide * 0.85f, p.Planks[1], Stuff.Rust, 0.16f);
+            }
+            s.Box(6, tower, -side * 6, 7, 1, 6, p.Trim, Stuff.Wood, 0.18f);
+            s.Tube(Sketch.At(6, tower + 3.2f, -side * 6, tilt: Mathf.Pi / 2), 3.4f, 3.4f, 0.9f, Dark, Stuff.Metal, 14, 0.2f);
+            s.Limb(new(6, tower + 2, -side * 6), new(-12, 13, side * 10), 0.35f, 0.35f, Dark, Stuff.Metal, 4, 0.1f);
+            // A covered belt carries everything to the heaps.
+            s.Limb(new(6, tower * 0.45f, -side * 6), new(-22, 9, -side * 18), 1.7f, 1.7f, p.Sheets[0], Stuff.Rust, 4, 0.16f);
+            foreach (var (x, z, r) in coal ? [(-24f, -20f, 9f), (-10, -25, 7), (-30, -8, 6)] : new[] { (-24f, -20f, 8f), (-6, -26, 6) })
+                s.Tube(Sketch.At(x, r * 0.4f, side * z, s.Next(0, 3)), r, r * 0.15f, r * 0.8f, Heap(resource), Stuff.Plain, 9, 0.16f);
+            if (coal) return;
+            foreach (float x in new[] { 20f, 30f })
+            {
+                s.Tube(Sketch.At(x, 9, -side * 14), 2, 4.6f, 5, p.Sheets[2], Stuff.Rust, 10, 0.16f);
+                s.Tube(Sketch.At(x, 15, -side * 14), 4.6f, 4.6f, 7, p.Sheets[0], Stuff.Rust, 10, 0.18f);
+                for (int i = 0; i < 4; i++) s.Limb(new(x + (i % 2 * 2 - 1) * 3, 0, -side * 14 + (i / 2 * 2 - 1) * 3), new(x + (i % 2 * 2 - 1) * 3, 12, -side * 14 + (i / 2 * 2 - 1) * 3), 0.4f, 0.4f, p.Planks[1], Stuff.Rust);
+            }
+        }
+
+        // Furnaces, a hall with a toothed roof and three chimneys.
+        void Works()
+        {
+            s.Box(-5, 7, 14, 46, 14, 20, p.Brick, Stuff.Brick, 0.2f);
+            for (int i = 0; i < 5; i++)
+                s.Box(Sketch.At(-23.5f + i * 9.2f, 14.6f, 14, roll: 0.42f), new(9.4f, 0.7f, 21), p.Sheets[i % 3], Stuff.Rust, 0.18f);
+            for (int i = 0; i < 6; i++) s.Box(-23 + i * 7.2f, 7, 3.9f, 4, 7, 0.4f, i is 1 or 4 ? Glow : Dark, i is 1 or 4 ? Stuff.Glow : Stuff.Glass, 0.14f);
+            foreach (float x in new[] { -14f, 6f })
+            {
+                s.Tube(Sketch.At(x, 5, -13), 7.4f, 6.2f, 10, p.Planks[1], Stuff.Rust, 12, 0.2f);
+                s.Tube(Sketch.At(x, 15.5f, -13), 6.2f, 3.6f, 11, p.Sheets[2], Stuff.Rust, 12, 0.2f);
+                s.Tube(Sketch.At(x, 23.5f, -13), 3.8f, 3.8f, 5, Dark, Stuff.Metal, 12, 0.18f);
+                s.Box(x, 2.4f, -20.2f, 4, 3.4f, 0.8f, Glow, Stuff.Glow, 0.14f);
+                s.Limb(new(x, 25, -13), new(x + 9, 14, 6), 1.2f, 1.2f, p.Sheets[1], Stuff.Rust, 6, 0.16f);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                s.Tube(Sketch.At(24 + i * 0.6f, 19, -14 + i * 13), 2.6f, 1.9f, 38 - i * 5, p.Brick, Stuff.Brick, 10, 0.2f);
+                s.Tube(Sketch.At(24 + i * 0.6f, 37.5f - i * 2.5f, -14 + i * 13), 2.4f, 2.4f, 1.4f, p.Footing, Stuff.Plaster, 10, 0.16f);
+            }
+        }
+
+        // Blocks of flats of different heights, most of them dark, around a water tower.
+        void Town()
+        {
+            foreach (var (x, z, w, h, d) in new[] { (-22f, -14f, 14f, 30f, 12f), (-4, -22, 16, 20, 11), (16, -18, 12, 36, 12), (-25, 6, 12, 16, 14), (24, 3, 14, 24, 13), (-10, 24, 18, 14, 11), (13, 23, 13, 28, 12) })
+                House(x, z, w, h, d, s.Pick(p.Footing, p.Concrete[3], p.Brick), Math.Max(2, (int)(h / 6)));
+            foreach (int x in new[] { -1, 1 })
+                foreach (int z in new[] { -1, 1 }) s.Limb(new(x * 4, 0, z * 4 + 2), new(x * 3, 17, z * 3 + 2), 0.55f, 0.5f, p.Planks[1], Stuff.Rust, 5, 0.16f);
+            s.Tube(Sketch.At(0, 21, 2), 5.4f, 5.4f, 8, p.Sheets[2], Stuff.Rust, 12, 0.2f);
+            s.Tube(Sketch.At(0, 26.4f, 2), 5.8f, 0.6f, 3, p.Sheets[1], Stuff.Rust, 12, 0.18f);
+        }
+
+        // Walls on a footing, a flat roof with an edge and rows of windows on the two long sides.
+        void House(float x, float z, float w, float h, float d, string color, int floors)
+        {
+            s.Box(x, 0.4f, z, w + 1.4f, 2.4f, d + 1.4f, p.Footing, Stuff.Plaster, 0.16f);
+            s.Box(x, h / 2 + 1, z, w, h, d, color, color == p.Brick ? Stuff.Brick : color == p.Planks[0] ? Stuff.Wood : Stuff.Plaster, 0.2f);
+            s.Box(x, h + 1.3f, z, w + 0.9f, 0.9f, d + 0.9f, p.Sheets[1], Stuff.Rust, 0.18f);
+            s.Box(x + w * 0.2f, h + 2.8f, z - d * 0.15f, 2.6f, 2.6f, 2.6f, p.Brick, Stuff.Brick, 0.14f);
+            int columns = Math.Max(2, (int)(w / 4));
+            for (int floor = 0; floor < floors; floor++)
+                for (int i = 0; i < columns; i++)
+                    foreach (int e in new[] { -1, 1 })
+                    {
+                        bool lit = s.Chance(0.14);
+                        s.Box(x + (i + 0.5f - columns / 2f) * w / columns, 1 + h * (floor + 0.5f) / floors, z + e * d / 2, w / columns * 0.5f, h / floors * 0.48f, 0.4f, lit ? Glow : Dark, lit ? Stuff.Glow : Stuff.Glass, 0.1f, 0.7f);
+                    }
+        }
+    }
+
+    // A platform beside the track. Trains stop in its middle.
+    public static (ArrayMesh Near, ArrayMesh Far) Platform(Palette p)
+    {
+        var s = new Sketch(66) { Wobble = 0.05f, Own = p.Footing };
+        s.Box(0, 0.7f, 0, 30, 1.4f, 4.4f, p.Footing, Stuff.Plaster, 0.16f);
+        s.Box(0, 1.5f, -2, 30, 0.25f, 0.6f, p.Trim, Stuff.Wood, 0.1f);
+        foreach (float x in new[] { -9f, 0, 9f }) s.Limb(new(x, 1.4f, 1), new(x, 6.4f, 1), 0.28f, 0.24f, Rust2, Stuff.Rust, 5, 0.12f);
+        s.Box(Sketch.At(0, 6.6f, 0.4f, tilt: 0.14f), new(22, 0.35f, 4.6f), p.Sheets[2], Stuff.Rust, 0.16f);
+        foreach (float x in new[] { -5f, 4.5f }) s.Box(x, 2.3f, 1.2f, 2.2f, 1.8f, 1.8f, p.Planks[0], Stuff.Wood, 0.12f);
+        return s.Both(true);
     }
 
     // Fifteen metres long and open towards positive x, where trains come out.

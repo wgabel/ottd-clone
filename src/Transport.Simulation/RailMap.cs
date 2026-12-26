@@ -54,7 +54,7 @@ public sealed class RailMap
     // Blocks are numbered from 0 in the order of their first piece.
     public int BlockCount { get; }
 
-    public RailMap(ImmutableArray<RailTrack> tracks, IEnumerable<RailSignal> signals)
+    public RailMap(ImmutableArray<RailTrack> tracks, IEnumerable<RailSignal> signals, IEnumerable<TrackPoint>? stations = null)
     {
         this.tracks = tracks;
         var cuts = tracks.Select(t => new SortedSet<long> { 0, t.Path.LengthMm }).ToArray();
@@ -68,6 +68,8 @@ public sealed class RailMap
             cuts[signal.At.Track].Add(signal.At.AtMm);
             NodeAt(signal.At).Signal = signal.Way;
         }
+        // A piece ends at a station, so that a way can end there too. The block goes on.
+        foreach (var station in stations ?? []) cuts[station.Track].Add(station.AtMm);
 
         var pieces = new List<(int Track, long From, long To)>();
         firstPiece = new int[tracks.Length + 1];
@@ -265,9 +267,11 @@ public sealed class RailMap
 
     // Shortest way from one of the given states to an end of track. With free, the first signal on the way must lead
     // into a block for which it returns true. Ties resolve by the order of pieces.
-    internal List<int>? FindWay(List<int> from, TrackPoint to, Func<int, bool>? free = null)
+    // A train that enters a depot can come out again the other way round. Such a way is returned only up to the depot.
+    internal List<int>? FindWay(List<int> from, TrackPoint to, IEnumerable<TrackPoint> depots, Func<int, bool>? free = null)
     {
         var goal = nodes[to];
+        var turns = depots.Select(d => nodes[d]).ToHashSet();
         // Each state counts twice, before and after the first signal.
         var cost = new Dictionary<int, long>();
         var previous = new Dictionary<int, int>();
@@ -290,8 +294,10 @@ public sealed class RailMap
                 var way = new List<int>();
                 for (; key >= 0; key = previous[key]) way.Add(key / 2);
                 way.Reverse();
-                return way;
+                int turn = Enumerable.Range(1, way.Count - 1).FirstOrDefault(i => way[i] == (way[i - 1] ^ 1));
+                return turn == 0 ? way : way[..turn];
             }
+            if (turns.Contains(FarEnd(state).Node)) Visit(state ^ 1, true, order.Item1, key);
             bool behind = key % 2 == 1, signal = AheadOf(state) == Ahead.Signal;
             foreach (int next in Exits(state))
                 if (behind || !signal || free!(BlockOf(next))) Visit(next, behind || signal, order.Item1, key);
@@ -301,33 +307,4 @@ public sealed class RailMap
 
     // Block behind the first signal on a way.
     internal int NextBlock(List<int> way) => BlockOf(way.Skip(1).FirstOrDefault(StartsAtSignal, way[^1]));
-
-    // Distance along connected track from a point to the nearest part of each track, in any direction, up to a limit.
-    internal Dictionary<int, long> Reach(TrackPoint from, long limitMm)
-    {
-        var reach = new Dictionary<int, long>();
-        var settled = new HashSet<Node>();
-        var queue = new PriorityQueue<Node, long>();
-        void Visit(int piece, long distance)
-        {
-            int track = Pieces[piece].Track;
-            if (!reach.TryGetValue(track, out long known) || distance < known) reach[track] = distance;
-        }
-        foreach (var (piece, offset) in At(from))
-        {
-            Visit(piece, 0);
-            queue.Enqueue(starts[piece].Node, offset);
-            queue.Enqueue(ends[piece].Node, Pieces[piece].LengthMm - offset);
-        }
-        while (queue.TryDequeue(out var node, out long distance) && distance <= limitMm)
-        {
-            if (!settled.Add(node)) continue;
-            foreach (var (piece, atEnd) in node.Before.Concat(node.After))
-            {
-                Visit(piece, distance);
-                queue.Enqueue((atEnd ? starts[piece] : ends[piece]).Node, distance + Pieces[piece].LengthMm);
-            }
-        }
-        return reach;
-    }
 }

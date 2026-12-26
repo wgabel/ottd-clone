@@ -1,0 +1,116 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Transport.Simulation;
+using Transport.World;
+
+// The whole country in a corner, for planning lines. A click moves the view there. Shown only in worlds with actors.
+internal partial class MiniMap : Control
+{
+    private const int Side = 236, Pixels = 118;
+    public event Action<Vector2>? Chosen;
+    private Railway? railway;
+    private Rect2 country;
+    private Vector2[] view = [];
+    private Vector2[] trains = [];
+    private Relief? land;
+    private Texture2D? picture;
+    private Task<Image>? work;
+    private Vector2[][] lines = [];
+    private RailMap? drawn;
+
+    public override void _Ready()
+    {
+        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight, LayoutPresetMode.Minsize, 18);
+        (OffsetLeft, OffsetTop) = (OffsetRight - Side, OffsetBottom - Side);
+        TooltipText = "Click to go there";
+        Hide();
+    }
+
+    // Only the parts of the state that this map shows.
+    public void Display(Railway game, IReadOnlyList<TrainView> all, Vector2[] corners)
+    {
+        railway = game;
+        Visible = !game.Industry.Actors.IsEmpty;
+        if (!Visible) return;
+        if (!ReferenceEquals(land, game.Land))
+        {
+            land = game.Land;
+            var places = game.Industry.Actors.Select(a => new Vector2(a.X, a.Y)).ToArray();
+            var box = new Rect2(places[0], Vector2.Zero);
+            foreach (var place in places) box = box.Expand(place);
+            float size = Math.Max(box.Size.X, box.Size.Y) + 900;
+            country = new(box.GetCenter() - Vector2.One * size / 2, Vector2.One * size);
+            var (relief, area) = (land, country);
+            picture = null;
+            work = Task.Run(() => Paint(relief, area));
+        }
+        if (work is { IsCompleted: true }) { picture = ImageTexture.CreateFromImage(work.Result); work = null; }
+        if (!ReferenceEquals(drawn, game.Map))
+        {
+            drawn = game.Map;
+            lines = [.. game.Tracks.Select(t => Enumerable.Range(0, t.Path.Spans.All(s => s.Curvature == 0) ? 2 : 9)
+                .Select(i => t.Path.PointAt(t.Path.LengthMm * i / (t.Path.Spans.All(s => s.Curvature == 0) ? 1 : 8))).Select(p => new Vector2((float)p.X, (float)p.Y)).ToArray())];
+        }
+        view = corners;
+        trains = [.. all.Select(t => game.PoseInTrain(t.Id, 0)).OfType<RailPose>().Select(p => new Vector2((float)p.X, (float)p.Y))];
+        QueueRedraw();
+    }
+
+    // Rock is where nothing can be built. The rest gets lighter with its height.
+    private static Image Paint(Relief land, Rect2 area)
+    {
+        var image = Image.CreateEmpty(Pixels, Pixels, false, Image.Format.Rgb8);
+        for (int y = 0; y < Pixels; y++)
+            for (int x = 0; x < Pixels; x++)
+            {
+                var p = area.Position + area.Size * new Vector2(x + 0.5f, y + 0.5f) / Pixels;
+                var at = land.At(p.X, p.Y);
+                image.SetPixel(x, y, at.Rock ? new Color("6d6468") : new Color("2f4a4c").Lerp(new Color("8a8f6c"), Math.Clamp((float)at.Height / 40, 0, 1)));
+            }
+        return image;
+    }
+
+    private Vector2 On(Vector2 place) => (place - country.Position) / country.Size * Side;
+
+    public override void _Draw()
+    {
+        if (railway == null) return;
+        DrawRect(new(Vector2.Zero, Size), new Color("142638"));
+        if (picture != null) DrawTextureRect(picture, new(Vector2.Zero, Size), false);
+        foreach (var line in lines) DrawPolyline([.. line.Select(On)], new Color("fff4cd"), 2, true);
+        foreach (var a in railway.Industry.Actors)
+        {
+            var at = On(new(a.X, a.Y));
+            DrawCircle(at, 9, new Color("142638"));
+            DrawCircle(at, 7.5f, new Color(Tint(a.Kind)));
+            DrawString(GetThemeDefaultFont(), at + new Vector2(-8, 4.5f), Letter(a.Kind), HorizontalAlignment.Center, 16, 12, new Color("142638"));
+        }
+        foreach (var train in trains) { DrawCircle(On(train), 4.5f, new Color("142638")); DrawCircle(On(train), 3.2f, new Color("ffda66")); }
+        if (view.Length == 4)
+        {
+            // Corners come in reading order. What lies outside the picture is cut at its edge.
+            var frame = new[] { view[0], view[1], view[3], view[2], view[0] }.Select(v => On(v).Clamp(Vector2.Zero, Size)).ToArray();
+            DrawPolyline(frame, Colors.White, 1.5f, true);
+        }
+        DrawRect(new(Vector2.Zero, Size), new Color("142638"), false, 3);
+    }
+
+    private static string Letter(ActorKind kind) => kind switch { ActorKind.CoalMine => "C", ActorKind.IronMine => "I", ActorKind.Steelworks => "W", _ => "T" };
+    private static string Tint(ActorKind kind) => kind switch { ActorKind.CoalMine => "b9b3c0", ActorKind.IronMine => "e08a5a", ActorKind.Steelworks => "8fc0dc", _ => "f6dc8c" };
+
+    public override void _GuiInput(InputEvent input)
+    {
+        Vector2? at = input switch
+        {
+            InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click => click.Position,
+            InputEventMouseMotion motion when motion.ButtonMask.HasFlag(MouseButtonMask.Left) => motion.Position,
+            _ => null
+        };
+        if (at is not { } p) return;
+        Chosen?.Invoke(country.Position + p / Side * country.Size);
+        AcceptEvent();
+    }
+}

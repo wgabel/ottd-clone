@@ -9,10 +9,12 @@ if /i "%~1"=="--smoke" goto known
 if /i "%~1"=="--loop" set "start=-- --loop-demo"
 if /i "%~1"=="--trains" set "start=-- --train-demo"
 if /i "%~1"=="--crowd" set "start=-- --crowd"
+if /i "%~1"=="--pine" set "start=-- --pine"
+if /i "%~1"=="--seed" for /f "delims=0123456789" %%S in ("%~2x") do if "%%S"=="x" if not "%~2"=="" set "start=-- --seed %~2"
 if /i "%~1"=="--mountains" for %%H in (low medium tall) do if /i "%height%"=="%%H" set "start=-- --mountains %%H"
 if defined start goto known
 echo Unknown option: %*
-echo Use --trains, --loop, --crowd, --smoke or --mountains with low, medium or tall.
+echo Use --seed with a number, --pine, --trains, --loop, --crowd, --smoke or --mountains with low, medium or tall.
 pause
 exit /b 1
 
