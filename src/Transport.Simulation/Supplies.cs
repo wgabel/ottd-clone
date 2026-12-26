@@ -63,23 +63,41 @@ public sealed partial class Railway
 
     // Track -----------------------------------------------------------------------------------------------------------
 
+    // The tracks that a new one joins.
     private static IEnumerable<int> Joined(Proposal p) => new[] { p.Start, p.End }.OfType<TrackPoint>().Select(j => j.Track);
 
     // Adds the price to a proposal and refuses it if steel is missing. Spare track is used first.
     private Proposal Price(Proposal p)
     {
         if (!Rules.Industry || p.Path is null) return p;
-        long missing = Math.Max(0, p.Path.LengthMm - Industry.SpareTrackMm);
-        int steel = (int)Math.Min(int.MaxValue, (missing + TrackPerSteel - 1) / TrackPerSteel), have = StationsFrom(Joined(p)).Sum(s => s.Stock[(int)Resource.Steel]);
+        var (steel, have) = Cost(p.Path.LengthMm, StationsFrom(Joined(p)));
         return p with { Steel = steel, SteelAtHand = have, Error = p.Error ?? (steel > have ? TooDear(steel, have) : null) };
     }
 
+    // The same for tracks that are bought together. Stations count if any of the tracks is connected to them.
+    private Plan Price(Plan plan, IEnumerable<int> followed)
+    {
+        if (!Rules.Industry || plan.Parts.IsEmpty) return plan;
+        plan = plan with { Followed = [.. followed] };
+        var (steel, have) = Cost(plan.LengthMm, StationsFor(plan));
+        return plan with { Steel = steel, SteelAtHand = have, Error = plan.Error ?? (steel > have ? TooDear(steel, have) : null) };
+    }
+
+    // Later pieces of a plan join earlier ones, which are not built yet.
+    private Station[] StationsFor(Plan plan) => StationsFrom(plan.Parts.SelectMany(Joined).Where(t => t < Tracks.Length).Concat(plan.Followed));
+
+    private (int Steel, int AtHand) Cost(long lengthMm, Station[] stations)
+    {
+        long missing = Math.Max(0, lengthMm - Industry.SpareTrackMm);
+        return ((int)Math.Min(int.MaxValue, (missing + TrackPerSteel - 1) / TrackPerSteel), stations.Sum(s => s.Stock[(int)Resource.Steel]));
+    }
+
     // Steel becomes track in whole tonnes. What is left over is spare track for the next piece, so nothing is ever lost.
-    private void PayTrack(Proposal p)
+    private void PayTrack(Station[] stations, int steel, long lengthMm)
     {
         if (!Rules.Industry) return;
-        TakeSteel(StationsFrom(Joined(p)), p.Steel);
-        Industry.SpareTrackMm += p.Steel * TrackPerSteel - p.Path!.LengthMm;
+        TakeSteel(stations, steel);
+        Industry.SpareTrackMm += steel * TrackPerSteel - lengthMm;
     }
 
     // Steel that removed track would give back.

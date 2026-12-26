@@ -275,6 +275,7 @@ Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and 
 - A **signal** is a boundary between blocks. It is green when the block behind it is free and red otherwise. It makes no decisions.
 - A **one-way signal** is the same signal, but trains cannot pass it from the other side.
 - Track and signals can be changed only in a free block.
+- The player can [lay track beside other track](ROADMAP.md#track-beside-track) or two tracks at once. The result is ordinary track.
 - Track and signals are the only building tools. Passing loops, turning loops and larger layouts are not separate objects. The player makes them from track and signals.
 
 ### Train movement
@@ -335,7 +336,6 @@ Ask the project owner before implementing any of these.
 
 Ideas for later:
 
-- Track placed close to other track can snap beside it, so that layouts look tidy.
 - An order that waits for another train to unload before loading. Waiting until the station has the cargo would give a similar result without trains knowing about each other.
 
 ## 5. Resources, inventories and storage

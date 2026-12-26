@@ -57,7 +57,7 @@ public partial class BuildOverlay : Node2D
         ShowTracks(view, railway, from, candidate is { } track ? [track] : [], mouse, allowed, attached);
     }
 
-    // The same with several tracks, for example those a stretch would be removed from.
+    // The same with several tracks, for example those a stretch would be removed from. The pointer is at the end of the last one.
     public void ShowTracks(Camera3D view, Railway railway, (RailPose Pose, double Height)? from, ImmutableArray<BuiltTrack> candidates,
         Vector2 mouse, bool allowed, bool attached)
     {

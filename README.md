@@ -96,7 +96,7 @@ The whole game can be played with the mouse. Point at a button to see what it do
 
 | Buttons | What they do |
 | --- | --- |
-| Track | Takes the track tool. The list has [three ways to lay track](#lay-track), the tool that removes track and undo. |
+| Track | Takes the track tool. The list has [four ways to lay track](#lay-track), the switch for double track, the tool that removes track and undo. |
 | Signals | Takes the tool for signals. |
 | Buildings | Stations and depots. |
 | Trains | All your trains and what they do. Click one to go there and open it. |
@@ -171,6 +171,7 @@ dotnet run --project src/Transport.CLI -- --script examples/game.rail
 dotnet run --project src/Transport.CLI -- --script examples/growing-city.rail
 dotnet run --project src/Transport.CLI -- --script examples/change-line.rail
 dotnet run --project src/Transport.CLI -- --script examples/curves.rail
+dotnet run --project src/Transport.CLI -- --script examples/double-track.rail
 dotnet run --project src/Transport.CLI -- --session demo.rail.json shell
 ```
 
@@ -184,6 +185,8 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `track build X Y X2 Y2` | Lay track in whole metres. |
 | `track straight X Y X2 Y2` | Lay straight track in steps of 10 m. |
 | `track curve X Y X2 Y2 X3 Y3` | Lay a bend of 90 degrees along two guiding lines, from the start to the corner and from there to the end. |
+| `track beside X Y X2 Y2` | Lay track beside existing track, between two places next to it. |
+| `track double straight\|curve ...` | Lay two tracks at once. The points are those of `track straight` and `track curve`. |
 | `track preview [straight\|curve] X Y X2 Y2 [X3 Y3]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs and how deep it lies in a cutting or how high on a bank. |
 | `land show X Y` | Show the height of the land, how steep it is and whether it is rock or water. |
 | `track list`, `track undo` | List track or remove the latest piece. |
@@ -210,7 +213,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
 | `map render [X Y WIDTH]` | Draw the map. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 16. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 17. Older formats are rejected while the game is in early development.
 
 ## Lay track
 
@@ -225,11 +228,23 @@ The list above the **Track** button chooses how the track tool works:
 | Straight | Start, end | A straight line |
 | Curved | Start, corner, end | A bend of 90 degrees. The track leaves along the first dotted line and arrives along the second. |
 | Free | Start, end | The shortest smooth shape between two places, without steps |
+| Beside | Next to a track, then farther along it | Track that follows other track through every bend, 10 m away |
+
+**Double** is a switch for straight and curved track. It lays a second track 10 m to the left of the one you draw. Start at the end of a pair and both go on.
 
 - Straight and curved track comes in steps of 10 m. In open ground it starts on a multiple of 10 m and leaves in steps of 15 degrees. On other track it follows that track and starts at an end, at a junction or every 10 m.
 - Two lines of the same length give a perfect quarter circle. Four of them close a circle. Otherwise the bend is a quarter of an ellipse, sharpest beside the shorter line. Lines of 50 m and 80 m reach a radius of 31 m, which is almost the limit.
 - The next piece goes on where the last one ended. Right click goes back one step.
 - For a symmetrical junction, lay a bend from the line to the side and a short straight on from its end. Then lay the same bend from the other side to the same place.
+
+Track beside other track:
+
+- Beside works up to 20 m from a track, on the side where you click first. The new track is as high as its neighbour. It starts and ends at an end of the neighbour or every 10 m along it.
+- To continue track that already runs beside other track, click its open end.
+- The inner track of a bend needs a radius of 30 m too, so the outer one needs at least 40 m.
+- Everything is placed or nothing. In the complete game the steel can also come from stations connected to the track you follow.
+- The result is ordinary track. Undo takes one track at a time, so a pair needs two.
+- Trains use any free track. Place [one-way signals](#divide-track-into-blocks) so that they keep right.
 
 These rules hold for all track:
 
