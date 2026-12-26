@@ -363,7 +363,7 @@ internal partial class Inspector : PanelContainer
         } + blocks;
     }
 
-    private static string Speed(TrainView t) => $"{t.SpeedUm * GameTime.TicksPerSecond * 36 / 10_000_000.0:F0} km/h";
+    private static string Speed(TrainView t) => $"{t.SpeedUm * GameTime.TicksPerSecond * 36 / 10_000_000.0:F0} km/h{(Math.Abs(t.Slope) < 0.05 ? "" : $", {(t.Slope > 0 ? "up" : "down")} {Math.Abs(t.Slope):F1}%")}";
 
     private void Header(string title)
     {
@@ -395,13 +395,5 @@ internal partial class Inspector : PanelContainer
         var button = GameBar.Button(text, hint, 44, action);
         parent.AddChild(button);
         return button;
-    }
-
-    // For checks. Presses the button with this text or name as a player would.
-    public bool Press(string text)
-    {
-        if (body.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => (b.Text == text || b.Name == text) && !b.Disabled) is not { } button) return false;
-        button.EmitSignal(BaseButton.SignalName.Pressed);
-        return true;
     }
 }

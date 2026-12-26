@@ -59,11 +59,14 @@ public sealed class Water
         return all;
     }
 
+    // The share of the land that lies lower, counted from the shore, so above 0 is a lake. Mountains and the limit Dry are left out.
+    internal double Level(double x, double y) => WorldMaps.Water.At(seed, x, y) - (1 - cover);
+
     // The formula itself, for clients that show few places.
     public double Alone(double x, double y)
     {
         if (IsDry) return Dry;
-        double level = WorldMaps.Water.At(seed, x, y) - (1 - cover);
+        double level = Level(x, y);
         if (level <= Dry) return Dry;
         // Lakes fade out before the land begins to rise, which is where the map of mountains passes 0.6.
         if (mountains) level -= Math.Clamp((WorldMaps.Mountains.At(seed, x, y) - 0.52) / 0.06, 0, 1) * -Dry;

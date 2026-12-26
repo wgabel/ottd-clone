@@ -7,7 +7,7 @@ namespace Transport.World;
 // only together with that map.
 // Region is a much larger map that this one leans on. Pull says how strongly. Where the region is high, high values are common
 // here, and rare elsewhere. A value above 0.7 still marks 30% of all land, but no longer 30% of every part of it.
-// A broad map has large plain shapes and is meant to be a region.
+// A broad map has plain round shapes, for regions and gentle hills.
 public sealed class WorldMap(string name, double size, WorldMap? main = null, WorldMap? region = null, double pull = 0, bool broad = false)
 {
     public string Name { get; } = name;
@@ -48,6 +48,9 @@ public static class WorldMaps
         MountainPeaks = new("mountain peaks", 330, Mountains),
         // The main shape of single mountains. Only the mountain workshop reads it so far.
         MountainMass = new("mountain mass", 1400, Mountains),
+        // Hills.cs turns these two into gentle hills on the plain.
+        RollingLand = new("rolling land", 2600),
+        Rises = new("rises", 720, RollingLand, broad: true),
         // Where the heavy fighting was. Only the crater workshop reads it so far.
         Impacts = new("impacts", 1900),
         // Water.cs turns this one into lakes.
@@ -69,7 +72,7 @@ public static class WorldMaps
         Rubble = new("rubble", 60, Ruin);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
+        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, RollingLand, Rises, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.

@@ -35,7 +35,9 @@ public sealed record RailScenario
     public Lakes Lakes { get; init; }
     // How many craters the land has. Track may cross them within the limits below.
     public CraterAmount Craters { get; init; }
-    [JsonIgnore] public LandShape Land => new(Mountains, RockHeight, RockSlope, Lakes, Craters);
+    // How much of the plain rises into gentle hills.
+    public HillAmount Hills { get; init; }
+    [JsonIgnore] public LandShape Land => new(Mountains, RockHeight, RockSlope, Lakes, Craters, Hills);
     // Steepest climb of track in percent, and how many metres track may lie below or above the land.
     public int MaxSlope { get; init; } = 7;
     public int MaxDigging { get; init; } = 6;
@@ -81,6 +83,8 @@ public sealed record RailScenario
             throw new ArgumentException("Expected positive rock limits and a nonnegative slope and digging limit.");
         if (!Enum.IsDefined(Lakes)) throw new ArgumentException("Expected a known amount of lakes.");
         if (!Enum.IsDefined(Craters)) throw new ArgumentException("Expected a known amount of craters.");
+        if (!Enum.IsDefined(Hills)) throw new ArgumentException("Expected a known amount of hills.");
+        if (PineForest && Hills != HillAmount.None) throw new ArgumentException("Pine Crossing has no hills.");
         if (PineForest && Lakes != Lakes.None) throw new ArgumentException("Pine Crossing has no lakes.");
         if (PineForest && Mountains != Mountains.Flat) throw new ArgumentException("Pine Crossing is always flat.");
         if (VehicleLength <= 0 || Speed <= 0 || Acceleration <= 0 || Braking <= 0)

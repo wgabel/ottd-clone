@@ -30,7 +30,6 @@ internal partial class GameBar : PanelContainer
     // Stands above the bar while the player holds the track tool.
     private readonly PanelContainer ways = new() { TopLevel = true, Visible = false };
     public event Action<Laying>? LayingChosen;
-    public bool IsLit(Laying way) => ways.Visible && icons[Ways.First(w => w.Way == way).Icon].Lit;
     public static string Title(Tool tool) => Tools.First(t => t.Tool == tool).Name;
     public event Action? UndoRequested, MapRequested, HomeRequested, PauseToggled, ContractsToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested;
     public event Action<Tool>? ToolChosen;
@@ -48,27 +47,6 @@ internal partial class GameBar : PanelContainer
     private ulong askedUntil;
     // -1 or 1 while a button to rotate is held down.
     public int Turning => icons[Picture.Right].ButtonPressed ? 1 : icons[Picture.Left].ButtonPressed ? -1 : 0;
-    public bool IsLit(Tool tool) => icons[Tools.First(t => t.Tool == tool).Icon].Lit;
-
-    public bool IsSpeedLit => speeds.Any(s => s.HasMeta("on"));
-
-    // For demos and checks.
-    public string Explains(Picture icon)
-    {
-        icons[icon].EmitSignal(Control.SignalName.MouseEntered);
-        ShowHint();
-        string hint = Hint;
-        icons[icon].EmitSignal(Control.SignalName.MouseExited);
-        ShowHint();
-        return hint;
-    }
-
-    public bool Press(Picture icon)
-    {
-        if (icons[icon].Disabled || !icons[icon].Visible) return false;
-        icons[icon].EmitSignal(BaseButton.SignalName.Pressed);
-        return true;
-    }
 
     // Hints appear in the colors of the other panels.
     public static readonly Theme Hints = MakeHints();

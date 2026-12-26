@@ -109,12 +109,4 @@ internal partial class ContractPanel : Control
         if (c.Stage == ContractStage.Offered) row.AddChild(GameBar.Button("Accept", "Only what arrives from now on counts", 70, () => Order(["contract", "accept", $"{c.Id}"])));
         return row;
     }
-
-    // For checks. Presses the button with this text as a player would.
-    public bool Press(string text)
-    {
-        if (FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.Text == text && b.IsVisibleInTree()) is not { } button) return false;
-        button.EmitSignal(BaseButton.SignalName.Pressed);
-        return true;
-    }
 }

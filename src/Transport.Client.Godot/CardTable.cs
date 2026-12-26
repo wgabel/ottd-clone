@@ -166,14 +166,4 @@ internal partial class CardTable : Control
             GetViewport().SetInputAsHandled();
         }
     }
-
-    // For checks. The same events as from the mouse.
-    public void Take(int number) => Click(choice.GetChild<Control>(number - 1), true);
-    public void Drag(int number, Vector2 to)
-    {
-        Click(hand.GetChild<Control>(number - 1), true);
-        _Input(new InputEventMouseMotion { Position = to });
-        _Input(new InputEventMouseButton { Pressed = false, ButtonIndex = MouseButton.Left, Position = to });
-    }
-    private static void Click(Control on, bool down) => on.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { Pressed = down, ButtonIndex = MouseButton.Left });
 }

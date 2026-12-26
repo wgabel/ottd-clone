@@ -69,7 +69,7 @@ Discovery, survey knowledge, territorial permission, physical accessibility, sec
 
 Approved by the project owner on 2026-12-25 and implemented.
 
-- About 60% of the world is flat on average. Regions of about 11 km make some parts of the world mountainous and others almost flat. One map says where whole mountain regions are and how strong they are. Maps inside it choose the kind of mountain, the valleys and the single peaks.
+- About 60% of the world has no mountains on average. [Gentle hills](#gentle-hills) cover most of that plain. Regions of about 11 km make some parts of the world mountainous and others almost free of mountains. One map says where whole mountain regions are and how strong they are. Maps inside it choose the kind of mountain, the valleys and the single peaks.
 - The player chooses the height of the mountains when creating a world: flat, low, medium or tall. Medium is the default.
 - Land is **rock** where it is steeper than about 30° or higher than 40 m above the plain. Nothing can be built on rock. Everything else can be built on. The two always look different.
 - Track may climb. The limit is 7% and is an option of the world. It may be tuned after playtests.
@@ -79,7 +79,30 @@ Approved by the project owner on 2026-12-25 and implemented.
 - Depots stand level. Distance is measured on the map.
 - Mountains can hide track. The player turns the camera.
 
-Later: trains slow down on the way up, and tunnels. Not decided: bridges, rivers and shaping the land by hand.
+Later: tunnels. Not decided: bridges, rivers and shaping the land by hand.
+
+### Gentle hills
+
+Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [earthworks](#earthworks). The shape of the land is the main puzzle when laying track. A short steep line is cheap but slow, and a level line costs steel or distance. All numbers may be tuned after playtests.
+
+| Field | |
+| --- | --- |
+| Part of | World |
+| Purpose | Make the way between two places a puzzle |
+| Is | Gentle land you can build on, between the plain and the mountains |
+| Begins | With the world, from its seed |
+| Has | The amount, chosen when creating a world |
+| Changes | The height of land, which Track and Train read |
+| Player | Reads contour lines, then goes around, over or through |
+| Ends | Never |
+
+- Hills are 10 to 25 m high and 400 to 900 m across. Most slopes are 3 to 8%, so some are too steep for track to go straight up.
+- The player chooses none, few, medium or many. About 100, 60, 20 or 5% of the plain then stays level. Medium is the default. With many, about 11% stays level instead of the approved 5%, because hills also run out at shores and mountains.
+- Valley floors and level areas stay at the height of the plain. Lakes and most places are there.
+- Hills run out before shores and at the foot of mountains. Craters are cut into hills.
+- Places need nearly level ground.
+- Hills may lie between the first places of a new game. Mountains, lakes and deep craters may not.
+- Pine Crossing stays flat.
 
 ### Lakes and swamps
 
@@ -263,7 +286,7 @@ Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and 
 - The player creates a train in a depot as an abstract object, then adds or removes locomotives and wagons. Trains can be changed and upgraded only in a depot.
 - A train has at most one locomotive for now.
 - A train without a locomotive still exists but cannot leave the depot.
-- Locomotives differ in statistics such as speed, acceleration and power. A more powerful one can pull more tonnes of cargo. The first locomotive reaches 36 km/h in 20 seconds and brakes within 50 m. Weight does not matter yet.
+- Locomotives differ in statistics such as speed, acceleration and power. A more powerful one can pull more tonnes of cargo. The first locomotive reaches 36 km/h in 20 seconds and brakes within 50 m. The load matters only when [climbing](#climbing).
 - A depot stands at an open end of track and holds any number of trains. It can be removed only when empty. Depots cost nothing. Locomotives and wagons [cost steel](#trade-steel-and-people).
 - A train inside a depot occupies no track. It leaves when the first block is free. It always leaves front first, so a depot at the end of a line also lets trains turn round.
 
@@ -295,6 +318,28 @@ A collision destroys the trains and their cargo and leaves wreckage. The player 
 Until wreckage is implemented, trains that collide stop for good and block the track until the player removes them.
 
 The player can stop a train at any moment and start it again with a button. A waiting train shows which block it is waiting for and for how long.
+
+### Climbing
+
+Approved by the owner on 2026-12-26.
+
+| Field | |
+| --- | --- |
+| Part of | Train |
+| Purpose | Make a level line worth its price |
+| Is | A lower top speed on the way up |
+| Begins | When the front of a train is higher than its rear |
+| Changes | The top speed of the Train |
+| Player | Chooses the line, the number of wagons and the load |
+| Ends | When the train is level or goes down |
+
+- The slope is the height difference between front and rear, divided by the length of the train.
+- A full train loses 10% of its top speed for each 1% of slope and an empty one 5%. Partly loaded trains are in between.
+- A train never drops below 10% of its top speed, so it never gets stuck.
+- Going down, it runs at normal speed. Braking distances and signals do not change.
+- Speed changes gradually, at the rate the train accelerates.
+
+Not included: extra coal for climbing and stronger locomotives.
 
 ### Orders
 
@@ -371,6 +416,25 @@ Approved on 2026-12-25. Each type of wagon carries only its own goods. Open, cov
 | Tank | Water, oil, fuel, ichor |
 
 Track costs 1 t of steel for every 100 m. Timber joins the price once the game has timber.
+
+#### Earthworks
+
+Approved by the owner on 2026-12-26.
+
+| Field | |
+| --- | --- |
+| Part of | Track |
+| Purpose | Make flattening the land a decision |
+| Is | A higher price for track that lies away from the land |
+| Begins | When track is built |
+| Changes | The price of the Track |
+| Takes | Steel from connected stations, like track |
+| Gives | The steel back when the track is removed |
+| Ends | With its track |
+
+- Every metre above or below the land adds 50% to the price. The first metre is free, so that many tiny pieces are not the cheapest way. 100 m of track 3 m deep cost 2 t.
+- Spare track from cards also pays for earthworks.
+- Depots are free and level.
 
 ### No reserved goods
 

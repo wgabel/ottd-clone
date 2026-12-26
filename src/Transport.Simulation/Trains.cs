@@ -33,6 +33,8 @@ public sealed record TrainView(int Id, bool Locomotive, ImmutableArray<int> Cars
     public int Capacity => Wagons * Industry.WagonLoad;
     // Coal in the locomotive, in tonnes. Without any it crawls.
     public double Coal { get; init; }
+    // How much higher the front is than the rear, in percent of the length. Negative on the way down.
+    public double Slope { get; init; }
 }
 
 // Trains and depots. Every moving train is visited on every tick, in order of its number.
@@ -112,7 +114,7 @@ public sealed partial class Railway
             block, block != null ? now - t.WaitSince!.Value : 0)
         {
             Route = t.Route, NextStation = t.Route.IsEmpty ? null : t.Route[t.Next].Station, AtStation = t.LeavesAt != null, Cargo = [.. t.Cargo],
-            Coal = t.Range / (double)TonneRange
+            Coal = t.Range / (double)TonneRange, Slope = LengthOf(t) == 0 ? 0 : RiseMm(t) * 100.0 / (LengthOf(t) / Um)
         };
     }
 
@@ -426,6 +428,42 @@ public sealed partial class Railway
         return n * speed - Rules.BrakingUm * n * (n + 1) / 2;
     }
 
+    // How much higher the front of a train is than its rear. What is still in a depot counts as standing at its gate.
+    private long RiseMm(Train t)
+    {
+        return t.Way.Count == 0 ? 0 : HeightUnder(t.Front) - HeightUnder(t.Front - LengthOf(t));
+
+        long HeightUnder(long at)
+        {
+            at = Math.Max(0, at);
+            foreach (var leg in t.Way)
+            {
+                var (track, from, to) = leg.Part;
+                if (at <= leg.Length) return Tracks[track].HeightMm(from < to ? from + at / Um : from - at / Um);
+                at -= leg.Length;
+            }
+            return Tracks[t.Way[^1].Part.Track].HeightMm(t.Way[^1].Part.ToMm);
+        }
+    }
+
+    // A full train loses this share of its top speed for every percent that it climbs, and an empty one half of it. Every train
+    // keeps at least the last share. All in percent.
+    private const int ClimbLoss = 10, LeastClimb = 10;
+
+    // Top speed of a train on the way up. Rise and length give the slope, and load and capacity are in tonnes. Rounds down.
+    private long Climbing(long riseMm, long lengthMm, long load, long capacity)
+    {
+        long top = TopSpeedUm;
+        if (riseMm <= 0) return top;
+        if (capacity == 0) (load, capacity) = (0, 1);
+        // Half of the loss for the train and half for its load.
+        var lost = (Int128)top * riseMm * ClimbLoss * (capacity + load) / ((Int128)lengthMm * 2 * capacity);
+        return (long)Int128.Max(top * LeastClimb / 100, top - lost);
+    }
+
+    // Speed that a full train can hold on the way up a piece of new track, in micrometres per tick.
+    public long FullTrainUm(Proposal p) => p.Path is null ? TopSpeedUm : Climbing(Math.Abs(p.EndHeightMm - p.StartHeightMm), p.Path.LengthMm, 1, 1);
+
     // Advances the railway from one tick to a later one. Once nothing moves, nothing will move until the next command.
     public void Run(long from, long ticks)
     {
@@ -461,7 +499,10 @@ public sealed partial class Railway
         }
 
         long room = 0, least = Math.Max(0, t.Speed - Rules.BrakingUm);
-        long wish = Math.Max(least, Math.Min(t.Speed + Rules.AccelerationUm, t.Range > 0 ? TopSpeedUm : TopSpeedUm / 4));
+        long top = Climbing(RiseMm(t), LengthOf(t) / Um, t.Cargo.Sum(), t.Wagons * (long)Industry.WagonLoad);
+        if (t.Range <= 0) top = Math.Min(top, TopSpeedUm / 4);
+        // A slope slows a train as gently as it speeds up.
+        long wish = Math.Max(least, Math.Min(t.Speed + Rules.AccelerationUm, Math.Max(top, t.Speed - Rules.AccelerationUm)));
         bool limited = true;
         var mode = t.Mode;
         while (true)

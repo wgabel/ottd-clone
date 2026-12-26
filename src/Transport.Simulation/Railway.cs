@@ -5,9 +5,10 @@ namespace Transport.Simulation;
 
 public readonly record struct BuildPoint(int X, int Y);
 // CutMm and FillMm tell how deep the rails lie below the land and how high above it at most. Only valid track has them.
-// Steel is the price in tonnes, and SteelAtHand what lies at stations that the track would be connected to.
+// Steel is the price in tonnes, and SteelAtHand what lies at stations that the track would be connected to. Earthworks are part of
+// that price and cost as much as so many millimetres of track.
 public readonly record struct Proposal(RailPath? Path, TrackPoint? Start, TrackPoint? End, string? Error,
-    long StartHeightMm = 0, long EndHeightMm = 0, long CutMm = 0, long FillMm = 0, int Steel = 0, int SteelAtHand = 0)
+    long StartHeightMm = 0, long EndHeightMm = 0, long CutMm = 0, long FillMm = 0, int Steel = 0, int SteelAtHand = 0, long EarthworksMm = 0)
 {
     // In percent, always positive.
     public double Slope => Path is null ? 0 : Math.Abs(EndHeightMm - StartHeightMm) * 100d / Path.LengthMm;
@@ -347,6 +348,37 @@ public sealed partial class Railway
         return digging;
     }
 
+    // Earthworks cost as much as this many millimetres of track. Every metre below or above the natural land adds a share to the
+    // price of the track there, but the first one is free. Each metre of track is measured in its middle.
+    private long EarthworksMm(RailTrack track)
+    {
+        if (Land.IsEmpty && track.StartHeightMm == 0 && track.EndHeightMm == 0) return 0;
+        long mm = track.Path.LengthMm, moved = 0;
+        for (long from = 0; from < mm; from += 1000)
+        {
+            long part = Math.Min(1000, mm - from), at = from + part / 2;
+            var p = track.Path.PointAt(at);
+            moved += Math.Max(0, Math.Abs(track.HeightMm(at) - Land.HeightMm(p.X, p.Y)) - FreeDiggingMm) * part;
+        }
+        return moved / 1000 * DiggingPercent / 100;
+    }
+
+    // What the player paid for track, in millimetres of level track. It depends only on the track and the land, so nothing is saved.
+    private long WorthMm(RailTrack track) => track.Path.LengthMm + EarthworksMm(track);
+
+    // What removing these parts gives back. What remains keeps its own worth, so nothing is lost or won by cutting.
+    private long WorthMm(IEnumerable<TrackPart> parts) => parts.GroupBy(p => p.Track).Sum(group =>
+    {
+        var track = Tracks[group.Key];
+        long worth = WorthMm(track), from = 0;
+        foreach (var gone in group.OrderBy(p => p.FromMm).Append(new(group.Key, track.Path.LengthMm, track.Path.LengthMm)))
+        {
+            if (gone.FromMm > from) worth -= WorthMm(new RailTrack(track.Path.Part(from, gone.FromMm), null, null, track.HeightMm(from), track.HeightMm(gone.FromMm)));
+            from = gone.ToMm;
+        }
+        return worth;
+    });
+
     // Returns an explanation if nothing was placed.
     public string? Place(BuildPoint from, BuildPoint to) => Place(Preview(from, to));
     public string? PlaceStraight(BuildPoint from, BuildPoint to) => Place(PreviewStraight(from, to));
@@ -368,7 +400,7 @@ public sealed partial class Railway
         if (Depots.Any(d => d.At.Track == Tracks.Length - 1)) return "Remove the depot on the latest track first.";
         if (Stations.Any(s => s.At.Track == Tracks.Length - 1)) return "Remove the station on the latest track first.";
         if (Map.Pieces.Any(p => p.Track == Tracks.Length - 1 && !IsFree(p.Block))) return Busy;
-        ReturnTrack(Tracks.Length - 1, Tracks[^1].Path.LengthMm);
+        ReturnTrack(Tracks.Length - 1, WorthMm(Tracks[^1]));
         Change(Tracks.RemoveAt(Tracks.Length - 1), Signals);
         return null;
     }

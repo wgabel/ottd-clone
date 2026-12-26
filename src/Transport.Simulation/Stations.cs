@@ -99,7 +99,7 @@ public sealed partial class Railway
         return new(parts, error ?? (Signals.Any(s => On(s.At)) ? "Remove the signals on this track first." :
             Stations.Any(s => On(s.At)) ? "Remove the station on this track first." :
             Depots.Any(d => On(d.At)) ? "Remove the depot on this track first." :
-            Map.Pieces.Any(p => !IsFree(p.Block) && parts.Any(q => q.Track == p.Track && q.FromMm < p.ToMm && p.FromMm < q.ToMm)) ? Busy : null), parts.IsEmpty ? 0 : SteelFor(parts[0].Track, parts.Sum(p => p.ToMm - p.FromMm)));
+            Map.Pieces.Any(p => !IsFree(p.Block) && parts.Any(q => q.Track == p.Track && q.FromMm < p.ToMm && p.FromMm < q.ToMm)) ? Busy : null), parts.IsEmpty || !Rules.Industry ? 0 : SteelFor(parts[0].Track, WorthMm(parts)));
     }
 
     private Removal PartAt(BuildPoint point)
@@ -154,7 +154,7 @@ public sealed partial class Railway
     {
         var (parts, error, _) = PreviewRemoval(point, to);
         if (error != null) return error;
-        ReturnTrack(parts[0].Track, parts.Sum(p => p.ToMm - p.FromMm));
+        if (Rules.Industry) ReturnTrack(parts[0].Track, WorthMm(parts));
         var (tracks, signals) = (Tracks, Signals);
         // The last part goes first. The numbers and distances of the others stay valid.
         foreach (var part in parts.Reverse()) (tracks, signals) = Cut(tracks, signals, part);

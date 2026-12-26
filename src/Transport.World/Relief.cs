@@ -21,7 +21,7 @@ internal sealed class Memory<T>(int size, Func<long, long, T?> make) where T : c
 
 // Everything that shapes the land besides the seed. Land is rock when it is higher than RockHeight metres or steeper than
 // RockSlope percent.
-public readonly record struct LandShape(Mountains Mountains, int RockHeight = LandShape.DefaultRockHeight, int RockSlope = LandShape.DefaultRockSlope, Lakes Lakes = Lakes.None, CraterAmount Craters = CraterAmount.None)
+public readonly record struct LandShape(Mountains Mountains, int RockHeight = LandShape.DefaultRockHeight, int RockSlope = LandShape.DefaultRockSlope, Lakes Lakes = Lakes.None, CraterAmount Craters = CraterAmount.None, HillAmount Hills = HillAmount.None)
 {
     // 58% is 30 degrees.
     public const int DefaultRockHeight = 40, DefaultRockSlope = 58;
@@ -66,6 +66,7 @@ public sealed class Relief
     private readonly Memory<Piece> pieces;
     private readonly ILandShapes shapes;
     private readonly CraterShapes? craters;
+    private readonly HillShapes? hills;
     private readonly LandShape shape;
     private readonly double scale;
     private readonly Func<double, double, bool> plain;
@@ -79,6 +80,7 @@ public sealed class Relief
         craters = shapes as CraterShapes;
         bool mountains = craters == null && scale > 0;
         plain = (x, y) => !mountains || WorldMaps.Mountains.At(seed, x, y) < 0.6;
+        if (recipe == null && shape.Hills != HillAmount.None) hills = new(seed, shape.Hills, Water, mountains);
         if (recipe == null && shape.Craters != CraterAmount.None) craters = new(seed, CraterRecipe.Of(shape.Craters), Free);
 
         // How much of a crater is left at a place, from 0 to 1. Mountains and lakes take precedence, so craters run out before the land rises
@@ -94,15 +96,15 @@ public sealed class Relief
     public LandRecipe Recipe { get; }
     public Water Water { get; }
     // Whether no place is higher than another. There can still be lakes.
-    public bool IsFlat => scale == 0 && craters == null;
+    public bool IsFlat => scale == 0 && craters == null && hills == null;
     // Whether every place is the same open plain.
     public bool IsEmpty => IsFlat && Water.IsDry;
     // No land rises above this many metres.
-    public int Highest => (int)Math.Ceiling(Math.Max(Recipe.Highest * scale, craters?.Recipe.Highest ?? 0));
+    public int Highest => (int)Math.Ceiling(Math.Max(Recipe.Highest * scale, (craters?.Recipe.Highest ?? 0) + (hills == null ? 0 : HillShapes.Highest)));
     // No land lies below this many metres. Only craters go below the plain.
     public int Lowest => (int)Math.Floor(craters?.Recipe.Lowest ?? 0);
-    // Whether what rises or falls here is a crater and no mountain.
-    public bool Cratered(double x, double y) => craters != null && plain(x, y);
+    // Whether what rises or falls here is a crater and no mountain or hill.
+    public bool Cratered(double x, double y) => craters != null && plain(x, y) && (hills == null || craters.Height(x, y) != 0);
     // What craters did to a place, from 0 to 1. Only a look. Dents are small craters that are painted and not a part of the land.
     public double Scorch(double x, double y) => Cover(x, y).Burnt;
     public (double Burnt, double Grown) Cover(double x, double y) => craters?.Cover(x, y) ?? default;
@@ -146,8 +148,9 @@ public sealed class Relief
     private int Millimetres(long i, long j)
     {
         double x = i * (double)Cell, y = j * (double)Cell, h = craters?.Height(x, y) ?? 0;
-        // Craters and mountains never share a place.
-        if (h == 0 && craters != shapes && scale > 0) h = shapes.Height(x, y) * scale;
+        // Craters and mountains never share a place. Craters are cut into hills, and at the foot of a mountain the higher one counts.
+        double hill = hills?.Height(x, y) ?? 0;
+        h = h != 0 || craters == shapes || scale == 0 ? h + hill : Math.Max(hill, shapes.Height(x, y) * scale);
         return (int)Math.Round(h * 1000);
     }
 

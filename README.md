@@ -12,7 +12,7 @@ See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved ru
 
 On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once and starts a [new game](#rebuild-the-land) on a random map. The sheet with a plus in the toolbar starts another one, and `Play.cmd --seed 12345` opens a certain map.
 
-The older examples have no goal or cargo. `Play.cmd --pine` opens an empty line in a forest. `Play.cmd --trains` starts with two trains on a passing loop. `Play.cmd --loop` opens the loop without trains. `Play.cmd --crowd` sends fifty trains at once, to see how fast your computer draws a busy place. `Play.cmd --mountains` opens a [map with mountains](#build-in-hills-and-mountains) and a line over a hill. Add `low` or `tall` for another height. `Play.cmd --lakes none` starts a new game [without lakes](#build-around-lakes).
+Choose what the land is like with one option, for example `Play.cmd --hills many`. `--hills`, `--lakes` and `--craters` take `none`, `few`, `medium` or `many`, and `--mountains` takes `flat`, `low`, `medium` or `tall`. `Play.cmd --pine` opens a line in a forest, without a goal or cargo.
 
 ## Rebuild the land
 
@@ -68,7 +68,7 @@ The city grows in steps. When everything for a step has arrived it grows, gives 
 | Flat | Steel |
 
 - A wagon holds 20 t. A train has at most 8 wagons.
-- 100 m of track cost 1 t of steel, a wagon costs 5 t and a locomotive 20 t. To get another train, click a depot, add a train and give it a locomotive and wagons. The steel comes from stations that are connected to the track or depot. Whatever you remove gives it back.
+- 100 m of track cost 1 t of steel, and more where it [cuts into a hill or lies on a bank](#build-in-hills-and-mountains). A wagon costs 5 t and a locomotive 20 t. To get another train, click a depot, add a train and give it a locomotive and wagons. The steel comes from stations that are connected to the track or depot. Whatever you remove gives it back.
 - The locomotive burns 1 t of coal every 3 km and has room for 5 t. It fills up at every stop where you have coal. Without coal it crawls at a quarter of its speed.
 - A train stays for 5 seconds at a stop and does not wait for a full load.
 
@@ -147,12 +147,6 @@ From the repository root with .NET 11, run an example or open an interactive ses
 dotnet run --project src/Transport.CLI -- --script examples/passing-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/turning-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/two-trains.rail
-dotnet run --project src/Transport.CLI -- --script examples/hills.rail
-dotnet run --project src/Transport.CLI -- --script examples/lakes.rail
-dotnet run --project src/Transport.CLI -- --script examples/craters.rail
-dotnet run --project src/Transport.CLI -- --script examples/game.rail
-dotnet run --project src/Transport.CLI -- --script examples/growing-city.rail
-dotnet run --project src/Transport.CLI -- --script examples/change-line.rail
 dotnet run --project src/Transport.CLI -- --script examples/curves.rail
 dotnet run --project src/Transport.CLI -- --session demo.rail.json shell
 ```
@@ -161,13 +155,13 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 
 | Command | Behavior |
 | --- | --- |
-| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--lakes` and `--craters` are `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
+| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--hills`, `--lakes` and `--craters` are `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
 | `report write FILE`, `report show FILE` | Write a report about a problem or read one. `world load` opens the game inside a report. |
 | `track build X Y X2 Y2` | Lay track in whole metres. |
 | `track straight X Y X2 Y2` | Lay straight track in steps of 10 m. |
 | `track curve X Y X2 Y2 X3 Y3` | Lay a bend of 90 degrees along two guiding lines, from the start to the corner and from there to the end. |
-| `track preview [straight\|curve] X Y X2 Y2 [X3 Y3]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs and how deep it lies in a cutting or how high on a bank. |
+| `track preview [straight\|curve] X Y X2 Y2 [X3 Y3]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs, how fast a full train is there, how deep it lies in a cutting or how high on a bank, and the price. |
 | `land show X Y` | Show the height of the land, how steep it is and whether it is rock or water. |
 | `track list`, `track undo` | List track or remove the latest piece. |
 | `track remove X Y [X2 Y2]` | Remove the part of track at a place, or only the stretch between two places. |
@@ -231,7 +225,11 @@ The limits are options of `world create`.
 
 ![Mountains in Autumn steppe, Cold valley and Violet desert](docs/mountains.jpg)
 
-About 60% of a new world is flat on average. Large regions make some parts mountainous and others almost flat. Forests vary in the same way, from open plains to great forests. The rest of the land has hills and mountains of several kinds that blend into each other. Choose their height with `world create --mountains flat`, `low`, `medium` or `tall`. Without the option a new world has medium mountains. Pine Crossing is always flat.
+The shape of the land is the puzzle of every line. **A short steep line is cheap but slow. A level one costs steel or a detour.**
+
+Gentle hills of 10 to 25 m cover most of the plain, and the valleys between them are natural routes. Choose how many a new world has with `world create --hills none`, `few`, `medium` or `many`. About 100, 60, 20 or 11% of the plain stays level. Without the option a new world has a medium amount. Lakes and places lie in the valleys.
+
+Large regions make some parts of the world mountainous. The mountains are of several kinds that blend into each other. Choose their height with `world create --mountains flat`, `low`, `medium` or `tall`. Without the option a new world has medium mountains. Forests vary in the same way, from open plains to great forests. Pine Crossing is always flat.
 
 You can see where you can build. **Grass can be built on and bare rock cannot.** Land is rock where it is steeper than about 30° or higher than 40 m above the plain. Lay track around it.
 
@@ -245,10 +243,13 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 - An end in open ground lies on the land. An end that joins other track takes the height of that track.
 - Between its ends, track may lie at most 6 m below or above the land. The cutting or bank appears by itself, and the land comes back when you remove the track.
 - Short pieces follow the land more closely than one long piece.
-- A depot stands level. Trains keep their speed on slopes for now.
+- **Digging costs steel.** Every metre of depth or height adds 50% to the price of the track, and the first metre is free. 100 m of track 3 m deep cost 2 t. Removing the track gives everything back.
+- **Climbing slows trains.** A full train loses 10% of its top speed for each 1% of slope and an empty one 5%. It never drops below 10%. Downhill it keeps its normal speed. The slope is measured from the front to the rear of the train, so a long train hardly notices a short bump.
+- While you build, the text at the top shows the climb, how fast a full train is there and the steel for earthworks. The panel of a train shows its speed and slope.
+- A depot stands level and costs nothing.
 - Track cannot cross other track, also not at another height. There are no tunnels or bridges yet.
 
-The [example](examples/hills.rail) shows each refusal and runs a train over a hill. Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--rock-slope`.
+Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--rock-slope`.
 
 ### Try other mountains
 
@@ -273,7 +274,7 @@ The crater workshop is another development tool. Games use the same craters, see
 
 Every new world has the craters of the workshop, close together on old battlefields. Large ones are real hollows with a raised rim. **Track can cross a shallow crater but not a deep one**, because it may lie at most 6 m above the land. Steep walls are rock. Small craters are only painted. The small map shows hollows dark and the terminal shows them as `,`.
 
-Choose how many a new world has with `world create --craters none`, `few`, `medium` or `many`, or start with `Play.cmd --craters many`. Without the option a new world has a medium amount. Mountains and lakes have none. The [example](examples/craters.rail) shows a refusal and a way around a crater.
+Choose how many a new world has with `world create --craters none`, `few`, `medium` or `many`, or start with `Play.cmd --craters many`. Without the option a new world has a medium amount. Mountains and lakes have none.
 
 ## Build around lakes
 
@@ -288,8 +289,6 @@ Swamps are a kind of forest on low, wet land and often lie beside lakes. They ha
 Sand is the opposite. Dune patches of 100 to 300 m lie on the driest land and cover about 8% of the plain. The same sand forms beaches along about a third of the shores, where the land around the lake is fairly dry. It only changes the look too.
 
 ![A dune patch between two lakes and a beach, in Autumn steppe, Cold valley and Violet desert](docs/sand.jpg)
-
-The [example](examples/lakes.rail) shows a refusal and runs a train around a lake.
 
 ## Divide track into blocks
 
