@@ -180,7 +180,7 @@ internal partial class TrainModels : Node3D
             labels.Add(new()
             {
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0012f, FontSize = 40,
-                OutlineSize = 14, NoDepthTest = true, OutlineModulate = Ui.Dark
+                OutlineSize = 14, NoDepthTest = true, OutlineModulate = Ui.Dark, Font = Ui.Narrow, Uppercase = true
             });
             AddChild(labels[index]);
         }

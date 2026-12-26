@@ -2,7 +2,7 @@
 
 A railway game whose simulation runs without graphics. Start with a small farm, one train and some steel in a ruined land. Swap food for coal and coal for steel, and use the steel for more track and trains. Help a city grow to bring people back.
 
-![A coal mine beside the track, with the two bars and the cards of the player](docs/game.jpg)
+![The window of a coal mine, with the two bars and the folded cards of the player](docs/game.jpg)
 
 > **This is the third sprint.** It is a complete but barebones game. All its numbers are first guesses.
 
@@ -76,7 +76,7 @@ The city grows in steps. When everything for a step has arrived it grows, gives 
 
 About every ten minutes a place offers a contract, for example 80 t of food for a mine. A message tells you. Accept it in the panel of the place or in the list of contracts. Only what arrives afterwards counts, and the place still pays as usual. There is no time limit.
 
-A completed contract lets you choose one of three cards. Drag a card from the bottom of the screen onto its target. People cards come only from cities.
+A completed contract lets you choose one of three cards. Click a card at the left edge to pull it out, then drag it onto its target. People cards come only from cities.
 
 | Card | Drag it onto | Effect |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ A completed contract lets you choose one of three cards. Drag a card from the bo
 
 ## Use the bars
 
-![The bar at the bottom with the list of the track tool](docs/toolbar.png)
+![The bar at the bottom with the list of trains](docs/toolbar.png)
 
 The whole game can be played with the mouse. Point at a button to see what it does and which key does the same. Some buttons slide out a list of smaller ones. Click the button again, the land or `Esc` to close it.
 
@@ -130,7 +130,8 @@ Click a tool again or right click the land to put it down. Each block has its ow
 | Right click | Cancel the piece, then put the tool down. |
 | Left click without a tool | Open a place, a station, a depot or a train. |
 | Drag, wheel | Pan and zoom. Drag with the middle button while you hold a tool. |
-| Drag a card from the left edge | Play it on what lies under it. Its edge turns green over something that accepts it and red over something that does not. Equal cards lie on one another with their number. |
+| Click a card at the left edge | Pull it out of the deck to read it. A click elsewhere folds it back. |
+| Drag a card | Play it on what lies under it. Its edge turns green over something that accepts it and red over something that does not. Equal cards lie on one another with their number. |
 | Click on the small map | Look at that part of the land. |
 
 The keys are shortcuts and never needed.

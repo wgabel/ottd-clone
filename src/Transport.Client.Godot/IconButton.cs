@@ -1,7 +1,7 @@
 using Godot;
 using System;
 
-// Round buttons stand in bars, square ones in windows, and rows make up menus.
+// Round buttons stand in bars, square ones in windows, and rows make up menus and the bar at the top.
 internal enum Shape { Round, Square, Row }
 
 // A button with a picture. A row also has words and can name its key.
@@ -14,13 +14,16 @@ internal partial class IconButton : Button
     public string Hint;
     // A bar shows the hint itself, at a place where it covers no other button.
     public bool Explained;
+    // What a row lies on. It shows through the gaps of the picture.
+    public Color Ground = new(Ui.Panel, 1);
 
-    public IconButton(Picture picture, string hint, Action action, Shape shape = Shape.Square, float side = 34, string text = "", string key = "")
+    public IconButton(Picture picture, string hint, Action action, Shape shape = Shape.Square, float side = 32, string text = "", string key = "")
     {
         (this.picture, Hint, this.shape, this.key) = (picture, hint, shape, key);
         (Text, FocusMode, CustomMinimumSize, Alignment) = (text, FocusModeEnum.None, new(side, side), HorizontalAlignment.Left);
+        if (side < 30) AddThemeFontSizeOverride("font_size", 15);
         AddThemeStyleboxOverride("pressed", Face(Ui.LitFill, Ui.Lit));
-        AddThemeStyleboxOverride("disabled", Face(Under, Under));
+        AddThemeStyleboxOverride("disabled", Face(Under, shape == Shape.Row ? Under : Ui.Off));
         Light(false);
         Pressed += action;
     }
@@ -29,25 +32,27 @@ internal partial class IconButton : Button
     public Picture Shown { get => picture; set { if (picture != value) { picture = value; QueueRedraw(); } } }
     public string Words { set { if (Text != value) Text = value; } }
 
-    // Rows lie flat on their panel until the pointer is over them.
-    private Color Under => shape == Shape.Row ? new(Ui.Panel, 1) : Ui.Fill;
+    // Rows lie flat until the pointer is over them.
+    private Color Under => shape == Shape.Row ? new(Ui.Text, 0) : Ui.Dark;
+    private Color Over => shape == Shape.Row ? new(Ui.Text, 0.14f) : Ui.Hover;
 
     private StyleBoxFlat Face(Color fill, Color edge)
     {
         int side = (int)CustomMinimumSize.Y;
-        var box = Ui.Box(fill, 0, 0, shape == Shape.Round ? side / 2 : 6, edge);
+        var box = Ui.Box(fill, 0, 0, shape == Shape.Round ? side / 2 : 0, shape == Shape.Row ? null : edge);
         if (shape == Shape.Round) box.CornerDetail = 16;
         if (shape != Shape.Row) return box;
-        (box.ContentMarginLeft, box.ContentMarginRight) = (side + 2, key == "" ? 10 : 24 + 9 * key.Length);
+        (box.ContentMarginLeft, box.ContentMarginRight) = (side + 4, key == "" ? 8 : 24 + 8 * key.Length);
         return box;
     }
 
     private void Light(bool on)
     {
         lit = on;
-        Color edge = shape == Shape.Row ? Under : Ui.Line;
-        AddThemeStyleboxOverride("normal", on ? Face(Ui.LitFill, Ui.Lit) : Face(Under, edge));
-        AddThemeStyleboxOverride("hover", on ? Face(Ui.LitFill, Ui.Text) : Face(Ui.Hover, shape == Shape.Row ? Ui.Hover : Ui.Text));
+        var fill = shape == Shape.Row ? new Color(Ui.Lit, 0.2f) : Ui.LitFill;
+        AddThemeStyleboxOverride("normal", on ? Face(fill, Ui.Lit) : Face(Under, Ui.Line));
+        AddThemeStyleboxOverride("hover", on ? Face(fill, Ui.Text) : Face(Over, Ui.Text));
+        foreach (string color in new[] { "font_color", "font_hover_color" }) AddThemeColorOverride(color, on ? Ui.Lit : Ui.Text);
         QueueRedraw();
     }
 
@@ -57,10 +62,10 @@ internal partial class IconButton : Button
     {
         var mode = GetDrawMode();
         bool down = mode is DrawMode.Pressed or DrawMode.HoverPressed;
-        Color back = down || lit && !Disabled ? Ui.LitFill : mode == DrawMode.Hover ? Ui.Hover : Under;
+        Color back = shape == Shape.Row ? Ground : down || lit && !Disabled ? Ui.LitFill : mode == DrawMode.Hover ? Ui.Hover : Under;
         float side = CustomMinimumSize.Y;
         var middle = shape == Shape.Row ? new Vector2(side / 2 + 2, Size.Y / 2) : Size / 2;
-        Pictures.Draw(this, picture, middle, side * 0.58f, back, Disabled ? Ui.Dim : null);
-        if (key != "") DrawString(GetThemeDefaultFont(), new(Size.X - 12 - 9 * key.Length, Size.Y / 2 + 5), key, HorizontalAlignment.Left, -1, 13, Ui.Quiet);
+        Pictures.Draw(this, picture, middle, side * (shape == Shape.Row ? 0.66f : 0.56f), back, Disabled ? Ui.Dim : null);
+        if (key != "") DrawString(Ui.Narrow, new(Size.X - 10 - 8 * key.Length, Size.Y / 2 + 5), key, HorizontalAlignment.Left, -1, 14, Ui.Quiet);
     }
 }

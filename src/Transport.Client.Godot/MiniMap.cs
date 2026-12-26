@@ -93,7 +93,7 @@ internal partial class MiniMap : Control
             var at = On(new(a.X, a.Y));
             DrawCircle(at, 9, Ui.Dark);
             DrawCircle(at, 7.5f, new Color(Tint(a.Kind)));
-            DrawString(GetThemeDefaultFont(), at + new Vector2(-8, 4.5f), Letter(a.Kind), HorizontalAlignment.Center, 16, 12, Ui.Dark);
+            DrawString(Ui.Narrow, at + new Vector2(-8, 4.5f), Letter(a.Kind), HorizontalAlignment.Center, 16, 12, Ui.Dark);
         }
         foreach (var train in trains) { DrawCircle(On(train), 4.5f, Ui.Dark); DrawCircle(On(train), 3.2f, Ui.Lit); }
         if (view.Length == 4)
@@ -102,7 +102,7 @@ internal partial class MiniMap : Control
             var frame = new[] { view[0], view[1], view[3], view[2], view[0] }.Select(v => On(v).Clamp(Vector2.Zero, Size)).ToArray();
             DrawPolyline(frame, Colors.White, 1.5f, true);
         }
-        DrawRect(new(Vector2.Zero, Size), Ui.Dark, false, 3);
+        DrawRect(new(Vector2.Zero, Size), new(Ui.Line, 0.7f), false, 1);
     }
 
     private static string Letter(ActorKind kind) => kind switch { ActorKind.CoalMine => "C", ActorKind.IronMine => "I", ActorKind.Steelworks => "W", ActorKind.City => "T", ActorKind.Farm => "F", ActorKind.OwnFarm => "Y", ActorKind.ScrapPile => "P", _ => "K" };

@@ -9,12 +9,10 @@ internal partial class ContractPanel : Control
     // Raised with a command for the game, and with the actor that the player wants to see.
     public Func<string[], bool> Order = _ => false;
     public event Action<int>? Shown;
-    private readonly PopupWindow news = new(closable: false), list = new("Contracts");
-    // The button that the list hangs on.
-    public required Control Host { get; init; }
+    private readonly PopupWindow news = new(closable: false, dark: true), list = new("Contracts");
     private readonly VBoxContainer rows = new();
     private readonly ScrollContainer scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-    private readonly Label text = new();
+    private readonly Label text = Ui.Label(Ui.Strong, "");
     private string built = "";
     private int? known;
     public bool Open => list.Visible;
@@ -23,15 +21,15 @@ internal partial class ContractPanel : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
-        news.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, edge: Ui.Lit, width: 2));
+        list.Image = "miner";
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 10);
         line.AddChild(text);
-        line.AddChild(Ui.Button("Show", "Open the list of contracts", 60, () => { news.Close(); list.OpenAt(Host, true); }));
+        line.AddChild(Ui.Button("Show", "Open the list of contracts", 60, () => { news.Close(); list.Open(); }));
         line.AddChild(Ui.Button("Later", "It stays in the list of contracts", 60, news.Close));
         news.Body.AddChild(line);
         AddChild(news);
-        Ui.Pin(news, LayoutPreset.CenterTop, 170);
+        Ui.Pin(news, LayoutPreset.CenterTop, 90);
         rows.AddThemeConstantOverride("separation", 6);
         rows.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(rows);
@@ -41,7 +39,7 @@ internal partial class ContractPanel : Control
 
     public void Toggle()
     {
-        list.Toggle(Host, true);
+        list.Toggle();
         if (list.Visible) news.Close();
     }
 
@@ -72,10 +70,10 @@ internal partial class ContractPanel : Control
         foreach (var (stage, name) in new[] { (ContractStage.Offered, "Available"), (ContractStage.Taken, "Taken"), (ContractStage.Completed, "Completed") })
         {
             var some = all.Where(c => c.Stage == stage).ToArray();
-            rows.AddChild(Ui.Label($"{name}   {some.Length}", 0, Ui.Lit));
+            rows.AddChild(Ui.Label(Ui.Strong, $"{name}   {some.Length}"));
             foreach (var c in some) rows.AddChild(Row(industry, c));
         }
-        scroll.CustomMinimumSize = new(360, Math.Min(420, 3 * 32 + all.Length * 42));
+        scroll.CustomMinimumSize = new(340, Math.Min(400, 3 * 32 + all.Length * 42));
     }
 
     private HBoxContainer Row(Industry industry, Contract c)

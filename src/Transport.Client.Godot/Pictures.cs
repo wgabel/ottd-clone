@@ -353,15 +353,22 @@ internal partial class PictureView : Control
     private readonly Picture picture;
     private readonly float side;
     private readonly Color back;
+    private readonly Color? flat;
 
-    public PictureView(Picture picture, string hint = "", float side = 20, Color? back = null)
+    public PictureView(Picture picture, string hint = "", float side = 20, Color? back = null, Color? flat = null)
     {
-        (this.picture, this.side, this.back) = (picture, side, back ?? Ui.Panel);
-        (CustomMinimumSize, SizeFlagsVertical, TooltipText) = (new(side + 2, side + 2), SizeFlags.ShrinkCenter, hint);
+        (this.picture, this.side, this.back, this.flat) = (picture, side, back ?? new(Ui.Panel, 1), flat);
+        (CustomMinimumSize, SizeFlagsVertical, TooltipText) = (new(side + 4, side + 4), SizeFlags.ShrinkCenter, hint);
         if (hint == "") MouseFilter = MouseFilterEnum.Ignore;
     }
 
     public PictureView(Resource kind) : this(Pictures.Of(kind), kind.ToString()) { }
 
-    public override void _Draw() => Pictures.Draw(this, picture, Size / 2, side, back);
+    public override void _Draw()
+    {
+        var disc = GetThemeColor("disc", nameof(PictureView));
+        if (disc.A == 0) { Pictures.Draw(this, picture, Size / 2, side, back, flat); return; }
+        DrawCircle(Size / 2, side / 2 + 2, disc, true, -1, true);
+        Pictures.Draw(this, picture, Size / 2, side * 0.72f, disc, flat);
+    }
 }

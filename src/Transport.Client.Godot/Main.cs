@@ -72,7 +72,7 @@ public partial class Main : Node3D
     private readonly MiniMap minimap = new();
     private readonly Option[] options;
     private readonly OptionPanel optionPanel;
-    private readonly PanelContainer pausePanel = new() { SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, Visible = false };
+    private readonly Label pausePanel = Ui.Label("Time is paused. Click play", 0, Ui.Lit);
     private bool Full => railway.Rules.Industry;
     // Read again only after the game has changed.
     private ImmutableArray<TrainView> trains = [];
@@ -118,18 +118,16 @@ public partial class Main : Node3D
         AddChild(scenery);
         AddChild(screen);
         screen.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        var corner = new VBoxContainer { Position = new(Pocket.Shown + Ui.Margin, TopBar.Tall + 12), MouseFilter = Control.MouseFilterEnum.Ignore };
-        corner.AddThemeConstantOverride("separation", 8);
-        var panel = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
-        panel.AddChild(caption);
-        corner.AddChild(panel);
-        pausePanel.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Lit));
-        pausePanel.AddChild(Ui.Label("Time is paused. Click play", 0, Ui.Dark));
-        corner.AddChild(pausePanel);
-        // The captions stand beside the hand of cards. Windows come after the bars, so that they lie on top.
-        foreach (var part in new Control[] { corner, meter, minimap, cards, bar, upper, inspector, optionPanel }) screen.AddChild(part);
-        contracts = new() { Host = bar.ContractsButton };
-        screen.AddChild(contracts);
+        var corner = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        var told = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        corner.AddChild(told);
+        (caption.AutowrapMode, caption.CustomMinimumSize) = (TextServer.AutowrapMode.WordSmart, new(300, 0));
+        told.AddChild(caption);
+        told.AddChild(pausePanel);
+        Ui.Pin(corner, Control.LayoutPreset.BottomLeft, Ui.Margin, -26);
+        contracts = new();
+        // Windows come after the bars, so that they lie on top.
+        foreach (var part in new Control[] { bar, corner, meter, minimap, inspector, optionPanel, contracts, cards, upper }) screen.AddChild(part);
         cards.Taken += number => Apply("card", "take", $"{number}");
         cards.Dropped += Play;
         cards.Accepts = (number, pixel) => Receiver(number, pixel) is { } to ? to.Why == null : null;

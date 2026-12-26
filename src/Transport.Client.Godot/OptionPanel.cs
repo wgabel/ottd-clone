@@ -30,6 +30,6 @@ internal partial class OptionPanel : PopupWindow
     {
         if (!Visible) return;
         foreach (var (option, button) in rows)
-            if (option.State() is var state && button.Text != state) button.Text = state;
+            if (option.State().ToUpperInvariant() is var state && button.Text != state) button.Text = state;
     }
 }

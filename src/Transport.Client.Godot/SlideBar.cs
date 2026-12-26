@@ -15,6 +15,9 @@ internal abstract partial class SlideBar : PanelContainer
     private (IconButton Button, SlideMenu? Menu)? pointed;
     protected HBoxContainer Row { get; } = new();
 
+    // The color of the bar, for the gaps in its pictures.
+    protected virtual Color Ground => new(Ui.Panel, 1);
+
     protected SlideBar(bool upwards) => this.upwards = upwards;
 
     protected IconButton this[Picture picture] => icons[picture];
@@ -22,6 +25,8 @@ internal abstract partial class SlideBar : PanelContainer
     public override void _Ready()
     {
         MouseForcePassScrollEvents = false;
+        // Above the mist of the menus.
+        Row.ZIndex = 6;
         AddChild(Row);
         hintPanel.AddThemeStyleboxOverride("panel", Ui.Theme.GetStylebox("panel", "TooltipPanel"));
         hintPanel.AddChild(hintText);
@@ -41,10 +46,11 @@ internal abstract partial class SlideBar : PanelContainer
     protected IconButton Add(IconButton button, string caption = "", Container? into = null)
     {
         Explain(button, null);
+        button.Ground = Ground;
         icons[button.Shown] = button;
         if (caption == "") { (into ?? Row).AddChild(button); return button; }
         var both = new VBoxContainer();
-        both.AddThemeConstantOverride("separation", 2);
+        both.AddThemeConstantOverride("separation", 3);
         button.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         var word = Ui.Label(caption.ToUpperInvariant(), Ui.SmallSize);
         word.HorizontalAlignment = HorizontalAlignment.Center;

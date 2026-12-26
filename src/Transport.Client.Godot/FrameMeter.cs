@@ -9,9 +9,10 @@ internal partial class FrameMeter : PanelContainer
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 10, 5, 6));
+        AddThemeStyleboxOverride("panel", Ui.Mist(new(Ui.Panel, 0.6f), 40, 4, 0));
+        text.AddThemeFontSizeOverride("font_size", 14);
         AddChild(text);
-        Ui.Pin(this, LayoutPreset.BottomLeft);
+        Ui.Pin(this, LayoutPreset.BottomLeft, 12);
         MouseFilter = MouseFilterEnum.Ignore;
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
     }

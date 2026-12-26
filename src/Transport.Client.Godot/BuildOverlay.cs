@@ -77,7 +77,7 @@ public partial class BuildOverlay : Node2D
         const int row = 28, size = 20;
         float wide = 46 + price.Max(p => font.GetStringSize(p.Amount, HorizontalAlignment.Left, -1, size).X);
         var corner = cursor + new Vector2(22, 20);
-        var box = Ui.Box(Ui.Panel, 0, 0, 8);
+        var box = Ui.Box(Ui.Panel, 0, 0);
         DrawStyleBox(box, new(corner, new(wide, row * price.Length + 8)));
         for (int i = 0; i < price.Length; i++)
         {

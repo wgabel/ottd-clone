@@ -123,16 +123,26 @@ The owner chose this look on 2026-12-26 with five example pictures: distinct, de
 
 ### Interface
 
-The owner asked for one uniform interface on 2026-12-26 and chose five mockups as the direction: dark panels with thin lines, round buttons in bars and one color for each kind of goods. Smoke around panels and painted portraits are paused.
+The owner asked for one uniform interface on 2026-12-26, gave mockups for it and then corrected the first version. These are the owner's decisions:
+
+- Nothing has rounded corners or a border around it, except cards. Round buttons and thin square text buttons are fine.
+- A window is light paper that fades into the land until nothing is left. It has a large picture at the left and its words at the right. It does not follow the place it is about.
+- Text in windows has distinct kinds: a large serif name, a spaced narrow line below it, narrow text for facts and serif italics for remarks.
+- The bar at the top is a light gray strip with small icons and small text. The one at the bottom is dark mist without an edge.
+- The hand is a deck folded at the left edge of which only a strip shows. A click pulls one card out. Cards have a slight light edge and pictures in the same washed out colors.
+- The pictures of windows and cards in `pictures/` are placeholders, cut from the mockups. Animated smoke is paused.
+
+How it is built:
 
 - Everything is built from the same parts. If one is missing, extend it instead of making another.
-- `Ui.cs` holds the colors, boxes and theme. All controls stand under one node that has this theme, so most need no style of their own. `Ui.Pin` fixes a control to an edge of the screen.
-- `Pictures.cs` holds every icon, also those of goods and cards. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars.
-- `IconButton.cs` is the only button with an icon: round in bars, square in windows and a row in menus. Chosen and open ones have a gold edge.
-- `PopupWindow` is every window and message. It has a title, a body and a button to close it, fits its content, scrolls when it is too tall and fades in. It is pinned to an edge or slides out of a button. Only one hangs on a button at a time.
-- `SlideMenu` is a window with a vertical list of small buttons. A menu with tools stays open while the player holds one of them.
+- `Ui.cs` holds the colors, fonts, themes and kinds of text. `Ui.Mist` makes every background that fades. `Ui.Pin` fixes a control to an edge of the screen.
+- `Pictures.cs` holds every icon, also those of goods and cards. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars. Icons are made for the dark, so on paper they stand on a dark disc.
+- `IconButton.cs` is the only button with an icon: round in bars, square in windows and a row in menus and in the bar at the top. What is chosen or open is gold.
+- `PopupWindow` is every window, menu and message. Set `Title`, `Subtitle` and `Image` and fill `Body`. Paper windows open at the same place, one at a time. Menus and messages are dark mist. All of them fit their content and scroll when they are too tall.
+- `SlideMenu` is a vertical list of small buttons. A menu with tools stays open while the player holds one of them.
 - `SlideBar` is a bar whose buttons slide out menus. It shows one hint where it covers no button.
-- Cards of the hand lie half hidden at the left edge and slide out under the pointer. While one is dragged, a green edge means that the place under it accepts the card and a red one that it does not. The caption says why.
+- While a card is dragged, a green edge means that the place under it accepts the card and a red one that it does not. The caption says why.
+- Fonts are Barlow Condensed and Alegreya, both under the SIL Open Font License, which lies beside them in `fonts/`. Fonts and pictures are read as plain files. An exported game must include both folders.
 
 ## Tried and rejected
 

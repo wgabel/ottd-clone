@@ -1,22 +1,43 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 
-// Colors, boxes and the theme of the interface. Every bar, window, button and card takes its look from here.
+// Colors, fonts, backgrounds and themes of the interface. Every bar, window, button and card takes its look from here.
 // The colors of the land belong to Palette and those of single pictures to Pictures.
 internal static class Ui
 {
-    public const int Margin = 18, TitleSize = 20, SmallSize = 12;
-    public static readonly Color Panel = new("1b1f24f2"), Fill = new("2b3138"), Hover = new("3d4650"), Off = new("20252a"), Dark = new("14181c");
-    public static readonly Color Text = new("f2ead8"), Quiet = new("aaa595"), Dim = new("616a72"), Line = new("6f6d64");
+    public const int Margin = 18, SmallSize = 13;
+    // Names of the kinds of text. Set them as the variation of a label.
+    public const string Heading = "Heading", Kind = "Kind", Strong = "Strong", Note = "Note";
+    // Windows are paper with ink. Everything else is light text on dark mist.
+    public static readonly Color Paper = new("e0d4cb"), Ink = new("1f1c1b"), Faint = new("1f1c1b59");
+    public static readonly Color Panel = new("25272af2"), Bar = new("6b6865"), Hover = new("4a4d50"), Off = new("2b2d2f"), Dark = new("1b1c1e");
+    public static readonly Color Text = new("f4efe6"), Quiet = new("b9b3a9"), Dim = new("77746f"), Line = new("c4bdb3");
     // What is chosen, open or switched on.
     public static readonly Color Lit = new("ffcf6b"), LitFill = new("4b4129");
     // Numbers that wait for the player.
-    public static readonly Color Attention = new("b9572a");
+    public static readonly Color Attention = new("b9472a");
     // Go and stop. Only for what is allowed and what is not.
     public static readonly Color Allowed = new("63f56b"), Refused = new("ff5a4a");
-    public static readonly Theme Theme = MakeTheme();
 
-    public static StyleBoxFlat Box(Color color, int horizontal = 14, int vertical = 10, int radius = 8, Color? edge = null, int width = 1)
+    public static readonly Font Narrow = Font("BarlowCondensed-Medium", 1), Wide = Font("BarlowCondensed-Medium", 4);
+    public static readonly Font Serif = Font("Alegreya-Medium", 1), Italic = Font("Alegreya-MediumItalic", 0);
+    private static readonly Dictionary<int, Texture2D> mists = [];
+    public static readonly Theme Theme = MakeTheme(false), PaperTheme = MakeTheme(true);
+
+    // Read as plain files, so that the game starts without an import by the editor.
+    private static Font Font(string name, int spacing) =>
+        new FontVariation { BaseFont = new FontFile { Data = FileAccess.GetFileAsBytes($"res://fonts/{name}.ttf") }, SpacingGlyph = spacing };
+
+    public static Texture2D Image(string name)
+    {
+        var image = new Image();
+        image.LoadWebpFromBuffer(FileAccess.GetFileAsBytes($"res://pictures/{name}.webp"));
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    // Corners are square. Only cards and small numbers are rounded.
+    public static StyleBoxFlat Box(Color color, int horizontal = 14, int vertical = 10, int radius = 0, Color? edge = null, int width = 1)
     {
         var box = new StyleBoxFlat
         {
@@ -29,25 +50,69 @@ internal static class Ui
         return box;
     }
 
-    private static Theme MakeTheme()
+    // A background without an edge. It gets thinner over the reach, in uneven clouds, until nothing is left. Most of
+    // that lies outside the control.
+    public static StyleBoxTexture Mist(Color color, int reach, int horizontal = 14, int vertical = 10, float wider = 0)
     {
-        var theme = new Theme();
-        theme.SetStylebox("panel", "PanelContainer", Box(Panel, edge: Line));
-        theme.SetStylebox("panel", "TooltipPanel", Box(Dark, 12, 8, 6, Line));
+        if (!mists.TryGetValue(reach, out var texture)) mists[reach] = texture = MakeMist(reach);
+        var box = new StyleBoxTexture
+        {
+            Texture = texture, ModulateColor = color, ContentMarginLeft = horizontal, ContentMarginRight = horizontal, ContentMarginTop = vertical, ContentMarginBottom = vertical
+        };
+        box.SetTextureMarginAll(reach);
+        box.SetExpandMarginAll(reach * 0.75f);
+        box.ExpandMarginLeft += wider;
+        box.ExpandMarginRight += wider;
+        return box;
+    }
+
+    private static ImageTexture MakeMist(int reach)
+    {
+        int side = 2 * reach + 200;
+        var noise = new FastNoiseLite { Seed = 7, Frequency = 0.9f / reach, FractalOctaves = 4 };
+        var image = Godot.Image.CreateEmpty(side, side, false, Godot.Image.Format.Rgba8);
+        for (int y = 0; y < side; y++)
+            for (int x = 0; x < side; x++)
+            {
+                // Distance to the edge, with round corners.
+                float dx = Math.Max(0, reach - Math.Min(x, side - 1 - x)), dy = Math.Max(0, reach - Math.Min(y, side - 1 - y));
+                float inside = 1 - MathF.Sqrt(dx * dx + dy * dy) / reach, cloud = noise.GetNoise2D(x, y);
+                float thick = Mathf.SmoothStep(0, 1, inside + cloud * 0.35f * Mathf.Clamp(inside * 3, 0, 1));
+                float light = 1 - 0.07f * (cloud + 0.5f);
+                image.SetPixel(x, y, new(light, light, light, inside <= 0 ? 0 : thick));
+            }
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private static Theme MakeTheme(bool paper)
+    {
+        Color text = paper ? Ink : Text, line = paper ? Ink : Line;
+        var theme = new Theme { DefaultFont = Narrow, DefaultFontSize = 17 };
+        theme.SetStylebox("panel", "PanelContainer", Mist(Panel, 60, 12, 8));
+        theme.SetStylebox("panel", "TooltipPanel", Box(Dark, 12, 8));
         theme.SetColor("font_color", "TooltipLabel", Text);
-        theme.SetColor("font_color", "Label", Text);
+        theme.SetColor("font_color", "Label", text);
+        foreach (var (name, font, size) in new[] { (Heading, Serif, 36), (Kind, Wide, 18), (Strong, Serif, 20), (Note, Italic, 17) })
+        {
+            theme.SetTypeVariation(name, "Label");
+            theme.SetFont("font", name, font);
+            theme.SetFontSize("font_size", name, size);
+        }
+        // A picture on paper stands on a dark disc, because its colors are made for the dark.
+        theme.SetColor("disc", nameof(PictureView), paper ? Dark : Colors.Transparent);
         foreach (var (state, fill, edge, font) in new[]
         {
-            ("normal", Fill, Line, "font_color"), ("hover", Hover, Text, "font_hover_color"), ("pressed", LitFill, Lit, "font_pressed_color"), ("disabled", Off, Off, "font_disabled_color")
+            ("normal", new Color(text, 0), line, "font_color"), ("hover", new Color(text, 0.12f), text, "font_hover_color"),
+            ("pressed", new Color(text, 0.25f), text, "font_pressed_color"), ("disabled", new Color(text, 0), new Color(text, 0.25f), "font_disabled_color")
         })
         {
-            theme.SetStylebox(state, "Button", Box(fill, 10, 5, 6, edge));
+            theme.SetStylebox(state, "Button", Box(fill, 10, 4, edge: edge));
             // The box of a check mark is its picture.
             theme.SetStylebox(state, "CheckBox", new StyleBoxEmpty());
-            theme.SetColor(font, "Button", state == "disabled" ? Dim : Text);
+            theme.SetColor(font, "Button", state == "disabled" ? new Color(text, 0.4f) : text);
         }
-        theme.SetStylebox("background", "ProgressBar", Box(Dark, 4, 4, 4, Line));
-        theme.SetStylebox("fill", "ProgressBar", Box(Quiet, 4, 4, 4));
+        theme.SetStylebox("background", "ProgressBar", Box(new(text, 0), 2, 2, edge: line));
+        theme.SetStylebox("fill", "ProgressBar", Box(Quiet, 2, 2));
         return theme;
     }
 
@@ -66,7 +131,7 @@ internal static class Ui
     // Buttons never take focus, so Space always means pause.
     public static Button Button(string text, string hint, int width, Action action)
     {
-        var button = new Button { Text = text, TooltipText = hint, FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new(width, 34) };
+        var button = new Button { Text = text.ToUpperInvariant(), TooltipText = hint, FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new(width, 32) };
         button.Pressed += action;
         return button;
     }
@@ -79,18 +144,26 @@ internal static class Ui
         return label;
     }
 
+    // One of the kinds of text above.
+    public static Label Label(string kind, string text) =>
+        new() { Text = text, ThemeTypeVariation = kind, Uppercase = kind is Heading or Kind, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+
+    // A thin line between two parts of a window.
+    public static ColorRect Rule(bool paper = true) =>
+        new() { Color = paper ? Faint : new(Line, 0.7f), CustomMinimumSize = new(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore };
+
     // A small number on the corner of a button or a card. Hidden while there is nothing to count.
     public static Label Badge()
     {
-        var badge = Label("", SmallSize);
-        badge.AddThemeStyleboxOverride("normal", Box(Attention, 5, 0, 5));
+        var badge = Label("", SmallSize, Text);
+        badge.AddThemeStyleboxOverride("normal", Box(Attention, 6, 0, 3));
         (badge.MouseFilter, badge.Visible) = (Control.MouseFilterEnum.Ignore, false);
         return badge;
     }
 
-    public static void Count(Label badge, int number, int least = 1)
+    public static void Count(Label badge, int number)
     {
-        badge.Visible = number >= least;
+        badge.Visible = number > 0;
         if (badge.Text != $"{number}") badge.Text = $"{number}";
     }
 }

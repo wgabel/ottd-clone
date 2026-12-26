@@ -7,15 +7,16 @@ using Resource = Transport.Simulation.Resource;
 // The bar at the top: all goods of the player, the goal, time and the menu of the game. Holds no game state.
 internal partial class TopBar : SlideBar
 {
-    public const int Tall = 44;
+    public const int Tall = 30;
     public static readonly int[] Speeds = [1, 2, 5, 10];
     public event Action? PauseToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested;
     public event Action<int>? SpeedChosen;
     public event Action<string>? Asked;
     private readonly PopupWindow options;
-    // Where the goods of one kind lie.
-    private readonly PopupWindow stock = new() { TopLevel = true };
-    private readonly VBoxContainer places = new();
+    // Where the goods of one kind lie. It stands in the corner below the bar.
+    private readonly StockList stock = new() { TopLevel = true };
+    private readonly VBoxContainer places = new() { CustomMinimumSize = new(170, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly IconButton kind;
     private Resource shown;
     private string built = "";
     private readonly HBoxContainer goods = new(), goal = new();
@@ -26,35 +27,49 @@ internal partial class TopBar : SlideBar
     private long told = -1;
 
     // The options of the picture hang on the button of the menu.
-    public TopBar(PopupWindow options) : base(false) => this.options = options;
+    public TopBar(PopupWindow options) : base(false)
+    {
+        this.options = options;
+        kind = new(Picture.Coal, "Close", () => stock.Close(), Shape.Round, 44) { SizeFlagsVertical = SizeFlags.ShrinkBegin };
+    }
+
+    protected override Color Ground => Ui.Bar;
 
     public override void _Ready()
     {
         base._Ready();
-        AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, Ui.Margin, 5, 0));
+        var bar = Ui.Box(new(Ui.Bar, 0.9f), Ui.Margin, 3, edge: new(Ui.Text, 0.6f), width: 0);
+        bar.BorderWidthBottom = 1;
+        AddThemeStyleboxOverride("panel", bar);
         CustomMinimumSize = new(0, Tall);
         SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
         Row.AddThemeConstantOverride("separation", 8);
         (pace, menu) = (Menu(), Menu());
-        stock.Body.AddChild(places);
+        var line = new HBoxContainer();
+        line.AddThemeConstantOverride("separation", 14);
+        line.AddChild(kind);
+        line.AddChild(places);
+        stock.Body.AddChild(line);
         AddChild(stock);
 
-        goods.AddThemeConstantOverride("separation", 2);
+        goods.AddThemeConstantOverride("separation", 6);
         foreach (var r in Industry.Resources)
         {
-            Add(new IconButton(Pictures.Of(r), $"All your {r.Name()}\nClick to see where it lies", () => Show(r), Shape.Row, 34, " "), into: goods);
+            if (r != Industry.Resources[0]) goods.AddChild(Ui.Label("/", 14, new(Ui.Text, 0.35f)));
+            Add(new IconButton(Pictures.Of(r), $"All your {r.Name()}\nClick to see where it lies", () => Show(r), Shape.Row, 24, " "), into: goods);
         }
         Row.AddChild(goods);
         Row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         goal.AddThemeConstantOverride("separation", 6);
-        goal.AddChild(new PictureView(Picture.People, "People cards that you have settled, and the goal", 22));
+        goal.AddChild(new PictureView(Picture.People, "People cards that you have settled, and the goal", 16, Ui.Bar));
         goal.AddChild(people);
+        people.AddThemeFontSizeOverride("font_size", 15);
         Row.AddChild(goal);
         Row.AddChild(new Control { CustomMinimumSize = new(8, 0) });
-        foreach (var label in new[] { day, hour }) { label.MouseFilter = MouseFilterEnum.Pass; Row.AddChild(label); }
+        foreach (var label in new[] { day, hour }) { label.MouseFilter = MouseFilterEnum.Pass; label.AddThemeFontSizeOverride("font_size", 15); Row.AddChild(label); }
 
-        Add(new IconButton(Picture.Pause, "", () => PauseToggled?.Invoke()));
-        Add(new IconButton(Picture.Faster, "How fast time runs", () => Slide(pace, this[Picture.Faster]), Shape.Row, 34, "10x"));
+        Add(new IconButton(Picture.Pause, "", () => PauseToggled?.Invoke(), Shape.Row, 24));
+        Add(new IconButton(Picture.Faster, "How fast time runs", () => Slide(pace, this[Picture.Faster]), Shape.Row, 24, "10x"));
         for (int i = 0; i < speeds.Length; i++)
         {
             int speed = Speeds[i];
@@ -62,12 +77,12 @@ internal partial class TopBar : SlideBar
             speeds[i] = Explain(pace.Add(speed == 1 ? Picture.Play : Picture.Faster, name, $"{i + 1}", $"{name} ({i + 1})", () => SpeedChosen?.Invoke(speed)), pace);
         }
 
-        Add(new IconButton(Picture.Menu, "Saved games, options and reports", () => Slide(menu, this[Picture.Menu])));
+        Add(new IconButton(Picture.Menu, "Saved games, options and reports", () => Slide(menu, this[Picture.Menu]), Shape.Row, 24));
         Add(menu, Picture.New, "New game", "", "New game on another map", AskForNew, true);
         Add(menu, Picture.Open, "Open", "Ctrl+O", "Open a saved game (Ctrl+O)", () => OpenRequested?.Invoke());
         Add(menu, Picture.Save, "Save", "Ctrl+S", "Save this game (Ctrl+S)", () => SaveRequested?.Invoke());
         Add(menu, Picture.Report, "Report a problem", "", "Writes a file with this game that you can send", () => ReportRequested?.Invoke());
-        Add(menu, Picture.Options, "Options", "", "How the picture looks", () => Slide(options, this[Picture.Menu]));
+        Add(menu, Picture.Options, "Options", "", "How the picture looks", options.Toggle);
     }
 
     // Asked twice, because the current game is lost.
@@ -96,7 +111,7 @@ internal partial class TopBar : SlideBar
         if (full) ShowGoods(railway); else stock.Close();
         // The clock only tells the ticks of the game in another way. It moves in steps of ten minutes, because a day is short.
         long steps = tick % Industry.TicksPerDay * 144 / Industry.TicksPerDay, seconds = tick / GameTime.TicksPerSecond;
-        Write(day, $"Day {tick / Industry.TicksPerDay + 1}");
+        Write(day, $"DAY {tick / Industry.TicksPerDay + 1}");
         Write(hour, $"{steps / 6:00}:{steps % 6}0");
         if (told != seconds)
         {
@@ -122,7 +137,7 @@ internal partial class TopBar : SlideBar
         var stores = railway.Stations.Select(s => (Station: s, Goods: railway.GoodsAt(s))).ToArray();
         foreach (var r in Industry.Resources)
         {
-            this[Pictures.Of(r)].Words = $"{r} {stores.Sum(s => s.Goods[(int)r])} t";
+            this[Pictures.Of(r)].Words = $"{r.ToString().ToUpperInvariant()} {stores.Sum(s => s.Goods[(int)r])} t";
             this[Pictures.Of(r)].Lit = stock.Visible && shown == r;
         }
         string done = industry.FinishedAt is { } at ? $"   Finished in {Clock(at / GameTime.TicksPerSecond)}" : "";
@@ -137,17 +152,19 @@ internal partial class TopBar : SlideBar
         string wanted = $"{shown} {string.Join(';', lines)}";
         if (built == wanted) return;
         built = wanted;
-        stock.Title = $"{shown} {stores.Sum(s => s.Goods[(int)shown])} t";
         foreach (var child in places.GetChildren()) { places.RemoveChild(child); child.QueueFree(); }
+        kind.Shown = Pictures.Of(shown);
+        places.AddChild(Ui.Label($"{shown} {stores.Sum(s => s.Goods[(int)shown])} t", 24));
+        places.AddChild(Ui.Rule(false));
         if (lines.Length == 0) places.AddChild(Ui.Label("None at your stations", 0, Ui.Quiet));
         foreach (var (name, amount) in lines)
         {
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 24);
-            var first = Ui.Label(name);
+            var first = Ui.Label(name.ToUpperInvariant(), 15);
             first.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(first);
-            row.AddChild(Ui.Label(amount));
+            row.AddChild(Ui.Label(amount, 15));
             places.AddChild(row);
         }
     }
@@ -160,4 +177,10 @@ internal partial class TopBar : SlideBar
 
     private static string Clock(long seconds) => $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}";
     private static void Write(Label label, string text) { if (label.Text != text) label.Text = text; }
+}
+
+// Hangs on a button of the bar and always stands in the corner below it.
+internal partial class StockList() : PopupWindow(closable: false, dark: true)
+{
+    protected override Vector2 PlaceAt(Rect2 button, Vector2 screen, bool upwards) => new(screen.X - Size.X - 26, TopBar.Tall + 24);
 }

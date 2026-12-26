@@ -11,6 +11,8 @@ internal enum Laying { Straight, Curved, Free }
 // The bar at the bottom: tools, trains, contracts and the view. Holds no game state.
 internal partial class GameBar : SlideBar
 {
+    // How much of the lower edge the bar takes.
+    public const int Tall = 84;
     // How tools and hints are called. The hints also name the key.
     private static readonly (Tool Tool, Picture Icon, string Name, string Key, string Hint)[] Tools =
     [
@@ -41,15 +43,14 @@ internal partial class GameBar : SlideBar
 
     public GameBar() : base(true) { }
 
-    // The list of contracts hangs on this button.
-    public Control ContractsButton => this[Picture.Contracts];
     // -1 or 1 while a button to rotate is held down.
     public int Turning => this[Picture.Right].ButtonPressed ? 1 : this[Picture.Left].ButtonPressed ? -1 : 0;
 
     public override void _Ready()
     {
         base._Ready();
-        Row.AddThemeConstantOverride("separation", 18);
+        Row.AddThemeConstantOverride("separation", 26);
+        AddThemeStyleboxOverride("panel", Ui.Mist(new(Ui.Panel, 0.92f), 90, 20, 2, 150));
         (track, buildings, trains, view) = (Menu(), Menu(), Menu(), Menu());
 
         Large(Picture.Track, "Track", Of(Tool.Track).Hint, () => ToolChosen?.Invoke(Tool.Track));
@@ -67,7 +68,7 @@ internal partial class GameBar : SlideBar
 
         var contracts = Large(Picture.Contracts, "Contracts", "", () => ContractsToggled?.Invoke());
         contracts.AddChild(offers);
-        offers.Position = new(32, -4);
+        offers.Position = new(28, -4);
 
         Large(Picture.View, "View", "Turn and move the view", () => Slide(view, this[Picture.View]));
         // These two work as long as they are held down.
@@ -76,13 +77,23 @@ internal partial class GameBar : SlideBar
         Add(view, Picture.Map, "Whole map", "M", "See as much as possible (M)", () => MapRequested?.Invoke(), true);
         Add(view, Picture.Home, "Start", "Home", "Back to the start (Home)", () => HomeRequested?.Invoke(), true);
 
-        Ui.Pin(this, LayoutPreset.CenterBottom, 10);
+        Ui.Pin(this, LayoutPreset.CenterBottom, 8);
 
-        IconButton Large(Picture icon, string caption, string hint, Action action) => Add(new IconButton(icon, hint, action, Shape.Round, 48), caption);
+        IconButton Large(Picture icon, string caption, string hint, Action action) => Add(new IconButton(icon, hint, action, Shape.Round, 42), caption);
         void AddTool(SlideMenu menu, Tool tool)
         {
             var (_, icon, name, key, hint) = Of(tool);
             Add(menu, icon, name, key, hint, () => ToolChosen?.Invoke(tool), true);
+        }
+    }
+
+    // A line with a ring at each end of the bar.
+    public override void _Draw()
+    {
+        foreach (var (x, way) in new[] { (6f, -1), (Size.X - 6, 1) })
+        {
+            DrawLine(new(x, 23), new(x + way * 46, 23), new(Ui.Line, 0.6f), 1, true);
+            DrawArc(new(x + way * 49, 23), 3, 0, Mathf.Tau, 16, Ui.Line, 1.2f, true);
         }
     }
 

@@ -183,7 +183,7 @@ internal partial class Places : Node3D
             labels.Add(new()
             {
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0011f, FontSize = 34, LineSpacing = -6,
-                OutlineSize = 12, NoDepthTest = true, OutlineModulate = Ui.Dark
+                OutlineSize = 12, NoDepthTest = true, OutlineModulate = Ui.Dark, Font = Ui.Narrow, Uppercase = true
             });
             AddChild(labels[index]);
         }

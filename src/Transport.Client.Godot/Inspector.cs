@@ -18,8 +18,8 @@ internal partial class Inspector : PopupWindow
     // Stops that the player has chosen and not yet given to the train. One of them is open and shows what it does.
     private readonly List<Stop> plan = [];
     private int? stop, open;
-    // One bar for each thing that a city needs.
-    private readonly List<(Resource Resource, ProgressBar Bar)> fed = [];
+    // What follows a place while its window is open.
+    private readonly List<Action<ActorState>> live = [];
     private Railway railway = null!;
 
     private Label status = new();
@@ -31,8 +31,7 @@ internal partial class Inspector : PopupWindow
 
     public override void _Ready()
     {
-        CustomMinimumSize = new(300, 0);
-        Ui.Pin(this, LayoutPreset.TopRight, down: TopBar.Tall);
+        Body.CustomMinimumSize = new(340, 0);
         Closed += () => Choose(null, null);
     }
 
@@ -72,7 +71,7 @@ internal partial class Inspector : PopupWindow
             Rebuild($"actor {place} {actor.Size} {string.Join(',', contracts.AsEnumerable())}", () => BuildActor(actor, contracts));
             status.Text = Describe(actor);
             status.Visible = status.Text != "";
-            foreach (var (r, bar) in fed) bar.Value = actor.Fed[(int)r] / 100.0;
+            foreach (var follow in live) follow(actor);
         }
         else if (Station is { } here)
         {
@@ -83,11 +82,35 @@ internal partial class Inspector : PopupWindow
         }
     }
 
-    // One line for everything that the place swaps, then what it makes and its contracts.
+    // What it makes or needs, then what it swaps, then its contracts.
     private void BuildActor(ActorState a, Contract[] contracts)
     {
-        Header(a.Kind.Title());
         var recipe = Industry.RecipeOf(a.Kind);
+        (Title, Subtitle, Image) = (a.Kind.Title(), recipe.Grows ? $"Growth step {a.Size}" : $"Place {a.Id}", recipe.Grows ? "city" : "miner");
+        foreach (var need in Industry.NeedsOf(a))
+            Bar(need.Resource.ToString(), need.Resource, need.Tonnes, now => now.Fed[(int)need.Resource] / 100.0,
+                $"The city needs {need.Tonnes} t of {need.Resource.Name()} to grow. It grows when every bar is full, and that makes a People card");
+        if (recipe.Grows)
+        {
+            var missing = Ui.Label(Ui.Strong, "");
+            Body.AddChild(missing);
+            live.Add(now => Write(missing, string.Join(" and ", Industry.NeedsOf(now).Select(n => (n, Left: n.Tonnes - now.Fed[(int)n.Resource] / 100.0)).Where(m => m.Left > 0)
+                .Select(m => $"{m.Left:0.#} t of {m.n.Resource.Name()}")) + " to grow"));
+        }
+        else if (recipe.Gives is { } gives)
+        {
+            if (recipe.Lasts)
+            {
+                Bar($"{gives} ready", gives, Industry.Storage, now => now.Stock[(int)gives] / Industry.Tonne, "What the place has for you. It stops when it is full");
+                Pair("Production", now => $"{recipe.PerDay * Industry.WorkPercent(now) / 100.0:0.#} t/day");
+                if (recipe.FromSupplies > 0) Pair("From supplies", now => $"+{recipe.FromSupplies * Industry.WorkPercent(now) / 100.0:0.#} t/day");
+            }
+            else Pair($"{gives} left", now => $"{now.Stock[(int)gives] / Industry.Tonne} t");
+        }
+        status = new();
+        Body.AddChild(status);
+
+        if (recipe.Deals.Any()) Body.AddChild(Ui.Rule());
         foreach (var deal in recipe.Deals)
         {
             var row = Row();
@@ -96,40 +119,64 @@ internal partial class Inspector : PopupWindow
             row.AddChild(new Label { Text = "\u2192" });
             Amount(row, deal.Get, recipe.Gives!.Value);
         }
-        foreach (var need in Industry.NeedsOf(a))
+        if (recipe.Deals.Any(d => d.Get > 0)) Body.AddChild(Ui.Label(Ui.Note, "Paid into your station"));
+        if (recipe.Grows)
         {
             var row = Row();
-            row.AddChild(new PictureView(need.Resource));
-            var bar = new ProgressBar
-            {
-                MaxValue = need.Tonnes, Step = 0.01, CustomMinimumSize = new(270, 26), SizeFlagsVertical = SizeFlags.ShrinkCenter, ShowPercentage = false,
-                TooltipText = $"The city needs {need.Tonnes} t of {need.Resource.Name()} to grow. It grows when every bar is full, and that makes a People card"
-            };
-            bar.AddThemeStyleboxOverride("fill", Ui.Box(Pictures.Tint(Pictures.Of(need.Resource)), 4, 4, 4));
-            row.AddChild(bar);
-            fed.Add((need.Resource, bar));
-        }
-        if (Industry.NextNeedsOf(a).ToArray() is { Length: > 0 } later)
-        {
-            var row = Row();
-            row.AddChild(new Label { Text = "Next step also needs" });
-            foreach (var need in later) { row.AddChild(new Label { Text = $"{need.Tonnes} t" }); row.AddChild(new PictureView(need.Resource)); }
+            row.AddChild(new PictureView(Picture.People, "", 30));
+            row.AddChild(Ui.Label(Ui.Note, "Reward"));
+            row.AddChild(new Label { Text = "1 People card" });
+            if (Industry.NextNeedsOf(a).ToArray() is { Length: > 0 } later)
+                Body.AddChild(Ui.Label(Ui.Note, $"The next step adds {string.Join(" and ", later.Select(n => $"{n.Tonnes} t of {n.Resource.Name()}"))}"));
         }
         foreach (var c in contracts)
         {
+            Body.AddChild(Ui.Rule());
             var row = Row();
-            row.AddChild(new Label { Text = c.Stage == ContractStage.Offered ? "New contract" : "Contract" });
-            row.AddChild(new PictureView(c.Resource));
-            row.AddChild(new Label { Text = c.Stage == ContractStage.Offered ? $"{c.Amount} t" : $"{c.Delivered} / {c.Amount} t", SizeFlagsHorizontal = SizeFlags.ExpandFill });
-            if (c.Stage == ContractStage.Offered) Button(row, "Accept", "Only what arrives from now on counts. The reward is one of three cards", () => Order(["contract", "accept", $"{c.Id}"]));
+            var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            words.AddThemeConstantOverride("separation", 0);
+            bool offered = c.Stage == ContractStage.Offered;
+            var name = Ui.Label(Ui.Note, offered ? "New contract" : "Contract");
+            name.AddThemeFontSizeOverride("font_size", 21);
+            words.AddChild(name);
+            words.AddChild(Ui.Label(Ui.Strong, offered ? $"Deliver {c.Amount} t of {c.Resource.Name()}" : $"{c.Delivered} of {c.Amount} t of {c.Resource.Name()}"));
+            words.AddChild(Ui.Label(Ui.Note, "Choose 1 of 3 cards"));
+            row.AddChild(words);
+            if (!offered) continue;
+            var accept = Button(row, "Accept", "Only what arrives from now on counts", () => Order(["contract", "accept", $"{c.Id}"]));
+            (accept.CustomMinimumSize, accept.SizeFlagsVertical) = (new(96, 34), SizeFlags.ShrinkCenter);
         }
 
-        static void Amount(HBoxContainer row, int tonnes, Resource r) { row.AddChild(new Label { Text = $"{tonnes}" }); row.AddChild(new PictureView(r)); }
+        static void Amount(HBoxContainer row, int tonnes, Resource r)
+        {
+            row.AddChild(new PictureView(Pictures.Of(r), r.ToString(), 30));
+            row.AddChild(new Label { Text = $"{tonnes} t {r.Name()}" });
+        }
     }
+
+    // A name at the left and a number at the right that follows the game.
+    private void Pair(string name, Func<ActorState, string> value)
+    {
+        var number = new Label();
+        Line(name).AddChild(number);
+        live.Add(now => Write(number, value(now)));
+    }
+
+    private void Bar(string name, Resource r, int most, Func<ActorState, double> value, string hint)
+    {
+        Pair(name, now => $"{value(now):0.#} / {most} t");
+        var bar = new ProgressBar { MaxValue = most, Step = 0.01, CustomMinimumSize = new(0, 12), ShowPercentage = false, TooltipText = hint };
+        bar.AddThemeStyleboxOverride("fill", Ui.Box(Pictures.Tint(Pictures.Of(r)), 2, 2, edge: Ui.Ink));
+        Body.AddChild(bar);
+        live.Add(now => bar.Value = value(now));
+    }
+
+    private static void Write(Label label, string text) { if (label.Text != text) label.Text = text; }
 
     private void BuildStation(Station station, string name, ImmutableArray<int> goods)
     {
-        Header($"Station {station.Id}   {name}");
+        Header(name);
+        Subtitle = $"Station {station.Id}";
         if (goods.All(t => t == 0)) { status.Text = "Empty. Trains leave goods here for later."; return; }
         status.Hide();
         foreach (var r in Industry.Resources)
@@ -144,21 +191,8 @@ internal partial class Inspector : PopupWindow
     private static string Describe(ActorState a)
     {
         var recipe = Industry.RecipeOf(a.Kind);
-        string Stock(Resource r) => $"{a.Stock[(int)r] / Industry.Tonne} t of {r.Name()}";
         var lines = new List<string>();
-        if (recipe.Grows)
-        {
-            lines.Add(a.Size == 0 ? "Has not grown yet" : $"Has grown {a.Size} {(a.Size == 1 ? "time" : "times")}");
-            foreach (var n in Industry.NeedsOf(a)) lines.Add($"{a.Fed[(int)n.Resource] / 100.0:0.#} of {n.Tonnes} t of {n.Resource.Name()}");
-        }
-        else if (!recipe.Lasts) lines.Add($"{Stock(recipe.Gives!.Value)} left");
-        else
-        {
-            string more = recipe.FromSupplies > 0 ? $", and {recipe.FromSupplies * Industry.WorkPercent(a) / 100.0:0.#} t from supplies" : "";
-            lines.Add($"Makes {recipe.PerDay * Industry.WorkPercent(a) / 100.0:0.#} t of {recipe.Gives!.Value.Name()} a minute{more}");
-            lines.Add($"Ready: {Stock(recipe.Gives!.Value)}, at most {Industry.Storage} t");
-            foreach (var deal in recipe.Deals) if (recipe.FromSupplies > 0 && a.Stock[(int)deal.Takes] >= Industry.Tonne) lines.Add($"Supplies: {Stock(deal.Takes)}");
-        }
+        foreach (var deal in recipe.Deals) if (recipe.FromSupplies > 0 && a.Stock[(int)deal.Takes] >= Industry.Tonne) lines.Add($"Supplies: {a.Stock[(int)deal.Takes] / Industry.Tonne} t of {deal.Takes.Name()}");
         if (a.Equipment > 0) lines.Add($"Better equipment: {a.Equipment}");
         if (a.People > 0) lines.Add($"People: {a.People}");
         return string.Join('\n', lines);
@@ -170,7 +204,8 @@ internal partial class Inspector : PopupWindow
         built = wanted;
         foreach (var child in Body.GetChildren()) { Body.RemoveChild(child); child.QueueFree(); }
         goals = null;
-        fed.Clear();
+        live.Clear();
+        Subtitle = "";
         build();
         Open();
     }
@@ -265,7 +300,7 @@ internal partial class Inspector : PopupWindow
         IReadOnlyList<Stop> shown = plan.Count > 0 ? plan : t.Route;
         for (int i = 0; i < shown.Count; i++) AddStop(list, i, shown[i], stops.First(o => o.Id == shown[i].Station).Name);
         // A long route still leaves room for the rest.
-        var scroll = new ScrollContainer { CustomMinimumSize = new(320, Math.Min(270, shown.Count * 38 + (plan.Count > 0 && open < plan.Count ? 118 : 0))), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var scroll = new ScrollContainer { CustomMinimumSize = new(320, Math.Min(230, shown.Count * 38 + (plan.Count > 0 && open < plan.Count ? 118 : 0))), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         scroll.AddChild(list);
         if (shown.Count > 0) Body.AddChild(scroll);
         var row = Line("Next stop");
@@ -355,7 +390,7 @@ internal partial class Inspector : PopupWindow
 
     private void Header(string title)
     {
-        Title = title;
+        (Title, Image) = (title, "train");
         Body.AddChild(status = new());
     }
 
@@ -386,7 +421,7 @@ internal partial class Inspector : PopupWindow
     // For demos. Presses the button with this text or name as a player would.
     public bool Press(string text)
     {
-        if (Body.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => (b.Text == text || b.Name == text) && !b.Disabled) is not { } button) return false;
+        if (Body.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => (b.Text.Equals(text, StringComparison.OrdinalIgnoreCase) || b.Name == text) && !b.Disabled) is not { } button) return false;
         button.EmitSignal(BaseButton.SignalName.Pressed);
         return true;
     }

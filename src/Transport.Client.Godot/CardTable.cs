@@ -4,21 +4,28 @@ using System.Collections.Generic;
 using System.Linq;
 using Transport.Simulation;
 
-// The player's hand at the left edge and the cards to choose from. A card slides out under the pointer and is dragged
-// onto what receives it. Holds no game state.
+// The player's hand and the cards to choose from. The hand is a deck folded at the left edge. A click pulls a card out
+// and another one folds it back. Any card can be dragged onto what receives it. Holds no game state.
 internal partial class CardTable : Control
 {
+    // How much of a folded card shows, and how far a pulled one stands from the edge.
+    public const int Strip = 38;
+    private const int Out = 12, Step = 70;
     // Raised when a card is released, with its number in the hand and the place on the screen.
     public event Action<int, Vector2>? Dropped;
     public event Action<int>? Taken;
     // Whether what lies at a place on the screen accepts a card. Null if nothing there could.
     public Func<int, Vector2, bool?> Accepts = (_, _) => null;
-    private readonly VBoxContainer hand = new() { MouseFilter = MouseFilterEnum.Ignore };
+    // Later cards lie on earlier ones.
+    private readonly List<(CardFace Card, int Number)> deck = [];
+    private readonly Control hand = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly HBoxContainer choice = new();
     private readonly PopupWindow offer = new(closable: false), kinds = new("Which wagons?");
     private Action<WagonKind>? picked;
     private string built = "";
-    private CardFace? ghost, source;
+    private CardFace? ghost, source, pulled;
+    // A card under the held button that has not moved yet.
+    private (CardFace Card, int Number, Vector2 At)? pressing;
     // Number in the hand of the card that is being dragged.
     public int? Held { get; private set; }
 
@@ -29,21 +36,21 @@ internal partial class CardTable : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
-        hand.AddThemeConstantOverride("separation", 6);
         AddChild(hand);
-        Ui.Pin(hand, LayoutPreset.CenterLeft, 0);
+        hand.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        hand.Resized += () => Arrange(false);
 
-        choice.AddThemeConstantOverride("separation", 12);
+        choice.AddThemeConstantOverride("separation", 16);
         offer.Body.AddChild(choice);
         AddChild(offer);
-        Ui.Pin(offer, LayoutPreset.CenterTop, 230);
+        Ui.Pin(offer, LayoutPreset.Center);
 
         var line = new HBoxContainer();
+        line.AddThemeConstantOverride("separation", 8);
         foreach (var kind in Industry.WagonKinds)
             line.AddChild(Ui.Button(kind.ToString(), $"For {Goods.Carries(kind)}", 80, () => { kinds.Close(); picked?.Invoke(kind); }));
         kinds.Body.AddChild(line);
         AddChild(kinds);
-        Ui.Pin(kinds, LayoutPreset.Center);
     }
 
     public void Display(Industry industry)
@@ -53,6 +60,8 @@ internal partial class CardTable : Control
         built = wanted;
         kinds.Close();
         Release();
+        (pulled, pressing) = (null, null);
+        deck.Clear();
         Clear(hand);
         Clear(choice);
         // Equal cards lie on one another. The first of them is played.
@@ -60,12 +69,16 @@ internal partial class CardTable : Control
         {
             int number = same.First().Number;
             var card = new CardFace(same.Key, same.Count());
-            card.Clicked += () => Lift(number, card);
-            hand.AddChild(new Pocket(card));
+            card.Clicked += () => pressing = (card, number, GetGlobalMousePosition());
+            card.MouseEntered += () => Arrange(true);
+            card.MouseExited += () => Arrange(true);
+            deck.Add((card, number));
+            hand.AddChild(card);
         }
+        Arrange(false);
         if (industry.Offers.IsEmpty) { offer.Close(); return; }
         int more = industry.Offers.Length - 1;
-        offer.Title = $"Contract completed. Choose a card{(more > 0 ? $"   {more} more to choose after this" : "")}";
+        (offer.Title, offer.Subtitle) = ("Choose a card", more > 0 ? $"Contract completed / {more} more after this" : "Contract completed");
         foreach (var (kind, i) in industry.Offers[0].Cards.Select((kind, i) => (kind, i)))
         {
             var card = new CardFace(kind);
@@ -74,7 +87,32 @@ internal partial class CardTable : Control
         }
         offer.Open();
 
-        static void Clear(Container box) { foreach (var child in box.GetChildren()) { box.RemoveChild(child); child.QueueFree(); } }
+        static void Clear(Control box) { foreach (var child in box.GetChildren()) { box.RemoveChild(child); child.QueueFree(); } }
+    }
+
+    // A large hand is folded tighter, so that it always fits between the bars.
+    private void Arrange(bool smooth)
+    {
+        if (deck.Count == 0) return;
+        float room = hand.Size.Y - TopBar.Tall - GameBar.Tall - CardFace.Area.Y - 20;
+        float step = deck.Count == 1 ? 0 : Mathf.Min(Step, room / (deck.Count - 1)), top = (hand.Size.Y - step * (deck.Count - 1) - CardFace.Area.Y) / 2;
+        for (int i = 0; i < deck.Count; i++)
+        {
+            var card = deck[i].Card;
+            bool under = card.GetGlobalRect().HasPoint(GetGlobalMousePosition()) && GetViewport().GuiGetHoveredControl() == card;
+            var to = new Vector2(card == pulled ? Out : Strip + (under ? 8 : 0) - CardFace.Area.X, top + i * step);
+            card.Folded = card != pulled;
+            if (smooth) card.Slide(to); else card.Position = to;
+        }
+    }
+
+    // Null folds the deck.
+    private void Pull(CardFace? card)
+    {
+        pulled = card;
+        for (int i = 0; i < deck.Count; i++) hand.MoveChild(deck[i].Card, i);
+        card?.MoveToFront();
+        Arrange(true);
     }
 
     private void Lift(int number, CardFace card)
@@ -92,7 +130,7 @@ internal partial class CardTable : Control
     {
         if (ghost == null || Held is not { } number) return;
         ghost.Position = at - new Vector2(CardFace.Area.X / 2, CardFace.Area.Y + 20);
-        ghost.Edge(Accepts(number, at) switch { true => Ui.Allowed, false => Ui.Refused, null => Ui.Text });
+        ghost.Edge(Accepts(number, at) switch { true => Ui.Allowed, false => Ui.Refused, null => Ui.Line });
     }
 
     private void Release()
@@ -104,78 +142,91 @@ internal partial class CardTable : Control
 
     public override void _Input(InputEvent input)
     {
-        if (Held is not { } number) return;
-        if (input is InputEventMouseMotion motion) Follow(motion.Position);
-        else if (input is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } up)
+        switch (input)
         {
-            Release();
-            // Back over the hand the player changed their mind.
-            if (!hand.GetGlobalRect().HasPoint(up.Position)) Dropped?.Invoke(number, up.Position);
-            // The event goes on to the card, which else would keep the mouse.
+            case InputEventMouseMotion motion:
+                if (pressing is { } start && start.At.DistanceTo(motion.Position) > 6) { pressing = null; Lift(start.Number, start.Card); }
+                Follow(motion.Position);
+                break;
+            case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } up:
+                if (pressing is { } click) { pressing = null; Pull(pulled == click.Card ? null : click.Card); }
+                else if (Held is { } number)
+                {
+                    // Back over the card the player changed their mind.
+                    bool back = source!.GetGlobalRect().HasPoint(up.Position);
+                    Release();
+                    if (!back) Dropped?.Invoke(number, up.Position);
+                    // The event goes on to the card, which else would keep the mouse.
+                }
+                break;
+            // A click anywhere else folds the deck.
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } down:
+                if (pulled != null && !pulled.GetGlobalRect().HasPoint(down.Position)) Pull(null);
+                break;
         }
     }
 }
 
-// Holds a card at the edge of the screen, so that only its picture shows until the pointer is over it.
-internal partial class Pocket : Control
+// One card: a washed out picture with a light edge, its name and its effect. The number counts equal ones.
+internal partial class CardFace : PanelContainer
 {
-    public const int Shown = 62;
-    private readonly CardFace card;
+    public static readonly Vector2 Area = new(136, 190);
+    private static readonly Dictionary<CardKind, Texture2D> images = [];
+    public CardKind Kind { get; }
+    // Raised as soon as the button goes down.
+    public event Action? Clicked;
+    private readonly StyleBoxFlat box = Ui.Box(Ui.Dark, 3, 3, 7, Ui.Line, 3);
+    private readonly PanelContainer shade;
     private Tween? slide;
+    // A folded card shows no words, because they would be cut.
+    public bool Folded { set => shade.Visible = !value; }
 
-    public Pocket(CardFace card)
+    public CardFace(CardKind kind, int count = 0)
     {
-        this.card = card;
-        (CustomMinimumSize, MouseFilter) = (new(Shown, CardFace.Area.Y), MouseFilterEnum.Ignore);
-        card.Position = new(Shown - CardFace.Area.X, 0);
-        AddChild(card);
-        // Hides only its edge, so that there is no gap to the left.
-        card.MouseEntered += () => Slide(-2);
-        card.MouseExited += () => Slide(Shown - CardFace.Area.X);
+        Kind = kind;
+        (CustomMinimumSize, MouseDefaultCursorShape, SelfModulate) = (Area, CursorShape.PointingHand, Colors.White);
+        AddThemeStyleboxOverride("panel", box);
+        if (!images.TryGetValue(kind, out var image)) images[kind] = image = Ui.Image($"card-{kind.ToString().ToLowerInvariant()}");
+        var picture = new TextureRect
+        {
+            Texture = image, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore, ClipContents = true
+        };
+        AddChild(picture);
+
+        shade = new() { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkEnd, Theme = Ui.Theme };
+        shade.AddThemeStyleboxOverride("panel", Ui.Box(new(Ui.Dark, 0.78f), 8, 5));
+        var words = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        words.AddThemeConstantOverride("separation", 0);
+        var name = Ui.Label(kind.Title().ToUpperInvariant(), 16);
+        var effect = Ui.Label(Ui.Note, kind.Effect());
+        effect.AddThemeFontSizeOverride("font_size", 14);
+        foreach (var label in new[] { name, effect })
+        {
+            (label.AutowrapMode, label.MouseFilter, label.CustomMinimumSize) = (TextServer.AutowrapMode.WordSmart, MouseFilterEnum.Ignore, new(110, 0));
+            words.AddChild(label);
+        }
+        shade.AddChild(words);
+        AddChild(shade);
+
+        // The corner that still shows when the card is folded.
+        var corner = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkEnd, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        var badge = Ui.Badge();
+        Ui.Count(badge, count);
+        badge.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        corner.AddChild(badge);
+        corner.AddChild(new PictureView(Pictures.Of(kind), "", 20, Ui.Dark, Ui.Text));
+        AddChild(corner);
     }
 
-    private void Slide(float to)
+    public void Edge(Color color) { if (box.BorderColor != color) box.BorderColor = color; }
+
+    public void Slide(Vector2 to)
     {
         if (!IsInsideTree()) return;
         slide?.Kill();
         slide = CreateTween();
-        slide.TweenProperty(card, "position:x", to, 0.14).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        slide.TweenProperty(this, "position", to, 0.16).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
     }
-}
-
-// One card with its name, its effect and its picture at the right. The number counts equal ones.
-internal partial class CardFace : PanelContainer
-{
-    public static readonly Vector2 Area = new(214, 66);
-    public CardKind Kind { get; }
-    public event Action? Clicked;
-    private readonly StyleBoxFlat box = Ui.Box(new(Ui.Fill, 1), 14, 6, 8, Ui.Text, 2);
-
-    public CardFace(CardKind kind, int count = 1)
-    {
-        Kind = kind;
-        (CustomMinimumSize, MouseDefaultCursorShape) = (Area, CursorShape.PointingHand);
-        AddThemeStyleboxOverride("panel", box);
-        var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        var words = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        words.AddThemeConstantOverride("separation", 0);
-        foreach (var label in new[] { Ui.Label(kind.Title(), 15), Ui.Label(kind.Effect(), Ui.SmallSize, Ui.Quiet) })
-        {
-            (label.AutowrapMode, label.MouseFilter, label.CustomMinimumSize) = (TextServer.AutowrapMode.WordSmart, MouseFilterEnum.Ignore, new(138, 0));
-            words.AddChild(label);
-        }
-        line.AddChild(words);
-        line.AddChild(new PictureView(Pictures.Of(kind), "", 34, Ui.Fill));
-        AddChild(line);
-        var badge = Ui.Badge();
-        Ui.Count(badge, count, 2);
-        (badge.SizeFlagsHorizontal, badge.SizeFlagsVertical) = (SizeFlags.ShrinkEnd, SizeFlags.ShrinkBegin);
-        AddChild(badge);
-        MouseEntered += () => box.BgColor = Ui.Hover;
-        MouseExited += () => box.BgColor = Ui.Fill;
-    }
-
-    public void Edge(Color color) { if (box.BorderColor != color) box.BorderColor = color; }
 
     public override void _GuiInput(InputEvent input)
     {
