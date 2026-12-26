@@ -35,6 +35,8 @@ uniform vec3 ash[2];
 // Ink in the gullies of rock.
 uniform vec3 crease;
 uniform float ash_from = 140.0;
+// Width and strength of the ink and the contrast between light and shade, see RockPaint in Workshop.cs.
+uniform vec3 rock_look = vec3(1.0);
 uniform vec3 sun;
 
 // A soft wash with only a few flat strokes left crisp on top. V is the smooth tone and w that of the dab.
@@ -135,7 +137,7 @@ vec3 rocky(vec2 p, vec3 n, vec4 d, float calm, float metres, float wet, out vec3
 	float own = noise(p * 0.03 + 12.0), line = 0.0;
 	if (layer_paint) {
 		float swell = 0.3 + 1.3 * noise(p * 0.07 + 80.0);
-		line = max(gullied(gully.xy, 1.5, metres, swell), gullied(gully.zw, 0.75, metres, swell) * (1.0 - smoothstep(0.7, 1.4, metres))) * ink.y;
+		line = max(gullied(gully.xy, 1.5 * rock_look.x, metres, swell), gullied(gully.zw, 0.75 * rock_look.x, metres, swell) * (1.0 - smoothstep(0.7, 1.4, metres))) * ink.y * rock_look.y;
 	}
 	float big = 1.0 + calm * 1.2;
 	b = noise(s * vec2(0.42, 0.09) / big) * 0.6 + noise(s * vec2(1.1, 0.22) / big + 7.0) * 0.4;
@@ -154,6 +156,7 @@ vec3 rocky(vec2 p, vec3 n, vec4 d, float calm, float metres, float wet, out vec3
 	bright *= 1.0 - 0.16 * smoothstep(0.1, 0.9, gully.y + (b - 0.5) * 0.5);
 	bright = mix(bright, crease, line * 0.88);
 	dark = mix(dark, crease * 0.8, line * 0.7);
+	dark = max(mix(bright, dark, rock_look.z), vec3(0.0));
 	return bright;
 }
 

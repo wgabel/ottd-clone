@@ -1,0 +1,108 @@
+using Godot;
+using System;
+using System.IO;
+using System.Linq;
+using Transport.Persistence;
+using Transport.World;
+
+// The mountain workshop, a development tool. It shows an empty world, and in place of the land of its rules the land of the
+// design in the panel.
+public partial class Main
+{
+    private Workshop? workshop;
+    private Relief? shaped;
+    private int place;
+
+    private Session Empty(Mountains height, uint seed) =>
+        Session.Create(["--seed", $"{seed}", "--mountains", height.ToString().ToLowerInvariant(), "--style", shown.Name()]);
+
+    private void OpenWorkshop(Mountains height, uint seed)
+    {
+        Start(Empty(height, seed));
+        bar.Hide();
+        workshop = new();
+        AddChild(workshop);
+        workshop.Head(seed, height);
+        workshop.PlaceRequested += NextPlace;
+        workshop.SeedRequested += NextSeed;
+        workshop.OpenRequested += () => AskForFile(false);
+        workshop.SaveRequested += () => AskForFile(true);
+        files.Filters = ["*.mountains.json;Mountain designs"];
+        files.CurrentFile = "";
+        workshop.Changed += Reshape;
+        Reshape();
+        place = 0;
+        NextPlace();
+    }
+
+    private void CloseWorkshop()
+    {
+        if (workshop == null) return;
+        RemoveChild(workshop);
+        workshop.QueueFree();
+        (workshop, shaped) = (null, null);
+        files.Filters = gameFiles;
+        files.CurrentFile = "";
+        bar.Show();
+    }
+
+    // The camera stays where it is.
+    private void Reshape()
+    {
+        var design = workshop!.Shown;
+        if (shaped == null || shaped.Recipe != design.Land) shaped = new(game.Seed, railway.Rules.Land, design.Land);
+        Ink.Rock(design.Paint, Land.Highest);
+    }
+
+    // Goes deep into another region of mountains. The best of some random places always is in one.
+    private void NextPlace()
+    {
+        var random = new Random(place++);
+        double size = workshop!.Design.Land.RegionSize;
+        var (x, y) = Enumerable.Range(0, 40).Select(_ => (X: random.Next(-20000, 20000), Y: random.Next(-20000, 20000)))
+            .MaxBy(p => WorldMaps.Mountains.At(game.Seed, p.X, p.Y, size));
+        opening = (x, y, 850);
+        Press(Key.Home);
+    }
+
+    private void NextSeed()
+    {
+        var height = railway.Rules.Land.Mountains;
+        Start(Empty(height, unchecked(game.Seed + 1)), true);
+        workshop!.Head(game.Seed, height);
+        shaped = null;
+        Reshape();
+        place = 0;
+        NextPlace();
+    }
+
+    private bool WorkshopInput(InputEventKey key)
+    {
+        if (workshop == null) return false;
+        if (key.Keycode == Key.C) workshop.Compare();
+        else if (key.Keycode == Key.N) { if (key.ShiftPressed) NextSeed(); else NextPlace(); }
+        // Nothing can be built here and time does not matter.
+        else return key.Keycode is Key.B or Key.R or Key.Space;
+        return true;
+    }
+
+    private void SaveDesign(string file)
+    {
+        try
+        {
+            File.WriteAllText(file, workshop!.Design.ToJson());
+            Tell($"Saved {Path.GetFileName(file)}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Tell($"Could not save. {e.Message}"); }
+    }
+
+    private void OpenDesign(string file)
+    {
+        try
+        {
+            workshop!.Use(MountainDesign.FromJson(File.ReadAllText(file)));
+            Tell($"Opened {Path.GetFileName(file)}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { Tell($"Could not open {Path.GetFileName(file)}. {e.Message}"); }
+    }
+}

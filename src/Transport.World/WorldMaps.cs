@@ -13,8 +13,10 @@ public sealed class WorldMap(string name, double size, WorldMap? main = null)
     // Random numbers come from the name, so adding or reordering maps never changes the others.
     private readonly uint channel = name.Aggregate(2166136261u, (hash, letter) => unchecked((hash ^ letter) * 16777619));
 
-    public double At(uint seed, double x, double y) =>
-        Noise.Share(Noise.Bent(Noise.Mix(unchecked(Noise.Mix(seed) + channel)), x / Size, y / Size));
+    public double At(uint seed, double x, double y) => At(seed, x, y, Size);
+    // With shapes of another size.
+    public double At(uint seed, double x, double y, double size) =>
+        Noise.Share(Noise.Bent(Noise.Mix(unchecked(Noise.Mix(seed) + channel)), x / size, y / size));
 }
 
 // All maps of the world. To extend it, add a map here and use it in a rule. Two levels are enough, because one rule can

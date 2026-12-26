@@ -120,6 +120,17 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 
 The [example](examples/hills.rail) shows each refusal and runs a train over a hill. Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--rock-slope`.
 
+### Try other mountains
+
+The mountain workshop is a development tool, not a part of the finished game. Start it with `Play.cmd --mountain-workshop`, followed by `low` or `tall` for another height than medium. It opens an empty world with a panel that lists the steps in which mountains are made.
+
+- Switch a step off to see what it adds. Click its name to open its sliders. A star marks a step that differs from the game.
+- Land is made again when you release a slider, first where you look. Paint changes at once.
+- `C` compares your design with the game. `N` goes to other mountains and `Shift+N` to another world.
+- `Ctrl+S` saves the design as a small text file and `Ctrl+O` opens one. The game itself keeps its own numbers until somebody puts new ones into the code.
+
+Peaks that are large and close together end in a wall where a region of mountains meets the plain, because nothing rises on the plain.
+
 ## Divide track into blocks
 
 A block is all connected track, including junctions, up to the nearest signals. A signal in the middle of a line makes two blocks. The game sets no minimum distance between signals. A signal cannot stand exactly on a junction or at an end of track.

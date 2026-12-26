@@ -32,6 +32,14 @@ public partial class Main
         // Another map with mountains: --mountains low, medium or tall.
         int mountains = Array.IndexOf(args, "--mountains");
         if (mountains >= 0) OpenMountains(args[mountains + 1]);
+        // Development tool: --mountain-workshop low, medium or tall, and --design FILE to start from a saved design.
+        int shop = Array.IndexOf(args, "--mountain-workshop");
+        if (shop >= 0 && OS.IsDebugBuild())
+        {
+            OpenWorkshop(Enum.Parse<Mountains>(args[shop + 1], true), Seed);
+            int design = Array.IndexOf(args, "--design");
+            if (design >= 0) OpenDesign(args[design + 1]);
+        }
         int style = Array.IndexOf(args, "--style");
         if (style >= 0) Wear(Enum.Parse<MapStyle>(args[style + 1], true));
         if (args.Contains("--overview")) Press(Key.M);
@@ -324,7 +332,7 @@ public partial class Main
         Press(Key.Home);
         bool reset = camera.Transform.IsEqualApprox(home) && camera.Size == 65;
         _UnhandledInput(new InputEventMouseButton { Pressed = true, Position = new Vector2(400, 250), ButtonIndex = MouseButton.WheelUp });
-        return Passed("Zoom and reset", reset && camera.Size < 65) && SmokeMountains(Passed);
+        return Passed("Zoom and reset", reset && camera.Size < 65) && SmokeMountains(Passed) && SmokeWorkshop(Passed);
     }
 
     private bool SmokeMountains(Func<string, bool, bool> passed)
@@ -380,6 +388,67 @@ public partial class Main
         bool climbed = models.Highest > 5 && models.Steepest > 0.01f;
         Advance(4000);
         return passed("A train crosses the hill", climbed && trains[0].Depot != null && trains[0].Depot != railway.Depots[0].Id);
+    }
+
+    private bool SmokeWorkshop(Func<string, bool, bool> passed)
+    {
+        OpenWorkshop(Mountains.Medium, Seed);
+        ShowScenery(true);
+        string before = game.ToJson();
+        var shop = workshop!;
+        float usual = scenery.Top;
+        int trees = scenery.Trees;
+        // Every slider and switch changes only its own number, and a design survives its file.
+        bool turned = usual > 100 && Workshop.Steps.All(s => s.Get(MountainDesign.Game) && s.Set(MountainDesign.Game, false) != MountainDesign.Game && s.Knobs.All(k =>
+        {
+            double was = k.Get(MountainDesign.Game), to = was == k.To ? k.From : k.To;
+            var next = k.Set(MountainDesign.Game, to);
+            return was >= k.From && was <= k.To && k.Get(next) == to && k.Set(next, was) == MountainDesign.Game && MountainDesign.FromJson(next.ToJson()) == next;
+        }));
+        if (!passed("Sliders of the workshop", turned)) return false;
+
+        var low = MountainDesign.Game with { Land = MountainRecipe.Game with { Peaks = false, Crags = false, Ranges = false } };
+        shop.Use(low);
+        ShowScenery(true);
+        bool changed = scenery.Top < usual - 20;
+        float lower = scenery.Top;
+        shop.Compare();
+        ShowScenery(true);
+        changed &= scenery.Top == usual && scenery.Trees == trees && shop.Design == low;
+        shop.Compare();
+        ShowScenery(true);
+        changed &= scenery.Top == lower;
+        if (!passed("Change and compare a design", changed)) return false;
+
+        string file = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.mountains.json");
+        try
+        {
+            SaveDesign(file);
+            shop.Use(MountainDesign.Game);
+            OpenDesign(file);
+            bool kept = shop.Design == low;
+            foreach (string wrong in new[] { "{}", "nonsense", low.ToJson().Replace("\"HillSize\": 165", "\"HillSize\": 0"), low.ToJson().Replace("HillSize", "Hillsize") })
+            {
+                File.WriteAllText(file, wrong);
+                OpenDesign(file);
+                kept &= shop.Design == low && notice != null && notice.StartsWith("Could not open");
+            }
+            if (!passed("Save and open a design", kept)) return false;
+        }
+        finally { File.Delete(file); }
+
+        // The rules never see the design, and nobody can build.
+        Press(Key.B);
+        bool apart = !building && game.ToJson() == before && railway.Land.Recipe == MountainRecipe.Game;
+        Press(Key.N);
+        ShowScenery(true);
+        apart &= scenery.Top > 0;
+        uint seed = game.Seed;
+        NextSeed();
+        apart &= game.Seed != seed && workshop!.Design == low && Land.Recipe == low.Land;
+        OpenMountains("low");
+        ShowScenery(true);
+        return passed("The workshop stays apart from the game", apart && workshop == null && ReferenceEquals(Land, railway.Land));
     }
 
     // Starts and ends in the builder with the loop from BuildLoop and no depots.

@@ -28,6 +28,8 @@ public partial class Main : Node3D
     // What is on screen. F10 changes only this, never the map.
     private MapStyle shown;
     private Railway railway => game.Railway;
+    // The land in the picture. Only the workshop shows another one than that of the rules.
+    private Relief Land => shaped ?? railway.Land;
     private readonly SceneryTiles scenery;
     private (RailMap? Map, bool Shown, ImmutableArray<BuiltTrack> Paths) rails = (null, true, []);
     private readonly BuildOverlay overlay = new() { Visible = false };
@@ -59,6 +61,7 @@ public partial class Main : Node3D
     // Where the left button went down. A click chooses something, a drag moves the view.
     private Vector2? pressed;
     private FileDialog files = null!;
+    private static readonly string[] gameFiles = ["*.rail.json;Railway saves", "*.json;JSON files"];
     private string? notice;
     private ulong noticeUntil;
     private ulong captionDue;
@@ -102,8 +105,12 @@ public partial class Main : Node3D
         bar.SpeedChosen += chosen => { speed = chosen; paused = false; };
         bar.OpenRequested += () => AskForFile(false);
         bar.SaveRequested += () => AskForFile(true);
-        files = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, Filters = ["*.rail.json;Railway saves", "*.json;JSON files"], UseNativeDialog = true };
-        files.FileSelected += file => { if (files.FileMode == FileDialog.FileModeEnum.SaveFile) SaveGame(file); else OpenGame(file); };
+        files = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, Filters = gameFiles, UseNativeDialog = true };
+        files.FileSelected += file =>
+        {
+            if (files.FileMode == FileDialog.FileModeEnum.SaveFile) { if (workshop != null) SaveDesign(file); else SaveGame(file); }
+            else if (workshop != null) OpenDesign(file); else OpenGame(file);
+        };
         AddChild(files);
         RunArguments(OS.GetCmdlineUserArgs());
         ShowScenery(true);
@@ -131,11 +138,11 @@ public partial class Main : Node3D
         // Trees just outside the picture still cast shadows into it.
         view = view.Grow(64);
         // Mountains below the picture reach up into it and those on the side of the sun cast long shadows.
-        float high = railway.Rules.Land.Highest;
+        float high = Land.Highest;
         var down = Toward * high;
         var seen = view.Merge(new(view.Position + down, view.Size));
         view = seen.Merge(new(view.Position + new Vector2(Ink.Sun.X, Ink.Sun.Z) / Ink.Sun.Y * high, view.Size));
-        scenery.Aim(game.Seed, railway.Rules.PineForest, railway.Land, railway.Rules.Land, rails.Paths, view, seen, wait);
+        scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, view, seen, wait, workshop?.Shown.Gullies);
         if (wait) scenery.Finish(); else scenery.Advance(3);
         if (top != scenery.Top) PlaceCamera();
     }
@@ -180,6 +187,7 @@ public partial class Main : Node3D
         else if (notice == null) noticeUntil = 0;
         if (Time.GetTicksMsec() < captionDue) return;
         captionDue = Time.GetTicksMsec() + 100;
+        if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place    C compare    Q/E rotate    Drag pan    Wheel zoom    F10 style"; return; }
         string state = showRails ? $"Railway   /   {Counts()}" : "Forest view";
         caption.Text = $"{notice ?? state}\n{(railway.Depots.IsEmpty ? "Press B, then D, to place a depot" : "Click a depot or a train to open it")}\nB build    Q/E rotate    R rail    M map    Home reset";
     }
@@ -211,8 +219,8 @@ public partial class Main : Node3D
     private void AskForFile(bool save)
     {
         files.FileMode = save ? FileDialog.FileModeEnum.SaveFile : FileDialog.FileModeEnum.OpenFile;
-        files.Title = save ? "Save game" : "Open game";
-        if (save && string.IsNullOrEmpty(files.CurrentFile)) files.CurrentFile = "railway.rail.json";
+        files.Title = $"{(save ? "Save" : "Open")} {(workshop != null ? "design" : "game")}";
+        if (save && string.IsNullOrEmpty(files.CurrentFile)) files.CurrentFile = workshop != null ? "my.mountains.json" : "railway.rail.json";
         files.PopupCentered(new Vector2I(820, 520));
     }
 
@@ -250,12 +258,14 @@ public partial class Main : Node3D
         Tell($"Opened {Path.GetFileName(file)}. Press Space to run time.");
     }
 
-    private void Start(Session next)
+    private void Start(Session next, bool keepWorkshop = false)
     {
         if (building) ToggleBuilder();
+        if (!keepWorkshop) CloseWorkshop();
         game = next;
         opening = Crossing;
         Wear(game.Style);
+        Ink.Rock(RockPaint.Game, railway.Land.Highest);
         inspector.Choose(null, null);
         stale = true;
         fraction = 0;
@@ -460,16 +470,16 @@ public partial class Main : Node3D
     private Vector2 OnLand(Vector2 pixel)
     {
         var plain = Ground(pixel);
-        int high = railway.Rules.Land.Highest;
+        int high = Land.Highest;
         if (high == 0) return new(plain.X, plain.Z);
         var start = new Vector2(plain.X, plain.Z) + Toward * high;
         var line = new Rect2(plain.X, plain.Z, 0, 0).Expand(start).Grow((float)Earthworks.Reach);
         var near = railway.Tracks.Where(t => t.Path.Within(line.GetCenter().X, line.GetCenter().Y, line.Size.Length() / 2)).Select(Scenery.Of);
-        var (x, y) = new Earthworks(railway.Land, [.. near]).Hit(start.X, start.Y, high, -Toward.X, -Toward.Y);
+        var (x, y) = new Earthworks(Land, [.. near], workshop?.Shown.Gullies).Hit(start.X, start.Y, high, -Toward.X, -Toward.Y);
         return new((float)x, (float)y);
     }
 
-    private float LandHeight(double x, double y) => (float)new Earthworks(railway.Land, [.. railway.Tracks.Where(t => t.Path.Within(x, y, Earthworks.Reach)).Select(Scenery.Of)]).At(x, y).Height;
+    private float LandHeight(double x, double y) => (float)new Earthworks(Land, [.. railway.Tracks.Where(t => t.Path.Within(x, y, Earthworks.Reach)).Select(Scenery.Of)], workshop?.Shown.Gullies).At(x, y).Height;
 
     private Vector3 Ground(Vector2 pixel)
     {
@@ -513,7 +523,7 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (input is InputEventKey { Pressed: true, Echo: false } press && PlaybackInput(press)) return;
+        if (input is InputEventKey { Pressed: true, Echo: false } press && (WorkshopInput(press) || PlaybackInput(press))) return;
         if (BuildInput(input)) return;
         if (!building && input is InputEventMouseButton { ButtonIndex: MouseButton.Left } left)
         {

@@ -36,8 +36,12 @@ internal static class Ink
     public static ShaderMaterial Strokes(bool standing, Vector3 sway = default) => Material("ink", -4, ("standing", standing), ("sway", sway));
     public static ShaderMaterial Glints() => Material("glint", -3, ("sun", Sun));
     public static ShaderMaterial Ground() => Material(land, "ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach), ("sun", Sun));
-    // Summits above this many metres are covered with ash.
-    public static void Ashes(float from) => land.SetShaderParameter("ash_from", from);
+    // Summits above some height are covered with ash. Highest is that of any land in the world.
+    public static void Rock(RockPaint paint, int highest)
+    {
+        land.SetShaderParameter("ash_from", paint.Details ? Math.Max(140, 0.378 * highest) * paint.Ash : 1e6);
+        land.SetShaderParameter("rock_look", new Vector3((float)paint.InkWidth, paint.Details ? (float)paint.InkStrength : 0, (float)paint.Contrast));
+    }
 
     // Gives the ground, light and shade the colors of a map. Models get theirs when they are made.
     public static void Wear(Palette p)
