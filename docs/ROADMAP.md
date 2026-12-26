@@ -12,7 +12,7 @@ The CLI runs the headless `Transport.Persistence.Session` with one tick clock an
 
 **Platform** — Windows desktop first. Godot 4 .NET with Forward+ is the selected graphical client. No browser build. Keep the simulation, CLI and text renderer independent of Godot.
 
-**Scope** — Freight, and people and animals as grouped passengers. No money: the [game design](GAME_DESIGN.md) uses barter. No individual citizens. Keep persistent geometry compact, derive visible details on demand and measure the memory cost of indexes and caches separately.
+**Scope** — Freight. [People are a card](GAME_DESIGN.md#people) and no train carries them. No money: the [game design](GAME_DESIGN.md) uses barter. No individual citizens. Keep persistent geometry compact, derive visible details on demand and measure the memory cost of indexes and caches separately.
 
 Keep the [architecture contracts](../AGENTS.md). Persist seeds, meaningful edits and active state. A camera never controls simulation detail. Give every experiment a comparison, a failure condition and a stop point. Keep the simplest solution that passes. The extreme scale targets are separate stress tests, not blockers for the first playable route.
 
@@ -24,9 +24,8 @@ The [approved rules](GAME_DESIGN.md#4-railway-traffic) replace the former model,
 2. **Trains and depots (2a).** Approved on 2026-12-24. Implemented headlessly, in the CLI and in the Godot client. A train stores the pieces of track from its last wagon to its next decision. Its blocks and signal lights are derived from them. Every moving train is visited on every tick, in order of its number, which is the simple reference model of the first milestone. Nothing runs while no train moves or can change its mind.
 3. **Wreckage and damage (2b).** Not described or approved yet. Until then crashed trains hold the track until the player removes them.
 
-New track is a straight, an arc or two arcs that meet smoothly. Checks cover hand-computed layouts, 20,000 random curves and 150 random railways whose blocks and ways are compared with independent calculations.
+New track is a straight, an arc or two arcs that meet smoothly.
 
-Trains are checked against distances worked out by hand and with random traffic on 120 random railways. The random test compares occupied blocks with the track under each train, and tick-by-tick runs with long runs that reload midway.
 
 One rough measurement on 2026-12-24 (one core of a Xeon at 2.10 GHz, Release, .NET 11, 50 and 200 trains of nine vehicles on separate 20 km lines with a signal every 500 m) took 50 to 140 ns per train and tick and allocated about 10 bytes per train and tick. It did not cover congestion or dense junctions. One tick and picture update in the Godot client took about 2.5 ms for 100 trains of ten vehicles (same machine, Debug, no display).
 
@@ -51,7 +50,7 @@ Approved on 2026-12-26 and implemented headlessly, in the CLI and in the Godot c
 
 ### Sprint 1
 
-Approved on 2026-12-25. Implemented headlessly, in the CLI and in the Godot client. **The owner has not played it yet.** It asks whether it is fun to connect places and choose cards that let you connect more. Build a line, deliver, choose a card, build further.
+Approved on 2026-12-25. Implemented headlessly, in the CLI and in the Godot client. [Sprint 2](#sprint-2) replaced its trade, contracts and goal. It asked whether it is fun to connect places and choose cards that let you connect more. Build a line, deliver, choose a card, build further.
 
 | System | In this sprint |
 | --- | --- |
@@ -63,11 +62,11 @@ Approved on 2026-12-25. Implemented headlessly, in the CLI and in the Godot clie
 | Card | A completed contract lets the player choose one of three. It is dragged onto its target. |
 | Goal | Deliver 500 t of steel to the city. The game shows how long it took. |
 
-The player starts with 5 km of track, one locomotive and three wagons and gets more only from cards. Goods are free to take. Any track can be removed and returns to the supply. The [README](../README.md#steel-for-the-city) lists all rules and numbers.
+The player starts with 5 km of track, one locomotive and three wagons and gets more only from cards. Goods are free to take. Any track can be removed and returns to the supply. 
 
 Left out on purpose: supplies for mines, condition, tools, trust, warehouses, deposits, growth of cities, people, fluids, electricity, prospecting, own industries, blueprints, rarity and new kinds of wagon.
 
-These choices were made while building and wait for the owner's opinion:
+These choices were made while building:
 
 - A day lasts one minute.
 - A train stops for 5 seconds and does not wait for a full load.
@@ -77,6 +76,82 @@ These choices were made while building and wait for the owner's opinion:
 - Trains turn round in depots on their way.
 
 The numbers should let a game last 30 to 60 minutes and are not tuned. A simple automatic player with one locomotive needed 72, 90 and 150 minutes of game clock on three maps at normal speed. Its first card came after 3 to 6 minutes.
+
+### Sprint 2
+
+Approved on 2026-12-26. Implemented headlessly, in the CLI and in the Godot client. **The owner has not played it yet.** Sprint 1 gave cards too often and goods for nothing. Now every load is bought with another one, steel pays for track and wagons, and contracts are rare. The [design](GAME_DESIGN.md#trade-steel-and-people) holds the approved rules and the [README](../README.md#rebuild-the-land) all numbers.
+
+These choices were made while building and wait for the owner's opinion:
+
+- Track cards, wagon cards and what is left of a started tonne of steel become spare parts, which are used before steel.
+- Steel from removed track and wagons goes to the connected station with the lowest number. Without one the parts become spare.
+- Stations, depots and signals cost nothing. Stations store any amount and can stand anywhere on track. One that holds goods cannot be removed.
+- At a stop a train first unloads and trades, then the locomotive takes coal and then the wagons are loaded.
+- At most three contracts wait to be accepted. The first comes after 3 to 7 minutes and the others about 10 minutes apart. They ask for 60 to 120 t, and only for goods that never run out.
+- Trains reach 72 km/h instead of 36, because the first test games took five hours. 1 t of coal lasts 3 km, because trains ran out at 2.
+- Your own farm makes 4 t of food a day. A train has at most 8 wagons.
+- A new world has 13 places. The first ones form a chain from your farm to the city.
+
+The numbers should let a game last 30 to 60 minutes and are not tuned. A simple automatic player with one train needed 126, 126 and 128 minutes of game clock at normal speed on three flat maps and completed one to three contracts. A person with several trains should be faster, but nobody has tried. [Sprint 3](#sprint-3) replaced its city and the way to get locomotives.
+
+### Sprint 3
+
+Approved on 2026-12-26. Implemented headlessly, in the CLI and in the Godot client. **The owner has not played it yet.** In sprint 2 one train on one line won the game and nothing changed after the first ten minutes. Now a second train can be bought with steel and the city asks for more kinds of goods as it grows. The [README](../README.md#the-city) holds the numbers.
+
+The sprint should show that several trains win clearly faster than one. An automatic player played three maps with up to one, two and three trains on one line, first without craters and then with the usual amount. The table shows minutes of game clock at normal speed until the goal.
+
+| Map | One train | Two trains | Three trains |
+| --- | ---: | ---: | ---: |
+| Seed 1, no craters | 257 | 225 | 218 |
+| Seed 12345, no craters | 305 | 235 | 248 |
+| Seed 12, no craters | 297 | 305 | 299 |
+| Seed 1 | 261 | 272 | 320 |
+| Seed 12345 | 323 | 329 | 337 |
+| Seed 12 | 264 | 289 | 283 |
+
+**The goal is not reached.** Without craters more trains save 39 and 70 minutes on two maps and nothing on the third. With craters, which every new game has, one train is the fastest on all three. The player buys its second train only after 72 to 86 minutes, and a game takes about twice as long as in sprint 2.
+
+Two likely causes have not been tested alone. One chain may yield too little steel, because a steelworks makes 4 t a day by itself. The player also needs 640 m of straight track for a passing loop. With craters it built one loop on each map, and without them up to three. It builds a single line and one chain and spends its steel in a fixed order, so a person may do better. Whether decisions stay interesting after minute 30 needs a person to play.
+
+These things came up while building and wait for the owner's opinion:
+
+- Goods that the city does not need yet stay in the player's station beside it, as with every other place. The city does not take them later by itself. A train must load them and bring them back.
+- Usual orders are fixed when a stop is added. A new need of the city does not change a route, but a message tells the player.
+- Ten steps of growth change how the city looks. After that it stays the same.
+
+
+## Workshops
+
+Development tools for trying land before games use it. Each needs a separate decision by the owner before it changes a game.
+
+- **Mountains.** A new way to make them with one main shape. See the [README](../README.md#try-other-mountains).
+- **Craters.** Approved on 2026-12-26. The owner chose the numbers in the workshop, and all new games have them. See the [README](../README.md#build-around-craters). Open: whether water or wrecks lie inside.
+
+One rough measurement of craters on 2026-12-26 (one core of a cloud machine, Release, .NET 11, 16 tiles of 256 m, median of four runs) took 12 ms to prepare the land and trees of one tile on a battlefield. The empty plain took 3 ms and mountains of the game 19 ms. A battlefield tile had 2,500 triangles on average and one with mountains 14,100. The frame rate on a real graphics card has not been measured.
+
+## Paused
+
+### Fading between levels of detail
+
+Reported by the owner and paused on 2026-12-26. The description below is a proposal. It is **not approved**, so ask before starting.
+
+Trees, the colors of the ground and mountains jump when the view zooms or moves. These causes were read in the code and have not been watched in motion:
+
+| What | Cause | Where |
+| --- | --- | --- |
+| Trees and plants | Each kind loses all its pen strokes at one exact zoom, trees at 330 m. New tiles of 256 m appear whole. | `SceneryTiles.cs` |
+| Ground colors | The sheet of numbers around the camera is replaced by one half as detailed in a single frame. | `GroundSheet.cs` |
+| Mountains | A fine and a coarse mesh change places at a view height of 500 m. | `LandTiles.cs` |
+
+Proposed rule: when only the camera moves, nothing switches in a single frame.
+
+- Pen strokes thin out over a range of zoom.
+- Trees, plants, mountains and new tiles dissolve in or out in about 0.3 seconds, in the shape of brush dabs.
+- The ground blends from the old sheet to the new one in the same time.
+- Switching back needs a slightly larger zoom, so that detail does not flip around a limit.
+- What the player builds or removes changes at once. Trains, track and signals never fade. A new or opened map appears complete.
+
+Open: the shape and length of the fade, and whether it can be switched off. The recommendation is brush dabs, 0.3 seconds and no switch. Land and trees are drawn twice during a fade, so measure the frame rate on a real graphics card. Megatextures would not help, because the ground is calculated and not streamed.
 
 ## Separation required at every step
 
@@ -93,8 +168,7 @@ Follow the [ownership rules](../AGENTS.md#dependency-and-ownership-rules) and [s
 | 4. Stations and one delivery | A producer supplies cargo at a station. A train loads it, travels and unloads it at a town that accepts it. The town gives goods in return. Save and resume while waiting or loading. | Start with stations, inventories and ownership by place. Test refused unloading, a full warehouse, a lost load and that delivered goods cannot be taken back. Use hand-computed cases for conservation and for a reward given exactly once. Compare terminal state and intermediate stocks with uninterrupted runs. |
 | 5. Scheduling decision | A repeatable CLI run reports throughput, tail latency, memory and identical outcomes for competing schedulers. | Compare the reference with event-driven and hybrid processing. Replay long lines, congested junctions, synchronized departures and mass reroutes at 100, 1,000 then 10,000 trains. Discard divergent results. Prefer the reference if alternatives do not deliver a repeatable advantage. Test timing wheels, SIMD or workers only after profiling. |
 | 6. Godot 2D laboratory | Pan, zoom and select locally. Inspect snapshots. Send build, remove and dispatch commands through the same interface as the CLI. Replay only gameplay commands. | Prototype free placement with snapping versus a visible construction grid over continuous coordinates. Observe first-time builders. Record invalid attempts, undo count and whether players can explain a stopped train. Keep a single tool if it supports both use cases. |
-| 7a. Passengers | A city sends workers and food to a salvage site by train. | Use the inventory rules of step 4. Check that the number of people is conserved and that work stops without workers or food. |
-| 7b. First playable route | Players can compare the cost of a passing loop with another train or doing nothing. | Replay the same demand and time horizon. Measure deliveries, idle time, materials spent and goods gained. If one strategy always wins, vary demand and spacing before adding more industries. Verify a player can diagnose the bottleneck without developer overlays. |
+| 7. First playable route | Players can compare the cost of a passing loop with another train or doing nothing. | Replay the same demand and time horizon. Measure deliveries, idle time, materials spent and goods gained. If one strategy always wins, vary demand and spacing before adding more industries. Verify a player can diagnose the bottleneck without developer overlays. |
 | 8. Godot Forward+ 3D client | A rotating orthographic miniature railway builds its own scene from the same immutable world and simulation records as the text and 2D clients. | Compare graphics presets on the same recorded scene and camera path. Measure p95 frame time, peak memory, chunk stalls and implementation effort. Check signal visibility, route continuity, tree clearance and train silhouettes at station, network and overview scales. Replay must match headless state. |
 
 **Next Godot experiment after step 2.** Test wagon path history through a switch and compare the two-station reference with a route containing a branch. Check an exported Windows build, compare headless replay and verify input cannot change simulation state.
@@ -124,10 +198,9 @@ Run from the root in PowerShell with .NET 11. The probe is a standalone experime
 
 ```powershell
 dotnet build -c Release
-dotnet run -c Release --no-build --project tests/Transport.DeterminismTests
 $env:DOTNET_TieredCompilation = '0'
 dotnet build benchmarks/WorldProbe -c Release
 1..3 | ForEach-Object { dotnet benchmarks/WorldProbe/bin/Release/net11.0/WorldProbe.dll }
 ```
 
-Record the commit, seed, environment, median and p95, bytes allocated, failed invariants and resulting decision for every follow-up. Promote reproducible failures into the executable tests.
+Record the commit, seed, environment, median and p95, bytes allocated, failed invariants and resulting decision for every follow-up.

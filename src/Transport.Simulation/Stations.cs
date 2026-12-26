@@ -4,13 +4,15 @@ using Transport.World;
 
 namespace Transport.Simulation;
 
-// Stands anywhere along track within reach of an actor. A train stops with its front here. Numbers are never used again.
-public sealed record Station(int Id, TrackPoint At, int Actor);
+// Stands anywhere along track and holds goods of the player, in tonnes by resource. A train stops with its front here.
+// It trades with the actor in reach, if there is one. Numbers are never used again.
+public sealed record Station(int Id, TrackPoint At, ImmutableArray<int> Stock);
 
 // Track between two distances along it.
 public readonly record struct TrackPart(int Track, long FromMm, long ToMm);
 
-public sealed record Removal(ImmutableArray<TrackPart> Parts, string? Error)
+// Steel is what the player gets back, in tonnes.
+public sealed record Removal(ImmutableArray<TrackPart> Parts, string? Error, int Steel = 0)
 {
     public long LengthMm => Parts.Sum(p => p.ToMm - p.FromMm);
 }
@@ -19,32 +21,26 @@ public static class Names
 {
     public static string Title(this ActorKind kind) => kind switch
     {
-        ActorKind.CoalMine => "Coal mine", ActorKind.IronMine => "Iron mine", ActorKind.Steelworks => "Steelworks", _ => "City"
+        ActorKind.CoalMine => "Coal mine", ActorKind.IronMine => "Iron mine", ActorKind.OwnFarm => "Your farm", ActorKind.ScrapPile => "Scrap pile", _ => kind.ToString()
     };
-    public static string Title(this CardKind kind) => kind switch
-    {
-        CardKind.Track => "Track", CardKind.Locomotive => "Locomotive", CardKind.Wagons => "Wagons", _ => "Better equipment"
-    };
+    public static string Title(this CardKind kind) => kind switch { CardKind.Equipment => "Better equipment", CardKind.Faster => "Faster trains", CardKind.Longer => "Longer trains", _ => kind.ToString() };
     public static string Effect(this CardKind kind) => kind switch
     {
-        CardKind.Track => $"+{Industry.TrackCard / 1000} km of track", CardKind.Locomotive => "+1 locomotive",
-        CardKind.Wagons => $"+{Industry.WagonCard} wagons", _ => $"An actor makes {Industry.UpgradePercent}% more"
+        CardKind.Track => $"{Industry.TrackCard / 1000} km of track without steel", CardKind.Locomotive => "+1 locomotive",
+        CardKind.Wagons => $"+{Industry.WagonCard} wagons of one kind", CardKind.Equipment => $"A place works {Industry.EquipmentPercent}% better",
+        CardKind.Faster => $"All trains {Industry.FasterPercent}% faster", CardKind.Longer => "+1 wagon for every train", _ => $"A place works {Industry.PeoplePercent}% better"
     };
+    public static string Name(this Resource resource) => resource.ToString().ToLowerInvariant();
 }
 
-// Stations, the player's supplies, the removal of track and playing cards.
+// Stations, the removal of track, contracts and playing cards.
 public sealed partial class Railway
 {
     public ImmutableArray<Station> Stations { get; private set; } = [];
     private int nextStation = 1;
 
-    private Station? StationWith(int id) => Stations.FirstOrDefault(s => s.Id == id);
+    public Station? StationWith(int id) => Stations.FirstOrDefault(s => s.Id == id);
     private static string NoStation(int id) => $"There is no station {id}.";
-
-    // What is left of the player's supplies. Null means that there is no limit.
-    public long? TrackLeftMm => Industry.TrackMetres * 1000L - Tracks.Sum(t => t.Path.LengthMm);
-    public int? LocomotivesLeft => Industry.Locomotives - trains.Count(t => t.Locomotive);
-    public int? WagonsLeft => Industry.Wagons - trains.Sum(t => t.Wagons);
 
     public Station? StationNear(BuildPoint point) => Stations
         .Select(s => (Station: s, Pose: PoseAt(s.At)))
@@ -56,19 +52,17 @@ public sealed partial class Railway
     {
         if (Nearest(point) is not { } at) return (null, null, $"No track within {Rules.Snap} m.");
         var pose = PoseAt(at);
-        var actor = Industry.Near(pose.X, pose.Y);
         string? error = Stations.Any(s => s.At == at) ? "There is already a station here." :
             Signals.Any(s => s.At == at) ? "A signal stands here." :
-            Map.Sides(at) != null ? "Place the station beside the junction or end of track, not on it." :
-            actor == null ? $"No actor within {Industry.Reach} m." : Occupied(at) ? Busy : null;
-        return (at, actor, error);
+            Map.Sides(at) != null ? "Place the station beside the junction or end of track, not on it." : Occupied(at) ? Busy : null;
+        return (at, Industry.Near(pose.X, pose.Y), error);
     }
 
     public string? AddStation(BuildPoint point)
     {
-        var (at, actor, error) = PreviewStation(point);
+        var (at, _, error) = PreviewStation(point);
         if (error != null) return error;
-        Stations = Stations.Add(new(nextStation++, at!.Value, actor!.Id));
+        Stations = Stations.Add(new(nextStation++, at!.Value, [.. Industry.Resources.Select(_ => 0)]));
         Change(Tracks, Signals);
         return null;
     }
@@ -76,7 +70,8 @@ public sealed partial class Railway
     public string? RemoveStation(int id)
     {
         if (StationWith(id) is not { } station) return NoStation(id);
-        if (trains.Find(t => t.Route.Contains(id)) is { } user) return $"Train {user.Id} stops here. Change its route first.";
+        if (trains.Find(t => t.Route.Any(s => s.Station == id)) is { } user) return $"Train {user.Id} stops here. Change its route first.";
+        if (station.Stock.Any(t => t > 0)) return "Your goods lie here. Take them away or use them first.";
         if (Occupied(station.At)) return Busy;
         Stations = Stations.Remove(station);
         Change(Tracks, Signals);
@@ -99,12 +94,12 @@ public sealed partial class Railway
     // end on each side. Two points mean the stretch between them, which may run over several tracks.
     public Removal PreviewRemoval(BuildPoint point, BuildPoint? to = null)
     {
-        var (parts, error) = to is { } end ? StretchBetween(point, end) : PartAt(point);
+        var (parts, error, _) = to is { } end ? StretchBetween(point, end) : PartAt(point);
         bool On(TrackPoint at) => parts.Any(p => p.Track == at.Track && p.FromMm <= at.AtMm && at.AtMm <= p.ToMm);
         return new(parts, error ?? (Signals.Any(s => On(s.At)) ? "Remove the signals on this track first." :
             Stations.Any(s => On(s.At)) ? "Remove the station on this track first." :
             Depots.Any(d => On(d.At)) ? "Remove the depot on this track first." :
-            Map.Pieces.Any(p => !IsFree(p.Block) && parts.Any(q => q.Track == p.Track && q.FromMm < p.ToMm && p.FromMm < q.ToMm)) ? Busy : null));
+            Map.Pieces.Any(p => !IsFree(p.Block) && parts.Any(q => q.Track == p.Track && q.FromMm < p.ToMm && p.FromMm < q.ToMm)) ? Busy : null), parts.IsEmpty ? 0 : SteelFor(parts[0].Track, parts.Sum(p => p.ToMm - p.FromMm)));
     }
 
     private Removal PartAt(BuildPoint point)
@@ -157,8 +152,9 @@ public sealed partial class Railway
     // What remains of a cut track stays in its place in the list, so joints still name earlier track.
     public string? RemoveTrack(BuildPoint point, BuildPoint? to = null)
     {
-        var (parts, error) = PreviewRemoval(point, to);
+        var (parts, error, _) = PreviewRemoval(point, to);
         if (error != null) return error;
+        ReturnTrack(parts[0].Track, parts.Sum(p => p.ToMm - p.FromMm));
         var (tracks, signals) = (Tracks, Signals);
         // The last part goes first. The numbers and distances of the others stay valid.
         foreach (var part in parts.Reverse()) (tracks, signals) = Cut(tracks, signals, part);
@@ -215,6 +211,7 @@ public sealed partial class Railway
     }
 
     public string? TakeCard(int card) => Industry.Take(card);
-    public string? PlayCardOnDepot(int card, int depot) => DepotWith(depot) == null ? NoDepot(depot) : Industry.PlayOnDepot(card);
+    public string? AcceptContract(int id) => Industry.Accept(id);
+    public string? PlayCardOnDepot(int card, int depot, WagonKind? wagons = null) => DepotWith(depot) == null ? NoDepot(depot) : Industry.PlayOnDepot(card, wagons);
     public string? PlayCardOnActor(int card, int actor) => Industry.PlayOnActor(card, actor);
 }

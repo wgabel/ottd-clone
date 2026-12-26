@@ -18,21 +18,24 @@ public sealed class WorldMap(string name, double size, WorldMap? main = null, Wo
     private readonly uint channel = name.Aggregate(2166136261u, (hash, letter) => unchecked((hash ^ letter) * 16777619));
     private readonly double[] shares = Noise.Shares(broad, region == null ? 0 : pull);
 
-    public double At(uint seed, double x, double y)
+    public double At(uint seed, double x, double y) => At(seed, x, y, Size);
+    // With shapes of another size. The region keeps its own.
+    public double At(uint seed, double x, double y, double size)
     {
-        double value = Field(seed, x, y);
-        return Noise.Share(shares, Region == null ? value : value + pull * Region.Field(seed, x, y));
+        double value = Field(seed, x, y, size);
+        return Noise.Share(shares, Region == null ? value : value + pull * Region.Field(seed, x, y, Region.Size));
     }
 
-    private double Field(uint seed, double x, double y)
+    private double Field(uint seed, double x, double y, double size)
     {
         uint key = Noise.Mix(unchecked(Noise.Mix(seed) + channel));
-        return broad ? Noise.Broad(key, x / Size, y / Size) : Noise.Bent(key, x / Size, y / Size);
+        return broad ? Noise.Broad(key, x / size, y / size) : Noise.Bent(key, x / size, y / size);
     }
 }
 
 // All maps of the world. To extend it, add a map here and use it in a rule. Main maps and sublayers are enough for rules,
-// because one rule can read several maps. Regions only make parts of the world differ from each other. No rule reads them. A map that needs others may only read those listed before it. Height comes first and water will follow it.
+// because one rule can read several maps. Regions only make parts of the world differ from each other. No rule reads them.
+// A map that needs others may only read those listed before it. Height comes first and water follows it.
 public static class WorldMaps
 {
     public static readonly WorldMap
@@ -43,9 +46,19 @@ public static class WorldMaps
         MountainKind = new("mountain kind", 620, Mountains),
         MountainGaps = new("mountain gaps", 480, Mountains),
         MountainPeaks = new("mountain peaks", 330, Mountains),
+        // The main shape of single mountains. Only the mountain workshop reads it so far.
+        MountainMass = new("mountain mass", 1400, Mountains),
+        // Where the heavy fighting was. Only the crater workshop reads it so far.
+        Impacts = new("impacts", 1900),
+        // Water.cs turns this one into lakes.
+        Water = new("water", 1100),
         // Wet parts of the world have great forests with few clearings and dry ones are open plains.
         WetLand = new("wet land", 9000, broad: true),
         Moisture = new("moisture", 1500, region: WetLand, pull: 0.9),
+        Swamp = new("swamp", 420, Moisture),
+        Sand = new("sand", 440, Moisture),
+        // Stretches of shore where plants grow in the water.
+        Reedbeds = new("reedbeds", 90, Moisture),
         TreeType = new("tree type", 600, Moisture),
         Clearings = new("clearings", 170, Moisture, WetLand, 0.5),
         Meadow = new("meadow", 45, Moisture),
@@ -56,7 +69,7 @@ public static class WorldMaps
         Rubble = new("rubble", 60, Ruin);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, WetLand, Moisture, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
+        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.

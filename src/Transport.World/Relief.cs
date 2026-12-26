@@ -21,19 +21,36 @@ internal sealed class Memory<T>(int size, Func<long, long, T?> make) where T : c
 
 // Everything that shapes the land besides the seed. Land is rock when it is higher than RockHeight metres or steeper than
 // RockSlope percent.
-public readonly record struct LandShape(Mountains Mountains, int RockHeight = LandShape.DefaultRockHeight, int RockSlope = LandShape.DefaultRockSlope)
+public readonly record struct LandShape(Mountains Mountains, int RockHeight = LandShape.DefaultRockHeight, int RockSlope = LandShape.DefaultRockSlope, Lakes Lakes = Lakes.None, CraterAmount Craters = CraterAmount.None)
 {
     // 58% is 30 degrees.
     public const int DefaultRockHeight = 40, DefaultRockSlope = 58;
-    // No land rises above this many metres. It is the sum of the largest single summit and all that can be added to it.
-    public int Highest => (int)Math.Ceiling(370 * Scale);
     internal double Scale => Mountains switch { Mountains.Low => 0.55, Mountains.Medium => 1, Mountains.Tall => 1.6, _ => 0 };
 }
 
+// A way to make land, with its numbers.
+public abstract record LandRecipe
+{
+    // No land rises above this many metres, for medium height.
+    internal abstract double Highest { get; }
+    // What all heights are multiplied with. Land with 0 is flat.
+    internal virtual double Scale(LandShape shape) => shape.Scale;
+    internal abstract ILandShapes Shapes(uint seed);
+}
+
+// Height of any place in metres, for medium height.
+internal interface ILandShapes
+{
+    double Height(double x, double y);
+}
+
 // Bare reaches 1 where rock begins and passes it inside. Clients draw the same border.
-public readonly record struct LandPoint(double Height, double Bare)
+// On a lake the height is that of the water.
+public readonly record struct LandPoint(double Height, double Bare, bool Water = false)
 {
     public bool Rock => Bare > 1;
+    // Nobody can build elsewhere and nothing grows there.
+    public bool Usable => !Rock && !Water;
 }
 
 // Height of the land, before anybody builds. It is a formula of the seed and the place. Nothing is saved.
@@ -47,19 +64,59 @@ public sealed class Relief
     private const int Side = 8, Row = Side + 1;
     private sealed record Piece(int[] Heights, double[] Bare);
     private readonly Memory<Piece> pieces;
-    private readonly MountainShapes shapes;
+    private readonly ILandShapes shapes;
+    private readonly CraterShapes? craters;
     private readonly LandShape shape;
     private readonly double scale;
+    private readonly Func<double, double, bool> plain;
 
-    public Relief(uint seed, LandShape shape)
+    // Only the workshop passes a recipe.
+    public Relief(uint seed, LandShape shape, LandRecipe? recipe = null)
     {
-        (this.shape, scale, shapes) = (shape, shape.Scale, new(seed));
+        Recipe = recipe ?? MountainRecipe.Game;
+        (this.shape, scale, shapes) = (shape, Recipe.Scale(shape), Recipe.Shapes(seed));
+        Water = new(seed, shape);
+        craters = shapes as CraterShapes;
+        bool mountains = craters == null && scale > 0;
+        plain = (x, y) => !mountains || WorldMaps.Mountains.At(seed, x, y) < 0.6;
+        if (recipe == null && shape.Craters != CraterAmount.None) craters = new(seed, CraterRecipe.Of(shape.Craters), Free);
+
+        // How much of a crater is left at a place, from 0 to 1. Mountains and lakes take precedence, so craters run out before the land rises
+        // and before the shore.
+        double Free(double x, double y)
+        {
+            double free = mountains ? Math.Clamp((0.58 - WorldMaps.Mountains.At(seed, x, y)) / 0.14, 0, 1) : 1;
+            return free == 0 || Water.IsDry ? free : Math.Min(free, Math.Clamp((-0.04 - Water.At(x, y)) / 0.07, 0, 1));
+        }
         pieces = new(IsFlat ? 1 : 1 << 14, Make);
     }
 
-    public bool IsFlat => scale == 0;
+    public LandRecipe Recipe { get; }
+    public Water Water { get; }
+    // Whether no place is higher than another. There can still be lakes.
+    public bool IsFlat => scale == 0 && craters == null;
+    // Whether every place is the same open plain.
+    public bool IsEmpty => IsFlat && Water.IsDry;
+    // No land rises above this many metres.
+    public int Highest => (int)Math.Ceiling(Math.Max(Recipe.Highest * scale, craters?.Recipe.Highest ?? 0));
+    // No land lies below this many metres. Only craters go below the plain.
+    public int Lowest => (int)Math.Floor(craters?.Recipe.Lowest ?? 0);
+    // Whether what rises or falls here is a crater and no mountain.
+    public bool Cratered(double x, double y) => craters != null && plain(x, y);
+    // What craters did to a place, from 0 to 1. Only a look. Dents are small craters that are painted and not a part of the land.
+    public double Scorch(double x, double y) => Cover(x, y).Burnt;
+    public (double Burnt, double Grown) Cover(double x, double y) => craters?.Cover(x, y) ?? default;
+    public double Dent(double x, double y) => craters?.Dent(x, y) ?? 0;
+    public double DentChance(double x, double y) => craters?.DentChance(x, y) ?? 0;
+    public uint DentKey => craters?.DentKey ?? 0;
 
     public LandPoint At(double x, double y)
+    {
+        var land = Raised(x, y);
+        return land.Height == 0 && Water.At(x, y) > 0 ? land with { Water = true } : land;
+    }
+
+    private LandPoint Raised(double x, double y)
     {
         if (IsFlat) return default;
         double a = Math.Floor(x / Cell), b = Math.Floor(y / Cell), u = x / Cell - a, v = y / Cell - b;
@@ -76,13 +133,26 @@ public sealed class Relief
 
     public long HeightMm(double x, double y) => (long)Math.Round(At(x, y).Height * 1000);
 
-    // One corner of the triangles, at (i * Cell, j * Cell).
+    // One corner of the triangles, at (i * Cell, j * Cell). It does not tell about water.
     public LandPoint Corner(long i, long j)
     {
         if (IsFlat) return default;
         var (piece, k) = Find(i, j);
         return new(piece.Heights[k] / 1000d, piece.Bare[k]);
     }
+
+    // Height of one corner without its neighbours, for clients that show few of them. The same as that of Corner.
+    public double Alone(long i, long j) => IsFlat ? 0 : Millimetres(i, j) / 1000d;
+    private int Millimetres(long i, long j)
+    {
+        double x = i * (double)Cell, y = j * (double)Cell, h = craters?.Height(x, y) ?? 0;
+        // Craters and mountains never share a place.
+        if (h == 0 && craters != shapes && scale > 0) h = shapes.Height(x, y) * scale;
+        return (int)Math.Round(h * 1000);
+    }
+
+    // How bare land of a height in metres is that rises by so much on every metre.
+    public double Bareness(double height, double dx, double dy) => Math.Max(height / shape.RockHeight, Math.Sqrt(dx * dx + dy * dy) * 100 / shape.RockSlope);
 
     // Each square is cut along the higher diagonal, so the cut follows ridges. Rising means from its lower left corner.
     public static bool Rising(double p00, double p10, double p01, double p11) => p00 + p11 > p10 + p01;
@@ -101,7 +171,7 @@ public sealed class Relief
         var all = new int[wide * wide];
         for (int j = 0; j < wide; j++)
         for (int i = 0; i < wide; i++)
-            all[j * wide + i] = (int)Math.Round(shapes.Height((left + i - 1) * (double)Cell, (low + j - 1) * (double)Cell) * scale * 1000);
+            all[j * wide + i] = Millimetres(left + i - 1, low + j - 1);
         var heights = new int[Row * Row];
         var bare = new double[Row * Row];
         for (int j = 0; j < Row; j++)
@@ -110,26 +180,34 @@ public sealed class Relief
             int at = (j + 1) * wide + i + 1, k = j * Row + i;
             double dx = (all[at + 1] - all[at - 1]) / (2000d * Cell), dy = (all[at + wide] - all[at - wide]) / (2000d * Cell);
             heights[k] = all[at];
-            bare[k] = Math.Max(all[at] / 1000d / shape.RockHeight, Math.Sqrt(dx * dx + dy * dy) * 100 / shape.RockSlope);
+            bare[k] = Bareness(all[at] / 1000d, dx, dy);
         }
         return new(heights, bare);
     }
 }
 
-// Shapes of the mountains in metres, for medium height. The main map tells how deep inside a mountain region a place is and
+// Shapes of the mountains in metres, for medium height, with the numbers of a recipe. The main map tells how deep inside a mountain region a place is and
 // the sublayers choose what stands there. Uses only arithmetic that gives the same result on every machine.
-internal sealed class MountainShapes
+internal sealed class MountainShapes : ILandShapes
 {
-    // Regions begin above this share of the land, so 60% of every world is plain.
-    private const double Plain = 0.6;
+    private readonly MountainRecipe recipe;
     private readonly uint seed, key;
     private readonly Memory<Summit> peakMemory, cragMemory;
 
-    public MountainShapes(uint seed)
+    // How many squares away a summit can stand and still reach a place.
+    private readonly int cragReach, peakReach;
+
+    public MountainShapes(uint seed, MountainRecipe recipe)
     {
+        this.recipe = recipe;
+        // How far the highest summit reaches between two of its flattest sides, with room for its place in its square. Summits
+        // of the game stay lower, so two squares are enough for it and searching farther changes nothing.
+        int Reach(double height, double slope, double spacing) => recipe == MountainRecipe.Game ? 2 : (int)Math.Ceiling(height * 1.8 / slope / spacing + 0.85);
+        cragReach = Reach(1.3 * 1.17 * recipe.CragHeight, 0.95 * recipe.CragSteepness, recipe.CragSpacing);
+        peakReach = Reach(1.3 * recipe.PeakHeight, 0.72 * recipe.PeakSteepness, recipe.PeakSpacing);
         (this.seed, key) = (seed, Noise.Mix(unchecked(seed + 0x5bd1e995u)));
-        peakMemory = new(1 << 10, (i, j) => Raise(i, j, 250, true));
-        cragMemory = new(1 << 12, (i, j) => Raise(i, j, 105, false));
+        peakMemory = new(peakReach > 2 ? 1 << 14 : 1 << 10, (i, j) => Raise(i, j, recipe.PeakSpacing, true));
+        cragMemory = new(cragReach > 2 ? 1 << 14 : 1 << 12, (i, j) => Raise(i, j, recipe.CragSpacing, false));
     }
 
     private static double Clamp(double v) => Math.Min(1, Math.Max(0, v));
@@ -147,7 +225,8 @@ internal sealed class MountainShapes
     // How much mountain the region allows, from 0 on the plain to 1 deep inside. It grows slowly.
     private double Lift(double x, double y)
     {
-        double t = Clamp((WorldMaps.Mountains.At(seed, x, y) - Plain) / 0.39);
+        if (!recipe.Regions) return 1;
+        double t = Clamp((WorldMaps.Mountains.At(seed, x, y, recipe.RegionSize) - recipe.Plain) / (0.39 * ((1 - recipe.Plain) / (1 - 0.6))));
         return t * t * (1.5 - 0.5 * t);
     }
 
@@ -155,16 +234,19 @@ internal sealed class MountainShapes
     private readonly record struct Kinds(double Table, double Hill, double Crag, double Range);
     private Kinds KindsAt(double x, double y)
     {
-        double k = WorldMaps.MountainKind.At(seed, x, y), crag = Step(0.44, 0.56, k) * (1 - Step(0.7, 0.82, k)), range = Step(0.68, 0.84, k);
+        if (!recipe.Kinds) return new(0.5, 0, 0.5, 0.5);
+        double k = WorldMaps.MountainKind.At(seed, x, y, recipe.KindSize), crag = Step(0.44, 0.56, k) * (1 - Step(0.7, 0.82, k)), range = Step(0.68, 0.84, k);
         return new(1 - Step(0.1, 0.19, k), 1 - crag - range, crag, range);
     }
 
     // Lowers the land into valleys and passes.
-    private double Gap(double x, double y) => 0.22 + 0.95 * Step(0.12, 0.78, WorldMaps.MountainGaps.At(seed, x, y));
+    private double Gap(double x, double y) =>
+        recipe.Valleys ? recipe.ValleyFloor + (1.17 - recipe.ValleyFloor) * Step(0.12, 0.78, WorldMaps.MountainGaps.At(seed, x, y, recipe.ValleySize)) : 1;
 
     // Two shapes run into each other instead of cutting each other off. Low land blends less, so nothing rises on the plain.
-    private static double Join(double a, double b, double k)
+    private double Join(double a, double b, double k)
     {
+        k = recipe.Blending ? k * recipe.Blend : 0;
         k = Math.Min(k, Math.Max(a, b) * 0.7) + 1e-6;
         double h = Math.Max(k - Math.Abs(a - b), 0) / k;
         return Math.Max(a, b) + h * h * k * 0.25;
@@ -177,23 +259,28 @@ internal sealed class MountainShapes
         var kinds = KindsAt(x, y);
         double g = lift * Gap(x, y), root = Math.Sqrt(g);
 
-        double a = x + Wave(x, y, 130, 73) * 40, b = y + Wave(x, y, 130, 74) * 40;
-        double knoll = Math.Max(0, Wave(a, b, 165, 71) + 0.2);
-        double h = 26 * g + 78 * Math.Sqrt(g * root) * knoll * Math.Sqrt(Root4(knoll)) + 17 * root * Math.Max(0, Wave(a, b, 70, 72) + 0.1);
+        double h = recipe.Regions ? recipe.Swell * g : 0;
+        if (recipe.Hills)
+        {
+            double size = recipe.HillSize, a = x + Wave(x, y, 130, 73) * 40, b = y + Wave(x, y, 130, 74) * 40;
+            double knoll = Math.Max(0, Wave(a, b, size, 71) + 0.2);
+            h = h + recipe.HillHeight * Math.Sqrt(g * root) * knoll * Math.Sqrt(Root4(knoll)) + 17 * root * Math.Max(0, Wave(a, b, 70 * (size / 165), 72) + 0.1);
+        }
         h *= kinds.Hill + 0.75 * kinds.Crag + 0.65 * kinds.Range;
-        if (kinds.Range > 0)
+        if (recipe.Ranges && kinds.Range > 0)
         {
             double c = x + Wave(x, y, 170, 81) * 70, d = y + Wave(x, y, 170, 82) * 70;
-            double r = 1 - Math.Min(1, Math.Abs(Wave(c, d, 330, 83)) * 2.3), q = 1 - Math.Min(1, Math.Abs(Wave(c, d, 125, 84)) * 2.5);
-            h = Join(h, kinds.Range * g * (26 + 140 * r * r + 58 * q * (0.3 + r)), 16);
+            double size = recipe.RangeSize, sharp = recipe.RangeSharpness;
+            double r = 1 - Math.Min(1, Math.Abs(Wave(c, d, size, 83)) * sharp), q = 1 - Math.Min(1, Math.Abs(Wave(c, d, 125 * (size / 330), 84)) * 2.5);
+            h = Join(h, kinds.Range * g * (26 + recipe.RangeHeight * r * r + recipe.RangeSides * q * (0.3 + r)), 16);
         }
-        h = Join(h, Highest(x + Wave(x, y, 48, 61) * 13, y + Wave(x, y, 48, 62) * 13, false), 14);
-        h = Join(h, Highest(x + Wave(x, y, 95, 68) * 34, y + Wave(x, y, 95, 69) * 34, true), 26);
+        if (recipe.Crags) h = Join(h, Highest(x + Wave(x, y, 48, 61) * 13, y + Wave(x, y, 48, 62) * 13, false), 14);
+        if (recipe.Peaks) h = Join(h, Highest(x + Wave(x, y, 95, 68) * 34, y + Wave(x, y, 95, 69) * 34, true), 26);
         h = Broken(h, x, y, Clamp(kinds.Crag + kinds.Range + Step(45, 90, h)));
-        if (kinds.Table > 0)
+        if (recipe.Terraces && kinds.Table > 0)
         {
-            double q = h / 26 + 0.25 + Wave(x, y, 30, 92) * 0.1, f = Math.Floor(q);
-            h += (26 * (f + Step(0, 0.3, q - f) * 0.92 + 0.08 * (q - f)) - 6 - h) * kinds.Table * Step(14, 34, h);
+            double step = recipe.TerraceHeight, q = h / step + 0.25 + Wave(x, y, 30, 92) * 0.1, f = Math.Floor(q);
+            h += (step * (f + Step(0, 0.3, q - f) * 0.92 + 0.08 * (q - f)) - 6 - h) * kinds.Table * Step(14, 34, h);
         }
         return Math.Max(0, h);
     }
@@ -203,9 +290,14 @@ internal sealed class MountainShapes
     {
         if (h < 5) return h;
         double rise = Math.Min(1, (h - 5) / 45) * much, a = x + Wave(x, y, 60, 63) * 30, b = y + Wave(x, y, 60, 64) * 30;
-        h -= rise * (24 * Math.Abs(Wave(a, b, 46, 65)) + 9 * Math.Abs(Wave(a, b, 19, 66)));
-        double q = h / 21 + Wave(x, y, 80, 67) * 1.6, u = q - Math.Floor(q);
-        return Math.Max(4, h + 21 * (Step(0.12, 0.62, u) - u) * 0.62 * rise);
+        if (recipe.Grooves)
+        {
+            double depth = recipe.GrooveDepth, size = recipe.GrooveSize;
+            h -= rise * (depth * Math.Abs(Wave(a, b, size, 65)) + depth * (9 / 24d) * Math.Abs(Wave(a, b, 19 * (size / 46), 66)));
+        }
+        if (!recipe.Ledges) return Math.Max(4, h);
+        double step = recipe.LedgeHeight, q = h / step + Wave(x, y, 80, 67) * 1.6, u = q - Math.Floor(q);
+        return Math.Max(4, h + step * (Step(0.12, 0.62, u) - u) * recipe.LedgeStrength * rise);
     }
 
     // Summits with flat sides. Each stands where the maps allow it and the land is the highest of them at every place.
@@ -215,10 +307,11 @@ internal sealed class MountainShapes
 
     private double Highest(double x, double y, bool peaks)
     {
-        double cell = peaks ? 250 : 105, best = 0;
+        double cell = peaks ? recipe.PeakSpacing : recipe.CragSpacing, best = 0;
+        int reach = peaks ? peakReach : cragReach;
         long ci = (long)Math.Floor(x / cell), cj = (long)Math.Floor(y / cell);
-        for (long i = ci - 2; i <= ci + 2; i++)
-        for (long j = cj - 2; j <= cj + 2; j++)
+        for (long i = ci - reach; i <= ci + reach; i++)
+        for (long j = cj - reach; j <= cj + reach; j++)
         {
             var summit = peaks ? peakMemory.Get(i, j) : cragMemory.Get(i, j);
             if (summit == null || summit.Height <= best) continue;
@@ -235,23 +328,23 @@ internal sealed class MountainShapes
         double x = (i + 0.15 + 0.7 * R(1)) * cell, y = (j + 0.15 + 0.7 * R(2)) * cell, lift = Lift(x, y);
         if (lift <= 0) return null;
         double height = lift * Root4(lift) * (0.6 + 0.7 * R(3)) *
-            (peaks ? 250 * Step(0.64, 0.9, WorldMaps.MountainPeaks.At(seed, x, y)) : 150 * Gap(x, y) * KindsAt(x, y).Crag);
+            (peaks ? recipe.PeakHeight * Step(recipe.PeakRarity, recipe.PeakRarity + (0.9 - 0.64), WorldMaps.MountainPeaks.At(seed, x, y)) : recipe.CragHeight * Gap(x, y) * KindsAt(x, y).Crag);
         if (height < 5) return null;
-        double turn = R(5);
-        if (peaks && R(6) < 0.5)
+        double turn = R(5), steep = peaks ? recipe.PeakSteepness : recipe.CragSteepness;
+        if (peaks && R(6) < recipe.PeakRidged)
         {
-            // Half of the peaks are short sharp ridges, steep on both sides. The crest falls slowly towards its ends.
+            // Short sharp ridges, steep on both sides. The crest falls slowly towards its ends.
             var (c, d) = Direction(turn);
             double length = 45 + 75 * R(7);
-            return new(x, y, height, [new(-d, c, 1.15 + 0.7 * R(20), 0), new(d, -c, 1.15 + 0.7 * R(21), 0),
+            return new(x, y, height, [new(-d, c, (1.15 + 0.7 * R(20)) * steep, 0), new(d, -c, (1.15 + 0.7 * R(21)) * steep, 0),
                 new(c, d, 0.16 + 0.2 * R(8), 0), new(-c, -d, 0.16 + 0.2 * R(9), 0),
-                new(c, d, 0.8 + 0.4 * R(22), length), new(-c, -d, 0.8 + 0.4 * R(23), length)]);
+                new(c, d, (0.8 + 0.4 * R(22)) * steep, length), new(-c, -d, (0.8 + 0.4 * R(23)) * steep, length)]);
         }
-        var faces = new Face[5 + (int)(R(4) * 3)];
+        var faces = new Face[(peaks ? recipe.PeakSides : 5) + (int)(R(4) * 3)];
         for (uint k = 0; k < faces.Length; k++)
         {
             var (c, d) = Direction(turn + (k + R(10 + k) * 0.55) / faces.Length);
-            faces[k] = new(c, d, peaks ? 0.72 + 0.53 * R(20 + k) : 0.95 + 1.15 * R(20 + k), R(30 + k) * (peaks ? 0.05 : 0.13) * cell);
+            faces[k] = new(c, d, (peaks ? 0.72 + 0.53 * R(20 + k) : 0.95 + 1.15 * R(20 + k)) * steep, R(30 + k) * (peaks ? 0.05 : 0.13) * cell);
         }
         return new(x, y, height, faces);
     }

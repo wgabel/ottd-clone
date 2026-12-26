@@ -36,16 +36,24 @@ internal static class Ink
     public static ShaderMaterial Strokes(bool standing, Vector3 sway = default) => Material("ink", -4, ("standing", standing), ("sway", sway));
     public static ShaderMaterial Glints() => Material("glint", -3, ("sun", Sun));
     public static ShaderMaterial Ground() => Material(land, "ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach), ("sun", Sun));
-    // Summits above this many metres are covered with ash.
-    public static void Ashes(float from) => land.SetShaderParameter("ash_from", from);
+    // Summits above some height are covered with ash. Highest is that of any land in the world.
+    public static void Rock(RockPaint paint, int highest)
+    {
+        land.SetShaderParameter("ash_from", paint.Details ? Math.Max(140, 0.378 * highest) * paint.Ash : 1e6);
+        land.SetShaderParameter("rock_look", new Vector3((float)paint.InkWidth, paint.Details ? (float)paint.InkStrength : 0, (float)paint.Contrast));
+    }
+
+    // Draws the plain so many metres farther away, behind land that lies below it.
+    public static void MovePlain(float metres) => RenderingServer.GlobalShaderParameterSet("behind", metres);
 
     // Gives the ground, light and shade the colors of a map. Models get theirs when they are made.
     public static void Wear(Palette p)
     {
         foreach (var (tone, color) in Tones.Zip([p.Shade, p.Deep, p.Corner, p.Haze])) RenderingServer.GlobalShaderParameterSet(tone, Palette.Paint(color));
-        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash) })
+        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash), ("water", p.Water), ("mud", p.Mud), ("sand", p.Sand) })
             land.SetShaderParameter(name, Palette.Paint(colors));
         land.SetShaderParameter("crease", Palette.Paint(p.Crease));
+        land.SetShaderParameter("ripple", Palette.Paint(p.Ripple));
         // Seen only beyond the edge of the ground.
         RenderingServer.SetDefaultClearColor(new(p.Haze));
     }
@@ -71,6 +79,7 @@ internal static class Ink
         RenderingServer.GlobalShaderParameterAdd("soft", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("wind", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("glow", RenderingServer.GlobalShaderParameterType.Float, 1f);
+        RenderingServer.GlobalShaderParameterAdd("behind", RenderingServer.GlobalShaderParameterType.Float, 0f);
     }
 
     public static string NextOutline()

@@ -1,0 +1,109 @@
+using Godot;
+using System;
+using System.IO;
+using System.Linq;
+using Transport.Persistence;
+using Transport.World;
+
+// The workshops for mountains and craters, development tools. They show an empty world, and in place of the land of its rules the land of the
+// design in the panel.
+public partial class Main
+{
+    private Workshop? workshop;
+    private Relief? shaped;
+    private int place;
+
+    private Session Empty(Mountains height, uint seed) =>
+        Session.Create(["--seed", $"{seed}", "--mountains", height.ToString().ToLowerInvariant(), "--lakes", "none", "--craters", "none", "--style", shown.Name()]);
+
+    private void OpenWorkshop(WorkshopKind kind, Mountains height, uint seed)
+    {
+        Start(Empty(height, seed));
+        bar.Hide();
+        workshop = new(kind);
+        AddChild(workshop);
+        workshop.Head(seed, height);
+        workshop.PlaceRequested += NextPlace;
+        workshop.SeedRequested += NextSeed;
+        workshop.OpenRequested += () => AskForFile(false);
+        workshop.SaveRequested += () => AskForFile(true);
+        files.Filters = [$"*.{kind.Extension};{kind.Title} designs"];
+        files.CurrentFile = "";
+        workshop.Changed += Reshape;
+        Reshape();
+        place = 0;
+        NextPlace();
+    }
+
+    private void CloseWorkshop()
+    {
+        if (workshop == null) return;
+        RemoveChild(workshop);
+        workshop.QueueFree();
+        (workshop, shaped) = (null, null);
+        files.Filters = gameFiles;
+        files.CurrentFile = "";
+        bar.Show();
+    }
+
+    // The camera stays where it is.
+    private void Reshape()
+    {
+        var recipe = workshop!.Land;
+        if (shaped == null || shaped.Recipe != recipe) shaped = new(game.Seed, railway.Rules.Land, recipe);
+        // The camera must see down to the lowest land.
+        PlaceCamera();
+        Ink.Rock(workshop.Rock, Land.Highest);
+    }
+
+    // Goes deep into another region of mountains or craters. The best of some random places always is in one.
+    private void NextPlace()
+    {
+        var random = new Random(place++);
+        var (x, y) = Enumerable.Range(0, 40).Select(_ => (X: random.Next(-20000, 20000), Y: random.Next(-20000, 20000)))
+            .MaxBy(p => workshop!.Design.Region(game.Seed, p.X, p.Y));
+        opening = (x, y, 850);
+        Press(Key.Home);
+    }
+
+    private void NextSeed()
+    {
+        var height = railway.Rules.Land.Mountains;
+        Start(Empty(height, unchecked(game.Seed + 1)), true);
+        workshop!.Head(game.Seed, height);
+        shaped = null;
+        Reshape();
+        place = 0;
+        NextPlace();
+    }
+
+    private bool WorkshopInput(InputEventKey key)
+    {
+        if (workshop == null) return false;
+        if (key.Keycode == Key.C) { if (workshop.Kind.Old != null) workshop.Compare(); }
+        else if (key.Keycode == Key.N) { if (key.ShiftPressed) NextSeed(); else NextPlace(); }
+        // Nothing can be built here and time does not matter.
+        else return !key.CtrlPressed && key.Keycode is (Key.B or Key.S or Key.D or Key.T or Key.X or Key.Z or Key.R or Key.Space);
+        return true;
+    }
+
+    private void SaveDesign(string file)
+    {
+        try
+        {
+            File.WriteAllText(file, workshop!.Kind.Write(workshop.Design));
+            Tell($"Saved {Path.GetFileName(file)}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Tell($"Could not save. {e.Message}"); }
+    }
+
+    private void OpenDesign(string file)
+    {
+        try
+        {
+            workshop!.Use(workshop.Kind.Read(File.ReadAllText(file)));
+            Tell($"Opened {Path.GetFileName(file)}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { Tell($"Could not open {Path.GetFileName(file)}. {e.Message}"); }
+    }
+}

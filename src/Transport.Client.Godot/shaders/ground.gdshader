@@ -5,8 +5,13 @@ shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 #include "brush.gdshaderinc"
 #include "land.gdshaderinc"
+#include "wind.gdshaderinc"
 uniform sampler2D shown : repeat_disable, filter_linear;
 uniform bool show_map;
+// The plain is drawn this far behind everything else, so that hollows show in front of it. The camera has no perspective, so it
+// looks the same there. 0 in worlds without land below the plain.
+global uniform float behind;
+varying flat float moved;
 uniform sampler2D dabs : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float span;
 uniform float reach;
@@ -16,6 +21,9 @@ varying vec3 up;
 varying vec2 bare;
 // How deep the place lies below its surroundings.
 varying float foot;
+// How burnt it is.
+varying float burnt;
+varying float crater;
 // Gullies in rock of two sizes, see Erosion.cs.
 varying vec4 gully;
 varying vec3 shade;
@@ -34,7 +42,15 @@ uniform vec3 slate[2];
 uniform vec3 ash[2];
 // Ink in the gullies of rock.
 uniform vec3 crease;
+// Lakes from the shore to the deep, their waves, and the mud of swamps.
+uniform vec3 water[3];
+uniform vec3 ripple;
+uniform vec3 mud[3];
+// Beaches and dunes.
+uniform vec3 sand[3];
 uniform float ash_from = 140.0;
+// Width and strength of the ink and the contrast between light and shade, see RockPaint in Workshop.cs.
+uniform vec3 rock_look = vec3(1.0);
 uniform vec3 sun;
 
 // A soft wash with only a few flat strokes left crisp on top. V is the smooth tone and w that of the dab.
@@ -43,8 +59,101 @@ vec3 wash(vec3 a, vec3 b, vec3 c, vec3 d, float v, float w, float own) {
 	return t < 1.0 ? mix(a, b, t) : t < 2.0 ? mix(b, c, t - 1.0) : mix(c, d, t - 2.0);
 }
 
+// Mud with murky puddles. Its edge is made of dabs, so it runs into the grass. Puddles stay small and brown, because blue means
+// that nobody can build there.
+vec3 swampy(vec3 c, float swamp, vec2 p, vec4 d, float v, float w, float metres) {
+	float much = swamp + (d.b - 0.5) * 0.55 + (noise(p * 0.06 + 70.0) - 0.5) * 0.5;
+	if (swamp <= 0.0 || much < 0.42) return c;
+	vec3 m = mix(mud[1], mud[2], clamp(d.b > 0.75 ? w : v, 0.0, 1.0));
+	// Moss on the higher spots.
+	if (noise(p * 0.13 + 15.0) + (d.b - 0.5) * 0.35 > 0.62) m = mix(m, grass[1], 0.7);
+	float pool = noise(p * vec2(0.17, 0.24) + 44.0) + (noise(p * 0.9) - 0.5) * 0.09, detail = 1.0 - smoothstep(0.25, 0.8, metres);
+	if (pool > 0.70) m = mix(m, mud[0], detail);
+	else if (pool > 0.665 && noise(p * 0.7 + 21.0) > 0.4) m = mix(m, mud[0] * 0.6, detail * 0.8);
+	if (pool > 0.76 && noise(vec2(p.x * 0.35, p.y * 2.2)) > 0.68) m = mix(m, mud[2] * 1.25, detail);
+	return m;
+}
+
+// How sandy a place is. Dry land has sand by itself and a shore needs less dryness, see Planting.Sand. Inside tells how many
+// metres away the shore is, negative on land.
+float sandy(vec2 spot, float inside) { return clamp(textureLod(dryness, on_sheet(spot), 0.0).r + 2.45 * clamp(1.0 + inside / 26.0, 0.0, 1.0), 0.0, 1.0); }
+
+// Flat sand in large quiet shapes, with short straight strokes for the ripples that wind leaves. Its edge is made of dabs.
+vec3 dunes(vec3 c, float much, vec2 p, vec4 d, float v, float w, float metres) {
+	if (much <= 0.0) return c;
+	much += (d.b - 0.5) * 0.45 + (noise(p * 0.09 + 25.0) - 0.5) * 0.45;
+	if (much < 0.42) return much > 0.30 && d.b > 0.45 ? mix(c, sand[0], 0.45) : c;
+	float tone = noise(p * vec2(0.022, 0.05) + 52.0) * 0.7 + (d.b > 0.7 ? w : v) * 0.3, detail = 1.0 - smoothstep(0.2, 0.7, metres);
+	vec3 s = tone < 0.40 ? mix(sand[0], sand[1], 0.6) : tone < 0.58 ? sand[1] : sand[2];
+	// Ripples lie in groups, with a dark stroke and a light one below it.
+	float group = noise(p * 0.035 + 71.0), row = noise(vec2(p.x * 0.16, p.y * 1.15) + 14.0), lit_row = noise(vec2(p.x * 0.16, (p.y - 0.45) * 1.15) + 14.0);
+	if (group > 0.42) {
+		if (row > 0.70) s = mix(s, sand[0] * 0.92, 0.75 * detail);
+		else if (lit_row > 0.70) s = mix(s, sand[2] * 1.05, 0.7 * detail);
+	}
+	// Pebbles.
+	return mix(s, sand[0] * 0.72, detail * step(0.9, noise(p * 2.4 + 12.0)) * 0.6);
+}
+
+// The bed of a lake, painted on the plain: sand off a beach, dark earth elsewhere, with weeds and stones. It never moves.
+vec3 lakebed(vec2 p, vec4 d, float metres, bool beach) {
+	float tone = noise(p * vec2(0.10, 0.17) + 38.0) + (d.b - 0.5) * 0.3, detail = 1.0 - smoothstep(0.2, 0.7, metres);
+	vec3 c = beach ? (tone < 0.45 ? sand[0] : sand[1]) : tone < 0.45 ? earth[0] : tone < 0.62 ? earth[1] : earth[2];
+	if (noise(p * 0.12 + 81.0) > 0.66 && noise(vec2(p.x * 1.9 + p.y * 0.7, p.y * 0.45) + 29.0) > 0.58) c = mix(c, grass[0] * 0.6, 0.8 * detail);
+	// Stones are lit on top and dark below.
+	float stony = noise(p * 0.95 + 54.0), above = noise((p + vec2(0.0, 0.35)) * 0.95 + 54.0);
+	if (stony > 0.80) c = mix(c, stone[2], detail);
+	else if (above > 0.80) c = mix(c, tone_deep, 0.6 * detail);
+	return c;
+}
+
+// Foam that rolls to the shore, from 0 to 1. A new line comes every 5 s, 4 m behind the last one. It appears 8 m from the shore,
+// swells, and dies at the bank. Each line has its own gaps, and its timing changes along the shore.
+float surf(vec2 p, vec4 d, float inside, float metres, float time) {
+	if (inside > 8.5) return 0.0;
+	float phase = inside / 4.0 + time / 5.0 + (noise(p * 0.035 + 11.0) - 0.5) * 1.6 + (noise(p * 0.45 + 66.0) - 0.5) * 0.16;
+	float own = floor(phase), off = (phase - own - 0.5) * 4.0;
+	float swell = smoothstep(8.0, 4.0, inside) * smoothstep(0.1, 1.8, inside) * smoothstep(0.38, 0.62, noise(p * 0.13 + own * 37.0));
+	// The front is a stroke of the brush. Dry flecks trail behind it.
+	float pen = max(0.42, metres * 0.9) * swell * (0.7 + 0.6 * noise(p * 1.3 + 7.0));
+	if (abs(off) < pen) return 0.85;
+	return off > 0.0 && off < 1.5 * swell && noise(p * vec2(1.6, 2.1) + own * 13.0) + (d.b - 0.5) * 0.2 > 0.68 ? 0.4 : 0.0;
+}
+
+// Clear water over a painted bed. It hides the bed in steps made of dabs, and beyond about 30 m only the dark paint of the deep is
+// left. Outside is a strip of wet earth. Inside tells how many metres away the shore is, negative on land. The shore itself never
+// moves, because it shows where nobody can build. Waves end there and fade out with the wind.
+vec3 lake(vec3 c, vec2 p, vec4 d, float inside, float metres, float much, float time) {
+	float torn = inside + ((d.b - 0.5) * 1.6 + (noise(p * 0.55) - 0.5) * 1.4) * (1.0 + smoothstep(0.3, 2.0, metres) * 3.0);
+	bool beach = much > 0.5;
+	if (torn < 0.0) {
+		// Wet sand on a beach.
+		if (torn > -3.2) c = mix(c, beach ? sand[0] * 0.82 : mix(earth[0], earth[1], step(0.5, d.b)), 0.8);
+		else if (torn > -6.5 && d.b > 0.55) c = mix(c, beach ? sand[0] : earth[1], 0.45);
+		return c;
+	}
+	// The border between two depths frays more where the water is deeper.
+	float far = inside + ((d.b - 0.5) * 9.0 + (noise(p * 0.03 + 8.0) - 0.5) * 16.0) * smoothstep(-4.0, 24.0, inside);
+	vec3 o = far < 9.0 ? water[0] : far < 34.0 ? water[1] : water[2];
+	float seen = far < 4.0 ? 0.72 : far < 9.0 ? 0.58 : far < 16.0 ? 0.42 : far < 24.0 ? 0.26 : far < 32.0 ? 0.12 : 0.0;
+	// Water swallows red first. So the bed looks blue even where it is shallow and is never taken for mud.
+	if (seen > 0.0) o = mix(o, lakebed(p, d, metres, beach) * vec3(0.50, 0.84, 1.08), seen);
+	o *= 0.96 + 0.08 * d.b;
+	// A dark broken line below the bank.
+	if (inside < max(0.28, metres * 0.8) * 2.6 + 0.6 && noise(p * 0.4 + 60.0) > 0.3) o = mix(o, water[2] * 0.6, 0.8);
+	if (wind <= 0.0) return o;
+	// Lighter and darker water drifts with the wind, and so do short strokes that come and go in groups.
+	vec2 q = vec2(dot(p, WAY), dot(p, vec2(-WAY.y, WAY.x)));
+	float open = smoothstep(9.0, 16.0, inside), tone = noise(vec2(q.x * 0.10 - time * 0.07, q.y * 0.035) + 23.0) + (d.b - 0.5) * 0.25;
+	o *= 1.0 + wind * open * (tone > 0.62 ? 0.09 : tone < 0.38 ? -0.08 : 0.0);
+	float crest = noise(vec2((q.x - time * 0.6 + noise(p * 0.09 + 5.0) * 3.0) * 2.1, q.y * 0.07) + 17.0);
+	float group = noise(vec2(q.x * 0.035 - time * 0.03, q.y * 0.035 + time * 0.045) + 3.0);
+	if (crest > 1.0 - 0.15 * open * smoothstep(0.45, 0.65, group)) o = mix(o, ripple, 0.5 * wind);
+	return mix(o, ripple, surf(p, d, inside, metres, time) * wind);
+}
+
 // Spot is the place in the world. P and q are shifted, so that every world has its own strokes.
-vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm, float lean) {
+vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm, float lean, float high, float much) {
 	vec4 here = textureLod(soil, on_sheet(spot), 0.0);
 	float broad = noise(p * vec2(0.017, 0.022) + 5.0), fine = noise(p * vec2(0.09, 0.14) + 31.0);
 	float w = noise(q * vec2(0.017, 0.022) + 5.0) * 0.6 + noise(q * vec2(0.09, 0.14) + 31.0) * 0.4 + (d.b - 0.5) * 0.3;
@@ -99,11 +208,17 @@ vec3 patched(vec2 spot, vec2 p, vec2 q, vec4 d, float metres, float calm, float 
 		// A thin broken line of shade below the blades.
 		if (depth < 0.22 && noise(p * 0.9 + 60.0) > 0.36) c = mix(c, c * tone_shade, detail);
 	}
+	if (kind < 2) c = dunes(c, much, p, d, v, w, metres);
+	c = swampy(c, textureLod(shores, on_sheet(spot), 0.0).g, p, d, v, w, metres);
 	// From high above, patches stay but their contrast goes.
 	c = mix(c, mix(mix(grass[1], grass[2], 0.3), c, 0.62), calm);
 	// Wide views lose the shadows between trees, so there the floor of a forest gets dark. It has the shape of the map of trees,
 	// torn by dabs.
-	return mix(c, mix(litter[0], tone_deep, 0.3), 0.85 * calm * smoothstep(0.25, 0.75, here.g + (d.b - 0.5) * 0.3));
+	vec3 floored = mix(c, mix(litter[0], tone_deep, 0.3), 0.85 * calm * smoothstep(0.25, 0.75, here.g + (d.b - 0.5) * 0.3));
+	// Views above SceneryTiles.Widest have no trees. Forests are dark dabs there.
+	float wood = smoothstep(0.3, 0.65, here.g + (d.b - 0.5) * 0.35 + (fine - 0.5) * 0.3);
+	vec3 treeless = mix(c, mix(grass[0], litter[1], 0.25) * (0.72 + 0.4 * d.b), (d.b > 0.35 ? 0.62 : 0.3) * wood);
+	return mix(floored, treeless, smoothstep(1600.0, 1700.0, high));
 }
 
 // Pen strokes down the shaded side of a hill, light ones towards the sun, and dust where rock begins.
@@ -117,6 +232,50 @@ vec3 sloped(vec3 c, vec2 p, vec3 n, float k, float own, float metres) {
 	float low = foot + (own - 0.5) * 0.22;
 	if (low > 0.16) c = mix(c, earth[1], 0.55);
 	if (low > 0.30) c = mix(c, earth[0] * 0.7, 0.45);
+	return c;
+}
+
+// Bare earth around soot. The edges are made of dabs, so they fray like those of sand.
+vec3 scorched(vec3 c, vec2 p, vec4 d, float tone, float metres) {
+	float much = burnt + (d.b - 0.5) * 0.5 + (noise(p * 0.11 + 65.0) - 0.5) * 0.5, detail = 1.0 - smoothstep(0.2, 0.8, metres);
+	if (much > 0.3) c = mix(earth[0], earth[1], step(0.5, tone + (d.b - 0.5) * 0.4));
+	else if (much > 0.18 && d.b > 0.5) c = mix(c, earth[1], 0.55);
+	if (much > 0.62) c = mix(c, tone_deep, 0.45);
+	if (much > 0.9) c = mix(c, tone_deep, 0.35);
+	// Stones that the impact threw out.
+	return mix(c, earth[3], detail * step(0.9, noise(p * 1.7 + 27.0)) * step(0.25, much) * 0.7);
+}
+
+uniform int dents;
+uint mixed(uint v) { v = (v ^ (v >> 16u)) * 0x7feb352du; v = (v ^ (v >> 15u)) * 0x846ca68bu; return v ^ (v >> 16u); }
+float drawn(uint own, uint k) { return float(mixed(own + k) & 0xffffu) / 65536.0; }
+
+// Small craters, painted flat. The same whole numbers as in Craters.cs say where they are, so that no tree stands in one. The wall
+// towards the sun lies in the shade and the other one is lit. Old ones are only shade on grass.
+vec3 dented(vec3 c, vec2 spot, vec2 p, vec4 d, float metres) {
+	for (uint level = 0u; level < 3u; level++) {
+		float square = float(14u << level);
+		vec2 cell = floor(spot / square);
+		uint own = mixed(mixed(mixed(uint(dents) + level) ^ uint(int(cell.x))) + uint(int(cell.y)));
+		float radius = square * (0.15 + 0.17 * drawn(own, 1u)), room = square - 2.0 * radius, seen = 1.0 - smoothstep(0.12, 0.3, metres / radius);
+		vec2 middle = cell * square + radius + room * vec2(drawn(own, 2u), drawn(own, 3u)), away = spot - middle;
+		float far = length(away) / radius;
+		if (far > 1.35 || seen <= 0.0 || drawn(own, 4u) >= textureLod(dryness, on_sheet(middle), 0.0).g) continue;
+		// Bent and frayed, never a circle.
+		far += (noise(p * 1.7 / radius + float(own & 63u)) - 0.5) * 0.38 + (noise(p * 5.0 / radius + float(own & 31u)) - 0.5) * 0.2 + (d.b - 0.5) * 0.14;
+		if (far > 1.12) continue;
+		float age = drawn(own, 5u), side = dot(away / max(length(away), 0.001), normalize(sun.xz)) + (d.b - 0.5) * 0.5;
+		vec3 o = c;
+		if (far > 0.88) { if (side < -0.1) o = mix(c, earth[2], 0.5 - 0.3 * age); else if (side > 0.45) o = mix(c, grass[4], 0.35); }
+		else {
+			// Fresh ones show earth.
+			if (age < 0.3) o = far < 0.5 ? mix(earth[0], tone_deep, 0.35) : earth[1];
+			else if (far < 0.45) o = mix(c, mix(grass[0], earth[0], 0.45), 0.6);
+			if (far > 0.34 && side > 0.05) o = mix(o * tone_shade, tone_deep, 0.25);
+			else if (far > 0.5 && side < -0.35) o = mix(o, age < 0.3 ? earth[3] : grass[4], 0.4);
+		}
+		c = mix(c, o, seen * (1.0 - 0.45 * age));
+	}
 	return c;
 }
 
@@ -138,7 +297,7 @@ vec3 rocky(vec2 p, vec3 n, vec4 d, float calm, float metres, float wet, out vec3
 	float own = noise(p * 0.03 + 12.0), line = 0.0;
 	if (layer_paint) {
 		float swell = 0.3 + 1.3 * noise(p * 0.07 + 80.0);
-		line = max(gullied(gully.xy, 1.5, metres, swell), gullied(gully.zw, 0.75, metres, swell) * (1.0 - smoothstep(0.7, 1.4, metres))) * ink.y;
+		line = max(gullied(gully.xy, 1.5 * rock_look.x, metres, swell), gullied(gully.zw, 0.75 * rock_look.x, metres, swell) * (1.0 - smoothstep(0.7, 1.4, metres))) * ink.y * rock_look.y;
 	}
 	float big = 1.0 + calm * 1.2;
 	b = noise(s * vec2(0.42, 0.09) / big) * 0.6 + noise(s * vec2(1.1, 0.22) / big + 7.0) * 0.4;
@@ -157,6 +316,7 @@ vec3 rocky(vec2 p, vec3 n, vec4 d, float calm, float metres, float wet, out vec3
 	bright *= 1.0 - 0.16 * smoothstep(0.1, 0.9, gully.y + (b - 0.5) * 0.5);
 	bright = mix(bright, crease, line * 0.88);
 	dark = mix(dark, crease * 0.8, line * 0.7);
+	dark = max(mix(bright, dark, rock_look.z), vec3(0.0));
 	return bright;
 }
 
@@ -164,7 +324,13 @@ void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	up = NORMAL;
 	bare = UV;
-	foot = UV2.x;
+	// Only the plain is marked with -1.
+	foot = max(UV2.x, 0.0);
+	moved = UV2.x < 0.0 ? behind : 0.0;
+	VERTEX -= INV_VIEW_MATRIX[2].xyz * moved;
+	// Mountains have 0. Craters have 1 and more, and 2 is burnt.
+	burnt = max(UV2.y - 1.0, 0.0);
+	crater = UV2.y;
 	gully = CUSTOM0;
 }
 
@@ -180,11 +346,21 @@ void fragment() {
 	// A steep wall is earth down to its foot.
 	bool dug = bare.y > (face.y < 0.8 ? 0.02 : 0.5), rock = bare.x + (layer_paint ? (d.b - 0.5) * 0.10 + (noise(at.xz * 0.55) - 0.5) * 0.10 : 0.0) > 1.0 && !dug;
 	vec3 n = dug ? face : normalize(up);
-	float k = dot(n, sun), lean = at.y > 0.0 ? (k - sun.y) * 3.6 + min(at.y, 60.0) * 0.003 : 0.0;
+	float k = dot(n, sun), lean = at.y != 0.0 ? (k - sun.y) * 3.6 + min(at.y, 60.0) * 0.003 : 0.0;
+	// How many metres away the nearest shore is, see Water.Inside. Far from any lake every sample is the same.
+	float level = textureLod(shores, on_sheet(at.xz), 0.0).r, inside = -1000.0;
+	if (level > -0.24) {
+		vec2 s = on_sheet(at.xz), e = vec2(8.0 / extent, 0.0);
+		inside = level / max(length(vec2(textureLod(shores, s + e.xy, 0.0).r - textureLod(shores, s - e.xy, 0.0).r, textureLod(shores, s + e.yx, 0.0).r - textureLod(shores, s - e.yx, 0.0).r)) / 16.0, 0.0004);
+	}
+	float much = sandy(at.xz, inside);
 	vec3 c;
 	if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
-	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
-	if (layer_paint && !dug && at.y > 0.0) c = mix(sloped(c, p, n, k, d.b, metres), c, calm * 0.4);
+	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
+	if (layer_paint && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
+	if (dents != 0 && !rock && !dug && layer_paint) c = dented(c, at.xz, p, d, metres);
+	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);
+	if (!rock && !dug && level > -0.24) c = layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
 	if (show_map) {
 		// Ten steps from sand to deep blue. Red and green belong to signals.
 		float share = floor(textureLod(shown, on_sheet(at.xz), 0.0).r * 9.99) / 9.0;
@@ -197,6 +373,13 @@ void fragment() {
 		n = normalize(up);
 		bright = rocky(p, n, d, calm, metres, textureLod(soil, on_sheet(at.xz), 0.0).r, dark, rough);
 	} else if (k < 0.05) bright = dark;
+	else if (crater > 0.5 && at.y != 0.0) {
+		// The walls of craters are not steep enough to lie in the shade of the sun, but without shade nobody sees the bowl.
+		float turned = k + (noise(p * vec2(0.16, 0.34) + 48.0) - 0.5) * 0.18 + (d.b - 0.5) * 0.05;
+		if (turned < 0.40) bright = dark;
+		else if (turned < 0.54) bright *= mix(tone_shade, vec3(1.0), 0.45);
+		else if (turned > 0.84) bright = mix(bright, grass[4] * 1.1, 0.35);
+	}
 	vec3 day = daylight(open_sky(at.xz - sun.xz / sun.y * at.y));
 	lit = linear(grained(day * bright, at.xz * 0.7));
 	shade = linear(grained(day * dark, at.xz * 0.7));
@@ -204,11 +387,12 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	EMISSION = shade;
+	if (moved > 0.0) LIGHT_VERTEX = VERTEX + vec3(0.0, 0.0, moved);
 	if (layer_paint) {
 		// Brushed borders of shadows. On a slope the point moves along the surface and never into it, or it would shade itself.
 		vec3 off = vec3(b * 1.6, 0.0, (noise(at.xz * 2.1) - 0.5) * 1.6), flatly = normalize(up);
-		if (at.y > 0.0) off += flatly * (0.25 + 1.2 * (1.0 - flatly.y) - dot(off, flatly));
-		LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(off, 0.0)).xyz;
+		if (at.y != 0.0) off += flatly * (0.25 + 1.2 * (1.0 - flatly.y) - dot(off, flatly));
+		LIGHT_VERTEX = VERTEX + vec3(0.0, 0.0, moved) + (VIEW_MATRIX * vec4(off, 0.0)).xyz;
 	}
 }
 

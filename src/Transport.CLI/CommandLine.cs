@@ -129,8 +129,9 @@ internal sealed class CommandLine
             case ["station", "list"]: Views.Stations(game); return;
             case ["actor", "list"]: Views.Actors(game); return;
             case ["card", "list"]: Views.Cards(game); return;
-            case ["track", "check", var x, var y]: Views.Removal(game.Railway.PreviewRemoval(Point(x, y))); return;
-            case ["track", "check", var ax, var ay, var bx, var by]: Views.Removal(game.Railway.PreviewRemoval(Point(ax, ay), Point(bx, by))); return;
+            case ["contract", "list"]: Views.Contracts(game); return;
+            case ["track", "check", var x, var y]: Views.Removal(game, game.Railway.PreviewRemoval(Point(x, y))); return;
+            case ["track", "check", var ax, var ay, var bx, var by]: Views.Removal(game, game.Railway.PreviewRemoval(Point(ax, ay), Point(bx, by))); return;
             case ["block", "list"]: Views.Blocks(game); return;
             case ["route", "find", var ax, var ay, var bx, var by]:
                 Views.Route(game.Railway.FindRoute(Point(ax, ay), Point(bx, by))); return;

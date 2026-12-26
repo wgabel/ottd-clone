@@ -72,14 +72,18 @@ internal static class Models
         var s = Vehicle(42 + (int)kind);
         if (kind == Resource.Steel)
             for (int i = 0; i < 6; i++) s.Box(Sketch.At(s.Next(-0.3f, 0.3f), 1.6f + i / 3 * 0.42f, (i % 3 - 1) * 0.72f), new(9, 0.38f, 0.6f), i % 2 == 0 ? "8fa0a8" : "7a8b95", Stuff.Metal, 0.08f);
+        else if (kind == Resource.Scrap)
+            for (int i = 0; i < 16; i++) Junk(s, s.Next(-4.4f, 4.4f), 1.7f + s.Next(0, 0.9f), s.Next(-0.7f, 0.7f), s.Next(0.7f, 1.7f));
         else
             foreach (float x in new[] { -3.3f, 0, 3.3f })
-                s.Tube(Sketch.At(x + s.Next(-0.2f, 0.2f), 1.85f, 0, s.Next(0, 3)), 1.75f, 0.5f, 1.1f, Heap(kind), Stuff.Plain, 8, 0.1f);
+                s.Tube(Sketch.At(x + s.Next(-0.2f, 0.2f), 2.1f, 0, s.Next(0, 3)), 1.75f, 0.5f, 1.1f, Heap(kind), Stuff.Plain, 8, 0.1f);
         return s.Both(false).Near;
     }
+    private static void Junk(Sketch s, float x, float y, float z, float size) =>
+        s.Box(Sketch.At(x, y, z, s.Next(0, 3), s.Next(-0.7f, 0.7f), s.Next(-0.7f, 0.7f)), new(size, size * s.Next(0.15f, 0.5f), size * s.Next(0.4f, 0.8f)), s.Pick("9b6a50", "7d8790", "84473a", "6b6470"), Stuff.Rust, 0.08f, 0.8f);
     private static string Heap(Resource kind) => kind == Resource.Coal ? "3b3540" : "7a5a48";
 
-    public static (ArrayMesh Near, ArrayMesh Far) Wagon()
+    public static (ArrayMesh Near, ArrayMesh Far) Wagon(WagonKind kind)
     {
         var s = Vehicle(41);
         Bogie(s, -3.4f);
@@ -87,6 +91,30 @@ internal static class Models
         s.Box(0, 1.05f, 0, 10.4f, 0.32f, 2.3f, Dark, Stuff.Metal, width: 0.13f);
         for (float x = -5.1f; x < 5.2f; x += 0.46f)
             s.Box(Sketch.At(x + s.Next(-0.03f, 0.03f), 1.3f + s.Next(0, 0.05f), s.Next(-0.05f, 0.05f), s.Next(-0.02f, 0.02f)), new(0.42f, 0.14f, 2.5f), s.Pick("b8987a", "b8987a", "c9ab88", "9c7d66"), Stuff.Wood, 0.06f, 0.8f);
+        if (kind == WagonKind.Covered)
+        {
+            // A body of boards with a sliding door under a round roof.
+            s.Box(0, 2.6f, 0, 10.2f, 2.5f, 2.4f, "8a4a38", Stuff.Wood, 0.15f);
+            s.Box(0, 4, 0, 10.7f, 0.35f, 2.2f, "6b6470", Stuff.Metal, width: 0.13f);
+            s.Box(0, 3.85f, 0, 10.8f, 0.25f, 2.8f, "57505c", Stuff.Metal, width: 0.13f);
+            foreach (int side in new[] { -1, 1 })
+            {
+                s.Box(0.2f, 2.55f, side * 1.24f, 2.6f, 2.2f, 0.1f, "a8644a", Stuff.Wood, 0.12f);
+                foreach (float x in new[] { -4.9f, -2.9f, 3.1f, 4.9f }) s.Box(x, 2.6f, side * 1.22f, 0.16f, 2.4f, 0.1f, Rust2, Stuff.Rust, 0.08f);
+            }
+            return s.Both(false);
+        }
+        if (kind == WagonKind.Open)
+        {
+            // Iron walls that keep loose goods in.
+            foreach (int side in new[] { -1, 1 })
+            {
+                s.Box(0, 1.95f, side * 1.2f, 10.3f, 1.3f, 0.14f, "6f8478", Stuff.Rust, 0.14f);
+                for (int i = -2; i <= 2; i++) s.Box(i * 2.4f, 1.95f, side * 1.3f, 0.18f, 1.35f, 0.12f, "566a60", Stuff.Rust, 0.08f);
+                s.Box(side * 5.1f, 1.95f, 0, 0.14f, 1.3f, 2.4f, "6f8478", Stuff.Rust, 0.12f);
+            }
+            return s.Both(false);
+        }
         foreach (int side in new[] { -1, 1 })
         {
             for (int i = -2; i <= 2; i++) s.Box(Sketch.At(i * 2.4f, 1.9f, side * 1.22f, roll: s.Next(-0.05f, 0.05f)), new(0.16f, 1.3f, 0.13f), Rust2, Stuff.Rust, 0.08f);
@@ -95,8 +123,29 @@ internal static class Models
         return s.Both(false);
     }
 
+    // The houses of a city in the order in which they are built. The first four are there from the start.
+    private static readonly (float X, float Z, float W, float H, float D)[] Houses =
+    [
+        (-22, -14, 14, 30, 12), (24, 3, 14, 24, 13), (-10, 24, 18, 14, 11), (-4, -22, 16, 20, 11), (-25, 6, 12, 16, 14), (16, -18, 12, 36, 12), (13, 23, 13, 28, 12),
+        (-10.5f, -9, 7, 12, 9), (11, 10, 8, 15, 8), (-12, 9, 8, 20, 10), (10, -5, 7, 11, 9), (27, -13, 8, 17, 8), (1.5f, 14, 8, 10, 6), (26, 16, 8, 21, 8)
+    ];
+    // After this many steps a city looks the same.
+    public const int CityLooks = 10;
+    private static int Homes(int size) => 4 + Math.Min(size, CityLooks);
+    // The tops of chimneys that smoke. One more every other step.
+    public static IEnumerable<Vector3> Chimneys(int size) => Houses.Take((Math.Min(size, CityLooks) + 1) / 2).Select(h => new Vector3(h.X + h.W * 0.2f, h.H + 4.2f, h.Z - h.D * 0.15f));
+
+    // A flat lump of smoke, one metre wide before it is stretched.
+    public static (ArrayMesh Near, ArrayMesh Far) Puff(Palette p)
+    {
+        var s = new Sketch(71) { Wobble = 0.04f, Own = p.Footing };
+        s.Tube(Sketch.At(0, -0.22f, 0), 0.3f, 0.5f, 0.3f, p.Footing, Stuff.Plain, 8, 0.12f, 0.7f);
+        s.Tube(Sketch.At(0, 0.13f, 0), 0.5f, 0.24f, 0.4f, p.Footing, Stuff.Plain, 8, 0.12f, 0.7f);
+        return s.Both(true);
+    }
+
     // Everything of an actor stands within 38 m of its middle. Track keeps farther away.
-    public static (ArrayMesh Near, ArrayMesh Far) Actor(Palette p, ActorKind kind)
+    public static (ArrayMesh Near, ArrayMesh Far) Actor(Palette p, ActorKind kind, int size = 0)
     {
         var s = new Sketch(60 + (int)kind) { Wobble = 0.12f, Own = p.Footing };
         switch (kind)
@@ -104,7 +153,11 @@ internal static class Models
             case ActorKind.CoalMine: Mine(Resource.Coal, 30, -1); break;
             case ActorKind.IronMine: Mine(Resource.Iron, 19, 1); break;
             case ActorKind.Steelworks: Works(); break;
-            default: Town(); break;
+            case ActorKind.City: Town(); break;
+            case ActorKind.Farm: Farm(true); break;
+            case ActorKind.OwnFarm: Farm(false); break;
+            case ActorKind.ScrapPile: Scrap(); break;
+            default: Wreck(); break;
         }
         return s.Both(true);
 
@@ -160,11 +213,84 @@ internal static class Models
             }
         }
 
-        // Blocks of flats of different heights, most of them dark, around a water tower.
+        // Rows of crops around a barn. The large farm has a second barn and two silos.
+        void Farm(bool large)
+        {
+            Barn(-10, -12, 20, 12);
+            if (large)
+            {
+                Barn(16, -16, 16, 11);
+                foreach (float x in new[] { -28f, -21 })
+                {
+                    s.Tube(Sketch.At(x, 9, 4), 3.2f, 3.2f, 18, p.Sheets[0], Stuff.Rust, 10, 0.18f);
+                    s.Tube(Sketch.At(x, 19, 4), 3.4f, 0.6f, 2.4f, p.Sheets[1], Stuff.Rust, 10, 0.16f);
+                }
+            }
+            else House(17, -10, 9, 7, 8, p.Planks[0], 1);
+            for (int row = 0; row < (large ? 7 : 5); row++)
+            {
+                float z = 7 + row * 4, half = MathF.Sqrt(36 * 36 - z * z) * (large ? 1 : 0.62f), first = large ? Math.Max(-half, -16) : -half;
+                s.Box((first + half) / 2, 0.25f, z, half - first, 0.5f, 2.6f, p.Planks[2], Stuff.Plain, 0.12f);
+                for (float x = first + 1; x < half - 1; x += 1.7f)
+                    s.Box(Sketch.At(x, 1.1f, z + s.Next(-0.3f, 0.3f), s.Next(-0.3f, 0.3f), s.Next(-0.12f, 0.12f)), new(1.1f, s.Next(1, 1.7f), 1.5f), row % 2 == 0 ? "d9b25a" : "c79c48", Stuff.Leaf, 0.08f, 0.6f);
+            }
+        }
+
+        void Barn(float x, float z, float w, float d)
+        {
+            s.Box(x, 4.2f, z, w, 7.4f, d, "a8583c", Stuff.Wood, 0.2f);
+            float slope = 0.62f, reach = d / 2 + 0.8f;
+            foreach (int side in new[] { -1, 1 })
+                s.Box(Sketch.At(x, 7.8f + reach * MathF.Tan(slope) / 2, z + side * reach / 2, tilt: side * slope), new(w + 1.4f, 0.6f, reach / MathF.Cos(slope)), p.Sheets[side < 0 ? 0 : 1], Stuff.Rust, 0.18f);
+            s.Box(x, 9.2f, z, w - 0.4f, 2.8f, d * 0.42f, "a8583c", Stuff.Wood, 0.14f);
+            s.Box(x, 3.2f, z + d / 2 + 0.1f, 5, 5.4f, 0.3f, Dark, Stuff.Wood, 0.14f);
+            foreach (int e in new[] { -1, 1 }) s.Box(x + e * w * 0.35f, 4.4f, z + d / 2 + 0.1f, 1.8f, 1.8f, 0.3f, e < 0 ? Glow : Dark, e < 0 ? Stuff.Glow : Stuff.Glass, 0.1f);
+        }
+
+        // Heaps of plates, beams and barrels.
+        void Scrap()
+        {
+            foreach (var (x, z, r) in new[] { (-10f, -6f, 13f), (12, 6, 11), (-4, 17, 8), (16, -16, 7) })
+            {
+                s.Tube(Sketch.At(x, r * 0.25f, z, s.Next(0, 3)), r, r * 0.25f, r * 0.5f, Rust2, Stuff.Rust, 9, 0.16f);
+                for (int i = 0; i < r * 4; i++)
+                {
+                    float a = s.Next(0, Mathf.Tau), far = s.Next(0, 1);
+                    Junk(s, x + MathF.Cos(a) * far * r, r * 0.55f * (1 - far * 0.9f) + 0.3f, z + MathF.Sin(a) * far * r, s.Next(2, 5));
+                }
+            }
+            for (int i = 0; i < 5; i++) s.Limb(new(s.Next(-14, 14), 2, s.Next(-10, 10)), new(s.Next(-16, 16), s.Next(8, 13), s.Next(-12, 12)), 0.4f, 0.4f, p.Sheets[2], Stuff.Rust, 4, 0.12f);
+        }
+
+        // A huge machine that broke in two. Its ribs stand open.
+        void Wreck()
+        {
+            s.Box(Sketch.At(-16, 6, -2, 0.12f, 0.16f, -0.1f), new(28, 11, 13), p.Sheets[2], Stuff.Rust, 0.22f);
+            s.Box(Sketch.At(-22, 14, -3, 0.12f, 0.16f, -0.1f), new(11, 8, 10), p.Sheets[0], Stuff.Rust, 0.2f);
+            s.Box(Sketch.At(-27.2f, 15, -3, 0.12f, 0.16f, -0.1f), new(1, 3, 7), Dark, Stuff.Glass, 0.14f);
+            for (int i = 0; i < 5; i++)
+            {
+                float x = 3 + i * 5.2f, high = 11.5f - i * 1.4f, z = 3 + i * 0.8f;
+                s.Limb(new(x, 0, z - 6), new(x + 0.8f, high, z - 4.5f), 0.7f, 0.5f, p.Planks[1], Stuff.Rust, 5, 0.16f);
+                s.Limb(new(x, 0, z + 6), new(x + 0.8f, high, z + 4.5f), 0.7f, 0.5f, p.Planks[1], Stuff.Rust, 5, 0.16f);
+                if (i % 2 == 0) s.Limb(new(x + 0.8f, high, z - 4.5f), new(x + 0.8f, high, z + 4.5f), 0.5f, 0.5f, p.Planks[1], Stuff.Rust, 5, 0.16f);
+            }
+            foreach (var (x, z) in new[] { (-24f, 9f), (-12, 10), (14, 18), (24, -14) })
+                s.Tube(Sketch.At(x, 2.4f, z, 0.3f, tilt: x < 0 ? Mathf.Pi / 2 : 0.2f), 4, 4, 1.8f, Dark, Stuff.Metal, 14, 0.2f);
+            s.Limb(new(-10, 11, -2), new(2, 26, -9), 1.5f, 1.1f, p.Sheets[1], Stuff.Rust, 8, 0.2f);
+            for (int i = 0; i < 16; i++) Junk(s, s.Next(-28, 30), 0.8f, s.Next(-22, 22), s.Next(1.6f, 3.6f));
+        }
+
+        // Blocks of flats of different heights around a water tower. Each step of growth adds one and lights more windows.
         void Town()
         {
-            foreach (var (x, z, w, h, d) in new[] { (-22f, -14f, 14f, 30f, 12f), (-4, -22, 16, 20, 11), (16, -18, 12, 36, 12), (-25, 6, 12, 16, 14), (24, 3, 14, 24, 13), (-10, 24, 18, 14, 11), (13, 23, 13, 28, 12) })
-                House(x, z, w, h, d, s.Pick(p.Footing, p.Concrete[3], p.Brick), Math.Max(2, (int)(h / 6)));
+            for (int i = 0; i < Homes(size); i++)
+            {
+                // Every house keeps its color and its lamps while the city grows.
+                var own = new Random(100 + i);
+                var (x, z, w, h, d) = Houses[i];
+                House(x, z, w, h, d, new[] { p.Footing, p.Concrete[3], p.Brick }[own.Next(3)], Math.Max(2, (int)(h / 6)), () => own.NextDouble() < 0.06 + 0.045 * Math.Min(size, CityLooks));
+            }
             foreach (int x in new[] { -1, 1 })
                 foreach (int z in new[] { -1, 1 }) s.Limb(new(x * 4, 0, z * 4 + 2), new(x * 3, 17, z * 3 + 2), 0.55f, 0.5f, p.Planks[1], Stuff.Rust, 5, 0.16f);
             s.Tube(Sketch.At(0, 21, 2), 5.4f, 5.4f, 8, p.Sheets[2], Stuff.Rust, 12, 0.2f);
@@ -172,7 +298,7 @@ internal static class Models
         }
 
         // Walls on a footing, a flat roof with an edge and rows of windows on the two long sides.
-        void House(float x, float z, float w, float h, float d, string color, int floors)
+        void House(float x, float z, float w, float h, float d, string color, int floors, Func<bool>? lamp = null)
         {
             s.Box(x, 0.4f, z, w + 1.4f, 2.4f, d + 1.4f, p.Footing, Stuff.Plaster, 0.16f);
             s.Box(x, h / 2 + 1, z, w, h, d, color, color == p.Brick ? Stuff.Brick : color == p.Planks[0] ? Stuff.Wood : Stuff.Plaster, 0.2f);
@@ -183,7 +309,7 @@ internal static class Models
                 for (int i = 0; i < columns; i++)
                     foreach (int e in new[] { -1, 1 })
                     {
-                        bool lit = s.Chance(0.14);
+                        bool lit = lamp?.Invoke() ?? s.Chance(0.14);
                         s.Box(x + (i + 0.5f - columns / 2f) * w / columns, 1 + h * (floor + 0.5f) / floors, z + e * d / 2, w / columns * 0.5f, h / floors * 0.48f, 0.4f, lit ? Glow : Dark, lit ? Stuff.Glow : Stuff.Glass, 0.1f, 0.7f);
                     }
         }
@@ -408,6 +534,74 @@ internal static class Models
                 float h = s.Next(0.5f, 1);
                 s.Stroke(new(x + i * 0.3f, 0, z), new(x + i * 0.3f + 0.4f, h, z), 0.1f, 2);
             }
+        }
+        return s;
+    }
+
+    // Tall thin stalks in a clump, some with a dark head.
+    // Lush ones stand in lakes, where thin stalks would get lost.
+    public static Sketch Reeds(Palette p, int kind, bool lush = false)
+    {
+        var s = new Sketch(90 + kind) { Wobble = 0, Rows = 2, Own = p.Reeds[0] };
+        for (int i = 0; i < (lush ? 21 : 15); i++)
+        {
+            float a = s.Next(0, Mathf.Tau), r = 1.3f * MathF.Sqrt(s.Next(0, 1)), h = s.Next(1.3f, 2.7f), lean = s.Next(0.05f, 0.45f);
+            Vector3 root = new(MathF.Cos(a) * r, -0.05f, MathF.Sin(a) * r), tip = root + new Vector3(MathF.Cos(a) * lean + 0.12f, h, MathF.Sin(a) * lean);
+            s.Stroke(root, tip, lush ? 0.2f : 0.13f, 1, s.Next(-0.12f, 0.12f), i % 3 == 0 ? p.Reeds[1] : p.Reeds[0]);
+            if (i % 4 == 1) s.Stroke(root.Lerp(tip, 0.8f), root.Lerp(tip, 1.02f), 0.26f, 1, 0, p.Reeds[2]);
+        }
+        return s;
+    }
+
+    // Broad blades with a few flowers, for the edge of a lake.
+    public static Sketch Irises(Palette p)
+    {
+        var s = new Sketch(110) { Wobble = 0, Rows = 2, Own = p.Fern[0] };
+        for (int i = 0; i < 11; i++)
+        {
+            float a = i * 2.4f, r = MathF.Sqrt(i / 11f), h = s.Next(0.9f, 1.7f), lean = s.Next(0.15f, 0.55f);
+            Vector3 way = new(MathF.Cos(a), 0, MathF.Sin(a)), side = new(-way.Z * 0.13f, 0, way.X * 0.13f), root = way * r + Vector3.Down * 0.05f;
+            s.Faces([root - side, root + side, root + way * lean + Vector3.Up * h], i % 3 == 0 ? p.Fern[1] : p.Fern[0], Stuff.Leaf, 0.05f, 0.6f);
+            if (i % 4 != 1) continue;
+            var head = root + way * 0.1f + Vector3.Up * (h + 0.25f);
+            s.Stroke(root, head, 0.07f, 3, 0, p.Stems[0]);
+            for (int j = 0; j < 3; j++)
+            {
+                float t = a + Mathf.Tau * j / 3;
+                Vector3 petal = new(MathF.Cos(t) * 0.36f, -0.08f, MathF.Sin(t) * 0.36f), wide = new(-petal.Z * 0.5f, 0.06f, petal.X * 0.5f);
+                s.Faces([head, head + petal * 0.7f + wide, head + petal, head, head + petal, head + petal * 0.7f - wide], p.Petals[2], inked: 0);
+            }
+        }
+        return s;
+    }
+
+    // Round leaves with a notch that float on the water, and a pale flower on some.
+    public static Sketch Lilies(Palette p, int kind)
+    {
+        var s = new Sketch(120 + kind) { Wobble = 0, Rows = 2, Own = p.Fern[0] };
+        const int parts = 9;
+        for (int i = 0; i < 6 + kind; i++)
+        {
+            float a = i * 2.4f + kind, far = 1.9f * MathF.Sqrt((i + 0.3f) / (6 + kind)), r = s.Next(0.38f, 0.68f), notch = s.Next(0, Mathf.Tau);
+            // A little higher than the last one, so that leaves that overlap do not flicker.
+            Vector3 middle = new(MathF.Cos(a) * far, 0.06f + i * 0.012f, MathF.Sin(a) * far);
+            var corners = new List<Vector3>();
+            Vector3 Rim(int j)
+            {
+                float t = notch + 0.3f + (Mathf.Tau - 0.6f) * j / parts;
+                return middle + new Vector3(MathF.Cos(t) * r, 0, MathF.Sin(t) * r);
+            }
+            for (int j = 0; j < parts; j++) corners.AddRange([middle, Rim(j + 1), Rim(j)]);
+            s.Faces(corners, i % 3 == 0 ? p.Fern[1] : p.Fern[0], Stuff.Leaf, 0.07f, 0.6f);
+            if (i != 2 && (i != 5 || kind == 0)) continue;
+            var heart = middle + Vector3.Up * 0.16f;
+            for (int j = 0; j < 6; j++)
+            {
+                float t = notch + Mathf.Tau * j / 6;
+                Vector3 P(float turn, float reach, float up) => heart + new Vector3(MathF.Cos(turn) * reach, up, MathF.Sin(turn) * reach);
+                s.Faces([heart, P(t + 0.4f, 0.22f, 0.08f), P(t - 0.4f, 0.22f, 0.08f), P(t - 0.4f, 0.22f, 0.08f), P(t + 0.4f, 0.22f, 0.08f), P(t, 0.4f, 0.16f)], p.Petals[0], inked: 0);
+            }
+            s.Stroke(heart + new Vector3(-0.07f, 0.1f, 0), heart + new Vector3(0.07f, 0.1f, 0), 0.14f, 3, 0, p.Petals[1]);
         }
         return s;
     }

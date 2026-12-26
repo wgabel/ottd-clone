@@ -1,6 +1,6 @@
 # Reconstruction — game design
 
-Status: living design specification, 2026-12-24. Describes intended gameplay, not implemented features. This document consolidates the design discussion; illustrative numbers and explicitly open decisions are not engine restrictions. See [architecture contracts](../AGENTS.md) and [implementation roadmap](ROADMAP.md). The game has no money. Trade is barter. Rules marked *proposed* fill a gap in the discussion and still need the owner's agreement.
+Status: living design specification, 2026-12-26. Most of it describes intended gameplay and not implemented features. [Trade, steel and people](#trade-steel-and-people) is implemented and wins where older text disagrees. This document consolidates the design discussion; illustrative numbers and explicitly open decisions are not engine restrictions. See [architecture contracts](../AGENTS.md) and [implementation roadmap](ROADMAP.md). The game has no money. Trade is barter. Rules marked *proposed* fill a gap in the discussion and still need the owner's agreement.
 
 ## 1. Identity and design pillars
 
@@ -79,7 +79,42 @@ Approved by the project owner on 2026-12-25 and implemented.
 - Depots stand level. Distance is measured on the map.
 - Mountains can hide track. The player turns the camera.
 
-Later: trains slow down on the way up, and tunnels. Not decided: bridges, water and shaping the land by hand.
+Later: trains slow down on the way up, and tunnels. Not decided: bridges, rivers and shaping the land by hand.
+
+### Lakes and swamps
+
+Approved by the owner on 2026-12-26.
+
+- A map of water lowers the plain into gentle hollows. Land below the water is a lake. All lakes have one level, and they fade out towards mountains.
+- Nothing can be built on water: no track, depots, signals, stations or places. Track may reach the shore. There are no banks through shallow water.
+- The player chooses the amount when creating a world: none, few, medium or many, about 0, 3, 6 or 12% of the plain. Medium is the default.
+- The first places of a new game never have a lake straight between them, the same rule as for mountains.
+- Swamps are a look, like forests. They grow on low land where moisture is highest, often beside lakes. They do not affect the game, and anything can be built there.
+- Open water always means that nobody can build there, and mud always means that everybody can.
+
+Not included: rivers, bridges, ships, fishing, water as a cargo and lakes in mountains.
+
+### Craters
+
+Approved by the owner on 2026-12-26, with the numbers the owner chose in the workshop.
+
+- Every new world has craters 65 to 400 m wide, close together on old battlefields and rare elsewhere. The player chooses none, few, medium or many. Medium is the default, few is half and many is one and a half times as many.
+- They lie where the workshop has them, but mountains and lakes take precedence. A crater runs out at the foot of a mountain and at a shore. Pine Crossing has them too, and its railway crosses them on banks and in cuttings.
+- They are real land, and building follows the same rules as on hills. Steep walls are rock, track climbs at most 7% and lies at most 6 m below or above the land.
+- Places stand on level ground, and no deep crater lies straight between the first places of a new game.
+- Small craters of 4 to 36 m are painted on the ground and never affect the game.
+
+Not included: water or wrecks in craters and new impacts during a game.
+
+### Beaches and dunes
+
+Approved by the owner on 2026-12-26.
+
+- There is one kind of sand. It lies where it is dry, and a shore needs less dryness. So dune patches lie on the driest land and beaches only on some shores.
+- Dune patches are flat, about 100 to 300 m across, and cover about 8% of the plain. Beaches are up to 25 m wide and lie on about a third of the shores. A dune patch and a beach that meet are one stretch of sand.
+- Sand is a look, like forests and swamps. It does not affect the game, and anything can be built there. Hills have none.
+
+Not included: raised dunes, blowing sand, sand as a cargo and a choice of the amount.
 
 ## 3. Map actors and ownership
 
@@ -187,6 +222,37 @@ An amenity stays once built. Without supplies it stands idle and the additional 
 
 Actors are placed once from the world seed and then saved. The first scenario was planned with about 5 cities and 25 other sites in 10 by 10 km, which a scenario can change. The new chains need about 50 other sites, so the size of the region has to be decided again. Cities are at least 2.5 km apart and prefer ruined land. Every other site tries several random places and takes the best one: farms on moist open land, sawmills by forest, steelworks in ruins. Only a minimum distance between actors is kept. Names and starting stats are drawn within a range for each kind. Empty worlds without actors stay available.
 
+### Trade, steel and people
+
+Approved by the project owner on 2026-12-26 and implemented as [sprint 2](ROADMAP.md#sprint-2) and [sprint 3](ROADMAP.md#sprint-3). The [README](../README.md#rebuild-the-land) lists the numbers, which may be tuned.
+
+The main loop is to fetch a resource from a producer and decide what to do with it: trade it, build with it or store it for later.
+
+- **Nothing is free.** A producer hands over goods only for goods that it needs, at a fixed price and on the spot. A place keeps what it was given. What it cannot pay for stays on the train.
+- **Start.** The player has a depot, a piece of track, a train, a station with some food, coal and steel and a small farm. The farm gives a little food for nothing, so a mistake costs time and never the game.
+- **Stockpiles.** Every station stores the player's goods. Payment without a suitable wagon waits there.
+- **Producers.** Mines produce without end. Scrap piles and wrecks run out and disappear.
+- **Wagons.** Each kind carries only its own goods.
+- **Orders.** The player chooses for every stop what to unload and load.
+- **Steel** pays for track, wagons and locomotives. Removing them returns it. The price stands beside the pointer as a list with one icon and amount per line.
+- **Coal** drives the locomotives. They take it at stops where the player has some, so the player decides where to store it. Without coal a train crawls and never stands still for good.
+
+#### Contracts
+
+A contract is something special. A place offers one about every ten minutes and a message announces it. The player accepts it in the panel of the place or in the list of all available, taken and completed contracts. Deliveries count from then on and are paid as usual. The reward is one of three cards. For now a contract only asks for deliveries, has no deadline and cannot fail. Other types that can fail will follow.
+
+#### People
+
+People are a card and not a separate system. The city grows in steps and each step makes one People card. A step has a list of goods. When all of them have arrived the city grows. Later steps need more kinds: first food, then coal as well, then steel. A larger city has more houses, lit windows and smoke.
+
+The city takes only what the current step needs. What is too much of it counts for the next step. It never shrinks and grows on after the goal. Its panel shows the needs of this step and what the next one adds. Contracts of a city ask for anything it currently needs.
+
+Dragged onto a place, the card makes that place work better for good. On a city it makes all deliveries count more. The goal of the scenario is to settle ten of them. No train carries people.
+
+#### Cards
+
+Cards come only from completed contracts and from cities. Each is dragged onto its target. Track and Wagons stay in the game as common cards.
+
 ## 4. Railway traffic
 
 Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and trains are [implemented](ROADMAP.md#traffic-model). Simple stations and repeating routes are part of [sprint 1](ROADMAP.md#sprint-1). Full orders, wreckage and the game log are not implemented. The block and signal principles follow OpenTTD.
@@ -198,7 +264,7 @@ Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and 
 - A train has at most one locomotive for now.
 - A train without a locomotive still exists but cannot leave the depot.
 - Locomotives differ in statistics such as speed, acceleration and power. A more powerful one can pull more tonnes of cargo. The first locomotive reaches 36 km/h in 20 seconds and brakes within 50 m. Weight does not matter yet.
-- A depot stands at an open end of track and holds any number of trains. It can be removed only when empty. Depots and trains cost nothing yet.
+- A depot stands at an open end of track and holds any number of trains. It can be removed only when empty. Depots cost nothing. Locomotives and wagons [cost steel](#trade-steel-and-people).
 - A train inside a depot occupies no track. It leaves when the first block is free. It always leaves front first, so a depot at the end of a line also lets trains turn round.
 
 ### Track, blocks and signals
@@ -265,7 +331,6 @@ Ask the project owner before implementing any of these.
 - What replaces removing a train that is blocked head-on. The leading idea is that trains can reverse very slowly, back to the previous station, so the player can build a way around. This would change the forward-only rule.
 - Whether wreckage keeps its blocks occupied until it is cleared, and whether a collision damages the track.
 - What happens when a train is too heavy for its locomotive, and whether a train can later have more than one.
-- Whether a station stores cargo itself or loads directly from actors in reach.
 - How trees that a sawmill uses are represented and whether they run out. Forests are decoration today.
 
 Ideas for later:
@@ -296,7 +361,7 @@ Delivered cargo cannot be collected again and delivered twice, because it has ch
 
 ### Wagons and the cost of track
 
-Approved on 2026-12-25 and not implemented. Each type of wagon carries only its own goods. Wagons have no type today.
+Approved on 2026-12-25. Each type of wagon carries only its own goods. Open, covered and flat wagons are [implemented](#trade-steel-and-people) for the goods of the game so far. The other types are not.
 
 | Wagon | Carries |
 | --- | --- |
@@ -304,9 +369,8 @@ Approved on 2026-12-25 and not implemented. Each type of wagon carries only its 
 | Covered | Food, tools, concrete, machine parts, relic parts |
 | Flat | Timber, steel, track parts |
 | Tank | Water, oil, fuel, ichor |
-| Passenger coach | People |
 
-Track costs 1 t of steel and 1 t of timber for every 100 m. Track is free today.
+Track costs 1 t of steel for every 100 m. Timber joins the price once the game has timber.
 
 ### No reserved goods
 
@@ -349,11 +413,7 @@ Food enables enhanced extraction and is gradually depleted. The mine falls back 
 
 ### People and animals as passengers
 
-Trains can carry passengers. A passenger is a person or an animal. People are one of a city's resources: a city has a number of them, they live there and they work there. A farm can have cattle in the same way.
-
-Passengers are counted in groups, like tonnes of cargo. There are no individual citizens, names or personal journeys. They need suitable wagons and room at the destination, and they use the same loading, unloading and permission rules as cargo. The total is conserved: a city that sends 20 people has 20 fewer until others arrive or the population grows. People are not consumed by work. They stay where they were taken until they are moved, die or change through an explicit event.
-
-*Proposed:* people aboard are in the player's care but are not owned and cannot be bartered. Losing them is remembered by the city that sent them. They arrive as residents or workers of the destination. Animals can be owned and traded like cargo. Trains carry people because an actor or the player wants them moved, for example workers and food to a salvage site or refugees to a city. Daily commuting and passengers choosing their own route are out of scope.
+Withdrawn by the owner on 2026-12-26. [People are a card](#people) and no train carries them. Older text that speaks of workers and passengers needs a new decision before anything is built from it. Animals are not decided.
 
 Work slows or stops when workers or food are missing or the salvage is exhausted.
 
@@ -361,7 +421,7 @@ A process cannot consume nonexistent supplies, use the same worker or energy twi
 
 Production/consumption should be calculated over simulation time with explicit units and rounding. A game day lasts about one minute at normal speed, 1,200 ticks (*proposed*), so "1 t/day" is something a player can watch. The day is a scenario setting. Trains keep their speed.
 
-Trains need no fuel at first (*proposed*). A network that can run out of fuel could trap a new player with no way to fetch more. Add fuel once the first economy works.
+Trains [burn coal](#trade-steel-and-people). Without it they crawl, so a player can always fetch more.
 
 Settle elapsed activity before changing rates or inventories; preserve fractional remainders. Schedule depletion, capacity, delivery and other relevant boundaries instead of polling every actor each frame. A query must not mutate authoritative state.
 
@@ -427,7 +487,7 @@ Capabilities arise from operational infrastructure, knowledge, installed equipme
 
 ### Upgrades and cards
 
-Approved by the project owner on 2026-12-25 as a first version to iterate on. Not implemented. Numbers are starting values and have not been tested.
+Approved by the project owner on 2026-12-25 as a first version to iterate on. On 2026-12-26 the owner made cards rarer. They now come only from [contracts and cities](#trade-steel-and-people), and this wins over the list below. Numbers are starting values and have not been tested.
 
 Supplies decide how well a place works. Cards decide what it can become, and they are the only source of improvements and new kinds of work. Upgrades have no maximum and there is no limit on how many an actor, the player or a scenario can have. The railway is the natural limit, because a stronger place needs more deliveries. The system should be rewarding first.
 

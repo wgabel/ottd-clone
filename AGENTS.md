@@ -4,17 +4,31 @@ Build an original transport management game inspired by OpenTTD. Start with a da
 
 This document describes the intended architecture. The commands, project layout and performance targets below are proposals. Check the repository for actual implementations before claiming that anything works. Keep this guide current as decisions are tested.
 
-## Keep fixtures out of engine rules
+## Tests need approval
 
-Demo maps, smoke-test coordinates, test train timings and camera windows belong to the scenario, test or client that uses them. Never use them as global construction, routing or simulation restrictions. A fresh builder must work without Pine Crossing. Keep presets explicit.
+The owner removed all automated tests on 2026-12-26 and decided the following.
+
+- Ask the owner before running tests of any kind. Say what you want to test, why and how long it takes. Building the code is not a test.
+- Ask the owner before saving a test in the repository for later runs.
+- Without approval, do not test. Say plainly in your report and in the pull request what is untested.
+
+This rule goes before every other place in this repository that asks for tests, checks, verification or test scripts, the imported skills included. Those places describe what could be tested once the owner approves it.
+
+## Every map is random
+
+The map of the final game is random. Never expect a hill, lake, rock, crater or place at exact coordinates, in the game, demos, examples or approved tests. Search the generated world for a place with the needed properties, or create the land explicitly. `examples/` and `Demos.cs` still hold exact places from before this decision. Do not add more.
+
+## Keep demos out of engine rules
+
+Demo maps, demo coordinates and camera windows belong to the scenario or client that uses them. Never use them as global construction, routing or simulation restrictions. A fresh builder must work without Pine Crossing. Keep presets explicit.
 
 Give each restriction an owner and a reason. Derive geometric and operational limits from the active scenario and train data. Document representation limits separately. Keep the CLI, Godot feedback and validation on the same rules. Persist rules needed for deterministic continuation. Test at least one alternate configuration and both sides of any derived threshold. Include construction beyond the demo view when changing world queries.
 
 ## Rules for every change
 
-Consult [the skill index and verification commands](docs/AGENT_SKILLS.md) and read the relevant local guides before substantive work. On Linux, `tools/check-linux.sh` runs every check and `tools/setup-linux.sh` installs missing tools. Follow the project contracts below. Report fresh results and untested areas.
+Consult [the skill index and build commands](docs/AGENT_SKILLS.md) and read the relevant local guides before substantive work. On Linux, `tools/setup-linux.sh` installs missing tools. Follow the project contracts below. Report what is untested.
 
-- Keep the simulation lightweight. Trains carry cargo and passengers. A passenger is a person or an animal. Count passengers in groups with the same load, unload and permission rules as cargo. People are a resource of cities and their total is conserved. Do not simulate individual citizens, commuting or passengers who choose their own route. People drawn as decoration remain client-only.
+- Keep the simulation lightweight. Trains carry cargo. [People are a card](docs/GAME_DESIGN.md#people) that cities make when they grow, and no train carries them. Do not simulate individual citizens, commuting or passengers who choose their own route. People drawn as decoration remain client-only.
 - The place decides who owns goods. Loaded into a player's train or unloaded into their warehouse, goods are the player's. Unloaded into a map actor's warehouse they are that actor's and the player cannot take them back. An actor must allow unloading, through a contract, a trade or its own operating need.
 - Never reserve goods and never track customer-owned cargo on a train. Lost cargo is the player's loss and leaves the contract unchanged.
 - There is no money. Trade, rewards and penalties use goods, services, access or trust.
@@ -51,10 +65,10 @@ Whenever you change something on a branch, finish the work by pushing it and ope
 
 Every gameplay feature must work through the headless engine and the CLI before integrating it into Godot. This applies to actions, parameters, validation, time progression and observable gameplay state. Camera controls, input bindings and decorative rendering are client-specific.
 
-1. Implement rules in the engine and test without Godot. Use the same mutations and read-only state for CLI and desktop clients.
+1. Implement rules in the engine, without Godot. Use the same mutations and read-only state for CLI and desktop clients.
 2. Expose a command or query that accepts player-selected inputs. A hard-coded demo alone does not establish parity. Keep help, README and the runnable example current.
-3. Exercise the compiled CLI in a script, checking outcomes and relevant invalid inputs. For persistent changes verify a fresh-process save/load at a nonzero tick. Saves store current state, never a command history. Add new gameplay state to the saved records and to the random reload tests. Raise Session.SaveVersion on any format change. Compatibility with old saves is not required during early development. Reject them with a clear message.
-4. Run the headless checks and the CLI integration suite in docs/AGENT_SKILLS.md before adding desktop controls. Report any gaps and the verification performed in the PR.
+3. Saves store current state, never a command history. Add new gameplay state to the saved records. Raise Session.SaveVersion on any format change. Compatibility with old saves is not required during early development. Reject them with a clear message.
+4. Report any gaps and what is untested in the PR.
 
 ## First milestone
 
@@ -93,14 +107,14 @@ Proposed responsibilities under src/ (logical modules can share a project initia
 | Transport.Networks | Topology, geometry references, blocks, signals and reservations |
 | Transport.Pathfinding | Routing, route sharing and invalidation |
 | Transport.Simulation | Clock, scheduler, vehicle state, jobs and commit order |
-| Transport.Economy | Production, inventories, passengers, barter and contracts |
+| Transport.Economy | Production, inventories, barter and contracts |
 | Transport.Persistence | Versioned saves of current state and loading |
 | Transport.CLI | Generation, scripted commands, headless runs and diagnostics |
 | Transport.Presentation | Optional client-side derivation of scenery, drawing primitives and visual caches |
 | Transport.Renderer.Text | Standalone text view with no Godot dependency |
 | Transport.Client.Godot | Desktop host, 2D map, Forward+ 3D view, UI, input and GPU resources |
 
-Use tests/ for Transport.UnitTests, Transport.IntegrationTests, Transport.PropertyTests and Transport.DeterminismTests. Use benchmarks/ for Transport.Benchmarks, Transport.StressTests and Transport.Scenarios. BenchmarkDotNet is a candidate for microbenchmarks. Use complete seeded runs for end-to-end comparisons.
+Use benchmarks/ for Transport.Benchmarks, Transport.StressTests and Transport.Scenarios. BenchmarkDotNet is a candidate for microbenchmarks. Use complete seeded runs for end-to-end comparisons.
 
 ### Dependency and ownership rules
 
@@ -211,11 +225,13 @@ Approved by the owner on 2026-12-25. `WorldMaps.cs` in Transport.World lists the
 - A main map has large regions. A sublayer has smaller shapes, belongs to one main map and is read only together with it. There are never more than two levels.
 - A region is a very large map that a few other maps lean on, so that parts of the world differ from each other. Mountains lean on high land. Moisture and clearings lean on wet land. Rules never read a region themselves. The owner approved this on 2026-12-26.
 - Random numbers come from the name of the map. Adding a map never changes another one. Renaming a map or changing its size reshapes every world.
-- A map may read only maps listed before it. The order is height, water, moisture, ruin and then details. A region comes before the maps that lean on it. Water does not exist yet.
+- A map may read only maps listed before it. The order is height, water, moisture, ruin and then details. A region comes before the maps that lean on it.
 - Everything decorative goes through the rules. Never place anything with its own private noise.
 - Moisture and ruin are visual, with one approved exception: they will decide [where actors are placed](docs/GAME_DESIGN.md#how-actors-are-generated) when a world is created. Any other effect on the game needs the owner's approval.
-- Hills and mountains are layers of height. `Relief.cs` in Transport.World turns them into land, and [the rules for them](docs/GAME_DESIGN.md#hills-and-mountains) are approved. The land is a formula of the seed and is never saved. Only the heights of track are. Rules always read the natural land, never the cuttings and banks that clients draw.
-- Dunes will be a layer of height too. Lakes will fill hollows. Rivers are a special case and will be traced downhill once and kept as lines. Each needs its own approved description, because they affect building.
+- Hills and mountains are layers of height. `Relief.cs` in Transport.World turns them into land, and [the rules for them](docs/GAME_DESIGN.md#hills-and-mountains) are approved. The land is a formula of the seed and is never saved. Only the heights of track are. Its numbers are in `MountainRecipe.cs`. The mountain workshop, a development tool approved on 2026-12-26, shows a new way to make mountains in an empty world, `Massifs.cs`, with one main shape that all details follow. Games do not use it until the owner decides so. Rules always read the natural land, never the cuttings and banks that clients draw.
+- Craters are layers of height too. `Craters.cs` in Transport.World makes them with the numbers the owner chose in the crater workshop, and [the rules for them](docs/GAME_DESIGN.md#craters) are approved. They are real land and the only land below the plain. Mountains and lakes take precedence, see `Free` in `Relief.cs`. Only the amount is saved.
+- Lakes fill hollows of the plain. `Water.cs` in Transport.World says where, and [the rules for lakes and swamps](docs/GAME_DESIGN.md#lakes-and-swamps) are approved. The water is level with the plain, so clients paint it on the ground. Only the amount is saved. Swamps and sand are sublayers of moisture and never affect the game. `Planting.Sand` and `ground.gdshader` must add the shore to sand in the same way.
+- Raised dunes would be a layer of height too. Rivers are a special case and will be traced downhill once and kept as lines. Each needs its own approved description, because they affect building.
 
 ### Working forest prototype
 
@@ -227,19 +243,21 @@ dotnet run --project src/Transport.CLI -- --script examples/passing-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/turning-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/two-trains.rail
 dotnet run --project src/Transport.CLI -- --script examples/hills.rail
-dotnet run --project src/Transport.CLI -- --script examples/steel.rail
+dotnet run --project src/Transport.CLI -- --script examples/lakes.rail
+dotnet run --project src/Transport.CLI -- --script examples/craters.rail
+dotnet run --project src/Transport.CLI -- --script examples/game.rail
+dotnet run --project src/Transport.CLI -- --script examples/growing-city.rail
 dotnet run --project src/Transport.CLI -- --script examples/change-line.rail
 dotnet run --project src/Transport.CLI -- --script examples/curves.rail
-dotnet run --project tests/Transport.DeterminismTests -c Release
 ```
 
-Transport.World owns integer corridor containment, bounds, the [maps of the land](#maps-of-the-land) and the height of the land in Relief.cs. Transport.Presentation owns the planting rules, decorative exclusions, Tree, ForestGenerator, Undergrowth, GroundObjects, Surface, the drawn land with its cuttings and banks in Earthworks.cs, gullies in rock in Erosion.cs and immutable ScenerySnapshot records. Both clients derive scenery from the same Preview.World. The Godot client stays outside Transport.slnx and owns meshes, lighting and input. It sends every player action through the same `Session.Apply` commands as the CLI. Keep tree appearance tests separate from gameplay invariants. The preview samples a world in metres, flat or with mountains, with forests that follow the maps of the land, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, other biomes, rendering caches and network operations are future work. Transport.Simulation provides `Railway`, which holds track and signals, and `RailMap`, the connections and blocks derived from them. Trains.cs holds depots and trains and advances them tick by tick. Industry.cs holds actors, contracts and cards, and Stations.cs connects them with the railway and its supply of track and vehicles. The Godot client places them in TrainModels.cs, draws them in Models.cs and sends orders from Inspector.cs. Places.cs draws actors and stations, CardTable.cs the cards and MiniMap.cs the small map. GameBar.cs is the toolbar with the tools of the player, IconButton.cs draws its icons and OptionPanel.cs holds the options of the picture. ErrorLog.cs keeps errors for reports. Every action must be reachable there or in a panel with the mouse. Keys are only shortcuts. Palette.cs owns the colors of each map style, Ink.cs the materials, Lens.cs soft light and anti-aliasing, Sky.cs drifting clouds, LandTiles.cs hills and mountains, shaders/ the comic look and FrameMeter.cs the frame rate. Transport.Persistence owns Session, the gameplay command and save entry point shared by clients, and `MapStyle`, which is saved apart from gameplay state. Its Report.cs writes the file a player sends about a problem. `report show` and `world load` read it. Never put folders, names or other personal details in it. Transport.Simulation defines the saved records in Snapshots.cs. Use command scripts, not saves, for reproducible scenarios. Use ticks and integer millimetres for movement, and convert to world metres for display. A client turns elapsed real time into whole ticks and uses the remainder only to draw between them. Playback controls stay in the client. RailPath stores connected straight and constant-curvature spans. Sample by distance for the text preview, rail meshes and scenery exclusion. Use the two bogie pivots to place each rigid car. Never advance wagons independently in the simulation.
+Transport.World owns integer corridor containment, bounds, the [maps of the land](#maps-of-the-land), the height of the land in Relief.cs and lakes in Water.cs. Transport.Presentation owns the planting rules, decorative exclusions, Tree, ForestGenerator, Undergrowth, GroundObjects, Surface, the drawn land with its cuttings and banks in Earthworks.cs, gullies in rock in Erosion.cs and immutable ScenerySnapshot records. Both clients derive scenery from the same Preview.World. The Godot client stays outside Transport.slnx and owns meshes, lighting and input. It sends every player action through the same `Session.Apply` commands as the CLI. Keep tree appearance tests separate from gameplay invariants. The preview samples a world in metres, flat or with mountains, with forests that follow the maps of the land, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, other biomes, rendering caches and network operations are future work. Transport.Simulation provides `Railway`, which holds track and signals, and `RailMap`, the connections and blocks derived from them. Trains.cs holds depots and trains and advances them tick by tick. Industry.cs holds places, their trades, contracts and cards, and Placement.cs chooses where they stand. Stations.cs connects them with the railway. Supplies.cs holds the prices in steel, the goods at stations and the coal of locomotives. The Godot client places them in TrainModels.cs, draws them in Models.cs and sends orders from Inspector.cs. Places.cs draws actors and stations, CardTable.cs the cards, ContractPanel.cs the contracts, Goods.cs the icons of goods and MiniMap.cs the small map. GameBar.cs is the toolbar with the tools of the player, IconButton.cs draws its icons and OptionPanel.cs holds the options of the picture. ErrorLog.cs keeps errors for reports. Every action must be reachable there or in a panel with the mouse. Keys are only shortcuts. Palette.cs owns the colors of each map style, Ink.cs the materials, Lens.cs soft light and anti-aliasing, Sky.cs drifting clouds, LandTiles.cs hills and mountains, WideTiles.cs the same for very wide views, shaders/ the comic look and FrameMeter.cs the frame rate. Transport.Persistence owns Session, the gameplay command and save entry point shared by clients, and `MapStyle`, which is saved apart from gameplay state. Its Report.cs writes the file a player sends about a problem. `report show` and `world load` read it. Never put folders, names or other personal details in it. Transport.Simulation defines the saved records in Snapshots.cs. Use command scripts, not saves, for reproducible scenarios. Use ticks and integer millimetres for movement, and convert to world metres for display. A client turns elapsed real time into whole ticks and uses the remainder only to draw between them. Playback controls stay in the client. RailPath stores connected straight and constant-curvature spans. Sample by distance for the text preview, rail meshes and scenery exclusion. Use the two bogie pivots to place each rigid car. Never advance wagons independently in the simulation.
 
 ## Economy
 
 For constant production, derive stock from the last settled amount plus elapsed ticks times rate, capped at capacity. Preserve fractional remainders consistently and define behavior at capacity. Settle the prior interval before changing a rate, transferring cargo or changing capacity. A UI query may project stock without settling it. Schedule thresholds when other systems depend on them.
 
-Use scheduled production and consumption batches for factories, aggregate maintenance, time-based depreciation, cargo age formulas and a record of transfers. Serve simultaneous pickups in a fixed order so that they cannot spend the same stock twice. Test conservation of cargo and passengers, capacity limits, rounding, refused unloading, ownership after each transfer, replacement of lost cargo, penalties and exactly-once rewards.
+Use scheduled production and consumption batches for factories, aggregate maintenance, time-based depreciation, cargo age formulas and a record of transfers. Serve simultaneous pickups in a fixed order so that they cannot spend the same stock twice. Test conservation of cargo, capacity limits, rounding, refused unloading, ownership after each transfer, replacement of lost cargo, penalties and exactly-once rewards.
 
 ## Presentation
 

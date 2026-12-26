@@ -1,5 +1,5 @@
 # Run from any working directory. Supply -GodotPath once if godot.exe isn't on PATH.
-param([string]$GodotPath = $env:GODOT4_MONO, [switch]$Smoke)
+param([string]$GodotPath = $env:GODOT4_MONO)
 
 $ErrorActionPreference = 'Stop'
 $client = Join-Path $PSScriptRoot 'src\Transport.Client.Godot'
@@ -11,7 +11,6 @@ if (!$GodotPath) {
     $GodotPath = (Get-Command godot.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 }
 if (!$GodotPath -or !(Test-Path -LiteralPath $GodotPath -PathType Leaf)) {
-    if ($Smoke) { throw 'Supply -GodotPath with your Godot .NET executable.' }
     Add-Type -AssemblyName System.Windows.Forms
     $dialog = New-Object System.Windows.Forms.OpenFileDialog
     $dialog.Title = 'Select the Godot 4.8 .NET executable'
@@ -24,10 +23,4 @@ $GodotPath = (Resolve-Path -LiteralPath $GodotPath).Path
 & dotnet build $client --disable-build-servers -m:1
 if ($LASTEXITCODE -ne 0) { throw 'Build failed. The old preview was not launched.' }
 Set-Content -LiteralPath $cache -Value $GodotPath -Encoding UTF8
-if ($Smoke) {
-    $log = & $GodotPath --headless --path $client --quit-after 10 -- --smoke | Out-String
-    Write-Output $log
-    if ($LASTEXITCODE -ne 0 -or $log -notmatch 'Smoke check passed') { throw 'Godot smoke test failed.' }
-} else {
-    & $GodotPath --path $client
-}
+& $GodotPath --path $client

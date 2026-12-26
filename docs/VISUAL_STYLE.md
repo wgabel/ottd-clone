@@ -35,6 +35,7 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Ambient occlusion is painted in steps of the shade color, never as a soft gray blur.
 - Pure red and green mean stop and go, in signals and in tools. Scenery takes its colors from the palette of the map.
 - Soft light puts thin cold haze and the shadows of drifting clouds over the land. Light is warm in the openings and cold under clouds. Strong glow belongs only to lamps and lit windows.
+- Chimneys of a growing city smoke. The smoke is a row of flat inked lumps in the color of footings that rise, drift and shrink. It disappears in wide views.
 - Clouds drift at about 6 m/s with the wind. Like wind they ignore pause and game speed. Land, plants and vehicles share one shadow, and things keep their own shadows under clouds.
 - Clouds get weaker when the view gets very wide, so that the regions of the land stay readable.
 - Paint never gets brighter than white, or it would start to glow.
@@ -72,6 +73,29 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Cuttings and banks show bare earth. A steep wall divides neighbouring tracks at different heights.
 - On flat land nothing changes. Strokes that suggest slopes appear only where there is one.
 
+### Lakes and swamps
+
+![Lakes in the three styles](lakes.jpg)
+
+- Open water means that nothing can be built there, and mud means that it can. Never draw one as the other. Puddles in a swamp stay small and brown.
+- Water is clear. The bed is painted on the flat plain below it: sand off a beach, dark earth elsewhere, with stones and weeds. It is clear at the shore, fades in steps made of dabs and is gone after about 30 m. The deep is dark paint. The owner approved this and the waves on 2026-12-26, instead of still, opaque water.
+- Even the shallowest water is clearly blue. The border follows the rules of the game, never moves, and only its edge is brushed. Wet earth lies around it.
+- Broken strokes of foam roll to every shore, one about every 5 seconds, from about 8 m away. They never form a closed ring and they end at the bank. Keep them calm, so that the network comes first.
+- Short strokes and slightly lighter and darker water drift with the wind on open water. The bed never moves.
+- Waves belong to the wind. They ignore pause and game speed, stop with its switch and fade out in wide views, where water is flat and quiet.
+- Reeds stand up to about 8 m from the shore, irises right at the bank and water lilies farther out. They grow in patches from the map of reedbeds, not on dry shores, and leave most of the water free, so that it still reads as water. They hide with the Paint option and in views wider than 200 m, asked for by the owner on 2026-12-26.
+- Water has no mirror reflections, no sun glitter and no smooth gradient.
+- A swamp is dark mud with moss on its higher spots, reeds, ferns and dead trees. Few living trees grow in it.
+
+### Beaches and dunes
+
+![Sand in the three styles](sand.jpg)
+
+- Beaches and dunes are the same sand: flat and pale, in three quiet tones, with groups of short straight strokes for ripples. Never bend the ripples, because they would look like hills.
+- Sand is clearly paler than the ground of its map style, also in Violet desert.
+- The edge is torn by dabs and a beach gets wider, narrower and stops. Beside the water the sand is wet and dark.
+- Only dry tufts, stones and a few dead trees stand on it. Old concrete shows through.
+
 ## Tried and rejected
 
 Do not bring these back without asking the owner.
@@ -94,6 +118,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `Sketch.cs` | Collects the faces of a model and makes pen strokes and glints from its edges |
 | `Models.cs` | The models, built in code from boxes, tubes, limbs and strokes |
 | `Places.cs` | Actors, platforms and their labels |
+| `Workshop.cs` | The panel of both workshops. `MountainDesign.cs` and `CraterDesign.cs` hold their steps and sliders |
 | `IconButton.cs` | The icons of the toolbar, drawn in code. They have no words. The hint appears above the bar |
 | `Palette.cs` | Every color that a map style changes, by role |
 | `Ink.cs` | Materials, switches of the layers and the texture of brush dabs |
@@ -117,8 +142,14 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 ### Draw the land
 
 - `Relief.cs` in Transport.World gives the height and how bare a place is. `Earthworks.cs` in Transport.Presentation adds cuttings and banks and makes the triangles of a tile. Land that can be built on has the same triangles as in the rules. Rock has smaller ones, every 2 m in close views and every 4 m in views wider than 500 m.
+- The numbers behind the mountains of the game are in `MountainRecipe.cs` for the land and `GullyRecipe` in `Erosion.cs`. [The mountain workshop](../README.md#try-other-mountains) shows a new way to make the land, `Massifs.cs`, which the owner approved for the workshop only. Its spurs follow the slope in the way of `Erosion.cs`, but belong to the land. Ridges, crags and grooves are noise that ignores the slope. The owner found their rings unnatural and may still mix them in, so they stay as switches that are off. If the owner adopts it for the game, delete `MountainRecipe.cs`, `MountainShapes` and the maps that only they read. New land moves the mountains of every world, so update the reference heights in `TerrainTests.cs`, the lines of the examples and of `Demos.cs`, and raise the save version.
 - `Erosion.cs` in Transport.Presentation carves the gullies. It is a formula of the place, only for pictures, and the rules never read it. Small gullies fade where larger ones have their ridge or bed. The idea is explained in [an article about the erosion filter](https://blog.runevision.com/2026/03/fast-and-gorgeous-erosion-filter.html).
 - `LandTiles.cs` turns them into meshes. The shader `ground.gdshader` paints both the flat plane and raised land, and draws rock where the land is barer than 1.
+- Craters lie below the plain. The plain is one sheet and must not hide them, so `ground.gdshader` draws it farther away than everything else while a hollow is in view. `LandMesh.Level` draws level ground at its true depth, so that buried parts of buildings stay hidden. The camera has no perspective, so it looks the same. A shader that reads the depth of the picture must use `place` in `contact.gdshaderinc`, which takes this back. In games nothing is moved.
+- Scorched earth is painted in dabs of the dark earth of the palette with soot in the shade color. Hardly any plant grows there, by the rules in `Planting.cs`. Crater walls have no gullies.
+- Craters follow pictures of the moon, but overgrown. The owner found the first ones too even and too rocky. Rims are high in some places and gone in others. Rock is the exception. The wall towards the sun lies in the shade, also where it is not steep, because the shade shows the shape.
+- Craters under 40 m are painted flat, by an idea of the owner. `Dent` in `Craters.cs` and `dented` in `ground.gdshader` must find them with the same whole numbers, so that no living tree stands in one.
+- The mountain workshop has wider views than the game. Above 1600 m `WideTiles.cs` shows only land, with a corner every 16 or 32 m, exactly on the land of the rules. Forests are dark dabs in the shader. The game stays at 1600 m, because track and trains are too small to see from higher up. The owner has not decided on wider views for it.
 - The camera and the loaded tiles take the height of the mountains into account. A click finds the first land in the line of sight.
 - The large shape of rock is a smooth surface through the corners that the rules already have, every 8 m. Never ask the maps for every point of a mesh, because that made mountains appear late.
 - Tiles around the view are prepared before the camera gets there, those in the picture first. Views wider than 650 m get no fine rock, grass, flowers or stones.
@@ -145,7 +176,7 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 
 - Compare pictures from the same place before and after: close to a train, a normal view, a forest, a ruined place and the whole map.
 - Look at a moving train with the camera still. Nothing on it may slide or flicker.
-- Switch every layer off and on. The smoke check does this too and compares the state of the game.
+- Switch every layer off and on.
 - Look at mountains, at a line over a hill and at two tracks at different heights. `--mountains medium --view X Z HEIGHT` opens a place and `--style` a palette.
 - Look for signals at every zoom, and at all three styles with `F10`.
 - Software rendering in a container shows how things look but not how fast they are. Say so, and ask the owner for the numbers of the FPS meter.

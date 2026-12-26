@@ -1,0 +1,27 @@
+# A railway past a crater. New worlds have a medium amount of craters.
+world create --seed 12345 --craters medium
+land show -2280 -2880
+map render -2280 -2880 700
+
+# The middle of this crater is too deep. Track may lie at most 6 m above the land.
+track preview -2520 -2880 -2040 -2880
+
+# The way around it crosses a shallow place, where a bank appears by itself.
+track build -2520 -2880 -2470 -3020
+track build -2470 -3020 -2350 -3110
+track build -2350 -3110 -2210 -3110
+track build -2210 -3110 -2090 -3020
+track build -2090 -3020 -2040 -2880
+track list
+depot add -2520 -2880
+depot add -2040 -2880
+train create 1
+train attach 1 locomotive
+train attach 1 open 3
+train send 1 2
+simulation run 3000
+train list
+
+# Without craters the land is open.
+world create --seed 12345 --craters none
+land show -2280 -2880
