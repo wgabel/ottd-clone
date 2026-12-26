@@ -5,7 +5,6 @@ set "start="
 set "height=%~2"
 if not defined height set "height=medium"
 if "%~1"=="" goto known
-if /i "%~1"=="--smoke" goto known
 if /i "%~1"=="--loop" set "start=-- --loop-demo"
 if /i "%~1"=="--trains" set "start=-- --train-demo"
 if /i "%~1"=="--crowd" set "start=-- --crowd"
@@ -18,7 +17,7 @@ if /i "%~1"=="--mountain-workshop" for %%H in (low medium tall) do if /i "%heigh
 if /i "%~1"=="--crater-workshop" set "start=-- --crater-workshop"
 if defined start goto known
 echo Unknown option: %*
-echo Use --seed with a number, --pine, --trains, --loop, --crowd, --smoke, --crater-workshop, --lakes or --craters with none, few, medium or many, or --mountains or --mountain-workshop with low, medium or tall.
+echo Use --seed with a number, --pine, --trains, --loop, --crowd, --crater-workshop, --lakes or --craters with none, few, medium or many, or --mountains or --mountain-workshop with low, medium or tall.
 pause
 exit /b 1
 
@@ -29,7 +28,6 @@ if not defined editor if exist "%APPDATA%\PineCrossing\editor.txt" set /p "edito
 if not defined editor for %%G in (godot.exe) do set "editor=%%~$PATH:G"
 setlocal EnableDelayedExpansion
 if defined editor if exist "!editor!" goto build
-if /i "%~1"=="--smoke" exit /b 2
 echo Select Godot 4.8 .NET. Drag the Godot .exe into this window or paste its full path.
 set "editor="
 set /p "editor=Godot executable: "
@@ -40,10 +38,6 @@ if /i not "!editor:~-4!"==".exe" goto failed
 :build
 dotnet build "%client%" --disable-build-servers -m:1
 if errorlevel 1 goto failed
-if /i "%~1"=="--smoke" (
-    "!editor!" --headless --path "%client%" --quit-after 10 -- --smoke
-    exit /b !errorlevel!
-)
 if not exist "%APPDATA%\PineCrossing" mkdir "%APPDATA%\PineCrossing"
 >"%APPDATA%\PineCrossing\editor.txt" echo(!editor!
 "!editor!" --path "%client%" !start!
@@ -51,5 +45,5 @@ if not errorlevel 1 exit /b 0
 
 :failed
 echo Could not launch Pine Crossing. Check the build output and Godot .NET path.
-if /i not "%~1"=="--smoke" pause
+pause
 exit /b 1

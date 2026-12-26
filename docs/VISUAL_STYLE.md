@@ -176,7 +176,7 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 
 - Compare pictures from the same place before and after: close to a train, a normal view, a forest, a ruined place and the whole map.
 - Look at a moving train with the camera still. Nothing on it may slide or flicker.
-- Switch every layer off and on. The smoke check does this too and compares the state of the game.
+- Switch every layer off and on.
 - Look at mountains, at a line over a hill and at two tracks at different heights. `--mountains medium --view X Z HEIGHT` opens a place and `--style` a palette.
 - Look for signals at every zoom, and at all three styles with `F10`.
 - Software rendering in a container shows how things look but not how fast they are. Say so, and ask the owner for the numbers of the FPS meter.

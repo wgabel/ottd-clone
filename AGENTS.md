@@ -4,15 +4,29 @@ Build an original transport management game inspired by OpenTTD. Start with a da
 
 This document describes the intended architecture. The commands, project layout and performance targets below are proposals. Check the repository for actual implementations before claiming that anything works. Keep this guide current as decisions are tested.
 
-## Keep fixtures out of engine rules
+## Tests need approval
 
-Demo maps, smoke-test coordinates, test train timings and camera windows belong to the scenario, test or client that uses them. Never use them as global construction, routing or simulation restrictions. A fresh builder must work without Pine Crossing. Keep presets explicit.
+The owner removed all automated tests on 2026-12-26 and decided the following.
+
+- Ask the owner before running tests of any kind. Say what you want to test, why and how long it takes. Building the code is not a test.
+- Ask the owner before saving a test in the repository for later runs.
+- Without approval, do not test. Say plainly in your report and in the pull request what is untested.
+
+This rule goes before every other place in this repository that asks for tests, checks, verification or test scripts, the imported skills included. Those places describe what could be tested once the owner approves it.
+
+## Every map is random
+
+The map of the final game is random. Never expect a hill, lake, rock, crater or place at exact coordinates, in the game, demos, examples or approved tests. Search the generated world for a place with the needed properties, or create the land explicitly. `examples/` and `Demos.cs` still hold exact places from before this decision. Do not add more.
+
+## Keep demos out of engine rules
+
+Demo maps, demo coordinates and camera windows belong to the scenario or client that uses them. Never use them as global construction, routing or simulation restrictions. A fresh builder must work without Pine Crossing. Keep presets explicit.
 
 Give each restriction an owner and a reason. Derive geometric and operational limits from the active scenario and train data. Document representation limits separately. Keep the CLI, Godot feedback and validation on the same rules. Persist rules needed for deterministic continuation. Test at least one alternate configuration and both sides of any derived threshold. Include construction beyond the demo view when changing world queries.
 
 ## Rules for every change
 
-Consult [the skill index and verification commands](docs/AGENT_SKILLS.md) and read the relevant local guides before substantive work. On Linux, `tools/check-linux.sh` runs every check and `tools/setup-linux.sh` installs missing tools. Follow the project contracts below. Report fresh results and untested areas.
+Consult [the skill index and build commands](docs/AGENT_SKILLS.md) and read the relevant local guides before substantive work. On Linux, `tools/setup-linux.sh` installs missing tools. Follow the project contracts below. Report what is untested.
 
 - Keep the simulation lightweight. Trains carry cargo. [People are a card](docs/GAME_DESIGN.md#people) that cities make when they grow, and no train carries them. Do not simulate individual citizens, commuting or passengers who choose their own route. People drawn as decoration remain client-only.
 - The place decides who owns goods. Loaded into a player's train or unloaded into their warehouse, goods are the player's. Unloaded into a map actor's warehouse they are that actor's and the player cannot take them back. An actor must allow unloading, through a contract, a trade or its own operating need.
@@ -51,10 +65,10 @@ Whenever you change something on a branch, finish the work by pushing it and ope
 
 Every gameplay feature must work through the headless engine and the CLI before integrating it into Godot. This applies to actions, parameters, validation, time progression and observable gameplay state. Camera controls, input bindings and decorative rendering are client-specific.
 
-1. Implement rules in the engine and test without Godot. Use the same mutations and read-only state for CLI and desktop clients.
+1. Implement rules in the engine, without Godot. Use the same mutations and read-only state for CLI and desktop clients.
 2. Expose a command or query that accepts player-selected inputs. A hard-coded demo alone does not establish parity. Keep help, README and the runnable example current.
-3. Exercise the compiled CLI in a script, checking outcomes and relevant invalid inputs. For persistent changes verify a fresh-process save/load at a nonzero tick. Saves store current state, never a command history. Add new gameplay state to the saved records and to the random reload tests. Raise Session.SaveVersion on any format change. Compatibility with old saves is not required during early development. Reject them with a clear message.
-4. Run the headless checks and the CLI integration suite in docs/AGENT_SKILLS.md before adding desktop controls. Report any gaps and the verification performed in the PR.
+3. Saves store current state, never a command history. Add new gameplay state to the saved records. Raise Session.SaveVersion on any format change. Compatibility with old saves is not required during early development. Reject them with a clear message.
+4. Report any gaps and what is untested in the PR.
 
 ## First milestone
 
@@ -100,7 +114,7 @@ Proposed responsibilities under src/ (logical modules can share a project initia
 | Transport.Renderer.Text | Standalone text view with no Godot dependency |
 | Transport.Client.Godot | Desktop host, 2D map, Forward+ 3D view, UI, input and GPU resources |
 
-Use tests/ for Transport.UnitTests, Transport.IntegrationTests, Transport.PropertyTests and Transport.DeterminismTests. Use benchmarks/ for Transport.Benchmarks, Transport.StressTests and Transport.Scenarios. BenchmarkDotNet is a candidate for microbenchmarks. Use complete seeded runs for end-to-end comparisons.
+Use benchmarks/ for Transport.Benchmarks, Transport.StressTests and Transport.Scenarios. BenchmarkDotNet is a candidate for microbenchmarks. Use complete seeded runs for end-to-end comparisons.
 
 ### Dependency and ownership rules
 
@@ -234,7 +248,6 @@ dotnet run --project src/Transport.CLI -- --script examples/game.rail
 dotnet run --project src/Transport.CLI -- --script examples/growing-city.rail
 dotnet run --project src/Transport.CLI -- --script examples/change-line.rail
 dotnet run --project src/Transport.CLI -- --script examples/curves.rail
-dotnet run --project tests/Transport.DeterminismTests -c Release
 ```
 
 Transport.World owns integer corridor containment, bounds, the [maps of the land](#maps-of-the-land), the height of the land in Relief.cs and lakes in Water.cs. Transport.Presentation owns the planting rules, decorative exclusions, Tree, ForestGenerator, Undergrowth, GroundObjects, Surface, the drawn land with its cuttings and banks in Earthworks.cs, gullies in rock in Erosion.cs and immutable ScenerySnapshot records. Both clients derive scenery from the same Preview.World. The Godot client stays outside Transport.slnx and owns meshes, lighting and input. It sends every player action through the same `Session.Apply` commands as the CLI. Keep tree appearance tests separate from gameplay invariants. The preview samples a world in metres, flat or with mountains, with forests that follow the maps of the land, an explicit forest and straight clearance corridors. The reference implementation scans supplied edits per window. Spatial indexing, other biomes, rendering caches and network operations are future work. Transport.Simulation provides `Railway`, which holds track and signals, and `RailMap`, the connections and blocks derived from them. Trains.cs holds depots and trains and advances them tick by tick. Industry.cs holds places, their trades, contracts and cards, and Placement.cs chooses where they stand. Stations.cs connects them with the railway. Supplies.cs holds the prices in steel, the goods at stations and the coal of locomotives. The Godot client places them in TrainModels.cs, draws them in Models.cs and sends orders from Inspector.cs. Places.cs draws actors and stations, CardTable.cs the cards, ContractPanel.cs the contracts, Goods.cs the icons of goods and MiniMap.cs the small map. GameBar.cs is the toolbar with the tools of the player, IconButton.cs draws its icons and OptionPanel.cs holds the options of the picture. ErrorLog.cs keeps errors for reports. Every action must be reachable there or in a panel with the mouse. Keys are only shortcuts. Palette.cs owns the colors of each map style, Ink.cs the materials, Lens.cs soft light and anti-aliasing, Sky.cs drifting clouds, LandTiles.cs hills and mountains, WideTiles.cs the same for very wide views, shaders/ the comic look and FrameMeter.cs the frame rate. Transport.Persistence owns Session, the gameplay command and save entry point shared by clients, and `MapStyle`, which is saved apart from gameplay state. Its Report.cs writes the file a player sends about a problem. `report show` and `world load` read it. Never put folders, names or other personal details in it. Transport.Simulation defines the saved records in Snapshots.cs. Use command scripts, not saves, for reproducible scenarios. Use ticks and integer millimetres for movement, and convert to world metres for display. A client turns elapsed real time into whole ticks and uses the remainder only to draw between them. Playback controls stay in the client. RailPath stores connected straight and constant-curvature spans. Sample by distance for the text preview, rail meshes and scenery exclusion. Use the two bogie pivots to place each rigid car. Never advance wagons independently in the simulation.

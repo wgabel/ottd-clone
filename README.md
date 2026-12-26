@@ -314,17 +314,13 @@ A train belongs to a depot, which stands at an open end of track. Give the train
 - If a block is shorter than the braking distance, a train can pass a red signal. Trains that touch have crashed. They stay on the track until you remove them.
 - Trains can block each other. Remove one to clear the way.
 
-## Check the prototype
+## Build without playing
 
 ```powershell
 dotnet build -c Release
-dotnet run -c Release --no-build --project tests/Transport.DeterminismTests
 dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
-python3 tests/cli_sessions.py
 ```
 
-On Linux, `tools/setup-linux.sh` installs what is needed and `tools/check-linux.sh` runs all the checks at once.
-
-On Windows use `py -3 tests/cli_sessions.py`. Check the desktop game with `.\Play.ps1 -Smoke`. It plays through the building tools without a window and ends with `Smoke check passed`.
+On Linux, `tools/setup-linux.sh` installs what is needed. The project has no automated tests, by decision of the owner.
 
 See [the roadmap](docs/ROADMAP.md), [the visual style](docs/VISUAL_STYLE.md) and [architecture](AGENTS.md).

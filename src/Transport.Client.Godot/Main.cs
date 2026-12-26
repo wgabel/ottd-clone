@@ -8,7 +8,7 @@ using Transport.Presentation;
 using Transport.Simulation;
 using Transport.World;
 
-// Playable client. Demos and the smoke check are in Demos.cs.
+// Playable client. Demos are in Demos.cs.
 public partial class Main : Node3D
 {
     // One shadow map without splits. PositionCamera fits it to the view.

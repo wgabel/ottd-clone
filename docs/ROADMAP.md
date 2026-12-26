@@ -24,9 +24,8 @@ The [approved rules](GAME_DESIGN.md#4-railway-traffic) replace the former model,
 2. **Trains and depots (2a).** Approved on 2026-12-24. Implemented headlessly, in the CLI and in the Godot client. A train stores the pieces of track from its last wagon to its next decision. Its blocks and signal lights are derived from them. Every moving train is visited on every tick, in order of its number, which is the simple reference model of the first milestone. Nothing runs while no train moves or can change its mind.
 3. **Wreckage and damage (2b).** Not described or approved yet. Until then crashed trains hold the track until the player removes them.
 
-New track is a straight, an arc or two arcs that meet smoothly. Checks cover hand-computed layouts, 20,000 random curves and 150 random railways whose blocks and ways are compared with independent calculations.
+New track is a straight, an arc or two arcs that meet smoothly.
 
-Trains are checked against distances worked out by hand and with random traffic on 120 random railways. The random test compares occupied blocks with the track under each train, and tick-by-tick runs with long runs that reload midway.
 
 One rough measurement on 2026-12-24 (one core of a Xeon at 2.10 GHz, Release, .NET 11, 50 and 200 trains of nine vehicles on separate 20 km lines with a signal every 500 m) took 50 to 140 ns per train and tick and allocated about 10 bytes per train and tick. It did not cover congestion or dense junctions. One tick and picture update in the Godot client took about 2.5 ms for 100 trains of ten vehicles (same machine, Debug, no display).
 
@@ -199,10 +198,9 @@ Run from the root in PowerShell with .NET 11. The probe is a standalone experime
 
 ```powershell
 dotnet build -c Release
-dotnet run -c Release --no-build --project tests/Transport.DeterminismTests
 $env:DOTNET_TieredCompilation = '0'
 dotnet build benchmarks/WorldProbe -c Release
 1..3 | ForEach-Object { dotnet benchmarks/WorldProbe/bin/Release/net11.0/WorldProbe.dll }
 ```
 
-Record the commit, seed, environment, median and p95, bytes allocated, failed invariants and resulting decision for every follow-up. Promote reproducible failures into the executable tests.
+Record the commit, seed, environment, median and p95, bytes allocated, failed invariants and resulting decision for every follow-up.
