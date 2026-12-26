@@ -2,7 +2,7 @@ using Transport.World;
 
 namespace Transport.Presentation;
 
-public enum Thing : byte { Conifer, Leafy, DeadTree, Grass, Fern, Stone, Patch, Concrete, Flowers, Rubble, Reeds }
+public enum Thing : byte { Conifer, Leafy, DeadTree, Grass, Fern, Stone, Patch, Concrete, Flowers, Rubble, Reeds, Irises, Lilies }
 
 // None is the value of a map where a thing never appears and Full the value from which the map no longer holds it back.
 // Between them the chance changes evenly, so regions blend into each other. None can be the higher one.
@@ -49,6 +49,16 @@ public static class Planting
         new(Thing.Fern, 0.14, new Need(Wet, 0.55, 0.85)),
         new(Thing.Grass, 0.85, new(Wet, 0.02, 0.5), new(WorldMaps.Meadow, 0.3, 0.6)),
         new(Thing.Grass, 0.03)
+    ];
+
+    // Plants that stand in lakes, each between two distances from the shore in metres. One at most in every square of 3 m. They
+    // leave most of a shore free, and dry ones have none, so that water still looks like water.
+    public sealed record Belt(Rule Rule, double From, double To);
+    public static readonly Belt[] InWater =
+    [
+        new(new(Thing.Irises, 0.3, new(Wet, 0.15, 0.3), new(WorldMaps.Reedbeds, 0.42, 0.6)), 0.6, 3),
+        new(new(Thing.Reeds, 0.95, new(Wet, 0.15, 0.3), new(WorldMaps.Reedbeds, 0.48, 0.62)), 0.8, 8),
+        new(new(Thing.Lilies, 0.4, new(Wet, 0.15, 0.3), new(WorldMaps.Reedbeds, 0.5, 0.75)), 6, 17)
     ];
 
     // Swamps and sand have trees and plants of their own. Of everything else they keep only a share.

@@ -45,4 +45,31 @@ public static class Undergrowth
             yield return new(x, y, 0.7 + 0.8 * Unit(key ^ 4), (int)(Mix(key ^ 5) % 360), kind);
         }
     }
+
+    // Reeds, irises and water lilies in lakes. They are only a look, like everything here.
+    public static IEnumerable<Plant> InWater(ScenerySnapshot world, Window w, Relief? relief = null)
+    {
+        const int step = 3;
+        var water = (relief = world.Relief(relief)).Water;
+        if (water.IsDry) yield break;
+        uint seed = world.Seed ^ 0x3c6ef372u;
+        for (long j = (long)Math.Floor((double)w.Bottom / step); j * step < w.Top; j++)
+        for (long i = (long)Math.Floor((double)w.Left / step); i * step < w.Right; i++)
+        {
+            uint key = At(seed, i, j);
+            double x = (i + Unit(key ^ 1)) * step, y = (j + Unit(key ^ 2)) * step;
+            if (x < w.Left || y < w.Bottom || x >= w.Right || y >= w.Top || water.At(x, y) <= 0) continue;
+            double inside = water.Inside(x, y), chance = Unit(key ^ 3);
+            Thing? kind = null;
+            foreach (var belt in Planting.InWater)
+            {
+                if (inside < belt.From || inside > belt.To || (chance -= belt.Rule.At(world.Seed, x, y)) >= 0) continue;
+                kind = belt.Rule.Thing;
+                break;
+            }
+            if (kind == null || world.Built.Any(t => t.Path.Within(x, y, Setback)) || world.Sites.Any(s => s.Holds(x, y)) || world.Alignment?.Within(x, y, Setback) == true) continue;
+            // Reeds are the tallest.
+            yield return new(x, y, (kind == Thing.Reeds ? 1.1 : 0.8) + 0.5 * Unit(key ^ 4), (int)(Mix(key ^ 5) % 360), kind.Value);
+        }
+    }
 }

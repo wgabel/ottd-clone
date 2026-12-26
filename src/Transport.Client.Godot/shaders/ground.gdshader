@@ -145,7 +145,7 @@ vec3 lake(vec3 c, vec2 p, vec4 d, float inside, float metres, float much, float 
 	vec2 q = vec2(dot(p, WAY), dot(p, vec2(-WAY.y, WAY.x)));
 	float open = smoothstep(9.0, 16.0, inside), tone = noise(vec2(q.x * 0.10 - time * 0.07, q.y * 0.035) + 23.0) + (d.b - 0.5) * 0.25;
 	o *= 1.0 + wind * open * (tone > 0.62 ? 0.09 : tone < 0.38 ? -0.08 : 0.0);
-	float crest = noise(vec2((q.x - time * 0.6 + noise(p * 0.09 + 5.0) * 3.0) * 1.5, q.y * 0.07) + 17.0);
+	float crest = noise(vec2((q.x - time * 0.6 + noise(p * 0.09 + 5.0) * 3.0) * 2.1, q.y * 0.07) + 17.0);
 	float group = noise(vec2(q.x * 0.035 - time * 0.03, q.y * 0.035 + time * 0.045) + 3.0);
 	if (crest > 1.0 - 0.15 * open * smoothstep(0.45, 0.65, group)) o = mix(o, ripple, 0.5 * wind);
 	return mix(o, ripple, surf(p, d, inside, metres, time) * wind);

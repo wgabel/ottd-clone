@@ -513,15 +513,69 @@ internal static class Models
     }
 
     // Tall thin stalks in a clump, some with a dark head.
-    public static Sketch Reeds(Palette p, int kind)
+    // Lush ones stand in lakes, where thin stalks would get lost.
+    public static Sketch Reeds(Palette p, int kind, bool lush = false)
     {
         var s = new Sketch(90 + kind) { Wobble = 0, Rows = 2, Own = p.Reeds[0] };
-        for (int i = 0; i < 15; i++)
+        for (int i = 0; i < (lush ? 21 : 15); i++)
         {
             float a = s.Next(0, Mathf.Tau), r = 1.3f * MathF.Sqrt(s.Next(0, 1)), h = s.Next(1.3f, 2.7f), lean = s.Next(0.05f, 0.45f);
             Vector3 root = new(MathF.Cos(a) * r, -0.05f, MathF.Sin(a) * r), tip = root + new Vector3(MathF.Cos(a) * lean + 0.12f, h, MathF.Sin(a) * lean);
-            s.Stroke(root, tip, 0.13f, 1, s.Next(-0.12f, 0.12f), i % 3 == 0 ? p.Reeds[1] : p.Reeds[0]);
+            s.Stroke(root, tip, lush ? 0.2f : 0.13f, 1, s.Next(-0.12f, 0.12f), i % 3 == 0 ? p.Reeds[1] : p.Reeds[0]);
             if (i % 4 == 1) s.Stroke(root.Lerp(tip, 0.8f), root.Lerp(tip, 1.02f), 0.26f, 1, 0, p.Reeds[2]);
+        }
+        return s;
+    }
+
+    // Broad blades with a few flowers, for the edge of a lake.
+    public static Sketch Irises(Palette p)
+    {
+        var s = new Sketch(110) { Wobble = 0, Rows = 2, Own = p.Fern[0] };
+        for (int i = 0; i < 11; i++)
+        {
+            float a = i * 2.4f, r = MathF.Sqrt(i / 11f), h = s.Next(0.9f, 1.7f), lean = s.Next(0.15f, 0.55f);
+            Vector3 way = new(MathF.Cos(a), 0, MathF.Sin(a)), side = new(-way.Z * 0.13f, 0, way.X * 0.13f), root = way * r + Vector3.Down * 0.05f;
+            s.Faces([root - side, root + side, root + way * lean + Vector3.Up * h], i % 3 == 0 ? p.Fern[1] : p.Fern[0], Stuff.Leaf, 0.05f, 0.6f);
+            if (i % 4 != 1) continue;
+            var head = root + way * 0.1f + Vector3.Up * (h + 0.25f);
+            s.Stroke(root, head, 0.07f, 3, 0, p.Stems[0]);
+            for (int j = 0; j < 3; j++)
+            {
+                float t = a + Mathf.Tau * j / 3;
+                Vector3 petal = new(MathF.Cos(t) * 0.36f, -0.08f, MathF.Sin(t) * 0.36f), wide = new(-petal.Z * 0.5f, 0.06f, petal.X * 0.5f);
+                s.Faces([head, head + petal * 0.7f + wide, head + petal, head, head + petal, head + petal * 0.7f - wide], p.Petals[2], inked: 0);
+            }
+        }
+        return s;
+    }
+
+    // Round leaves with a notch that float on the water, and a pale flower on some.
+    public static Sketch Lilies(Palette p, int kind)
+    {
+        var s = new Sketch(120 + kind) { Wobble = 0, Rows = 2, Own = p.Fern[0] };
+        const int parts = 9;
+        for (int i = 0; i < 6 + kind; i++)
+        {
+            float a = i * 2.4f + kind, far = 1.9f * MathF.Sqrt((i + 0.3f) / (6 + kind)), r = s.Next(0.38f, 0.68f), notch = s.Next(0, Mathf.Tau);
+            // A little higher than the last one, so that leaves that overlap do not flicker.
+            Vector3 middle = new(MathF.Cos(a) * far, 0.06f + i * 0.012f, MathF.Sin(a) * far);
+            var corners = new List<Vector3>();
+            Vector3 Rim(int j)
+            {
+                float t = notch + 0.3f + (Mathf.Tau - 0.6f) * j / parts;
+                return middle + new Vector3(MathF.Cos(t) * r, 0, MathF.Sin(t) * r);
+            }
+            for (int j = 0; j < parts; j++) corners.AddRange([middle, Rim(j + 1), Rim(j)]);
+            s.Faces(corners, i % 3 == 0 ? p.Fern[1] : p.Fern[0], Stuff.Leaf, 0.07f, 0.6f);
+            if (i != 2 && (i != 5 || kind == 0)) continue;
+            var heart = middle + Vector3.Up * 0.16f;
+            for (int j = 0; j < 6; j++)
+            {
+                float t = notch + Mathf.Tau * j / 6;
+                Vector3 P(float turn, float reach, float up) => heart + new Vector3(MathF.Cos(turn) * reach, up, MathF.Sin(turn) * reach);
+                s.Faces([heart, P(t + 0.4f, 0.22f, 0.08f), P(t - 0.4f, 0.22f, 0.08f), P(t - 0.4f, 0.22f, 0.08f), P(t + 0.4f, 0.22f, 0.08f), P(t, 0.4f, 0.16f)], p.Petals[0], inked: 0);
+            }
+            s.Stroke(heart + new Vector3(-0.07f, 0.1f, 0), heart + new Vector3(0.07f, 0.1f, 0), 0.14f, 3, 0, p.Petals[1]);
         }
         return s;
     }
