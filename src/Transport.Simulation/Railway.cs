@@ -117,13 +117,13 @@ public sealed partial class Railway
         TrackPoint? start = Locate(from), end = Locate(to);
         var a = start is { } s0 ? PoseAt(s0) : new RailPose(from.X, from.Y, 0);
         var b = end is { } e0 ? PoseAt(e0) : new RailPose(to.X, to.Y, 0);
-        return Judge(start, a, end, b, () => (start, end) switch
+        return Price(Choose(start, a, end, b, () => (start, end) switch
         {
             (null, null) => [RailCurve.Straight(a.X, a.Y, b.X, b.Y)],
             ({ } s, null) => Headings(s).Select(h => RailCurve.From(h, b.X, b.Y)),
             (null, { } e) => Headings(e).Select(h => RailCurve.From(h, a.X, a.Y)?.Reversed()),
             ({ } s, { } e) => Headings(s).SelectMany(_ => Headings(e), (h, g) => RailCurve.Between(h, g.Reversed))
-        });
+        }));
     }
 
     // Where straight or curved track would run if the player points at these places. The same places always give whole steps.
@@ -164,13 +164,14 @@ public sealed partial class Railway
         return RailMap.Resolve(Tracks, at with { AtMm = Math.Min(Tracks[at.Track].Path.LengthMm, (at.AtMm + step / 2) / step * step) });
     }
 
-    public Proposal PreviewStraight(BuildPoint from, BuildPoint to) => Preview(Aim(from, to));
-    public Proposal PreviewCurve(BuildPoint from, BuildPoint corner, BuildPoint side) => Preview(Aim(from, corner, side));
+    public Proposal PreviewStraight(BuildPoint from, BuildPoint to) => Price(Guided(Aim(from, to)));
+    public Proposal PreviewCurve(BuildPoint from, BuildPoint corner, BuildPoint side) => Price(Guided(Aim(from, corner, side)));
 
     // How far the end of guided track may miss other track that it joins, in metres and as the cosine of an angle.
     private const double Miss = 0.1, MissAngle = 1 - 1e-4;
 
-    private Proposal Preview(Guide guide)
+    // Has no price yet.
+    private Proposal Guided(Guide guide)
     {
         var (first, second, end) = (guide.First, guide.Second, guide.End);
         var at = Locate(end.X, end.Y, Miss);
@@ -185,27 +186,17 @@ public sealed partial class Railway
         }
         double least = Math.Min(first, second) * (double)Math.Min(first, second) / Math.Max(first, second);
         if (second > 0 && least < Rules.MinRadius) refusal ??= $"Minimum radius {Rules.MinRadius} m. Here it would be {Math.Floor(least)} m";
-        return Judge(guide.At, guide.Start, at, end, () => [second > 0 ? RailCurve.Bend(guide.Start, end, first, second) :
+        return Choose(guide.At, guide.Start, at, end, () => [second > 0 ? RailCurve.Bend(guide.Start, end, first, second) :
             at != null ? RailCurve.Between(guide.Start, end) : new(guide.Start, (first * 1000L, 0))], refusal, 0.02);
     }
 
     // Slack is the share by which arcs may be tighter than the rules, for shapes whose own radius was already checked.
     // Applies the rules for new track to every shape between two places. The shortest one that passes wins.
-    private Proposal Judge(TrackPoint? start, RailPose a, TrackPoint? end, RailPose b, Func<IEnumerable<RailPath?>> shapes, string? refusal = null, double slack = 0) =>
-        Price(Choose(start, a, end, b, shapes, refusal, slack));
-
-    private Proposal Choose(TrackPoint? start, RailPose a, TrackPoint? end, RailPose b, Func<IEnumerable<RailPath?>> shapes, string? refusal, double slack)
+    private Proposal Choose(TrackPoint? start, RailPose a, TrackPoint? end, RailPose b, Func<IEnumerable<RailPath?>> shapes, string? refusal = null, double slack = 0)
     {
         long startHeight = 0, endHeight = 0;
         Proposal Reject(string reason, RailPath? path = null) => new(path, start, end, reason, startHeight, endHeight);
-        foreach (var joint in new[] { start, end })
-        {
-            if (joint is not { } j) continue;
-            if (Signals.Any(s => s.At == j)) return Reject("Remove the signal at this point first");
-            if (Stations.Any(s => s.At == j)) return Reject("A station stands here");
-            if (Depots.Any(d => d.At == j)) return Reject("A depot stands at this end of track");
-            if (Occupied(j)) return Reject(Busy);
-        }
+        if ((Barred(start) ?? Barred(end)) is { } barred) return Reject(barred);
         if (!Inside(a.X, a.Y) || !Inside(b.X, b.Y)) return Reject("Outside build area");
         if (double.Hypot(b.X - a.X, b.Y - a.Y) < Rules.MinTrack) return Reject($"Minimum length {Rules.MinTrack} m");
         // Track in open ground begins on the land. A joined end has the height of the other track.
@@ -226,6 +217,13 @@ public sealed partial class Railway
         }
         return Reject(reason!, paths[0]);
     }
+
+    // Why new track cannot join a place on existing track, or null. Open ground bars nothing.
+    private string? Barred(TrackPoint? joint) => joint is not { } j ? null :
+        Signals.Any(s => s.At == j) ? "Remove the signal at this point first" :
+        Stations.Any(s => s.At == j) ? "A station stands here" :
+        Depots.Any(d => d.At == j) ? "A depot stands at this end of track" :
+        Occupied(j) ? Busy : null;
 
     // Only a bend of hundreds of kilometres needs longer to separate.
     private const long LongestLeaving = 2_000_000, Sample = 500;
@@ -387,7 +385,7 @@ public sealed partial class Railway
     private string? Place(Proposal plan)
     {
         if (!plan.Valid) return plan.Error;
-        PayTrack(plan);
+        PayTrack(StationsFrom(Joined(plan)), plan.Steel, plan.Path!.LengthMm + plan.EarthworksMm);
         Change(Tracks.Add(new(plan.Path!, plan.Start, plan.End, plan.StartHeightMm, plan.EndHeightMm)), Signals);
         return null;
     }

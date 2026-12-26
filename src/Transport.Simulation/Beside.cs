@@ -1,0 +1,193 @@
+using System.Collections.Immutable;
+using Transport.World;
+
+namespace Transport.Simulation;
+
+// Several tracks that are laid together or not at all. Paired tracks run side by side, and the first is the one the player
+// draws. Otherwise each continues the one before it. An error belongs to the whole plan.
+public sealed record Plan(ImmutableArray<Proposal> Parts, string? Error, bool Paired = false, int Steel = 0, int SteelAtHand = 0)
+{
+    // Existing tracks whose stations pay as well.
+    internal ImmutableArray<int> Followed { get; init; } = [];
+    public bool Valid => Error is null && !Parts.IsEmpty;
+    public long LengthMm => Parts.Sum(p => p.Path!.LengthMm);
+    // A part of the price, as in a proposal.
+    public long EarthworksMm => Parts.Sum(p => p.EarthworksMm);
+    public long ClimbMm => Parts.IsEmpty ? 0 : (Paired ? Parts[0] : Parts[^1]).EndHeightMm - Parts[0].StartHeightMm;
+    public double Slope => Parts.Select(p => p.Slope).DefaultIfEmpty().Max();
+    public long CutMm => Parts.Select(p => p.CutMm).DefaultIfEmpty().Max();
+    public long FillMm => Parts.Select(p => p.FillMm).DefaultIfEmpty().Max();
+}
+
+// Track beside other track. Everything here lays ordinary track, which knows nothing about its neighbour afterwards.
+public sealed partial class Railway
+{
+    // How far from a track a chosen point still means the place beside it, in metres.
+    public int BesideReach => 2 * Rules.Beside;
+
+    // Where new track beside existing track would start or end, or null if no track is near. The height is that of its neighbour.
+    public (RailPose Pose, long HeightMm)? PreviewBeside(BuildPoint point)
+    {
+        if (Neighbour(point) is not { } n) return null;
+        var pose = Tracks[n.At.Track].Path.PointAt(n.At.AtMm);
+        return (pose.Offset(n.Side * Rules.Beside), Tracks[n.At.Track].HeightMm(n.At.AtMm));
+    }
+
+    // Checks new track that keeps the same distance from existing track between two places, on the side where the first one lies.
+    // It follows the shortest smooth way between them. Signals do not matter, because only the shape is followed.
+    public Plan PlanBeside(BuildPoint from, BuildPoint to)
+    {
+        Plan Reject(string reason) => new([], reason);
+        if (Neighbour(from) is not { } a) return Reject($"No track within {BesideReach} m of the start");
+        if (Neighbour(to) is not { } b) return Reject($"No track within {BesideReach} m of the end");
+        if (Map.FindRoute(a.At, b.At, signals: false) is not { } way) return Reject("No smooth line leads there. Follow one line");
+        if (way.Legs.IsEmpty) return Reject($"Minimum length {Rules.MinTrack} m");
+
+        // Signals, stations and junctions divide a track into legs. Here only its shape matters.
+        var legs = new List<(int Track, long From, long To)>();
+        foreach (var leg in way.Legs)
+            if (legs.Count > 0 && legs[^1] is var last && last.Track == leg.Track && last.To == leg.FromMm) legs[^1] = last with { To = leg.ToMm };
+            else legs.Add((leg.Track, leg.FromMm, leg.ToMm));
+
+        var line = new List<(RailPath Path, long From, long To)>();
+        foreach (var (track, begin, end) in legs)
+        {
+            var part = Tracks[track].Path.Part(Math.Min(begin, end), Math.Max(begin, end));
+            var next = (Path: begin < end ? part : part.Reversed(), From: Tracks[track].HeightMm(begin), To: Tracks[track].HeightMm(end));
+            // Level tracks become one, unless their joints are too rough for a single line.
+            if (line.Count > 0 && line[^1] is var last && last.From == last.To && next.From == last.To && next.To == next.From)
+            {
+                var whole = new RailPath(last.Path.PointAt(0), [.. last.Path.Spans.Concat(next.Path.Spans).Select(s => (s.LengthMm, s.Curvature))]);
+                if (RailCurve.Meets(whole.PointAt(whole.LengthMm), next.Path.PointAt(next.Path.LengthMm))) { line[^1] = (whole, last.From, last.To); continue; }
+            }
+            line.Add(next);
+        }
+
+        // The side belongs to the direction of the track at the start, which the way may leave backward.
+        bool along = Math.Cos(line[0].Path.PointAt(0).Angle - Tracks[a.At.Track].Path.PointAt(a.At.AtMm).Angle) > 0;
+        // The track that is followed counts as connected, because the new one often begins in open ground.
+        return Price(Settle(line, (along ? a.Side : -a.Side) * Rules.Beside), legs.Select(l => l.Track));
+    }
+
+    // Straight or curved track as the player draws it, with a second one on its left. Trains that keep right use that one to come back.
+    public Plan PlanDoubleStraight(BuildPoint from, BuildPoint to) => PlanDouble(Aim(from, to));
+    public Plan PlanDoubleCurve(BuildPoint from, BuildPoint corner, BuildPoint side) => PlanDouble(Aim(from, corner, side));
+
+    private Plan PlanDouble(Guide guide)
+    {
+        var drawn = Guided(guide);
+        if (drawn.Path is not { } path) return new([], drawn.Error, true);
+        // The second track is on the left, unless only the right continues a pair.
+        double offset = -Rules.Beside;
+        if (guide.At != null && Meeting(guide.Start.Offset(offset)).At == null && Meeting(guide.Start.Offset(-offset)).At != null) offset = -offset;
+        var second = Settle([(path, drawn.StartHeightMm, drawn.EndHeightMm)], offset);
+        return Price(new([drawn with { Error = null }, .. second.Parts], drawn.Error ?? second.Error, true), []);
+    }
+
+    // The place on track that a point beside it refers to, and the side where the point lies. Side is 1 toward greater angles and -1 toward smaller ones.
+    // Near an open end of track that already runs beside other track, it is the place from where that end can go on.
+    private (TrackPoint At, int Side)? Neighbour(BuildPoint point)
+    {
+        static int SideOf(RailPose p, double x, double y) => (y - p.Y) * Math.Cos(p.Angle) - (x - p.X) * Math.Sin(p.Angle) < 0 ? -1 : 1;
+        foreach (var end in OpenEnds.Select(e => PoseAt(e)).Select(p => (Pose: p, Distance: double.Hypot(p.X - point.X, p.Y - point.Y)))
+            .Where(e => e.Distance <= Rules.Snap).OrderBy(e => e.Distance))
+            for (int i = 0; i < Tracks.Length; i++)
+            {
+                var (mm, distance) = Tracks[i].Path.Nearest(end.Pose.X, end.Pose.Y);
+                if (Math.Abs(distance - Rules.Beside) > RailCurve.JoinTolerance) continue;
+                var pose = Tracks[i].Path.PointAt(mm);
+                if (Math.Abs(Math.Cos(pose.Angle - end.Pose.Angle)) > MissAngle) return (new(i, mm), SideOf(pose, end.Pose.X, end.Pose.Y));
+            }
+
+        TrackPoint? found = null;
+        double limit = BesideReach;
+        for (int i = 0; i < Tracks.Length; i++)
+        {
+            var (mm, distance) = Tracks[i].Path.Nearest(point.X, point.Y);
+            if (distance > limit || found != null && distance >= limit) continue;
+            (found, limit) = (new(i, mm), distance);
+        }
+        if (found is not { } at) return null;
+        int side = SideOf(Tracks[at.Track].Path.PointAt(at.AtMm), point.X, point.Y);
+        // Whole steps from the beginning of the track, except close to its ends. A rest shorter than the shortest track could not be laid,
+        // also when it lies on the inside of a bend.
+        long length = Tracks[at.Track].Path.LengthMm, step = Rules.Step * 1000L, rest = Math.Max(Rules.Snap * 1000L, Rules.MinTrack * 4000L / 3);
+        long place = Math.Min(at.AtMm, length - at.AtMm) < rest ? at.AtMm * 2 < length ? 0 : length : Math.Min(length, (at.AtMm + step / 2) / step * step);
+        return (at with { AtMm = place }, side);
+    }
+
+    // The track that new track leaving along a pose would join there. Track that lies there in another way is an error.
+    private (TrackPoint? At, string? Error) Meeting(RailPose leaving) =>
+        Locate(leaving.X, leaving.Y, Miss) is not { } at ? (null, null) :
+        Headings(at).Any(h => RailCurve.Meets(h, leaving)) ? (at, null) : (null, "Track overlap");
+
+    // Applies the rules for new track to a line moved sideways. Each piece comes with the heights of its neighbour at both ends.
+    private Plan Settle(IReadOnlyList<(RailPath Path, long From, long To)> line, double offset)
+    {
+        var paths = line.Select(l => l.Path.Beside(offset)).ToArray();
+        // The same slack as for guided track, whose arcs only approximate their ellipse.
+        double tightest = line.SelectMany(l => l.Path.Spans).Where(s => s.Curvature != 0).Select(s => (1 / s.Curvature - offset) * Math.Sign(s.Curvature)).DefaultIfEmpty(double.PositiveInfinity).Min();
+        string? error = tightest * 1.02 + 1e-6 < Rules.MinRadius ? $"The inner track of a bend needs a radius of {Rules.MinRadius} m. Here it would be {Math.Max(0, Math.Floor(tightest))} m" : null;
+        if (paths.Any(p => p == null)) return new([], error ?? "No smooth curve fits here");
+
+        var (first, last) = (paths[0]!.PointAt(0), paths[^1]!.PointAt(paths[^1]!.LengthMm));
+        var (start, startError) = Meeting(first);
+        var (end, endError) = Meeting(last.Reversed);
+        error ??= startError ?? endError ?? Barred(start) ?? Barred(end) ?? (Inside(first.X, first.Y) && Inside(last.X, last.Y) ? null : "Outside build area");
+        var parts = ImmutableArray.CreateBuilder<Proposal>();
+        for (int i = 0; i < paths.Length; i++)
+        {
+            var path = paths[i]!;
+            bool begins = i == 0, ends = i == paths.Length - 1;
+            // A joined end has the height of the other track.
+            long low = begins && start is { } s ? HeightMm(s) : line[i].From, high = ends && end is { } e ? HeightMm(e) : line[i].To;
+            long cut = 0, fill = 0;
+            if (path.LengthMm < Rules.MinTrack * 1000L) error ??= $"Minimum length {Rules.MinTrack} m";
+            if (!begins && !RailCurve.Meets(paths[i - 1]!.PointAt(paths[i - 1]!.LengthMm), path.PointAt(0))) error ??= "No smooth curve fits here";
+            error ??= Obstacle(path, begins ? start : null, ends ? end : null) ?? Terrain(new(path, null, null, low, high), out cut, out fill);
+            // Each piece joins the one before it, which will be the latest track by then.
+            parts.Add(new(path, begins ? start : new(Tracks.Length + i - 1, paths[i - 1]!.LengthMm), ends ? end : null, null, low, high, cut, fill));
+        }
+        if (error == null && Returns([.. paths.SelectMany(p => p!.Spans)])) error = "Track overlap. The new track would come too close to itself";
+        return new(parts.ToImmutable(), error);
+    }
+
+    // Whether a line comes back to within the clearance of itself. Only one that turns by more than half a circle can.
+    private bool Returns(RailSpan[] spans)
+    {
+        double angle = 0, least = 0, most = 0;
+        foreach (var span in spans)
+        {
+            angle += span.Curvature * span.LengthMm / 1000;
+            (least, most) = (Math.Min(least, angle), Math.Max(most, angle));
+        }
+        if (most - least <= Math.PI) return false;
+        // Closer along the line than this, two places are near each other anyway.
+        long apart = (long)(Rules.TrackSpacing * 2000);
+        for (int i = 0; i < spans.Length; i++)
+            for (long mm = 0; mm <= spans[i].LengthMm; mm += 1000)
+            {
+                var p = spans[i].At(mm);
+                long before = -mm;
+                for (int k = i; k < spans.Length; before += spans[k++].LengthMm)
+                {
+                    long skip = Math.Max(0, apart - before);
+                    if (skip < spans[k].LengthMm && new RailSpan(spans[k].At(skip), spans[k].LengthMm - skip, spans[k].Curvature).Within(p.X, p.Y, Rules.TrackSpacing)) return true;
+                }
+            }
+        return false;
+    }
+
+    // Return an explanation if nothing was placed.
+    public string? PlaceBeside(BuildPoint from, BuildPoint to) => Place(PlanBeside(from, to));
+    public string? PlaceDoubleStraight(BuildPoint from, BuildPoint to) => Place(PlanDoubleStraight(from, to));
+    public string? PlaceDoubleCurve(BuildPoint from, BuildPoint corner, BuildPoint side) => Place(PlanDoubleCurve(from, corner, side));
+
+    private string? Place(Plan plan)
+    {
+        if (!plan.Valid) return plan.Error;
+        PayTrack(StationsFor(plan), plan.Steel, plan.LengthMm + plan.EarthworksMm);
+        Change(Tracks.AddRange(plan.Parts.Select(p => new RailTrack(p.Path!, p.Start, p.End, p.StartHeightMm, p.EndHeightMm))), Signals);
+        return null;
+    }
+}

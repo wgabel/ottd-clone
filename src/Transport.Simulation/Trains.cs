@@ -463,6 +463,8 @@ public sealed partial class Railway
 
     // Speed that a full train can hold on the way up a piece of new track, in micrometres per tick.
     public long FullTrainUm(Proposal p) => p.Path is null ? TopSpeedUm : Climbing(Math.Abs(p.EndHeightMm - p.StartHeightMm), p.Path.LengthMm, 1, 1);
+    // The slowest of several tracks.
+    public long FullTrainUm(Plan plan) => plan.Parts.Select(FullTrainUm).DefaultIfEmpty(TopSpeedUm).Min();
 
     // Advances the railway from one tick to a later one. Once nothing moves, nothing will move until the next command.
     public void Run(long from, long ticks)

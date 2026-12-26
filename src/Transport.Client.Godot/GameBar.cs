@@ -6,7 +6,7 @@ using Transport.Simulation;
 
 internal enum Tool { Track, Signals, Stations, Depots, Remove }
 // How the track tool lays track.
-internal enum Laying { Straight, Curved, Free }
+internal enum Laying { Straight, Curved, Free, Beside }
 
 // The bar at the bottom: tools, trains, contracts and the view. Holds no game state.
 internal partial class GameBar : SlideBar
@@ -26,12 +26,13 @@ internal partial class GameBar : SlideBar
     [
         (Laying.Straight, Picture.Straight, "Straight", "Straight track in steps\nClick where it starts, then where it ends"),
         (Laying.Curved, Picture.Curved, "Bend", "Bend of 90 degrees in steps\nClick the start, the corner and the end. Equal lines give a circle"),
-        (Laying.Free, Picture.Free, "Free", "Free track\nClick where it starts and ends. The shortest smooth shape is chosen")
+        (Laying.Free, Picture.Free, "Free", "Free track\nClick where it starts and ends. The shortest smooth shape is chosen"),
+        (Laying.Beside, Picture.Beside, "Beside", "Track beside other track\nClick next to a track, then farther along it. The new track follows every bend")
     ];
     public static string Title(Tool tool) => Of(tool).Name;
     private static (Tool Tool, Picture Icon, string Name, string Key, string Hint) Of(Tool tool) => Tools.First(t => t.Tool == tool);
 
-    public event Action? UndoRequested, MapRequested, HomeRequested, ContractsToggled;
+    public event Action? UndoRequested, MapRequested, HomeRequested, ContractsToggled, DoubleToggled;
     public event Action<Tool>? ToolChosen;
     public event Action<Laying>? LayingChosen;
     public event Action<int>? TrainChosen;
@@ -55,6 +56,7 @@ internal partial class GameBar : SlideBar
 
         Large(Picture.Track, "Track", Of(Tool.Track).Hint, () => ToolChosen?.Invoke(Tool.Track));
         foreach (var (way, icon, name, hint) in Ways) Add(track, icon, name, "", hint, () => LayingChosen?.Invoke(way), true);
+        Add(track, Picture.Double, "Double", "", "Two tracks at once, straight or in a bend\nThe second runs on the left, so that trains can keep right.\nPlace one-way signals to make them do it", () => DoubleToggled?.Invoke(), true);
         AddTool(track, Tool.Remove);
         Add(track, Picture.Undo, "Undo", "Z", "Undo (Z)\nRemoves the latest track", () => UndoRequested?.Invoke(), true);
 
@@ -97,7 +99,7 @@ internal partial class GameBar : SlideBar
         }
     }
 
-    public void Display(Tool? tool, Laying laying, bool full, int offered, bool contracts, bool undo, IReadOnlyList<TrainView> all)
+    public void Display(Tool? tool, Laying laying, bool twice, bool full, int offered, bool contracts, bool undo, IReadOnlyList<TrainView> all)
     {
         if (tool != held)
         {
@@ -108,6 +110,14 @@ internal partial class GameBar : SlideBar
         }
         foreach (var (each, icon, _, _, _) in Tools) this[icon].Lit = each == tool || each == Tool.Track && track.Visible;
         foreach (var (way, icon, _, _) in Ways) this[icon].Lit = way == laying && tool == Tool.Track;
+        // Only straight and curved track can be double.
+        bool pairs = laying is Laying.Straight or Laying.Curved;
+        this[Picture.Double].Lit = twice && pairs && tool == Tool.Track;
+        if (this[Picture.Double].Disabled == pairs)
+        {
+            this[Picture.Double].Disabled = !pairs;
+            this[Picture.Double].QueueRedraw();
+        }
         this[Picture.Buildings].Lit = buildings.Visible || tool is Tool.Stations or Tool.Depots;
         this[Picture.Train].Lit = trains.Visible;
         this[Picture.View].Lit = view.Visible;

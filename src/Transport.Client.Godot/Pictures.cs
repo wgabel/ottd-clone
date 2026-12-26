@@ -8,7 +8,7 @@ using Resource = Transport.Simulation.Resource;
 internal enum Picture
 {
     // Tools and what they build.
-    Track, Signal, Buildings, Station, Depot, Remove, Undo, Straight, Curved, Free,
+    Track, Signal, Buildings, Station, Depot, Remove, Undo, Straight, Curved, Free, Beside, Double,
     // Lists and views.
     Train, Contracts, View, Left, Right, Map, Home,
     // Time and the game.
@@ -84,6 +84,21 @@ internal static class Pictures
             p.Fill(p.Ink, 2, 7.5f, 11, 0.5f, 11, 14.5f);
         }),
         // Track between the places where the player clicks.
+        // New track with its places to click, along track that is there already.
+        [Picture.Beside] = new(Track, p =>
+        {
+            p.Arc(p.Color("7f8f86"), 3, 29, 29, 26, 1, 1.5f);
+            p.Arc(p.Ink, 4, 29, 29, 15, 1.05f, 1.45f);
+            Ends(p, 14.2f, 26.7f, 26.7f, 14.2f);
+        }),
+        // Two tracks with the way that trains take on each.
+        [Picture.Double] = new(Track, p =>
+        {
+            p.Line(p.Ink, 3.4f, 8, 26, 8, 10);
+            p.Fill(p.Ink, 8, 2, 13, 11, 3, 11);
+            p.Line(p.Ink, 3.4f, 20, 2, 20, 18);
+            p.Fill(p.Ink, 20, 26, 15, 17, 25, 17);
+        }),
         [Picture.Straight] = new(Track, p =>
         {
             p.Line(p.Ink, 4, 5, 23, 23, 5);

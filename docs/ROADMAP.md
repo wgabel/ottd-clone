@@ -48,6 +48,12 @@ Approved on 2026-12-25 and implemented in the Godot client. Every action has an 
 
 Approved on 2026-12-26 and implemented headlessly, in the CLI and in the Godot client. The player chooses between straight, curved and [free track](../README.md#lay-track). Straight and curved track follows guiding lines in steps of 10 m and 15 degrees. A bend always turns by 90 degrees and is a quarter of an ellipse, which is a circle when both lines are equally long. The same decision replaced the limit of 30 m within which a branch had to leave its track. Joined tracks may now stay close until they have separated.
 
+### Track beside track
+
+Approved on 2026-12-26 and implemented headlessly, in the CLI and in the Godot client. **Beside** follows existing track at a distance of 10 m, and **double** lays two straight or curved tracks at once. The distance is a rule of the world. Both make [ordinary track](../README.md#lay-track). The owner also decided that stations connected to the followed track pay for the new one, because it often begins in open ground.
+
+Ideas for later, each of which needs its own approval: a tool that places signals at even distances, stamps for turning loops and one-way roundabouts, and tracks that cross.
+
 ### Sprint 1
 
 Approved on 2026-12-25. Implemented headlessly, in the CLI and in the Godot client. [Sprint 2](#sprint-2) replaced its trade, contracts and goal. It asked whether it is fun to connect places and choose cards that let you connect more. Build a line, deliver, choose a card, build further.

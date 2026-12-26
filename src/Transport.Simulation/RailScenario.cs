@@ -25,6 +25,8 @@ public sealed record RailScenario
     // Straight and curved track comes in whole steps of this length. In open ground it leaves in steps of this angle, in degrees.
     public int Step { get; init; } = 10;
     public int StepAngle { get; init; } = 15;
+    // Distance between the middles of tracks that are laid beside each other. A whole step keeps their ends in line with other track.
+    public int Beside { get; init; } = 10;
 
     // How high the mountains are and where they turn to rock, which nobody can build on. A new world chooses the mountains.
     // Without a choice the land is flat.
@@ -79,6 +81,7 @@ public sealed record RailScenario
     {
         if (Width is <= 0 || Height is <= 0 || MinTrack <= 0 || MinRadius <= 0 || Snap < 0 || Step <= 0 || StepAngle is <= 0 or > 90 || 90 % StepAngle != 0 || Clearance <= 0)
             throw new ArgumentException("Expected positive dimensions and track parameters, a nonnegative snap and a step angle that divides 90 degrees.");
+        if (Beside <= TrackSpacing) throw new ArgumentException($"Tracks beside each other must be more than {TrackSpacing} m apart, which is the clearance and a little more.");
         if (!Enum.IsDefined(Mountains) || RockHeight <= 0 || RockSlope <= 0 || MaxSlope < 0 || MaxDigging < 0)
             throw new ArgumentException("Expected positive rock limits and a nonnegative slope and digging limit.");
         if (!Enum.IsDefined(Lakes)) throw new ArgumentException("Expected a known amount of lakes.");

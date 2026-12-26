@@ -115,6 +115,25 @@ public sealed class RailPath
     public RailPath Reversed() => new(PointAt(LengthMm).Reversed,
         Spans.Reverse().Select(s => (s.LengthMm, -s.Curvature)).ToArray());
 
+    // The line that keeps the same distance from this one, toward greater angles if positive. Straights stay straight and arcs keep
+    // their centre. Null if a bend is too tight to have such a line on its inside.
+    public RailPath? Beside(double offset)
+    {
+        var pieces = new List<(long, double)>();
+        foreach (var span in Spans)
+        {
+            double share = 1 - span.Curvature * offset;
+            if (share <= 0) return null;
+            double curvature = span.Curvature / share;
+            long mm = Math.Max(1, (long)Math.Round(span.LengthMm * share));
+            // Rounding must not turn half a circle into more.
+            if (Math.Abs(curvature) * mm / 1000 > Math.PI) mm--;
+            if (mm == 0) return null;
+            pieces.Add((mm, curvature));
+        }
+        return new(PointAt(0).Offset(offset), [.. pieces]);
+    }
+
     // The same line between two distances.
     public RailPath Part(long from, long to)
     {

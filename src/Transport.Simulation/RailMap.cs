@@ -152,8 +152,8 @@ public sealed class RailMap
     }
 
     // Shortest way for a train that never reverses. Trains on the way do not matter here.
-    // Towards keeps only departures within a right angle of that heading.
-    public RailRoute? FindRoute(TrackPoint from, TrackPoint to, double? towards = null)
+    // Towards keeps only departures within a right angle of that heading. Without signals one-way signals let everything pass.
+    public RailRoute? FindRoute(TrackPoint from, TrackPoint to, double? towards = null, bool signals = true)
     {
         if (Resolve(tracks, from) == Resolve(tracks, to)) return new([], 0);
         var goals = At(to).ToArray();
@@ -180,7 +180,7 @@ public sealed class RailMap
         {
             var (node, after) = state % 2 == 0 ? ends[state / 2] : starts[state / 2];
             // A train that arrives from the After side travels backward past a signal.
-            if (node.Signal is { } way && way != SignalWay.Both && way == (after ? SignalWay.Forward : SignalWay.Backward)) return;
+            if (signals && node.Signal is { } way && way != SignalWay.Both && way == (after ? SignalWay.Forward : SignalWay.Backward)) return;
             foreach (var next in node.Side(!after))
             {
                 int entered = 2 * next.Piece + (next.AtEnd ? 1 : 0);
