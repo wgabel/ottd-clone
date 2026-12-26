@@ -6,13 +6,33 @@ namespace Transport.Presentation;
 // the bottom of a gully and smallest on the ridge beside it. Across is zero at both. Both are zero where nothing is carved.
 public readonly record struct Gully(double Across, double Down);
 
+// How gullies look, in metres. The values here are those of the game and only the mountain workshop tries others.
+public sealed record GullyRecipe
+{
+    public static readonly GullyRecipe Game = new();
+    // Without gullies rock is a smooth surface.
+    public bool Gullies { get; init; } = true;
+    // Distance between the gullies of three sizes and how deep they are.
+    public double LargeSize { get; init; } = 42;
+    public double LargeDepth { get; init; } = 12;
+    public double MediumSize { get; init; } = 20;
+    public double MediumDepth { get; init; } = 6;
+    public double SmallSize { get; init; } = 9.5;
+    public double SmallDepth { get; init; } = 2.6;
+    // How far they bend to the sides on the way down.
+    public double Wander { get; init; } = 3.5;
+
+    internal (double Size, double Depth)[] Sizes => Gullies ? [(LargeSize, LargeDepth), (MediumSize, MediumDepth), (SmallSize, SmallDepth)] : [];
+}
+
 // Gullies in bare rock, for pictures only. They run down the slope, and small ones run into large ones. Nothing flows here:
 // it is a formula of the place, so tiles need not know each other. The idea comes from the erosion filter of Clay John, Felix
 // Westin and Rune Skovbo Johansen, https://blog.runevision.com/2026/03/fast-and-gorgeous-erosion-filter.html. The code is our own.
-public sealed class Erosion(Relief land)
+public sealed class Erosion(Relief land, GullyRecipe? recipe = null)
 {
     // Distance between the gullies in metres and how deep they are.
-    private static readonly (double Size, double Depth)[] sizes = [(42, 12), (20, 6), (9.5, 2.6)];
+    private readonly (double Size, double Depth)[] sizes = (recipe ?? GullyRecipe.Game).Sizes;
+    private readonly double wander = (recipe ?? GullyRecipe.Game).Wander;
 
     // What is needed to draw one square of the land: the heights of 16 corners in and around it and the slopes at its own four.
     private sealed record Square(long I, long J, double[] Heights, Corner P, Corner Q, Corner R, Corner S);
@@ -42,7 +62,7 @@ public sealed class Erosion(Relief land)
         // Only the direction counts. Land is rounded near summits, but it will not be once it is carved.
         (sx, sy) = (sx / steep * 0.8, sy / steep * 0.8);
         // Water never runs quite straight.
-        double wx = x + 3.5 * Math.Sin(y / 8 + 2 * Math.Sin(x / 31)), wy = y + 3.5 * Math.Sin(x / 9 + 2 * Math.Sin(y / 27));
+        double wx = x + wander * Math.Sin(y / 8 + 2 * Math.Sin(x / 31)), wy = y + wander * Math.Sin(x / 9 + 2 * Math.Sin(y / 27));
         for (int i = 0; i < sizes.Length; i++)
         {
             var (size, depth) = sizes[i];

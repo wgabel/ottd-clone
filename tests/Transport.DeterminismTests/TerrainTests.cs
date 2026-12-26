@@ -24,6 +24,9 @@ internal static class TerrainTests
         RandomTrack();
         Growth();
         Drawing();
+        Recipes();
+        Massifs();
+        WideViews();
     }
 
     private static void Land()
@@ -271,7 +274,7 @@ internal static class TerrainTests
                 }
             }
             if (mesh.Corners.Any(c => c.Large != default && c.Bare <= 1)) throw new Exception("Gully in land that can be built on");
-            if (mesh.Top > new LandShape(Mountains.Medium).Highest) throw new Exception("Rock is drawn too high");
+            if (mesh.Top > new Relief(Seed, new(Mountains.Medium)).Highest) throw new Exception("Rock is drawn too high");
         }
         Check(joints > 100 && carved > 1000, $"no gaps between fine and coarse land at {joints} places, and {carved} corners of gullies only in rock");
         Check(shared > 60 && moved > 1000, $"drawn land matches the rules, {shared} shared corners and {moved} in cuttings and banks");
@@ -293,7 +296,7 @@ internal static class TerrainTests
 
         // A line of sight stops at the first land in its way.
         var random = new Random(3);
-        int highest = land.IsFlat ? 0 : new LandShape(Mountains.Medium).Highest;
+        int highest = land.IsFlat ? 0 : new Relief(Seed, new(Mountains.Medium)).Highest;
         for (int i = 0; i < 300; i++)
         {
             double turn = random.NextDouble() * Math.Tau, x = 8420 + random.Next(-300, 300), y = 10000 + random.Next(-300, 300), rx = Math.Cos(turn) * 0.9, ry = Math.Sin(turn) * 0.9;
@@ -309,6 +312,145 @@ internal static class TerrainTests
         Check(new LandMesh(flat, new(0, 0, 256, 256)) is { Triangles.Count: 0 } && flat.At(0, 0) == default, "flat land needs no triangles");
         var tall = new Relief(Seed, new(Mountains.Tall));
         double top = Regions.SelectMany(r => Enumerable.Range(0, 10000).Select(i => tall.At(r.X + i % 100 * 24, r.Y + i / 100 * 24).Height)).Max();
-        Check(top > 200 && top <= new LandShape(Mountains.Tall).Highest, "no land is higher than promised");
+        Check(top > 200 && top <= tall.Highest, "no land is higher than promised");
+    }
+
+    // The workshop of the desktop game tries other numbers. The game always uses the same ones.
+    private static void Recipes()
+    {
+        const int side = 72;
+        int[] Heights(MountainRecipe? recipe, out Relief land, int side = side)
+        {
+            var made = land = new Relief(Seed, new(Mountains.Medium), recipe);
+            return [.. Regions.AsParallel().AsOrdered().SelectMany(r => Enumerable.Range(0, side * side).Select(i => (int)Math.Round(made.Corner(r.X / 8 + i % side - side / 2, r.Y / 8 + i / side - side / 2).Height * 1000)))];
+        }
+        // A fingerprint of 160,000 corners, taken before the numbers became a recipe.
+        ulong print = Heights(null, out _, 200).Aggregate(14695981039346656037, (hash, h) => unchecked((hash ^ (uint)h) * 1099511628211));
+        Check(print == 0xa2012bf575c617c3, $"the land of the game has not moved, {print:x}");
+
+        var game = MountainRecipe.Game;
+        var usual = Heights(null, out _);
+        (string Step, MountainRecipe Without)[] steps =
+        [
+            ("regions", game with { Regions = false }), ("kinds", game with { Kinds = false }), ("valleys", game with { Valleys = false }), ("hills", game with { Hills = false }),
+            ("ranges", game with { Ranges = false }), ("crags", game with { Crags = false }), ("peaks", game with { Peaks = false }), ("blending", game with { Blending = false }),
+            ("grooves", game with { Grooves = false }), ("ledges", game with { Ledges = false }), ("terraces", game with { Terraces = false })
+        ];
+        foreach (var (step, without) in steps)
+        {
+            var heights = Heights(without, out var land);
+            if (heights.SequenceEqual(usual)) throw new Exception($"Nothing changes without {step}");
+            if (heights.Max() > land.Highest * 1000) throw new Exception($"Too high without {step}");
+        }
+        Check(true, $"each of {steps.Length} steps can be left out");
+
+        // The ends of the sliders. Every summit reaches down to its foot, except where the plain cuts it off.
+        MountainRecipe[] extremes =
+        [
+            game with { PeakHeight = 450, PeakSteepness = 0.6, PeakSpacing = 150, PeakRarity = 0, Valleys = false }, game with { CragHeight = 250, CragSteepness = 0.6, CragSpacing = 70, Valleys = false },
+            game with { RangeHeight = 350, RangeSides = 150, RangeSharpness = 1, Valleys = false }, game with { HillHeight = 200, Swell = 100, Valleys = false, Peaks = false, Crags = false, Ranges = false },
+            game with { Blend = 5, LedgeHeight = 60, LedgeStrength = 1, TerraceHeight = 80 }, game with { Regions = false, Kinds = false, Valleys = false, PeakSides = 9, PeakRidged = 0 }
+        ];
+        foreach (var recipe in extremes)
+        {
+            int top = Heights(recipe, out var land).Max();
+            if (top > land.Highest * 1000 || top < 50000) throw new Exception($"Highest land {top} mm, promised {land.Highest} m, with {recipe}");
+        }
+        var smooth = game with { PeakHeight = 450, PeakSteepness = 0.6, PeakSpacing = 150, PeakRarity = 0, PeakRidged = 0, Valleys = false, Ledges = false, Grooves = false, Terraces = false, Crags = false, Ranges = false, Hills = false };
+        var whole = Heights(smooth, out _);
+        double steepest = Enumerable.Range(0, whole.Length).Where(i => i % side > 0 && whole[i] > 0 && whole[i - 1] > 0).Max(i => Math.Abs(whole[i] - whole[i - 1]) / 8000d);
+        Check(steepest < 3, $"summits at the ends of the sliders are whole and not too high, steepest {steepest:F2}");
+    }
+
+    // The new way to make mountains, so far only for the workshop. Details must follow the main shape.
+    private static void Massifs()
+    {
+        const int side = 340;
+        var usual = MassifRecipe.Usual;
+        var plain = usual with { Spurs = false, Bumps = false, Crags = false, Grooves = false, Ledges = false, Tables = false };
+        double[] Heights(LandRecipe recipe, int part = side)
+        {
+            var land = new Relief(Seed, new(Mountains.Medium), recipe);
+            var heights = Regions.AsParallel().AsOrdered().SelectMany(r => Enumerable.Range(0, part * part).Select(i => land.Corner(r.X / 8 + i % part - part / 2, r.Y / 8 + i / part - part / 2).Height)).ToArray();
+            if (heights.Max() > land.Highest || heights.Max() < 40) throw new Exception($"Highest land {heights.Max()} m, promised {land.Highest} m, with {recipe}");
+            return heights;
+        }
+        var all = Heights(usual);
+        var shape = Heights(plain);
+        // The highest place within 200 m is a summit. Each stands on the highest third of the main shape, small ones too.
+        int summits = 0, walls = 0, edges = 0;
+        double lowest = 1;
+        var sorted = shape.Order().ToArray();
+        for (int r = 0; r < Regions.Length; r++)
+            for (int j = 25; j < side - 25; j++)
+                for (int i = 25; i < side - 25; i++)
+                {
+                    int k = (r * side + j) * side + i;
+                    double h = all[k];
+                    if (h == 0 != (all[k + 1] == 0)) { edges++; if (Math.Max(h, all[k + 1]) > 3) walls++; }
+                    if (h < 80) continue;
+                    bool top = true;
+                    for (int v = -25; v <= 25 && top; v++) for (int u = -25; u <= 25 && top; u++) top = all[k + v * side + u] <= h;
+                    if (!top) continue;
+                    summits++;
+                    int place = Array.BinarySearch(sorted, shape[k]);
+                    lowest = Math.Min(lowest, (place < 0 ? ~place : place) / (double)sorted.Length);
+                }
+        Check(summits > 10 && lowest > 2 / 3d, $"all {summits} summits stand on the highest {1 - lowest:P0} of the main shape");
+        Check(edges > 100 && walls == 0, $"mountains fade out at {edges} edges of the plain");
+
+        // Hills belong to the foot of the mountains. Neither their height nor their size may move land above them.
+        var bare = Heights(plain);
+        int raised = 0;
+        foreach (var (high, size) in new[] { (50, 165), (190, 60), (190, 500) })
+        {
+            var hills = Heights(plain with { Bumps = true, BumpHeight = high, BumpSize = size });
+            for (int k = 0; k < bare.Length; k++)
+            {
+                if (hills[k] != bare[k]) raised++;
+                if (bare[k] >= high ? hills[k] != bare[k] : hills[k] < bare[k] || hills[k] > high + 0.01) throw new Exception($"Hills up to {high} m change land from {bare[k]} to {hills[k]} m");
+            }
+        }
+        Check(raised > 10000, "hills raise only land below their height");
+
+        const int small = 72;
+        var few = Heights(usual, small);
+        MassifRecipe[] without =
+        [
+            usual with { Regions = false }, usual with { Shape = false }, usual with { Profile = false }, usual with { Spurs = false }, usual with { Ridges = true }, usual with { Bumps = false },
+            usual with { Crags = true }, usual with { Grooves = true }, usual with { Ledges = false }, usual with { Tables = false }
+        ];
+        foreach (var recipe in without) if (Heights(recipe, small).SequenceEqual(few)) throw new Exception($"Nothing changes with {recipe}");
+        MassifRecipe[] ends =
+        [
+            usual with { Height = 600, BumpHeight = 200, Crags = true, CragHeight = 150, Steepness = 1, SpurSize = 100, SpurShrink = 0.8 }, usual with { Height = 600, Steepness = 5, Ridges = true, RidgeDepth = 0.95, ShapeSize = 300, SpurDepth = 0.95, SpurVariation = 1, SpurBranching = 3 },
+            usual with { Height = 50, TableShare = 1, TableHeight = 200 }, usual with { Profile = false, LedgeHeight = 150, LedgeSize = 20, LedgeStrength = 1, GrooveDepth = 0 }, usual with { LedgeHeight = 150, LedgeSize = 600, LedgeStrength = 1 }
+        ];
+        foreach (var recipe in ends) Heights(recipe, small);
+        Check(Heights(usual with { }, small).SequenceEqual(few), "every step of the new mountains can be left out and none rises too high");
+    }
+
+    // Very wide views have fewer corners, but those stand exactly on the land of the rules.
+    private static void WideViews()
+    {
+        int count = 0;
+        foreach (LandRecipe recipe in new LandRecipe[] { MountainRecipe.Game, MassifRecipe.Usual })
+            foreach (var region in Regions)
+            foreach (int step in new[] { 16, 32 })
+            {
+                var land = new Relief(Seed, new(Mountains.Medium), recipe);
+                var (x, y) = (region.X / 1024 * 1024, region.Y / 1024 * 1024);
+                WideLand left = new(land, new(x - 1024, y, x, y + 1024), step), right = new(land, new(x, y, x + 1024, y + 1024), step);
+                foreach (var c in left.Corners.Concat(right.Corners))
+                {
+                    if (c.Height != land.Corner((long)c.X / 8, (long)c.Y / 8).Height) throw new Exception($"Wide land differs at {c.X}, {c.Y}");
+                    count++;
+                }
+                // Raised land goes on in the next window without a gap.
+                var border = right.Corners.Where(c => c.X == x).ToDictionary(c => c.Y, c => c.Height);
+                if (left.Corners.Any(c => c.X == x && c.Height > 0 && (!border.TryGetValue(c.Y, out double h) || h != c.Height))) throw new Exception("Gap between wide windows");
+                if (left.Triangles.Count > 6 * (1024 / step) * (1024 / step)) throw new Exception("Too many triangles");
+            }
+        Check(count > 5000 && new WideLand(new(Seed, default), new(0, 0, 1024, 1024), 32).Triangles.Count == 0, $"wide views stand on the land at {count} corners and have no gaps");
     }
 }
