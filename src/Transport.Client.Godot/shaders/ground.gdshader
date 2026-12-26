@@ -279,6 +279,90 @@ vec3 dented(vec3 c, vec2 spot, vec2 p, vec4 d, float metres) {
 	return c;
 }
 
+// The worn ground around actors, painted by hand in ActorGround.cs. A yard holds where an actor stands, how far it is turned and its
+// kind. Its picture holds bare earth, dust, how close a road is and what is special: slag, paving, crops or a furrow.
+uniform sampler2DArray yard_maps : repeat_disable, filter_linear;
+uniform vec4 yards[32];
+uniform int yard_count = 0;
+const float YARD = 112.0;
+const int COAL = 0, IRON = 1, WORKS = 2, CITY = 3, SCRAP = 6, WRECK = 7;
+
+// Slag that ran out over the land and cooled, 1 in the middle of a tongue. Slope is above 0 on the side of the sun.
+vec3 slagged(vec3 c, vec2 p, vec4 d, float much, float slope, float hot, float metres) {
+	float lump = noise(p * 0.42 + 5.0) * 0.6 + noise(p * 1.15 + 40.0) * 0.4 + (d.b - 0.5) * 0.12, detail = 1.0 - smoothstep(0.4, 1.4, metres);
+	// Scorched earth around it.
+	if (much < 0.5) return much > 0.24 ? mix(c, mix(earth[0], tone_deep, 0.45), much > 0.36 ? 0.75 : d.b > 0.45 ? 0.5 : 0.0) : c;
+	vec3 crust = mix(earth[0], tone_deep, 0.62) * vec3(0.92, 0.80, 0.80);
+	vec3 s = lump < 0.42 ? crust * 0.74 : lump < 0.60 ? crust : mix(crust, stone[1], 0.24);
+	// The edge of a tongue is steep: light towards the sun and dark on the other side.
+	if (much < 0.86) s = slope > 0.03 ? mix(s, stone[1], 0.42) : slope < -0.03 ? s * 0.62 : s;
+	// Cracks. Close to the furnaces it is still hot below them.
+	float crack = abs(noise(p * vec2(0.23, 0.17) + 71.0) - 0.5), glowing = hot * smoothstep(0.62, 1.0, much);
+	if (crack < 0.030 * detail + 0.02 * glowing) s = glowing > 0.3 + 0.4 * noise(p * 0.2 + 13.0) ? mix(vec3(0.72, 0.36, 0.18), vec3(0.93, 0.62, 0.28), step(crack, 0.014)) : mix(s, tone_deep * 0.6, 0.7 * detail);
+	return s;
+}
+
+vec3 worn(vec3 c, vec2 spot, vec2 p, vec4 d, float v, float metres) {
+	for (int i = 0; i < yard_count; i++) {
+		vec2 o = spot - yards[i].xy;
+		if (dot(o, o) > YARD * YARD) continue;
+		float s = sin(yards[i].z), t = cos(yards[i].z), detail = 1.0 - smoothstep(0.25, 0.8, metres);
+		int kind = int(yards[i].w + 0.5);
+		vec2 q = vec2(o.x * t - o.y * s, o.x * s + o.y * t);
+		vec4 m = textureLod(yard_maps, vec3(q / (2.0 * YARD) + 0.5, float(kind)), 0.0);
+		// Edges are torn by dabs, like those of every other ground.
+		float torn = (d.b - 0.5) * 0.34 + (noise(p * 0.35 + 33.0) - 0.5) * 0.30 + (noise(p * 1.3 + 12.0) - 0.5) * 0.12;
+		float trodden = m.r + torn, dust = m.g + torn;
+		// Far from the coal mine soot lies in blots, or it would look like a shadow.
+		if (kind == COAL) dust -= smoothstep(26.0, 60.0, length(q)) * 1.5 * abs(noise(p * 0.16 + 3.0) - 0.42);
+		if (m.r > 0.05 && trodden > 0.5) {
+			c = wash(earth[1], mix(earth[1], earth[2], 0.6), earth[2], earth[3], v + (d.b - 0.5) * 0.15, v, d.b);
+			// Tufts that nobody has trodden down, and pebbles.
+			if (trodden < 0.72 && noise(p * 0.5 + 91.0) > 0.60) c = mix(c, grass[1], 0.75);
+			c = mix(c, earth[0], detail * 0.55 * step(0.84, noise(p * 1.9 + 50.0)));
+		} else if (m.r > 0.05 && trodden > 0.36 && d.b > 0.45) c = mix(c, earth[2], 0.5);
+		if (m.a > 0.1 && (kind == WORKS || kind == WRECK)) {
+			vec2 e = normalize(sun.xz) * 2.0;
+			float slope = m.a - textureLod(yard_maps, vec3((q + vec2(e.x * t - e.y * s, e.x * s + e.y * t)) / (2.0 * YARD) + 0.5, float(kind)), 0.0).a;
+			if (kind == WORKS) c = slagged(c, p, d, m.a + torn * 0.55, slope, smoothstep(88.0, 26.0, length(q)), metres);
+			else {
+				// Earth that a hull pushed aside, with a dark floor between two banks.
+				float cut = m.a + torn * 0.5;
+				if (cut > 0.74) {
+					c = mix(earth[0], tone_deep, 0.22) * (noise(q * vec2(0.07, 1.1) + 5.0) > 0.58 ? 0.82 : 1.0);
+					if (cut < 0.86 && slope > 0.02) c = mix(c, tone_deep, 0.35);
+				} else if (cut > 0.36) c = slope > 0.02 ? earth[3] : slope < -0.02 ? mix(earth[1], tone_deep, 0.3) : earth[2];
+				else if (cut > 0.22 && d.b > 0.45) c = mix(c, earth[2], 0.6);
+			}
+		} else if (m.a > 0.4) {
+			if (kind == CITY) {
+				vec2 g = q / 3.4 + (vec2(noise(p * 0.35), noise(p * 0.35 + 20.0)) - 0.5) * 0.2, side = abs(fract(g) - 0.5);
+				float own = hash(floor(g) + 400.0);
+				if (m.a + torn * 0.8 > 0.5 && own > 0.14) c = max(side.x, side.y) > 0.465 && detail > 0.0 ? mix(c, stone[0] * 0.7, detail) : wash(stone[0], stone[1], stone[2], stone[3], v * 0.5 + own * 0.5, v, d.b);
+			} else if (m.a > 0.75) c = mix(earth[0], earth[1], step(0.5, fract(q.y / 2.0 + noise(p * 0.3) * 0.3)));
+			else if (m.a + torn * 0.4 > 0.5) {
+				// A fallow field: old furrows with straw and weeds between them.
+				float row = fract(q.y / 2.6 + noise(p * 0.22) * 0.35), weeds = noise(p * 0.16 + 23.0) + (d.b - 0.5) * 0.3;
+				vec3 fallow = weeds > 0.60 ? mix(c, grass[1], 0.4) : weeds > 0.44 ? mix(grass[3], earth[2], 0.45) : earth[2];
+				c = mix(fallow, row < 0.38 ? mix(fallow * tone_shade, earth[0], 0.5) : fallow * 1.04, 0.35 + 0.65 * detail);
+			}
+		}
+		if (m.g > 0.05 && dust > 0.42) {
+			vec3 dirt = kind == IRON || kind == SCRAP ? mix(earth[1], vec3(0.50, 0.25, 0.19), 0.7) : mix(earth[0], tone_deep, 0.45);
+			c = mix(c, dirt, dust > 0.62 ? 0.86 : d.b > 0.4 ? 0.55 : 0.25);
+			if (dust > 0.62) c *= 1.0 - 0.18 * detail * step(0.66, noise(p * vec2(0.9, 1.4) + 17.0));
+		}
+		// A pale road with two dark ruts. The picture falls by one over 8 m to both sides of its middle.
+		float away = (1.0 - m.b) * 8.0 + torn * 1.3;
+		if (m.b > 0.05 && away < 2.6) {
+			c = mix(mix(earth[2], earth[3], 0.35 + 0.65 * step(0.4, v + (d.b - 0.5) * 0.3)), kind == WORKS ? tone_deep : earth[3], kind == WORKS ? 0.22 : 0.3);
+			if (abs((1.0 - m.b) * 8.0 - 1.15) < 0.34 && noise(p * 0.45 + 8.0) > 0.34) c = mix(c, earth[1] * 0.9, 0.7 * detail);
+		} else if (m.b > 0.05 && away < 3.0 && noise(p * 0.8 + 61.0) > 0.42) c = mix(c, earth[0], 0.55 * detail);
+		return c;
+	}
+	return c;
+}
+
 // Strength of the ink on models, see ink.gdshader. Lines in gullies follow it.
 global uniform vec2 ink;
 
@@ -359,6 +443,7 @@ void fragment() {
 	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
 	if (layer_paint && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
 	if (dents != 0 && !rock && !dug && layer_paint) c = dented(c, at.xz, p, d, metres);
+	if (!rock && !dug && layer_paint) c = worn(c, at.xz, p, d, plain, metres);
 	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);
 	if (!rock && !dug && level > -0.24) c = layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
 	if (show_map) {

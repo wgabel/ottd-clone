@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Transport.Presentation;
 using Transport.Simulation;
 using Resource = Transport.Simulation.Resource;
 using Transport.World;
@@ -13,7 +14,7 @@ internal partial class Places : Node3D
     private static readonly Color Calm = new("fff4cd"), Chosen = new("ffffff");
     private static readonly int Kinds = Enum.GetValues<ActorKind>().Length;
     // One picture for each kind of place, then the platform, then smoke, then the city after each step of its growth.
-    private readonly (ArrayMesh Near, ArrayMesh Far)[] meshes = new (ArrayMesh, ArrayMesh)[Kinds + 2 + Models.CityLooks];
+    private readonly (ArrayMesh Near, ArrayMesh Far)[] meshes = new (ArrayMesh, ArrayMesh)[Kinds + 2 + ActorModels.CityLooks];
     private Palette palette;
     private readonly List<(Vector3 Top, float Phase)> chimneys = [];
     private float smoke;
@@ -40,16 +41,15 @@ internal partial class Places : Node3D
 
     private void Draw()
     {
-        foreach (var kind in Enum.GetValues<ActorKind>()) meshes[(int)kind] = Models.Actor(palette, kind);
+        // Actors take a while, so each look is drawn when it is needed.
+        Array.Clear(meshes);
         meshes[Kinds] = Models.Platform(palette);
         meshes[Kinds + 1] = Models.Puff(palette);
-        // Larger cities are drawn when they are needed.
-        for (int i = Kinds + 2; i < meshes.Length; i++) meshes[i] = default;
         foreach (int look in looks) Need(look);
     }
 
-    private static int LookOf(ActorState a) => a.Size == 0 ? (int)a.Kind : Kinds + 1 + Math.Min(a.Size, Models.CityLooks);
-    private void Need(int look) { if (meshes[look].Near == null) meshes[look] = Models.Actor(palette, ActorKind.City, look - Kinds - 1); }
+    private static int LookOf(ActorState a) => a.Size == 0 ? (int)a.Kind : Kinds + 1 + Math.Min(a.Size, ActorModels.CityLooks);
+    private void Need(int look) { if (meshes[look].Near == null) meshes[look] = look < Kinds ? ActorModels.Draw(palette, (ActorKind)look) : ActorModels.Draw(palette, ActorKind.City, look - Kinds - 1); }
 
     // Smoke rises and drifts away. It is only a picture and follows no clock of the game.
     public override void _Process(double delta)
@@ -69,6 +69,7 @@ internal partial class Places : Node3D
 
     public void Wear(Palette palette)
     {
+        if (this.palette == palette) return;
         this.palette = palette;
         Draw();
         Sharpen();
@@ -102,10 +103,11 @@ internal partial class Places : Node3D
             {
                 var at = new Vector3(a.X, (float)land.At(a.X, a.Y).Height, a.Y);
                 actors.Add((a.Id, at));
-                var pose = new Transform3D(new Basis(Vector3.Up, a.Id * 0.9f), at);
+                var pose = new Transform3D(new Basis(Vector3.Up, (float)Scars.Turn(a.Id)), at);
                 poses[LookOf(a)].Add(pose);
-                foreach (var top in Models.Chimneys(a.Size)) chimneys.Add((pose * top, chimneys.Count * 0.37f % 1));
+                foreach (var top in ActorModels.Chimneys(a.Kind, a.Size)) chimneys.Add((pose * top, chimneys.Count * 0.37f % 1));
             }
+            Ink.Yards([.. all.Select(a => new Vector4(a.X, a.Y, (float)Scars.Turn(a.Id), (int)a.Kind))]);
             for (int i = 0; i < poses.Length; i++) if (i != Kinds && i != Kinds + 1) TrainModels.Show(nodes[i], poses[i]);
         }
         for (int i = 0; i < all.Length; i++)
