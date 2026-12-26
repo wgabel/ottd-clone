@@ -196,14 +196,12 @@ The [example](examples/hills.rail) shows each refusal and runs a train over a hi
 
 ### Try other mountains
 
-The mountain workshop is a development tool, not a part of the finished game. Start it with `Play.cmd --mountain-workshop`, followed by `low` or `tall` for another height than medium. It opens an empty world with a panel that lists the steps in which mountains are made.
+The mountain workshop is a development tool, not a part of the finished game. Start it with `Play.cmd --mountain-workshop`, followed by `low` or `tall` for another height than medium. It opens an empty world whose mountains are made in a new way, which the game does not use yet. One main shape decides where every mountain, its summit and the valleys around it are. All other steps add detail in proportion to it.
 
-- Switch a step off to see what it adds. Click its name to open its sliders. A star marks a step that differs from the game.
+- Switch a step off to see what it adds. Click its name to open its sliders. A star marks a changed step.
 - Land is made again when you release a slider, first where you look. Paint changes at once.
-- `C` compares your design with the game. `N` goes to other mountains and `Shift+N` to another world.
-- `Ctrl+S` saves the design as a small text file and `Ctrl+O` opens one. The game itself keeps its own numbers until somebody puts new ones into the code.
-
-Peaks that are large and close together end in a wall where a region of mountains meets the plain, because nothing rises on the plain.
+- `C` compares your design with the mountains of the game. `N` goes to other mountains and `Shift+N` to another world.
+- `Ctrl+S` saves the design as a small text file and `Ctrl+O` opens one.
 
 ## Divide track into blocks
 

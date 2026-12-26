@@ -25,6 +25,7 @@ internal static class TerrainTests
         Growth();
         Drawing();
         Recipes();
+        Massifs();
     }
 
     private static void Land()
@@ -358,5 +359,59 @@ internal static class TerrainTests
         var whole = Heights(smooth, out _);
         double steepest = Enumerable.Range(0, whole.Length).Where(i => i % side > 0 && whole[i] > 0 && whole[i - 1] > 0).Max(i => Math.Abs(whole[i] - whole[i - 1]) / 8000d);
         Check(steepest < 3, $"summits at the ends of the sliders are whole and not too high, steepest {steepest:F2}");
+    }
+
+    // The new way to make mountains, so far only for the workshop. Details must follow the main shape.
+    private static void Massifs()
+    {
+        const int side = 260;
+        var usual = MassifRecipe.Usual;
+        var plain = usual with { Ridges = false, Bumps = false, Crags = false, Grooves = false, Ledges = false, Tables = false };
+        double[] Heights(LandRecipe recipe, int part = side)
+        {
+            var land = new Relief(Seed, new(Mountains.Medium), recipe);
+            var heights = Regions.AsParallel().AsOrdered().SelectMany(r => Enumerable.Range(0, part * part).Select(i => land.Corner(r.X / 8 + i % part - part / 2, r.Y / 8 + i / part - part / 2).Height)).ToArray();
+            if (heights.Max() > land.Highest || heights.Max() < 40) throw new Exception($"Highest land {heights.Max()} m, promised {land.Highest} m, with {recipe}");
+            return heights;
+        }
+        var all = Heights(usual);
+        var shape = Heights(plain);
+        // The highest place within 200 m is a summit. Each stands on the highest third of the main shape, small ones too.
+        int summits = 0, walls = 0, edges = 0;
+        double lowest = 1;
+        var sorted = shape.Order().ToArray();
+        for (int r = 0; r < Regions.Length; r++)
+            for (int j = 25; j < side - 25; j++)
+                for (int i = 25; i < side - 25; i++)
+                {
+                    int k = (r * side + j) * side + i;
+                    double h = all[k];
+                    if (h == 0 != (all[k + 1] == 0)) { edges++; if (Math.Max(h, all[k + 1]) > 3) walls++; }
+                    if (h < 80) continue;
+                    bool top = true;
+                    for (int v = -25; v <= 25 && top; v++) for (int u = -25; u <= 25 && top; u++) top = all[k + v * side + u] <= h;
+                    if (!top) continue;
+                    summits++;
+                    int place = Array.BinarySearch(sorted, shape[k]);
+                    lowest = Math.Min(lowest, (place < 0 ? ~place : place) / (double)sorted.Length);
+                }
+        Check(summits > 10 && lowest > 2 / 3d, $"all {summits} summits stand on the highest {1 - lowest:P0} of the main shape");
+        Check(edges > 100 && walls == 0, $"mountains fade out at {edges} edges of the plain");
+
+        const int small = 72;
+        var few = Heights(usual, small);
+        MassifRecipe[] without =
+        [
+            usual with { Regions = false }, usual with { Shape = false }, usual with { Profile = false }, usual with { Ridges = false }, usual with { Bumps = false },
+            usual with { Crags = false }, usual with { Grooves = false }, usual with { Ledges = false }, usual with { Tables = false }
+        ];
+        foreach (var recipe in without) if (Heights(recipe, small).SequenceEqual(few)) throw new Exception($"Nothing changes with {recipe}");
+        MassifRecipe[] ends =
+        [
+            usual with { Height = 600, BumpHeight = 200, CragHeight = 150, Steepness = 1 }, usual with { Height = 600, Steepness = 5, RidgeDepth = 0.95, ShapeSize = 300 },
+            usual with { Height = 50, TableShare = 1, TableHeight = 200 }, usual with { Profile = false, LedgeHeight = 60, LedgeStrength = 1, GrooveDepth = 0 }
+        ];
+        foreach (var recipe in ends) Heights(recipe, small);
+        Check(Heights(usual with { }, small).SequenceEqual(few), "every step of the new mountains can be left out and none rises too high");
     }
 }

@@ -28,6 +28,20 @@ public readonly record struct LandShape(Mountains Mountains, int RockHeight = La
     internal double Scale => Mountains switch { Mountains.Low => 0.55, Mountains.Medium => 1, Mountains.Tall => 1.6, _ => 0 };
 }
 
+// A way to make land, with its numbers.
+public abstract record LandRecipe
+{
+    // No land rises above this many metres, for medium height.
+    internal abstract double Highest { get; }
+    internal abstract ILandShapes Shapes(uint seed);
+}
+
+// Height of any place in metres, for medium height.
+internal interface ILandShapes
+{
+    double Height(double x, double y);
+}
+
 // Bare reaches 1 where rock begins and passes it inside. Clients draw the same border.
 public readonly record struct LandPoint(double Height, double Bare)
 {
@@ -45,19 +59,19 @@ public sealed class Relief
     private const int Side = 8, Row = Side + 1;
     private sealed record Piece(int[] Heights, double[] Bare);
     private readonly Memory<Piece> pieces;
-    private readonly MountainShapes shapes;
+    private readonly ILandShapes shapes;
     private readonly LandShape shape;
     private readonly double scale;
 
     // Only the workshop passes a recipe.
-    public Relief(uint seed, LandShape shape, MountainRecipe? recipe = null)
+    public Relief(uint seed, LandShape shape, LandRecipe? recipe = null)
     {
         Recipe = recipe ?? MountainRecipe.Game;
-        (this.shape, scale, shapes) = (shape, shape.Scale, new(seed, Recipe));
+        (this.shape, scale, shapes) = (shape, shape.Scale, Recipe.Shapes(seed));
         pieces = new(IsFlat ? 1 : 1 << 14, Make);
     }
 
-    public MountainRecipe Recipe { get; }
+    public LandRecipe Recipe { get; }
     public bool IsFlat => scale == 0;
     // No land rises above this many metres.
     public int Highest => (int)Math.Ceiling(Recipe.Highest * scale);
@@ -121,7 +135,7 @@ public sealed class Relief
 
 // Shapes of the mountains in metres, for medium height, with the numbers of a recipe. The main map tells how deep inside a mountain region a place is and
 // the sublayers choose what stands there. Uses only arithmetic that gives the same result on every machine.
-internal sealed class MountainShapes
+internal sealed class MountainShapes : ILandShapes
 {
     private readonly MountainRecipe recipe;
     private readonly uint seed, key;

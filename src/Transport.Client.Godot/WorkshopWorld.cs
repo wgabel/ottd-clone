@@ -49,9 +49,9 @@ public partial class Main
     // The camera stays where it is.
     private void Reshape()
     {
-        var design = workshop!.Shown;
-        if (shaped == null || shaped.Recipe != design.Land) shaped = new(game.Seed, railway.Rules.Land, design.Land);
-        Ink.Rock(design.Paint, Land.Highest);
+        var recipe = workshop!.Land;
+        if (shaped == null || shaped.Recipe != recipe) shaped = new(game.Seed, railway.Rules.Land, recipe);
+        Ink.Rock(workshop.Rock, Land.Highest);
     }
 
     // Goes deep into another region of mountains. The best of some random places always is in one.

@@ -512,38 +512,45 @@ public partial class Main
         ShowScenery(true);
         string before = game.ToJson();
         var shop = workshop!;
+        // Compare shows exactly the land of the rules.
+        shop.Compare();
+        ShowScenery(true);
+        float old = scenery.Top;
+        bool Old() => Enumerable.Range(0, 400).All(i => Land.At(opening.X + i % 20 * 40, opening.Y + i / 20 * 40) == railway.Land.At(opening.X + i % 20 * 40, opening.Y + i / 20 * 40));
+        bool same = old > 40 && Old();
+        shop.Compare();
+        ShowScenery(true);
         float usual = scenery.Top;
-        int trees = scenery.Trees;
         // Every slider and switch changes only its own number, and a design survives its file.
-        bool turned = usual > 100 && Workshop.Steps.All(s => s.Get(MountainDesign.Game) && s.Set(MountainDesign.Game, false) != MountainDesign.Game && s.Knobs.All(k =>
+        bool turned = same && !Old() && usual > 100 && Workshop.Steps.All(s => s.Get(MountainDesign.Usual) && s.Set(MountainDesign.Usual, false) != MountainDesign.Usual && s.Knobs.All(k =>
         {
-            double was = k.Get(MountainDesign.Game), to = was == k.To ? k.From : k.To;
-            var next = k.Set(MountainDesign.Game, to);
-            return was >= k.From && was <= k.To && k.Get(next) == to && k.Set(next, was) == MountainDesign.Game && MountainDesign.FromJson(next.ToJson()) == next;
+            double was = k.Get(MountainDesign.Usual), to = was == k.To ? k.From : k.To;
+            var next = k.Set(MountainDesign.Usual, to);
+            return was >= k.From && was <= k.To && k.Get(next) == to && k.Set(next, was) == MountainDesign.Usual && MountainDesign.FromJson(next.ToJson()) == next;
         }));
         if (!passed("Sliders of the workshop", turned)) return false;
 
-        var low = MountainDesign.Game with { Land = MountainRecipe.Game with { Peaks = false, Crags = false, Ranges = false } };
+        var low = MountainDesign.Usual with { Land = MassifRecipe.Usual with { Height = 100 } };
         shop.Use(low);
         ShowScenery(true);
         bool changed = scenery.Top < usual - 20;
         float lower = scenery.Top;
         shop.Compare();
         ShowScenery(true);
-        changed &= scenery.Top == usual && scenery.Trees == trees && shop.Design == low;
+        changed &= scenery.Top > lower && Old() && shop.Design == low;
         shop.Compare();
         ShowScenery(true);
-        changed &= scenery.Top == lower;
+        changed &= scenery.Top < old && !Old();
         if (!passed("Change and compare a design", changed)) return false;
 
         string file = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.mountains.json");
         try
         {
             SaveDesign(file);
-            shop.Use(MountainDesign.Game);
+            shop.Use(MountainDesign.Usual);
             OpenDesign(file);
             bool kept = shop.Design == low;
-            foreach (string wrong in new[] { "{}", "nonsense", low.ToJson().Replace("\"HillSize\": 165", "\"HillSize\": 0"), low.ToJson().Replace("HillSize", "Hillsize") })
+            foreach (string wrong in new[] { "{}", "nonsense", low.ToJson().Replace("\"BumpSize\": 165", "\"BumpSize\": 0"), low.ToJson().Replace("BumpSize", "Bumpsize") })
             {
                 File.WriteAllText(file, wrong);
                 OpenDesign(file);

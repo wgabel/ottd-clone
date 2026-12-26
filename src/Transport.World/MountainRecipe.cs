@@ -1,9 +1,8 @@
 namespace Transport.World;
 
 // All numbers that shape mountains, in metres unless they say otherwise, for medium height. The values here are those of the
-// game. Every world uses them, and only the mountain workshop of the desktop client tries others. Changing one moves the land
-// of every world. The steps are in the order in which MountainShapes takes them, and each can be left out to see what it does.
-public sealed record MountainRecipe
+// game. Every world uses them, and changing one moves the land of every world. Massifs.cs may replace them. The steps are in the order in which MountainShapes takes them, and each can be left out to see what it does.
+public sealed record MountainRecipe : LandRecipe
 {
     public static readonly MountainRecipe Game = new();
 
@@ -66,8 +65,10 @@ public sealed record MountainRecipe
     public bool Terraces { get; init; } = true;
     public double TerraceHeight { get; init; } = 26;
 
-    // No land rises above this. It is the highest single shape and all that blending and steps can add to it.
-    internal double Highest
+    internal override ILandShapes Shapes(uint seed) => new MountainShapes(seed, this);
+
+    // It is the highest single shape and all that blending and steps can add to it.
+    internal override double Highest
     {
         get
         {

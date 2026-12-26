@@ -29,6 +29,8 @@ public static class WorldMaps
         MountainKind = new("mountain kind", 620, Mountains),
         MountainGaps = new("mountain gaps", 480, Mountains),
         MountainPeaks = new("mountain peaks", 330, Mountains),
+        // The main shape of single mountains. Only the mountain workshop reads it so far.
+        MountainMass = new("mountain mass", 900, Mountains),
         Moisture = new("moisture", 1500),
         TreeType = new("tree type", 600, Moisture),
         Clearings = new("clearings", 170, Moisture),
@@ -40,7 +42,7 @@ public static class WorldMaps
         Rubble = new("rubble", 60, Ruin);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [Mountains, MountainKind, MountainGaps, MountainPeaks, Moisture, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
+        [Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, Moisture, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.
