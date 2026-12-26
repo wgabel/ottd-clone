@@ -34,8 +34,8 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Gradients are made of brush dabs.
 - Ambient occlusion is painted in steps of the shade color, never as a soft gray blur.
 - Pure red and green mean stop and go, in signals and in tools. Scenery takes its colors from the palette of the map.
-- Soft light puts thin cold haze and the shadows of drifting clouds over the land. Light is warm in the openings and cold under clouds. Strong glow belongs only to lamps and lit windows.
-- Chimneys of a growing city smoke. The smoke is a row of flat inked lumps in the color of footings that rise, drift and shrink. It disappears in wide views.
+- Soft light puts thin cold haze and the shadows of drifting clouds over the land. Light is warm in the openings and cold under clouds. Strong glow belongs only to lamps, lit windows and the molten slag of steelworks.
+- Chimneys of a growing city smoke, and so do those of mines, steelworks and the large farm. The smoke is a row of flat inked lumps in the color of footings that rise, drift and shrink. It disappears in wide views.
 - Clouds drift at about 6 m/s with the wind. Like wind they ignore pause and game speed. Land, plants and vehicles share one shadow, and things keep their own shadows under clouds.
 - Clouds get weaker when the view gets very wide, so that the regions of the land stay readable.
 - Paint never gets brighter than white, or it would start to glow.
@@ -96,6 +96,20 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - The edge is torn by dabs and a beach gets wider, narrower and stops. Beside the water the sand is wet and dark.
 - Only dry tufts, stones and a few dead trees stand on it. Old concrete shows through.
 
+### Actors
+
+![A coal mine, an iron mine, a steelworks and a scrap pile](actors.jpg)
+
+The owner chose this look on 2026-12-26 with five example pictures: distinct, detailed and grown into the land.
+
+- Each kind has one landmark that no other has, and it reads from far away. A coal mine has a pit and a tall headframe, an iron mine a mill like a staircase, a steelworks two furnaces with slag, a city a water tower with huts on top, a farm fields and a wind pump, a scrap pile a crane, and a wreck a hull with open ribs.
+- Around the landmark stands a crowd of small sheds, awnings, fences, barrels and wires. Never a few large boxes alone.
+- An actor changes the land around it. Slag runs out of a steelworks, soot lies around a coal mine, red mud runs from an iron mine, old fields surround a farm, and a wreck lies at the end of the furrow it made. Roads lead away from most of them.
+- These marks reach about 100 m and are only paint. The player can build on them. Nothing decorative grows on slag, soot, red mud and the furrow.
+- Models stay within 41 m of the middle, because track may pass at 45 m.
+- Actors show their front to where the camera stands when a game begins.
+- Molten slag glows orange, never red. It is the only strong glow besides lamps and lit windows.
+
 ### Interface
 
 The owner asked for one uniform interface on 2026-12-26 and chose five mockups as the direction: dark panels with thin lines, round buttons in bars and one color for each kind of goods. Smoke around panels and painted portraits are paused.
@@ -130,7 +144,9 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | --- | --- |
 | `Sketch.cs` | Collects the faces of a model and makes pen strokes and glints from its edges |
 | `Models.cs` | The models, built in code from boxes, tubes, limbs and strokes |
-| `Places.cs` | Actors, platforms and their labels |
+| `Places.cs` | Puts actors, platforms and their labels on the map |
+| `ActorModels.cs` | The drawings of actors |
+| `ActorGround.cs` | The worn ground around actors, as one small picture for each kind that `ground.gdshader` reads |
 | `Workshop.cs` | The panel of both workshops. `MountainDesign.cs` and `CraterDesign.cs` hold their steps and sliders |
 | `Ui.cs`, `Pictures.cs`, `IconButton.cs`, `PopupWindow.cs`, `SlideBar.cs` | The shared parts of the [interface](#interface) |
 | `GameBar.cs`, `TopBar.cs`, `CardTable.cs` | The two bars and the cards of the player |
@@ -147,7 +163,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `shaders/brush.gdshaderinc` | Noise, paper grain and the light below clouds |
 | `shaders/haze.gdshader`, `wind.gdshaderinc` | Haze and wind |
 
-`Planting.cs` and `Surface.cs` in `src/Transport.Presentation` decide what grows and lies where. The ground shader and `Surface.cs` read the same numbers and must give the same answer about what the ground is made of. If you change one, change the other.
+`Scars.cs` in `src/Transport.Presentation` holds the lines of slag, soot, red mud and furrows. The ground is painted from them and plants keep clear of them. `Planting.cs` and `Surface.cs` in `src/Transport.Presentation` decide what grows and lies where. The ground shader and `Surface.cs` read the same numbers and must give the same answer about what the ground is made of. If you change one, change the other.
 
 Random numbers in the painted shaders come from `hash` in `brush.gdshaderinc`, which takes whole numbers and calculates exactly. Never replace it with arithmetic on fractions. Graphics cards round those differently, and then the ground shows straight cuts.
 
@@ -191,6 +207,7 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 - Compare pictures from the same place before and after: close to a train, a normal view, a forest, a ruined place and the whole map.
 - Look at a moving train with the camera still. Nothing on it may slide or flicker.
 - Switch every layer off and on.
+- Look at actors with `--actor KIND HEIGHT`, for example `--actor Steelworks 150`. It finds the first one on any map, so it needs no exact place.
 - Look at mountains, at a line over a hill and at two tracks at different heights. `--mountains medium --view X Z HEIGHT` opens a place and `--style` a palette.
 - Look for signals at every zoom, and at all three styles with `F10`.
 - Software rendering in a container shows how things look but not how fast they are. Say so, and ask the owner for the numbers of the FPS meter.

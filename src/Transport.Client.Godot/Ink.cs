@@ -35,12 +35,20 @@ internal static class Ink
 
     public static ShaderMaterial Strokes(bool standing, Vector3 sway = default) => Material("ink", -4, ("standing", standing), ("sway", sway));
     public static ShaderMaterial Glints() => Material("glint", -3, ("sun", Sun));
-    public static ShaderMaterial Ground() => Material(land, "ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach), ("sun", Sun));
+    public static ShaderMaterial Ground() => Material(land, "ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach), ("sun", Sun), ("yard_maps", ActorGround.Maps()));
     // Summits above some height are covered with ash. Highest is that of any land in the world.
     public static void Rock(RockPaint paint, int highest)
     {
         land.SetShaderParameter("ash_from", paint.Details ? Math.Max(140, 0.378 * highest) * paint.Ash : 1e6);
         land.SetShaderParameter("rock_look", new Vector3((float)paint.InkWidth, paint.Details ? (float)paint.InkStrength : 0, (float)paint.Contrast));
+    }
+
+    // The worn ground around actors: where each stands, how far it is turned and its kind.
+    public static void Yards(Vector4[] places)
+    {
+        const int most = 32;
+        land.SetShaderParameter("yard_count", Math.Min(most, places.Length));
+        land.SetShaderParameter("yards", places.Take(most).Concat(Enumerable.Repeat(Vector4.Zero, Math.Max(0, most - places.Length))).ToArray());
     }
 
     // Draws the plain so many metres farther away, behind land that lies below it.
