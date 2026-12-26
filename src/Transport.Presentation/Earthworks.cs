@@ -24,7 +24,9 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
     private const double Shoulder = 4, Lean = 0.8, Steep = 10, Wall = 20;
     public const double Reach = Shoulder + Steep + 4;
     public Relief Land { get; } = land;
+    // Gullies would tear the low walls of a crater apart, so craters have none.
     private readonly Erosion erosion = new(land, gullies);
+    private Erosion? smooth;
 
     public bool Near(double x, double y, double radius)
     {
@@ -41,7 +43,7 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
         if (natural.Rock)
         {
             double t = Math.Min(1, (natural.Bare - 1) / 0.3), share = t * t * (3 - 2 * t);
-            double shape = erosion.Height(x, y, out large, out small);
+            double shape = (Land.Cratered(x, y) ? smooth ??= new(Land, GullyRecipe.Game with { Gullies = false }) : erosion).Height(x, y, out large, out small);
             natural = natural with { Height = natural.Height + (Math.Max(Math.Min(0, natural.Height), shape) - natural.Height) * share };
             large = new(large.Across * share, large.Down * share);
             small = new(small.Across * share, small.Down * share);
@@ -85,8 +87,8 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
 }
 
 // A corner of the drawn land. The normal is that of the smooth land. Foot is how deep the place lies below its
-// surroundings and Scorch how burnt it is, both from 0 to 1.
-public readonly record struct LandCorner(double X, double Y, double Height, double NormalX, double NormalY, double Bare, bool Dug, double Foot, Gully Large, Gully Small, double Scorch = 0);
+// surroundings and Scorch how burnt it is, both from 0 to 1. Crater tells that no mountain is here.
+public readonly record struct LandCorner(double X, double Y, double Height, double NormalX, double NormalY, double Bare, bool Dug, double Foot, Gully Large, Gully Small, double Scorch, bool Crater);
 
 // Triangles of one square window of raised land. Flat land has none, because clients draw it as one plane.
 public sealed class LandMesh
@@ -98,7 +100,11 @@ public sealed class LandMesh
     public List<LandCorner> Corners { get; } = [];
     // Three numbers for each triangle, counterclockwise seen from above.
     public List<int> Triangles { get; } = [];
+    // The rest of the window, level with the plain. Only where hollows can be, because there clients draw the plain farther
+    // away, and what lies under level ground must stay hidden.
+    public List<int> Level { get; } = [];
     public double Top { get; private set; }
+    public double Low { get; private set; }
 
     // Edges of the window must lie on corners of the land. Rock has a corner every so many metres, 1, 2, 4 or 8. Squares near
     // track have one every metre.
@@ -122,13 +128,23 @@ public sealed class LandMesh
         var close = new Dictionary<(int, int), int>();
 
         for (int y = w.Bottom; y < w.Top; y += Cell)
-        for (int x = w.Left; x < w.Right; x += Cell)
+        for (int x = w.Left, open = x; x < w.Right; x += Cell)
         {
+            if (x == w.Left) open = x;
             LandPoint a = Corner(x, y), b = Corner(x + Cell, y), c = Corner(x, y + Cell), d = Corner(x + Cell, y + Cell);
             bool stone = a.Rock || b.Rock || c.Rock || d.Rock;
             // Squares near track are divided, so that cuttings and banks have their shape.
             int part = ground.Near(x + Cell / 2, y + Cell / 2, Earthworks.Reach + Cell * 0.7072) ? 1 : stone ? rock : Cell;
-            if (part == Cell && a.Height == 0 && b.Height == 0 && c.Height == 0 && d.Height == 0) continue;
+            bool level = part == Cell && a.Height == 0 && b.Height == 0 && c.Height == 0 && d.Height == 0;
+            // Level squares in a row are one.
+            int end = level ? x + Cell : x;
+            if ((!level || end == w.Right) && land.Lowest < 0 && end > open)
+            {
+                int p = Put(open, y), q = Put(end, y), r = Put(open, y + Cell), s = Put(end, y + Cell);
+                Level.AddRange([p, q, r, q, s, r]);
+            }
+            if (level) continue;
+            open = x + Cell;
             bool rising = Relief.Rising(a.Height, b.Height, c.Height, d.Height);
             for (int v = 0; v < Cell; v += part)
             for (int u = 0; u < Cell; u += part)
@@ -159,14 +175,15 @@ public sealed class LandMesh
                 var (fx, fy) = Lean(x, y, rock);
                 (sx, sy) = (sx + (fx - sx) * share, sy + (fy - sy) * share);
             }
-            Top = Math.Max(Top, height);
-            Corners.Add(new(x, y, height, -sx, -sy, here.Bare, here.Dug, foot, large, small, land.Scorch(x, y)));
+            (Top, Low) = (Math.Max(Top, height), Math.Min(Low, height));
+            Corners.Add(new(x, y, height, -sx, -sy, here.Bare, here.Dug, foot, large, small, land.Scorch(x, y), land.Cratered(x, y)));
             if (usual) known[slot] = Corners.Count; else close[(x, y)] = Corners.Count;
             return Corners.Count - 1;
         }
         void Add(int a, int b, int c)
         {
             if (Corners[a].Height != 0 || Corners[b].Height != 0 || Corners[c].Height != 0) Triangles.AddRange([a, b, c]);
+            else if (land.Lowest < 0) Level.AddRange([a, b, c]);
         }
         // Blended from the four corners around, so that divided squares fit their neighbours.
         (double X, double Y, double Foot) Facts(int x, int y)

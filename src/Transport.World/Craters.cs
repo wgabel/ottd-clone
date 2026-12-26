@@ -1,28 +1,37 @@
 namespace Transport.World;
 
-// Numbers of craters on the plain, in metres unless they say otherwise. Only the crater workshop uses them so far. All craters
+// How many craters the plain has. Chosen once for the whole world.
+public enum CraterAmount { None, Few, Medium, Many }
+
+// Numbers of craters on the plain, in metres unless they say otherwise. The owner chose the usual ones in the workshop on 2026-12-26. All craters
 // follow one recipe: a bowl, a raised rim and thrown-out earth around it. The steps are in the order in which CraterShapes
 // takes them, and each can be left out.
 public sealed record CraterRecipe : LandRecipe
 {
     public static readonly CraterRecipe Usual = new();
+    // Few worlds have half as many craters of any size and many have half as many more.
+    public static CraterRecipe Of(CraterAmount amount)
+    {
+        double much = amount switch { CraterAmount.None => 0, CraterAmount.Few => 0.5, CraterAmount.Many => 1.5, _ => 1 };
+        return Usual with { Amount = Usual.Amount * much, DentAmount = Usual.DentAmount * much };
+    }
 
     // Amount is the usual chance that a place for a crater has one. Every size has places of its own, and small ones have more.
     public bool Impacts { get; init; } = true;
-    public double Amount { get; init; } = 0.16;
-    public double Smallest { get; init; } = 40;
-    public double Largest { get; init; } = 300;
+    public double Amount { get; init; } = 0.33;
+    public double Smallest { get; init; } = 65;
+    public double Largest { get; init; } = 400;
     // Share of the width. Large craters have less.
     public double Depth { get; init; } = 0.16;
 
     // Where the heavy fighting was. A higher number brings craters closer together there and leaves fewer elsewhere. The
     // amount stays about the same.
     public bool Battlefields { get; init; } = true;
-    public int Clustering { get; init; } = 4;
+    public int Clustering { get; init; } = 6;
 
     // Large craters have a level floor. Share of the way from the middle to the rim, for the largest ones.
     public bool Floors { get; init; } = true;
-    public double FloorSize { get; init; } = 0.4;
+    public double FloorSize { get; init; } = 0.52;
 
     // Share of the width.
     public bool Rims { get; init; } = true;
@@ -30,10 +39,10 @@ public sealed record CraterRecipe : LandRecipe
 
     // How far thrown-out earth reaches from the middle, 1 for the rim. It is a third as thick as the rim is high.
     public bool Thrown { get; init; } = true;
-    public double Spread { get; init; } = 2.2;
+    public double Spread { get; init; } = 3;
 
     public bool Uneven { get; init; } = true;
-    public double Unevenness { get; init; } = 0.7;
+    public double Unevenness { get; init; } = 0.26;
 
     // Usual age, 0 for fresh and 1 for very old. Old craters are shallow, with a low round rim. Without this step all are fresh.
     public bool Ages { get; init; } = true;
@@ -42,19 +51,19 @@ public sealed record CraterRecipe : LandRecipe
     // Small craters of 4 to 36 m, only a look. They are painted on the ground, because the land is too coarse for them. The number is the
     // usual chance that a place for one has one, and they lie on the same battlefields.
     public bool Dents { get; init; } = true;
-    public double DentAmount { get; init; } = 0.3;
+    public double DentAmount { get; init; } = 0.16;
 
     // Hollows collect water, so more grows in craters that are no longer fresh.
     public bool Overgrown { get; init; } = true;
-    public double Growth { get; init; } = 0.8;
+    public double Growth { get; init; } = 1;
 
     // Burnt earth without plants in fresh craters.
     public bool Burnt { get; init; } = true;
-    public double Scorch { get; init; } = 1;
+    public double Scorch { get; init; } = 0;
 
     private double Top => 0.055 * Largest + (Rims ? 2.2 * RimHeight * Largest : 0);
     internal override double Highest => 2 * Top;
-    internal override double Lowest => -1.5 * Depth * Largest;
+    internal double Lowest => -1.5 * Depth * Largest;
     // They do not depend on the mountains of a world.
     internal override double Scale(LandShape shape) => 1;
     internal override ILandShapes Shapes(uint seed) => new CraterShapes(seed, this);
@@ -76,6 +85,8 @@ internal sealed class CraterShapes : ILandShapes
     // The radius changes by this share at most.
     private const double Bend = 0.3;
     private readonly CraterRecipe recipe;
+    private readonly Func<double, double, double>? free;
+    public CraterRecipe Recipe => recipe;
     private readonly uint seed, key;
     // Craters are chosen for squares of several sizes. A square belongs to one doubling of the width.
     private readonly (double From, double To, double Square, Memory<Crater> Known)[] levels;
@@ -83,8 +94,10 @@ internal sealed class CraterShapes : ILandShapes
     private readonly Memory<Crater[]> near;
     private readonly double spread, unevenness;
 
-    public CraterShapes(uint seed, CraterRecipe recipe)
+    // Free tells how much room craters have at a place, from 0 to 1. Without it they lie everywhere.
+    public CraterShapes(uint seed, CraterRecipe recipe, Func<double, double, double>? free = null)
     {
+        this.free = free;
         (this.seed, this.recipe) = (seed, recipe);
         key = Noise.Mix(unchecked(seed + 0x6c8e9cf5u));
         // The rim needs some room too.
@@ -125,6 +138,13 @@ internal sealed class CraterShapes : ILandShapes
         double chance = recipe.Impacts ? recipe.Amount * (high - low) / low : 0;
         if (Random(3) >= chance * Fighting(x, y)) return null;
         double width = low + (high - low) * Random(4), age = recipe.Ages ? recipe.Age + (2 * Random(5) - 1) * Math.Min(recipe.Age, 1 - recipe.Age) : 0;
+        // The whole bowl with its rim needs room. Only the thin earth around it may end sooner.
+        for (int k = 0; free != null && k < 17; k++)
+        {
+            double far = k == 0 ? 0 : (k < 9 ? 1.4 : 0.7) * width / 2, tilt = 0.7071067811865476;
+            var (ex, ey) = (k & 7) switch { 0 => (1.0, 0.0), 1 => (tilt, tilt), 2 => (0, 1), 3 => (-tilt, tilt), 4 => (-1, 0), 5 => (-tilt, -tilt), 6 => (0, -1), _ => (tilt, -tilt) };
+            if (free(x + ex * far, y + ey * far) < 1) return null;
+        }
         return new(x, y, width, age, own) { Reach = width / 2 * spread * (1 + Bend * unevenness) };
     }
 
@@ -147,7 +167,11 @@ internal sealed class CraterShapes : ILandShapes
         return [.. found];
     }
 
-    public double Height(double x, double y) => Land(x, y, null);
+    public double Height(double x, double y)
+    {
+        double h = Land(x, y, null);
+        return h == 0 || free == null ? h : h * free(x, y);
+    }
 
     // The land before a crater was there, or as it is now.
     private double Land(double x, double y, Crater? before)
@@ -214,12 +238,17 @@ internal sealed class CraterShapes : ILandShapes
             // In the hollow and over the rim, so that the ring stays visible in a forest.
             grown = Math.Max(grown * kept, old * (1 - Step(1.15, 1.5, t)));
         }
-        return (recipe.Burnt ? Math.Min(1, burnt * recipe.Scorch) : 0, recipe.Overgrown ? Math.Min(1, grown * recipe.Growth) : 0);
+        double room = free == null || burnt + grown == 0 ? 1 : free(x, y);
+        return (recipe.Burnt ? Math.Min(1, burnt * recipe.Scorch) * room : 0, recipe.Overgrown ? Math.Min(1, grown * recipe.Growth) * room : 0);
     }
 
     // Random numbers of small craters. The shader draws them with the same whole numbers.
     public uint DentKey => key ^ 0x1b56c4e9u;
-    public double DentChance(double x, double y) => recipe.Dents ? Math.Min(0.5, recipe.DentAmount * Fighting(x, y)) : 0;
+    public double DentChance(double x, double y)
+    {
+        double chance = recipe.Dents ? Math.Min(0.5, recipe.DentAmount * Fighting(x, y)) : 0;
+        return chance == 0 || free == null ? chance : chance * free(x, y);
+    }
 
     // How deep a place lies in a small crater, 1 in the middle and 0 outside. Three sizes have squares of their own, and
     // a crater never leaves its square.

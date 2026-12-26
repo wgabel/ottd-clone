@@ -22,6 +22,7 @@ varying vec2 bare;
 varying float foot;
 // How burnt it is.
 varying float burnt;
+varying float crater;
 // Gullies in rock of two sizes, see Erosion.cs.
 varying vec4 gully;
 varying vec3 shade;
@@ -293,7 +294,9 @@ void vertex() {
 	foot = max(UV2.x, 0.0);
 	moved = UV2.x < 0.0 ? behind : 0.0;
 	VERTEX -= INV_VIEW_MATRIX[2].xyz * moved;
-	burnt = UV2.y;
+	// Mountains have 0. Craters have 1 and more, and 2 is burnt.
+	burnt = max(UV2.y - 1.0, 0.0);
+	crater = UV2.y;
 	gully = CUSTOM0;
 }
 
@@ -320,7 +323,7 @@ void fragment() {
 	vec3 c;
 	if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
 	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
-	if (layer_paint && !dug && at.y != 0.0) c = mix(sloped(c, p, n, behind > 0.0 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
+	if (layer_paint && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
 	if (dents != 0 && !rock && !dug && layer_paint) c = dented(c, at.xz, p, d, metres);
 	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);
 	if (!rock && !dug && level > -0.24) c = layer_paint ? lake(c, p, d, inside, metres, much) : level > 0.0 ? water[1] : c;
@@ -336,7 +339,7 @@ void fragment() {
 		n = normalize(up);
 		bright = rocky(p, n, d, calm, metres, textureLod(soil, on_sheet(at.xz), 0.0).r, dark, rough);
 	} else if (k < 0.05) bright = dark;
-	else if (behind > 0.0 && at.y != 0.0) {
+	else if (crater > 0.5 && at.y != 0.0) {
 		// The walls of craters are not steep enough to lie in the shade of the sun, but without shade nobody sees the bowl.
 		float turned = k + (noise(p * vec2(0.16, 0.34) + 48.0) - 0.5) * 0.18 + (d.b - 0.5) * 0.05;
 		if (turned < 0.40) bright = dark;

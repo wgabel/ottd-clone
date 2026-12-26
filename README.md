@@ -134,6 +134,7 @@ dotnet run --project src/Transport.CLI -- --script examples/turning-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/two-trains.rail
 dotnet run --project src/Transport.CLI -- --script examples/hills.rail
 dotnet run --project src/Transport.CLI -- --script examples/lakes.rail
+dotnet run --project src/Transport.CLI -- --script examples/craters.rail
 dotnet run --project src/Transport.CLI -- --script examples/game.rail
 dotnet run --project src/Transport.CLI -- --script examples/change-line.rail
 dotnet run --project src/Transport.CLI -- --script examples/curves.rail
@@ -144,7 +145,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 
 | Command | Behavior |
 | --- | --- |
-| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--lakes` is `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
+| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--lakes` and `--craters` are `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
 | `report write FILE`, `report show FILE` | Write a report about a problem or read one. `world load` opens the game inside a report. |
 | `track build X Y X2 Y2` | Lay track in whole metres. |
@@ -243,10 +244,16 @@ The mountain workshop is a development tool, not a part of the finished game. St
 
 ![Craters in Autumn steppe, Cold valley and Violet desert](docs/craters.jpg)
 
-The crater workshop is another development tool. **Games have no craters yet.** Start it with `Play.cmd --crater-workshop`. It opens an empty flat world with the craters of an old war, 40 to 300 m wide. They lie close together on battlefields and are rare elsewhere. Newer ones cut into older ones. Rims are broken and bent, and earth slid down the walls. Fresh craters are burnt and bare. Older ones are shallow and full of grass and ferns. Only the steepest places are rock, by the same rule as in the mountains. Many small craters of 4 to 36 m lie between them. They are only painted on the ground.
+The crater workshop is another development tool. Games use the same craters, see [Build around craters](#build-around-craters). Start it with `Play.cmd --crater-workshop`. It opens an empty flat world with the craters of an old war, 65 to 400 m wide. They lie close together on battlefields and are rare elsewhere. Newer ones cut into older ones. Rims are broken and bent, and earth slid down the walls. Older ones are shallow and full of grass and ferns. Only the steepest places are rock, by the same rule as in the mountains. Many small craters of 4 to 36 m lie between them. They are only painted on the ground.
 
 - Switches, sliders, `N`, `Shift+N`, `Ctrl+S` and `Ctrl+O` work as in the mountain workshop. There is nothing to compare with.
 - The view goes up to 3.6 km from top to bottom.
+
+## Build around craters
+
+New worlds have craters on the plain, close together on old battlefields. Large ones are real hollows with a raised rim. **Track can cross a shallow crater but not a deep one**, because it may lie at most 6 m above the land. Steep walls are rock. Small craters are only painted. The small map shows hollows dark and the terminal shows them as `,`.
+
+Choose how many a new world has with `world create --craters none`, `few`, `medium` or `many`, or start with `Play.cmd --craters many`. Without the option a new world has a medium amount. Pine Crossing has none. The [example](examples/craters.rail) shows a refusal and a way around a crater.
 
 ## Build around lakes
 

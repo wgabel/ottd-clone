@@ -28,10 +28,12 @@ public partial class Main
     private void RunArguments(string[] args)
     {
         // Players start with the game. Demos and checks begin at Pine Crossing.
-        int seed = Array.IndexOf(args, "--seed"), water = Array.IndexOf(args, "--lakes");
+        int seed = Array.IndexOf(args, "--seed"), water = Array.IndexOf(args, "--lakes"), impacts = Array.IndexOf(args, "--craters");
         // How much water new worlds have: --lakes none, few, medium or many.
         if (water >= 0) lakes = args[water + 1];
-        if (args.Length == 0 || seed >= 0 || args is ["--lakes", _] || args.Contains("--game")) NewGame(seed >= 0 ? uint.Parse(args[seed + 1]) : (uint)Random.Shared.Next(1, 1_000_000));
+        // The same words for --craters.
+        if (impacts >= 0) craters = args[impacts + 1];
+        if (args.Length == 0 || seed >= 0 || args is ["--lakes" or "--craters", _] || args.Contains("--game")) NewGame(seed >= 0 ? uint.Parse(args[seed + 1]) : (uint)Random.Shared.Next(1, 1_000_000));
         int open = Array.IndexOf(args, "--open");
         if (open >= 0) OpenGame(args[open + 1]);
         // Another map with mountains: --mountains low, medium or tall.
@@ -82,7 +84,7 @@ public partial class Main
 
     private void OpenMountains(string height)
     {
-        Start(Session.Create(["--seed", $"{Seed}", "--mountains", height, "--lakes", lakes, "--style", "autumn-steppe"]));
+        Start(Session.Create(["--seed", $"{Seed}", "--mountains", height, "--lakes", lakes, "--craters", craters, "--style", "autumn-steppe"]));
         if (height == "medium")
         {
             foreach (var (from, to) in Hills.Zip(Hills.Skip(1))) Apply("track", "build", $"{from.X}", $"{from.Z}", $"{to.X}", $"{to.Z}");
@@ -115,7 +117,7 @@ public partial class Main
     // A circle, a symmetrical junction and a bend that waits for its last click, all with the buttons of the player.
     private void CurveDemo()
     {
-        Start(Session.Create(["--seed", $"{Seed}", "--mountains", "flat", "--lakes", "none"]));
+        Start(Session.Create(["--seed", $"{Seed}", "--mountains", "flat", "--lakes", "none", "--craters", "none"]));
         Press(Key.B);
         Look(0, 110, 420);
         CurveCircle();
@@ -497,7 +499,7 @@ public partial class Main
         void Hover(int x, int z) { lastCursor = null; PreviewBuild(camera.UnprojectPosition(new Vector3(x, LandHeight(x, z), z))); }
         Click(8300, 10000);
         Hover(8420, 10000);
-        bool built = caption.Text.Contains("Mountain rock");
+        bool built = caption.Text.Contains("Rock. Go");
         Click(0, 0, MouseButton.Right);
         Click(8000, 10420);
         Hover(8090, 10390);
@@ -518,7 +520,7 @@ public partial class Main
     private bool SmokeLakes(Func<string, bool, bool> passed)
     {
         // The lake of examples/lakes.rail. Track goes round it and nothing grows in it.
-        NewGame(Seed, "medium");
+        NewGame(Seed, "medium", "none");
         Look(-400, -2200, 700);
         ShowScenery(true);
         var land = railway.Land;
@@ -571,7 +573,7 @@ public partial class Main
         flat &= Land.At(x, y).Height == deep && scenery.InWideView && scenery.Top > 0;
         NewGame(Seed);
         ShowScenery(true);
-        return passed("Craters stay in their workshop", flat && workshop == null && ReferenceEquals(Land, railway.Land) && Land.Lowest == 0);
+        return passed("New games have craters", flat && workshop == null && ReferenceEquals(Land, railway.Land) && Land.Lowest < 0);
     }
 
     private bool SmokeWorkshop(Func<string, bool, bool> passed)
@@ -661,7 +663,7 @@ public partial class Main
     // The first line of the game, built with the tools and buttons of the player.
     private void GameDemo()
     {
-        NewGame(Seed, "none");
+        NewGame(Seed, "none", "none");
         Press(Key.B);
         Look(-900, -2500, 1500);
         foreach (var (x, z) in CoalLine) Click(x, z);
@@ -683,7 +685,7 @@ public partial class Main
     private bool SmokeGame(Func<string, bool, bool> passed)
     {
         // Nothing grows where actors stand.
-        NewGame(Seed, "none");
+        NewGame(Seed, "none", "none");
         var sites = railway.Industry.Actors.Select(a => new Site(a.X, a.Y, Industry.Footprint)).ToArray();
         var wild = ForestGenerator.Sample(Preview.World(game.Seed, false, rails.Paths, railway.Rules.Land), scenery.Bounds, railway.Land).ToArray();
         bool begun = scenery.Trees == wild.Count(t => !sites.Any(s => s.Holds(t.X, t.Y))) && scenery.Trees < wild.Length;
