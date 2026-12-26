@@ -41,7 +41,14 @@ public partial class Main
         int shop = Array.IndexOf(args, "--mountain-workshop");
         if (shop >= 0 && OS.IsDebugBuild())
         {
-            OpenWorkshop(Enum.Parse<Mountains>(args[shop + 1], true), Seed);
+            OpenWorkshop(WorkshopKind.Mountains, Enum.Parse<Mountains>(args[shop + 1], true), Seed);
+            int design = Array.IndexOf(args, "--design");
+            if (design >= 0) OpenDesign(args[design + 1]);
+        }
+        // The same for craters: --crater-workshop.
+        if (args.Contains("--crater-workshop") && OS.IsDebugBuild())
+        {
+            OpenWorkshop(WorkshopKind.Craters, Mountains.Flat, seed >= 0 ? uint.Parse(args[seed + 1]) : Seed);
             int design = Array.IndexOf(args, "--design");
             if (design >= 0) OpenDesign(args[design + 1]);
         }
@@ -451,7 +458,7 @@ public partial class Main
         Press(Key.Home);
         bool reset = camera.Transform.IsEqualApprox(home) && camera.Size == 65;
         _UnhandledInput(new InputEventMouseButton { Pressed = true, Position = new Vector2(400, 250), ButtonIndex = MouseButton.WheelUp });
-        return Passed("Zoom and reset", reset && camera.Size < 65) && SmokeCurves(Passed) && SmokeMountains(Passed) && SmokeLakes(Passed) && SmokeGame(Passed) && SmokeWorkshop(Passed);
+        return Passed("Zoom and reset", reset && camera.Size < 65) && SmokeCurves(Passed) && SmokeMountains(Passed) && SmokeLakes(Passed) && SmokeGame(Passed) && SmokeWorkshop(Passed) && SmokeCraters(Passed);
     }
 
     private bool SmokeMountains(Func<string, bool, bool> passed)
@@ -532,9 +539,44 @@ public partial class Main
         return passed("Refuse track across a lake", wet);
     }
 
+    private bool SmokeCraters(Func<string, bool, bool> passed)
+    {
+        OpenWorkshop(WorkshopKind.Craters, Mountains.Flat, Seed);
+        ShowScenery(true);
+        var shop = workshop!;
+        // The cross in the middle of the picture lies on the land, also far below the plain.
+        var land = Land;
+        var (x, y, deep) = Enumerable.Range(0, 40000).Select(i => (X: opening.X + (i % 200 - 100) * 8, Y: opening.Y + (i / 200 - 100) * 8)).Select(p => (p.X, p.Y, land.At(p.X, p.Y).Height)).MinBy(p => p.Height);
+        Look((int)x, (int)y, 200);
+        ShowScenery(true);
+        var seen = OnLand(GetViewport().GetVisibleRect().Size / 2);
+        bool ok = deep < -15 && seen.DistanceTo(new((float)x, (float)y)) < 1 && railway.Land.IsFlat && !shop.Kind.Steps.Any(s => s.Knobs.Any(k => k.Get(shop.Design) < k.From || k.Get(shop.Design) > k.To));
+        if (!passed("Look into a crater", ok)) return false;
+        bool turned = shop.Kind.Steps.All(s => !s.Set(CraterDesign.Usual, !s.Get(CraterDesign.Usual)).Equals(CraterDesign.Usual) && s.Knobs.All(k =>
+        {
+            double was = k.Get(CraterDesign.Usual), to = was == k.To ? k.From : k.To;
+            var next = k.Set(CraterDesign.Usual, to);
+            return k.Get(next) == to && k.Set(next, was).Equals(CraterDesign.Usual) && shop.Kind.Read(shop.Kind.Write(next)).Equals(next);
+        }));
+        // Mountains have files of their own.
+        try { shop.Kind.Read(WorkshopKind.Mountains.Write(MountainDesign.Usual)); turned = false; } catch (InvalidDataException) { }
+        if (!passed("Sliders for craters", turned)) return false;
+        shop.Use(new CraterDesign(CraterRecipe.Usual with { Impacts = false }));
+        ShowScenery(true);
+        bool flat = scenery.Top == 0 && Land.At(x, y).Height == 0;
+        shop.Use(CraterDesign.Usual);
+        Press(Key.C);
+        Press(Key.M);
+        ShowScenery(true);
+        flat &= Land.At(x, y).Height == deep && scenery.InWideView && scenery.Top > 0;
+        NewGame(Seed);
+        ShowScenery(true);
+        return passed("Craters stay in their workshop", flat && workshop == null && ReferenceEquals(Land, railway.Land) && Land.Lowest == 0);
+    }
+
     private bool SmokeWorkshop(Func<string, bool, bool> passed)
     {
-        OpenWorkshop(Mountains.Medium, Seed);
+        OpenWorkshop(WorkshopKind.Mountains, Mountains.Medium, Seed);
         ShowScenery(true);
         string before = game.ToJson();
         var shop = workshop!;
@@ -548,11 +590,11 @@ public partial class Main
         ShowScenery(true);
         float usual = scenery.Top;
         // Every slider and switch changes only its own number, and a design survives its file.
-        bool turned = same && !Old() && usual > 100 && Workshop.Steps.All(s => s.Set(MountainDesign.Usual, !s.Get(MountainDesign.Usual)) != MountainDesign.Usual && s.Knobs.All(k =>
+        bool turned = same && !Old() && usual > 100 && shop.Kind.Steps.All(s => !s.Set(MountainDesign.Usual, !s.Get(MountainDesign.Usual)).Equals(MountainDesign.Usual) && s.Knobs.All(k =>
         {
             double was = k.Get(MountainDesign.Usual), to = was == k.To ? k.From : k.To;
             var next = k.Set(MountainDesign.Usual, to);
-            return was >= k.From && was <= k.To && k.Get(next) == to && k.Set(next, was) == MountainDesign.Usual && MountainDesign.FromJson(next.ToJson()) == next;
+            return was >= k.From && was <= k.To && k.Get(next) == to && k.Set(next, was).Equals(MountainDesign.Usual) && shop.Kind.Read(shop.Kind.Write(next)).Equals(next);
         }));
         if (!passed("Sliders of the workshop", turned)) return false;
 
@@ -563,7 +605,7 @@ public partial class Main
         float lower = scenery.Top;
         shop.Compare();
         ShowScenery(true);
-        changed &= scenery.Top > lower && Old() && shop.Design == low;
+        changed &= scenery.Top > lower && Old() && shop.Design.Equals(low);
         shop.Compare();
         ShowScenery(true);
         changed &= scenery.Top < old && !Old();
@@ -575,12 +617,12 @@ public partial class Main
             SaveDesign(file);
             shop.Use(MountainDesign.Usual);
             OpenDesign(file);
-            bool kept = shop.Design == low;
-            foreach (string wrong in new[] { "{}", "nonsense", low.ToJson().Replace("\"BumpSize\": 165", "\"BumpSize\": 0"), low.ToJson().Replace("BumpSize", "Bumpsize") })
+            bool kept = shop.Design.Equals(low);
+            foreach (string wrong in new[] { "{}", "nonsense", shop.Kind.Write(low).Replace("\"BumpSize\": 165", "\"BumpSize\": 0"), shop.Kind.Write(low).Replace("BumpSize", "Bumpsize") })
             {
                 File.WriteAllText(file, wrong);
                 OpenDesign(file);
-                kept &= shop.Design == low && notice != null && notice.StartsWith("Could not open");
+                kept &= shop.Design.Equals(low) && notice != null && notice.StartsWith("Could not open");
             }
             if (!passed("Save and open a design", kept)) return false;
         }
@@ -607,7 +649,7 @@ public partial class Main
         apart &= scenery.Top > 0;
         uint seed = game.Seed;
         NextSeed();
-        apart &= game.Seed != seed && workshop!.Design == low && Land.Recipe == low.Land;
+        apart &= game.Seed != seed && workshop!.Design.Equals(low) && Land.Recipe == low.Land;
         OpenMountains("low");
         ShowScenery(true);
         return passed("The workshop stays apart from the game", apart && workshop == null && ReferenceEquals(Land, railway.Land));

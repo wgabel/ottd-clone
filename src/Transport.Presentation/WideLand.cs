@@ -25,7 +25,7 @@ public sealed class WideLand
         for (int i = 1; i < side; i++)
         {
             int a = j * wide + i, b = a + 1, c = a + wide, d = c + 1;
-            if (heights[a] + heights[b] + heights[c] + heights[d] == 0) continue;
+            if (heights[a] == 0 && heights[b] == 0 && heights[c] == 0 && heights[d] == 0) continue;
             int p = Put(a), q = Put(b), r = Put(c), s = Put(d);
             Triangles.AddRange(Relief.Rising(heights[a], heights[b], heights[c], heights[d]) ? [p, q, s, p, s, r] : [p, q, r, q, s, r]);
         }
@@ -38,7 +38,8 @@ public sealed class WideLand
             foreach (int near in (ReadOnlySpan<int>)[1, -1, wide, -wide, wide + 1, wide - 1, 1 - wide, -1 - wide]) deep += Math.Max(0, heights[k + near] - here);
             // As steep a hollow counts as deep as in LandMesh, which looks 14 m around.
             double foot = Math.Min(1, deep * 14 / (72 * 1.2 * step));
-            Corners.Add(new(w.Left + (k % wide - 1) * step, w.Bottom + (k / wide - 1) * step, here, -dx, -dy, land.Bareness(here, dx, dy), false, foot, default, default));
+            double x = w.Left + (k % wide - 1) * step, y = w.Bottom + (k / wide - 1) * step;
+            Corners.Add(new(x, y, here, -dx, -dy, land.Bareness(here, dx, dy), false, foot, default, default, land.Scorch(x, y)));
             return (known[k] = Corners.Count) - 1;
         }
         foreach (double h in heights) Top = Math.Max(Top, h);

@@ -95,6 +95,15 @@ These choices were made while building and wait for the owner's opinion:
 
 The numbers should let a game last 30 to 60 minutes and are not tuned. A simple automatic player with one train needed 126, 126 and 128 minutes of game clock at normal speed on three flat maps and completed one to three contracts. A person with several trains should be faster, but nobody has tried.
 
+## Workshops
+
+Development tools for trying land before games use it. Each needs a separate decision by the owner before it changes a game.
+
+- **Mountains.** A new way to make them with one main shape. See the [README](../README.md#try-other-mountains).
+- **Craters.** Approved on 2026-12-26 as a workshop only and implemented. The owner has not judged the look yet. Open for games: craters near mountains and lakes, how track and actors deal with them, and whether water or wrecks lie inside. See the [README](../README.md#try-craters).
+
+One rough measurement of craters on 2026-12-26 (one core of a cloud machine, Release, .NET 11, 16 tiles of 256 m, median of four runs) took 7 ms to prepare the land and trees of one tile on a battlefield and 4 ms elsewhere. The empty plain took 3 ms and mountains of the game 19 ms. A battlefield tile had 2,700 triangles on average and one with mountains 14,100. The frame rate on a real graphics card has not been measured.
+
 ## Paused
 
 ### Fading between levels of detail

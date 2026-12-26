@@ -43,6 +43,9 @@ internal static class Ink
         land.SetShaderParameter("rock_look", new Vector3((float)paint.InkWidth, paint.Details ? (float)paint.InkStrength : 0, (float)paint.Contrast));
     }
 
+    // Draws the plain so many metres farther away, behind land that lies below it.
+    public static void MovePlain(float metres) => RenderingServer.GlobalShaderParameterSet("behind", metres);
+
     // Gives the ground, light and shade the colors of a map. Models get theirs when they are made.
     public static void Wear(Palette p)
     {
@@ -76,6 +79,7 @@ internal static class Ink
         RenderingServer.GlobalShaderParameterAdd("soft", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("wind", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("glow", RenderingServer.GlobalShaderParameterType.Float, 1f);
+        RenderingServer.GlobalShaderParameterAdd("behind", RenderingServer.GlobalShaderParameterType.Float, 0f);
     }
 
     public static string NextOutline()

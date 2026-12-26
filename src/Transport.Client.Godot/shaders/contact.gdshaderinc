@@ -5,10 +5,14 @@ global uniform vec3 tone_corner;
 uniform highp sampler2D depth : hint_depth_texture, filter_nearest;
 uniform sampler2D dabs : repeat_enable, filter_nearest;
 uniform float span;
+// Land below the plain lies in front of the plain, which ground.gdshader moves this far away. 0 without such land.
+global uniform float behind;
 
 vec3 place(vec2 uv, mat4 back) {
 	vec4 v = back * vec4(uv * 2.0 - 1.0, textureLod(depth, uv, 0.0).r, 1.0);
-	return v.xyz / v.w;
+	vec3 p = v.xyz / v.w;
+	if (behind > 0.0 && p.z < -behind) p.z += behind;
+	return p;
 }
 
 // The surface is at p and faces n, both as the camera sees them.

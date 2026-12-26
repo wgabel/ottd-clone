@@ -5,6 +5,7 @@ using Transport.World;
 if (args is ["industry"]) { IndustryTests.Run(); return; }
 if (args is ["trains"]) { TrainTests.Run(); return; }
 if (args is ["lakes"]) { LakeTests.Run(); return; }
+if (args is ["craters"]) { CraterTests.Run(); return; }
 
 static void Check(bool ok, string name)
 {
@@ -177,6 +178,7 @@ Check(cleared.Length < plants.Length && cleared.SequenceEqual(plants.Where(p => 
 LandTests.Run();
 TerrainTests.Run();
 LakeTests.Run();
+CraterTests.Run();
 RailwayTests.Run();
 TrainTests.Run();
 IndustryTests.Run();

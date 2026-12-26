@@ -56,9 +56,13 @@ public static class Planting
     public static readonly Habitat Marsh = new(0.15, [new(Thing.DeadTree, 0.09)], [new(Thing.Reeds, 0.42), new(Thing.Fern, 0.14)]);
     public static readonly Habitat Dunes = new(0, [new(Thing.DeadTree, 0.006)], [new(Thing.Grass, 0.06), new(Thing.Stone, 0.012)]);
 
-    // A place is never both. Swamps need wet land and sand needs dry land.
+    // Fresh craters. Hardly anything is left.
+    public static readonly Habitat Burnt = new(0, [new(Thing.DeadTree, 0.008)], [new(Thing.Stone, 0.03)]);
+
+    // Burnt land is nothing else. A place is never both of the others. Swamps need wet land and sand needs dry land.
     public static (Habitat Kind, double Share) At(uint seed, Relief land, double x, double y) => At(seed, land, x, y, Dryness(seed, land, x, y));
     public static (Habitat Kind, double Share) At(uint seed, Relief land, double x, double y, double dryness) =>
+        land.Scorch(x, y) is > 0.1 and var burnt ? (Burnt, burnt) :
         Swamp(seed, land, x, y) is > 0 and var swamp ? (Marsh, swamp) : (Dunes, Sand(land, x, y, dryness));
 
     // How swampy a place is, from 0 to 1. Swamps lie on low land where it is very wet, and more often beside lakes.
@@ -94,8 +98,8 @@ public static class Planting
         double dry = (0.27 - Wet.At(seed, x, y)) / 0.13;
         if (dry <= -3) return -3;
         dry = Math.Min(Math.Min(dry, (WorldMaps.Sand.At(seed, x, y) - 0.5) / 0.14), 1);
-        // Hills have none.
-        if (dry > -3 && !land.IsFlat) dry -= 2 * Height(land, x, y);
+        // Hills and hollows have none.
+        if (dry > -3 && !land.IsFlat) dry -= 2 * Math.Abs(Height(land, x, y));
         return Math.Max(dry, -3);
     }
 
