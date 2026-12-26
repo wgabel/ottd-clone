@@ -99,6 +99,8 @@ internal static class Ink
 
     public static string Outline => Outlines[outline].Name;
     public static bool Windy => windy;
+    public static bool Contours { get; private set; } = true;
+    public static void ToggleContours() => land.SetShaderParameter("contours", Contours = !Contours);
     public static bool Shows(int layer) => on[layer];
 
     public static bool ToggleWind()

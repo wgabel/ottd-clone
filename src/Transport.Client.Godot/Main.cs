@@ -808,7 +808,7 @@ public partial class Main : Node3D
         return true;
     }
 
-    // What F1 to F10 and the panel of options change.
+    // What R, L, F1 to F10 and the panel of options change.
     private Option[] Options()
     {
         static string Is(bool on) => on ? "on" : "off";
@@ -816,6 +816,7 @@ public partial class Main : Node3D
         return
         [
             new("Railway", Key.R, "Hide the railway to see the land", () => showRails ? "shown" : "hidden", () => { Take(null); showRails = !showRails; }),
+            new("Contour lines", Key.L, "Lines of equal height, thin every 2 m and bold every 10 m. Dashed ones lie below the plain", () => Is(Ink.Contours), Ink.ToggleContours),
             new("Paint", Key.F1, "Brush marks, patches, flowers, rubble and water plants", () => Is(Ink.Shows(0)), () => { Ink.Toggle(0); scenery.Sharpen(); }),
             Layer("Ambient occlusion", Key.F2, 1, "Dark corners. Turn it off first if the game runs slowly"),
             new("Ink outlines", Key.F3, "Strength of the pen strokes", () => Ink.Outline, () => Ink.NextOutline()),
