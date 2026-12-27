@@ -54,6 +54,10 @@ Approved on 2026-12-26 and implemented headlessly, in the CLI and in the Godot c
 
 Ideas for later, each of which needs its own approval: a tool that places signals at even distances, stamps for turning loops and one-way roundabouts, and tracks that cross.
 
+### Train window and waiting
+
+Approved on 2026-12-27 after the owner tried several versions of the window as a clickable page. Implemented headlessly, in the CLI and in the Godot client, but not tested yet. The [rules](GAME_DESIGN.md#orders) say how a train waits and which order wins. The window shows what the train does, the orders to stop, run and go to a depot, and the stops on a line that leads back to the first one. Stations and depots are chosen on the map. A combined wait for a full load with a time limit and one route shared by several trains are not included.
+
 ### Sprint 1
 
 Approved on 2026-12-25. Implemented headlessly, in the CLI and in the Godot client. [Sprint 2](#sprint-2) replaced its trade, contracts and goal. It asked whether it is fun to connect places and choose cards that let you connect more. Build a line, deliver, choose a card, build further.

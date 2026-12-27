@@ -111,14 +111,17 @@ internal static class CommandHelp
                 $"\nIn the complete game a wagon costs {Railway.WagonSteel} t and a locomotive {Railway.LocomotiveSteel} t of steel from connected stations. Spare ones from cards are used first." +
                 $"\nEach vehicle takes up {railway.Rules.VehicleLength} m. COUNT is for wagons and defaults to 1.", "train attach 1 open 4"),
             new("train detach", "N locomotive|open|covered|flat [COUNT]", "Take a locomotive or wagons off a train parked in a depot. The steel goes to a connected station. Cargo that no longer fits is lost.", "train detach 1 open"),
-            new("train send", "N DEPOT", "Send a train to a depot, where it parks. It keeps its route. A parked train leaves when the first block is free.", "train send 1 2"),
+            new("train send", "N DEPOT", "Send a train to a depot, where it parks. Its route is on hold until train start. A parked train leaves when the first block is free.", "train send 1 2"),
             new("train route", "N [STOP STOP ...]", "Give a train the stations that it visits again and again. Omit them to clear the route." +
                 "\nA STOP is the number of a station with what to unload and load there, for example 2-food+coal." +
                 "\nThe number alone unloads what the place takes and loads what it gives, or unloads everything at a station without a place. 2+ does neither." +
                 "\nWhat the place gives lies at your station, so goods without room on the train wait there. The locomotive takes coal from the station." +
-                "\nStart a parked train with train start. It turns round in depots on its way.", "train route 1 1+food 2-food+coal"),
+                $"\nThe train leaves when it is loaded. @full at the end lets it wait until its wagons for these goods are full, and @30 for 30 seconds, from {Stop.LeastSeconds} to {Stop.MostSeconds}." +
+                "\nA waiting train goes on trading once a second. It blocks the track and can wait forever. A new order sends it on." +
+                "\nThe last order wins. The train starts at once, even if it was sent to a depot, and keeps heading for the same station if the new route has it." +
+                "\nWithout a locomotive it only remembers the route. It turns round in depots on its way.", "train route 1 1+food 2-food+coal@full"),
             new("train stop", "N", "Brake to a stop. The train keeps the blocks it occupies.", "train stop 1"),
-            new("train start", "N", "Start a train that was stopped or found no way.", "train start 1"),
+            new("train start", "N", "Start a train that was stopped or found no way. A train that was sent to a depot goes back to its route.", "train start 1"),
             new("train remove", "N", "Take a train off the map wherever it is.", "train remove 1"),
             new("train list", "", "List trains with their position, speed, blocks and what they wait for.")
         ]),
