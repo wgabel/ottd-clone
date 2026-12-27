@@ -150,8 +150,8 @@ internal partial class Inspector : PopupWindow
             if (recipe.Lasts)
             {
                 Bar($"{gives} ready", gives, Industry.Storage, now => now.Stock[(int)gives] / Industry.Tonne, "What the place has for you. It stops when it is full");
-                Pair("Production", now => $"{recipe.PerDay * Industry.WorkPercent(now) / 100.0:0.#} t/day");
-                if (recipe.FromSupplies > 0) Pair("From supplies", now => $"+{recipe.FromSupplies * Industry.WorkPercent(now) / 100.0:0.#} t/day");
+                Pair("Production", Production);
+                for (int i = 0; i < recipe.Supplies.Length; i++) SupplyLines(a, i);
             }
             else Pair($"{gives} left", now => $"{now.Stock[(int)gives] / Industry.Tonne} t");
         }
@@ -202,6 +202,47 @@ internal partial class Inspector : PopupWindow
         }
     }
 
+    // What the place makes now, and how much of it comes from supplies.
+    private static string Production(ActorState a)
+    {
+        var recipe = Industry.RecipeOf(a.Kind);
+        var supplies = Industry.SuppliesOf(a);
+        double alone = recipe.PerDay * Industry.WorkPercent(a) / 100.0, more = recipe.FromSupplies * Industry.WorkPercent(a) / 100.0;
+        if (a.Stock[(int)recipe.Gives!] >= Industry.Storage * Industry.Tonne) return "Stopped, storage full";
+        if (supplies.IsEmpty || supplies.Any(s => s.Use != SupplyUse.Used)) return $"{alone:0.#} t/day";
+        return $"{alone + more:0.#} t/day ({alone:0.#} + {more:0.#} from {(supplies.Length == 1 ? NameOf(supplies[0]) : "supplies")})";
+    }
+
+    private static string NameOf(Supply supply) => string.Join(" or ", supply.AnyOf.Select(r => r.Name()));
+
+    // How much there is of a supply, and below it how long that lasts or why it is not used.
+    private void SupplyLines(ActorState a, int index)
+    {
+        string name = NameOf(Industry.SuppliesOf(a)[index]);
+        Pair(char.ToUpperInvariant(name[0]) + name[1..], now => $"{string.Join(" + ", Industry.SuppliesOf(now)[index].Parts.Select(p => $"{p / (double)Industry.Tonne:0.#}"))} t");
+        var note = Ui.Label(Ui.Note, "");
+        Body.AddChild(note);
+        (note.MouseFilter, note.TooltipText) = (Control.MouseFilterEnum.Stop, "The time is at normal speed and while the place works");
+        live.Add(now =>
+        {
+            var all = Industry.SuppliesOf(now);
+            var supply = all[index];
+            Write(note, supply.Use switch
+            {
+                SupplyUse.Missing => $"Needed to make {Industry.RecipeOf(now.Kind).FromSupplies * Industry.WorkPercent(now) / 100.0:0.#} t/day more",
+                SupplyUse.Full => "Not used, storage full",
+                SupplyUse.Waiting => $"Waiting for {string.Join(" and ", all.Where(s => s.Use == SupplyUse.Missing).Select(NameOf))}",
+                _ => $"Lasts {supply.Ticks / (double)Industry.TicksPerDay:0.0} days ({Clock(supply.Ticks)})"
+            });
+        });
+
+        static string Clock(long ticks)
+        {
+            long seconds = (ticks + GameTime.TicksPerSecond - 1) / GameTime.TicksPerSecond;
+            return seconds < 60 ? $"{seconds} s" : $"{seconds / 60} min {seconds % 60} s";
+        }
+    }
+
     // A name at the left and a number at the right that follows the game.
     private void Pair(string name, Func<ActorState, string> value)
     {
@@ -239,9 +280,7 @@ internal partial class Inspector : PopupWindow
 
     private static string Describe(ActorState a)
     {
-        var recipe = Industry.RecipeOf(a.Kind);
         var lines = new List<string>();
-        foreach (var deal in recipe.Deals) if (recipe.FromSupplies > 0 && a.Stock[(int)deal.Takes] >= Industry.Tonne) lines.Add($"Supplies: {a.Stock[(int)deal.Takes] / Industry.Tonne} t of {deal.Takes.Name()}");
         if (a.Equipment > 0) lines.Add($"Better equipment: {a.Equipment}");
         if (a.People > 0) lines.Add($"People: {a.People}");
         return string.Join('\n', lines);

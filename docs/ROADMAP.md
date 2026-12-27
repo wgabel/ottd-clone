@@ -103,6 +103,10 @@ These choices were made while building:
 
 The numbers should let a game last 30 to 60 minutes and are not tuned. A simple automatic player with one locomotive needed 72, 90 and 150 minutes of game clock on three maps at normal speed. Its first card came after 3 to 6 minutes.
 
+### Supplies of places
+
+Approved on 2026-12-27. Implemented headlessly, in the CLI with `actors` and in the Godot client, but not tested or looked at yet. Mines and farms keep what they are given in trade and use it up to make twice as much, as the steelworks already did, and every place shows [how long its supplies last](GAME_DESIGN.md#supplies). Saves changed to format 26. The numbers are not tuned. The results of automatic players for the sprints are from before this change.
+
 ### Sprint 2
 
 Approved on 2026-12-26. Implemented headlessly, in the CLI and in the Godot client. **The owner has not played it yet.** Sprint 1 gave cards too often and goods for nothing. Now every load is bought with another one, steel pays for track and wagons, and contracts are rare. The [design](GAME_DESIGN.md#trade-steel-and-people) holds the approved rules and the [README](../README.md#rebuild-the-land) all numbers.
