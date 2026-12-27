@@ -51,10 +51,16 @@ public partial class BuildOverlay : Node2D
     public int FloorsShown => floors.Length;
     public void Outline(Yard? shown = null, bool allowed = true) => yard = shown == null ? null : ([.. shown.Corners.Select(c => Lift(c, shown.HeightMm / 1000d))], allowed);
     public void Floors(RailMap map, IEnumerable<YardTrack> tracks) => floors = [.. tracks.Select(t => map.Along(t, 16).Select(p => Lift(p.Pose, p.HeightMm / 1000d)).ToArray())];
-    // The border of land that is being shaped, at its new height, with stakes down or up to the land as it is.
-    private (Vector3[] Line, Vector3[] Land, bool Allowed)? earth;
-    public void Earth(Railway railway, LandPlan? plan) => earth = plan is not { Outline.IsEmpty: false } ? null :
-        ([.. plan.Outline.Select(p => Lift(new(p.X, p.Y, 0), p.HeightMm / 1000d))], [.. plan.Outline.Select(p => Lift(new(p.X, p.Y, 0), railway.Land.At(p.X, p.Y).Height))], plan.Valid);
+    // The brush that shapes land: its edge, and the ring where it still has half of its strength.
+    private (Vector3[] Edge, Vector3[] Half, bool Allowed)? brush;
+    public void Brush(Railway? railway, BuildPoint middle = default, int size = 0, bool allowed = true)
+    {
+        brush = railway == null ? null : (Ring(size / 2f), Ring(size / 2f * 0.54f), allowed);
+
+        Vector3[] Ring(float radius) =>
+            [.. Enumerable.Range(0, 65).Select(i => middle switch { var (x, y) => (X: x + radius * Math.Cos(i * Math.Tau / 64), Y: y + radius * Math.Sin(i * Math.Tau / 64)) })
+                .Select(p => Lift(new(p.X, p.Y, 0), railway.Land.At(p.X, p.Y).Height))];
+    }
     private Railway railway = null!;
     private ImmutableArray<(Vector3[] Line, int Color)> lines = [];
     private ImmutableArray<(Vector3 At, Vector3 Ahead, RailSignal Signal)> signals = [];
@@ -212,19 +218,13 @@ public partial class BuildOverlay : Node2D
             DrawPolyline(points, Ink, 6, true);
             DrawPolyline(points, allowed ? Joined : Ui.Refused, 3, true);
         }
-        if (earth is var (border, ground, fine))
+        if (brush is var (edge, half, fine))
         {
-            Vector2[] points = [.. border.Select(p => camera.UnprojectPosition(p))], feet = [.. ground.Select(p => camera.UnprojectPosition(p))];
             var tint = fine ? Ui.Allowed : Ui.Refused;
-            // Stakes too close to tell apart are left out.
-            int every = Mathf.Max(1, Mathf.CeilToInt(10 / Mathf.Max(0.1f, points[0].DistanceTo(points[1]))));
-            for (int i = 0; i < points.Length; i += every)
-            {
-                DrawLine(points[i], feet[i], Ink, 4, true);
-                DrawLine(points[i], feet[i], tint, 2, true);
-            }
-            DrawPolyline(points, Ink, 7, true);
-            DrawPolyline(points, tint, 4, true);
+            Vector2[] outer = [.. edge.Select(p => camera.UnprojectPosition(p))], inner = [.. half.Select(p => camera.UnprojectPosition(p))];
+            DrawPolyline(inner, new(tint, 0.6f), 2, true);
+            DrawPolyline(outer, Ink, 6, true);
+            DrawPolyline(outer, tint, 3, true);
             DrawPrice();
         }
         // The loading floor with a bar where the front of a train stops at either end.

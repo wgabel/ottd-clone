@@ -191,8 +191,9 @@ public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plo
     public bool Cleared(double x, double y, uint own) => own % 100 >= Left && Grounds.Any(g => g.Holds(x, y));
 
     // Footprint is the radius of the middle of a place, where nobody else can build. Buildings keep the plots that the natural land
-    // gives them, and those that shaped land would reach are gone for as long as it is shaped.
-    public static Surroundings Of(uint seed, Relief land, IEnumerable<Place> places, int footprint)
+    // gives them, and those that shaped land would reach are gone for as long as it is shaped. Finding plots takes long, so a
+    // client whose player shapes the land passes the ones it knows of this world.
+    public static Surroundings Of(uint seed, Relief land, IEnumerable<Place> places, int footprint, Dictionary<Place, Plot[]>? known = null)
     {
         var sites = ImmutableArray.CreateBuilder<Site>();
         var plots = ImmutableArray.CreateBuilder<Plot>();
@@ -203,7 +204,12 @@ public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plo
             sites.AddRange(Scars.Around(place.Kind, place.Id, place.X, place.Y, footprint));
             grounds.Add(place.Ground);
             bases.Add(new(place.X, place.Y, land.At(place.X, place.Y).Height));
-            foreach (var plot in Outskirts.Of(seed, land.Natural, place))
+            if (known == null || !known.TryGetValue(place, out var all))
+            {
+                all = [.. Outskirts.Of(seed, land.Natural, place)];
+                known?.Add(place, all);
+            }
+            foreach (var plot in all)
             {
                 if (land.MovedNear(plot.X, plot.Y, Terraces.Reach)) continue;
                 plots.Add(plot);

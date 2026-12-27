@@ -117,7 +117,7 @@ The whole game can be played with the mouse. Point at a button to see what it do
 | --- | --- |
 | Track | Takes the track tool. The list has [four ways to lay track](#lay-track), the switch for double track, the tool that removes track and undo. |
 | Signals | Takes the tool for signals. |
-| Land | [Level land or put it back](#shape-the-land). |
+| Land | [Raise, lower and smooth land](#shape-the-land) with a brush. |
 | Buildings | Freight yards and depots. |
 | Trains | All your trains and what they do. Click one to go there and open it. |
 | Contracts | All contracts. The number says how many wait for your answer. |
@@ -203,9 +203,8 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `track double straight\|curve ...` | Lay two tracks at once. The points are those of `track straight` and `track curve`. |
 | `track preview [straight\|curve] X Y X2 Y2 [X3 Y3]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs, how fast a full train is there, how deep it lies in a cutting or how high on a bank, and the price. For free track it also lists the mirror images that could start there. |
 | `land show X Y` | Show the height of the land and its natural height, whether it is rock or water, and on whose ground it is. |
-| `land level X Y X2 Y2 [METRES]` | [Level the land](#shape-the-land) in a rectangle at the height it has at X Y, or so many metres higher. A negative number is lower. |
-| `land restore X Y X2 Y2` | Give the land in a rectangle its natural height again. |
-| `land check level\|restore X Y X2 Y2 [METRES]` | Show how much earth that would move, the price and why it cannot be done. |
+| `land higher\|lower\|smooth X Y [SIZE]` | [Shape the land](#shape-the-land) with one step of a round brush that is 30, 60 or 120 m wide. Without a size it is 60. |
+| `land check higher\|lower\|smooth X Y [SIZE]` | Show how much earth that would move, the price and why it cannot be done. |
 | `track list`, `track undo` | List track or remove the latest piece. |
 | `track remove X Y [X2 Y2]` | Remove the part of track at a place, or only the stretch between two places. |
 | `track check X Y [X2 Y2]` | Show what would be removed and why it cannot be. |
@@ -331,19 +330,24 @@ Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--ro
 
 ### Shape the land
 
-A freight yard needs 80 by 45 m of nearly level land. Make room for it on a slope with **Land > Level** or `G`.
+A freight yard needs 80 by 45 m of nearly level land. Make room for it on a slope with the brushes in the **Land** list.
 
-1. Drag a rectangle over the land. It gets the height of the place where you begin.
-2. Make it higher or lower with the buttons in the list or with `Page up` and `Page down`. Stakes show how far the land moves, and the text at the lower left says how much earth that is.
-3. Click the land to do it, or right click to cancel.
+| Brush | Key | |
+| --- | --- | --- |
+| Higher | `G` | Raises the land |
+| Lower | `H` | Lowers the land |
+| Smooth | `J` | Takes out bumps and hollows |
 
-- The edges slope to the land around them by themselves and need some room too.
+Hold the left button over the land. It changes at once and then every half second until you let go, also while you move the pointer and while the game is paused. The circle shows the brush. It works most in the middle and fades towards the edge. Choose a size of 30, 60 or 120 m in the list or with `Page up` and `Page down`.
+
+For example, hold **Higher** over the low side of a slope for a few seconds. Then go over the whole area with **Smooth** until it is level enough for the yard.
+
 - No land gets more than 6 m higher or lower than nature made it. Track on shaped land keeps to the same limit.
-- Rock, lakes, track, freight yards and the middle of places must not be in the way.
-- Every 2,000 m³ of earth cost 1 t of steel. Your stockpile pays.
-- **Land > Put back** or `H` makes the land in a rectangle natural again, and the steel comes back.
+- Rock, lakes and land at track, freight yards and the middle of places stay as they are. The rest below the brush still moves.
+- Every 2,000 m³ of earth cost 1 t of steel. Your stockpile pays, and the brush stops when it has no steel left.
+- To undo a hill, lower it again. Land that gets closer to its natural height gives the steel back.
 
-In the terminal use `land level`, `land restore` and `land check`. `examples/shaped-land.rail` shows all three.
+In the terminal each `land higher`, `land lower` or `land smooth` is one step, and `land check` shows what it would do. See `examples/shaped-land.rail`.
 
 ### Try other mountains
 

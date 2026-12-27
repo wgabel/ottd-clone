@@ -125,7 +125,7 @@ public sealed class Relief
         (shapes, craters, hills, plain) = (natural.shapes, natural.craters, natural.hills, natural.plain);
         foreach (var c in corners)
         {
-            if (c.HeightMm == natural.Millimetres(c.I, c.J)) continue;
+            if (c.HeightMm == natural.CornerMm(c.I, c.J)) continue;
             moved.Add((c.I, c.J), c.HeightMm);
             (top, bottom) = (Math.Max(top, c.HeightMm), Math.Min(bottom, c.HeightMm));
             // A piece also reads one corner beyond its border.
@@ -220,9 +220,14 @@ public sealed class Relief
     }
 
     // Height of one corner without its neighbours, for clients that show few of them. The same as that of Corner.
-    public double Alone(long i, long j) => CornerMm(i, j) / 1000d;
-    // The same in whole millimetres.
-    public int CornerMm(long i, long j) => IsFlat ? 0 : Millimetres(i, j);
+    public double Alone(long i, long j) => IsFlat ? 0 : Millimetres(i, j) / 1000d;
+    // The same in whole millimetres, for rules that ask for many corners close together.
+    public int CornerMm(long i, long j)
+    {
+        if (IsFlat) return 0;
+        var (piece, at) = Find(i, j);
+        return piece.Heights[at];
+    }
     private int Millimetres(long i, long j)
     {
         if (moved.TryGetValue((i, j), out int given)) return given;

@@ -249,8 +249,9 @@ internal partial class SceneryTiles : Node3D
         {
             if (tile.Work is not { IsCompleted: true } work) continue;
             tile.Work = null;
-            // An edit during the work already asked for a newer version.
-            if (!tile.Stale) Show(tile, work.GetAwaiter().GetResult());
+            // An edit during the work already asked for a newer version. This one still shows how far the player got. Otherwise
+            // nothing would change for as long as somebody holds the brush.
+            Show(tile, work.GetAwaiter().GetResult());
             if (clock.Elapsed.TotalMilliseconds >= milliseconds) break;
         }
         Swap();

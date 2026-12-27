@@ -46,11 +46,10 @@ public partial class Main : Node3D
     private Vector2? lastCursor;
     // Where the left button went down with the tool that removes track.
     private (BuildPoint From, Vector2 Pixel)? cut;
-    // Where the left button went down with a tool that shapes land, the rectangle that waits for a click and by how many
-    // metres it was made higher.
-    private (BuildPoint From, Vector2 Pixel)? pulled;
-    private (BuildPoint From, BuildPoint To)? patch;
-    private int raised;
+    // How wide the brush for land is, in metres, and the seconds since its last step while the left button is down.
+    private int brush = Railway.UsualBrush;
+    private double? stroke;
+    private const double StrokeStep = 0.5;
     private const float DragFrom = 6;
     private bool showRails = true;
     private float yaw = -0.57f, zoom = 65;
@@ -149,7 +148,7 @@ public partial class Main : Node3D
         bar.LayingChosen += Lay;
         bar.DoubleToggled += () => { twice = !twice; Lay(laying, this.corner); };
         bar.UndoRequested += Undo;
-        bar.HeightChanged += Raise;
+        bar.BrushChosen += size => { brush = size; lastCursor = null; };
         bar.MapRequested += ShowAll;
         bar.HomeRequested += ShowStart;
         bar.TrainChosen += id =>
@@ -314,7 +313,7 @@ public partial class Main : Node3D
         var size = GetViewport().GetVisibleRect().Size;
         minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(Ground).Select(p => new Vector2(p.X, p.Z))]);
         minimap.Avoid(bar);
-        bar.Display(tool, laying, twice, Full, railway.Industry.Contracts.Count(c => c.Stage == ContractStage.Offered), contracts.Open, railway.Tracks.Length > 0, trains);
+        bar.Display(tool, laying, twice, brush, Full, railway.Industry.Contracts.Count(c => c.Stage == ContractStage.Offered), contracts.Open, railway.Tracks.Length > 0, trains);
         upper.Display(railway, game.Tick, paused, speed);
         optionPanel.Display();
         if (!building) ShowStatus();
@@ -512,7 +511,7 @@ public partial class Main : Node3D
         overlay.Guide([]);
         overlay.Tag();
         overlay.Outline();
-        overlay.Earth(railway, null);
+        overlay.Brush(null);
         overlay.Floors(railway.Map, []);
         overlay.Borders(tool != Tool.Yards ? null : railway);
         string status = tool switch
@@ -521,10 +520,10 @@ public partial class Main : Node3D
             Tool.Depots => PreviewDepot(point, pixel),
             Tool.Yards => PreviewYard(point, pixel),
             Tool.Remove => PreviewRemoval(point, pixel),
-            Tool.Level or Tool.Restore => PreviewEarth(point, pixel),
+            Tool.Higher or Tool.Lower or Tool.Smooth => PreviewBrush(point, pixel),
             _ => PreviewTrack(point, pixel)
         };
-        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(corner != null ? "goes back one step" : anchor != null || cut != null || pulled != null || patch != null ? "cancels this piece" : "puts the tool down")}. Drag with the middle button to move the view.";
+        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(corner != null ? "goes back one step" : anchor != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the middle button to move the view.";
     }
 
     // A place on track with its height in metres.
@@ -761,48 +760,37 @@ public partial class Main : Node3D
         PreviewBuild(pixel);
     }
 
-    // A drag chooses a rectangle. To level land it stays until the player clicks, so that its height can still change.
-    private string PreviewEarth(BuildPoint point, Vector2 pixel)
+    private LandBrush Held => tool switch { Tool.Higher => LandBrush.Higher, Tool.Lower => LandBrush.Lower, _ => LandBrush.Smooth };
+
+    private string PreviewBrush(BuildPoint point, Vector2 pixel)
     {
-        bool level = tool == Tool.Level, drag = pulled is { } start && start.Pixel.DistanceTo(pixel) >= DragFrom;
-        var place = patch ?? (drag ? (pulled!.Value.From, point) : ((BuildPoint, BuildPoint)?)null);
-        LandPlan? plan = place is not var (from, to) ? null : level ? railway.PreviewLevel(from, to, raised) : railway.PreviewRestore(from, to);
-        overlay.Earth(railway, plan);
-        if (Full && plan is { Moves.IsEmpty: false }) overlay.Tag((Transport.Simulation.Resource.Steel, plan.Steel < 0 ? $"+{-plan.Steel}" : $"{plan.Steel}", plan.Steel <= plan.SteelAtHand));
-        overlay.ShowProposal(camera, railway, null, null, pixel, plan?.Valid != false, false);
-        if (plan == null) return level ? "Drag a rectangle. The land in it gets the height of the place where you begin" : "Drag a rectangle over shaped land to make it natural again";
-        string height = !level || plan.Outline.IsEmpty ? "" : $"Level at {plan.Outline[0].HeightMm / 1000.0:F1} m{(raised == 0 ? "" : $", {Math.Abs(raised)} m {(raised > 0 ? "higher" : "lower")} than where you began")}   /   ";
-        if (plan.Error is { } error) return height + error;
-        string moves = (plan.Dug == 0 ? "" : $"Digs {plan.Dug:N0} m³, up to {plan.DeepestMm / 1000.0:F1} m deep   /   ") + (plan.Raised == 0 ? "" : $"Fills {plan.Raised:N0} m³, up to {plan.HighestMm / 1000.0:F1} m high   /   ");
-        return $"{height}{moves}{(patch == null ? "Release the button" : "Click the land")} to {(!level ? "put the land back" : patch == null ? "choose this land" : "do it, or change the height")}";
+        var plan = railway.PreviewBrush(Held, point, brush);
+        overlay.Brush(railway, point, brush, plan.Valid);
+        if (plan.Steel != 0) overlay.Tag((Transport.Simulation.Resource.Steel, plan.Steel < 0 ? $"+{-plan.Steel}" : $"{plan.Steel}", !plan.TooDear));
+        overlay.ShowProposal(camera, railway, null, null, pixel, plan.Valid, false);
+        double height = railway.Land.At(point.X, point.Y).Height, shift = height - railway.Natural.At(point.X, point.Y).Height;
+        string here = $"{height:F1} m high{(Math.Abs(shift) < 0.05 ? "" : $", {Math.Abs(shift):F1} m {(shift > 0 ? "above" : "below")} the natural land")}   /   ";
+        return here + (plan.Error ?? $"Hold the left button to {Held switch { LandBrush.Higher => "raise", LandBrush.Lower => "lower", _ => "smooth" }} the land");
     }
 
-    private void ReleaseEarth(Vector2 pixel)
+    // One step of the brush. The stroke goes on over land that cannot move, but not without steel.
+    private void StepBrush(BuildPoint point)
     {
-        var (from, start) = pulled!.Value;
-        pulled = null;
-        if (start.DistanceTo(pixel) >= DragFrom)
-        {
-            var to = GroundPoint(pixel);
-            if (tool == Tool.Level) patch = (from, to);
-            else Apply("land", "restore", $"{from.X}", $"{from.Y}", $"{to.X}", $"{to.Y}");
-        }
+        bool tooDear = railway.PreviewBrush(Held, point, brush).TooDear;
+        if (Apply("land", $"{Held}".ToLowerInvariant(), $"{point.X}", $"{point.Y}", $"{brush}")) notice = null;
+        else if (tooDear) stroke = null;
         lastCursor = null;
-        PreviewBuild(pixel);
     }
 
-    // The first click after choosing a rectangle shapes it. Otherwise a new drag begins.
-    private void ClickEarth(BuildPoint point, Vector2 pixel)
+    // Goes on while the button is down. The pointer may rest or move. Above a panel the brush waits.
+    private void Paint(double delta)
     {
-        if (patch is not var (from, to)) { (pulled, raised) = ((point, pixel), 0); return; }
-        if (Apply("land", "level", $"{from.X}", $"{from.Y}", $"{to.X}", $"{to.Y}", $"{raised}")) (patch, raised) = (null, 0);
-    }
-
-    private void Raise(int metres)
-    {
-        if (tool != Tool.Level || patch == null && pulled == null) { Tell("Drag a rectangle first"); return; }
-        (raised, lastCursor, notice) = (raised + metres, null, null);
-        PreviewBuild(GetViewport().GetMousePosition());
+        if (stroke is not { } since) return;
+        if (!Input.IsMouseButtonPressed(MouseButton.Left)) { stroke = null; return; }
+        stroke = since + delta;
+        if (stroke < StrokeStep || GetViewport().GuiGetHoveredControl() != null) return;
+        stroke = 0;
+        StepBrush(GroundPoint(GetViewport().GetMousePosition()));
     }
 
     private void ClickYard(BuildPoint point)
@@ -833,7 +821,7 @@ public partial class Main : Node3D
         if (wanted == Tool.Yards && !Full) return;
         if (tool == null && wanted != null) inspector.Choose(null, null);
         (tool, anchor, corner, cut, lastCursor, notice, captionDue, pressed) = (wanted, null, null, null, null, null, 0, null);
-        (pulled, patch, raised) = (null, null, 0);
+        stroke = null;
         if (wanted == null) { overlay.Hide(); Refresh(); return; }
         if (!openedConstruction)
         {
@@ -849,7 +837,6 @@ public partial class Main : Node3D
     private void Undo()
     {
         (anchor, corner, cut, lastCursor, notice) = (null, null, null, null, null);
-        (pulled, patch, raised) = (null, null, 0);
         Apply("track", "undo");
     }
 
@@ -860,8 +847,13 @@ public partial class Main : Node3D
             if (key.Keycode == Key.Z) { Undo(); return true; }
             if (key.Keycode == Key.C && Full) { contracts.Toggle(); return true; }
             if (key.Keycode == Key.Escape && building) { PutDown(); return true; }
-            Tool? chosen = key.Keycode switch { Key.B => Tool.Track, Key.S => Tool.Signals, Key.D => Tool.Depots, Key.T => Tool.Yards, Key.X => Tool.Remove, Key.G => Tool.Level, Key.H => Tool.Restore, _ => null };
-            if (tool == Tool.Level && key.Keycode is (Key.Pageup or Key.Pagedown)) { Raise(key.Keycode == Key.Pageup ? 1 : -1); return true; }
+            Tool? chosen = key.Keycode switch { Key.B => Tool.Track, Key.S => Tool.Signals, Key.D => Tool.Depots, Key.T => Tool.Yards, Key.X => Tool.Remove, Key.G => Tool.Higher, Key.H => Tool.Lower, Key.J => Tool.Smooth, _ => null };
+            if (GameBar.Shapes(tool) && key.Keycode is (Key.Pageup or Key.Pagedown))
+            {
+                int next = Railway.BrushSizes.IndexOf(brush) + (key.Keycode == Key.Pageup ? 1 : -1);
+                (brush, lastCursor) = (Railway.BrushSizes[Math.Clamp(next, 0, Railway.BrushSizes.Length - 1)], null);
+                return true;
+            }
             if (chosen is not { } wanted) return false;
             Hold(wanted);
             return true;
@@ -871,9 +863,9 @@ public partial class Main : Node3D
             ReleaseCut(up.Position);
             return true;
         }
-        if (pulled != null && input is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } let)
+        if (stroke != null && input is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left })
         {
-            ReleaseEarth(let.Position);
+            stroke = null;
             return true;
         }
         if (!building || input is not InputEventMouseButton { Pressed: true } button) return false;
@@ -890,7 +882,11 @@ public partial class Main : Node3D
             else if (tool == Tool.Depots) ClickDepot(point);
             else if (tool == Tool.Yards) ClickYard(point);
             else if (tool == Tool.Remove) cut = (point, button.Position);
-            else if (tool is Tool.Level or Tool.Restore) ClickEarth(point, button.Position);
+            else if (GameBar.Shapes(tool))
+            {
+                stroke = 0;
+                StepBrush(point);
+            }
             else ClickTrack(point);
         }
         else return false;
@@ -908,20 +904,24 @@ public partial class Main : Node3D
             PreviewBuild(GetViewport().GetMousePosition());
             return;
         }
-        if (anchor == null && cut == null && pulled == null && patch == null) { Take(null); return; }
+        if (anchor == null && cut == null) { Take(null); return; }
         (anchor, cut, lastCursor, notice) = (null, null, null, null);
-        (pulled, patch, raised) = (null, null, 0);
         PreviewBuild(GetViewport().GetMousePosition());
     }
 
     // What places put on the land. It changes only when one of them grows or disappears.
     private (Relief? Land, Place[] Places, Surroundings Result) around = (null, [], Surroundings.None);
+    private readonly System.Collections.Generic.Dictionary<Place, Plot[]> plots = [];
     private Surroundings Around
     {
         get
         {
             Place[] now = [.. railway.Industry.Actors.Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, a.Size, railway.Industry.GroundOf(a)))];
-            if (!ReferenceEquals(around.Land, Land) || !around.Places.SequenceEqual(now)) around = (Land, now, Surroundings.Of(game.Seed, Land, now, Industry.Footprint));
+            if (!ReferenceEquals(around.Land, Land) || !around.Places.SequenceEqual(now)) 
+            {
+                if (around.Land?.Natural != Land.Natural || plots.Count > 1000) plots.Clear();
+                around = (Land, now, Surroundings.Of(game.Seed, Land, now, Industry.Footprint, plots));
+            }
             return around.Result;
         }
     }
@@ -1064,6 +1064,7 @@ public partial class Main : Node3D
         clock.Restart();
         Elapse(elapsed);
         ShowScenery();
+        Paint(delta);
         if (building) PreviewBuild(GetViewport().GetMousePosition());
         int turn = (Input.IsKeyPressed(Key.E) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) ? 1 : 0) + bar.Turning;
         if (turn == 0) return;

@@ -6,11 +6,15 @@ namespace Transport.Simulation;
 // One corner of the land and its height before and after.
 public readonly record struct CornerMove(int I, int J, int FromMm, int ToMm);
 
-// What moving earth would change, or why it cannot be done. Outline runs once around the rectangle, with the new heights.
-// Steel is the price in tonnes, or what comes back if it is negative. SteelAtHand lies at the yards that would pay.
-public sealed record LandPlan(ImmutableArray<CornerMove> Moves, ImmutableArray<(int X, int Y, int HeightMm)> Outline, string? Error, int Steel = 0, int SteelAtHand = 0)
+// What the brush does with the land below it.
+public enum LandBrush { Higher, Lower, Smooth }
+
+// What one step of the brush would change, or why it changes nothing.
+// Steel is the price in tonnes, or what comes back if it is negative. SteelAtHand lies in the stockpile.
+public sealed record LandPlan(ImmutableArray<CornerMove> Moves, string? Error, int Steel = 0, int SteelAtHand = 0)
 {
     public bool Valid => Error is null;
+    public bool TooDear => Steel > SteelAtHand;
     // Cubic metres. Every corner stands for one square of the land.
     public long Dug => Moves.Sum(m => Math.Max(0L, m.FromMm - m.ToMm)) * Railway.CornerArea / 1000;
     public long Raised => Moves.Sum(m => Math.Max(0L, m.ToMm - m.FromMm)) * Railway.CornerArea / 1000;
@@ -24,113 +28,96 @@ public sealed partial class Railway
     internal const int CornerArea = Relief.Cell * Relief.Cell;
     // One tonne of steel pays for so many cubic metres.
     public const int EarthPerSteel = 2000;
-    // The edges of shaped land rise or fall by half a metre on every metre, which is gentler than any rock of the plain.
-    private const int EdgeMm = 500;
-    // A side of the rectangle in metres, and rings of corners around it. They only keep one command small.
-    public const int LongestShape = 512;
-    private const int MostRings = 64;
+    // How wide the brush is, in metres.
+    public static readonly ImmutableArray<int> BrushSizes = [30, 60, 120];
+    public const int UsualBrush = 60;
+    // One step moves the middle of the brush by so much. Bumps smaller than Smoothed stay, so that smoothing comes to an end.
+    private const int StepMm = 500, Smoothed = 20;
+    // The brush never makes land rise by more than half a metre on every metre, here between neighbours and along the diagonal.
+    private const int BesideMm = Relief.Cell * 500, DiagonalMm = 5656;
     // Changing a corner changes the land up to the next corners, also along the diagonal.
     private const double Touch = Relief.Cell * 1.4143;
 
-    // The rectangle between two places, in corners of the land.
-    private readonly record struct Patch(int Left, int Bottom, int Right, int Top)
+    // One step of the brush. Corners that cannot move stay as they are and the others still move.
+    public LandPlan PreviewBrush(LandBrush brush, BuildPoint middle, int size = UsualBrush)
     {
-        // How many corners a corner lies outside, 0 on the border and inside.
-        public (int Across, int Along) Out(int i, int j) => (Math.Max(0, Math.Max(Left - i, i - Right)), Math.Max(0, Math.Max(Bottom - j, j - Top)));
-        public int Ring(int i, int j) => Out(i, j) is var (a, b) ? Math.Max(a, b) : 0;
-        public double Metres(int i, int j) => Out(i, j) is var (a, b) ? double.Hypot(a, b) * Relief.Cell : 0;
+        if (!BrushSizes.Contains(size)) return new([], $"The brush is {string.Join(", ", BrushSizes.SkipLast(1))} or {BrushSizes[^1]} m wide");
+        if (!Inside(middle.X, middle.Y)) return new([], "Outside build area");
+        // Smoothing looks at the land so many metres around each corner.
+        int radius = size / 2, around = Math.Max(12, size / 4), most = Rules.MaxDigging * 1000;
+        int half = (radius + around) / Relief.Cell + 2, wide = 2 * half + 1;
+        int left = (int)Math.Floor(middle.X / (double)Relief.Cell) - half, low = (int)Math.Floor(middle.Y / (double)Relief.Cell) - half;
+        var now = new int[wide * wide];
+        for (int k = 0; k < now.Length; k++) now[k] = Land.CornerMm(left + k % wide, low + k / wide);
+        var next = (int[])now.Clone();
+        var near = Tracks.Select(t => t.Path).Where(p => p.Within(middle.X, middle.Y, radius + Touch)).ToArray();
 
-        // All corners inside, or those of one ring around it, row by row.
-        public IEnumerable<(int I, int J)> Corners(int ring)
+        // Why the corner closest to the middle stays.
+        (long Away, string Why)? stuck = null;
+        var changed = new List<int>();
+        for (int k = 0; k < now.Length; k++)
         {
-            for (int j = Bottom - ring; j <= Top + ring; j++)
+            int i = left + k % wide, j = low + k / wide;
+            long dx = (long)i * Relief.Cell - middle.X, dy = (long)j * Relief.Cell - middle.Y, away = dx * dx + dy * dy, whole = (long)radius * radius;
+            if (away >= whole) continue;
+            // The whole step in the middle, less and less towards the edge.
+            int step = (int)((StepMm * (whole - away) * (whole - away) + whole * whole / 2) / (whole * whole));
+            long wanted = brush switch { LandBrush.Higher => now[k] + step, LandBrush.Lower => now[k] - step, _ => Smooth(k, step) };
+            if (wanted == now[k]) continue;
+            int natural = Natural.CornerMm(i, j);
+            int to = (int)Math.Clamp(wanted, Math.Min((long)natural - most, now[k]), Math.Max((long)natural + most, now[k]));
+            string? why = Blocked(i, j, near) ?? (to == now[k] ? $"At most {Rules.MaxDigging} m {(to < natural ? "below" : "above")} the natural land" : null);
+            if (why == null) { next[k] = to; changed.Add(k); }
+            else if (stuck is not { } known || away < known.Away) stuck = (away, why);
+        }
+        bool any = changed.Count > 0;
+        KeepGentle();
+        ImmutableArray<CornerMove> moves = [.. changed.Where(k => next[k] != now[k]).Select(k => new CornerMove(left + k % wide, low + k / wide, now[k], next[k]))];
+        if (moves.IsEmpty) return new([], any ? "The land would get too steep" : stuck?.Why ?? "The land is already smooth here");
+        if (!Rules.Industry) return new(moves, null);
+        long after = moved + moves.Sum(m => Distance(m.I, m.J, m.ToMm) - Distance(m.I, m.J, m.FromMm));
+        int steel = SteelIn(after) - SteelIn(moved), have = SteelAtHand;
+        return new(moves, steel > have ? TooDear(steel, have) : null, steel, have);
+
+        // Towards the mean height around the corner, but no faster than the other brushes.
+        long Smooth(int k, int step)
+        {
+            long sum = 0;
+            int count = 0, reach = around / Relief.Cell;
+            for (int b = -reach; b <= reach; b++)
+            for (int a = -reach; a <= reach; a++)
             {
-                bool whole = ring == 0 || j == Bottom - ring || j == Top + ring;
-                for (int i = Left - ring; i <= Right + ring; i += whole ? 1 : Right - Left + 2 * ring) yield return (i, j);
+                if ((a * a + b * b) * CornerArea > around * around) continue;
+                sum += now[k + b * wide + a];
+                count++;
             }
+            int off = (int)Math.Floor(sum / (double)count + 0.5) - now[k];
+            return Math.Abs(off) <= Smoothed ? now[k] : now[k] + Math.Clamp(off, -step, step);
         }
 
-        // Once around the border, and back to the first corner.
-        public IEnumerable<(int I, int J)> Border()
+        // Takes back what would make a slope too steep. Corners only ever go back towards the height they had, so this ends.
+        void KeepGentle()
         {
-            for (int i = Left; i < Right; i++) yield return (i, Bottom);
-            for (int j = Bottom; j < Top; j++) yield return (Right, j);
-            for (int i = Right; i > Left; i--) yield return (i, Top);
-            for (int j = Top; j >= Bottom; j--) yield return (Left, j);
-        }
-    }
-
-    private (Patch Patch, string? Error) PatchOf(BuildPoint from, BuildPoint to)
-    {
-        static int Nearest(int metres) => (int)Math.Floor(metres / (double)Relief.Cell + 0.5);
-        var patch = new Patch(Nearest(Math.Min(from.X, to.X)), Nearest(Math.Min(from.Y, to.Y)), Nearest(Math.Max(from.X, to.X)), Nearest(Math.Max(from.Y, to.Y)));
-        string? error = !Inside(from.X, from.Y) || !Inside(to.X, to.Y) ? "Outside build area" :
-            patch.Left == patch.Right || patch.Bottom == patch.Top ? $"Drag at least {Relief.Cell} m far and wide" :
-            Math.Max((long)patch.Right - patch.Left, (long)patch.Top - patch.Bottom) * Relief.Cell > LongestShape ? $"At most {LongestShape} m long and wide at once" : null;
-        return (patch, error);
-    }
-
-    // The land in the rectangle gets the height that it has at the first place, and so many metres more. Around it the land
-    // is cut or filled until the edge meets it.
-    public LandPlan PreviewLevel(BuildPoint from, BuildPoint to, int metres = 0)
-    {
-        var (patch, error) = PatchOf(from, to);
-        if (error != null) return new([], [], error);
-        long level = Land.HeightMm((double)from.X, from.Y) + metres * 1000L;
-        if (Math.Abs(level) > int.MaxValue / 2) return new([], [], "Too far from the natural land");
-        var moves = new Dictionary<(int I, int J), CornerMove>();
-        string? steep = null;
-        foreach (var (i, j) in patch.Corners(0)) error ??= Unbuildable(i, j) ?? Move(i, j, level);
-        for (int ring = 1; error == null; ring++)
-        {
-            int before = moves.Count;
-            foreach (var (i, j) in patch.Corners(ring))
+            for (bool again = true; again;)
             {
-                // Goes on only from corners that had to move. Where the edge has met the land, nothing changes any more.
-                if (!Beside(i, j)) continue;
-                long room = (long)Math.Round(patch.Metres(i, j) * EdgeMm), here = Land.CornerMm(i, j), wanted = Math.Clamp(here, level - room, level + room);
-                if (wanted != here) error ??= Unbuildable(i, j) ?? Move(i, j, wanted);
-
-                bool Beside(int x, int y)
+                again = false;
+                foreach (int k in changed)
                 {
-                    for (int b = y - 1; b <= y + 1; b++)
-                    for (int a = x - 1; a <= x + 1; a++)
-                        if (patch.Ring(a, b) == ring - 1 && moves.ContainsKey((a, b))) return true;
-                    return false;
+                    int here = next[k];
+                    for (int b = -1; b <= 1; b++)
+                    for (int a = -1; a <= 1; a++)
+                    {
+                        if (a == 0 && b == 0) continue;
+                        int beside = next[k + b * wide + a], room = a == 0 || b == 0 ? BesideMm : DiagonalMm;
+                        if (here > now[k]) here = Math.Max(now[k], Math.Min(here, beside + room));
+                        else if (here < now[k]) here = Math.Min(now[k], Math.Max(here, beside - room));
+                    }
+                    if (here == next[k]) continue;
+                    next[k] = here;
+                    again = true;
                 }
             }
-            if (moves.Count == before) break;
-            if (ring == MostRings) steep = "The land is too steep here for an edge to meet it";
-            if (steep != null) break;
         }
-        return Planned(patch, moves, error ?? steep ?? (moves.Count == 0 ? "The land is already level here" : null), (_, _) => (int)level);
-
-        string? Move(int i, int j, long to)
-        {
-            int here = Land.CornerMm(i, j);
-            if (here != to) moves[(i, j)] = new(i, j, here, (int)to);
-            long above = to - Natural.CornerMm(i, j);
-            return Math.Abs(above) > Rules.MaxDigging * 1000L ? $"More than {Rules.MaxDigging} m {(above < 0 ? "below" : "above")} the natural land" : null;
-        }
-    }
-
-    // The land in the rectangle gets its natural height again. Around it nothing stays farther from the natural land than an
-    // edge allows, so no wall is left behind. It never moves a corner that is natural already.
-    public LandPlan PreviewRestore(BuildPoint from, BuildPoint to)
-    {
-        var (patch, error) = PatchOf(from, to);
-        if (error != null) return new([], [], error);
-        var moves = new Dictionary<(int I, int J), CornerMove>();
-        // No land is farther than this from its natural height.
-        int rings = (int)Math.Min(MostRings, (Rules.MaxDigging * 1000L + EdgeMm * Relief.Cell - 1) / (EdgeMm * Relief.Cell));
-        for (int ring = 0; ring <= rings; ring++)
-            foreach (var (i, j) in patch.Corners(ring))
-            {
-                long natural = Natural.CornerMm(i, j), here = Land.CornerMm(i, j), room = (long)Math.Round(patch.Metres(i, j) * EdgeMm);
-                long wanted = natural + Math.Clamp(here - natural, -room, room);
-                if (wanted != here) moves[(i, j)] = new(i, j, (int)here, (int)wanted);
-            }
-        return Planned(patch, moves, moves.Count == 0 ? "Nobody has shaped the land here" : null, Natural.CornerMm);
     }
 
     // Rock and lakes stay as they are. A lake also ends if the land beside it moves.
@@ -143,32 +130,15 @@ public sealed partial class Railway
         return null;
     }
 
-    // Looks for what stands on the moved land and adds the price.
-    private LandPlan Planned(Patch patch, Dictionary<(int I, int J), CornerMove> moves, string? error, Func<long, long, int> height)
+    // Why the land has to stay as it is at a corner.
+    private string? Blocked(int i, int j, RailPath[] near)
     {
-        ImmutableArray<CornerMove> all = [.. moves.Values.OrderBy(m => m.J).ThenBy(m => m.I)];
-        var plan = new LandPlan(all, [.. patch.Border().Select(c => (c.I * Relief.Cell, c.J * Relief.Cell, height(c.I, c.J)))], error ?? InTheWay(all));
-        if (!Rules.Industry || all.IsEmpty) return plan;
-        long after = moved + all.Sum(m => Distance(m.I, m.J, m.ToMm) - Distance(m.I, m.J, m.FromMm));
-        int steel = SteelIn(after) - SteelIn(moved), have = SteelAtHand;
-        return plan with { Steel = steel, SteelAtHand = have, Error = plan.Error ?? (steel > have ? TooDear(steel, have) : null) };
-    }
-
-    private string? InTheWay(ImmutableArray<CornerMove> moves)
-    {
-        if (moves.IsEmpty) return null;
-        double left = moves.Min(m => m.I) * (double)Relief.Cell, right = moves.Max(m => m.I) * (double)Relief.Cell, low = moves[0].J * (double)Relief.Cell, high = moves[^1].J * (double)Relief.Cell;
-        double reach = double.Hypot(right - left, high - low) / 2 + Touch;
-        RailPath[] near = [.. Tracks.Select(t => t.Path).Where(p => p.Within((left + right) / 2, (low + high) / 2, reach))];
-        foreach (var m in moves)
-        {
-            double x = m.I * (double)Relief.Cell, y = m.J * (double)Relief.Cell;
-            if (!Inside(x, y)) return "Outside build area";
-            if (Yards.FirstOrDefault(s => s.From(x, y) < Touch) is { } yard) return $"Freight yard {yard.Id} is in the way";
-            if (near.Any(p => p.Within(x, y, Touch))) return "Track is in the way";
-            if (Industry.Actors.FirstOrDefault(a => double.Hypot(a.X - x, a.Y - y) < Industry.Footprint + Touch) is { } actor) return $"{actor.Kind.Title()} {actor.Id} is in the way";
-        }
-        return null;
+        double x = i * (double)Relief.Cell, y = j * (double)Relief.Cell;
+        if (!Inside(x, y)) return "Outside build area";
+        if (Yards.FirstOrDefault(s => s.From(x, y) < Touch) is { } yard) return $"Freight yard {yard.Id} is in the way";
+        if (near.Any(p => p.Within(x, y, Touch))) return "Track is in the way";
+        if (Industry.Actors.FirstOrDefault(a => double.Hypot(a.X - x, a.Y - y) < Industry.Footprint + Touch) is { } actor) return $"{actor.Kind.Title()} {actor.Id} is in the way";
+        return Unbuildable(i, j);
     }
 
     // The sum of all distances of corners from their natural height, in millimetres. It follows from the land.
@@ -179,13 +149,11 @@ public sealed partial class Railway
     // cost as much as a large one and natural land always gives everything back.
     private static int SteelIn(long millimetres) => (int)Math.Min(int.MaxValue, (millimetres * CornerArea + EarthPerSteel * 1000L - 1) / (EarthPerSteel * 1000L));
 
-    public string? Level(BuildPoint from, BuildPoint to, int metres = 0) => Shape(PreviewLevel(from, to, metres));
-    public string? RestoreLand(BuildPoint from, BuildPoint to) => Shape(PreviewRestore(from, to));
-
-    private string? Shape(LandPlan plan)
+    public string? Brush(LandBrush brush, BuildPoint middle, int size = UsualBrush)
     {
+        var plan = PreviewBrush(brush, middle, size);
         if (!plan.Valid) return plan.Error;
-        // Land that gets back its natural height gives steel.
+        // Land that gets closer to its natural height gives steel.
         if (plan.Steel != 0) Industry.Store(Resource.Steel, -plan.Steel);
         SetLand(Land.With(plan.Moves.Select(m => new MovedCorner(m.I, m.J, m.ToMm))));
         return null;

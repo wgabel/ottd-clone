@@ -84,33 +84,36 @@ Later: tunnels. Not decided: bridges and rivers.
 
 ### Shaping land
 
-Approved by the project owner on 2026-12-27 and implemented.
+Approved by the project owner on 2026-12-27 and implemented. A brush replaced the first version, which levelled a rectangle.
 
 | Field | |
 | --- | --- |
 | Part of | World |
 | Purpose | Make room on a slope for freight yards and track |
 | Is | Land whose height the player has changed |
-| Begins | When the player levels a rectangle |
+| Begins | When the player uses the brush |
 | Has | The new height of every corner of the land that was moved |
 | Changes | The height of land, which Track and Freight yard read |
-| Player | Levels land and puts it back |
+| Player | Raises, lowers and smooths land with a round brush |
 | Takes | Steel from the [stockpile](#stockpile) |
-| Gives | The steel back when the land is put back |
+| Gives | Steel back when land gets closer to its natural height |
 | Ends | When the land has its natural height again |
 
-One tool digs, raises and levels. The player drags a rectangle, and the land in it becomes level at the height where the drag began. That height can be moved up or down before confirming. The edges slope back to the land around them.
+The player picks **Higher**, **Lower** or **Smooth** and holds the button over the land. One step happens at once and another every half second. The pointer may move meanwhile, and the game may be paused.
 
-- **Where:** only on land that can be built on, and not under track, depots, freight yards or places.
-- **How far:** at most 6 m above or below the natural land, the same limit as that of track. Track on shaped land keeps to it too.
-- **Price:** 0.5 t of steel for every 1,000 m³ moved, from the [stockpile](#stockpile).
-- **Undo:** putting the land back returns the steel. A second tool does it for a dragged rectangle, and shaped land around it slopes towards it.
+- **Strength:** a step moves the land in the middle of the brush by 0.5 m, and less and less towards the edge. All sizes work equally fast.
+- **Smooth** moves bumps and hollows towards the height of the land around them, at most as fast as the other two.
+- **Size:** 30, 60 or 120 m wide. A freight yard is 80 by 45 m.
+- **What stays:** rock, water and land at track, depots, freight yards and the middle of places. The rest below the brush still moves.
+- **How far:** at most 6 m above or below the natural land, the same limit as that of track. Track on shaped land keeps to it too. The brush never makes a slope steeper than half a metre on every metre.
+- **Price:** 1 t of steel for every 2,000 m³ moved, from the [stockpile](#stockpile) with every step. The brush stops when the steel runs out.
+- **No tool puts land back.** The player lowers a hill again and gets the steel for it. Without the exact natural height a little steel can stay in the ground.
 
 These details came up while building it. The owner has not confirmed them yet:
 
-- The price is that of all shaped land together in whole tonnes. Two small edits never cost more than one large one.
-- Edges rise or fall by half a metre on every metre. Moving earth neither makes rock nor takes it away.
-- Rectangles end on the 8 m grid of the land. One rectangle is at most 512 m long and wide, which only keeps one command small.
+- The price is that of all shaped land together in whole tonnes. Many small steps never cost more than one large one, and a single small step often costs nothing yet.
+- Moving earth neither makes rock nor takes it away. Heights belong to corners of the land, which are 8 m apart.
+- Smoothing looks at the land up to a quarter of the size of the brush away, but at least 12 m. It leaves bumps of 2 cm and less.
 - Trees and [scattered buildings](#outskirts) make way for shaped land and come back with the natural land. The middle of a place never does.
 
 Not included: tunnels, bridges, making lakes and blasting rock.

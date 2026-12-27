@@ -8,7 +8,7 @@ using Resource = Transport.Simulation.Resource;
 internal enum Picture
 {
     // Tools and what they build.
-    Track, Signal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Double, Land, Level, Higher, Lower, Restore,
+    Track, Signal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Double, Land, Higher, Lower, Smooth, SmallBrush, MiddleBrush, LargeBrush,
     // Lists and views.
     Train, Contracts, View, Left, Right, Map, Home,
     // Time and the game.
@@ -95,13 +95,6 @@ internal static class Pictures
             p.Box(p.Ink, 10, 1, 8, 2.6f);
             p.Fill(p.Color(Orange), 10, 11, 18, 11, 18, 17, 14, 21, 10, 17);
         }),
-        // A slope that was cut and filled to a level step.
-        [Picture.Level] = new(Earth, p =>
-        {
-            p.Fill(p.Ink, 1, 26, 6, 15, 21, 15, 21, 26);
-            p.Fill(p.Ink, 21, 26, 21, 15, 27, 3, 27, 26);
-            p.Line(p.Color(Orange), 3, 4, 10.5f, 20, 10.5f);
-        }),
         [Picture.Higher] = new(Earth, p =>
         {
             p.Box(p.Ink, 3, 22, 22, 4);
@@ -114,13 +107,15 @@ internal static class Pictures
             p.Box(p.Ink, 12, 9, 4, 10);
             p.Fill(p.Ink, 14, 26, 7, 17, 21, 17);
         }),
-        // The old hill comes back over the level step.
-        [Picture.Restore] = new(Earth, p =>
+        // A bumpy slope below a smooth line.
+        [Picture.Smooth] = new(Earth, p =>
         {
-            p.Box(p.Ink, 1, 22, 26, 4);
-            p.Arc(p.Ink, 3.4f, 14, 19, 9, 1.05f, 1.85f);
-            p.Fill(p.Color(Orange), 26, 19, 17.5f, 17, 25, 9);
+            p.Fill(p.Ink, 1, 26, 1, 21, 6, 15, 10, 19, 15, 12, 19, 16, 27, 10, 27, 26);
+            p.Line(p.Color(Orange), 3, 1, 15, 8, 10, 17, 7, 27, 3);
         }),
+        [Picture.SmallBrush] = new(Earth, p => p.Disc(p.Ink, 14, 14, 4)),
+        [Picture.MiddleBrush] = new(Earth, p => p.Disc(p.Ink, 14, 14, 8)),
+        [Picture.LargeBrush] = new(Earth, p => p.Disc(p.Ink, 14, 14, 13)),
         [Picture.Grip] = new(Cream, p =>
         {
             foreach (float x in new[] { 9.5f, 18.5f }) foreach (float y in new[] { 5f, 14, 23 }) p.Disc(p.Ink, x, y, 2.8f);

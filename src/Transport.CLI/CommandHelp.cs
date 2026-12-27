@@ -47,12 +47,14 @@ internal static class CommandHelp
         ]),
         ("Land", [
             new("land show", "X Y", "Show how high the land is at a place, in metres above the plain, how high it is by nature, whether it is mountain rock or water, and on whose ground it is.", "land show -7600 -8000"),
-            new("land level", "X Y X2 Y2 [METRES]", "Level the land in the rectangle between two places. It gets the height of the land at X Y. METRES raise that height, or lower it if negative." +
-                $"\nThe rectangle ends on multiples of {Relief.Cell} m and is at most {Railway.LongestShape} m long and wide. Around it the land rises or falls by half a metre on every metre until it meets the land that is there." +
-                $"\nNo land gets more than {railway.Rules.MaxDigging} m higher or lower than its natural height. Rock, water, track, freight yards and places must not be in the way." +
-                $"\nIn the complete game every {Railway.EarthPerSteel} m3 cost 1 t of steel from the stockpile. All shaped land counts together, in whole tonnes and measured from its natural height.", "land level 0 0 96 48 2"),
-            new("land restore", "X Y X2 Y2", "Give the land in the rectangle between two places its natural height again. Shaped land around it slopes towards it. The steel comes back to the stockpile.", "land restore 0 0 96 48"),
-            new("land check", "level|restore X Y X2 Y2 [METRES]", "Show how much earth land level or land restore would move, the price, and why it cannot be done. Changes nothing. A negative price comes back.", "land check level 0 0 96 48 2")
+            new("land higher", "X Y [SIZE]", $"Raise the land by one step of a round brush with its middle at X Y. SIZE is how wide it is, {string.Join(", ", Railway.BrushSizes)} m. Default {Railway.UsualBrush}." +
+                "\nThe land in the middle moves by 0.5 m and less and less towards the edge. Repeat the command to go on." +
+                $"\nNo land gets more than {railway.Rules.MaxDigging} m higher or lower than its natural height, and the brush never makes a slope steeper than half a metre on every metre." +
+                "\nRock, water and land at track, freight yards and the middle of places stay as they are. The rest below the brush still moves." +
+                $"\nIn the complete game every {Railway.EarthPerSteel} m3 cost 1 t of steel from the stockpile. All shaped land counts together, in whole tonnes and measured from its natural height. Land that gets closer to it gives steel back.", "land higher 0 0 120"),
+            new("land lower", "X Y [SIZE]", "Lower the land by one step of the brush. The same rules hold as for land higher.", "land lower 0 0 120"),
+            new("land smooth", "X Y [SIZE]", "Move bumps and hollows below the brush towards the height of the land around them, at most as fast as the other brushes. The same rules hold as for land higher.", "land smooth 0 0 120"),
+            new("land check", "higher|lower|smooth X Y [SIZE]", "Show how much earth one step of the brush would move, the price, and why it cannot be done. Changes nothing. A negative price comes back.", "land check higher 0 0 120")
         ]),
         ("Track", [
             new("track build", "X Y X2 Y2", Points +
