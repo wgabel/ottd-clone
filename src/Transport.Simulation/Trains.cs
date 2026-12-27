@@ -335,12 +335,13 @@ public sealed partial class Railway
     }
 
     // What a train usually does at a yard. It brings what the place takes and fetches what the place gives.
-    // At the stockpile and at a yard without a place it leaves everything.
+    // At the homestead it leaves everything and takes food along. At a yard without a place it only leaves everything.
     public Stop UsualStop(int yard)
     {
         if (YardWith(yard) is not { } s) return new(yard, [], []);
-        if (ActorAt(s) is not { } actor || Industry.RecipeOf(actor.Kind).Stores) return new(yard, Industry.Resources, []);
-        return new(yard, [.. Industry.DealsOf(actor).Select(d => d.Takes)], Industry.RecipeOf(actor.Kind).Gives is { } gives ? [gives] : []);
+        if (ActorAt(s) is not { } actor) return new(yard, Industry.Resources, []);
+        var recipe = Industry.RecipeOf(actor.Kind);
+        return new(yard, recipe.Stores ? Industry.Resources : [.. Industry.DealsOf(actor).Select(d => d.Takes)], recipe.Gives is { } gives ? [gives] : []);
     }
 
     // Why no train can have this route, or null.
@@ -674,11 +675,13 @@ public sealed partial class Railway
     private static long StandsFor(Stop stop, RailScenario rules) => (stop.Leave == Departure.Timed ? stop.Seconds : rules.StopTime) * GameTime.TicksPerSecond;
 
     // First the train unloads, and the place pays with goods for the yard. Then the locomotive takes coal from the
-    // yard, and last the train loads from there. The goods of a yard on the ground of the stockpile are those of the stockpile.
+    // yard, and last the train loads from there. A yard on the ground of the homestead uses the goods of the homestead.
     private void Trade(Train t, Stop stop)
     {
         var yard = YardWith(stop.Yard)!;
         bool stores = ActorAt(yard) is { } owner && Industry.RecipeOf(owner.Kind).Stores;
+        // Food that has grown until now is there too.
+        if (stores) Industry.Settle(now);
         var stock = (stores ? Industry.Stored : yard.Stock).ToBuilder();
         foreach (var r in stop.Unload)
         {
@@ -702,7 +705,6 @@ public sealed partial class Railway
         {
             int room = t.Room(Industry.WagonFor(r)), taken = Math.Min(room, stock[(int)r]);
             stock[(int)r] -= taken;
-            if (OwnFarmAt(yard) is { } farm && Industry.RecipeOf(farm.Kind).Gives == r) taken += Industry.Collect(farm.Id, room - taken, now);
             t.Cargo[(int)r] += taken;
         }
         if (stores) Industry.Store(stock.ToImmutable());

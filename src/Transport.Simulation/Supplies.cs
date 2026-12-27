@@ -23,22 +23,14 @@ public sealed partial class Railway
 
     // The actor that trades at a yard. Deposits disappear, so this can change.
     public ActorState? ActorAt(Yard yard) => Industry.At(yard.X, yard.Y);
-    private ActorState? OwnFarmAt(Yard yard) => ActorAt(yard) is { Kind: ActorKind.OwnFarm } farm ? farm : null;
 
-    // The player's goods at a yard. What the player's own farm has made lies there too, and a yard on the
-    // ground of the stockpile shows what the stockpile holds.
-    public ImmutableArray<int> GoodsAt(Yard yard)
-    {
-        if (ActorAt(yard) is { } actor && Industry.RecipeOf(actor.Kind).Stores) return Industry.Stored;
-        if (OwnFarmAt(yard) is not { } farm) return yard.Stock;
-        int food = (int)Industry.RecipeOf(farm.Kind).Gives!;
-        return yard.Stock.SetItem(food, yard.Stock[food] + Industry.Ready(farm));
-    }
+    // The player's goods at a yard. One on the ground of the homestead shows what the homestead holds.
+    public ImmutableArray<int> GoodsAt(Yard yard) => ActorAt(yard) is { } actor && Industry.RecipeOf(actor.Kind).Stores ? Industry.Stored : yard.Stock;
 
-    // Everything is paid from the stockpile, wherever it is built. Goods at other yards and on trains do not count.
+    // Everything is paid from the homestead, wherever it is built. Goods at other yards and on trains do not count.
     public int SteelAtHand => Industry.Stored[(int)Resource.Steel];
 
-    private static string TooDear(int steel, int have) => $"Needs {steel} t of steel. The stockpile has {have} t";
+    private static string TooDear(int steel, int have) => $"Needs {steel} t of steel. Your homestead has {have} t";
 
     // Track -----------------------------------------------------------------------------------------------------------
 
@@ -77,7 +69,7 @@ public sealed partial class Railway
         Industry.SpareTrackMm += steel * TrackPerSteel - worthMm;
     }
 
-    // Whole tonnes go back to the stockpile. The rest becomes spare track.
+    // Whole tonnes go back to the homestead. The rest becomes spare track.
     private void ReturnTrack(long worthMm)
     {
         if (!Rules.Industry) return;
@@ -108,50 +100,57 @@ public sealed partial class Railway
 
     // Start -----------------------------------------------------------------------------------------------------------
 
-    // The places, the player's farm and stockpile among them, and a line between those two with a train.
+    // Metres of the old track before and after the homestead, and how far beside its middle the track runs.
+    private const int TrackBefore = 100, TrackAfter = 600, TrackBeside = 75;
+
+    // The places, the player's homestead first, and the old track that passes it with a train.
     private void LayStart(uint seed)
     {
         // Runs until something fits or no layout is left, which is an error of its own.
         foreach (var places in Placement.Layouts(Rules, seed, Land))
-            foreach (var stockpile in Placement.Stockpiles(Rules, Land, places))
+        {
+            Industry.Place(places);
+            var (home, next) = (places[0], places[1]);
+            // The track leads to the first mine. If the land does not allow that, directions close to it come first.
+            double towards = Math.Atan2(next.Y - home.Y, next.X - home.X);
+            for (int turn = 0; turn < 36; turn++)
             {
-                Industry.Place([.. places, stockpile]);
-                if (!FirstLine(places[0], stockpile, 75) && !FirstLine(places[0], stockpile, -75)) continue;
+                double angle = towards + (turn % 2 == 0 ? turn : -turn - 1) / 2 * Math.PI / 18;
+                if (!OldTrack(home, angle, TrackBeside) && !OldTrack(home, angle, -TrackBeside)) continue;
                 var stock = new int[Industry.Resources.Length];
-                (stock[(int)Resource.Food], stock[(int)Resource.Coal], stock[(int)Resource.Steel]) = (Rules.StartFood, Rules.StartCoal, Rules.StartSteel);
+                (stock[(int)Resource.Food], stock[(int)Resource.Coal], stock[(int)Resource.Steel], stock[(int)Resource.Scrap]) = (Rules.StartFood, Rules.StartCoal, Rules.StartSteel, Rules.StartScrap);
                 Industry.Store([.. stock]);
                 CreateTrain(1);
                 trains[0].Locomotive = true;
                 (trains[0].Cars[(int)WagonKind.Open], trains[0].Cars[(int)WagonKind.Covered]) = (2, 1);
                 return;
             }
+        }
     }
 
-    // A straight line that passes both places at the same distance, with a yard at each of them and a depot at each end, where
-    // trains turn round. Changes nothing if the land does not allow it.
-    private bool FirstLine(ActorState farm, ActorState stockpile, int side)
+    // A straight line past the homestead with a yard there and a depot at each end, where trains turn round. Changes nothing if
+    // the land does not allow it.
+    private bool OldTrack(ActorState home, double angle, int side)
     {
-        const int beyond = 100;
-        double angle = Math.Atan2(stockpile.Y - farm.Y, stockpile.X - farm.X), far = double.Hypot(stockpile.X - farm.X, stockpile.Y - farm.Y);
-        BuildPoint On(double along, int off) => new((int)Math.Round(farm.X + along * Math.Cos(angle) - off * Math.Sin(angle)), (int)Math.Round(farm.Y + along * Math.Sin(angle) + off * Math.Cos(angle)));
-        var (from, to) = (On(-beyond, side), On(far + beyond, side));
+        BuildPoint On(double along, int off) => new((int)Math.Round(home.X + along * Math.Cos(angle) - off * Math.Sin(angle)), (int)Math.Round(home.Y + along * Math.Sin(angle) + off * Math.Cos(angle)));
+        var (from, to) = (On(-TrackBefore, side), On(TrackAfter, side));
         if (!Inside(from.X, from.Y) || !Inside(to.X, to.Y)) return false;
         var whole = RailCurve.Straight(from.X, from.Y, to.X, to.Y)!;
-        // Three tracks, so that the slope between the places does not tilt the yards.
-        long[] cuts = [0, 2000 * beyond, whole.LengthMm - 2000 * beyond, whole.LengthMm];
+        // Two tracks, so that the slope after the homestead does not tilt the yard.
+        long[] cuts = [0, 2000 * TrackBefore, whole.LengthMm];
         long[] heights = [.. cuts.Select(mm => whole.PointAt(mm)).Select(p => Land.HeightMm(p.X, p.Y))];
         var tracks = new RailTrack[cuts.Length - 1];
         for (int i = 0; i < tracks.Length; i++)
             tracks[i] = new(whole.Part(cuts[i], cuts[i + 1]), i == 0 ? null : new(i - 1, cuts[i] - cuts[i - 1]), null, heights[i], heights[i + 1]);
         if (tracks.Any(t => Terrain(t, out _, out _) != null)) return false;
         Change([.. tracks], []);
-        // The goods lie between the track and the place.
+        // The goods lie between the track and the homestead.
         int goods = side - Math.Sign(side) * 10;
-        if (Serves(On(0, goods), farm) && Serves(On(far, goods), stockpile) && AddDepot(from) == null && AddDepot(to) == null) return true;
+        if (Serves(On(0, goods)) && AddDepot(from) == null && AddDepot(to) == null) return true;
         (Yards, nextYard, Depots, nextDepot) = ([], 1, [], 1);
         Change([], []);
         return false;
 
-        bool Serves(BuildPoint at, ActorState place) => PreviewYard(at) is { Error: null, Served.IsEmpty: false } plan && plan.Actor?.Id == place.Id && AddYard(at) == null;
+        bool Serves(BuildPoint at) => PreviewYard(at) is { Error: null, Served.IsEmpty: false } plan && plan.Actor?.Id == home.Id && AddYard(at) == null;
     }
 }

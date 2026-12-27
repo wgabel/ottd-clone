@@ -15,7 +15,7 @@ internal static class Views
         if (!s.Railway.Rules.Industry) return "";
         int Contracts(ContractStage stage) => i.Contracts.Count(c => c.Stage == stage);
         return $" yards={s.Railway.Yards.Length} people={i.PeopleSettled}/{s.Railway.Rules.PeopleGoal} contracts_offered={Contracts(ContractStage.Offered)} contracts_taken={Contracts(ContractStage.Taken)} offers={i.Offers.Length} hand={i.Hand.Length}" +
-            $" stockpile_t={Goods(i.Stored)} spare_track_m={Metres(i.SpareTrackMm)} spare_locomotives={i.SpareLocomotives} spare_wagons={Wagons(i.SpareWagons)}" +
+            $" homestead_t={Goods(i.Stored)} spare_track_m={Metres(i.SpareTrackMm)} spare_locomotives={i.SpareLocomotives} spare_wagons={Wagons(i.SpareWagons)}" +
             (i.FinishedAt is { } at ? $" finished_s={at / GameTime.TicksPerSecond}" : "");
     }
 
@@ -30,8 +30,8 @@ internal static class Views
         {
             var recipe = Industry.RecipeOf(a.Kind);
             string trade = Listed(Industry.DealsOf(a).Select(d => $"{d.Pay}{d.Takes.Name()}{(d.Get > 0 ? $"->{d.Get}{recipe.Gives!.Value.Name()}" : "")}"));
-            string makes = recipe.Stores ? " stores=True" : recipe.Grows ? $" size={a.Size} needs_t={Listed(Industry.NeedsOf(a).Select(n => $"{n.Resource.Name()}:{a.Fed[(int)n.Resource] / 100m:0.##}/{n.Tonnes}"))} next_step_adds={Listed(Industry.NextNeedsOf(a).Select(n => n.Resource.Name()))}" : recipe.Lasts ?
-                $" makes={recipe.Gives!.Value.Name()} per_day_t={recipe.PerDay * Industry.WorkPercent(a) / 100m:0.##}{(recipe.FromSupplies > 0 ? $" from_supplies_t={recipe.FromSupplies * Industry.WorkPercent(a) / 100m:0.##}" : "")}" : " runs_out=True";
+            string makes = (recipe.Stores ? " stores=True" : "") + (recipe.Grows ? $" size={a.Size} needs_t={Listed(Industry.NeedsOf(a).Select(n => $"{n.Resource.Name()}:{a.Fed[(int)n.Resource] / 100m:0.##}/{n.Tonnes}"))} next_step_adds={Listed(Industry.NextNeedsOf(a).Select(n => n.Resource.Name()))}" : recipe.Lasts ?
+                $" makes={recipe.Gives!.Value.Name()} per_day_t={recipe.PerDay * Industry.WorkPercent(a) / 100m:0.##}{(recipe.FromSupplies > 0 ? $" from_supplies_t={recipe.FromSupplies * Industry.WorkPercent(a) / 100m:0.##}" : "")}" : " runs_out=True");
             Console.WriteLine($"actor={a.Id} kind=\"{a.Kind.Title()}\" at={a.X},{a.Y} trade={trade}{makes} equipment={a.Equipment} people={a.People}" +
                 $" stock_t={Goods(a.Stock.Select((parts, r) => ((Resource)r, decimal.Floor(parts * 100m / Industry.Tonne) / 100)))}");
         }
@@ -97,7 +97,7 @@ internal static class Views
         Console.WriteLine($"width_m={r.Width?.ToString() ?? "open"} height_m={r.Height?.ToString() ?? "open"} pine_forest={r.PineForest} ticks_per_second={GameTime.TicksPerSecond}");
         Console.WriteLine($"snap_m={r.Snap} min_track_m={r.MinTrack} min_radius_m={r.MinRadius} clearance_m={r.Clearance} step_m={r.Step} step_angle_deg={r.StepAngle} beside_m={r.Beside}");
         Console.WriteLine($"mountains={r.Mountains.ToString().ToLowerInvariant()} rock_height_m={r.RockHeight} rock_slope_percent={r.RockSlope} max_slope_percent={r.MaxSlope} max_digging_m={r.MaxDigging} lakes={r.Lakes.ToString().ToLowerInvariant()} craters={r.Craters.ToString().ToLowerInvariant()} hills={r.Hills.ToString().ToLowerInvariant()}");
-        if (r.Industry) Console.WriteLine($"people_goal={r.PeopleGoal} start_food_t={r.StartFood} start_coal_t={r.StartCoal} start_steel_t={r.StartSteel} start_track_m={r.StartTrack} start_locomotives={r.StartLocomotives} start_wagons={r.StartWagons} wagon_limit={r.WagonLimit?.ToString() ?? "none"} stop_time_s={r.StopTime}");
+        if (r.Industry) Console.WriteLine($"people_goal={r.PeopleGoal} start_food_t={r.StartFood} start_coal_t={r.StartCoal} start_steel_t={r.StartSteel} start_scrap_t={r.StartScrap} start_track_m={r.StartTrack} start_locomotives={r.StartLocomotives} start_wagons={r.StartWagons} wagon_limit={r.WagonLimit?.ToString() ?? "none"} stop_time_s={r.StopTime}");
         Console.WriteLine($"vehicle_length_m={r.VehicleLength} speed_mps={r.Speed} acceleration_cmps2={r.Acceleration} braking_cmps2={r.Braking}");
     }
 
@@ -321,7 +321,7 @@ internal static class Views
                 if (s.Railway.PoseInTrain(train.Id, (2 * car + 1) * s.Railway.Rules.VehicleLength * 500L) is { } p) Put(p.X, p.Y, car == 0 ? '@' : 'o');
         foreach (var yard in s.Railway.Yards) Put(yard.X, yard.Y, 'G');
         foreach (var actor in s.Railway.Industry.Actors) Put(actor.X, actor.Y, "CIWTFYPK"[(int)actor.Kind]);
-        if (s.Railway.Rules.Industry) Console.WriteLine("C coal mine  I iron mine  W steelworks  T city  F farm  Y your farm  P scrap pile  K wreck  h buildings around them  \" ground of a place  G freight yard");
+        if (s.Railway.Rules.Industry) Console.WriteLine("C coal mine  I iron mine  W steelworks  T city  F farm  Y your homestead  P scrap pile  K wreck  h buildings around them  \" ground of a place  G freight yard");
         Console.WriteLine($"tick={s.Tick}  ^ forest  . above 2 m  : above 10 m  , craters  # rock  ~ water  = rail  ! signal  1 one-way signal  D depot  @ locomotive  o wagon");
         for (int row = rows - 1; row >= 0; row--)
         {

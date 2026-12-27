@@ -10,7 +10,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 23;
+    public const int SaveVersion = 24;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -116,12 +116,13 @@ public sealed class Session
                 "--start-food" when full => rules with { StartFood = value },
                 "--start-coal" when full => rules with { StartCoal = value },
                 "--start-steel" when full => rules with { StartSteel = value },
+                "--start-scrap" when full => rules with { StartScrap = value },
                 "--start-track" when full => rules with { StartTrack = value },
                 "--start-locomotives" when full => rules with { StartLocomotives = value },
                 "--start-wagons" when full => rules with { StartWagons = value },
                 "--wagon-limit" when full => rules with { WagonLimit = value },
                 "--stop-time" when full => rules with { StopTime = value },
-                "--people-goal" or "--start-food" or "--start-coal" or "--start-steel" or "--start-track" or "--start-locomotives" or "--start-wagons" or "--wagon-limit" or "--stop-time" =>
+                "--people-goal" or "--start-food" or "--start-coal" or "--start-steel" or "--start-scrap" or "--start-track" or "--start-locomotives" or "--start-wagons" or "--wagon-limit" or "--stop-time" =>
                     throw new InvalidDataException($"{key} needs --game."),
                 "--step" => rules with { Step = value },
                 "--beside" => rules with { Beside = value },
