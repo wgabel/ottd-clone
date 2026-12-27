@@ -56,7 +56,7 @@ Ideas for later, each of which needs its own approval: a tool that places signal
 
 ### Mirrored track
 
-Approved on 2026-12-27 and implemented headlessly, in the CLI and in the Godot client, but not tested yet. Free track that starts at a junction can repeat the [shape of the tracks that join there](../README.md#lay-track), mirrored across the line, along it or both. The guides start only at a shared junction, so that all connections meet in one point and trains can go from every track to every other. The result is ordinary track. A stamp for the whole junction, signals placed with it and guides that start from an outer track are not included.
+Approved on 2026-12-27 and implemented headlessly, in the CLI and in the Godot client, but the dotted lines in the client have not been looked at yet. Free track that starts at a junction can repeat the [shape of the tracks that join there](../README.md#lay-track), mirrored across the line, along it or both. The guides start only at a shared junction, so that all connections meet in one point and trains can go from every track to every other. The result is ordinary track. A stamp for the whole junction, signals placed with it and guides that start from an outer track are not included.
 
 ### Freight yards
 
