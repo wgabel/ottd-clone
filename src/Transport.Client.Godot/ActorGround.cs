@@ -130,6 +130,7 @@ internal static class ActorGround
             .Fallow(52, 34, 34, 26, -0.25f).Fallow(8, 52, 44, 24, 0.08f).Fallow(-52, 40, 26, 34, 0.12f).Fallow(-56, -34, 30, 24, -0.2f).Roads(kind),
         ActorKind.OwnFarm => new Yard().Earth(0, -10, 19).Field(ActorModels.OwnWheat).Fallow(-34, 24, 24, 20, 0.15f).Fallow(36, 18, 24, 26, -0.1f).Roads(kind),
         ActorKind.ScrapPile => new Yard().Earth(0, 0, 34).Earth(34, 26, 14).Dust(-12, -6, 17).Dust(13, 8, 16).Dust(28, 26, 9).Roads(kind),
+        ActorKind.Stockpile => new Yard().Earth(-3, 2, 37).Earth(24, 18, 14).Dust(-20, 8, 14).Dust(12, 8, 13).Roads(kind),
         _ => new Yard().Earth(-4, 0, 34).Earth(40, 10, 20).Earth(68, 24, 16).Dust(-14, -2, 20).Marks(kind, false).Roads(kind)
     };
 }

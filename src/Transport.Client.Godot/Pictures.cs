@@ -8,11 +8,11 @@ using Resource = Transport.Simulation.Resource;
 internal enum Picture
 {
     // Tools and what they build.
-    Track, Signal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Double,
+    Track, Signal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Double, Land, Higher, Lower, Smooth, SmallBrush, MiddleBrush, LargeBrush,
     // Lists and views.
     Train, Contracts, View, Left, Right, Map, Home,
     // Time and the game.
-    Pause, Play, Menu, New, Open, Save, Report, Options, Close,
+    Pause, Play, Menu, New, Open, Save, Report, Options, Close, Test,
     // Six dots on what can be dragged.
     Grip,
     // Cards.
@@ -29,7 +29,7 @@ internal sealed record Art(string Tint, Action<Pen> Paint, float Side = 28);
 // card can show it. Shapes differ, so that color is never needed to tell two apart.
 internal static class Pictures
 {
-    private const string Cream = "f2ead8", Track = "a9d3a4", Salmon = "f0917c", Yellow = "f6cf62", Blue = "86cfe8", Lilac = "a9b4ec", Orange = "f0964a";
+    private const string Cream = "f2ead8", Track = "a9d3a4", Salmon = "f0917c", Yellow = "f6cf62", Blue = "86cfe8", Lilac = "a9b4ec", Orange = "f0964a", Earth = "d9b27c";
 
     private static readonly Dictionary<Picture, Art> all = new()
     {
@@ -42,6 +42,12 @@ internal static class Pictures
                 p.Line(color, width, 5, 6, 23, 23);
                 p.Line(color, width, 23, 6, 5, 23);
             }
+        }),
+        // Only for the button that adds goods for testing.
+        [Picture.Test] = new(Orange, p =>
+        {
+            p.Box(p.Ink, 11, 3, 6, 22);
+            p.Box(p.Ink, 3, 11, 22, 6);
         }),
         [Picture.Signal] = new(Salmon, p =>
         {
@@ -80,6 +86,36 @@ internal static class Pictures
             p.Box(p.Back, 10.8f, 14.8f, 6.4f, 3);
             p.Box(p.Ink, 1, 25.4f, 26, 1.8f);
         }),
+        // A hill with a spade in it.
+        [Picture.Land] = new(Earth, p =>
+        {
+            p.Fill(p.Ink, 0, 25, 7, 16, 14, 13, 21, 16, 28, 25);
+            p.Line(p.Back, 5, 14, 5, 14, 19);
+            p.Line(p.Ink, 2.6f, 14, 3, 14, 13);
+            p.Box(p.Ink, 10, 1, 8, 2.6f);
+            p.Fill(p.Color(Orange), 10, 11, 18, 11, 18, 17, 14, 21, 10, 17);
+        }),
+        [Picture.Higher] = new(Earth, p =>
+        {
+            p.Box(p.Ink, 3, 22, 22, 4);
+            p.Box(p.Ink, 12, 9, 4, 10);
+            p.Fill(p.Ink, 14, 2, 21, 11, 7, 11);
+        }),
+        [Picture.Lower] = new(Earth, p =>
+        {
+            p.Box(p.Ink, 3, 2, 22, 4);
+            p.Box(p.Ink, 12, 9, 4, 10);
+            p.Fill(p.Ink, 14, 26, 7, 17, 21, 17);
+        }),
+        // A bumpy slope below a smooth line.
+        [Picture.Smooth] = new(Earth, p =>
+        {
+            p.Fill(p.Ink, 1, 26, 1, 21, 6, 15, 10, 19, 15, 12, 19, 16, 27, 10, 27, 26);
+            p.Line(p.Color(Orange), 3, 1, 15, 8, 10, 17, 7, 27, 3);
+        }),
+        [Picture.SmallBrush] = new(Earth, p => p.Disc(p.Ink, 14, 14, 4)),
+        [Picture.MiddleBrush] = new(Earth, p => p.Disc(p.Ink, 14, 14, 8)),
+        [Picture.LargeBrush] = new(Earth, p => p.Disc(p.Ink, 14, 14, 13)),
         [Picture.Grip] = new(Cream, p =>
         {
             foreach (float x in new[] { 9.5f, 18.5f }) foreach (float y in new[] { 5f, 14, 23 }) p.Disc(p.Ink, x, y, 2.8f);

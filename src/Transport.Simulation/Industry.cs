@@ -4,7 +4,7 @@ using Transport.World;
 namespace Transport.Simulation;
 
 public enum Resource { Coal, Iron, Steel, Food, Scrap }
-public enum ActorKind { CoalMine, IronMine, Steelworks, City, Farm, OwnFarm, ScrapPile, Wreck }
+public enum ActorKind { CoalMine, IronMine, Steelworks, City, Farm, OwnFarm, ScrapPile, Wreck, Stockpile }
 public enum WagonKind { Open, Covered, Flat }
 public enum CardKind { Track, Locomotive, Wagons, Equipment, Faster, Longer, People }
 
@@ -22,7 +22,9 @@ public sealed record Recipe(ImmutableArray<Deal> Deals, Resource? Gives, int Per
     // A place with needs grows. Each step makes one People card.
     public ImmutableArray<Need> Needs { get; init; } = [];
     public bool Grows => !Needs.IsEmpty;
-    public bool Lasts => Grows || PerDay > 0;
+    // Holds goods of the player. It makes nothing and asks for nothing.
+    public bool Stores { get; init; }
+    public bool Lasts => Grows || Stores || PerDay > 0;
 }
 
 // Stock is counted in parts of a tonne and listed by resource. Size is how many times the place has grown. Fed is
@@ -58,6 +60,7 @@ public sealed class Industry
     // Keeps a damaged save inside 64-bit arithmetic. No game gets near it.
     private const long MostStock = 1_000_000_000;
     private const int MostCards = 1_000_000;
+    private const long MostStored = int.MaxValue / 2 * Tonne;
 
     public static readonly ImmutableArray<Resource> Resources = [.. Enum.GetValues<Resource>()];
     public static readonly ImmutableArray<WagonKind> WagonKinds = [.. Enum.GetValues<WagonKind>()];
@@ -73,7 +76,8 @@ public sealed class Industry
         [ActorKind.Farm] = new([new(Resource.Steel, 1, 4)], Resource.Food, 20, Start: 100),
         [ActorKind.OwnFarm] = new([], Resource.Food, 4),
         [ActorKind.ScrapPile] = new([new(Resource.Food, 1, 2)], Resource.Scrap, Start: 160),
-        [ActorKind.Wreck] = new([new(Resource.Food, 1, 2)], Resource.Scrap, Start: 400)
+        [ActorKind.Wreck] = new([new(Resource.Food, 1, 2)], Resource.Scrap, Start: 400),
+        [ActorKind.Stockpile] = new([], null) { Stores = true }
     }.ToImmutableDictionary();
     public static Recipe RecipeOf(ActorKind kind) => Recipes[kind];
 
@@ -114,7 +118,14 @@ public sealed class Industry
     {
         (this.seed, this.land, goal) = (seed, land, rules.PeopleGoal);
         (SpareTrackMm, SpareLocomotives, SpareWagons) = (rules.StartTrack * 1000L, rules.StartLocomotives, [.. WagonKinds.Select(_ => rules.StartWagons)]);
-        if (rules.Industry) actors.AddRange(Placement.Find(rules, seed, land));
+    }
+
+    // Where the places of a new world stand. The last call counts.
+    internal void Place(IEnumerable<ActorState> places)
+    {
+        actors.Clear();
+        grounds.Clear();
+        actors.AddRange(places);
     }
 
     // Nothing but the goal and the seed is read from the rules, because the state holds the rest.
@@ -129,15 +140,16 @@ public sealed class Industry
             int before = actors.Count == 0 ? 0 : actors[^1].Id;
             Require(a != null && a.Id > before && Enum.IsDefined(a.Kind) && !a.Stock.IsDefault, $"actor after {before}");
             var recipe = RecipeOf(a!.Kind);
-            Require(a.Stock.Length == Resources.Length && Resources.All(r => a.Stock[(int)r] >= 0 && a.Stock[(int)r] <= Tonne *
-                    (recipe.Gives == r ? recipe.Lasts ? Storage : recipe.Start : Supplies(a.Kind, r) ? MostStock : 0)) &&
+            Require(a.Stock.Length == Resources.Length && Resources.All(r => a.Stock[(int)r] >= 0 && a.Stock[(int)r] <= (recipe.Stores ? MostStored : Tonne *
+                    (recipe.Gives == r ? recipe.Lasts ? Storage : recipe.Start : Supplies(a.Kind, r) ? MostStock : 0))) &&
                 (recipe.Lasts || a.Stock[(int)recipe.Gives!] > 0) &&
-                a.Equipment is >= 0 and < MostCards && a.People is >= 0 and < MostCards && (recipe.Lasts || a.Equipment + a.People == 0) &&
+                a.Equipment is >= 0 and < MostCards && a.People is >= 0 and < MostCards && (recipe.Lasts && !recipe.Stores || a.Equipment + a.People == 0) &&
                 a.Size >= 0 && a.Size < (recipe.Grows ? MostCards : 1) && !a.Fed.IsDefault && a.Fed.Length == Resources.Length &&
                 Resources.All(r => a.Fed[(int)r] >= 0 && a.Fed[(int)r] <= (NeedsOf(a).Any(n => n.Resource == r) ? MostStock : 0)) &&
                 !(recipe.Grows && HasAll(a.Fed, NeedsOf(a))), $"actor {a.Id}");
             actors.Add(a);
         }
+        Require(actors.Count(a => RecipeOf(a.Kind).Stores) == (rules.Industry ? 1 : 0), "stockpile");
         Require(state.SpareTrackMm is >= 0 and < long.MaxValue / 4 && state.SpareLocomotives is >= 0 and < int.MaxValue / 2 && state.SpareWagons.Length == WagonKinds.Length &&
             state.SpareWagons.All(w => w is >= 0 and < int.MaxValue / 2) && state.Faster is >= 0 and < MostCards && state.Longer is >= 0 and < MostCards, "supply");
         int last = 0;
@@ -331,6 +343,14 @@ public sealed class Industry
         return taken;
     }
 
+    // Stockpile -------------------------------------------------------------------------------------------------------
+
+    public ActorState? Stockpile => actors.Find(a => RecipeOf(a.Kind).Stores);
+    // Whole tonnes by resource. All that the player builds is paid from here.
+    public ImmutableArray<int> Stored => Stockpile is { } s ? [.. s.Stock.Select(parts => (int)(parts / Tonne))] : [.. Resources.Select(_ => 0)];
+    internal void Store(ImmutableArray<int> tonnes) => Keep(Stockpile! with { Stock = [.. tonnes.Select(t => t * Tonne)] });
+    internal void Store(Resource resource, int more) => Store(Stored.SetItem((int)resource, Stored[(int)resource] + more));
+
     // Cards -----------------------------------------------------------------------------------------------------------
 
     // How often each card is drawn. People come from cities and never from here.
@@ -369,7 +389,7 @@ public sealed class Industry
     public string? WhyNotOnDepot(int card) => Holds(card) ?? (GoesOnPlace(Hand[card - 1]) ? "Drop this card on a place." : null);
     public string? WhyNotOnActor(int card, int actor) => Holds(card) ??
         (!GoesOnPlace(Hand[card - 1]) ? "Drop this card on a depot." : Find(actor) is not { } a ? $"There is no actor {actor}." :
-            !RecipeOf(a.Kind).Lasts ? "This place makes nothing that could be improved." : null);
+            RecipeOf(a.Kind) is { Lasts: false } or { Stores: true } ? "This place makes nothing that could be improved." : null);
 
     // Wagons come in the kind that the player chooses while playing the card.
     internal string? PlayOnDepot(int card, WagonKind? wagons)

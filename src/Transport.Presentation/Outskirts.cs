@@ -59,7 +59,8 @@ public static class Outskirts
         ["Farm"] = new(120, 0, (Building.Wheat, 48), (Building.Greens, 30), (Building.Orchard, 10), (Building.Garden, 6), (Building.Cottage, 6)),
         ["OwnFarm"] = new(60, 0, (Building.Wheat, 35), (Building.Greens, 30), (Building.Orchard, 20), (Building.Huts, 15)),
         ["ScrapPile"] = new(70, 0, (Building.Cars, 40), (Building.Scrap, 30), (Building.Sheets, 15), (Building.Huts, 15)),
-        ["Wreck"] = new(60, 0, (Building.Plates, 40), (Building.Tents, 35), (Building.Huts, 25))
+        ["Wreck"] = new(60, 0, (Building.Plates, 40), (Building.Tents, 35), (Building.Huts, 25)),
+        ["Stockpile"] = new(60, 0, (Building.Hall, 25), (Building.Timber, 25), (Building.Huts, 25), (Building.Carts, 15), (Building.Garden, 10))
     };
 
     // About how far a place reaches on level ground. Single buildings stand farther out.
@@ -189,8 +190,10 @@ public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plo
     private const int Left = 25;
     public bool Cleared(double x, double y, uint own) => own % 100 >= Left && Grounds.Any(g => g.Holds(x, y));
 
-    // Footprint is the radius of the middle of a place, where nobody else can build.
-    public static Surroundings Of(uint seed, Relief land, IEnumerable<Place> places, int footprint)
+    // Footprint is the radius of the middle of a place, where nobody else can build. Buildings keep the plots that the natural land
+    // gives them, and those that shaped land would reach are gone for as long as it is shaped. Finding plots takes long, so a
+    // client whose player shapes the land passes the ones it knows of this world.
+    public static Surroundings Of(uint seed, Relief land, IEnumerable<Place> places, int footprint, Dictionary<Place, Plot[]>? known = null)
     {
         var sites = ImmutableArray.CreateBuilder<Site>();
         var plots = ImmutableArray.CreateBuilder<Plot>();
@@ -201,8 +204,14 @@ public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plo
             sites.AddRange(Scars.Around(place.Kind, place.Id, place.X, place.Y, footprint));
             grounds.Add(place.Ground);
             bases.Add(new(place.X, place.Y, land.At(place.X, place.Y).Height));
-            foreach (var plot in Outskirts.Of(seed, land, place))
+            if (known == null || !known.TryGetValue(place, out var all))
             {
+                all = [.. Outskirts.Of(seed, land.Natural, place)];
+                known?.Add(place, all);
+            }
+            foreach (var plot in all)
+            {
+                if (land.MovedNear(plot.X, plot.Y, Terraces.Reach)) continue;
                 plots.Add(plot);
                 sites.Add(new((int)Math.Round(plot.X), (int)Math.Round(plot.Y), 10));
             }

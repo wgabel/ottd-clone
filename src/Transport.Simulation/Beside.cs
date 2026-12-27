@@ -7,8 +7,6 @@ namespace Transport.Simulation;
 // draws. Otherwise each continues the one before it. An error belongs to the whole plan.
 public sealed record Plan(ImmutableArray<Proposal> Parts, string? Error, bool Paired = false, int Steel = 0, int SteelAtHand = 0)
 {
-    // Existing tracks whose yards pay as well.
-    internal ImmutableArray<int> Followed { get; init; } = [];
     public bool Valid => Error is null && !Parts.IsEmpty;
     public long LengthMm => Parts.Sum(p => p.Path!.LengthMm);
     // A part of the price, as in a proposal.
@@ -65,8 +63,7 @@ public sealed partial class Railway
 
         // The side belongs to the direction of the track at the start, which the way may leave backward.
         bool along = Math.Cos(line[0].Path.PointAt(0).Angle - Tracks[a.At.Track].Path.PointAt(a.At.AtMm).Angle) > 0;
-        // The track that is followed counts as connected, because the new one often begins in open ground.
-        return Price(Settle(line, (along ? a.Side : -a.Side) * Rules.Beside), legs.Select(l => l.Track));
+        return Price(Settle(line, (along ? a.Side : -a.Side) * Rules.Beside));
     }
 
     // Straight or curved track as the player draws it, with a second one on its left. Trains that keep right use that one to come back.
@@ -81,7 +78,7 @@ public sealed partial class Railway
         double offset = -Rules.Beside;
         if (guide.At != null && Meeting(guide.Start.Offset(offset)).At == null && Meeting(guide.Start.Offset(-offset)).At != null) offset = -offset;
         var second = Settle([(path, drawn.StartHeightMm, drawn.EndHeightMm)], offset);
-        return Price(new([drawn with { Error = null }, .. second.Parts], drawn.Error ?? second.Error, true), []);
+        return Price(new Plan([drawn with { Error = null }, .. second.Parts], drawn.Error ?? second.Error, true));
     }
 
     // The place on track that a point beside it refers to, and the side where the point lies. Side is 1 toward greater angles and -1 toward smaller ones.
@@ -186,7 +183,7 @@ public sealed partial class Railway
     private string? Place(Plan plan)
     {
         if (!plan.Valid) return plan.Error;
-        PayTrack(YardsFor(plan), plan.Steel, plan.LengthMm + plan.EarthworksMm);
+        PayTrack(plan.Steel, plan.LengthMm + plan.EarthworksMm);
         Change(Tracks.AddRange(plan.Parts.Select(p => new RailTrack(p.Path!, p.Start, p.End, p.StartHeightMm, p.EndHeightMm))), Signals);
         return null;
     }

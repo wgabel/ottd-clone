@@ -65,13 +65,19 @@ public readonly record struct LandPoint(double Height, double Bare, bool Water =
     public bool Usable => !Rock && !Water;
 }
 
-// Height of the land, before anybody builds. It is a formula of the seed and the place. Nothing is saved.
+// A corner of the land that the player has given another height. It stands at (I * Relief.Cell, J * Relief.Cell).
+public readonly record struct MovedCorner(int I, int J, int HeightMm);
+
+// Height of the land. The natural land is a formula of the seed and the place, and nothing of it is saved. The player can move
+// single corners, see Moved. Nothing here ever changes: moving earth makes a new Relief that shares the formula with the old one.
 //
 // The land consists of triangles between corners that stand every 8 m. Corner heights are whole millimetres. The rules and
 // every picture read the same triangles, so rock is exactly where it is drawn. Any thread may ask.
 public sealed class Relief
 {
     public const int Cell = 8;
+    // As bare as earth can be without being rock.
+    private const double Loose = 0.99;
     // Corners are computed in small squares and kept only to save time.
     private const int Side = 8, Row = Side + 1;
     private sealed record Piece(int[] Heights, double[] Bare);
@@ -83,6 +89,11 @@ public sealed class Relief
     private readonly double scale;
     private readonly Func<double, double, bool> plain;
     private readonly bool game;
+    // Only shaped land has these: the land as it was, the corners that were moved and the pieces that notice it.
+    private readonly Relief? natural;
+    private readonly Dictionary<(long I, long J), int> moved = [];
+    private readonly HashSet<(long A, long B)> touched = [];
+    private readonly int top, bottom;
 
     // Only the workshop passes a recipe.
     public Relief(uint seed, LandShape shape, LandRecipe? recipe = null)
@@ -107,6 +118,52 @@ public sealed class Relief
         pieces = new(IsFlat ? 1 : 1 << 14, Make);
     }
 
+    private Relief(Relief natural, IEnumerable<MovedCorner> corners)
+    {
+        this.natural = natural;
+        (Recipe, Water, game, shape, scale) = (natural.Recipe, natural.Water, natural.game, natural.shape, natural.scale);
+        (shapes, craters, hills, plain) = (natural.shapes, natural.craters, natural.hills, natural.plain);
+        foreach (var c in corners)
+        {
+            if (c.HeightMm == natural.CornerMm(c.I, c.J)) continue;
+            moved.Add((c.I, c.J), c.HeightMm);
+            (top, bottom) = (Math.Max(top, c.HeightMm), Math.Min(bottom, c.HeightMm));
+            // A piece also reads one corner beyond its border.
+            for (long b = (c.J - Side - 1L) >> 3; b <= (c.J + 1L) >> 3; b++)
+            for (long a = (c.I - Side - 1L) >> 3; a <= (c.I + 1L) >> 3; a++) touched.Add((a, b));
+        }
+        pieces = new(1 << 14, Make);
+    }
+
+    // The land before anybody moved earth. The same object for as long as nobody did.
+    public Relief Natural => natural ?? this;
+    // All corners that are not where nature put them, row by row.
+    public IEnumerable<MovedCorner> Moved => moved.OrderBy(m => m.Key.J).ThenBy(m => m.Key.I).Select(m => new MovedCorner((int)m.Key.I, (int)m.Key.J, m.Value));
+    public int MovedCount => moved.Count;
+    // The same land with other heights at some corners.
+    public Relief With(IEnumerable<MovedCorner> corners)
+    {
+        var all = new Dictionary<(long I, long J), int>(moved);
+        foreach (var c in corners) all[(c.I, c.J)] = c.HeightMm;
+        var next = new Relief(Natural, all.Select(m => new MovedCorner((int)m.Key.I, (int)m.Key.J, m.Value)));
+        return next.moved.Count == 0 ? Natural : next;
+    }
+    // Corners that are higher or lower than in another land of the same world.
+    public IEnumerable<(long I, long J)> Differences(Relief other) =>
+        ReferenceEquals(this, other) ? [] : moved.Keys.Union(other.moved.Keys).Where(k => CornerMm(k.I, k.J) != other.CornerMm(k.I, k.J));
+    // How far a place lies above its natural height, in metres.
+    public double Shift(double x, double y) => natural == null || !touched.Contains(((long)Math.Floor(x / Cell) >> 3, (long)Math.Floor(y / Cell) >> 3)) ? 0 : Raised(x, y).Height - natural.Raised(x, y).Height;
+    // Whether earth was moved within so many metres of a place, measured along the axes.
+    public bool MovedNear(double x, double y, double radius)
+    {
+        if (natural == null) return false;
+        // A corner changes the land up to its neighbours.
+        for (long j = (long)Math.Floor((y - radius) / Cell); j <= (long)Math.Ceiling((y + radius) / Cell); j++)
+        for (long i = (long)Math.Floor((x - radius) / Cell); i <= (long)Math.Ceiling((x + radius) / Cell); i++)
+            if (moved.ContainsKey((i, j))) return true;
+        return false;
+    }
+
     public LandRecipe Recipe { get; }
     // Height in metres up to which mountains are green, or 0 where there are none.
     public double TreeLine(double x, double y) => game && plain(x, y) ? 0 : shapes.TreeLine(shape, x, y);
@@ -115,13 +172,13 @@ public sealed class Relief
     public int Ashen => (int)Math.Ceiling(Recipe.Ashen * scale);
     public Water Water { get; }
     // Whether no place is higher than another. There can still be lakes.
-    public bool IsFlat => scale == 0 && craters == null && hills == null;
+    public bool IsFlat => scale == 0 && craters == null && hills == null && moved.Count == 0;
     // Whether every place is the same open plain.
     public bool IsEmpty => IsFlat && Water.IsDry;
     // No land rises above this many metres.
-    public int Highest => (int)Math.Ceiling(Math.Max(Recipe.Highest * scale, (craters?.Recipe.Highest ?? 0) + (hills == null ? 0 : HillShapes.Highest)));
-    // No land lies below this many metres. Only craters go below the plain.
-    public int Lowest => (int)Math.Floor(craters?.Recipe.Lowest ?? 0);
+    public int Highest => (int)Math.Ceiling(Math.Max(top / 1000d, Math.Max(Recipe.Highest * scale, (craters?.Recipe.Highest ?? 0) + (hills == null ? 0 : HillShapes.Highest))));
+    // No land lies below this many metres. Only craters and the player go below the plain.
+    public int Lowest => (int)Math.Floor(Math.Min(bottom / 1000d, craters?.Recipe.Lowest ?? 0));
     // Whether what rises or falls here is a crater and no mountain or hill.
     public bool Cratered(double x, double y) => craters != null && plain(x, y) && (hills == null || craters.Height(x, y) != 0);
     // What craters did to a place, from 0 to 1. Only a look. Dents are small craters that are painted and not a part of the land.
@@ -138,10 +195,11 @@ public sealed class Relief
     }
 
     // The map of buildable land, from 0 to 1. Rock and water are 0, and only they are. Level land is 1, and the steeper land is, the
-    // lower. The root sets gentle slopes well apart: 0.76 at 8%, 0.34 at 58% and 0.1 from RockSlope percent on. It reads the natural
-    // land and knows nothing that anybody built. It has no direction either, so a way across land also needs the heights along it.
+    // lower. The root sets gentle slopes well apart: 0.76 at 8%, 0.34 at 58% and 0.1 from RockSlope percent on. It always reads the
+    // natural land, also when the player shaped it, and knows nothing that anybody built. It has no direction either, so a way across land also needs the heights along it.
     public double Buildable(double x, double y)
     {
+        if (natural != null) return natural.Buildable(x, y);
         if (!At(x, y).Usable) return 0;
         double dx = (Raised(x + Cell, y).Height - Raised(x - Cell, y).Height) / (2 * Cell), dy = (Raised(x, y + Cell).Height - Raised(x, y - Cell).Height) / (2 * Cell);
         return 1 - 0.9 * Math.Sqrt(Math.Min(1, Math.Sqrt(dx * dx + dy * dy) * 100 / shape.RockSlope));
@@ -174,8 +232,16 @@ public sealed class Relief
 
     // Height of one corner without its neighbours, for clients that show few of them. The same as that of Corner.
     public double Alone(long i, long j) => IsFlat ? 0 : Millimetres(i, j) / 1000d;
+    // The same in whole millimetres, for rules that ask for many corners close together.
+    public int CornerMm(long i, long j)
+    {
+        if (IsFlat) return 0;
+        var (piece, at) = Find(i, j);
+        return piece.Heights[at];
+    }
     private int Millimetres(long i, long j)
     {
+        if (moved.TryGetValue((i, j), out int given)) return given;
         double x = i * (double)Cell, y = j * (double)Cell, h = craters?.Height(x, y) ?? 0;
         // Craters and mountains never share a place. Craters are cut into hills, and at the foot of a mountain the higher one counts.
         double hill = hills?.Height(x, y) ?? 0;
@@ -201,6 +267,7 @@ public sealed class Relief
 
     private Piece Make(long a, long b)
     {
+        if (natural != null && !touched.Contains((a, b))) return natural.pieces.Get(a, b)!;
         long left = a * Side, low = b * Side;
         // One more corner on every side tells how steep the border is.
         const int wide = Row + 2;
@@ -217,6 +284,8 @@ public sealed class Relief
             double dx = (all[at + 1] - all[at - 1]) / (2000d * Cell), dy = (all[at + wide] - all[at - wide]) / (2000d * Cell);
             heights[k] = all[at];
             bare[k] = Bareness((left + i) * (double)Cell, (low + j) * (double)Cell, all[at] / 1000d, dx, dy);
+            // Moving earth neither makes rock nor takes it away.
+            if (natural != null) bare[k] = natural.Corner(left + i, low + j).Bare is > 1 and var stone ? stone : Math.Min(Loose, bare[k]);
         }
         return new(heights, bare);
     }

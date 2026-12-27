@@ -15,7 +15,7 @@ internal static class Views
         if (!s.Railway.Rules.Industry) return "";
         int Contracts(ContractStage stage) => i.Contracts.Count(c => c.Stage == stage);
         return $" yards={s.Railway.Yards.Length} people={i.PeopleSettled}/{s.Railway.Rules.PeopleGoal} contracts_offered={Contracts(ContractStage.Offered)} contracts_taken={Contracts(ContractStage.Taken)} offers={i.Offers.Length} hand={i.Hand.Length}" +
-            $" steel_t={s.Railway.Yards.Sum(t => t.Stock[(int)Resource.Steel])} spare_track_m={Metres(i.SpareTrackMm)} spare_locomotives={i.SpareLocomotives} spare_wagons={Wagons(i.SpareWagons)}" +
+            $" stockpile_t={Goods(i.Stored)} spare_track_m={Metres(i.SpareTrackMm)} spare_locomotives={i.SpareLocomotives} spare_wagons={Wagons(i.SpareWagons)}" +
             (i.FinishedAt is { } at ? $" finished_s={at / GameTime.TicksPerSecond}" : "");
     }
 
@@ -30,7 +30,7 @@ internal static class Views
         {
             var recipe = Industry.RecipeOf(a.Kind);
             string trade = Listed(Industry.DealsOf(a).Select(d => $"{d.Pay}{d.Takes.Name()}{(d.Get > 0 ? $"->{d.Get}{recipe.Gives!.Value.Name()}" : "")}"));
-            string makes = recipe.Grows ? $" size={a.Size} needs_t={Listed(Industry.NeedsOf(a).Select(n => $"{n.Resource.Name()}:{a.Fed[(int)n.Resource] / 100m:0.##}/{n.Tonnes}"))} next_step_adds={Listed(Industry.NextNeedsOf(a).Select(n => n.Resource.Name()))}" : recipe.Lasts ?
+            string makes = recipe.Stores ? " stores=True" : recipe.Grows ? $" size={a.Size} needs_t={Listed(Industry.NeedsOf(a).Select(n => $"{n.Resource.Name()}:{a.Fed[(int)n.Resource] / 100m:0.##}/{n.Tonnes}"))} next_step_adds={Listed(Industry.NextNeedsOf(a).Select(n => n.Resource.Name()))}" : recipe.Lasts ?
                 $" makes={recipe.Gives!.Value.Name()} per_day_t={recipe.PerDay * Industry.WorkPercent(a) / 100m:0.##}{(recipe.FromSupplies > 0 ? $" from_supplies_t={recipe.FromSupplies * Industry.WorkPercent(a) / 100m:0.##}" : "")}" : " runs_out=True";
             Console.WriteLine($"actor={a.Id} kind=\"{a.Kind.Title()}\" at={a.X},{a.Y} trade={trade}{makes} equipment={a.Equipment} people={a.People}" +
                 $" stock_t={Goods(a.Stock.Select((parts, r) => ((Resource)r, decimal.Floor(parts * 100m / Industry.Tonne) / 100)))}");
@@ -43,7 +43,7 @@ internal static class Views
         foreach (var yard in s.Railway.Yards)
         {
             var actor = s.Railway.ActorAt(yard);
-            Console.WriteLine($"yard={yard.Id} {Place(yard)} actor={actor?.Id.ToString() ?? "none"} kind=\"{actor?.Kind.Title() ?? "Stockpile"}\" goods_t={Goods(s.Railway.GoodsAt(yard))} stop_tracks={s.Railway.Map.YardTracks.Count(t => t.Yard == yard.Id)}");
+            Console.WriteLine($"yard={yard.Id} {Place(yard)} actor={actor?.Id.ToString() ?? "none"} kind=\"{actor?.Kind.Title() ?? "Storage"}\" goods_t={Goods(s.Railway.GoodsAt(yard))} stop_tracks={s.Railway.Map.YardTracks.Count(t => t.Yard == yard.Id)}");
             YardTracks(s.Railway.Map, s.Railway.Map.YardTracks.Concat(s.Railway.Map.UnservedTracks).Where(t => t.Yard == yard.Id));
         }
         if (s.Railway.Yards.IsEmpty) Console.WriteLine("yards=0");
@@ -104,7 +104,12 @@ internal static class Views
     internal static void Land(Railway railway, BuildPoint point)
     {
         var land = railway.Land.At(point.X, point.Y);
-        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} rock={land.Rock} water={land.Water} buildable_percent={railway.Land.Buildable(point.X, point.Y) * 100:F0} ground_of={railway.Industry.At(point.X, point.Y)?.Id.ToString() ?? "none"}");
+        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} natural_height_m={railway.Natural.At(point.X, point.Y).Height:F3} rock={land.Rock} water={land.Water} buildable_percent={railway.Land.Buildable(point.X, point.Y) * 100:F0} ground_of={railway.Industry.At(point.X, point.Y)?.Id.ToString() ?? "none"}");
+    }
+
+    internal static void LandPlan(Railway railway, LandPlan plan)
+    {
+        Console.WriteLine($"valid={plan.Valid} corners={plan.Moves.Length} dug_m3={plan.Dug} raised_m3={plan.Raised} deepest_m={Metres(plan.DeepestMm)} highest_m={Metres(plan.HighestMm)}{(railway.Rules.Industry ? $" steel_t={plan.Steel} steel_at_hand_t={plan.SteelAtHand}" : "")} reason=\"{plan.Error ?? "none"}\"");
     }
 
     private static string Metres(long mm) => $"{mm / 1000m:F3}";

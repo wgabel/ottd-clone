@@ -35,9 +35,13 @@ internal static class Placement
         (ActorKind.IronMine, 0), (ActorKind.Steelworks, 0), (ActorKind.CoalMine, 0), (ActorKind.IronMine, 0), (ActorKind.Farm, 0), (ActorKind.ScrapPile, 0), (ActorKind.ScrapPile, 0), (ActorKind.Wreck, 0)
     ];
 
-    // Tries one layout after another until one has flat dry ground everywhere and a first chain in reach.
+    // The stockpile stands this far from the player's farm, so that the grounds of the two never meet.
+    private static readonly int[] FromFarm = [540, 600];
+
+    // All layouts with flat dry ground everywhere and a first chain in reach. The first one with room for the stockpile and
+    // the first line counts.
     // The square moves away from the origin if mountains, lakes or craters cover the land there.
-    public static List<ActorState> Find(RailScenario rules, uint seed, Relief land)
+    public static IEnumerable<List<ActorState>> Layouts(RailScenario rules, uint seed, Relief land)
     {
         for (int attempt = 0; attempt < 4000; attempt++)
         {
@@ -55,9 +59,24 @@ internal static class Placement
                 if (inside && places.All(p => double.Hypot(p.X - x, p.Y - y) >= Spacing) && Flat(land, x, y) && (within == 0 || Open(land, places[^1], (x, y), within))) places.Add((x, y));
             }
             if (places.Count < Kinds.Length) continue;
-            return [.. places.Select((p, i) => New(i + 1, Kinds[i].Kind, p.X, p.Y))];
+            yield return [.. places.Select((p, i) => New(i + 1, Kinds[i].Kind, p.X, p.Y))];
         }
         throw new ArgumentException("There is no room for the actors on this map. Choose another seed or a larger map.");
+    }
+
+    // Where the stockpile can stand. The player's farm comes first in a layout, and directions close to the next place come first.
+    public static IEnumerable<ActorState> Stockpiles(RailScenario rules, Relief land, List<ActorState> places)
+    {
+        var farm = places[0];
+        double towards = Math.Atan2(places[1].Y - farm.Y, places[1].X - farm.X);
+        for (int turn = 0; turn < 36; turn++)
+            foreach (int far in FromFarm)
+            {
+                double angle = towards + (turn % 2 == 0 ? turn : -turn - 1) / 2 * Math.PI / 18;
+                int x = farm.X + (int)Math.Round(far * Math.Cos(angle)), y = farm.Y + (int)Math.Round(far * Math.Sin(angle));
+                bool inside = (rules.Width is not { } w || Math.Abs(x) + PlaceGround.Usual <= w / 2) && (rules.Height is not { } h || Math.Abs(y) + PlaceGround.Usual <= h / 2);
+                if (inside && places.Skip(1).All(p => double.Hypot(p.X - x, p.Y - y) >= Spacing) && Flat(land, x, y)) yield return New(places.Count + 1, ActorKind.Stockpile, x, y);
+            }
     }
 
     private static ActorState New(int id, ActorKind kind, int x, int y)

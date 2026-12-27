@@ -12,10 +12,11 @@ public readonly record struct BuiltTrack(RailPath Path, long StartHeightMm = 0, 
     public double Slope => (EndHeightMm - StartHeightMm) / (double)Path.LengthMm;
 }
 
-// Dug tells whether somebody moved earth here, and Stepped whether it belongs to the terraces of a place.
+// Dug tells whether this is the bare earth of a cutting, a bank or a wall, and Stepped whether it belongs to the terraces of a place.
 public readonly record struct Shaped(double Height, double Bare, bool Dug, bool Stepped = false);
 
-// The land as it looks around track and places, with cuttings, banks and terraces. The rules of the game never read it. They use the natural land.
+// The land as it looks around track and places, with cuttings, banks and terraces. The rules of the game never read it. They use
+// the land that the player has shaped, which looks like any other land.
 // Only one thread may use an instance.
 public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, GullyRecipe? gullies = null, Surroundings? places = null)
 {

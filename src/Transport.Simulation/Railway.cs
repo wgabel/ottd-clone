@@ -5,7 +5,7 @@ namespace Transport.Simulation;
 
 public readonly record struct BuildPoint(int X, int Y);
 // CutMm and FillMm tell how deep the rails lie below the land and how high above it at most. Only valid track has them.
-// Steel is the price in tonnes, and SteelAtHand what lies at yards that the track would be connected to. Earthworks are part of
+// Steel is the price in tonnes, and SteelAtHand what lies in the stockpile. Earthworks are part of
 // that price and cost as much as so many millimetres of track. Mirrored track repeats the shape of other track at its junction.
 public readonly record struct Proposal(RailPath? Path, TrackPoint? Start, TrackPoint? End, string? Error,
     long StartHeightMm = 0, long EndHeightMm = 0, long CutMm = 0, long FillMm = 0, int Steel = 0, int SteelAtHand = 0, long EarthworksMm = 0, bool Mirrored = false)
@@ -36,14 +36,17 @@ public sealed partial class Railway
     public ImmutableArray<RailSignal> Signals { get; private set; } = [];
     public RailMap Map { get; private set; } = new([], []);
 
-    // The natural land. Track never changes it, so the order of building does not matter.
-    public Relief Land { get; }
+    // The land as the player has shaped it. Track never changes it, so the order of building track does not matter. The land
+    // under track, yards and places never changes, so prices that follow from it stay the same.
+    public Relief Land { get; private set; }
+    // The land before anybody moved earth.
+    public Relief Natural => Land.Natural;
     // Actors, contracts, cards and the player's supplies.
     public Industry Industry { get; }
 
     public Railway(RailScenario? rules = null, uint seed = 0) : this(rules, seed, land => new((rules ?? new()).Validate(), seed, land))
     {
-        if (Rules.Industry) LayStart();
+        if (Rules.Industry) LayStart(seed);
     }
 
     private Railway(RailScenario? rules, uint seed, Func<Relief, Industry> industry)
@@ -340,8 +343,10 @@ public sealed partial class Railway
             if (land.Water) return "Water. Go around it";
             long above = track.HeightMm(at) - (long)Math.Round(land.Height * 1000);
             (cut, fill) = (Math.Max(cut, -above), Math.Max(fill, above));
-            if (Math.Max(cut, fill) > Rules.MaxDigging * 1000L)
-                digging ??= $"More than {Rules.MaxDigging} m {(cut > fill ? "below" : "above")} the land. End the track sooner";
+            // Shaping land first does not let track go deeper or higher.
+            if (Land != Natural) above = track.HeightMm(at) - Natural.HeightMm(p.X, p.Y);
+            if (Math.Abs(above) > Rules.MaxDigging * 1000L)
+                digging ??= $"More than {Rules.MaxDigging} m {(above < 0 ? "below" : "above")} the natural land. End the track sooner";
         }
         // Rounds up, so the number never looks permitted when it is not.
         if (climb * 100 > Rules.MaxSlope * mm)
@@ -349,7 +354,7 @@ public sealed partial class Railway
         return digging;
     }
 
-    // Earthworks cost as much as this many millimetres of track. Every metre below or above the natural land adds a share to the
+    // Earthworks cost as much as this many millimetres of track. Every metre below or above the land adds a share to the
     // price of the track there, but the first one is free. Each metre of track is measured in its middle.
     private long EarthworksMm(RailTrack track)
     {
@@ -364,7 +369,7 @@ public sealed partial class Railway
         return moved / 1000 * DiggingPercent / 100;
     }
 
-    // What the player paid for track, in millimetres of level track. It depends only on the track and the land, so nothing is saved.
+    // What the player paid for track, in millimetres of level track. It depends only on the track and the land below it, so nothing is saved.
     private long WorthMm(RailTrack track) => track.Path.LengthMm + EarthworksMm(track);
 
     // What removing these parts gives back. What remains keeps its own worth, so nothing is lost or won by cutting.
@@ -388,7 +393,7 @@ public sealed partial class Railway
     private string? Place(Proposal plan)
     {
         if (!plan.Valid) return plan.Error;
-        PayTrack(YardsFrom(Joined(plan)), plan.Steel, plan.Path!.LengthMm + plan.EarthworksMm);
+        PayTrack(plan.Steel, plan.Path!.LengthMm + plan.EarthworksMm);
         Change(Tracks.Add(new(plan.Path!, plan.Start, plan.End, plan.StartHeightMm, plan.EndHeightMm)), Signals);
         return null;
     }
@@ -400,7 +405,7 @@ public sealed partial class Railway
         if (Signals.Any(s => s.At.Track == Tracks.Length - 1)) return "Remove the signals on the latest track first.";
         if (Depots.Any(d => d.At.Track == Tracks.Length - 1)) return "Remove the depot on the latest track first.";
         if (Map.Pieces.Any(p => p.Track == Tracks.Length - 1 && !IsFree(p.Block))) return Busy;
-        ReturnTrack(Tracks.Length - 1, WorthMm(Tracks[^1]));
+        ReturnTrack(WorthMm(Tracks[^1]));
         Change(Tracks.RemoveAt(Tracks.Length - 1), Signals);
         return null;
     }

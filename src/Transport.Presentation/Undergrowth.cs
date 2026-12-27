@@ -40,7 +40,7 @@ public static class Undergrowth
             if (Planting.Pick(Planting.Undergrowth, land.Plants, land.Kept, share, world.Seed, x, y, Unit(key ^ 3)) is not { } kind) continue;
             // Only stones lie on bare earth and concrete.
             if (kind != Thing.Stone && ground.At(x, y).Kind != Ground.Grass || world.Places.Cleared(x, y, Mix(key ^ 6))) continue;
-            if (!relief.At(x, y).Usable) continue;
+            if (!relief.At(x, y).Usable || relief.Shift(x, y) != 0) continue;
             if (world.Built.Any(t => t.Path.Within(x, y, Setback)) || world.Sites.Any(s => s.Holds(x, y)) || world.Alignment?.Within(x, y, Setback) == true) continue;
             yield return new(x, y, 0.7 + 0.8 * Unit(key ^ 4), (int)(Mix(key ^ 5) % 360), kind);
         }
