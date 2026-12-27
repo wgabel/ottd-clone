@@ -911,16 +911,19 @@ public partial class Main : Node3D
 
     // What places put on the land. It changes only when one of them grows or disappears.
     private (Relief? Land, Place[] Places, Surroundings Result) around = (null, [], Surroundings.None);
+    // Old roads never change, so the ground is only painted again for another game.
+    private (Session? Game, ImmutableArray<RoadPiece> Pieces) roads = (null, []);
     private readonly System.Collections.Generic.Dictionary<Place, Plot[]> plots = [];
     private Surroundings Around
     {
         get
         {
             Place[] now = [.. railway.Industry.Actors.Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, a.Size, railway.Industry.GroundOf(a)))];
+            if (!ReferenceEquals(roads.Game, game)) (roads, around.Land) = ((game, OldRoads.Pieces(game.Roads)), null);
             if (!ReferenceEquals(around.Land, Land) || !around.Places.SequenceEqual(now)) 
             {
                 if (around.Land?.Natural != Land.Natural || plots.Count > 1000) plots.Clear();
-                around = (Land, now, Surroundings.Of(game.Seed, Land, now, Industry.Footprint, plots));
+                around = (Land, now, Surroundings.Of(game.Seed, Land, now, Industry.Footprint, roads.Pieces, plots));
             }
             return around.Result;
         }

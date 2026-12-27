@@ -216,6 +216,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `yard add X Y`, `yard remove N` | Place a [freight yard](#freight-yards) beside track, with the goods on the side of the point, or remove one. |
 | `yard check X Y` | Show what `yard add` would build and on which tracks trains could stop, without building it. |
 | `yard list` | List all freight yards with the goods there and their tracks, and why trains cannot stop on some. |
+| `road list` | List the [old roads](docs/GAME_DESIGN.md#old-roads) with their ends, length and condition. |
 | `debug goods` | Only for testing: put 100 t of every resource into your homestead. The **Test** button in the bar at the top does the same. |
 | `actor list` | Show what every place takes, gives, makes and stores. |
 | `contract list`, `contract accept N` | Show the contracts or take one. |
@@ -231,10 +232,10 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `train show N` | Show each vehicle of a train: the coal of the locomotive and the goods in each wagon. |
 | `route find X Y X2 Y2 [--towards X3 Y3]` | Show the shortest way for a train that only moves forward. |
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
-| `map render [X Y WIDTH]` | Draw the map. |
+| `map render [X Y WIDTH]` | Draw the map. Old roads are drawn with `-`, also where they have faded. |
 | `map buildable [X Y WIDTH]` | Draw [how easy the land is to build on](#see-where-you-can-build), from 0 for rock and water to 9 for level land. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 23. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 25. Older formats are rejected while the game is in early development.
 
 ## Freight yards
 

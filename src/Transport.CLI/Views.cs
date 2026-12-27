@@ -38,6 +38,29 @@ internal static class Views
         if (s.Railway.Industry.Actors.IsEmpty) Console.WriteLine("actors=0");
     }
 
+    // Roads of the old world. An end that no other road shares belongs to the place it leads to.
+    internal static void Roads(Session s)
+    {
+        var ends = s.Roads.SelectMany(r => new[] { r.Path.PointAt(0), r.Path.PointAt(r.Path.LengthMm) }).ToArray();
+        var junctions = new List<RailPose>();
+        static bool Same(RailPose a, RailPose b) => double.Hypot(a.X - b.X, a.Y - b.Y) < 1;
+        string End(RailPose at)
+        {
+            if (ends.Count(e => Same(e, at)) == 1)
+                return s.Railway.Industry.Actors.IsEmpty ? "none" : $"actor{s.Railway.Industry.Actors.MinBy(a => double.Hypot(a.X - at.X, a.Y - at.Y))!.Id}";
+            int known = junctions.FindIndex(j => Same(j, at));
+            if (known < 0) { known = junctions.Count; junctions.Add(at); }
+            return $"junction{known + 1}";
+        }
+        for (int i = 0; i < s.Roads.Length; i++)
+        {
+            var (path, condition) = s.Roads[i];
+            var (start, end) = (path.PointAt(0), path.PointAt(path.LengthMm));
+            Console.WriteLine($"road={i + 1} start={Point(start)} end={Point(end)} from={End(start)} to={End(end)} length_m={Metres(path.LengthMm)} condition_percent={condition.Average():F0} invisible_percent={condition.Count(c => c == 0) * 100d / condition.Length:F0} sections={string.Join(',', condition)}");
+        }
+        if (s.Roads.IsEmpty) Console.WriteLine("roads=0");
+    }
+
     internal static void Yards(Session s)
     {
         foreach (var yard in s.Railway.Yards)
@@ -303,11 +326,12 @@ internal static class Views
             var window = new Window(Clip(x - half), Clip(y - half), Clip(x + half), Clip(y + half));
             var scene = Preview.World(s.Seed, s.Railway.Rules.PineForest, [.. s.Railway.Tracks.Select(t => new BuiltTrack(t.Path)), .. s.Railway.Yards.SelectMany(y => y.Ground).Select(line => new BuiltTrack(line, Rails: false))], s.Railway.Rules.Land,
                 Surroundings.Of(s.Seed, s.Railway.Land, s.Railway.Industry.Actors.Where(a => Math.Abs((long)a.X - x) < half + PlaceGround.Farthest && Math.Abs((long)a.Y - y) < half + PlaceGround.Farthest)
-                    .Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, a.Size, s.Railway.Industry.GroundOf(a))), Industry.Footprint));
+                    .Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, a.Size, s.Railway.Industry.GroundOf(a))), Industry.Footprint, OldRoads.Pieces(s.Roads)));
             foreach (var tree in ForestGenerator.Sample(scene, window, s.Railway.Land))
                 Put(tree.X, tree.Y, '^');
             foreach (var plot in scene.Places.Standing(scene.Built)) if (!plot.Between) Put(plot.X, plot.Y, 'h');
         }
+        foreach (var road in s.Roads) Draw(road.Path, '-');
         foreach (var track in s.Railway.Tracks) Draw(track.Path, '=');
         foreach (var signal in s.Railway.Signals)
         {
