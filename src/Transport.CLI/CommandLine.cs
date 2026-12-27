@@ -114,6 +114,7 @@ internal sealed class CommandLine
             case ["simulation", "run", var ticks]: game.Run(long.Parse(ticks)); break;
             case ["track", "preview", var ax, var ay, var bx, var by]:
                 Views.Proposal(game.Railway, game.Railway.Preview(Point(ax, ay), Point(bx, by)));
+                Views.Mirrored(game.Railway, Point(ax, ay));
                 return;
             case ["track", "preview", "straight", var ax, var ay, var bx, var by]:
                 Views.Proposal(game.Railway, game.Railway.PreviewStraight(Point(ax, ay), Point(bx, by)));

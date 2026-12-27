@@ -1,0 +1,27 @@
+# Three tracks that meet in one junction. The land is flat and empty.
+world create --mountains flat --lakes none --craters none --hills none
+track straight 0 10 200 10
+track straight 0 0 200 0
+track straight 0 -10 200 -10
+
+# The first connection is laid freely, from an outer track to the middle one.
+track build 60 10 100 0
+
+# From the same junction the other three repeat its shape. The preview lists them as mirrored tracks.
+# The chosen points are up to 2 m off and snap to the right places.
+track preview 100 0 62 -10
+track build 100 0 62 -10
+track build 100 0 139 10
+track build 100 0 141 -10
+track list
+
+# Every track on the left leads to every track on the right.
+route find 10 10 190 10
+route find 10 10 190 0
+route find 10 10 190 -10
+route find 10 0 190 10
+route find 10 0 190 0
+route find 10 0 190 -10
+route find 10 -10 190 10
+route find 10 -10 190 0
+route find 10 -10 190 -10

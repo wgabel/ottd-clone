@@ -54,6 +54,10 @@ Approved on 2026-12-26 and implemented headlessly, in the CLI and in the Godot c
 
 Ideas for later, each of which needs its own approval: a tool that places signals at even distances, stamps for turning loops and one-way roundabouts, and tracks that cross.
 
+### Mirrored track
+
+Approved on 2026-12-27 and implemented headlessly, in the CLI and in the Godot client, but not tested yet. Free track that starts at a junction can repeat the [shape of the tracks that join there](../README.md#lay-track), mirrored across the line, along it or both. The guides start only at a shared junction, so that all connections meet in one point and trains can go from every track to every other. The result is ordinary track. A stamp for the whole junction, signals placed with it and guides that start from an outer track are not included.
+
 ### Freight yards
 
 Approved on 2026-12-27 and implemented headlessly, in the CLI and in the Godot client. [Freight yards](GAME_DESIGN.md#freight-yards) replaced the stations of sprint 1. Several tracks and separate lines can use one yard, and saves changed to format 20.
