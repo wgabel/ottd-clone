@@ -123,7 +123,8 @@ internal static class CommandHelp
             new("train stop", "N", "Brake to a stop. The train keeps the blocks it occupies.", "train stop 1"),
             new("train start", "N", "Start a train that was stopped or found no way. A train that was sent to a depot goes back to its route.", "train start 1"),
             new("train remove", "N", "Take a train off the map wherever it is.", "train remove 1"),
-            new("train list", "", "List trains with their position, speed, blocks and what they wait for.")
+            new("train list", "", "List trains with their position, speed, blocks and what they wait for."),
+            new("train show", "N", "Show each vehicle of a train from front to back: the coal of the locomotive and the goods in each wagon.\nWagons of one kind fill from the front, one resource after another.", "train show 1")
         ]),
         ("Time", [
             new("simulation run", "TICKS", $"Run the game for a nonnegative number of ticks. {GameTime.TicksPerSecond} ticks make one second.\nThe resulting tick must fit a signed 64-bit integer.", "simulation run 200")

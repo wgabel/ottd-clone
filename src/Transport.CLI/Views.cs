@@ -183,6 +183,19 @@ internal static class Views
         if (trains.IsEmpty) Console.WriteLine("trains=0");
     }
 
+    // Each vehicle of one train from front to back, with what is in it.
+    internal static void Train(Session s, int id)
+    {
+        var t = s.Railway.Trains.FirstOrDefault(t => t.Id == id) ?? throw new InvalidDataException($"There is no train {id}.");
+        int number = 1;
+        if (t.Locomotive)
+            Console.WriteLine($"vehicle={number++} kind=locomotive speed_kmh={Kmh(t.SpeedUm)}{(s.Railway.Rules.Industry ? $" coal_t={t.Coal:F2}/{Railway.TankTonnes} range_km={t.Coal * Railway.KilometresPerTonne:F1}" : "")}");
+        foreach (var w in t.Contents)
+            Console.WriteLine($"vehicle={number++} kind={w.Kind.ToString().ToLowerInvariant()} carries={string.Join(',', Industry.Resources.Where(r => Industry.WagonFor(r) == w.Kind).Select(r => r.Name()))}" +
+                $" goods_t={Listed(w.Goods.Select(g => $"{g.Resource.Name()}:{g.Tonnes}"))} room_t={w.Room}");
+        if (number == 1) Console.WriteLine("vehicles=0");
+    }
+
     private static string Holders(IEnumerable<TrainView> trains, int block) =>
         string.Join(',', trains.Where(t => t.Blocks.Contains(block)).Select(t => t.Id));
 

@@ -323,6 +323,7 @@ Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and 
 - A train has at most one locomotive for now.
 - A train without a locomotive still exists but cannot leave the depot.
 - Locomotives differ in statistics such as speed, acceleration and power. A more powerful one can pull more tonnes of cargo. The first locomotive reaches 36 km/h in 20 seconds and brakes within 50 m. The load matters only when [climbing](#climbing).
+- The window of a train shows every vehicle and what is in it, approved on 2026-12-27. The game stores only how much a train carries of each resource. For the picture, wagons of one kind fill from front to back, one resource after another, so one wagon can hold two kinds. This never affects the game, and the map shows the same.
 - A depot stands at an open end of track and holds any number of trains. It can be removed only when empty. Depots cost nothing. Locomotives and wagons [cost steel](#trade-steel-and-people).
 - A train inside a depot occupies no track. It leaves when the first block is free. It always leaves front first, so a depot at the end of a line also lets trains turn round.
 

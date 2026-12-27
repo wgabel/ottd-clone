@@ -48,6 +48,8 @@ public partial class Main
             var place = railway.Industry.Actors.First(a => a.Kind == kind);
             Look(place.X, place.Y, Number(args[actor + 2]));
         }
+        // For pictures of the window of a train: --train N.
+        if (After("--train") is { } shown) inspector.Choose(int.Parse(shown), null);
         // For pictures of one place: --view X Z HEIGHT.
         int view = Array.IndexOf(args, "--view");
         if (view >= 0) Look(int.Parse(args[view + 1]), int.Parse(args[view + 2]), Number(args[view + 3]));

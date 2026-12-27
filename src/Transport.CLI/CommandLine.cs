@@ -135,6 +135,7 @@ internal sealed class CommandLine
             case ["signal", "list"]: Views.Signals(game); return;
             case ["depot", "list"]: Views.Depots(game); return;
             case ["train", "list"]: Views.Trains(game); return;
+            case ["train", "show", var id]: Views.Train(game, int.Parse(id)); return;
             case ["station", "list"]: Views.Stations(game); return;
             case ["actor", "list"]: Views.Actors(game); return;
             case ["card", "list"]: Views.Cards(game); return;
