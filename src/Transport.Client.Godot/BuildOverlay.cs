@@ -35,15 +35,23 @@ public partial class BuildOverlay : Node2D
 
     // Places where the chosen tool can work.
     public void Mark(IEnumerable<(RailPose Pose, double Height)> places) => marks = [.. places.Select(p => Lift(p.Pose, p.Height))];
-    // The borders of the ground of actors, in pairs of ends. A yard serves an actor if its middle stands inside.
-    private (Industry Industry, Relief Land, int Actors, Vector3[] Ends)? borders;
+    // The borders of the ground of actors, in pairs of ends. A yard serves an actor if its middle stands inside, and nobody shapes
+    // the land there. Only the height of the lines changes with the land.
+    private (Industry Industry, int Actors, (double X, double Y)[] Ends)? flat;
+    private (Relief Land, Vector3[] Ends)? borders;
     private bool bordered;
     public void Borders(Railway? railway)
     {
         bordered = railway != null;
-        if (railway?.Industry is not { } industry || borders is { } known && known.Industry == industry && known.Land == railway.Land && known.Actors == industry.Actors.Length) return;
+        if (railway?.Industry is not { } industry) return;
+        if (flat is not { } known || known.Industry != industry || known.Actors != industry.Actors.Length)
+        {
+            flat = known = (industry, industry.Actors.Length, [.. industry.Actors.SelectMany(a => industry.GroundOf(a).Border()).SelectMany(l => new[] { l.From, l.To })]);
+            borders = null;
+        }
+        if (borders?.Land == railway.Land) return;
         Vector3 On((double X, double Y) p) => new((float)p.X, (float)railway.Land.At(p.X, p.Y).Height + 0.5f, (float)p.Y);
-        borders = (industry, railway.Land, industry.Actors.Length, [.. industry.Actors.SelectMany(a => industry.GroundOf(a).Border()).SelectMany(l => new[] { On(l.From), On(l.To) })]);
+        borders = (railway.Land, [.. known.Ends.Select(On)]);
     }
     // The outline of a yard that is being placed or pointed at, and the tracks where trains could stop once it or new track is built.
     private (Vector3[] Corners, bool Allowed)? yard;

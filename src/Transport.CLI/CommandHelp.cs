@@ -50,7 +50,7 @@ internal static class CommandHelp
             new("land higher", "X Y [SIZE]", $"Raise the land by one step of a round brush with its middle at X Y. SIZE is how wide it is, {string.Join(", ", Railway.BrushSizes)} m. Default {Railway.UsualBrush}." +
                 "\nThe land in the middle moves by 0.5 m and less and less towards the edge. Repeat the command to go on." +
                 $"\nNo land gets more than {railway.Rules.MaxDigging} m higher or lower than its natural height, and the brush never makes a slope steeper than half a metre on every metre." +
-                "\nRock, water and land at track, freight yards and the middle of places stay as they are. The rest below the brush still moves." +
+                "\nRock, water, land at track and freight yards and the whole ground of places stay as they are. land show tells whose ground a place is. The rest below the brush still moves." +
                 $"\nIn the complete game every {Railway.EarthPerSteel} m3 cost 1 t of steel from the stockpile. All shaped land counts together, in whole tonnes and measured from its natural height. Land that gets closer to it gives steel back.", "land higher 0 0 120"),
             new("land lower", "X Y [SIZE]", "Lower the land by one step of the brush. The same rules hold as for land higher.", "land lower 0 0 120"),
             new("land smooth", "X Y [SIZE]", "Move bumps and hollows below the brush towards the height of the land around them, at most as fast as the other brushes. The same rules hold as for land higher.", "land smooth 0 0 120"),

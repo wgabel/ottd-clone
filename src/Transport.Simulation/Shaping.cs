@@ -137,8 +137,23 @@ public sealed partial class Railway
         if (!Inside(x, y)) return "Outside build area";
         if (Yards.FirstOrDefault(s => s.From(x, y) < Touch) is { } yard) return $"Freight yard {yard.Id} is in the way";
         if (near.Any(p => p.Within(x, y, Touch))) return "Track is in the way";
-        if (Industry.Actors.FirstOrDefault(a => double.Hypot(a.X - x, a.Y - y) < Industry.Footprint + Touch) is { } actor) return $"{actor.Kind.Title()} {actor.Id} is in the way";
-        return Unbuildable(i, j);
+        return PlaceAt(x, y) is { } actor ? $"The ground of {actor.Kind.Title()} {actor.Id} is protected" : Unbuildable(i, j);
+    }
+
+    // The place whose ground would change with a corner. The land around the corner counts too, because it moves as well.
+    private ActorState? PlaceAt(double x, double y)
+    {
+        foreach (var actor in Industry.Actors)
+        {
+            const double far = PlaceGround.Farthest + Relief.Cell;
+            if (Math.Abs(actor.X - x) > far || Math.Abs(actor.Y - y) > far) continue;
+            if (double.Hypot(actor.X - x, actor.Y - y) < Industry.Footprint + Touch) return actor;
+            var ground = Industry.GroundOf(actor);
+            for (int b = -2; b <= 2; b++)
+            for (int a = -2; a <= 2; a++)
+                if (ground.Holds(x + a * Relief.Cell / 2, y + b * Relief.Cell / 2)) return actor;
+        }
+        return null;
     }
 
     // The sum of all distances of corners from their natural height, in millimetres. It follows from the land.

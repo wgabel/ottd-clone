@@ -89,7 +89,7 @@ Approved by the project owner on 2026-12-27 and implemented. A brush replaced th
 | Field | |
 | --- | --- |
 | Part of | World |
-| Purpose | Make room on a slope for freight yards and track |
+| Purpose | Make room on a slope for track and for freight yards between places |
 | Is | Land whose height the player has changed |
 | Begins | When the player uses the brush |
 | Has | The new height of every corner of the land that was moved |
@@ -104,7 +104,8 @@ The player picks **Higher**, **Lower** or **Smooth** and holds the button over t
 - **Strength:** a step moves the land in the middle of the brush by 0.5 m, and less and less towards the edge. All sizes work equally fast.
 - **Smooth** moves bumps and hollows towards the height of the land around them, at most as fast as the other two.
 - **Size:** 30, 60 or 120 m wide. A freight yard is 80 by 45 m.
-- **What stays:** rock, water and land at track, depots, freight yards and the middle of places. The rest below the brush still moves.
+- **What stays:** rock, water and land at track, depots and freight yards. The rest below the brush still moves.
+- **Places are protected.** The whole [ground of a place](#ground-of-a-place) stays as it is, so that its buildings keep their land. The owner decided this on 2026-12-27. Lines show the border while the player holds a brush. The protection ends with the place. A yard that serves a place stands on that ground, so its land cannot be made level for it.
 - **How far:** at most 6 m above or below the natural land, the same limit as that of track. Track on shaped land keeps to it too. The brush never makes a slope steeper than half a metre on every metre.
 - **Price:** 1 t of steel for every 2,000 m³ moved, from the [stockpile](#stockpile) with every step. The brush stops when the steel runs out.
 - **No tool puts land back.** The player lowers a hill again and gets the steel for it. Without the exact natural height a little steel can stay in the ground.
@@ -114,7 +115,7 @@ These details came up while building it. The owner has not confirmed them yet:
 - The price is that of all shaped land together in whole tonnes. Many small steps never cost more than one large one, and a single small step often costs nothing yet.
 - Moving earth neither makes rock nor takes it away. Heights belong to corners of the land, which are 8 m apart.
 - Smoothing looks at the land up to a quarter of the size of the brush away, but at least 12 m. It leaves bumps of 2 cm and less.
-- Trees and [scattered buildings](#outskirts) make way for shaped land and come back with the natural land. The middle of a place never does.
+- Trees and [scattered buildings](#outskirts) make way for shaped land and come back with the natural land. Buildings of a place stand on its protected ground, so only those at its very border can be affected.
 
 Not included: tunnels, bridges, making lakes and blasting rock.
 
@@ -334,7 +335,7 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 | Is | The land that is close enough to the middle of the place |
 | Begins | With the world, from its seed and the natural land |
 | Has | Nothing that is saved |
-| Changes | Which place a freight yard trades with |
+| Changes | Which place a freight yard trades with, and where land [cannot be shaped](#shaping-land) |
 | Player | Places freight yards on it. Track and buildings may stand on it as anywhere else |
 | Ends | With the actor |
 

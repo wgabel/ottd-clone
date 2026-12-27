@@ -513,7 +513,7 @@ public partial class Main : Node3D
         overlay.Outline();
         overlay.Brush(null);
         overlay.Floors(railway.Map, []);
-        overlay.Borders(tool != Tool.Yards ? null : railway);
+        overlay.Borders(tool == Tool.Yards || GameBar.Shapes(tool) ? railway : null);
         string status = tool switch
         {
             Tool.Signals => PreviewSignal(point, pixel),

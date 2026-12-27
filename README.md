@@ -330,7 +330,7 @@ Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--ro
 
 ### Shape the land
 
-A freight yard needs 80 by 45 m of nearly level land. Make room for it on a slope with the brushes in the **Land** list.
+Make room for track and for freight yards between places with the brushes in the **Land** list. A freight yard needs 80 by 45 m of nearly level land.
 
 | Brush | Key | |
 | --- | --- | --- |
@@ -340,10 +340,11 @@ A freight yard needs 80 by 45 m of nearly level land. Make room for it on a slop
 
 Hold the left button over the land. It changes at once and then every half second until you let go, also while you move the pointer and while the game is paused. The circle shows the brush. It works most in the middle and fades towards the edge. Choose a size of 30, 60 or 120 m in the list or with `Page up` and `Page down`.
 
-For example, hold **Higher** over the low side of a slope for a few seconds. Then go over the whole area with **Smooth** until it is level enough for the yard.
+For example, hold **Higher** over the low side of a slope for a few seconds. Then go over the whole area with **Smooth** until it is level enough.
 
 - No land gets more than 6 m higher or lower than nature made it. Track on shaped land keeps to the same limit.
-- Rock, lakes and land at track, freight yards and the middle of places stay as they are. The rest below the brush still moves.
+- Rock, lakes and land at track and freight yards stay as they are. The rest below the brush still moves.
+- **The whole ground of a place is protected**, also that of your farm and your stockpile. Lines show its border while you hold a brush. A freight yard that serves a place has to stand on that ground, so find a level spot for it there.
 - Every 2,000 m³ of earth cost 1 t of steel. Your stockpile pays, and the brush stops when it has no steel left.
 - To undo a hill, lower it again. Land that gets closer to its natural height gives the steel back.
 
