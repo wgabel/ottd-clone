@@ -28,6 +28,8 @@ public interface IDesign
     RockPaint Paint { get; }
     // Higher where there is more to see.
     double Region(uint seed, double x, double y);
+    // Height of the first view of a place in metres.
+    float View => 850;
 }
 
 // The mountains of the game, which are still made in the old way.

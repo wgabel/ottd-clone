@@ -58,13 +58,14 @@ public partial class Main
         Ink.Rock(workshop.Rock, Land.Highest);
     }
 
-    // Goes deep into another region of mountains or craters. The best of some random places always is in one.
+    // Goes deep into another region of mountains or craters. The best of some random places always is in one. Giants are rare, so
+    // finding a summit takes more of them.
     private void NextPlace()
     {
         var random = new Random(place++);
-        var (x, y) = Enumerable.Range(0, 40).Select(_ => (X: random.Next(-20000, 20000), Y: random.Next(-20000, 20000)))
+        var (x, y) = Enumerable.Range(0, workshop!.Design is MountainDesign { Land.Giants: true } ? 400 : 40).Select(_ => (X: random.Next(-20000, 20000), Y: random.Next(-20000, 20000)))
             .MaxBy(p => workshop!.Design.Region(game.Seed, p.X, p.Y));
-        opening = (x, y, 850);
+        opening = (x, y, workshop!.Design.View);
         ShowStart();
     }
 

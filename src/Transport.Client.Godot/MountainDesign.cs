@@ -8,7 +8,11 @@ public sealed record MountainDesign(MassifRecipe Land, GullyRecipe Gullies, Rock
     // Where the workshop starts.
     public static readonly MountainDesign Usual = new(MassifRecipe.Usual, GullyRecipe.Game, RockPaint.Game);
     LandRecipe IDesign.Land => Land;
-    public double Region(uint seed, double x, double y) => WorldMaps.Mountains.At(seed, x, y, Land.RegionSize);
+    public double Region(uint seed, double x, double y) => Land.Giants
+        ? WorldMaps.Giants.At(seed, x, y, Land.RegionSize * Land.GiantTimes) * WorldMaps.GiantMass.At(seed, x, y, Land.ShapeSize * Land.GiantTimes)
+        : WorldMaps.Mountains.At(seed, x, y, Land.RegionSize);
+    // Wide enough for a whole giant.
+    public float View => Land.Giants ? 5000 : 850;
 
     private static Knob Ground(string name, string hint, double from, double to, double by, Func<MassifRecipe, double> get, Func<MassifRecipe, double, MassifRecipe> set) =>
         new(name, hint, from, to, by, d => get(((MountainDesign)d).Land), (d, v) => (MountainDesign)d with { Land = set(((MountainDesign)d).Land, v) });
@@ -46,6 +50,9 @@ public sealed record MountainDesign(MassifRecipe Land, GullyRecipe Gullies, Rock
         Step("Crags", "The old way, off at first. Small sharp crests along lines of noise.", r => r.Crags, (r, v) => r with { Crags = v },
             Ground("Crag height", "Metres, at the highest summits", 0, 150, 1, r => r.CragHeight, (r, v) => r with { CragHeight = v }),
             Ground("Crag size", "Usual distance between crags in metres", 40, 300, 5, r => r.CragSize, (r, v) => r with { CragSize = v })),
+        Step("Giants", "A second group of mountains with all numbers above, but much larger. The others stay as they are.", r => r.Giants, (r, v) => r with { Giants = v },
+            Ground("Times larger", "How many times as high and as wide as the other mountains. Slopes stay the same.", 1.5, 6, 0.1, r => r.GiantTimes, (r, v) => r with { GiantTimes = v }),
+            Ground("Giant share", "Share of the world where giants can stand", 0.05, 1, 0.01, r => r.GiantShare, (r, v) => r with { GiantShare = v })),
         Step("Grooves", "The old way, off at first. Cut by noise, not along the slope.", r => r.Grooves, (r, v) => r with { Grooves = v },
             Ground("Groove depth", "Metres", 0, 80, 1, r => r.GrooveDepth, (r, v) => r with { GrooveDepth = v }),
             Ground("Groove size", "Distance between grooves in metres", 20, 150, 1, r => r.GrooveSize, (r, v) => r with { GrooveSize = v })),

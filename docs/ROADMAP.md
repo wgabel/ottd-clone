@@ -146,7 +146,7 @@ These things came up while building and wait for the owner's opinion:
 
 Development tools for trying land before games use it. Each needs a separate decision by the owner before it changes a game.
 
-- **Mountains.** A new way to make them with one main shape. See the [README](../README.md#try-other-mountains).
+- **Mountains.** A new way to make them with one main shape. The owner sent a design on 2026-12-27 and asked for much larger peaks beside the usual ones, so the workshop can add giants. Open before games use it: land above 40 m is rock today, which would close almost all of a giant region to track. See the [README](../README.md#try-other-mountains).
 - **Craters.** Approved on 2026-12-26. The owner chose the numbers in the workshop, and all new games have them. See the [README](../README.md#build-around-craters). Open: whether water or wrecks lie inside.
 
 One rough measurement of craters on 2026-12-26 (one core of a cloud machine, Release, .NET 11, 16 tiles of 256 m, median of four runs) took 12 ms to prepare the land and trees of one tile on a battlefield. The empty plain took 3 ms and mountains of the game 19 ms. A battlefield tile had 2,500 triangles on average and one with mountains 14,100. The frame rate on a real graphics card has not been measured.
