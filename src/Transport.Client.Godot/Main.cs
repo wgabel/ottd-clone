@@ -254,12 +254,14 @@ public partial class Main : Node3D
         foreach (var corner in corners) view = view.Expand(corner);
         // Trees just outside the picture still cast shadows into it.
         view = view.Grow(64);
-        // Mountains below the picture reach up into it and those on the side of the sun cast long shadows.
-        float high = Land.Highest;
-        var down = Toward * high;
+        // Mountains below the picture reach up into it and those on the side of the sun cast long shadows. Wide views of the
+        // workshop hold so much land that asking for all summits would take too long.
+        var sunny = new Vector2(Ink.Sun.X, Ink.Sun.Z) / Ink.Sun.Y;
+        if (skyline?.Land != Land) skyline = new(Land);
+        Rect2 Reaching(Vector2 lean) => zoom > SceneryTiles.Widest ? view.Merge(new(view.Position + lean * Land.Highest, view.Size)) : skyline.Around(view, lean);
         // Craters above the picture reach down into it.
-        var seen = view.Merge(new(view.Position + down, view.Size)).Merge(new(view.Position + Toward * Land.Lowest, view.Size));
-        view = seen.Merge(new(view.Position + new Vector2(Ink.Sun.X, Ink.Sun.Z) / Ink.Sun.Y * high, view.Size));
+        var seen = Reaching(Toward).Merge(new(view.Position + Toward * Land.Lowest, view.Size));
+        view = seen.Merge(Reaching(sunny));
         scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, Around, view, seen, wait, workshop?.Gullies);
         if (wait) scenery.Finish(); else scenery.Advance(3);
         if (top != scenery.Top || low != scenery.Low) PlaceCamera();
@@ -453,6 +455,7 @@ public partial class Main : Node3D
     // Where the camera stands from the middle of the picture, and how far that is sideways for every metre of height.
     private Vector3 Away => new Vector3(0, 140, 124).Rotated(Vector3.Up, yaw);
     private Vector2 Toward => new Vector2(Away.X, Away.Z) / Away.Y;
+    private Skyline? skyline;
     // The highest land around the view when the camera was placed last.
     private float top, low;
 

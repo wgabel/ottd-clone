@@ -81,10 +81,13 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
     public (double X, double Y) Hit(double x, double y, double height, double runX, double runY)
     {
         double low = Land.Lowest, above = height, below = low;
-        for (double h = height; h > low; h = Math.Max(low, h - 1))
+        // Far above the ground larger steps are enough, also beside cliffs.
+        for (double h = height, step; h > low; h = Math.Max(low, h - step))
         {
-            if (At(x + (height - h) * runX, y + (height - h) * runY).Height >= h) { below = h; break; }
+            double ground = At(x + (height - h) * runX, y + (height - h) * runY).Height;
+            if (ground >= h) { below = h; break; }
             above = h;
+            step = Math.Max(1, (h - ground) / 6);
         }
         for (int i = 0; i < 12; i++)
         {

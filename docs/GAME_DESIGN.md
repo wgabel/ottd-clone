@@ -69,9 +69,10 @@ Discovery, survey knowledge, territorial permission, physical accessibility, sec
 
 Approved by the project owner on 2026-12-25 and implemented.
 
-- About 60% of the world has no mountains on average. [Gentle hills](#gentle-hills) cover most of that plain. Regions of about 11 km make some parts of the world mountainous and others almost free of mountains. One map says where whole mountain regions are and how strong they are. Maps inside it choose the kind of mountain, the valleys and the single peaks.
+- About 60% of the world has no mountains on average. [Gentle hills](#gentle-hills) cover most of that plain. Regions of about 11 km make some parts of the world mountainous and others almost free of mountains. One map says where whole mountain regions are and how strong they are. A second one gives every mountain its place, summit and valleys.
+- Since 2026-12-27 the owner's design from the mountain workshop is used, with five kinds of mountains, each in areas of about 8 km: alpine, old, tables, towers and volcanoes. In the middle of the largest regions stand giants. The highest summits reach about 540, 990 and 1,580 m with low, medium and tall mountains. Volcanoes are extinct.
 - The player chooses the height of the mountains when creating a world: flat, low, medium or tall. Medium is the default.
-- Land is **rock** where it is steeper than about 30° or higher than 40 m above the plain. Nothing can be built on rock. Everything else can be built on. The two always look different.
+- **Green land can be built on and rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. On alpine mountains of medium height that is about 48° at the foot, 39° at 225 m and everything above 450 m. Other kinds have limits of their own, and old mountains are green almost everywhere. The walls of craters and hills are rock from 30° on. The two always look different.
 - Track may climb. The limit is 7% and is an option of the world. It may be tuned after playtests.
 - Track lies at most 6 m below or above the natural land. A cutting or bank appears by itself. Removing the track restores the land.
 - An end in open ground lies on the land and a joined end takes the height of the other track. Each piece climbs evenly.
@@ -79,7 +80,20 @@ Approved by the project owner on 2026-12-25 and implemented.
 - Depots stand level. Distance is measured on the map.
 - Mountains can hide track. The player turns the camera.
 
-Later: tunnels. Not decided: bridges, rivers and shaping the land by hand.
+Later: tunnels. Not decided: bridges and rivers.
+
+### Shaping land
+
+Approved by the project owner on 2026-12-27. Not built yet.
+
+One tool digs, raises and levels. The player drags a rectangle, and the land in it becomes level at the height where the drag began. That height can be moved up or down before confirming. The edges slope back to the land around them.
+
+- **Where:** only on land that can be built on, and not under track, depots, freight yards or places.
+- **How far:** at most 6 m above or below the natural land, the same limit as that of track. Track on shaped land keeps to it too.
+- **Price:** 0.5 t of steel for every 1,000 m³ moved, from a connected freight yard.
+- **Undo:** putting the land back returns the steel.
+
+Not included: tunnels, bridges, making lakes and blasting rock.
 
 ### Gentle hills
 
@@ -101,7 +115,7 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
 - Valley floors and level areas stay at the height of the plain. Lakes and most places are there.
 - Hills run out before shores and at the foot of mountains. Craters are cut into hills.
 - Places stand on the plain or on hills. The ground below their middle may differ by 4 m, and [the buildings around it](#outskirts) follow the hill.
-- Hills may lie between the first places of a new game. Mountains, lakes and deep craters may not.
+- Hills may lie between the first places of a new game. Mountains, which is all land above 40 m, lakes and deep craters may not.
 - Pine Crossing stays flat.
 
 ### Lakes and swamps

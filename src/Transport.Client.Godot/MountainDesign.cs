@@ -10,7 +10,7 @@ public sealed record MountainDesign(MassifRecipe Land, GullyRecipe Gullies, Rock
     // Old files have no mix and show alpine mountains, which are the ones in Land.
     public MountainMix Mix { get; init; } = new();
     // Where the workshop starts, with the design that the owner chose on 2026-12-27.
-    public static readonly MountainDesign Usual = new(MassifRecipe.Usual, new() { LargeDepth = 3.5 }, new() { InkWidth = 0.95, InkStrength = 0.55, Ash = 1.4, Contrast = 0.6 });
+    public static readonly MountainDesign Usual = new(MassifRecipe.Usual, GullyRecipe.Game, RockPaint.Game);
     LandRecipe IDesign.Land => new MixedRecipe(Land, Mix);
     IDesign IDesign.First => Usual with { Mix = Usual.Mix with { Shown = Mix.Shown } };
     IEnumerable<IDesign> IDesign.Views => Choices.Select(c => c.Pick(this));
@@ -98,7 +98,7 @@ public sealed record MountainDesign(MassifRecipe Land, GullyRecipe Gullies, Rock
             Ground("Times higher", "How many times as high the highest summit gets. Raise the region size too for gentler slopes.", 1.5, 6, 0.1, r => r.GiantTimes, (r, v) => r with { GiantTimes = v }),
             Ground("Giant share", "Share of the world that rises higher, in the middle of the largest regions", 0.05, 1, 0.01, r => r.GiantShare, (r, v) => r with { GiantShare = v }),
             Ground("One body", "1 makes a giant one wide mountain. Lower splits it into separate summits, which are steeper.", 0, 1, 0.01, r => r.GiantBody, (r, v) => r with { GiantBody = v })),
-        Step("Growth", "Grass and trees climb the mountains up to a tree line. Off shows rock where the game has it, above 40 m.", r => r.Growth, (r, v) => r with { Growth = v },
+        Step("Growth", "Grass and trees climb the mountains up to a tree line. Off leaves everything above 40 m bare.", r => r.Growth, (r, v) => r with { Growth = v },
             Ground("Tree line", "Height in metres where the last green ends on level land. It ends lower on steep land.", 50, 2000, 10, r => r.GrowthLine, (r, v) => r with { GrowthLine = v }),
             Ground("Green slope", "How steep land can be and still be green, in percent. 100 is 45 degrees. Less higher up.", 40, 200, 1, r => r.GrowthSlope, (r, v) => r with { GrowthSlope = v })),
         new("Gullies", "Carved down the slope, only for the picture. Off shows smooth rock.", d => ((MountainDesign)d).Gullies.Gullies, (d, v) => (MountainDesign)d with { Gullies = ((MountainDesign)d).Gullies with { Gullies = v } },
@@ -113,10 +113,10 @@ public sealed record MountainDesign(MassifRecipe Land, GullyRecipe Gullies, Rock
         ]),
         new("Paint", "Ink in the gullies and ash on the summits, only for the picture.", d => ((MountainDesign)d).Paint.Details, (d, v) => (MountainDesign)d with { Paint = ((MountainDesign)d).Paint with { Details = v } },
         [
-            Rock("Ink width", "1 is that of the game", 0, 3, 0.05, p => p.InkWidth, (p, v) => p with { InkWidth = v }),
-            Rock("Ink strength", "1 is that of the game", 0, 1.1, 0.05, p => p.InkStrength, (p, v) => p with { InkStrength = v }),
-            Rock("Ash height", "Where ash begins. 1 is that of the game.", 0.2, 3, 0.05, p => p.Ash, (p, v) => p with { Ash = v }),
-            Rock("Contrast", "Between light and shade. 1 is that of the game.", 0, 1.5, 0.05, p => p.Contrast, (p, v) => p with { Contrast = v })
+            Rock("Ink width", "0 for none", 0, 3, 0.05, p => p.InkWidth, (p, v) => p with { InkWidth = v }),
+            Rock("Ink strength", "0 for none", 0, 1.1, 0.05, p => p.InkStrength, (p, v) => p with { InkStrength = v }),
+            Rock("Ash height", "Where ash begins. Higher leaves only the highest summits.", 0.2, 3, 0.05, p => p.Ash, (p, v) => p with { Ash = v }),
+            Rock("Contrast", "Between light and shade", 0, 1.5, 0.05, p => p.Contrast, (p, v) => p with { Contrast = v })
         ])
     ];
 }

@@ -7,7 +7,7 @@ public enum MountainKind { Alpine, Old, Tables, Towers, Volcanoes }
 // How much of the rock at a place belongs to a kind with a color of its own, from 0 to 1. The rest has the usual one.
 public readonly record struct RockMix(double Table, double Tower, double Volcano);
 
-// The kinds of mountains beside the alpine one, and where they stand. Only the mountain workshop uses them.
+// The kinds of mountains beside the alpine one, and where they stand.
 public sealed record MountainMix
 {
     // The kind that stands everywhere, or none for all of them, each in areas of its own.
@@ -51,6 +51,10 @@ public sealed record MountainMix
 public sealed record MixedRecipe(MassifRecipe Alpine, MountainMix Mix) : LandRecipe
 {
     internal const int Kinds = 5;
+    // The mountains of the game: the design that the owner chose, with all kinds. More of the world is flat than in the design,
+    // and regions have the size of their map, because lakes, hills and craters read it to stay out of the mountains. Changing
+    // a number moves the land of every world.
+    public static readonly MixedRecipe Game = new(MassifRecipe.Usual with { Plain = 0.6, RegionSize = WorldMaps.Mountains.Size }, new() { Shown = null });
 
     public MassifRecipe Of(MountainKind kind) => kind switch
     {
@@ -63,21 +67,20 @@ public sealed record MixedRecipe(MassifRecipe Alpine, MountainMix Mix) : LandRec
     internal override double Highest => Seen.Max(r => r.Highest);
     // Only alpine summits have ash.
     internal override double Ashen => Alpine.Highest;
-    public override bool Green => Seen.Any(r => r.Growth);
     internal override ILandShapes Shapes(uint seed) => new MixedShapes(seed, this);
 }
 
 internal sealed class MixedShapes : ILandShapes
 {
     private readonly MixedRecipe recipe;
-    private readonly uint key;
+    private readonly uint seed, key;
     private readonly MassifShapes[] kinds;
     // Shares added up, so that a random number between 0 and the last one chooses a kind.
     private readonly double[] upTo = new double[MixedRecipe.Kinds];
 
     public MixedShapes(uint seed, MixedRecipe recipe)
     {
-        (this.recipe, key) = (recipe, Noise.Mix(unchecked(seed + 0x3c6ef372u)));
+        (this.recipe, this.seed, key) = (recipe, seed, Noise.Mix(unchecked(seed + 0x3c6ef372u)));
         kinds = [.. Enum.GetValues<MountainKind>().Select(k => new MassifShapes(seed, recipe.Whole(k)))];
         double sum = 0;
         for (int k = 0; k < upTo.Length; k++) upTo[k] = sum += Math.Max(0, recipe.Mix.Share((MountainKind)k));
@@ -118,6 +121,8 @@ internal sealed class MixedShapes : ILandShapes
 
     public double Height(double x, double y)
     {
+        // Most of the world is plain.
+        if (recipe.Alpine.Regions && WorldMaps.Mountains.At(seed, x, y, recipe.Alpine.RegionSize) <= recipe.Alpine.Plain) return 0;
         Span<double> shares = stackalloc double[MixedRecipe.Kinds];
         Weigh(x, y, shares);
         double h = 0;

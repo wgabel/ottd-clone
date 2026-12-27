@@ -10,7 +10,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 20;
+    public const int SaveVersion = 21;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }

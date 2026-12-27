@@ -1,8 +1,8 @@
 namespace Transport.World;
 
-// Numbers of a new way to make mountains, in metres for medium height unless they say otherwise. One main shape decides where
-// every mountain, its summit and the valleys around it are, and all other steps are details in proportion to it. Only the
-// mountain workshop uses it so far. The steps are in the order in which MassifShapes takes them, and each can be left out.
+// Numbers of one kind of mountains, in metres for medium height unless they say otherwise. One main shape decides where
+// every mountain, its summit and the valleys around it are, and all other steps are details in proportion to it. The
+// steps are in the order in which MassifShapes takes them, and each can be left out.
 public sealed record MassifRecipe : LandRecipe
 {
     // The design that the owner chose on 2026-12-27.
@@ -57,24 +57,22 @@ public sealed record MassifRecipe : LandRecipe
     public double GiantBody { get; init; } = 0.6;
 
     // Grass and trees climb the mountains. Line is the height where the last ones end on level land. Steep land is bare, from
-    // Slope percent on low land and from less higher up, so green runs out in tongues along the gentle parts. Only the workshop
-    // has it, because the rules of the game forbid building on rock and tell it by height.
+    // Slope percent on low land and from less higher up, so green runs out in tongues along the gentle parts. It is also
+    // where players can build. Without this step everything above 40 m is bare.
     public bool Growth { get; init; } = true;
     public double GrowthLine { get; init; } = 450;
     public double GrowthSlope { get; init; } = 110;
-    public override bool Green => Growth;
-
     internal override double Highest => Math.Max(Height * (Giants ? Math.Max(1, GiantTimes) : 1), BumpHeight);
     internal override ILandShapes Shapes(uint seed) => new MassifShapes(seed, this);
 }
 
 internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
 {
-    public double TreeLine(LandShape shape, double x, double y) => recipe.Growth ? recipe.GrowthLine * shape.Scale : 0;
+    public double TreeLine(LandShape shape, double x, double y) => recipe.Growth ? recipe.GrowthLine * shape.Scale * shape.HeightShare : 0;
     public double Bareness(LandShape shape, double x, double y, double height, double slope)
     {
         double line = TreeLine(shape, x, y), share = Math.Max(0, height) / Math.Max(line, 1);
-        return line > 0 ? slope / recipe.GrowthSlope + share * share : Math.Max(height / shape.RockHeight, slope / shape.RockSlope);
+        return line > 0 ? slope / (recipe.GrowthSlope * shape.SlopeShare) + share * share : Math.Max(height / 40, shape.PlainBareness(slope));
     }
 
     private readonly uint key = Noise.Mix(unchecked(seed + 0x2545f491u));
@@ -176,6 +174,14 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
         const double rim = 0.88;
         double h = 0, bent = 1 + 0.16 * Wave(x, y, 500, 60) + 0.08 * Wave(x, y, 170, 61);
         part = 0;
+        // A cone ends at the plain, where lakes, hills and craters are.
+        double edge = 1;
+        if (recipe.Regions)
+        {
+            double t = (WorldMaps.Mountains.At(seed, x, y, recipe.RegionSize) - recipe.Plain) / (1 - recipe.Plain);
+            if (t <= 0) return 0;
+            edge = Step(0, 0.25, t);
+        }
         long i = (long)Math.Floor(x / square), j = (long)Math.Floor(y / square);
         for (long b = j - reach; b <= j + reach; b++)
         for (long a = i - reach; a <= i + reach; a++)
@@ -187,7 +193,7 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
             double at = Math.Min(up, rim), share = at * (0.4 + 0.6 * at) - 0.1 * Step(rim, 0.95, up);
             if (share * v.Height > h) (h, part) = (share * v.Height, share);
         }
-        return h;
+        return h * edge;
     }
 
     // The share of the height that stays at a place between spurs. The way to draw them is that of the gullies in Erosion.cs,

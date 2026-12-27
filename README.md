@@ -300,9 +300,9 @@ The shape of the land is the puzzle of every line. **A short steep line is cheap
 
 Gentle hills of 10 to 25 m cover most of the plain, and the valleys between them are natural routes. Choose how many a new world has with `world create --hills none`, `few`, `medium` or `many`. About 100, 60, 20 or 11% of the plain stays level. Without the option a new world has a medium amount. Lakes and places lie in the valleys.
 
-Large regions make some parts of the world mountainous. The mountains are of several kinds that blend into each other. Choose their height with `world create --mountains flat`, `low`, `medium` or `tall`. Without the option a new world has medium mountains. Forests vary in the same way, from open plains to great forests. Pine Crossing is always flat.
+Large regions make some parts of the world mountainous. Each area has one of five kinds of mountains: sharp alpine peaks, low old mountains, groups of tables, steep towers or extinct volcanoes. In the middle of the largest regions stand giants. Choose the height with `world create --mountains flat`, `low`, `medium` or `tall`. The highest summits reach about 540, 990 or 1,580 m. Without the option a new world has medium mountains. Forests vary in the same way, from open plains to great forests. Pine Crossing is always flat.
 
-You can see where you can build. **Grass can be built on and bare rock cannot.** Land is rock where it is steeper than about 30° or higher than 40 m above the plain. Lay track around it.
+You can see where you can build. **Grass can be built on and bare rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. Grass and trees climb many mountains, so a line can wind up a green valley. Old mountains are green almost everywhere, while towers and high summits are bare.
 
 ![Contour lines on hills beside a railway](docs/contours.jpg)
 
@@ -320,11 +320,11 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 - A depot stands level and costs nothing.
 - Track cannot cross other track, also not at another height. There are no tunnels or bridges yet.
 
-Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--rock-slope`.
+Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--rock-slope`. The last two are the height above which alpine mountains are bare and the steepest green slope at their foot. Other land changes by the same share.
 
 ### Try other mountains
 
-The mountain workshop is a development tool, not a part of the finished game. Start it with `Play.cmd --mountain-workshop`, followed by `low` or `tall` for another height than medium. It opens an empty world whose mountains are made in a new way, which the game does not use yet. One main shape decides where every mountain, its summit and the valleys around it are. Spurs run down its slopes from the main crest, with smaller ones on their sides. All other steps add detail in proportion to it. It starts with the design that the owner chose.
+The mountain workshop is a development tool, not a part of the finished game. Start it with `Play.cmd --mountain-workshop`, followed by `low` or `tall` for another height than medium. It opens an empty world with the design that the owner chose. The game has the same mountains in all their kinds, but 60% of its world is flat instead of 9%, and regions are 3,800 m wide instead of 3,700. One main shape decides where every mountain, its summit and the valleys around it are. Spurs run down its slopes from the main crest, with smaller ones on their sides. All other steps add detail in proportion to it.
 
 - Choose one of five kinds of mountains at the top, or all of them mixed. Kinds differ in how the main shape becomes height, in their numbers and in the color of their rock. The sliders change only the chosen kind, except for **Regions** and **Main shape**, which all have in common.
 
@@ -339,7 +339,7 @@ The mountain workshop is a development tool, not a part of the finished game. St
 - With all kinds mixed, **Shares** sets how common each one is and how large its areas are.
 - Switch a step off to see what it adds. Click its name to open its sliders. A star marks a changed step.
 - **Giants** makes the highest parts of the mountains several times as high, in the middle of the largest regions. Their summits and valleys stay at the same places and the mountains around them do not change. `N` goes to a giant while it is on. Raise **Region size** for wider and gentler ones. Ash begins higher up, because it follows the highest land. Lower **Ash height** if the other mountains should keep theirs.
-- **Growth** lets grass and trees climb the mountains up to a **Tree line**. Trees get smaller and rarer towards it, and steep land stays bare. It is on at first and only a look for the workshop. In the game land above 40 m is still rock. Lines of equal height show only the land below 40 m.
+- **Growth** lets grass and trees climb the mountains up to a **Tree line**. Trees get smaller and rarer towards it, and steep land stays bare. What is green can be built on in the game. Without this step everything above 40 m is bare.
 - Land is made again when you release a slider, first where you look. Paint changes at once.
 - The view goes up to 8 km from top to bottom, five times wider than in the game. `M` shows all of it. Above 1.6 km there are no trees and less detail.
 - `C` compares your design with the mountains of the game. `N` goes to other mountains and `Shift+N` to another world.

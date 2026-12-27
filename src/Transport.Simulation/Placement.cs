@@ -25,6 +25,9 @@ internal static class Placement
     private const int Region = 6000, Spacing = 800;
     // How much the ground below the middle of a place may differ in height, how deep it may lie, and how far around it the land is asked, in metres.
     private const int Uneven = 4, Deepest = -6, Around = 120;
+    // Higher land is a mountain, also where it is green. No place stands there and none lies between the first ones.
+    private const int Highest = 40;
+    private static bool Low(LandPoint at) => at is { Usable: true, Height: >= Deepest and <= Highest };
     // The first five form the first trade in their order. Each stands within reach of a short line from the one before it.
     private static readonly (ActorKind Kind, int Within)[] Kinds =
     [
@@ -77,12 +80,12 @@ internal static class Placement
             if (!Fits(height, 1)) return false;
         }
         for (int i = 0; i < 8; i++)
-            if (land.At(x + Math.Cos(i * Math.PI / 4) * Around, y + Math.Sin(i * Math.PI / 4) * Around) is { Usable: false } or { Height: < Deepest }) return false;
+            if (!Low(land.At(x + Math.Cos(i * Math.PI / 4) * Around, y + Math.Sin(i * Math.PI / 4) * Around))) return false;
         (low, high) = (double.MaxValue, double.MinValue);
         // Lakes and craters can be smaller than the gaps between the places above.
         for (int dy = -Industry.Footprint; dy <= Industry.Footprint; dy += 15)
             for (int dx = -Industry.Footprint; dx <= Industry.Footprint; dx += 15)
-                if (land.At(x + dx, y + dy) is var at && (!at.Usable || !Fits(at.Height, 0))) return false;
+                if (land.At(x + dx, y + dy) is var at && (!Low(at) || !Fits(at.Height, 0))) return false;
         return true;
 
         bool Fits(double height, double more)
@@ -98,7 +101,7 @@ internal static class Placement
         double length = double.Hypot(p.X - q.X, p.Y - q.Y);
         if (length > limit) return false;
         for (double at = 0; !land.IsEmpty && at < length; at += 25)
-            if (land.At(p.X + (q.X - p.X) * at / length, p.Y + (q.Y - p.Y) * at / length) is { Usable: false } or { Height: < Deepest }) return false;
+            if (!Low(land.At(p.X + (q.X - p.X) * at / length, p.Y + (q.Y - p.Y) * at / length))) return false;
         return true;
     }
 }

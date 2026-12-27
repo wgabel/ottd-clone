@@ -9,15 +9,16 @@ using Transport.Presentation;
 using Transport.World;
 
 // How rock is painted. The values here are those of the game. Ash multiplies the height where ash begins and Contrast is the
-// difference between light and shade. Both are 1 in the game, like the ink.
+// difference between light and shade. The owner chose them on
+// 2026-12-27.
 public sealed record RockPaint
 {
     public static readonly RockPaint Game = new();
     public bool Details { get; init; } = true;
-    public double InkWidth { get; init; } = 1;
-    public double InkStrength { get; init; } = 1;
-    public double Ash { get; init; } = 1;
-    public double Contrast { get; init; } = 1;
+    public double InkWidth { get; init; } = 0.95;
+    public double InkStrength { get; init; } = 0.55;
+    public double Ash { get; init; } = 1.4;
+    public double Contrast { get; init; } = 0.6;
 }
 
 // What a workshop changes. Equal numbers make equal designs.
@@ -35,11 +36,11 @@ public interface IDesign
     IEnumerable<IDesign> Views => [this];
 }
 
-// The mountains of the game, which are still made in the old way.
+// The mountains of the game.
 public sealed record GameDesign : IDesign
 {
     public IDesign First => this;
-    public LandRecipe Land => MountainRecipe.Game;
+    public LandRecipe Land => MixedRecipe.Game;
     public GullyRecipe Gullies => GullyRecipe.Game;
     public RockPaint Paint => RockPaint.Game;
     public double Region(uint seed, double x, double y) => 0;
