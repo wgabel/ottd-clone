@@ -17,7 +17,7 @@ public static class Names
 {
     public static string Title(this ActorKind kind) => kind switch
     {
-        ActorKind.CoalMine => "Coal mine", ActorKind.IronMine => "Iron mine", ActorKind.OwnFarm => "Your farm", ActorKind.ScrapPile => "Scrap pile", _ => kind.ToString()
+        ActorKind.CoalMine => "Coal mine", ActorKind.IronMine => "Iron mine", ActorKind.OwnFarm => "Your farm", ActorKind.Stockpile => "Your stockpile", ActorKind.ScrapPile => "Scrap pile", _ => kind.ToString()
     };
     public static string Title(this CardKind kind) => kind switch { CardKind.Equipment => "Better equipment", CardKind.Faster => "Faster trains", CardKind.Longer => "Longer trains", _ => kind.ToString() };
     public static string Effect(this CardKind kind) => kind switch
@@ -52,7 +52,7 @@ public sealed partial class Railway
         bool On(TrackPoint at) => parts.Any(p => p.Track == at.Track && p.FromMm <= at.AtMm && at.AtMm <= p.ToMm);
         return new(parts, error ?? (Signals.Any(s => On(s.At)) ? "Remove the signals on this track first." :
             Depots.Any(d => On(d.At)) ? "Remove the depot on this track first." :
-            Map.Pieces.Any(p => !IsFree(p.Block) && parts.Any(q => q.Track == p.Track && q.FromMm < p.ToMm && p.FromMm < q.ToMm)) ? Busy : null), parts.IsEmpty || !Rules.Industry ? 0 : SteelFor(parts[0].Track, WorthMm(parts)));
+            Map.Pieces.Any(p => !IsFree(p.Block) && parts.Any(q => q.Track == p.Track && q.FromMm < p.ToMm && p.FromMm < q.ToMm)) ? Busy : null), parts.IsEmpty || !Rules.Industry ? 0 : (int)(WorthMm(parts) / TrackPerSteel));
     }
 
     private Removal PartAt(BuildPoint point)
@@ -107,7 +107,7 @@ public sealed partial class Railway
     {
         var (parts, error, _) = PreviewRemoval(point, to);
         if (error != null) return error;
-        if (Rules.Industry) ReturnTrack(parts[0].Track, WorthMm(parts));
+        if (Rules.Industry) ReturnTrack(WorthMm(parts));
         var (tracks, signals) = (Tracks, Signals);
         // The last part goes first. The numbers and distances of the others stay valid.
         foreach (var part in parts.Reverse()) (tracks, signals) = Cut(tracks, signals, part);

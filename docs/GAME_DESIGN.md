@@ -84,14 +84,38 @@ Later: tunnels. Not decided: bridges and rivers.
 
 ### Shaping land
 
-Approved by the project owner on 2026-12-27. Not built yet.
+Approved by the project owner on 2026-12-27 and implemented. A brush replaced the first version, which levelled a rectangle.
 
-One tool digs, raises and levels. The player drags a rectangle, and the land in it becomes level at the height where the drag began. That height can be moved up or down before confirming. The edges slope back to the land around them.
+| Field | |
+| --- | --- |
+| Part of | World |
+| Purpose | Make room on a slope for track and for freight yards between places |
+| Is | Land whose height the player has changed |
+| Begins | When the player uses the brush |
+| Has | The new height of every corner of the land that was moved |
+| Changes | The height of land, which Track and Freight yard read |
+| Player | Raises, lowers and smooths land with a round brush |
+| Takes | Steel from the [stockpile](#stockpile) |
+| Gives | Steel back when land gets closer to its natural height |
+| Ends | When the land has its natural height again |
 
-- **Where:** only on land that can be built on, and not under track, depots, freight yards or places.
-- **How far:** at most 6 m above or below the natural land, the same limit as that of track. Track on shaped land keeps to it too.
-- **Price:** 0.5 t of steel for every 1,000 m³ moved, from a connected freight yard.
-- **Undo:** putting the land back returns the steel.
+The player picks **Higher**, **Lower** or **Smooth** and holds the button over the land. One step happens at once and another every half second. The pointer may move meanwhile, and the game may be paused.
+
+- **Strength:** a step moves the land in the middle of the brush by 0.5 m, and less and less towards the edge. All sizes work equally fast.
+- **Smooth** moves bumps and hollows towards the height of the land around them, at most as fast as the other two.
+- **Size:** 30, 60 or 120 m wide. A freight yard is 80 by 45 m.
+- **What stays:** rock, water and land at track, depots and freight yards. The rest below the brush still moves.
+- **Places are protected.** The whole [ground of a place](#ground-of-a-place) stays as it is, so that its buildings keep their land. The owner decided this on 2026-12-27. Lines show the border while the player holds a brush. The protection ends with the place. A yard that serves a place stands on that ground, so its land cannot be made level for it.
+- **How far:** at most 6 m above or below the natural land, the same limit as that of track. Track on shaped land keeps to it too. The brush never makes a slope steeper than half a metre on every metre.
+- **Price:** 1 t of steel for every 2,000 m³ moved, from the [stockpile](#stockpile) with every step. The brush stops when the steel runs out.
+- **No tool puts land back.** The player lowers a hill again and gets the steel for it. Without the exact natural height a little steel can stay in the ground.
+
+These details came up while building it. The owner has not confirmed them yet:
+
+- The price is that of all shaped land together in whole tonnes. Many small steps never cost more than one large one, and a single small step often costs nothing yet.
+- Moving earth neither makes rock nor takes it away. Heights belong to corners of the land, which are 8 m apart.
+- Smoothing looks at the land up to a quarter of the size of the brush away, but at least 12 m. It leaves bumps of 2 cm and less.
+- Trees and [scattered buildings](#outskirts) make way for shaped land and come back with the natural land. Buildings of a place stand on its protected ground, so only those at its very border can be affected.
 
 Not included: tunnels, bridges, making lakes and blasting rock.
 
@@ -293,6 +317,7 @@ The sizes are rough, because the edge is uneven and single buildings stand farth
 | Steelworks | 200 m | Brick halls, pipes, scrap yards, workers' houses |
 | Farm | 240 m | Fields along the slope, hedges, orchards, a few cottages |
 | Your farm | 120 m | Small fields, orchard, sheds |
+| Your stockpile | 120 m | Halls, timber, huts, carts |
 | Scrap pile | 140 m | Rows of cars, heaps, fences of sheets |
 | Wreck | 120 m | Torn plates, tents, huts |
 
@@ -310,7 +335,7 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 | Is | The land that is close enough to the middle of the place |
 | Begins | With the world, from its seed and the natural land |
 | Has | Nothing that is saved |
-| Changes | Which place a freight yard trades with |
+| Changes | Which place a freight yard trades with, and where land [cannot be shaped](#shaping-land) |
 | Player | Places freight yards on it. Track and buildings may stand on it as anywhere else |
 | Ends | With the actor |
 
@@ -319,7 +344,7 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 - It never leads across rock or water and bends around them.
 - Every kind of place has its own paint. It gets thinner towards the border and ends there without a line. The freight yard tool shows the exact border.
 - About a quarter of the trees and plants on it are left.
-- Grounds never meet, because places are at least 800 m apart.
+- Grounds never meet, because places are at least 800 m apart. Only the stockpile stands closer to your farm, 540 or 600 m away.
 
 ### Trade, steel and people
 
@@ -328,13 +353,37 @@ Approved by the project owner on 2026-12-26 and implemented as [sprint 2](ROADMA
 The main loop is to fetch a resource from a producer and decide what to do with it: trade it, build with it or store it for later.
 
 - **Nothing is free.** A producer hands over goods only for goods that it needs, at a fixed price and on the spot. A place keeps what it was given. What it cannot pay for stays on the train.
-- **Start.** The player has a depot, a piece of track, a train, a freight yard with some food, coal and steel and a small farm. The farm gives a little food for nothing, so a mistake costs time and never the game.
-- **Stockpiles.** Every freight yard stores the player's goods. Payment without a suitable wagon waits there.
+- **Start.** The player has a depot, a piece of track, a train, a small farm and a [stockpile](#stockpile) with some food, coal and steel. A line with a freight yard at each of the two and a depot at each end connects them. The farm gives a little food for nothing, so a mistake costs time and never the game.
+- **Freight yards** store the player's goods. Payment without a suitable wagon waits there. Nothing is built with these goods until they are in the stockpile.
 - **Producers.** Mines produce without end. Scrap piles and wrecks run out and disappear.
 - **Wagons.** Each kind carries only its own goods.
 - **Orders.** The player chooses for every stop what to unload and load.
-- **Steel** pays for track, wagons and locomotives. Removing them returns it. The price stands beside the pointer as a list with one icon and amount per line.
+- **Steel** in the stockpile pays for track, wagons and locomotives. Removing them returns it. The price stands beside the pointer as a list with one icon and amount per line.
 - **Coal** drives the locomotives. They take it at stops where the player has some, so the player decides where to store it. Without coal a train crawls and never stands still for good.
+
+#### Stockpile
+
+Approved by the owner on 2026-12-27 and implemented. It replaces the rule that freight yards connected to the track pay for it. The goal is to make building simple.
+
+| Field | |
+| --- | --- |
+| Part of | Place |
+| Purpose | Show in one place what the player can build with |
+| Is | A place of the player that holds goods |
+| Begins | With a new game, close to the player's farm |
+| Changes | What the player can build |
+| Takes | What trains unload in a freight yard on its ground, and what removed things give back |
+| Gives | The price of everything that is built, and what trains load there |
+| Ends | Never |
+
+1. Everything the player builds takes from it, anywhere on the map and without any connection by rail.
+2. Goods in freight yards, at other places and on trains cannot be used for building.
+3. Goods get in and out by train, as at any other place. What is unloaded on its ground is in it at once.
+
+- There is exactly one. It has no limit and cannot be moved or removed.
+- Several freight yards on its ground share its goods.
+- Cards cannot be played on it, and it asks for no contracts.
+- For testing, a button adds 100 t of everything. It must be removed before the final game.
 
 #### Contracts
 
@@ -446,7 +495,7 @@ Approved by the project owner on 2026-12-27 and implemented. They replace statio
 | Begins | When the player clicks beside a track. The goods lie on the side of the click |
 | Changes | The cargo of trains that stop there and its own stock |
 | Takes | What trains unload and what the actor in reach pays |
-| Gives | What trains load, coal for locomotives and steel for building |
+| Gives | What trains load and coal for locomotives |
 | Ends | When the player removes it. It must be empty and no route may use it |
 
 1. It serves every track that enters at one short end and leaves at the other. Junctions must be outside.
@@ -493,7 +542,7 @@ Ideas for later:
 
 ## 5. Resources, inventories and storage
 
-No global teleporting inventory. A warehouse here is any place that stores goods. A depot is the place where [trains are assembled](#trains-and-depots). Every quantity has a type, a unit, an owner and a physical place. An aggregate overview is a query, not a storage location.
+Goods move only by train. The one exception is building, which takes from the [stockpile](#stockpile) wherever it happens. A warehouse here is any place that stores goods. A depot is the place where [trains are assembled](#trains-and-depots). Every quantity has a type, a unit, an owner and a physical place. An aggregate overview is a query, not a storage location.
 
 ### Who owns what
 
@@ -536,7 +585,7 @@ Approved by the owner on 2026-12-26.
 | Is | A higher price for track that lies away from the land |
 | Begins | When track is built |
 | Changes | The price of the Track |
-| Takes | Steel from connected freight yards, like track |
+| Takes | Steel from the [stockpile](#stockpile), like track |
 | Gives | The steel back when the track is removed |
 | Ends | With its track |
 

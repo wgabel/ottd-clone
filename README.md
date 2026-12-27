@@ -18,10 +18,12 @@ Choose what the land is like with one option, for example `Play.cmd --hills many
 
 Settle ten People cards. A [city](#the-city) makes one each time it grows. The game shows how long you took, and you can go on afterwards.
 
-You start with a small farm of your own. Beside it are a freight yard with 60 t of food, 40 t of coal and 40 t of steel, a piece of track and a depot with a train.
+You start with a small farm of your own and, about 550 m away, a stockpile with 60 t of food, 40 t of coal and 40 t of steel. A line with two freight yards and two depots connects them, and a train stands in one of the depots.
 
-1. The small map shows your farm (Y), coal mines (C), iron mines (I), steelworks (W), farms (F), the city (T), scrap piles (P) and a wreck (K). Click it to look at a place.
-2. Take the **track** tool in the bar at the bottom and lay track from your farm across the ground of a coal mine and a steelworks. Each kind of place has ground of its own color. The price stands beside the pointer.
+**Everything you build is paid from the stockpile**, anywhere on the map. Goods in freight yards or on trains do not count until a train unloads them at the stockpile.
+
+1. The small map shows your farm (Y), your stockpile (S), coal mines (C), iron mines (I), steelworks (W), farms (F), the city (T), scrap piles (P) and a wreck (K). Click it to look at a place.
+2. Take the **track** tool in the bar at the bottom and lay track from the line at your farm across the ground of a coal mine and a steelworks. Each kind of place has ground of its own color. The price stands beside the pointer.
 3. Click **Buildings** and take the **freight yard** tool. Yellow lines show how far the ground of each place reaches. Point beside the track inside such a line, on the side where the goods should lie, and click. The preview shows the tracks where trains will stop. Track and freight yards may stand on the outer buildings of a place, which make room for free, but not on its middle.
 4. Take the **depot** tool from the same list and place a depot at the far end of the line. Trains turn round there.
 5. Right click to put the tool down. Click your train and press **Create route**. Then click the freight yards on the map in the order of the trip. **Cargo** shows what the train unloads and loads at a stop and lets you change that.
@@ -57,7 +59,7 @@ Nothing is free, but nobody uses money. When a train unloads what a place takes,
 
 - The payment lies at your freight yard. If the train has no wagon for it, it waits there for one that has.
 - A place takes only what it can pay for. The rest stays on the train.
-- Every freight yard is also your stockpile. Build one anywhere on the track to store goods between two lines.
+- Every freight yard also stores your goods. Build one anywhere on the track to keep goods between two lines. To build with them, take them to your stockpile.
 - Your own farm brings 4 t of food a day for nothing. If you lose everything else, you can start again with it. A day lasts one minute.
 - Mines and farms make 20 t a day and store up to 200 t. A steelworks makes 4 t, and 20 t more from the coal, iron and scrap that it gets. Scrap piles and wrecks run out and disappear.
 
@@ -85,7 +87,7 @@ The city grows in steps. When everything for a step has arrived it grows, gives 
 | Flat | Steel |
 
 - A wagon holds 20 t. A train has at most 8 wagons.
-- 100 m of track cost 1 t of steel, and more where it [cuts into a hill or lies on a bank](#build-in-hills-and-mountains). A wagon costs 5 t and a locomotive 20 t. To get another train, click a depot, add a train and give it a locomotive and wagons. The steel comes from freight yards that are connected to the track or depot. Whatever you remove gives it back.
+- 100 m of track cost 1 t of steel, and more where it [cuts into a hill or lies on a bank](#build-in-hills-and-mountains). A wagon costs 5 t and a locomotive 20 t. To get another train, click a depot, add a train and give it a locomotive and wagons. The steel comes from your stockpile. Whatever you remove gives it back.
 - The locomotive burns 1 t of coal every 3 km and has room for 5 t. It fills up at every stop where you have coal. Without coal it crawls at a quarter of its speed.
 - A train stays for 5 seconds at a stop and does not wait for a full load.
 
@@ -115,6 +117,7 @@ The whole game can be played with the mouse. Point at a button to see what it do
 | --- | --- |
 | Track | Takes the track tool. The list has [four ways to lay track](#lay-track), the switch for double track, the tool that removes track and undo. |
 | Signals | Takes the tool for signals. |
+| Land | [Raise, lower and smooth land](#shape-the-land) with a brush. |
 | Buildings | Freight yards and depots. |
 | Trains | All your trains and what they do. Click one to go there and open it. |
 | Contracts | All contracts. The number says how many wait for your answer. |
@@ -124,7 +127,7 @@ Click a tool again or right click the land to put it down. Each block has its ow
 
 | In the bar at the top | What it does |
 | --- | --- |
-| Goods | What all your freight yards hold together. Click one to see where it lies. The list of steel also has your spare parts. |
+| Goods | What your stockpile holds. Click one to see what lies in your freight yards. The list of steel also has your spare parts. |
 | People | Settled People cards and the goal. |
 | Day and time | A day lasts one minute at normal speed. |
 | Play or pause, speed | Control time. |
@@ -199,7 +202,9 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `track beside X Y X2 Y2` | Lay track beside existing track, between two places next to it. |
 | `track double straight\|curve ...` | Lay two tracks at once. The points are those of `track straight` and `track curve`. |
 | `track preview [straight\|curve] X Y X2 Y2 [X3 Y3]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs, how fast a full train is there, how deep it lies in a cutting or how high on a bank, and the price. For free track it also lists the mirror images that could start there. |
-| `land show X Y` | Show the height of the land, whether it is rock or water, and on whose ground it is. |
+| `land show X Y` | Show the height of the land and its natural height, whether it is rock or water, and on whose ground it is. |
+| `land higher\|lower\|smooth X Y [SIZE]` | [Shape the land](#shape-the-land) with one step of a round brush that is 30, 60 or 120 m wide. Without a size it is 60. |
+| `land check higher\|lower\|smooth X Y [SIZE]` | Show how much earth that would move, the price and why it cannot be done. |
 | `track list`, `track undo` | List track or remove the latest piece. |
 | `track remove X Y [X2 Y2]` | Remove the part of track at a place, or only the stretch between two places. |
 | `track check X Y [X2 Y2]` | Show what would be removed and why it cannot be. |
@@ -211,6 +216,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `yard add X Y`, `yard remove N` | Place a [freight yard](#freight-yards) beside track, with the goods on the side of the point, or remove one. |
 | `yard check X Y` | Show what `yard add` would build and on which tracks trains could stop, without building it. |
 | `yard list` | List all freight yards with the goods there and their tracks, and why trains cannot stop on some. |
+| `debug goods` | Only for testing: put 100 t of every resource into your stockpile. The **Test** button in the bar at the top does the same. |
 | `actor list` | Show what every place takes, gives, makes and stores. |
 | `contract list`, `contract accept N` | Show the contracts or take one. |
 | `card list`, `card take N` | Show the cards or choose one of the three on offer. |
@@ -227,7 +233,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
 | `map render [X Y WIDTH]` | Draw the map. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 20. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 23. Older formats are rejected while the game is in early development.
 
 ## Freight yards
 
@@ -275,7 +281,7 @@ Track beside other track:
 - Beside works up to 20 m from a track, on the side where you click first. The new track is as high as its neighbour. It starts and ends at an end of the neighbour or every 10 m along it.
 - To continue track that already runs beside other track, click its open end.
 - The inner track of a bend needs a radius of 30 m too, so the outer one needs at least 40 m.
-- Everything is placed or nothing. In the complete game the steel can also come from freight yards connected to the track you follow.
+- Everything is placed or nothing.
 - The result is ordinary track. Undo takes one track at a time, so a pair needs two.
 - Trains use any free track. Place [one-way signals](#divide-track-into-blocks) so that they keep right.
 
@@ -321,6 +327,28 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 - Track cannot cross other track, also not at another height. There are no tunnels or bridges yet.
 
 Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--rock-slope`. The last two are the height above which alpine mountains are bare and the steepest green slope at their foot. Other land changes by the same share.
+
+### Shape the land
+
+Make room for track and for freight yards between places with the brushes in the **Land** list. A freight yard needs 80 by 45 m of nearly level land.
+
+| Brush | Key | |
+| --- | --- | --- |
+| Higher | `G` | Raises the land |
+| Lower | `H` | Lowers the land |
+| Smooth | `J` | Takes out bumps and hollows |
+
+Hold the left button over the land. It changes at once and then every half second until you let go, also while you move the pointer and while the game is paused. The circle shows the brush. It works most in the middle and fades towards the edge. Choose a size of 30, 60 or 120 m in the list or with `Page up` and `Page down`.
+
+For example, hold **Higher** over the low side of a slope for a few seconds. Then go over the whole area with **Smooth** until it is level enough.
+
+- No land gets more than 6 m higher or lower than nature made it. Track on shaped land keeps to the same limit.
+- Rock, lakes and land at track and freight yards stay as they are. The rest below the brush still moves.
+- **The whole ground of a place is protected**, also that of your farm and your stockpile. Lines show its border while you hold a brush. A freight yard that serves a place has to stand on that ground, so find a level spot for it there.
+- Every 2,000 m³ of earth cost 1 t of steel. Your stockpile pays, and the brush stops when it has no steel left.
+- To undo a hill, lower it again. Land that gets closer to its natural height gives the steel back.
+
+In the terminal each `land higher`, `land lower` or `land smooth` is one step, and `land check` shows what it would do. See `examples/shaped-land.rail`.
 
 ### Try other mountains
 

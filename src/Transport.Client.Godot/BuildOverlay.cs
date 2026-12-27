@@ -35,15 +35,23 @@ public partial class BuildOverlay : Node2D
 
     // Places where the chosen tool can work.
     public void Mark(IEnumerable<(RailPose Pose, double Height)> places) => marks = [.. places.Select(p => Lift(p.Pose, p.Height))];
-    // The borders of the ground of actors, in pairs of ends. A yard serves an actor if its middle stands inside.
-    private (Industry Industry, int Actors, Vector3[] Ends)? borders;
+    // The borders of the ground of actors, in pairs of ends. A yard serves an actor if its middle stands inside, and nobody shapes
+    // the land there. Only the height of the lines changes with the land.
+    private (Industry Industry, int Actors, (double X, double Y)[] Ends)? flat;
+    private (Relief Land, Vector3[] Ends)? borders;
     private bool bordered;
     public void Borders(Railway? railway)
     {
         bordered = railway != null;
-        if (railway?.Industry is not { } industry || borders is { } known && known.Industry == industry && known.Actors == industry.Actors.Length) return;
+        if (railway?.Industry is not { } industry) return;
+        if (flat is not { } known || known.Industry != industry || known.Actors != industry.Actors.Length)
+        {
+            flat = known = (industry, industry.Actors.Length, [.. industry.Actors.SelectMany(a => industry.GroundOf(a).Border()).SelectMany(l => new[] { l.From, l.To })]);
+            borders = null;
+        }
+        if (borders?.Land == railway.Land) return;
         Vector3 On((double X, double Y) p) => new((float)p.X, (float)railway.Land.At(p.X, p.Y).Height + 0.5f, (float)p.Y);
-        borders = (industry, industry.Actors.Length, [.. industry.Actors.SelectMany(a => industry.GroundOf(a).Border()).SelectMany(l => new[] { On(l.From), On(l.To) })]);
+        borders = (railway.Land, [.. known.Ends.Select(On)]);
     }
     // The outline of a yard that is being placed or pointed at, and the tracks where trains could stop once it or new track is built.
     private (Vector3[] Corners, bool Allowed)? yard;
@@ -51,6 +59,16 @@ public partial class BuildOverlay : Node2D
     public int FloorsShown => floors.Length;
     public void Outline(Yard? shown = null, bool allowed = true) => yard = shown == null ? null : ([.. shown.Corners.Select(c => Lift(c, shown.HeightMm / 1000d))], allowed);
     public void Floors(RailMap map, IEnumerable<YardTrack> tracks) => floors = [.. tracks.Select(t => map.Along(t, 16).Select(p => Lift(p.Pose, p.HeightMm / 1000d)).ToArray())];
+    // The brush that shapes land: its edge, and the ring where it still has half of its strength.
+    private (Vector3[] Edge, Vector3[] Half, bool Allowed)? brush;
+    public void Brush(Railway? railway, BuildPoint middle = default, int size = 0, bool allowed = true)
+    {
+        brush = railway == null ? null : (Ring(size / 2f), Ring(size / 2f * 0.54f), allowed);
+
+        Vector3[] Ring(float radius) =>
+            [.. Enumerable.Range(0, 65).Select(i => middle switch { var (x, y) => (X: x + radius * Math.Cos(i * Math.Tau / 64), Y: y + radius * Math.Sin(i * Math.Tau / 64)) })
+                .Select(p => Lift(new(p.X, p.Y, 0), railway.Land.At(p.X, p.Y).Height))];
+    }
     private Railway railway = null!;
     private ImmutableArray<(Vector3[] Line, int Color)> lines = [];
     private ImmutableArray<(Vector3 At, Vector3 Ahead, RailSignal Signal)> signals = [];
@@ -207,6 +225,15 @@ public partial class BuildOverlay : Node2D
             Vector2[] points = [.. corners.Append(corners[0]).Select(p => camera.UnprojectPosition(p))];
             DrawPolyline(points, Ink, 6, true);
             DrawPolyline(points, allowed ? Joined : Ui.Refused, 3, true);
+        }
+        if (brush is var (edge, half, fine))
+        {
+            var tint = fine ? Ui.Allowed : Ui.Refused;
+            Vector2[] outer = [.. edge.Select(p => camera.UnprojectPosition(p))], inner = [.. half.Select(p => camera.UnprojectPosition(p))];
+            DrawPolyline(inner, new(tint, 0.6f), 2, true);
+            DrawPolyline(outer, Ink, 6, true);
+            DrawPolyline(outer, tint, 3, true);
+            DrawPrice();
         }
         // The loading floor with a bar where the front of a train stops at either end.
         foreach (var floor in floors)

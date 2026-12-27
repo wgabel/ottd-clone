@@ -291,12 +291,12 @@ uniform sampler2DArray yard_maps : repeat_disable, filter_linear;
 uniform vec4 yards[32];
 uniform int yard_count = 0;
 const float YARD = 112.0;
-const int COAL = 0, IRON = 1, WORKS = 2, CITY = 3, SCRAP = 6, WRECK = 7;
+const int COAL = 0, IRON = 1, WORKS = 2, CITY = 3, SCRAP = 6, WRECK = 7, STORE = 8;
 
 // The ground of places from PlaceGround.cs, one layer for each. A freight yard trades with a place if it stands on its ground, so
 // the paint ends where that ground does. It breaks up on the way there. The freight yard tool shows the exact border.
 uniform sampler2DArray grounds : repeat_disable, filter_linear;
-uniform vec3 places[16];
+uniform vec3 places[18];
 const float GROUND = 260.0, GROUND_CELL = 10.0, GROUND_USUAL = 200.0;
 const int FARM = 4, OWN = 5;
 
@@ -353,6 +353,11 @@ vec3 grounded(vec3 c, vec2 p, vec2 q, vec4 d, float inside, int kind, float v, f
 		// Pairs of tyre tracks.
 		float track = abs(noise(p * 0.02 + 55.0) - 0.5) * 50.0;
 		if (abs(track - 1.6) < 0.45) g = mix(g, dark * 0.7, 0.8 * detail);
+	} else if (kind == STORE) {
+		// Gravel with worn patches and pairs of tyre tracks.
+		if (noise(p * 0.12 + 29.0) > 0.68) g = mix(g, dark * 0.85, 0.6);
+		float track = abs(noise(p * 0.016 + 15.0) - 0.5) * 60.0;
+		if (abs(track - 1.6) < 0.45) g = mix(g, dark * 0.75, 0.8 * detail);
 	} else if (kind == WRECK) {
 		// Burnt streaks along the furrow, see Scars.cs.
 		const vec2 way = vec2(0.898, 0.440);

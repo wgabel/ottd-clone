@@ -41,7 +41,7 @@ public static class GroundObjects
                 else if (kind == Ground.Concrete && depth > 1.6 && chance < Planting.Rubble.At(world.Seed, x, y)) thing = GroundKind.Rubble;
                 else continue;
                 if (x < w.Left || y < w.Bottom || x >= w.Right || y >= w.Top) break;
-                if (!relief.At(x, y).Usable) break;
+                if (!relief.At(x, y).Usable || relief.Shift(x, y) != 0) break;
                 if (world.Built.Any(t => t.Path.Within(x, y, Setback)) || world.Sites.Any(s => s.Holds(x, y)) || world.Places.Cleared(x, y, (uint)random.Next()) || world.Alignment?.Within(x, y, Setback) == true) break;
                 yield return new(x, y, size, turn, thing, look);
                 break;
