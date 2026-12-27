@@ -52,6 +52,7 @@ internal static class CommandHelp
             new("track build", "X Y X2 Y2", Points +
                 $"\nEither end may be in open ground or within {railway.Rules.Snap} m of existing track, at its end or anywhere along it." +
                 "\nJoining track makes a junction. The new track curves to meet it smoothly." +
+                $"\nTrack that starts at a junction can repeat the shape of the tracks that join there, mirrored across or along the line. It does so if X2 Y2 is within {railway.Rules.Snap} m of where such a track would end on other track. track preview lists these places." +
                 $"\nMinimum length {railway.Rules.MinTrack} m, radius {railway.Rules.MinRadius} m. Keep {railway.Rules.TrackSpacing} m from other track." +
                 "\nJoined tracks may run close together from their junction until they have separated. Then they keep apart." +
                 "\nTrack in open ground starts and ends on the land and joined track has the height of the other track. Between its ends it climbs evenly." +
@@ -71,7 +72,7 @@ internal static class CommandHelp
             new("track double", "straight|curve X Y X2 Y2 [X3 Y3]", $"Lay two tracks {railway.Rules.Beside} m apart. The points work as in track straight and track curve and describe the first track." +
                 "\nThe second runs on its left, seen in the direction of building. It runs on the right if only there it continues track, so that a pair goes on from either end." +
                 "\nBoth are placed or none. Signals are yours to place. In a bend the inner track needs the minimum radius too.", "track double straight 0 0 200 0"),
-            new("track preview", "[beside|[double] straight|curve] X Y X2 Y2 [X3 Y3]", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs, how fast a full train goes up, how deep it cuts into the land, what the earthworks cost and its tightest and widest radius.", "track preview -180 200 180 200"),
+            new("track preview", "[beside|[double] straight|curve] X Y X2 Y2 [X3 Y3]", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs, how fast a full train goes up, how deep it cuts into the land, what the earthworks cost and its tightest and widest radius.\nWithout a word before the points it also lists the mirror images that track build could lay from X Y.", "track preview -180 200 180 200"),
             new("track list", "", "List tracks with their ends, heights, length and the tracks they join."),
             new("track undo", "", "Remove the latest track, or the last piece of it that is left. Remove the signals and depots on it first."),
             new("track remove", "X Y [X2 Y2]", $"Remove the part of track within {railway.Rules.Snap} m of X Y, up to the nearest junction or end on each side." +

@@ -114,8 +114,14 @@ internal static class Views
 
     internal static void Proposal(Railway railway, Proposal p)
     {
-        Console.WriteLine($"valid={p.Valid} length_m={Metres(p.Path?.LengthMm ?? 0)} joins_start={Joint(p.Start)} joins_end={Joint(p.End)} climb_m={Metres(p.EndHeightMm - p.StartHeightMm)} slope_percent={p.Slope:F1} full_train_kmh={Kmh(railway.FullTrainUm(p))} cut_m={Metres(p.CutMm)} fill_m={Metres(p.FillMm)}{(railway.Rules.Industry ? $" steel_t={p.Steel} earthworks_t={p.EarthworksMm / (decimal)Railway.TrackPerSteel:F2} steel_at_hand_t={p.SteelAtHand}" : "")}{Shape(p)} reason=\"{p.Error ?? "none"}\"");
+        Console.WriteLine($"valid={p.Valid} length_m={Metres(p.Path?.LengthMm ?? 0)} joins_start={Joint(p.Start)} joins_end={Joint(p.End)} climb_m={Metres(p.EndHeightMm - p.StartHeightMm)} slope_percent={p.Slope:F1} full_train_kmh={Kmh(railway.FullTrainUm(p))} cut_m={Metres(p.CutMm)} fill_m={Metres(p.FillMm)}{(railway.Rules.Industry ? $" steel_t={p.Steel} earthworks_t={p.EarthworksMm / (decimal)Railway.TrackPerSteel:F2} steel_at_hand_t={p.SteelAtHand}" : "")}{Shape(p)} mirrored={p.Mirrored} reason=\"{p.Error ?? "none"}\"");
         InYards(railway, p);
+    }
+
+    // Free track from this place that would repeat the shape of a track that joins there.
+    internal static void Mirrored(Railway railway, BuildPoint from)
+    {
+        foreach (var p in railway.Mirrored(from)) Console.WriteLine($"mirrored_track length_m={Metres(p.Path!.LengthMm)} joins_end={Joint(p.End)}{Shape(p)}");
     }
 
     // The whole plan in one line, then each of its tracks.

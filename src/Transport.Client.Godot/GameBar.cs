@@ -26,7 +26,7 @@ internal partial class GameBar : SlideBar
     [
         (Laying.Straight, Picture.Straight, "Straight", "Straight track in steps\nClick where it starts, then where it ends"),
         (Laying.Curved, Picture.Curved, "Bend", "Bend of 90 degrees in steps\nClick the start, the corner and the end. Equal lines give a circle"),
-        (Laying.Free, Picture.Free, "Free", "Free track\nClick where it starts and ends. The shortest smooth shape is chosen"),
+        (Laying.Free, Picture.Free, "Free", "Free track\nClick where it starts and ends. The shortest smooth shape is chosen.\nFrom a junction, dotted lines show the other tracks there mirrored"),
         (Laying.Beside, Picture.Beside, "Beside", "Track beside other track\nClick next to a track, then farther along it. The new track follows every bend")
     ];
     public static string Title(Tool tool) => Of(tool).Name;

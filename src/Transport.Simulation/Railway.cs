@@ -6,9 +6,9 @@ namespace Transport.Simulation;
 public readonly record struct BuildPoint(int X, int Y);
 // CutMm and FillMm tell how deep the rails lie below the land and how high above it at most. Only valid track has them.
 // Steel is the price in tonnes, and SteelAtHand what lies at yards that the track would be connected to. Earthworks are part of
-// that price and cost as much as so many millimetres of track.
+// that price and cost as much as so many millimetres of track. Mirrored track repeats the shape of other track at its junction.
 public readonly record struct Proposal(RailPath? Path, TrackPoint? Start, TrackPoint? End, string? Error,
-    long StartHeightMm = 0, long EndHeightMm = 0, long CutMm = 0, long FillMm = 0, int Steel = 0, int SteelAtHand = 0, long EarthworksMm = 0)
+    long StartHeightMm = 0, long EndHeightMm = 0, long CutMm = 0, long FillMm = 0, int Steel = 0, int SteelAtHand = 0, long EarthworksMm = 0, bool Mirrored = false)
 {
     // In percent, always positive.
     public double Slope => Path is null ? 0 : Math.Abs(EndHeightMm - StartHeightMm) * 100d / Path.LengthMm;
@@ -111,10 +111,12 @@ public sealed partial class Railway
     }
 
     // Checks a placement without changing anything. Either end may lie in open ground, at an end of track or anywhere
-    // along it. Track in open ground may point in any direction. The shortest track that fits all the rules wins.
+    // along it. Track in open ground may point in any direction. A mirror image that ends near the chosen place comes first.
+    // Otherwise the shortest track that fits all the rules wins.
     public Proposal Preview(BuildPoint from, BuildPoint to)
     {
         TrackPoint? start = Locate(from), end = Locate(to);
+        if (start is { } joint && Mirrored(joint, to).Select(p => (Proposal?)p).FirstOrDefault() is { } mirrored) return Price(mirrored);
         var a = start is { } s0 ? PoseAt(s0) : new RailPose(from.X, from.Y, 0);
         var b = end is { } e0 ? PoseAt(e0) : new RailPose(to.X, to.Y, 0);
         return Price(Choose(start, a, end, b, () => (start, end) switch

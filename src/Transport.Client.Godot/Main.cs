@@ -631,12 +631,19 @@ public partial class Main : Node3D
 
     private string PreviewFree(BuildPoint point, Vector2 pixel)
     {
+        // Mirror images of the tracks that join where this piece begins, dotted every 2 m.
+        if (anchor is { } joint) overlay.Guide(railway.Mirrored(joint).Select(p =>
+        {
+            var track = Track(p)!.Value;
+            long steps = Math.Clamp(track.Path.LengthMm / 2000, 1, 400);
+            return Enumerable.Range(0, (int)steps + 1).Select(i => track.Path.LengthMm * i / steps).Select(mm => (track.Path.PointAt(mm), track.Height(mm)));
+        }));
         if (anchor is { } from && from != point)
         {
             var proposal = railway.Preview(from, point);
             Tag(proposal);
             overlay.ShowProposal(camera, railway, Pose(proposal.Start, from), Track(proposal), pixel, proposal.Valid, proposal.Start != null);
-            string joins = proposal.End != null ? "   /   Joins track" : "";
+            string joins = proposal.Mirrored ? "   /   Mirrors the other track" : proposal.End != null ? "   /   Joins track" : "";
             return proposal.Error ?? $"{proposal.Path!.LengthMm / 1000.0:F1} m{Climb(proposal)}{InYards(proposal)}{joins}   /   Click to place";
         }
         var place = railway.Locate(anchor ?? point);
