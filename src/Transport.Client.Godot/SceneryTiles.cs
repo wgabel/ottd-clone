@@ -174,7 +174,7 @@ internal partial class SceneryTiles : Node3D
     // Says what should be visible, and what of it is in the picture and not only throws shadows into it. Keeps every tile whose content is still right.
     public void Aim(uint seed, bool pineForest, Relief land, LandShape shape, ImmutableArray<BuiltTrack> paths, Surroundings around, Rect2 view, Rect2 seen, bool wait, GullyRecipe? carving = null)
     {
-        Ground.Aim(seed, land, shape, seen, wait);
+        Ground.Aim(seed, land, shape, around.Roads, seen, wait);
         picture = new(seen.Position / Size, seen.Size / Size);
         if (Asked is { } far)
         {

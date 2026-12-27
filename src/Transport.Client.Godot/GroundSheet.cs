@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Threading.Tasks;
 using Transport.Presentation;
@@ -10,7 +11,9 @@ using Transport.World;
 internal partial class GroundSheet : MeshInstance3D
 {
     private const int Side = 256;
-    private sealed record Sheet(uint Seed, Relief Relief, LandShape Shape, Chart? Map, Surface Land, byte[] Shown)
+    // Points of the picture of old roads for each sample. Coarse sheets need more of them, or roads would look like beads.
+    private const int Finer = 4, Finest = 8;
+    private sealed record Sheet(uint Seed, Relief Relief, LandShape Shape, ImmutableArray<RoadPiece> Roads, Chart? Map, Surface Land, byte[] Shown, int Points, byte[] Drawn)
     {
         public Rect2 Area => new((float)Land.Left, (float)Land.Bottom, (float)(Side * Land.Pitch), (float)(Side * Land.Pitch));
     }
@@ -57,7 +60,7 @@ internal partial class GroundSheet : MeshInstance3D
 
     private Chart? Map => chosen < 0 ? null : charts[chosen];
 
-    public void Aim(uint seed, Relief land, LandShape shape, Rect2 view, bool wait)
+    public void Aim(uint seed, Relief land, LandShape shape, ImmutableArray<RoadPiece> roads, Rect2 view, bool wait)
     {
         var centre = view.GetCenter();
         Position = new(centre.X, 0, centre.Y);
@@ -70,7 +73,7 @@ internal partial class GroundSheet : MeshInstance3D
             Show(done.Result);
         }
         // Leaves room for splats whose middle is outside the view.
-        bool right = shown != null && shown.Seed == seed && shown.Shape == shape && shown.Map == Map;
+        bool right = shown != null && shown.Seed == seed && shown.Shape == shape && shown.Roads == roads && shown.Map == Map;
         // The workshop makes other land for the same world. The old sheet stays until the new one is ready.
         if (right && shown!.Relief == land && shown.Land.Pitch == pitch && shown.Area.Encloses(view.Grow(Splats.Reach))) return;
         // Another world or another map must not wait for a worker.
@@ -78,26 +81,27 @@ internal partial class GroundSheet : MeshInstance3D
         if (!wait && work != null) return;
         var map = Map;
         long left = (long)Math.Floor(centre.X / pitch) - Side / 2, bottom = (long)Math.Floor(centre.Y / pitch) - Side / 2;
-        work = Task.Run(() => Prepare(seed, land, shape, map, left, bottom, pitch));
+        work = Task.Run(() => Prepare(seed, land, shape, roads, map, left, bottom, pitch));
         if (!wait) return;
         Show(work.Result);
         work = null;
     }
 
-    private static Sheet Prepare(uint seed, Relief land, LandShape shape, Chart? map, long left, long bottom, double pitch)
+    private static Sheet Prepare(uint seed, Relief land, LandShape shape, ImmutableArray<RoadPiece> roads, Chart? map, long left, long bottom, double pitch)
     {
         var colors = new byte[Side * Side];
         if (map != null)
             for (int i = 0; i < colors.Length; i++)
                 colors[i] = (byte)(map.At(seed, land, (left + i % Side + 0.5) * pitch, (bottom + i / Side + 0.5) * pitch) * 255);
-        return new(seed, land, shape, map, new(seed, land, left, bottom, Side, pitch), colors);
+        int finer = pitch > Surface.Step ? Finest : Finer;
+        return new(seed, land, shape, roads, map, new(seed, land, left, bottom, Side, pitch), colors, Side * finer, OldRoads.Picture(roads, left * pitch, bottom * pitch, Side * finer, pitch / finer));
     }
 
     private void Show(Sheet sheet)
     {
         shown = sheet;
-        void Set(string name, Image.Format format, byte[] data) =>
-            paint.SetShaderParameter(name, ImageTexture.CreateFromImage(Image.CreateFromData(Side, Side, false, format, data)));
+        void Set(string name, Image.Format format, byte[] data, int side = Side) =>
+            paint.SetShaderParameter(name, ImageTexture.CreateFromImage(Image.CreateFromData(side, side, false, format, data)));
         Set("soil", Image.Format.Rgba8, sheet.Land.Soil);
         Set("flowers", Image.Format.Rg8, sheet.Land.Flowers);
         static byte[] Bytes(float[] from)
@@ -109,6 +113,7 @@ internal partial class GroundSheet : MeshInstance3D
         Set("shores", Image.Format.Rgf, Bytes(sheet.Land.Wet));
         Set("dryness", Image.Format.Rgf, Bytes(sheet.Land.Dryness));
         Set("shown", Image.Format.R8, sheet.Shown);
+        Set("roads", Image.Format.Rg8, sheet.Drawn, sheet.Points);
         paint.SetShaderParameter("corner", sheet.Area.Position);
         paint.SetShaderParameter("extent", sheet.Area.Size.X);
         // 0 without small craters.

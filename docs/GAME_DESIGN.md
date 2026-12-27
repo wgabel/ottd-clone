@@ -341,6 +341,42 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 - About a quarter of the trees and plants on it are left.
 - Grounds never meet, because places are at least 800 m apart.
 
+### Old roads
+
+Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
+
+| Field | |
+| --- | --- |
+| Name | Old roads |
+| Part of | World |
+| Purpose | Show that the places of the old world belonged together |
+| Is | Cracked roads that join the places and have partly disappeared |
+| Begins | With the world, from its seed, the land and the places |
+| Has | Its line and a condition from 0 to 100% for every 20 m |
+| Changes | Nothing. It is only a look so far |
+| Player | Looks at it and builds over it |
+| Ends | Never |
+
+- Roads join all places except scrap piles and wrecks, which are 10 in a full game. They form the shortest network that joins them all, with about 3 more links that make loops.
+- A road takes the easiest way over [buildable land](#buildable-land) and avoids going up and down. It never crosses rock or water. A place that cannot be reached has no road.
+- Existing road is cheaper than new road, so roads merge and part at junctions.
+- Roads are 6 m wide, bend with a radius of at least 15 m and climb at most 12%. They begin where the dirt tracks of a place end.
+- Roads are more worn on ruined land. About a quarter of them cannot be seen at first. Only the picture reads the condition. The road below is always complete.
+- Trees and outer buildings keep off the road that can be seen. Trees grow where it has faded.
+- Roads and track ignore each other, and roads block nothing.
+- Roads and their condition are saved.
+
+Not included: trucks, repairs, a road tool, bridges and traffic.
+
+These details were chosen during the work and not discussed with the owner beforehand:
+
+- A metre on existing road costs 0.6 of a new one. A metre up or down costs as much as 10 m on the level.
+- Loops go where they save the longest way round. At least half of a loop has to be new road.
+- Roads stay 80 m from the middle of every place, also of scrap piles and wrecks. They reach at most 600 m beyond the outermost places.
+- Chance and the ruin of the land count the same for the condition.
+- Trees keep 6 m from the middle of a visible road and buildings 13 m.
+- Roads are not on the small map.
+
 ### Trade, steel and people
 
 Approved by the project owner on 2026-12-26 and implemented as [sprint 2](ROADMAP.md#sprint-2) and [sprint 3](ROADMAP.md#sprint-3). The [README](../README.md#rebuild-the-land) lists the numbers, which may be tuned.

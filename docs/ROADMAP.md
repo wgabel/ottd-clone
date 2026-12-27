@@ -70,6 +70,10 @@ Approved on 2026-12-27 after the owner tried several versions of the window as a
 
 Approved on 2026-12-27. Implemented in the CLI with `train show` and in the Godot client. The window of a train shows its locomotive and wagons [with their contents](GAME_DESIGN.md#4-railway-traffic). The same picture in the window of a depot, and removing or moving single wagons in it, are not included.
 
+### Old roads
+
+Approved on 2026-12-27. Implemented headlessly, in the CLI with `road list` and `map render`, and in the Godot client, but not tested yet. [Old roads](GAME_DESIGN.md#old-roads) join the places of a new world and are only a look. Saves changed to format 22. Trucks, repairs, a road tool, bridges and traffic are not included.
+
 ### Sprint 1
 
 Approved on 2026-12-25. Implemented headlessly, in the CLI and in the Godot client. [Sprint 2](#sprint-2) replaced its trade, contracts and goal. It asked whether it is fun to connect places and choose cards that let you connect more. Build a line, deliver, choose a card, build further.

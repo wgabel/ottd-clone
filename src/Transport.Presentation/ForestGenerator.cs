@@ -101,7 +101,7 @@ public static class ForestGenerator
             }
             if (species is not { } kind || relief.At(x, y) is var spot && (!spot.Usable || !Planting.Holds(relief, x, y, spot, Mix(key ^ 8) / 4294967296.0, out double size))) continue;
             var tree = new Tree((int)x, (int)y, Math.Max(2, (int)Math.Round(size * Planting.TreeHeight(world.Seed, x, y, deep, Mix(variant ^ 3) / 4294967296.0))), (int)(Mix(variant ^ 4) % 360), kind, (byte)Mix(variant ^ 5));
-            if (tracks.Any(track => track.Excludes(tree)) || world.Built.Any(t => t.Path.Within(x, y, world.Setback)) || world.Sites.Any(s => s.Holds(x, y)) || world.Places.Cleared(x, y, Mix(key ^ 7)) ||
+            if (tracks.Any(track => track.Excludes(tree)) || world.Built.Any(t => t.Path.Within(x, y, world.Setback)) || world.Sites.Any(s => s.Holds(x, y)) || world.Places.Cleared(x, y, Mix(key ^ 7)) || world.Places.OnRoad(x, y, OldRoads.Trees) ||
                 world.Alignment?.Within(x, y, world.Setback) == true) continue;
             yield return tree;
         }

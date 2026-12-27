@@ -447,6 +447,31 @@ vec3 worn(vec3 c, vec2 spot, vec2 p, vec4 d, float v, float metres) {
 	return c;
 }
 
+// Old roads around the view, see OldRoads.cs. Red falls by one over 8 m to both sides of the middle and green is the condition.
+uniform sampler2D roads : repeat_disable, filter_linear;
+
+// What is left of a road: plates of its surface, and between them the earth below with two ruts. Both have the colors of the ground.
+// The worse the condition, the fewer plates and the more the land shows through, until nothing is left. Wide views keep a faint line,
+// so that track stands out.
+vec3 old_road(vec3 c, vec2 spot, vec2 p, vec4 d, float v, float metres) {
+	vec2 r = textureLod(roads, on_sheet(spot), 0.0).rg;
+	if (r.x < 0.45 || r.y <= 0.0) return c;
+	float away = (1.0 - r.x) * 8.0, left = r.y, detail = 1.0 - smoothstep(0.25, 0.8, metres), wide = smoothstep(0.4, 1.5, metres);
+	// Edges are torn by dabs and crumble more the worse the road is.
+	float edge = away + (d.b - 0.5) * 0.8 + (noise(p * 0.55 + 14.0) - 0.5) * (2.2 - 1.4 * left), seen = smoothstep(0.0, 0.15, left) * mix(1.0, 0.45, wide);
+	if (edge > 3.0) return edge < 3.6 && noise(p * 0.8 + 61.0) > 0.45 ? mix(c, earth[1], 0.35 * seen * detail) : c;
+	vec3 o = mix(c, mix(earth[1], earth[2], step(0.5, v + (d.b - 0.5) * 0.3)), 0.35 + 0.4 * left);
+	if (abs(away - 1.15) < 0.34 && noise(p * 0.45 + 8.0) > 0.34) o = mix(o, earth[1] * 0.9, 0.6 * detail);
+	float whole = mix(0.30, 0.80, left) - noise(p * 0.13 + 57.0) * 0.55 - noise(p * 0.48 + 23.0) * 0.30 - d.b * 0.15;
+	if (whole > 0.0) {
+		o = wash(stone[0], stone[1], stone[2], stone[3], v * 0.7 + 0.1, v, d.b);
+		// Cracks with grass in them, and a thin broken line of shade where a plate ends.
+		if (abs(noise(p * 0.27 + 40.0) - 0.5) < 0.022 - 0.014 * left) o = mix(o, noise(p * 0.8) > 0.5 ? grass[2] * 0.85 : stone[0] * 0.7, detail);
+		else if (whole < 0.025 && noise(p * 0.9 + 60.0) > 0.36) o = mix(o, o * tone_shade, detail);
+	}
+	return mix(c, o, seen);
+}
+
 // Strength of the ink on models, see ink.gdshader. Lines in gullies follow it.
 global uniform vec2 ink;
 
@@ -564,7 +589,7 @@ void fragment() {
 	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
 	if (layer_paint && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
 	if (dents != 0 && !rock && !dug && layer_paint) c = dented(c, at.xz, p, d, metres);
-	if (!rock && !dug && layer_paint) c = worn(c, at.xz, p, d, plain, metres);
+	if (!rock && !dug && layer_paint) c = old_road(worn(c, at.xz, p, d, plain, metres), at.xz, p, d, plain, metres);
 	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);
 	if (!rock && !dug && level > -0.24) c = layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
 	if (show_map == 1) {
