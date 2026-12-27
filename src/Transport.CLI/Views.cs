@@ -164,6 +164,12 @@ internal static class Views
                 $" waiting_s={t.WaitTicks / (decimal)GameTime.TicksPerSecond:F1}";
             string route = t.Route.IsEmpty && t.Cargo.Sum() == 0 && !s.Railway.Rules.Industry ? "" : $" route={Listed(t.Route.Select(Session.TextOf))} next_station={t.NextStation?.ToString() ?? "none"} cargo_t={Goods(t.Cargo)} capacity_t={t.Capacity}" +
                 (s.Railway.Rules.Industry ? $" coal_t={t.Coal:F2}/{Railway.TankTonnes}" : "");
+            string leaves = !t.AtStation ? "" : t.Route[t.Next].Leave switch
+            {
+                Departure.Full => $" waits_for=full_load loaded_t={t.Load.Filled}/{t.Load.Most}",
+                Departure.Timed => $" leaves_in_s={t.LeavesIn / (decimal)GameTime.TicksPerSecond:F1}",
+                _ => ""
+            };
             string reason = t.Mode switch
             {
                 TrainMode.Lost => " reason=\"No way to the destination. Start the train again once there is one.\"",
@@ -172,7 +178,7 @@ internal static class Views
             };
             Console.WriteLine($"train={t.Id} state={state} at={at}{height} destination={(t.Destination is { } goal ? $"depot{goal}" : "none")} locomotive={(t.Locomotive ? 1 : 0)} wagons={Wagons(t.Cars)}" +
                 $" length_m={Metres(t.LengthMm)} speed_kmh={Kmh(t.SpeedUm)} slope_percent={t.Slope:F1}" +
-                $" blocks={(t.Blocks.IsEmpty ? "none" : string.Join(',', t.Blocks.Select(b => b + 1)))}{route}{wait}{reason}");
+                $" blocks={(t.Blocks.IsEmpty ? "none" : string.Join(',', t.Blocks.Select(b => b + 1)))}{route}{leaves}{wait}{reason}");
         }
         if (trains.IsEmpty) Console.WriteLine("trains=0");
     }

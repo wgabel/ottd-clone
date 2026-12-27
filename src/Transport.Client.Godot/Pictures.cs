@@ -13,6 +13,8 @@ internal enum Picture
     Train, Contracts, View, Left, Right, Map, Home,
     // Time and the game.
     Pause, Play, Menu, New, Open, Save, Report, Options, Close,
+    // Six dots on what can be dragged.
+    Grip,
     // Cards.
     Wagons, Equipment, Faster, Longer, People,
     // Goods.
@@ -76,6 +78,10 @@ internal static class Pictures
             p.Box(p.Ink, 9, 13, 10, 9);
             p.Box(p.Back, 10.8f, 14.8f, 6.4f, 3);
             p.Box(p.Ink, 1, 25.4f, 26, 1.8f);
+        }),
+        [Picture.Grip] = new(Cream, p =>
+        {
+            foreach (float x in new[] { 9.5f, 18.5f }) foreach (float y in new[] { 5f, 14, 23 }) p.Disc(p.Ink, x, y, 2.8f);
         }),
         [Picture.Undo] = new(Cream, p =>
         {

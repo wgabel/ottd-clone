@@ -141,6 +141,9 @@ internal partial class PopupWindow : PanelContainer
 
     public static bool HangsOn(Control button) => button.GetTree().GetNodesInGroup(Hanging).OfType<PopupWindow>().Any(w => w.host == button);
 
+    // A window makes room while the player chooses something on the map behind it.
+    protected bool ShowsPicture { set => picture.Visible = value && shownPicture != ""; }
+
     // The most height for the body. A window ends above the bar at the bottom.
     protected virtual float Tallest => GetViewport().GetVisibleRect().Size.Y - TopBar.Tall - Top - 90 - GameBar.Tall;
     // Where a menu stands when it hangs on a button and this is its size.

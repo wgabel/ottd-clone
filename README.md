@@ -24,8 +24,19 @@ You start with a small farm of your own. Beside it are a station with 60 t of fo
 2. Take the **track** tool in the bar at the bottom and lay track from your farm past a coal mine and a steelworks, within 200 m of both. The price stands beside the pointer.
 3. Click **Buildings** and take the **station** tool. Circles show how far a place reaches. Click the track inside a circle to place a station. Track and stations may stand on the outer buildings of a place, which make room for free, but not on its middle.
 4. Take the **depot** tool from the same list and place a depot at the far end of the line. Trains turn round there.
-5. Right click to put the tool down. Click your train and choose the stations with **Add stop**. Each stop shows what the train unloads and loads there. Click a stop to change that.
-6. Press **Use route** and then **Start**. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
+5. Right click to put the tool down. Click your train and press **Create route**. Then click the stations on the map in the order of the trip. **Cargo** shows what the train unloads and loads at a stop and lets you change that.
+6. Press **Save and run**. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
+
+### Routes
+
+A train visits its stops one after another and then starts again at the first. It never reverses, so it needs a depot or a turning loop at each end of its line.
+
+- **Edit route** opens the stops. Click a station on the map or choose it from the list to add it. Drag a stop to move it.
+- **When loaded**: the train takes what is there and goes on after a few seconds.
+- **Full load**: it waits until every wagon for the goods it loads there is full. It can wait forever, and other trains cannot pass it. A new order sends it on.
+- **Set time**: it goes on loading for 10 to 300 seconds and leaves with what it has.
+- A waiting train repeats its trade once a second, so a mine takes the food as soon as it has coal to pay with.
+- **The last order wins.** **Go to depot** puts the route on hold and the train parks when it arrives. **Resume route** or a new route forgets the depot. The train keeps heading for the same station if the new route has it, and otherwise starts from the first.
 
 ### Trade
 
@@ -198,16 +209,16 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `card play N depot D [open\|covered\|flat]`, `card play N actor A` | Play a card on its target. The card Wagons needs their kind. |
 | `train create DEPOT` | Create an empty train in a depot. |
 | `train attach N locomotive\|open\|covered\|flat [COUNT]`, `train detach ...` | Change a train parked in a depot. |
-| `train route N [STOP STOP ...]` | Give a train the stops it visits again and again. `2-food+coal` unloads food and loads coal at station 2, and `2` alone means its usual orders. Without stops the route is deleted. |
-| `train send N DEPOT` | Send a train to a depot. |
-| `train stop N`, `train start N` | Brake to a stop, or start and continue. |
+| `train route N [STOP STOP ...]` | Give a train the stops it visits again and again. `2-food+coal` unloads food and loads coal at station 2, and `2` alone means its usual orders. `@full` at the end waits for a full load and `@30` for 30 seconds. The train starts at once. Without stops the route is deleted. |
+| `train send N DEPOT` | Send a train to a depot. Its route is on hold. |
+| `train stop N`, `train start N` | Brake to a stop, or start and continue. A train that was sent to a depot goes back to its route. |
 | `train remove N` | Take a train off the map. |
 | `train list` | Show each train, its speed and blocks, and what it waits for. |
 | `route find X Y X2 Y2 [--towards X3 Y3]` | Show the shortest way for a train that only moves forward. |
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
 | `map render [X Y WIDTH]` | Draw the map. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 18. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 19. Older formats are rejected while the game is in early development.
 
 ## Lay track
 

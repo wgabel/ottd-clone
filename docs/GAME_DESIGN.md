@@ -382,6 +382,10 @@ Not included: extra coal for climbing and stronger locomotives.
 
 - A train has a list of orders and can visit many stations. The player clicks a train to see and change its orders.
 - An order says how much to load and how long to wait. The train can wait for a full load or for a set time.
+- Each stop has one of three ways to leave, approved on 2026-12-27. *When loaded* leaves after the usual time. *Full load* leaves once every wagon that can carry the chosen goods is full, other kinds do not count. It can wait forever and blocks the track. It needs something to load. *Set time* leaves after 10 to 300 seconds with what it has.
+- A train that waits goes on unloading, trading and loading once a second.
+- A route repeats from its last stop to its first.
+- The last order wins. Sending a train to a depot puts its route on hold. Starting it or giving it a route cancels the trip to the depot. A new route starts the train at once. It keeps heading for the same station if the new route has it, and otherwise starts from the first stop.
 - Loading time is a variable that depends on the cargo type, the actor and global upgrades.
 - The player can order a train to return to a depot. It tries to get there.
 - If no track leads to the destination, because the track was changed or the destination was demolished, the train logs this, goes to the nearest station and stops there. The same rule applies to a station and to a depot.

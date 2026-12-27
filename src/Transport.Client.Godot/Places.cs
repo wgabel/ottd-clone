@@ -27,6 +27,9 @@ internal partial class Places : Node3D
     private Relief? land;
     private int[] looks = [];
     private bool far, narrow = true;
+    // Stations stand out while the player chooses one, and fade while the player chooses something else.
+    public bool Picking { get; set; }
+    public bool Faded { get; set; }
     public int Actors => actors.Count;
     public int Smoking => chimneys.Count;
     public int Stations => stationNames.Count(n => n.Visible);
@@ -154,7 +157,7 @@ internal partial class Places : Node3D
         {
             if (railway.StationWith(id) is not { } station) continue;
             var goods = narrow ? railway.GoodsAt(station).Select((t, r) => (t, r)).Where(g => g.t > 0).Select(g => $"\n{g.t} t {((Resource)g.r).Name()}") : [];
-            Write(stationNames, shown++, $"S{id}{string.Concat(goods)}", at + Vector3.Up * 12, id == opened);
+            Write(stationNames, shown++, $"S{id}{string.Concat(goods)}", at + Vector3.Up * 12, id == opened || Picking, Faded);
         }
         Hide(stationNames, shown);
     }
@@ -177,7 +180,7 @@ internal partial class Places : Node3D
 
     private static void Hide(List<Label3D> labels, int from) { for (int i = from; i < labels.Count; i++) labels[i].Hide(); }
 
-    private void Write(List<Label3D> labels, int index, string text, Vector3 at, bool chosen)
+    private void Write(List<Label3D> labels, int index, string text, Vector3 at, bool chosen, bool faded = false)
     {
         if (index == labels.Count)
         {
@@ -190,7 +193,8 @@ internal partial class Places : Node3D
         }
         var label = labels[index];
         if (label.Text != text) label.Text = text;
-        (label.Position, label.Modulate, label.FontSize) = (at, chosen ? Chosen : Calm, chosen ? 42 : 34);
+        (label.Position, label.Modulate, label.FontSize) = (at, chosen ? Picking ? Ui.Lit : Chosen : faded ? new(Calm, 0.3f) : Calm, chosen ? 42 : 34);
+        label.OutlineModulate = new(Ui.Dark, faded ? 0.3f : 1);
         label.Show();
     }
 }
