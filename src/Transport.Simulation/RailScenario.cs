@@ -55,7 +55,7 @@ public sealed record RailScenario
     public bool Industry { get; init; }
     // How many People cards the player has to play.
     public int PeopleGoal { get; init; } = 10;
-    // Tonnes at the player's first station.
+    // Tonnes at the player's first yard.
     public int StartFood { get; init; } = 60;
     public int StartCoal { get; init; } = 40;
     public int StartSteel { get; init; } = 40;
@@ -65,7 +65,7 @@ public sealed record RailScenario
     public int StartWagons { get; init; }
     // The most wagons in one train before any cards. Null means no limit.
     public int? WagonLimit { get; init; }
-    // Seconds a train stands at a station.
+    // Seconds a train stands at a yard.
     public int StopTime { get; init; } = 5;
 
     // The complete game. Trade from a small farm of your own up to people for every place.

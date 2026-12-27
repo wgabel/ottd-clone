@@ -5,7 +5,7 @@ namespace Transport.Simulation;
 
 public readonly record struct BuildPoint(int X, int Y);
 // CutMm and FillMm tell how deep the rails lie below the land and how high above it at most. Only valid track has them.
-// Steel is the price in tonnes, and SteelAtHand what lies at stations that the track would be connected to. Earthworks are part of
+// Steel is the price in tonnes, and SteelAtHand what lies at yards that the track would be connected to. Earthworks are part of
 // that price and cost as much as so many millimetres of track.
 public readonly record struct Proposal(RailPath? Path, TrackPoint? Start, TrackPoint? End, string? Error,
     long StartHeightMm = 0, long EndHeightMm = 0, long CutMm = 0, long FillMm = 0, int Steel = 0, int SteelAtHand = 0, long EarthworksMm = 0)
@@ -55,7 +55,7 @@ public sealed partial class Railway
 
     private void Change(ImmutableArray<RailTrack> tracks, ImmutableArray<RailSignal> signals)
     {
-        Map = new(tracks, signals, Stations.Select(s => s.At));
+        Map = new(tracks, signals, Yards);
         (Tracks, Signals) = (tracks, signals);
         Renumber();
     }
@@ -221,7 +221,6 @@ public sealed partial class Railway
     // Why new track cannot join a place on existing track, or null. Open ground bars nothing.
     private string? Barred(TrackPoint? joint) => joint is not { } j ? null :
         Signals.Any(s => s.At == j) ? "Remove the signal at this point first" :
-        Stations.Any(s => s.At == j) ? "A station stands here" :
         Depots.Any(d => d.At == j) ? "A depot stands at this end of track" :
         Occupied(j) ? Busy : null;
 
@@ -302,6 +301,7 @@ public sealed partial class Railway
             // The build area is convex, so a straight between two inside points stays inside.
             bool safe = path.Spans.Length == 1 && path.Spans[0].Curvature == 0 ||
                 Inside(centre.X - reach, centre.Y - reach) && Inside(centre.X + reach, centre.Y + reach);
+            safe = safe && !Yards.Any(y => y.FromGoods(centre.X, centre.Y) <= Yard.GoodsGap + reach);
             for (int i = 0; safe && i < Tracks.Length; i++)
                 safe = !Tracks[i].Path.Within(centre.X, centre.Y, Rules.TrackSpacing + reach);
             if (safe) return null;
@@ -311,6 +311,7 @@ public sealed partial class Railway
                 long d = Math.Min(mm, index * 500);
                 var p = path.PointAt(d);
                 if (!Inside(p.X, p.Y)) return "Outside build area";
+                if (Yards.FirstOrDefault(y => y.FromGoods(p.X, p.Y) < Yard.GoodsGap) is { } yard) return $"The goods of freight yard {yard.Id} are in the way";
                 bool open = d == 0 && start == null || d == mm && end == null;
                 for (int i = 0; i < Tracks.Length; i++)
                     if ((open || !Joined(i, d)) && Tracks[i].Path.Within(p.X, p.Y, Rules.TrackSpacing)) return "Track overlap";
@@ -385,7 +386,7 @@ public sealed partial class Railway
     private string? Place(Proposal plan)
     {
         if (!plan.Valid) return plan.Error;
-        PayTrack(StationsFrom(Joined(plan)), plan.Steel, plan.Path!.LengthMm + plan.EarthworksMm);
+        PayTrack(YardsFrom(Joined(plan)), plan.Steel, plan.Path!.LengthMm + plan.EarthworksMm);
         Change(Tracks.Add(new(plan.Path!, plan.Start, plan.End, plan.StartHeightMm, plan.EndHeightMm)), Signals);
         return null;
     }
@@ -396,7 +397,6 @@ public sealed partial class Railway
         if (Tracks.IsEmpty) return "Nothing to undo.";
         if (Signals.Any(s => s.At.Track == Tracks.Length - 1)) return "Remove the signals on the latest track first.";
         if (Depots.Any(d => d.At.Track == Tracks.Length - 1)) return "Remove the depot on the latest track first.";
-        if (Stations.Any(s => s.At.Track == Tracks.Length - 1)) return "Remove the station on the latest track first.";
         if (Map.Pieces.Any(p => p.Track == Tracks.Length - 1 && !IsFree(p.Block))) return Busy;
         ReturnTrack(Tracks.Length - 1, WorthMm(Tracks[^1]));
         Change(Tracks.RemoveAt(Tracks.Length - 1), Signals);
@@ -408,7 +408,7 @@ public sealed partial class Railway
     {
         if (Nearest(point) is not { } at) return (null, $"No track within {Rules.Snap} m.");
         if (Map.Sides(at) != null)
-            return (at, Signals.Any(s => s.At == at) ? "There is already a signal here." : Stations.Any(s => s.At == at) ? "A station stands here." : "Place the signal beside the junction or end of track, not on it.");
+            return (at, Signals.Any(s => s.At == at) ? "There is already a signal here." : "Place the signal beside the junction or end of track, not on it.");
         return (at, Occupied(at) ? Busy : null);
     }
 

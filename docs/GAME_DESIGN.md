@@ -109,7 +109,7 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
 Approved by the owner on 2026-12-26.
 
 - A map of water lowers the plain into gentle hollows. Land below the water is a lake. All lakes have one level, and they fade out towards mountains.
-- Nothing can be built on water: no track, depots, signals, stations or places. Track may reach the shore. There are no banks through shallow water.
+- Nothing can be built on water: no track, depots, signals, freight yards or places. Track may reach the shore. There are no banks through shallow water.
 - The player chooses the amount when creating a world: none, few, medium or many, about 0, 3, 6 or 12% of the plain. Medium is the default.
 - The first places of a new game never have a lake straight between them, the same rule as for mountains.
 - Swamps are a look, like forests. They grow on low land where moisture is highest, often beside lakes. They do not affect the game, and anything can be built there.
@@ -160,7 +160,7 @@ All actors share one model and differ only in a table of values.
 | Stat | Meaning |
 | --- | --- |
 | Kind, name, place | Fixed when the world is created |
-| Footprint and reach | The ground it covers, where no track can go, and how far away a station can serve it |
+| Footprint and reach | The ground it covers, where no track can go, and how far away a freight yard can serve it |
 | People | Those who live and work there |
 | Stock | Amount of each good, with a storage limit |
 | Condition | 0 to 100%, from ruined to restored |
@@ -182,7 +182,7 @@ Condition does not wear down. Delivered tools raise it. Only trains move goods. 
 
 ### Living and dormant actors
 
-A **living** actor works from the start. A **dormant** actor has no people and produces nothing until the player wakes it. The player can see and inspect it, builds a station within its reach, starts a salvage project and delivers the workers, food and tools it asks for. It then works while it has workers and food, until its deposit is empty. What it produces belongs to the player, because nobody lives there and the player started the project. Living actors keep their own goods and barter.
+A **living** actor works from the start. A **dormant** actor has no people and produces nothing until the player wakes it. The player can see and inspect it, builds a freight yard within its reach, starts a salvage project and delivers the workers, food and tools it asks for. It then works while it has workers and food, until its deposit is empty. What it produces belongs to the player, because nobody lives there and the player started the project. Living actors keep their own goods and barter.
 
 ### How the set of actors changes
 
@@ -252,8 +252,8 @@ Approved by the project owner on 2026-12-26 and implemented as [sprint 2](ROADMA
 The main loop is to fetch a resource from a producer and decide what to do with it: trade it, build with it or store it for later.
 
 - **Nothing is free.** A producer hands over goods only for goods that it needs, at a fixed price and on the spot. A place keeps what it was given. What it cannot pay for stays on the train.
-- **Start.** The player has a depot, a piece of track, a train, a station with some food, coal and steel and a small farm. The farm gives a little food for nothing, so a mistake costs time and never the game.
-- **Stockpiles.** Every station stores the player's goods. Payment without a suitable wagon waits there.
+- **Start.** The player has a depot, a piece of track, a train, a freight yard with some food, coal and steel and a small farm. The farm gives a little food for nothing, so a mistake costs time and never the game.
+- **Stockpiles.** Every freight yard stores the player's goods. Payment without a suitable wagon waits there.
 - **Producers.** Mines produce without end. Scrap piles and wrecks run out and disappear.
 - **Wagons.** Each kind carries only its own goods.
 - **Orders.** The player chooses for every stop what to unload and load.
@@ -278,7 +278,7 @@ Cards come only from completed contracts and from cities. Each is dragged onto i
 
 ## 4. Railway traffic
 
-Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and trains are [implemented](ROADMAP.md#traffic-model). Simple stations and repeating routes are part of [sprint 1](ROADMAP.md#sprint-1). Full orders, wreckage and the game log are not implemented. The block and signal principles follow OpenTTD.
+Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and trains are [implemented](ROADMAP.md#traffic-model). Freight yards and repeating routes are part of [sprint 1](ROADMAP.md#sprint-1). Full orders, wreckage and the game log are not implemented. The block and signal principles follow OpenTTD.
 
 ### Trains and depots
 
@@ -292,8 +292,8 @@ Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and 
 
 ### Track, blocks and signals
 
-- **Track** is a map of connections between junctions, stations and depots. It changes only through construction. There is no stored list of every possible route, because the number of routes doubles with each passing loop in a row.
-- Junctions and ends divide track into parts. The player removes a whole part, or only a stretch of track. A station, signal or depot protects what it stands on, and an occupied block cannot be changed.
+- **Track** is a map of connections between junctions, freight yards and depots. It changes only through construction. There is no stored list of every possible route, because the number of routes doubles with each passing loop in a row.
+- Junctions and ends divide track into parts. The player removes a whole part, or only a stretch of track. A signal or depot protects what it stands on, and an occupied block cannot be changed.
 - A **block** is all connected track, including junctions, up to the nearest signals. It is either free or occupied. Track without signals is one block. A signal in the middle of a line divides it into two.
 - A **signal** is a boundary between blocks. It is green when the block behind it is free and red otherwise. It makes no decisions.
 - A **one-way signal** is the same signal, but trains cannot pass it from the other side.
@@ -344,19 +344,46 @@ Not included: extra coal for climbing and stronger locomotives.
 
 ### Orders
 
-- A train has a list of orders and can visit many stations. The player clicks a train to see and change its orders.
+- A train has a list of orders and can visit many freight yards. The player clicks a train to see and change its orders.
 - An order says how much to load and how long to wait. The train can wait for a full load or for a set time.
 - Loading time is a variable that depends on the cargo type, the actor and global upgrades.
 - The player can order a train to return to a depot. It tries to get there.
-- If no track leads to the destination, because the track was changed or the destination was demolished, the train logs this, goes to the nearest station and stops there. The same rule applies to a station and to a depot.
-- If it cannot reach any station either, it stops and logs an error.
+- If no track leads to the destination, because the track was changed or the destination was demolished, the train logs this, goes to the nearest freight yard and stops there. The same rule applies to a yard and to a depot.
+- If it cannot reach any yard either, it stops and logs an error.
 - A train stopped for lack of a way does not resume by itself, even if a way exists again. The player starts it with the button.
-- A train ignores stations where it has no order to stop and passes through them.
+- A train ignores freight yards where it has no order to stop and passes through them.
 
-### Stations and areas of effect
+### Freight yards
 
-- A station can stand by any map actor that is next to track.
-- Every actor has an area of effect and can act within it. A sawmill with trees in its area can produce wood. A station built by the player within reach of that sawmill can accept its wood for loading.
+Approved by the project owner on 2026-12-27 and implemented. They replace stations, which looked like stops for passengers and served only one track.
+
+| Freight yard | |
+| --- | --- |
+| Part of | Railway |
+| Purpose | Load and unload trains, and bring several lines to one place |
+| Is | A level area of 80 x 45 m with one stock of the player's goods and room for three tracks |
+| Begins | When the player clicks beside a track. The goods lie on the side of the click |
+| Changes | The cargo of trains that stop there and its own stock |
+| Takes | What trains unload and what the actor in reach pays |
+| Gives | What trains load, coal for locomotives and steel for building |
+| Ends | When the player removes it. It must be empty and no route may use it |
+
+1. It serves every track that enters at one short end and leaves at the other. Junctions must be outside.
+2. A train stops with its front at the far end, so its wagons stand beside the goods.
+3. An order names the yard and not a track. The train takes the shortest free way to any of its tracks, as at every junction.
+4. It needs nearly level ground, and its tracks lie on that ground. "Nearly" means 2 m.
+5. Its tracks are ordinary track and can be removed like any other. The yard and its goods stay.
+
+- It trades with the actor within 120 m. Without one it only stores goods.
+- Lines that never touch share the stock of a yard. If all of its tracks are taken, a train waits.
+- For more than three tracks the player builds a second yard, which has its own stock.
+- The longest trains stick out of the yard and still load completely.
+- A yard costs nothing. New track cannot cross its goods.
+- The marks where trains stop follow from the track. The player never places them.
+
+### Areas of effect
+
+Every actor has an area of effect and can act within it. A sawmill with trees in its area can produce wood. A freight yard built by the player within reach of that sawmill can accept its wood for loading.
 
 ### Game log
 
@@ -374,14 +401,14 @@ As a temporary solution, the player can remove a train from the map together wit
 
 Ask the project owner before implementing any of these.
 
-- What replaces removing a train that is blocked head-on. The leading idea is that trains can reverse very slowly, back to the previous station, so the player can build a way around. This would change the forward-only rule.
+- What replaces removing a train that is blocked head-on. The leading idea is that trains can reverse very slowly, back to the previous yard, so the player can build a way around. This would change the forward-only rule.
 - Whether wreckage keeps its blocks occupied until it is cleared, and whether a collision damages the track.
 - What happens when a train is too heavy for its locomotive, and whether a train can later have more than one.
 - How trees that a sawmill uses are represented and whether they run out. Forests are decoration today.
 
 Ideas for later:
 
-- An order that waits for another train to unload before loading. Waiting until the station has the cargo would give a similar result without trains knowing about each other.
+- An order that waits for another train to unload before loading. Waiting until the yard has the cargo would give a similar result without trains knowing about each other.
 
 ## 5. Resources, inventories and storage
 
@@ -428,7 +455,7 @@ Approved by the owner on 2026-12-26.
 | Is | A higher price for track that lies away from the land |
 | Begins | When track is built |
 | Changes | The price of the Track |
-| Takes | Steel from connected stations, like track |
+| Takes | Steel from connected freight yards, like track |
 | Gives | The steel back when the track is removed |
 | Ends | With its track |
 
@@ -448,13 +475,13 @@ Inventories have finite, configurable capacity. Construction projects can upgrad
 
 Operations are load, unload, transfer, consume, produce and lose. Each needs physical access, enough stock, room at the destination and permission. Each happens completely or not at all for the amount moved.
 
-When a warehouse is full, the train unloads what fits. The rest stays aboard and the train leaves with it (*proposed*), so one full warehouse does not block a station. Production slows or stops when its output does not fit. Nothing is silently thrown away. A capacity reduction must say what happens to the excess.
+When a warehouse is full, the train unloads what fits. The rest stays aboard and the train leaves with it (*proposed*), so one full warehouse does not block a yard. Production slows or stops when its output does not fit. Nothing is silently thrown away. A capacity reduction must say what happens to the excess.
 
 Example: the player loads 100 t of coal at a mine that agreed to it. The coal is now the player's. They unload 80 t into a city that needs it for a contract. Those 80 t now belong to the city. The other 20 t stay aboard and can go to the player's warehouse, to another city that accepts coal or to a project.
 
 Stock, capacity, production and consumption rates, forecast depletion, accepted cargo and what an actor offers for trade must be inspectable.
 
-Trains load and unload at stations. See [stations and areas of effect](#stations-and-areas-of-effect).
+Trains load and unload in [freight yards](#freight-yards).
 
 ## 6. Unified operational supply and production
 
@@ -660,7 +687,7 @@ The existing roadmap remains an engineering sequence, not evidence that these ga
 
 ## 15. Incremental validation scope
 
-1. Generic actors and finite inventories: stations, loading and unloading, ownership by place, permission to unload, capacity, conservation.
+1. Generic actors and finite inventories: freight yards, loading and unloading, ownership by place, permission to unload, capacity, conservation.
 2. Unified processes: baseline/enhanced mine, food depletion, steel transformation, finite salvage and local energy; people and animals as passengers.
 3. Barter and transport: player yard, multiple suppliers, lost cargo, partial loading/unloading.
 4. Contracts: procurement and transportation, partial delivery, replacement of lost cargo, failure and penalty, physical reward, access reward; run identical economy with contracts disabled.

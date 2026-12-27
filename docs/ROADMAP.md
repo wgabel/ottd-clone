@@ -8,7 +8,7 @@ Verify each construction milestone in an empty open world and an explicitly boun
 
 ## Starting point
 
-The CLI runs the headless `Transport.Persistence.Session` with one tick clock and one save format. The traffic model is being replaced, see [below](#traffic-model). The Godot client shows and builds track, signals and blocks. It places depots, assembles and sends trains, and shows them between ticks. It draws trees and rails in 256 m tiles that workers prepare, so moving the camera does not rebuild the scene. Worlds have [gentle hills](GAME_DESIGN.md#gentle-hills) and [mountains](GAME_DESIGN.md#hills-and-mountains). Track may climb, which slows trains, and earthworks cost steel. How fast mountains are drawn has not been measured on a real graphics card. Benchmark the linear clearance scan and rebuilding the whole map after each edit before scaling the world. The first [sprint](#sprint-1) adds actors, stations, contracts and cards. Windows export verification remains open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and curved grade comparisons remain pending.
+The CLI runs the headless `Transport.Persistence.Session` with one tick clock and one save format. The traffic model is being replaced, see [below](#traffic-model). The Godot client shows and builds track, signals and blocks. It places depots, assembles and sends trains, and shows them between ticks. It draws trees and rails in 256 m tiles that workers prepare, so moving the camera does not rebuild the scene. Worlds have [gentle hills](GAME_DESIGN.md#gentle-hills) and [mountains](GAME_DESIGN.md#hills-and-mountains). Track may climb, which slows trains, and earthworks cost steel. How fast mountains are drawn has not been measured on a real graphics card. Benchmark the linear clearance scan and rebuilding the whole map after each edit before scaling the world. The first [sprint](#sprint-1) adds actors, freight yards, contracts and cards. Windows export verification remains open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and curved grade comparisons remain pending.
 
 **Platform** — Windows desktop first. Godot 4 .NET with Forward+ is the selected graphical client. No browser build. Keep the simulation, CLI and text renderer independent of Godot.
 
@@ -50,9 +50,13 @@ Approved on 2026-12-26 and implemented headlessly, in the CLI and in the Godot c
 
 ### Track beside track
 
-Approved on 2026-12-26 and implemented headlessly, in the CLI and in the Godot client. **Beside** follows existing track at a distance of 10 m, and **double** lays two straight or curved tracks at once. The distance is a rule of the world. Both make [ordinary track](../README.md#lay-track). The owner also decided that stations connected to the followed track pay for the new one, because it often begins in open ground.
+Approved on 2026-12-26 and implemented headlessly, in the CLI and in the Godot client. **Beside** follows existing track at a distance of 10 m, and **double** lays two straight or curved tracks at once. The distance is a rule of the world. Both make [ordinary track](../README.md#lay-track). The owner also decided that freight yards connected to the followed track pay for the new one, because it often begins in open ground.
 
 Ideas for later, each of which needs its own approval: a tool that places signals at even distances, stamps for turning loops and one-way roundabouts, and tracks that cross.
+
+### Freight yards
+
+Approved on 2026-12-27 and implemented headlessly, in the CLI and in the Godot client. [Freight yards](GAME_DESIGN.md#freight-yards) replaced the stations of sprint 1. Several tracks and separate lines can use one yard, and saves changed to format 19.
 
 ### Sprint 1
 
@@ -62,8 +66,8 @@ Approved on 2026-12-25. Implemented headlessly, in the CLI and in the Godot clie
 | --- | --- |
 | Resource | Coal, iron and steel |
 | Actor | Coal mine, iron mine, steelworks and a city that uses steel |
-| Station | Built beside track. A train there loads from and unloads to the actor next to it. |
-| Train | Repeats its route between stations by itself. One kind of wagon carries everything. |
+| Freight yard | Built beside track. A train there loads from and unloads to the actor next to it. |
+| Train | Repeats its route between freight yards by itself. One kind of wagon carries everything. |
 | Contract | Each steelworks and city always asks for an amount of something, and for more each time |
 | Card | A completed contract lets the player choose one of three. It is dragged onto its target. |
 | Goal | Deliver 500 t of steel to the city. The game shows how long it took. |
@@ -78,7 +82,7 @@ These choices were made while building:
 - A train stops for 5 seconds and does not wait for a full load.
 - Actors take any amount of what they use. With a limit, a train that carries only iron would wait for good at a steelworks without coal. Only what an actor makes has a limit of 200 t.
 - Mines begin with 60 t, so the first train finds something.
-- A station serves the nearest actor within 120 m.
+- A freight yard serves the nearest actor within 120 m.
 - Trains turn round in depots on their way.
 
 The numbers should let a game last 30 to 60 minutes and are not tuned. A simple automatic player with one locomotive needed 72, 90 and 150 minutes of game clock on three maps at normal speed. Its first card came after 3 to 6 minutes.
@@ -90,8 +94,8 @@ Approved on 2026-12-26. Implemented headlessly, in the CLI and in the Godot clie
 These choices were made while building and wait for the owner's opinion:
 
 - Track cards, wagon cards and what is left of a started tonne of steel become spare parts, which are used before steel.
-- Steel from removed track and wagons goes to the connected station with the lowest number. Without one the parts become spare.
-- Stations, depots and signals cost nothing. Stations store any amount and can stand anywhere on track. One that holds goods cannot be removed.
+- Steel from removed track and wagons goes to the connected freight yard with the lowest number. Without one the parts become spare.
+- Freight yards, depots and signals cost nothing. Yards store any amount and can stand anywhere on nearly level ground. One that holds goods cannot be removed.
 - At a stop a train first unloads and trades, then the locomotive takes coal and then the wagons are loaded.
 - At most three contracts wait to be accepted. The first comes after 3 to 7 minutes and the others about 10 minutes apart. They ask for 60 to 120 t, and only for goods that never run out.
 - Trains reach 72 km/h instead of 36, because the first test games took five hours. 1 t of coal lasts 3 km, because trains ran out at 2.
@@ -121,7 +125,7 @@ Two likely causes have not been tested alone. One chain may yield too little ste
 
 These things came up while building and wait for the owner's opinion:
 
-- Goods that the city does not need yet stay in the player's station beside it, as with every other place. The city does not take them later by itself. A train must load them and bring them back.
+- Goods that the city does not need yet stay in the player's freight yard beside it, as with every other place. The city does not take them later by itself. A train must load them and bring them back.
 - Usual orders are fixed when a stop is added. A new need of the city does not change a route, but a message tells the player.
 - Ten steps of growth change how the city looks. After that it stays the same.
 

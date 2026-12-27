@@ -8,7 +8,7 @@ using Resource = Transport.Simulation.Resource;
 internal enum Picture
 {
     // Tools and what they build.
-    Track, Signal, Buildings, Station, Depot, Remove, Undo, Straight, Curved, Free, Beside, Double,
+    Track, Signal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Double,
     // Lists and views.
     Train, Contracts, View, Left, Right, Map, Home,
     // Time and the game.
@@ -58,14 +58,15 @@ internal static class Pictures
             foreach (float x in new[] { 4f, 11.5f, 19 }) p.Box(p.Back, x, 16, 5, 8);
             p.Box(p.Ink, 0, 25, 28, 2.4f);
         }),
-        // A roof over a platform with a waiting crate, beside a rail.
-        [Picture.Station] = new(Yellow, p =>
+        // A crane over a heap of goods, beside a rail.
+        [Picture.Yard] = new(Yellow, p =>
         {
-            p.Fill(p.Ink, 1, 9, 5, 3, 23, 3, 27, 9);
-            p.Box(p.Ink, 5, 9, 2.4f, 11);
-            p.Box(p.Ink, 20.6f, 9, 2.4f, 11);
-            p.Box(p.Color(Orange), 10.5f, 13, 7, 7);
-            p.Box(p.Ink, 1, 20, 26, 3);
+            p.Box(p.Ink, 1, 2, 26, 3.6f);
+            p.Box(p.Ink, 3.4f, 5, 2.6f, 18);
+            p.Box(p.Ink, 22, 5, 2.6f, 18);
+            p.Box(p.Ink, 13.2f, 5, 1.6f, 5);
+            p.Box(p.Color(Orange), 10.5f, 9, 7, 4);
+            p.Fill(p.Ink, 8, 23, 11.5f, 16.5f, 16.5f, 16.5f, 20, 23);
             p.Box(p.Ink, 1, 25.4f, 26, 1.8f);
         }),
         // A shed with a locomotive looking out of its gate.

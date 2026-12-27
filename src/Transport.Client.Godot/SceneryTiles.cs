@@ -355,7 +355,7 @@ internal partial class SceneryTiles : Node3D
 
         Content Done()
         {
-            foreach (var track in snapshot.Built) Track(batches, track, bounds);
+            foreach (var track in snapshot.Built.Where(t => t.Rails)) Track(batches, track, bounds);
             return new([.. batches.Select(b => b.ToArray())], count, new(shaped, bounds, detail));
         }
         float Height(double x, double y) => (float)shaped.At(x, y).Height;

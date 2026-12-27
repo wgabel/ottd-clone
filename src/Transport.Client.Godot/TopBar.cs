@@ -134,7 +134,7 @@ internal partial class TopBar : SlideBar
     private void ShowGoods(Railway railway)
     {
         var industry = railway.Industry;
-        var stores = railway.Stations.Select(s => (Station: s, Goods: railway.GoodsAt(s))).ToArray();
+        var stores = railway.Yards.Select(s => (Yard: s, Goods: railway.GoodsAt(s))).ToArray();
         foreach (var r in Industry.Resources)
         {
             this[Pictures.Of(r)].Words = $"{r.ToString().ToUpperInvariant()} {stores.Sum(s => s.Goods[(int)r])} t";
@@ -145,7 +145,7 @@ internal partial class TopBar : SlideBar
         if (!stock.Visible) return;
         (string Name, string Amount)[] lines =
         [
-            .. stores.Where(s => s.Goods[(int)shown] > 0).Select(s => ($"S{s.Station.Id}   {railway.ActorAt(s.Station)?.Kind.Title() ?? "Stockpile"}", $"{s.Goods[(int)shown]} t")),
+            .. stores.Where(s => s.Goods[(int)shown] > 0).Select(s => ($"Yard {s.Yard.Id}   {railway.ActorAt(s.Yard)?.Kind.Title() ?? "Stockpile"}", $"{s.Goods[(int)shown]} t")),
             .. shown == Resource.Steel ? Spare(industry) : []
         ];
         // Built again only after something has changed.
@@ -156,7 +156,7 @@ internal partial class TopBar : SlideBar
         kind.Shown = Pictures.Of(shown);
         places.AddChild(Ui.Label($"{shown} {stores.Sum(s => s.Goods[(int)shown])} t", 24));
         places.AddChild(Ui.Rule(false));
-        if (lines.Length == 0) places.AddChild(Ui.Label("None at your stations", 0, Ui.Quiet));
+        if (lines.Length == 0) places.AddChild(Ui.Label("None at your freight yards", 0, Ui.Quiet));
         foreach (var (name, amount) in lines)
         {
             var row = new HBoxContainer();

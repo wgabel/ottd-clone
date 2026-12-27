@@ -61,4 +61,7 @@ internal sealed class LandTile
 internal static class Scenery
 {
     public static BuiltTrack Of(Transport.Simulation.RailTrack track) => new(track.Path, track.StartHeightMm, track.EndHeightMm);
+    // All track, and the level ground of freight yards.
+    public static IEnumerable<BuiltTrack> Of(Transport.Simulation.Railway railway) => railway.Tracks.Select(Of)
+        .Concat(railway.Yards.SelectMany(y => y.Ground.Select(line => new BuiltTrack(line, y.HeightMm, y.HeightMm, false))));
 }

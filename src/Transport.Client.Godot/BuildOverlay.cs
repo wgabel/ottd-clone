@@ -14,7 +14,7 @@ public partial class BuildOverlay : Node2D
     // Free of the green and red that mark a proposal. Neighbouring blocks never share a color while one is left.
     private static readonly Color[] BlockColors =
         [new("ffda66"), new("5aa9ff"), new("ff7ad9"), new("ff9a3c"), new("b48cff"), new("f4f4f4"), new("46d6ee")];
-    private static readonly Color Ink = new("112536"), Joined = new("ffce56");
+    private static readonly Color Ink = new("112536"), Joined = new("ffce56"), Floor = new("f2ead8");
 
     private Camera3D camera = null!;
     private (RailPose Pose, double Height)? start;
@@ -35,11 +35,17 @@ public partial class BuildOverlay : Node2D
 
     // Places where the chosen tool can work.
     public void Mark(IEnumerable<(RailPose Pose, double Height)> places) => marks = [.. places.Select(p => Lift(p.Pose, p.Height))];
-    // Circles on the land around actors, within which a station serves them.
+    // Circles on the land around actors, within which a yard serves them.
     private ImmutableArray<Vector3[]> circles = [];
     public int CirclesShown => circles.Length;
     public void Circle(IEnumerable<Vector3> middles, float radius) => circles = [.. middles.Select(m =>
         Enumerable.Range(0, 49).Select(i => m + new Vector3(MathF.Cos(i * Mathf.Tau / 48), 0, MathF.Sin(i * Mathf.Tau / 48)) * radius).ToArray())];
+    // The outline of a yard that is being placed or pointed at, and the tracks where trains could stop once it or new track is built.
+    private (Vector3[] Corners, bool Allowed)? yard;
+    private ImmutableArray<Vector3[]> floors = [];
+    public int FloorsShown => floors.Length;
+    public void Outline(Yard? shown = null, bool allowed = true) => yard = shown == null ? null : ([.. shown.Corners.Select(c => Lift(c, shown.HeightMm / 1000d))], allowed);
+    public void Floors(RailMap map, IEnumerable<YardTrack> tracks) => floors = [.. tracks.Select(t => map.Along(t, 16).Select(p => Lift(p.Pose, p.HeightMm / 1000d)).ToArray())];
     private Railway railway = null!;
     private ImmutableArray<(Vector3[] Line, int Color)> lines = [];
     private ImmutableArray<(Vector3 At, Vector3 Ahead, RailSignal Signal)> signals = [];
@@ -190,6 +196,25 @@ public partial class BuildOverlay : Node2D
             var centre = camera.UnprojectPosition(place);
             DrawArc(centre, 13, 0, Mathf.Tau, 32, Ink, 6, true);
             DrawArc(centre, 13, 0, Mathf.Tau, 32, Joined, 3, true);
+        }
+        if (yard is var (corners, allowed))
+        {
+            Vector2[] points = [.. corners.Append(corners[0]).Select(p => camera.UnprojectPosition(p))];
+            DrawPolyline(points, Ink, 6, true);
+            DrawPolyline(points, allowed ? Joined : Ui.Refused, 3, true);
+        }
+        // The loading floor with a bar where the front of a train stops at either end.
+        foreach (var floor in floors)
+        {
+            Vector2[] points = [.. floor.Select(p => camera.UnprojectPosition(p))];
+            DrawPolyline(points, Ink, 15, true);
+            DrawPolyline(points, Floor, 11, true);
+            foreach (var (tip, next) in new[] { (points[0], points[1]), (points[^1], points[^2]) })
+            {
+                var across = (tip - next).Normalized().Orthogonal() * 12;
+                DrawLine(tip - across * 1.15f, tip + across * 1.15f, Ink, 9, true);
+                DrawLine(tip - across, tip + across, Floor, 4, true);
+            }
         }
         foreach (var guide in guides)
         {

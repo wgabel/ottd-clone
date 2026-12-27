@@ -81,7 +81,7 @@ internal static class Models
     }
     public static void Junk(Sketch s, float x, float y, float z, float size) =>
         s.Box(Sketch.At(x, y, z, s.Next(0, 3), s.Next(-0.7f, 0.7f), s.Next(-0.7f, 0.7f)), new(size, size * s.Next(0.15f, 0.5f), size * s.Next(0.4f, 0.8f)), s.Pick("9b6a50", "7d8790", "84473a", "6b6470"), Stuff.Rust, 0.08f, 0.8f);
-    private static string Heap(Resource kind) => kind == Resource.Coal ? "3b3540" : "7a5a48";
+    public static string Heap(Resource kind) => kind == Resource.Coal ? "3b3540" : "7a5a48";
 
     public static (ArrayMesh Near, ArrayMesh Far) Wagon(WagonKind kind)
     {
@@ -129,18 +129,6 @@ internal static class Models
         var s = new Sketch(71) { Wobble = 0.04f, Own = p.Footing };
         s.Tube(Sketch.At(0, -0.22f, 0), 0.3f, 0.5f, 0.3f, p.Footing, Stuff.Plain, 8, 0.12f, 0.7f);
         s.Tube(Sketch.At(0, 0.13f, 0), 0.5f, 0.24f, 0.4f, p.Footing, Stuff.Plain, 8, 0.12f, 0.7f);
-        return s.Both(true);
-    }
-
-    // A platform beside the track. Trains stop in its middle.
-    public static (ArrayMesh Near, ArrayMesh Far) Platform(Palette p)
-    {
-        var s = new Sketch(66) { Wobble = 0.05f, Own = p.Footing };
-        s.Box(0, 0.7f, 0, 30, 1.4f, 4.4f, p.Footing, Stuff.Plaster, 0.16f);
-        s.Box(0, 1.5f, -2, 30, 0.25f, 0.6f, p.Trim, Stuff.Wood, 0.1f);
-        foreach (float x in new[] { -9f, 0, 9f }) s.Limb(new(x, 1.4f, 1), new(x, 6.4f, 1), 0.28f, 0.24f, Rust2, Stuff.Rust, 5, 0.12f);
-        s.Box(Sketch.At(0, 6.6f, 0.4f, tilt: 0.14f), new(22, 0.35f, 4.6f), p.Sheets[2], Stuff.Rust, 0.16f);
-        foreach (float x in new[] { -5f, 4.5f }) s.Box(x, 2.3f, 1.2f, 2.2f, 1.8f, 1.8f, p.Planks[0], Stuff.Wood, 0.12f);
         return s.Both(true);
     }
 

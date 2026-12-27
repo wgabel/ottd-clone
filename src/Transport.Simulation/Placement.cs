@@ -61,7 +61,7 @@ internal static class Placement
         return new(id, kind, x, y, [.. Industry.Resources.Select(r => recipe.Gives == r ? recipe.Start * Industry.Tonne : 0)], 0, 0, 0, [.. Industry.Resources.Select(_ => 0L)]);
     }
 
-    // Whether a place can stand here. Its own ground is nearly level, and stations and track can be built around it.
+    // Whether a place can stand here. Its own ground is nearly level, and yards and track can be built around it.
     private static bool Flat(Relief land, int x, int y)
     {
         if (land.IsEmpty) return true;

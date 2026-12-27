@@ -18,13 +18,13 @@ Choose what the land is like with one option, for example `Play.cmd --hills many
 
 Settle ten People cards. A [city](#the-city) makes one each time it grows. The game shows how long you took, and you can go on afterwards.
 
-You start with a small farm of your own. Beside it are a station with 60 t of food, 40 t of coal and 40 t of steel, a piece of track and a depot with a train.
+You start with a small farm of your own. Beside it are a freight yard with 60 t of food, 40 t of coal and 40 t of steel, a piece of track and a depot with a train.
 
 1. The small map shows your farm (Y), coal mines (C), iron mines (I), steelworks (W), farms (F), the city (T), scrap piles (P) and a wreck (K). Click it to look at a place.
 2. Take the **track** tool in the bar at the bottom and lay track from your farm past a coal mine and a steelworks, within 120 m of both. The price stands beside the pointer.
-3. Click **Buildings** and take the **station** tool. Circles show how far a place reaches. Click the track inside a circle to place a station.
+3. Click **Buildings** and take the **freight yard** tool. Circles show how far a place reaches. Point beside the track inside a circle, on the side where the goods should lie, and click. The preview shows the tracks where trains will stop.
 4. Take the **depot** tool from the same list and place a depot at the far end of the line. Trains turn round there.
-5. Right click to put the tool down. Click your train and choose the stations with **Add stop**. Each stop shows what the train unloads and loads there. Click a stop to change that.
+5. Right click to put the tool down. Click your train and choose the yards with **Add stop**. Each stop shows what the train unloads and loads there. Click a stop to change that.
 6. Press **Use route** and then **Start**. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
 
 ### Trade
@@ -38,9 +38,9 @@ Nothing is free, but nobody uses money. When a train unloads what a place takes,
 | 1 t of steel | 4 t of food | Farm |
 | All that the city needs for a step | A People card | [City](#the-city) |
 
-- The payment lies at your station. If the train has no wagon for it, it waits there for one that has.
+- The payment lies at your freight yard. If the train has no wagon for it, it waits there for one that has.
 - A place takes only what it can pay for. The rest stays on the train.
-- Every station is also your stockpile. Build one anywhere on the track to store goods between two lines.
+- Every freight yard is also your stockpile. Build one anywhere on the track to store goods between two lines.
 - Your own farm brings 4 t of food a day for nothing. If you lose everything else, you can start again with it. A day lasts one minute.
 - Mines and farms make 20 t a day and store up to 200 t. A steelworks makes 4 t, and 20 t more from the coal, iron and scrap that it gets. Scrap piles and wrecks run out and disappear.
 
@@ -55,7 +55,7 @@ The city grows in steps. When everything for a step has arrived it grows, gives 
 | 7 and later | 60 t | 60 t | 20 t |
 
 - Its panel shows a bar for each need and what the next step adds. Each step brings another house and more lit windows, and later more smoke.
-- The city does not trade goods that it does not need yet. They stay in your station beside it. More than a step needs counts for the next one.
+- The city does not trade goods that it does not need yet. They stay in your freight yard beside it. More than a step needs counts for the next one.
 - The city never shrinks. It keeps growing after you have reached the goal.
 - When a need is new, add it to the stop of a train. The orders of a stop do not change by themselves.
 
@@ -68,7 +68,7 @@ The city grows in steps. When everything for a step has arrived it grows, gives 
 | Flat | Steel |
 
 - A wagon holds 20 t. A train has at most 8 wagons.
-- 100 m of track cost 1 t of steel, and more where it [cuts into a hill or lies on a bank](#build-in-hills-and-mountains). A wagon costs 5 t and a locomotive 20 t. To get another train, click a depot, add a train and give it a locomotive and wagons. The steel comes from stations that are connected to the track or depot. Whatever you remove gives it back.
+- 100 m of track cost 1 t of steel, and more where it [cuts into a hill or lies on a bank](#build-in-hills-and-mountains). A wagon costs 5 t and a locomotive 20 t. To get another train, click a depot, add a train and give it a locomotive and wagons. The steel comes from freight yards that are connected to the track or depot. Whatever you remove gives it back.
 - The locomotive burns 1 t of coal every 3 km and has room for 5 t. It fills up at every stop where you have coal. Without coal it crawls at a quarter of its speed.
 - A train stays for 5 seconds at a stop and does not wait for a full load.
 
@@ -98,7 +98,7 @@ The whole game can be played with the mouse. Point at a button to see what it do
 | --- | --- |
 | Track | Takes the track tool. The list has [four ways to lay track](#lay-track), the switch for double track, the tool that removes track and undo. |
 | Signals | Takes the tool for signals. |
-| Buildings | Stations and depots. |
+| Buildings | Freight yards and depots. |
 | Trains | All your trains and what they do. Click one to go there and open it. |
 | Contracts | All contracts. The number says how many wait for your answer. |
 | View | Rotate left and right, whole map and home. Hold a button to keep rotating. |
@@ -107,7 +107,7 @@ Click a tool again or right click the land to put it down. Each block has its ow
 
 | In the bar at the top | What it does |
 | --- | --- |
-| Goods | What all your stations hold together. Click one to see where it lies. The list of steel also has your spare parts. |
+| Goods | What all your freight yards hold together. Click one to see where it lies. The list of steel also has your spare parts. |
 | People | Settled People cards and the goal. |
 | Day and time | A day lasts one minute at normal speed. |
 | Play or pause, speed | Control time. |
@@ -115,7 +115,7 @@ Click a tool again or right click the land to put it down. Each block has its ow
 
 | In the lists | What it does |
 | --- | --- |
-| Undo | Removes the latest track, or the last piece of it that is left. Remove the signals, stations and depots on it first. |
+| Undo | Removes the latest track, or the last piece of it that is left. Remove the signals and depots on it first. |
 | New, open, save | A new game asks for a second click. The terminal uses the same files. |
 | Report a problem | Writes a file with your game, why each train stands, your last 200 actions and errors of the program, and opens its folder. Nothing is sent. Folder names are left out. Send the file to whoever looks into the problem. |
 | Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. A map style is only a preview. |
@@ -126,9 +126,9 @@ Click a tool again or right click the land to put it down. Each block has its ow
 | Left click with signals | Place a two-way signal. Click it again to make it one-way, to turn it round and to remove it. |
 | Left click with the remove tool | Remove the part of track up to the nearest junction or end on each side. |
 | Drag along track with the remove tool | Remove only that stretch. Right click while you hold the button to let go of it. |
-| Left click with stations or depots | Place one, or remove the one that is there. |
+| Left click with freight yards or depots | Place one, or remove the one that is there. |
 | Right click | Cancel the piece, then put the tool down. |
-| Left click without a tool | Open a place, a station, a depot or a train. |
+| Left click without a tool | Open a place, a freight yard, a depot or a train. |
 | Drag, wheel | Pan and zoom. Drag with the middle button while you hold a tool. |
 | Click a card at the left edge | Pull it out of the deck to read it. A click elsewhere folds it back. |
 | Drag a card | Play it on what lies under it. Its edge turns green over something that accepts it and red over something that does not. Equal cards lie on one another with their number. |
@@ -138,7 +138,7 @@ The keys are shortcuts and never needed.
 
 | Key | Same as |
 | --- | --- |
-| `B`, `S`, `T`, `D`, `X`, `Z` | Track, signals, stations, depots, remove track, undo |
+| `B`, `S`, `T`, `D`, `X`, `Z` | Track, signals, freight yards, depots, remove track, undo |
 | `Esc` | Right click |
 | `C` | Contracts |
 | `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
@@ -191,14 +191,16 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `signal remove X Y`, `signal list` | Remove the nearest signal or list all of them with their lights. |
 | `block list` | List the blocks and the trains that occupy them. |
 | `depot add X Y`, `depot remove N`, `depot list` | Place a depot at an open end of track, remove an empty one or list all. |
-| `station add X Y`, `station remove N`, `station list` | Place a station on track, remove one or list all with the goods there. |
+| `yard add X Y`, `yard remove N` | Place a [freight yard](#freight-yards) beside track, with the goods on the side of the point, or remove one. |
+| `yard check X Y` | Show what `yard add` would build and on which tracks trains could stop, without building it. |
+| `yard list` | List all freight yards with the goods there and their tracks, and why trains cannot stop on some. |
 | `actor list` | Show what every place takes, gives, makes and stores. |
 | `contract list`, `contract accept N` | Show the contracts or take one. |
 | `card list`, `card take N` | Show the cards or choose one of the three on offer. |
 | `card play N depot D [open\|covered\|flat]`, `card play N actor A` | Play a card on its target. The card Wagons needs their kind. |
 | `train create DEPOT` | Create an empty train in a depot. |
 | `train attach N locomotive\|open\|covered\|flat [COUNT]`, `train detach ...` | Change a train parked in a depot. |
-| `train route N [STOP STOP ...]` | Give a train the stops it visits again and again. `2-food+coal` unloads food and loads coal at station 2, and `2` alone means its usual orders. Without stops the route is deleted. |
+| `train route N [STOP STOP ...]` | Give a train the stops it visits again and again. `2-food+coal` unloads food and loads coal at yard 2, and `2` alone means its usual orders. Without stops the route is deleted. |
 | `train send N DEPOT` | Send a train to a depot. |
 | `train stop N`, `train start N` | Brake to a stop, or start and continue. |
 | `train remove N` | Take a train off the map. |
@@ -207,7 +209,18 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
 | `map render [X Y WIDTH]` | Draw the map. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 18. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 19. Older formats are rejected while the game is in early development.
+
+## Freight yards
+
+Trains load and unload in freight yards. A yard is 80 m long and 45 m wide, holds your goods and trades with the place within 120 m. It needs nearly level ground.
+
+- Place it beside a track. The goods lie on the side where you point, and the other side has room for three tracks.
+- Trains stop on every track that enters at one short end of the yard and leaves at the other. There may be no junctions inside. Lay these tracks like any other, before or after the yard.
+- A pale loading floor and a striped board at each end show where trains stop. If they are missing, click the yard to read why.
+- A route names the yard and not a track. The train takes the shortest free way to any track in it.
+- Lines that never touch can use the same yard and share its goods.
+- A yard costs nothing. It can be removed once it is empty and no route uses it.
 
 ## Lay track
 
@@ -236,7 +249,7 @@ Track beside other track:
 - Beside works up to 20 m from a track, on the side where you click first. The new track is as high as its neighbour. It starts and ends at an end of the neighbour or every 10 m along it.
 - To continue track that already runs beside other track, click its open end.
 - The inner track of a bend needs a radius of 30 m too, so the outer one needs at least 40 m.
-- Everything is placed or nothing. In the complete game the steel can also come from stations connected to the track you follow.
+- Everything is placed or nothing. In the complete game the steel can also come from freight yards connected to the track you follow.
 - The result is ordinary track. Undo takes one track at a time, so a pair needs two.
 - Trains use any free track. Place [one-way signals](#divide-track-into-blocks) so that they keep right.
 
@@ -244,9 +257,9 @@ These rules hold for all track:
 
 - Curves need a radius of at least 30 m and track needs a length of at least 8 m.
 - Track keeps 6.25 m from other track. Joined tracks may run close together from their junction until they have separated. Then they keep apart. Track that never separates is refused.
-- Junctions and ends divide track into parts, and a part can be removed on its own. To change a line beside a station, join short tracks on both sides of the station. Then remove the parts around it. The station and the routes of trains stay.
+- Junctions and ends divide track into parts, and a part can be removed on its own. Track in a freight yard can be removed like any other. The yard, its goods and the routes of trains stay.
 - You can also remove only a stretch. It and what remains beside it, up to the next junction or end, must each be at least 8 m long.
-- Signals, stations and depots protect the part or stretch they stand on. Remove them first.
+- Signals and depots protect the part or stretch they stand on. Remove them first.
 - When a joined track is removed, its junction disappears and the parts beside it are one again.
 - `track undo` removes the latest piece.
 - Track and signals in a block that a train occupies cannot be changed.
@@ -338,12 +351,12 @@ Trains only move forward. `route find` therefore never reverses. In the [turning
 
 ![Two trains pass each other on a loop](docs/two-trains.png)
 
-A train belongs to a depot, which stands at an open end of track. Give the train a locomotive and any number of wagons, then send it to another depot or give it a route between stations. The [example](examples/two-trains.rail) runs two trains past each other.
+A train belongs to a depot, which stands at an open end of track. Give the train a locomotive and any number of wagons, then send it to another depot or give it a route between freight yards. The [example](examples/two-trains.rail) runs two trains past each other.
 
 - The locomotive reaches 36 km/h in 20 seconds and stops within 50 m. In the complete game its top speed is 72 km/h. Each vehicle takes up 13 m.
 - A train asks for the block behind a signal at the last moment it can still brake. If the block is occupied, it stops at the signal.
 - At a junction it takes the shortest way whose next block is free and occupies that block at once. If there is none, it waits before the junction.
-- With a route, a train stops with its front at each station and then goes on to the next. It turns round in any depot on the way.
+- With a route, a train stops in each freight yard and then goes on to the next. It turns round in any depot on the way.
 - A block is free once the last wagon has left it. When several trains want one block, the lowest number gets it.
 - If the way to the destination is gone, the train stops and reports `lost`. Use `train start` once there is a way again.
 - If a block is shorter than the braking distance, a train can pass a red signal. Trains that touch have crashed. They stay on the track until you remove them.
