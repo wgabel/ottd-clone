@@ -5,7 +5,7 @@ namespace Transport.Simulation;
 
 public readonly record struct BuildPoint(int X, int Y);
 // CutMm and FillMm tell how deep the rails lie below the land and how high above it at most. Only valid track has them.
-// Steel is the price in tonnes, and SteelAtHand what lies in the stockpile. Earthworks are part of
+// Steel is the price in tonnes, and SteelAtHand what lies in the homestead. Earthworks are part of
 // that price and cost as much as so many millimetres of track. Mirrored track repeats the shape of other track at its junction.
 public readonly record struct Proposal(RailPath? Path, TrackPoint? Start, TrackPoint? End, string? Error,
     long StartHeightMm = 0, long EndHeightMm = 0, long CutMm = 0, long FillMm = 0, int Steel = 0, int SteelAtHand = 0, long EarthworksMm = 0, bool Mirrored = false)

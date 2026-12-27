@@ -55,10 +55,11 @@ public sealed record RailScenario
     public bool Industry { get; init; }
     // How many People cards the player has to play.
     public int PeopleGoal { get; init; } = 10;
-    // Tonnes at the player's first yard.
+    // Tonnes at the player's homestead.
     public int StartFood { get; init; } = 60;
     public int StartCoal { get; init; } = 40;
     public int StartSteel { get; init; } = 40;
+    public int StartScrap { get; init; } = 30;
     // Spare parts besides the first line and its train. Metres of track, locomotives, and wagons of each kind.
     public int StartTrack { get; init; }
     public int StartLocomotives { get; init; }
@@ -68,7 +69,7 @@ public sealed record RailScenario
     // Seconds a train stands at a yard.
     public int StopTime { get; init; } = 5;
 
-    // The complete game. Trade from a small farm of your own up to people for every place.
+    // The complete game. Trade from a homestead of your own up to people for every place.
     public static RailScenario Reconstruction => new() { Industry = true, WagonLimit = 8, Speed = 20 };
 
     [JsonIgnore] public double TrackSpacing => Clearance + 0.25;
@@ -92,7 +93,7 @@ public sealed record RailScenario
         if (PineForest && Mountains != Mountains.Flat) throw new ArgumentException("Pine Crossing is always flat.");
         if (VehicleLength <= 0 || Speed <= 0 || Acceleration <= 0 || Braking <= 0)
             throw new ArgumentException("Expected positive train parameters.");
-        if (PeopleGoal <= 0 || StopTime <= 0 || WagonLimit <= 0 || new[] { StartFood, StartCoal, StartSteel, StartTrack, StartLocomotives, StartWagons }.Any(n => n is < 0 or > 1_000_000))
+        if (PeopleGoal <= 0 || StopTime <= 0 || WagonLimit <= 0 || new[] { StartFood, StartCoal, StartSteel, StartScrap, StartTrack, StartLocomotives, StartWagons }.Any(n => n is < 0 or > 1_000_000))
             throw new ArgumentException("Expected a positive goal, stop time and wagon limit and nonnegative supplies of at most 1000000.");
         if (PineForest && Industry) throw new ArgumentException("Pine Crossing has no actors.");
         // Two trains must not pass through each other within one tick.

@@ -330,7 +330,7 @@ public partial class Main : Node3D
             var kind = railway.Industry.Hand[held - 1];
             return Receiver(held, GetViewport().GetMousePosition()) is not { } to ? Needs(kind) : to.Why ?? $"Release to play {kind.Title()} on {to.Name}";
         }
-        return railway.Tracks.Length < 2 && railway.Yards.Length < 2 ? "Your farm feeds you slowly. Lay track from it to the coal mine and place a freight yard there" : "Click a place, a depot or a train to open it";
+        return railway.Yards.Length < 2 ? "Lay track from your homestead to the coal mine and place a freight yard there" : "Click a place, a depot or a train to open it";
     }
 
     private void ShowStatus()

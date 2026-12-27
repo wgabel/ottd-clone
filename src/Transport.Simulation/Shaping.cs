@@ -10,7 +10,7 @@ public readonly record struct CornerMove(int I, int J, int FromMm, int ToMm);
 public enum LandBrush { Higher, Lower, Smooth }
 
 // What one step of the brush would change, or why it changes nothing.
-// Steel is the price in tonnes, or what comes back if it is negative. SteelAtHand lies in the stockpile.
+// Steel is the price in tonnes, or what comes back if it is negative. SteelAtHand lies in the homestead.
 public sealed record LandPlan(ImmutableArray<CornerMove> Moves, string? Error, int Steel = 0, int SteelAtHand = 0)
 {
     public bool Valid => Error is null;
