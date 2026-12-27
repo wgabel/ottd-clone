@@ -6,7 +6,7 @@ namespace Transport.Simulation;
 // Saved records hold only facts that cannot be derived from the others. Adding gameplay state means adding it here.
 // Blocks and connections follow from track and signals.
 public sealed record RailState(RailScenario Rules, ImmutableArray<RailTrack> Tracks, ImmutableArray<RailSignal> Signals,
-    ImmutableArray<Depot> Depots, int NextDepot, ImmutableArray<Station> Stations, int NextStation, ImmutableArray<TrainState> Trains, int NextTrain,
+    ImmutableArray<Depot> Depots, int NextDepot, ImmutableArray<Yard> Yards, int NextYard, ImmutableArray<TrainState> Trains, int NextTrain,
     IndustryState Industry);
 
 // FrontUm runs along Way. A train inside a depot has no way. WaitSince and LeavesAt are ticks. Next is a position in Route.
@@ -17,7 +17,7 @@ public sealed record TrainState(int Id, bool Locomotive, ImmutableArray<int> Car
 
 public sealed partial class Railway
 {
-    public RailState Capture() => new(Rules, Tracks, Signals, Depots, nextDepot, Stations, nextStation, [.. trains.Select(t => new TrainState(t.Id, t.Locomotive,
+    public RailState Capture() => new(Rules, Tracks, Signals, Depots, nextDepot, Yards, nextYard, [.. trains.Select(t => new TrainState(t.Id, t.Locomotive,
         [.. t.Cars], t.Range, t.Mode, t.Depot, t.Destination, t.Speed, t.Front, t.WaitSince, [.. t.Way.Select(l => l.Part)],
         t.Route, t.Next, t.LeavesAt, [.. t.Cargo]))], nextTrain, Industry.Capture());
 
@@ -67,18 +67,17 @@ public sealed partial class Railway
                 !joints.Contains(signal.At) && taken.Add(signal.At), $"signal {i + 1}");
         }
         railway.now = tick;
-        Require(!state.Stations.IsDefault, "station list");
+        Require(!state.Yards.IsDefault, "yard list");
         int last = 0;
-        foreach (var station in state.Stations)
+        foreach (var yard in state.Yards)
         {
-            Require(station != null && station.Id > last && station.At.Track >= 0 && station.At.Track < state.Tracks.Length &&
-                station.At.AtMm > 0 && station.At.AtMm < state.Tracks[station.At.Track].Path.LengthMm && !joints.Contains(station.At) &&
-                taken.Add(station.At) &&
-                !station.Stock.IsDefault && station.Stock.Length == Industry.Resources.Length && station.Stock.All(s => s is >= 0 and < int.MaxValue / 2), $"station after {last}");
-            last = station!.Id;
+            Require(yard != null && yard.Id > last && Math.Abs(yard.X) <= int.MaxValue && Math.Abs(yard.Y) <= int.MaxValue &&
+                double.IsFinite(yard.Angle) && Math.Abs(yard.HeightMm) <= int.MaxValue &&
+                !yard.Stock.IsDefault && yard.Stock.Length == Industry.Resources.Length && yard.Stock.All(s => s is >= 0 and < int.MaxValue / 2), $"yard after {last}");
+            last = yard!.Id;
         }
-        Require(state.NextStation > last, "station number");
-        (railway.Stations, railway.nextStation) = (state.Stations, state.NextStation);
+        Require(state.NextYard > last, "yard number");
+        (railway.Yards, railway.nextYard) = (state.Yards, state.NextYard);
         railway.Change(state.Tracks, state.Signals);
         var map = railway.Map;
 
@@ -109,7 +108,7 @@ public sealed partial class Railway
                 Destination = saved.Destination, Speed = saved.SpeedUm, Front = saved.FrontUm, WaitSince = saved.WaitSince
             };
             saved.Cars.CopyTo(train.Cars);
-            Require(!saved.Route.IsDefault && saved.Route.Length != 1 && saved.Route.All(s => s != null && railway.StationWith(s.Station) != null &&
+            Require(!saved.Route.IsDefault && saved.Route.Length != 1 && saved.Route.All(s => s != null && railway.YardWith(s.Yard) != null &&
                     new[] { s.Unload, s.Load }.All(g => !g.IsDefault && g.All(Enum.IsDefined) && g.Distinct().Count() == g.Length) && Enum.IsDefined(s.Leave)) &&
                 saved.Next >= 0 && saved.Next < Math.Max(1, saved.Route.Length) &&
                 WhyNotRoute(saved.Route) == null &&
@@ -133,11 +132,11 @@ public sealed partial class Railway
                     Require(piece != null && (train.Way.Count == 0 || map.Exits(train.Way[^1].State).Contains(piece.Value)), name);
                     train.Way.Add(railway.LegOf(piece!.Value));
                 }
-                Require(map.AheadOf(train.Way[^1].State) != Ahead.Through || railway.Stations.Any(s => s.At == railway.EndOf(train)), name);
+                Require(map.AheadOf(train.Way[^1].State) != Ahead.Through || map.EndsAtYard(train.Way[^1].State), name);
                 railway.Hold(train);
                 long tail = train.Front - railway.LengthOf(train);
                 Require(tail < train.Way[0].Length && (train.Front <= train.WayLength || train.EndsInDepot), name);
-                Require(saved.LeavesAt is not { } leaves || saved.SpeedUm == 0 && train.Front == train.WayLength && railway.StopsAhead(train) &&
+                Require(saved.LeavesAt is not { } leaves || saved.SpeedUm == 0 && train.Front == train.WayLength && !saved.Route.IsEmpty &&
                     leaves > 0 && leaves <= tick + StandsFor(saved.Route[saved.Next], state.Rules), name);
                 // Only a depot can hide the end of a train.
                 var origin = railway.Place(saved.Way[0].Track, saved.Way[0].FromMm);

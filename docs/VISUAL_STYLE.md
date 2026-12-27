@@ -117,9 +117,17 @@ The owner chose this look on 2026-12-26 with five example pictures: distinct, de
 - Around the landmark stands a crowd of small sheds, awnings, fences, barrels and wires. Never a few large boxes alone.
 - An actor changes the land around it. Slag runs out of a steelworks, soot lies around a coal mine, red mud runs from an iron mine, old fields surround a farm, and a wreck lies at the end of the furrow it made. Roads lead away from most of them.
 - These marks reach about 100 m and are only paint. The player can build on them. Nothing decorative grows on slag, soot, red mud and the furrow.
-- Models of the middle stay within 41 m, because track may pass at 45 m. Around it stand smaller buildings in rows along the hill, see [outskirts](GAME_DESIGN.md#outskirts). They are as large as buildings are beside a train and never taller than the landmark. Each fits a plot of 16 m and is at most 9 m deep, except fields.
+- Models of the middle stay within 41 m, because track may pass at 45 m. Around it stand smaller buildings in rows along the hill, dense near the middle and scattered farther out, see [outskirts](GAME_DESIGN.md#outskirts). They are as large as buildings are beside a train and never taller than the landmark. Each fits a plot of 16 m and is at most 9 m deep, except fields.
 - Actors show their front to where the camera stands when a game begins.
 - Molten slag glows orange, never red. It is the only strong glow besides lamps and lit windows.
+
+### Freight yards
+
+- A yard is a place of work, never a stop for passengers. It has no platform and no roof over the track.
+- A rusty gantry crane spans the tracks, about twice as high as a wagon. Coal, iron and scrap lie in heaps between low walls, steel in stacks and food at a plank shed.
+- The heaps show the real stock in five steps.
+- Every track where trains stop has a loading floor of worn concrete, level with the rails, and a board with dark and cream stripes at both ends. Tracks where trains cannot stop have neither.
+- In wide views the floor becomes a pale band over the rails, so that tracks can be counted.
 
 ### Interface
 
@@ -168,7 +176,8 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | --- | --- |
 | `Sketch.cs` | Collects the faces of a model and makes pen strokes and glints from its edges |
 | `Models.cs` | The models, built in code from boxes, tubes, limbs and strokes |
-| `Places.cs` | Puts actors, platforms and their labels on the map |
+| `Places.cs` | Puts actors and the labels of actors and freight yards on the map |
+| `YardModels.cs` | Freight yards with their goods, loading floors and stop boards |
 | `ActorModels.cs` | The drawings of actors and of the buildings around them |
 | `ActorGround.cs` | The worn ground around actors, as one small picture for each kind that `ground.gdshader` reads |
 | `Workshop.cs` | The panel of both workshops. `MountainDesign.cs` and `CraterDesign.cs` hold their steps and sliders |

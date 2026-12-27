@@ -56,7 +56,7 @@ internal static class CommandHelp
                 "\nJoined tracks may run close together from their junction until they have separated. Then they keep apart." +
                 "\nTrack in open ground starts and ends on the land and joined track has the height of the other track. Between its ends it climbs evenly." +
                 $"\nIt climbs at most {railway.Rules.MaxSlope}% and lies at most {railway.Rules.MaxDigging} m below or above the land. It cannot cross mountain rock or water." +
-                $"\nIn the complete game every {Railway.TrackPerSteel / 1000} m cost 1 t of steel from stations that the track is connected to. Every metre that track lies below or above the land adds 50% to its price there, but the first metre is free. What is left over is spare track and used first.", "track build -180 200 180 200"),
+                $"\nIn the complete game every {Railway.TrackPerSteel / 1000} m cost 1 t of steel from yards that the track is connected to. Every metre that track lies below or above the land adds 50% to its price there, but the first metre is free. What is left over is spare track and used first.", "track build -180 200 180 200"),
             new("track straight", "X Y X2 Y2", $"Lay straight track towards X2 Y2, in steps of {railway.Rules.Step} m." +
                 $"\nIn open ground it starts on a multiple of {railway.Rules.Step} m and its direction is a multiple of {railway.Rules.StepAngle} degrees." +
                 $"\nOn existing track it starts at an end, at a junction or every {railway.Rules.Step} m, and leaves in the direction of that track." +
@@ -67,16 +67,16 @@ internal static class CommandHelp
             new("track beside", "X Y X2 Y2", $"Lay track {railway.Rules.Beside} m beside existing track, from the place next to X Y to the place next to X2 Y2." +
                 $"\nBoth points lie within {railway.BesideReach} m of the track to follow. The new track runs on the side of X Y and follows every bend, also across several tracks." +
                 $"\nIts ends lie at an end of the followed track or every {railway.Rules.Step} m along it. A point within {railway.Rules.Snap} m of the open end of track that already runs beside it continues that track." +
-                "\nIt has the height of the followed track. On slopes it becomes one track for each that it follows. In the complete game stations connected to the followed track pay too.", "track beside 0 10 200 10"),
+                "\nIt has the height of the followed track. On slopes it becomes one track for each that it follows. In the complete game yards connected to the followed track pay too.", "track beside 0 10 200 10"),
             new("track double", "straight|curve X Y X2 Y2 [X3 Y3]", $"Lay two tracks {railway.Rules.Beside} m apart. The points work as in track straight and track curve and describe the first track." +
                 "\nThe second runs on its left, seen in the direction of building. It runs on the right if only there it continues track, so that a pair goes on from either end." +
                 "\nBoth are placed or none. Signals are yours to place. In a bend the inner track needs the minimum radius too.", "track double straight 0 0 200 0"),
             new("track preview", "[beside|[double] straight|curve] X Y X2 Y2 [X3 Y3]", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs, how fast a full train goes up, how deep it cuts into the land, what the earthworks cost and its tightest and widest radius.", "track preview -180 200 180 200"),
             new("track list", "", "List tracks with their ends, heights, length and the tracks they join."),
-            new("track undo", "", "Remove the latest track, or the last piece of it that is left. Remove the signals, stations and depots on it first."),
+            new("track undo", "", "Remove the latest track, or the last piece of it that is left. Remove the signals and depots on it first."),
             new("track remove", "X Y [X2 Y2]", $"Remove the part of track within {railway.Rules.Snap} m of X Y, up to the nearest junction or end on each side." +
                 $"\nWith X2 Y2, remove only the stretch between both points. It and what remains beside it are at least {railway.Rules.MinTrack} m long." +
-                "\nTrack that joined it stays. Its block must be free. Remove signals, stations and depots on it first. In the complete game a connected station gets back what the track and its earthworks cost.", "track remove 0 200 60 200"),
+                "\nTrack that joined it stays. Its block must be free. Remove signals and depots on it first. In the complete game a connected yard gets back what the track and its earthworks cost.", "track remove 0 200 60 200"),
             new("track check", "X Y [X2 Y2]", "Show what track remove would take and why it cannot, without removing it.", "track check 0 200")
         ]),
         ("Signals, blocks and ways", [
@@ -98,27 +98,30 @@ internal static class CommandHelp
             new("card take", "N", "Take card N of the three on offer into your hand.", "card take 1"),
             new("card play", "N depot DEPOT [open|covered|flat] | actor ACTOR", "Play card N of your hand on a depot or a place. Better equipment and People go on a place and all others on a depot.\nWith the card Wagons choose their kind.", "card play 1 depot 1")
         ]),
-        ("Stations, depots and trains", [
-            new("station add", "X Y", $"Place a station on track within {railway.Rules.Snap} m of X Y. It stores your goods, and trains stop with their front there.\nIf a place lies within {Industry.Reach} m, trains trade with it.", "station add 100 200"),
-            new("station remove", "N", "Remove a station that no route uses and that holds no goods. Its block must be free.", "station remove 1"),
-            new("station list", "", "List stations with the places they serve and your goods there."),
+        ("Freight yards, depots and trains", [
+            new("yard add", "X Y", $"Place a freight yard beside track within {railway.YardReach} m of X Y. It is {Yard.Length} m long, {Yard.Width} m wide and needs nearly level ground. Your goods lie on the side of X Y." +
+                "\nIt serves every track that enters at one short end and leaves at the other, without junctions inside. Three fit beside each other. Lay and remove them like any other track." +
+                $"\nTrains stop with their front at the far end and choose the shortest free way to any of these tracks.\nIf a place lies within {Industry.Reach} m, trains trade with it.", "yard add 100 210"),
+            new("yard check", "X Y", "Show what yard add would build, on which tracks trains could stop and why not on others, without building it.", "yard check 100 210"),
+            new("yard remove", "N", "Remove a freight yard that no route uses and that holds no goods. The blocks at its ends must be free.", "yard remove 1"),
+            new("yard list", "", "List freight yards with the places they serve, your goods there and their tracks, and why trains cannot stop on some."),
             new("depot add", "X Y", $"Place a depot at the open end of track within {railway.Rules.Snap} m of X Y. Any number of trains fits inside.", "depot add -180 200"),
             new("depot remove", "N", "Remove an empty depot. Its block must be free.", "depot remove 1"),
             new("depot list", "", "List depots with their numbers and the trains inside."),
             new("train create", "DEPOT", "Create an empty train in a depot. Trains are numbered from 1.", "train create 1"),
             new("train attach", "N locomotive|open|covered|flat [COUNT]", $"Add a locomotive or wagons to a train parked in a depot. A train has at most one locomotive." +
                 $"\nOpen wagons carry coal, iron and scrap, covered ones food and flat ones steel. Each holds {Industry.WagonLoad} t." +
-                $"\nIn the complete game a wagon costs {Railway.WagonSteel} t and a locomotive {Railway.LocomotiveSteel} t of steel from connected stations. Spare ones from cards are used first." +
+                $"\nIn the complete game a wagon costs {Railway.WagonSteel} t and a locomotive {Railway.LocomotiveSteel} t of steel from connected yards. Spare ones from cards are used first." +
                 $"\nEach vehicle takes up {railway.Rules.VehicleLength} m. COUNT is for wagons and defaults to 1.", "train attach 1 open 4"),
-            new("train detach", "N locomotive|open|covered|flat [COUNT]", "Take a locomotive or wagons off a train parked in a depot. The steel goes to a connected station. Cargo that no longer fits is lost.", "train detach 1 open"),
+            new("train detach", "N locomotive|open|covered|flat [COUNT]", "Take a locomotive or wagons off a train parked in a depot. The steel goes to a connected yard. Cargo that no longer fits is lost.", "train detach 1 open"),
             new("train send", "N DEPOT", "Send a train to a depot, where it parks. Its route is on hold until train start. A parked train leaves when the first block is free.", "train send 1 2"),
-            new("train route", "N [STOP STOP ...]", "Give a train the stations that it visits again and again. Omit them to clear the route." +
-                "\nA STOP is the number of a station with what to unload and load there, for example 2-food+coal." +
-                "\nThe number alone unloads what the place takes and loads what it gives, or unloads everything at a station without a place. 2+ does neither." +
-                "\nWhat the place gives lies at your station, so goods without room on the train wait there. The locomotive takes coal from the station." +
+            new("train route", "N [STOP STOP ...]", "Give a train the yards that it visits again and again. Omit them to clear the route." +
+                "\nA STOP is the number of a yard with what to unload and load there, for example 2-food+coal." +
+                "\nThe number alone unloads what the place takes and loads what it gives, or unloads everything at a yard without a place. 2+ does neither." +
+                "\nWhat the place gives lies at your yard, so goods without room on the train wait there. The locomotive takes coal from the yard." +
                 $"\nThe train leaves when it is loaded. @full at the end lets it wait until its wagons for these goods are full, and @30 for 30 seconds, from {Stop.LeastSeconds} to {Stop.MostSeconds}." +
                 "\nA waiting train goes on trading once a second. It blocks the track and can wait forever. A new order sends it on." +
-                "\nThe last order wins. The train starts at once, even if it was sent to a depot, and keeps heading for the same station if the new route has it." +
+                "\nThe last order wins. The train starts at once, even if it was sent to a depot, and keeps heading for the same yard if the new route has it." +
                 "\nWithout a locomotive it only remembers the route. It turns round in depots on its way.", "train route 1 1+food 2-food+coal@full"),
             new("train stop", "N", "Brake to a stop. The train keeps the blocks it occupies.", "train stop 1"),
             new("train start", "N", "Start a train that was stopped or found no way. A train that was sent to a depot goes back to its route.", "train start 1"),

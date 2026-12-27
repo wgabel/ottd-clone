@@ -10,7 +10,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 19;
+    public const int SaveVersion = 20;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -185,9 +185,9 @@ public sealed class Session
             ["signal", "remove", var x, var y] => Railway.RemoveSignal(Point(x, y)),
             ["track", "remove", var x, var y] => Railway.RemoveTrack(Point(x, y)),
             ["track", "remove", var x, var y, var u, var v] => Railway.RemoveTrack(Point(x, y), Point(u, v)),
-            ["station", "add", var x, var y] => Railway.AddStation(Point(x, y)),
-            ["station", "remove", var id] => Railway.RemoveStation(int.Parse(id)),
-            ["train", "route", var id, .. var stations] => Railway.RouteTrain(int.Parse(id), [.. stations.Select(StopFrom)]),
+            ["yard", "add", var x, var y] => Railway.AddYard(Point(x, y)),
+            ["yard", "remove", var id] => Railway.RemoveYard(int.Parse(id)),
+            ["train", "route", var id, .. var yards] => Railway.RouteTrain(int.Parse(id), [.. yards.Select(StopFrom)]),
             ["contract", "accept", var id] => Railway.AcceptContract(int.Parse(id)),
             ["card", "play", var card, "depot", var depot, var kind] => Railway.PlayCardOnDepot(int.Parse(card), int.Parse(depot), Kind(kind)),
             ["card", "take", var card] => Railway.TakeCard(int.Parse(card)),
@@ -211,7 +211,7 @@ public sealed class Session
         if (error != null) throw new InvalidDataException(error);
     }
 
-    // A stop is the number of a station, then a minus and a name for what to unload there and a plus and a name for what to
+    // A stop is the number of a yard, then a minus and a name for what to unload there and a plus and a name for what to
     // load. A number alone means what a train usually does there, and a number with a plus nothing. An @ at the end says how
     // long the train waits, either full or a number of seconds.
     private Stop StopFrom(string text)
@@ -230,10 +230,10 @@ public sealed class Session
     private Stop OrdersFrom(string text)
     {
         int end = text.IndexOfAny(['+', '-'], 1 < text.Length ? 1 : 0);
-        int station = int.Parse(end < 0 ? text : text[..end]);
-        if (end < 0) return Railway.UsualStop(station);
+        int yard = int.Parse(end < 0 ? text : text[..end]);
+        if (end < 0) return Railway.UsualStop(yard);
         var (unload, load) = (new List<Resource>(), new List<Resource>());
-        if (text[end..] == "+") return new(station, [], []);
+        if (text[end..] == "+") return new(yard, [], []);
         for (int next; end < text.Length; end = next)
         {
             next = text.IndexOfAny(['+', '-'], end + 1) is > 0 and var found ? found : text.Length;
@@ -244,12 +244,12 @@ public sealed class Session
             if (list.Contains(Industry.Resources[at])) throw new InvalidDataException($"The stop {text} names {name} twice.");
             list.Add(Industry.Resources[at]);
         }
-        return new(station, [.. unload], [.. load]);
+        return new(yard, [.. unload], [.. load]);
     }
 
     // The same text for a stop, which every client can send back.
-    public static string TextOf(Stop stop) => (stop.Unload.IsEmpty && stop.Load.IsEmpty ? $"{stop.Station}+" :
-        stop.Station + string.Concat(stop.Unload.Select(r => $"-{r.Name()}")) + string.Concat(stop.Load.Select(r => $"+{r.Name()}"))) +
+    public static string TextOf(Stop stop) => (stop.Unload.IsEmpty && stop.Load.IsEmpty ? $"{stop.Yard}+" :
+        stop.Yard + string.Concat(stop.Unload.Select(r => $"-{r.Name()}")) + string.Concat(stop.Load.Select(r => $"+{r.Name()}"))) +
         stop.Leave switch { Departure.Full => "@full", Departure.Timed => $"@{stop.Seconds}", _ => "" };
 
     public void Write(string file) => WriteFile(file, ToJson());

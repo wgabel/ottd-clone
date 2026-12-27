@@ -129,7 +129,7 @@ internal partial class TrainModels : Node3D
         }
     }
 
-    // Depots stand out while the player chooses one, and fade while the player chooses a station.
+    // Depots stand out while the player chooses one, and fade while the player chooses a yard.
     public bool Picking { get; set; }
     public bool Faded { get; set; }
 

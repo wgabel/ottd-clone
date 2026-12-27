@@ -14,8 +14,8 @@ internal static class Views
         var i = s.Railway.Industry;
         if (!s.Railway.Rules.Industry) return "";
         int Contracts(ContractStage stage) => i.Contracts.Count(c => c.Stage == stage);
-        return $" stations={s.Railway.Stations.Length} people={i.PeopleSettled}/{s.Railway.Rules.PeopleGoal} contracts_offered={Contracts(ContractStage.Offered)} contracts_taken={Contracts(ContractStage.Taken)} offers={i.Offers.Length} hand={i.Hand.Length}" +
-            $" steel_t={s.Railway.Stations.Sum(t => t.Stock[(int)Resource.Steel])} spare_track_m={Metres(i.SpareTrackMm)} spare_locomotives={i.SpareLocomotives} spare_wagons={Wagons(i.SpareWagons)}" +
+        return $" yards={s.Railway.Yards.Length} people={i.PeopleSettled}/{s.Railway.Rules.PeopleGoal} contracts_offered={Contracts(ContractStage.Offered)} contracts_taken={Contracts(ContractStage.Taken)} offers={i.Offers.Length} hand={i.Hand.Length}" +
+            $" steel_t={s.Railway.Yards.Sum(t => t.Stock[(int)Resource.Steel])} spare_track_m={Metres(i.SpareTrackMm)} spare_locomotives={i.SpareLocomotives} spare_wagons={Wagons(i.SpareWagons)}" +
             (i.FinishedAt is { } at ? $" finished_s={at / GameTime.TicksPerSecond}" : "");
     }
 
@@ -38,14 +38,38 @@ internal static class Views
         if (s.Railway.Industry.Actors.IsEmpty) Console.WriteLine("actors=0");
     }
 
-    internal static void Stations(Session s)
+    internal static void Yards(Session s)
     {
-        foreach (var station in s.Railway.Stations)
+        foreach (var yard in s.Railway.Yards)
         {
-            var actor = s.Railway.ActorAt(station);
-            Console.WriteLine($"station={station.Id} at={Point(s.Railway.PoseAt(station.At))} track={station.At.Track + 1} actor={actor?.Id.ToString() ?? "none"} kind=\"{actor?.Kind.Title() ?? "Stockpile"}\" goods_t={Goods(s.Railway.GoodsAt(station))}");
+            var actor = s.Railway.ActorAt(yard);
+            Console.WriteLine($"yard={yard.Id} {Place(yard)} actor={actor?.Id.ToString() ?? "none"} kind=\"{actor?.Kind.Title() ?? "Stockpile"}\" goods_t={Goods(s.Railway.GoodsAt(yard))} stop_tracks={s.Railway.Map.YardTracks.Count(t => t.Yard == yard.Id)}");
+            YardTracks(s.Railway.Map, s.Railway.Map.YardTracks.Concat(s.Railway.Map.UnservedTracks).Where(t => t.Yard == yard.Id));
         }
-        if (s.Railway.Stations.IsEmpty) Console.WriteLine("stations=0");
+        if (s.Railway.Yards.IsEmpty) Console.WriteLine("yards=0");
+    }
+
+    private static string Place(Yard y) => $"at={y.X:F3},{y.Y:F3} heading_deg={((Math.Round(y.Angle * 180 / Math.PI) % 360) + 360) % 360:F0} height_m={Metres(y.HeightMm)}";
+
+    // Trains stop with their front at either end of a track that they can stop on.
+    private static void YardTracks(RailMap map, IEnumerable<YardTrack> tracks)
+    {
+        foreach (var t in tracks)
+            Console.WriteLine($"yard_track yard={t.Yard} trains_stop={t.Problem == null} from={Point(map.Along(t, 1)[0].Pose)} to={Point(map.Along(t, 1)[1].Pose)} tracks={string.Join(',', t.Legs.Select(l => l.Track + 1).Distinct())} reason=\"{t.Problem ?? "none"}\"");
+    }
+
+    internal static void YardPlan(Railway railway, YardPlan plan)
+    {
+        Console.WriteLine($"valid={plan.Error == null}{(plan.Yard is { } yard ? $" {Place(yard)}" : "")} actor={plan.Actor?.Id.ToString() ?? "none"} stop_tracks={plan.Served.Length} reason=\"{plan.Error ?? "none"}\"");
+        YardTracks(railway.Map, plan.Served.Concat(plan.Unserved));
+    }
+
+    // What new track would change in freight yards.
+    private static void InYards(Railway railway, params ReadOnlySpan<Proposal> plan)
+    {
+        var (served, hint, map) = railway.PreviewYards(plan);
+        YardTracks(map, served);
+        if (hint != null) Console.WriteLine($"yard_hint=\"{hint}\"");
     }
 
     internal static void Contracts(Session s)
@@ -88,14 +112,18 @@ internal static class Views
     private static string Point(RailPose p) => $"{p.X:F3},{p.Y:F3}";
     private static string Joint(TrackPoint? at) => at is { } j ? $"track{j.Track + 1}@{Metres(j.AtMm)}" : "none";
 
-    internal static void Proposal(Railway railway, Proposal p) =>
+    internal static void Proposal(Railway railway, Proposal p)
+    {
         Console.WriteLine($"valid={p.Valid} length_m={Metres(p.Path?.LengthMm ?? 0)} joins_start={Joint(p.Start)} joins_end={Joint(p.End)} climb_m={Metres(p.EndHeightMm - p.StartHeightMm)} slope_percent={p.Slope:F1} full_train_kmh={Kmh(railway.FullTrainUm(p))} cut_m={Metres(p.CutMm)} fill_m={Metres(p.FillMm)}{(railway.Rules.Industry ? $" steel_t={p.Steel} earthworks_t={p.EarthworksMm / (decimal)Railway.TrackPerSteel:F2} steel_at_hand_t={p.SteelAtHand}" : "")}{Shape(p)} reason=\"{p.Error ?? "none"}\"");
+        InYards(railway, p);
+    }
 
     // The whole plan in one line, then each of its tracks.
     internal static void Plan(Railway railway, Plan plan)
     {
         Console.WriteLine($"valid={plan.Valid} tracks={plan.Parts.Length} length_m={Metres(plan.LengthMm)} climb_m={Metres(plan.ClimbMm)} slope_percent={plan.Slope:F1} full_train_kmh={Kmh(railway.FullTrainUm(plan))} cut_m={Metres(plan.CutMm)} fill_m={Metres(plan.FillMm)}{(railway.Rules.Industry ? $" steel_t={plan.Steel} earthworks_t={plan.EarthworksMm / (decimal)Railway.TrackPerSteel:F2} steel_at_hand_t={plan.SteelAtHand}" : "")} reason=\"{plan.Error ?? "none"}\"");
         foreach (var p in plan.Parts) Console.WriteLine($"new_track length_m={Metres(p.Path!.LengthMm)} joins_start={Joint(p.Start)} joins_end={Joint(p.End)}{Shape(p)}");
+        InYards(railway, [.. plan.Parts]);
     }
 
     // Tightest and widest radius, and where the track begins and ends.
@@ -150,7 +178,7 @@ internal static class Views
                 { Mode: TrainMode.Crashed } => "crashed",
                 { Mode: TrainMode.Lost } => "lost",
                 { WaitingBlock: not null } => "waiting",
-                { Mode: TrainMode.Running, AtStation: true } => "loading",
+                { Mode: TrainMode.Running, AtYard: true } => "loading",
                 { Mode: TrainMode.Running, Depot: not null } => "leaving",
                 { Mode: TrainMode.Running } => "running",
                 { Depot: not null } => "parked",
@@ -162,9 +190,9 @@ internal static class Views
             string height = s.Railway.PlaceInTrain(t.Id, 0) is { } place ? $" height_m={Metres(place.HeightMm)}" : "";
             string wait = t.WaitingBlock is not { } block ? "" : $" waiting_for_block={block + 1} held_by_train={Holders(trains, block)}" +
                 $" waiting_s={t.WaitTicks / (decimal)GameTime.TicksPerSecond:F1}";
-            string route = t.Route.IsEmpty && t.Cargo.Sum() == 0 && !s.Railway.Rules.Industry ? "" : $" route={Listed(t.Route.Select(Session.TextOf))} next_station={t.NextStation?.ToString() ?? "none"} cargo_t={Goods(t.Cargo)} capacity_t={t.Capacity}" +
+            string route = t.Route.IsEmpty && t.Cargo.Sum() == 0 && !s.Railway.Rules.Industry ? "" : $" route={Listed(t.Route.Select(Session.TextOf))} next_yard={t.NextYard?.ToString() ?? "none"} cargo_t={Goods(t.Cargo)} capacity_t={t.Capacity}" +
                 (s.Railway.Rules.Industry ? $" coal_t={t.Coal:F2}/{Railway.TankTonnes}" : "");
-            string leaves = !t.AtStation ? "" : t.Route[t.Next].Leave switch
+            string leaves = !t.AtYard ? "" : t.Route[t.Next].Leave switch
             {
                 Departure.Full => $" waits_for=full_load loaded_t={t.Load.Filled}/{t.Load.Most}",
                 Departure.Timed => $" leaves_in_s={t.LeavesIn / (decimal)GameTime.TicksPerSecond:F1}",
@@ -248,7 +276,7 @@ internal static class Views
             int Clip(long value) => (int)Math.Clamp(value, int.MinValue, int.MaxValue);
             long half = width / 2L + 1;
             var window = new Window(Clip(x - half), Clip(y - half), Clip(x + half), Clip(y + half));
-            var scene = Preview.World(s.Seed, s.Railway.Rules.PineForest, [.. s.Railway.Tracks.Select(t => t.Path)], s.Railway.Rules.Land,
+            var scene = Preview.World(s.Seed, s.Railway.Rules.PineForest, [.. s.Railway.Tracks.Select(t => new BuiltTrack(t.Path)), .. s.Railway.Yards.SelectMany(y => y.Ground).Select(line => new BuiltTrack(line, Rails: false))], s.Railway.Rules.Land,
                 Surroundings.Of(s.Seed, s.Railway.Land, s.Railway.Industry.Actors.Where(a => Math.Abs((long)a.X - x) < half + Industry.Reach && Math.Abs((long)a.Y - y) < half + Industry.Reach)
                     .Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, a.Size)), Industry.Footprint, Industry.Reach));
             foreach (var tree in ForestGenerator.Sample(scene, window, s.Railway.Land))
@@ -266,9 +294,9 @@ internal static class Views
             // One mark per vehicle at its middle, the front one last.
             for (int car = train.Wagons; car >= 0; car--)
                 if (s.Railway.PoseInTrain(train.Id, (2 * car + 1) * s.Railway.Rules.VehicleLength * 500L) is { } p) Put(p.X, p.Y, car == 0 ? '@' : 'o');
-        foreach (var station in s.Railway.Stations) Put(s.Railway.PoseAt(station.At).X, s.Railway.PoseAt(station.At).Y, 'S');
+        foreach (var yard in s.Railway.Yards) Put(yard.X, yard.Y, 'G');
         foreach (var actor in s.Railway.Industry.Actors) Put(actor.X, actor.Y, "CIWTFYPK"[(int)actor.Kind]);
-        if (s.Railway.Rules.Industry) Console.WriteLine("C coal mine  I iron mine  W steelworks  T city  F farm  Y your farm  P scrap pile  K wreck  h buildings around them  S station");
+        if (s.Railway.Rules.Industry) Console.WriteLine("C coal mine  I iron mine  W steelworks  T city  F farm  Y your farm  P scrap pile  K wreck  h buildings around them  G freight yard");
         Console.WriteLine($"tick={s.Tick}  ^ forest  . above 2 m  : above 10 m  , craters  # rock  ~ water  = rail  ! signal  1 one-way signal  D depot  @ locomotive  o wagon");
         for (int row = rows - 1; row >= 0; row--)
         {

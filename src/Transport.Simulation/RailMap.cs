@@ -27,6 +27,10 @@ public readonly record struct TrackPiece(int Track, long FromMm, long ToMm, int 
 public readonly record struct RouteLeg(int Track, long FromMm, long ToMm, int Block);
 public sealed record RailRoute(ImmutableArray<RouteLeg> Legs, long LengthMm);
 
+// Track inside a freight yard. Without a problem it runs from one short end to the other and trains stop there with their
+// front at either end. Otherwise Problem says why they cannot, and Legs lead from a short end to where that shows.
+public sealed record YardTrack(int Yard, ImmutableArray<RouteLeg> Legs, string? Problem);
+
 // What a train meets at the far end of a piece. Through means that there is exactly one way on and no signal.
 internal enum Ahead { Through, Junction, Signal, End }
 
@@ -51,10 +55,17 @@ public sealed class RailMap
     private readonly int[] firstPiece;
 
     public ImmutableArray<TrackPiece> Pieces { get; }
+    // Where trains can stop in yards, and the track in yards where they cannot.
+    public ImmutableArray<YardTrack> YardTracks { get; }
+    public ImmutableArray<YardTrack> UnservedTracks { get; }
+    // States in which a train arrives at the far end of a yard, by the number of the yard.
+    private readonly Dictionary<int, HashSet<int>> stops = [];
+    // Places where track crosses the short end of a yard.
+    private readonly HashSet<Node> mouths = [];
     // Blocks are numbered from 0 in the order of their first piece.
     public int BlockCount { get; }
 
-    public RailMap(ImmutableArray<RailTrack> tracks, IEnumerable<RailSignal> signals, IEnumerable<TrackPoint>? stations = null)
+    public RailMap(ImmutableArray<RailTrack> tracks, IEnumerable<RailSignal> signals, IReadOnlyList<Yard>? yards = null)
     {
         this.tracks = tracks;
         var cuts = tracks.Select(t => new SortedSet<long> { 0, t.Path.LengthMm }).ToArray();
@@ -68,8 +79,11 @@ public sealed class RailMap
             cuts[signal.At.Track].Add(signal.At.AtMm);
             NodeAt(signal.At).Signal = signal.Way;
         }
-        // A piece ends at a station, so that a way can end there too. The block goes on.
-        foreach (var station in stations ?? []) cuts[station.Track].Add(station.AtMm);
+        // A piece ends wherever it crosses the short end of a yard, whether or not trains can stop there. So the pieces of a
+        // track depend only on the track itself and the yards. The block goes on.
+        var crossed = (yards ?? []).Select(y => (Yard: y, First: y.Crossings(tracks, false).ToArray(), Last: y.Crossings(tracks, true).ToArray())).ToArray();
+        foreach (var (_, first, last) in crossed)
+            foreach (var at in first.Concat(last)) cuts[at.Track].Add(at.AtMm);
 
         var pieces = new List<(int Track, long From, long To)>();
         firstPiece = new int[tracks.Length + 1];
@@ -106,7 +120,85 @@ public sealed class RailMap
             BlockCount++;
         }
         Pieces = [.. pieces.Select((p, i) => new TrackPiece(p.Track, p.From, p.To, blocks[i]))];
+
+        var served = ImmutableArray.CreateBuilder<YardTrack>();
+        var unserved = ImmutableArray.CreateBuilder<YardTrack>();
+        foreach (var (yard, first, last) in crossed)
+        {
+            // Two tracks can meet exactly at the end.
+            Node[] near = [.. first.Select(p => nodes[Resolve(tracks, p)]).Distinct()], far = [.. last.Select(p => nodes[Resolve(tracks, p)]).Distinct()];
+            mouths.UnionWith(near);
+            mouths.UnionWith(far);
+            var here = stops[yard.Id] = [];
+            foreach (var (from, to) in new[] { (near, far), (far, near) })
+                foreach (int state in from.SelectMany(n => Enter([.. n.Before, .. n.After])))
+                {
+                    if (Through(yard, state, from, to) is not var (way, problem)) continue;
+                    var track = new YardTrack(yard.Id, [.. way.Select(LegOf)], problem);
+                    if (problem != null) unserved.Add(track);
+                    else if (from == near)
+                    {
+                        served.Add(track);
+                        here.Add(way[^1]);
+                        here.Add(way[0] ^ 1);
+                    }
+                }
+        }
+        (YardTracks, UnservedTracks) = (served.ToImmutable(), unserved.ToImmutable());
     }
+
+    // Follows track from one short end of a yard to the other. Null if it leads out of the yard at once.
+    private (List<int> Way, string? Problem)? Through(Yard yard, int state, Node[] from, Node[] to)
+    {
+        var way = new List<int>();
+        while (true)
+        {
+            var piece = Pieces[state / 2];
+            var track = tracks[piece.Track];
+            way.Add(state);
+            // Short enough steps to notice every bend. Track that leaves the yard ends the search at once, however long it is.
+            long parts = (piece.LengthMm + 999) / 1000;
+            for (long i = 0; i < parts; i++)
+            {
+                long along = piece.LengthMm * (2 * i + 1) / (2 * parts);
+                var p = track.Path.PointAt(state % 2 == 0 ? piece.FromMm + along : piece.ToMm - along);
+                if (yard.Holds(p.X, p.Y)) continue;
+                return way.Count == 1 && i == 0 ? null : (way, "Track must leave the yard at the other end");
+            }
+            if (Math.Max(Math.Abs(track.HeightMm(piece.FromMm) - yard.HeightMm), Math.Abs(track.HeightMm(piece.ToMm) - yard.HeightMm)) > Yard.LevelMm)
+                return (way, "Track must lie on the ground of the yard");
+            var (node, after) = FarEnd(state);
+            if (to.Contains(node)) return (way, null);
+            // Two tracks may join within a millimetre of the end. The search from the inner one of the two places counts.
+            if (from.Contains(node) && piece.LengthMm < 10) return null;
+            if (node.Side(!after).Count == 0) return (way, "Track must leave the yard at the other end");
+            if (node.Before.Count + node.After.Count > 2) return (way, "Junctions must be outside the yard");
+            state = Enter(node.Side(!after))[0];
+        }
+    }
+
+    // Evenly spaced places on the rails along track in a yard, with both of its ends.
+    public ImmutableArray<(RailPose Pose, long HeightMm)> Along(YardTrack yard, int parts)
+    {
+        long whole = yard.Legs.Sum(l => Math.Abs(l.ToMm - l.FromMm));
+        return [.. Enumerable.Range(0, parts + 1).Select(i => Place(whole * i / parts))];
+
+        (RailPose, long) Place(long at)
+        {
+            foreach (var leg in yard.Legs)
+            {
+                long length = Math.Abs(leg.ToMm - leg.FromMm);
+                if (at > length) { at -= length; continue; }
+                bool forward = leg.FromMm < leg.ToMm;
+                long mm = forward ? leg.FromMm + at : leg.FromMm - at;
+                var pose = tracks[leg.Track].Path.PointAt(mm);
+                return (forward ? pose : pose.Reversed, tracks[leg.Track].HeightMm(mm));
+            }
+            throw new ArgumentOutOfRangeException(nameof(at));
+        }
+    }
+
+    private RouteLeg LegOf(int state) => Pieces[state / 2] is var p && state % 2 == 0 ? new(p.Track, p.FromMm, p.ToMm, p.Block) : new(p.Track, p.ToMm, p.FromMm, p.Block);
 
     private Node NodeAt(TrackPoint point)
     {
@@ -137,9 +229,11 @@ public sealed class RailMap
         return (node, after);
     }
 
-    // Whether track lies on each side of a joint or end, or null if the point is neither.
+    // Whether track lies on each side of a joint or end, or null if the point is neither. The end of a yard is
+    // neither, although pieces meet there.
     internal (bool Before, bool After)? Sides(TrackPoint point) =>
-        nodes.TryGetValue(Resolve(tracks, point), out var node) ? (node.Before.Count > 0, node.After.Count > 0) : null;
+        Resolve(tracks, point) is var at && nodes.TryGetValue(at, out var node) &&
+        !(node is { Signal: null, Before.Count: 1, After.Count: 1 } && at.AtMm > 0 && at.AtMm < tracks[at.Track].Path.LengthMm) ? (node.Before.Count > 0, node.After.Count > 0) : null;
 
     // Pieces that contain a point, with the distance from the start of the piece.
     private IEnumerable<(int Piece, long Offset)> At(TrackPoint point)
@@ -245,10 +339,15 @@ public sealed class RailMap
     internal int? StateOf(TrainLeg leg)
     {
         if (leg.Track < 0 || leg.Track >= tracks.Length) return null;
+        int? found = null;
+        // The end of a yard can move by a millimetre when a track is cut, because its distances begin elsewhere.
+        long least = 5;
         for (int i = firstPiece[leg.Track]; i < firstPiece[leg.Track + 1]; i++)
-            if (Pieces[i].FromMm == Math.Min(leg.FromMm, leg.ToMm) && Pieces[i].ToMm == Math.Max(leg.FromMm, leg.ToMm))
-                return 2 * i + (leg.FromMm < leg.ToMm ? 0 : 1);
-        return null;
+        {
+            long off = Math.Abs(Pieces[i].FromMm - Math.Min(leg.FromMm, leg.ToMm)) + Math.Abs(Pieces[i].ToMm - Math.Max(leg.FromMm, leg.ToMm));
+            if (off < least) (found, least) = (2 * i + (leg.FromMm < leg.ToMm ? 0 : 1), off);
+        }
+        return found;
     }
 
     internal Ahead AheadOf(int state)
@@ -265,12 +364,16 @@ public sealed class RailMap
     }
     internal List<int> Exits(TrackPoint end) => Enter([.. nodes[end].Before, .. nodes[end].After]);
 
-    // Shortest way from one of the given states to an end of track. With free, the first signal on the way must lead
+    // States in which a train arrives at an end of track, and those in which it can stop in a yard.
+    internal IReadOnlySet<int> Arriving(TrackPoint end) => Exits(end).Select(s => s ^ 1).ToHashSet();
+    internal IReadOnlySet<int> StopsIn(int yard) => stops.TryGetValue(yard, out var states) ? states : new HashSet<int>();
+    internal bool EndsAtYard(int state) => mouths.Contains(FarEnd(state).Node);
+
+    // Shortest way from one of the given states to one of the goals. With free, the first signal on the way must lead
     // into a block for which it returns true. Ties resolve by the order of pieces.
     // A train that enters a depot can come out again the other way round. Such a way is returned only up to the depot.
-    internal List<int>? FindWay(List<int> from, TrackPoint to, IEnumerable<TrackPoint> depots, Func<int, bool>? free = null)
+    internal List<int>? FindWay(List<int> from, IReadOnlySet<int> goals, IEnumerable<TrackPoint> depots, Func<int, bool>? free = null)
     {
-        var goal = nodes[to];
         var turns = depots.Select(d => nodes[d]).ToHashSet();
         // Each state counts twice, before and after the first signal.
         var cost = new Dictionary<int, long>();
@@ -289,7 +392,7 @@ public sealed class RailMap
         {
             if (order.Item1 != cost[key]) continue;
             int state = key / 2;
-            if (FarEnd(state).Node == goal)
+            if (goals.Contains(state))
             {
                 var way = new List<int>();
                 for (; key >= 0; key = previous[key]) way.Add(key / 2);

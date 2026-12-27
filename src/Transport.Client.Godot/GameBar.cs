@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Transport.Simulation;
 
-internal enum Tool { Track, Signals, Stations, Depots, Remove }
+internal enum Tool { Track, Signals, Yards, Depots, Remove }
 // How the track tool lays track.
 internal enum Laying { Straight, Curved, Free, Beside }
 
@@ -18,7 +18,7 @@ internal partial class GameBar : SlideBar
     [
         (Tool.Track, Picture.Track, "Track", "B", "Lay track (B)\nThe list above chooses how it runs"),
         (Tool.Signals, Picture.Signal, "Signals", "S", "Signals (S)\nThey divide track into blocks, one train in each"),
-        (Tool.Stations, Picture.Station, "Stations", "T", "Stations (T)\nTrains load and unload there, and your goods lie there"),
+        (Tool.Yards, Picture.Yard, "Freight yards", "T", "Freight yards (T)\nTrains load and unload there, and your goods lie there"),
         (Tool.Depots, Picture.Depot, "Depots", "D", "Depots (D)\nYou create trains there, and trains turn round"),
         (Tool.Remove, Picture.Remove, "Remove track", "X", "Remove track (X)\nClick a part, or drag along the track to take a stretch")
     ];
@@ -62,8 +62,8 @@ internal partial class GameBar : SlideBar
 
         Large(Picture.Signal, "Signals", Of(Tool.Signals).Hint, () => ToolChosen?.Invoke(Tool.Signals));
 
-        Large(Picture.Buildings, "Buildings", "Stations and depots", () => Slide(buildings, this[Picture.Buildings]));
-        AddTool(buildings, Tool.Stations);
+        Large(Picture.Buildings, "Buildings", "Freight yards and depots", () => Slide(buildings, this[Picture.Buildings]));
+        AddTool(buildings, Tool.Yards);
         AddTool(buildings, Tool.Depots);
 
         Large(Picture.Train, "Trains", "All your trains", () => Slide(trains, this[Picture.Train]));
@@ -106,7 +106,7 @@ internal partial class GameBar : SlideBar
             held = tool;
             // The menu of a tool follows it, also when a key was pressed.
             if (tool is Tool.Track or Tool.Remove) track.OpenAt(this[Picture.Track], true); else track.Close();
-            if (tool is Tool.Stations or Tool.Depots) buildings.OpenAt(this[Picture.Buildings], true); else buildings.Close();
+            if (tool is Tool.Yards or Tool.Depots) buildings.OpenAt(this[Picture.Buildings], true); else buildings.Close();
         }
         foreach (var (each, icon, _, _, _) in Tools) this[icon].Lit = each == tool || each == Tool.Track && track.Visible;
         foreach (var (way, icon, _, _) in Ways) this[icon].Lit = way == laying && tool == Tool.Track;
@@ -118,12 +118,12 @@ internal partial class GameBar : SlideBar
             this[Picture.Double].Disabled = !pairs;
             this[Picture.Double].QueueRedraw();
         }
-        this[Picture.Buildings].Lit = buildings.Visible || tool is Tool.Stations or Tool.Depots;
+        this[Picture.Buildings].Lit = buildings.Visible || tool is Tool.Yards or Tool.Depots;
         this[Picture.Train].Lit = trains.Visible;
         this[Picture.View].Lit = view.Visible;
         this[Picture.Contracts].Lit = contracts;
         this[Picture.Contracts].Hint = $"Contracts (C)\n{(offered == 0 ? "None is" : $"{offered} {(offered == 1 ? "is" : "are")}")} waiting for your answer";
-        this[Picture.Station].Visible = full;
+        this[Picture.Yard].Visible = full;
         this[Picture.Contracts].GetParent<Control>().Visible = full;
         Ui.Count(offers, offered);
         if (this[Picture.Undo].Disabled == undo)
@@ -153,7 +153,7 @@ internal partial class GameBar : SlideBar
         { Mode: TrainMode.Crashed } => "crashed",
         { Mode: TrainMode.Lost } => "no way",
         { WaitingBlock: not null } => "waiting",
-        { Mode: TrainMode.Running, AtStation: true } => "loading",
+        { Mode: TrainMode.Running, AtYard: true } => "loading",
         { Mode: TrainMode.Running, Depot: not null } => "leaving",
         { Mode: TrainMode.Running } => "running",
         { Depot: not null } => "in a depot",

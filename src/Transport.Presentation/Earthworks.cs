@@ -3,8 +3,8 @@ using Transport.World;
 
 namespace Transport.Presentation;
 
-// Track as clients draw it. A bare path lies on the plain.
-public readonly record struct BuiltTrack(RailPath Path, long StartHeightMm = 0, long EndHeightMm = 0)
+// Track as clients draw it. A bare path lies on the plain. Without rails it is only a strip of level ground without plants.
+public readonly record struct BuiltTrack(RailPath Path, long StartHeightMm = 0, long EndHeightMm = 0, bool Rails = true)
 {
     public static implicit operator BuiltTrack(RailPath path) => new(path);
     // Height of the rails in metres.

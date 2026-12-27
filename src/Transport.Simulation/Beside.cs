@@ -7,7 +7,7 @@ namespace Transport.Simulation;
 // draws. Otherwise each continues the one before it. An error belongs to the whole plan.
 public sealed record Plan(ImmutableArray<Proposal> Parts, string? Error, bool Paired = false, int Steel = 0, int SteelAtHand = 0)
 {
-    // Existing tracks whose stations pay as well.
+    // Existing tracks whose yards pay as well.
     internal ImmutableArray<int> Followed { get; init; } = [];
     public bool Valid => Error is null && !Parts.IsEmpty;
     public long LengthMm => Parts.Sum(p => p.Path!.LengthMm);
@@ -43,7 +43,7 @@ public sealed partial class Railway
         if (Map.FindRoute(a.At, b.At, signals: false) is not { } way) return Reject("No smooth line leads there. Follow one line");
         if (way.Legs.IsEmpty) return Reject($"Minimum length {Rules.MinTrack} m");
 
-        // Signals, stations and junctions divide a track into legs. Here only its shape matters.
+        // Signals, yards and junctions divide a track into legs. Here only its shape matters.
         var legs = new List<(int Track, long From, long To)>();
         foreach (var leg in way.Legs)
             if (legs.Count > 0 && legs[^1] is var last && last.Track == leg.Track && last.To == leg.FromMm) legs[^1] = last with { To = leg.ToMm };
@@ -186,7 +186,7 @@ public sealed partial class Railway
     private string? Place(Plan plan)
     {
         if (!plan.Valid) return plan.Error;
-        PayTrack(StationsFor(plan), plan.Steel, plan.LengthMm + plan.EarthworksMm);
+        PayTrack(YardsFor(plan), plan.Steel, plan.LengthMm + plan.EarthworksMm);
         Change(Tracks.AddRange(plan.Parts.Select(p => new RailTrack(p.Path!, p.Start, p.End, p.StartHeightMm, p.EndHeightMm))), Signals);
         return null;
     }

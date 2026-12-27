@@ -49,7 +49,7 @@ public sealed class Industry
     // A place stops when it holds this much of what it makes.
     public const int Storage = 200;
     public const int WagonLoad = 20;
-    // Track keeps this far from the middle of an actor, and a station serves an actor within reach.
+    // Track keeps this far from the middle of an actor, and a yard serves an actor within reach.
     public const int Footprint = 45, Reach = 200;
     public const int TrackCard = 1000, WagonCard = 2, EquipmentPercent = 30, PeoplePercent = 50, FasterPercent = 15;
     // Ticks between two contracts, how far one may come earlier or later, and how many wait for an answer at most.
@@ -166,7 +166,7 @@ public sealed class Industry
     // Whole tonnes that are ready to be handed over.
     public static int Ready(ActorState actor) => RecipeOf(actor.Kind).Gives is { } r ? (int)(actor.Stock[(int)r] / Tonne) : 0;
 
-    // The actor that a station at this place serves. Actors stand too far apart for two to be in reach.
+    // The actor that a yard at this place serves. Actors stand too far apart for two to be in reach.
     public ActorState? Near(double x, double y) => actors.Find(a => double.Hypot(a.X - x, a.Y - y) <= Reach);
 
     // Time ------------------------------------------------------------------------------------------------------------

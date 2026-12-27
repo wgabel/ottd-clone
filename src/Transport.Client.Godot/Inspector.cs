@@ -7,20 +7,20 @@ using Transport.Persistence;
 using Transport.Simulation;
 using Resource = Transport.Simulation.Resource;
 
-// Shows the chosen depot, train, place or station and sends the player's orders. Every order is a command of the game.
+// Shows the chosen depot, train, place or yard and sends the player's orders. Every order is a command of the game.
 internal partial class Inspector : PopupWindow
 {
     public Func<string[], bool> Order = _ => false;
     public int? Depot { get; private set; }
     public int? Train { get; private set; }
     public int? Actor { get; private set; }
-    public int? Station { get; private set; }
+    public int? Yard { get; private set; }
     // The route that the player edits, until the train gets it. One of its stops is open and shows its cargo, and one can
     // be held by the mouse.
     private readonly List<Stop> plan = [];
     private int? open, held;
     // While one of these is on, a click on the map goes to this window.
-    public bool PicksStations { get; private set; }
+    public bool PicksYards { get; private set; }
     public bool PicksDepot { get; private set; }
     // What follows a place while its window is open.
     private readonly List<Action<ActorState>> live = [];
@@ -43,27 +43,27 @@ internal partial class Inspector : PopupWindow
     public override void _Ready() => Closed += () => Choose(null, null);
     public override void _ExitTree() { if (!vehicles.IsInsideTree()) vehicles.Free(); }
 
-    public void Choose(int? train, int? depot, int? actor = null, int? station = null)
+    public void Choose(int? train, int? depot, int? actor = null, int? yard = null)
     {
-        (Train, Depot, Actor, Station, sure, built, scrolled) = (train, depot, actor, station, false, "", 0);
+        (Train, Depot, Actor, Yard, sure, built, scrolled) = (train, depot, actor, yard, false, "", 0);
         vehicles.Reset();
         StopPicking();
-        if (train == null && depot == null && actor == null && station == null) Close();
+        if (train == null && depot == null && actor == null && yard == null) Close();
     }
 
     // Goes back from editing the route or choosing a depot, without an order. Returns whether there was anything to leave.
     public bool StopPicking()
     {
-        bool picked = PicksStations || PicksDepot;
-        (PicksStations, PicksDepot, open, held) = (false, false, null, null);
+        bool picked = PicksYards || PicksDepot;
+        (PicksYards, PicksDepot, open, held) = (false, false, null, null);
         plan.Clear();
         return picked;
     }
 
-    // Adds a station with its usual orders to the end of the route.
-    public void AddStation(int station)
+    // Adds a yard with its usual orders to the end of the route.
+    public void AddYard(int yard)
     {
-        plan.Add(railway.UsualStop(station));
+        plan.Add(railway.UsualStop(yard));
         (open, scrolled) = (null, int.MaxValue / 2);
     }
 
@@ -81,18 +81,18 @@ internal partial class Inspector : PopupWindow
             if (train.Mode == TrainMode.Crashed) StopPicking();
             bool parked = train.Depot != null && train.Mode != TrainMode.Running;
             int[] others = [.. railway.Depots.Where(d => d.Id != train.Depot || !parked).Select(d => d.Id)];
-            var stops = railway.Stations.Select(s => (s.Id, Name: $"S{s.Id} {railway.ActorAt(s)?.Kind.Title() ?? "Stockpile"}")).ToArray();
-            plan.RemoveAll(s => stops.All(o => o.Id != s.Station));
+            var stops = railway.Yards.Select(s => (s.Id, Name: $"Yard {s.Id} {railway.ActorAt(s)?.Kind.Title() ?? "Stockpile"}")).ToArray();
+            plan.RemoveAll(s => stops.All(o => o.Id != s.Yard));
             int steel = parked ? railway.SteelFrom(railway.Depots.First(d => d.Id == train.Depot).At.Track) : 0;
             string spare = $"{railway.Industry.SpareLocomotives} {string.Join(',', railway.Industry.SpareWagons)} {steel / Railway.WagonSteel}";
-            Rebuild($"train {id} {train.Mode} {train.Depot} {train.Destination} {train.Next} {train.Locomotive} {string.Join(',', train.Cars)} {sure} {string.Join(',', others)} {string.Join(',', train.Route.Select(Session.TextOf))} {PicksDepot} {PicksStations} {string.Join(',', plan.Select(Session.TextOf))} {open} {held} {string.Join(',', stops)} {(parked ? spare : "")}",
+            Rebuild($"train {id} {train.Mode} {train.Depot} {train.Destination} {train.Next} {train.Locomotive} {string.Join(',', train.Cars)} {sure} {string.Join(',', others)} {string.Join(',', train.Route.Select(Session.TextOf))} {PicksDepot} {PicksYards} {string.Join(',', plan.Select(Session.TextOf))} {open} {held} {string.Join(',', stops)} {(parked ? spare : "")}",
                 () => BuildTrain(train, parked, others, stops, steel));
             var (now, more) = Doing(train, trains, stops, paused);
             Write(doing, now);
             Write(detail, more);
             detail.Visible = more != "";
             Write(status, Describe(train, railway.Rules.Industry));
-            status.Visible = status.Text != "" && !PicksStations && !PicksDepot;
+            status.Visible = status.Text != "" && !PicksYards && !PicksDepot;
             vehicles.Display(train, railway.Rules.Industry);
         }
         else if (Depot is { } number)
@@ -111,12 +111,15 @@ internal partial class Inspector : PopupWindow
             status.Visible = status.Text != "";
             foreach (var follow in live) follow(actor);
         }
-        else if (Station is { } here)
+        else if (Yard is { } here)
         {
-            if (railway.StationWith(here) is not { } station) { Choose(null, null); return; }
-            var goods = railway.GoodsAt(station);
-            string name = railway.ActorAt(station)?.Kind.Title() ?? "Stockpile";
-            Rebuild($"station {here} {name} {string.Join(',', goods)}", () => BuildStation(station, name, goods));
+            if (railway.YardWith(here) is not { } yard) { Choose(null, null); return; }
+            var goods = railway.GoodsAt(yard);
+            string name = railway.ActorAt(yard)?.Kind.Title() ?? "Stockpile";
+            int stops = railway.Map.YardTracks.Count(t => t.Yard == here);
+            string tracks = stops > 0 ? $"Trains stop on {stops} {(stops == 1 ? "track" : "tracks")}" :
+                $"Trains cannot stop here. {railway.Map.UnservedTracks.FirstOrDefault(t => t.Yard == here)?.Problem ?? "Lay track from one end of the yard to the other"}";
+            Rebuild($"yard {here} {name} {tracks} {string.Join(',', goods)}", () => BuildYard(yard, name, tracks, goods));
         }
     }
 
@@ -157,7 +160,7 @@ internal partial class Inspector : PopupWindow
             row.AddChild(new Label { Text = "\u2192" });
             Amount(row, deal.Get, recipe.Gives!.Value);
         }
-        if (recipe.Deals.Any(d => d.Get > 0)) Body.AddChild(Ui.Label(Ui.Note, "Paid into your station"));
+        if (recipe.Deals.Any(d => d.Get > 0)) Body.AddChild(Ui.Label(Ui.Note, "Paid into your freight yard"));
         if (recipe.Grows)
         {
             var row = Row();
@@ -211,10 +214,11 @@ internal partial class Inspector : PopupWindow
 
     private static void Write(Label label, string text) { if (label.Text != text) label.Text = text; }
 
-    private void BuildStation(Station station, string name, ImmutableArray<int> goods)
+    private void BuildYard(Yard yard, string name, string tracks, ImmutableArray<int> goods)
     {
         Header(name);
-        Subtitle = $"Station {station.Id}";
+        Subtitle = $"Freight yard {yard.Id}";
+        Body.AddChild(Ui.Label(Ui.Note, tracks));
         if (goods.All(t => t == 0)) { status.Text = "Empty. Trains leave goods here for later."; return; }
         status.Hide();
         foreach (var r in Industry.Resources)
@@ -247,7 +251,7 @@ internal partial class Inspector : PopupWindow
         Subtitle = "";
         Body.CustomMinimumSize = new(Train == null ? 340 : 430, 0);
         build();
-        ShowsPicture = !PicksStations && !PicksDepot;
+        ShowsPicture = !PicksYards && !PicksDepot;
         settling = 3;
         FitRoute();
         Open();
@@ -258,7 +262,7 @@ internal partial class Inspector : PopupWindow
     {
         if (route == null || line == null) return;
         float wanted = line.GetCombinedMinimumSize().Y, others = Body.GetCombinedMinimumSize().Y - route.CustomMinimumSize.Y;
-        var size = new Vector2(0, Mathf.Min(wanted, Mathf.Max(130, PicksStations ? Tallest - others : 230)));
+        var size = new Vector2(0, Mathf.Min(wanted, Mathf.Max(130, PicksYards ? Tallest - others : 230)));
         if (route.CustomMinimumSize != size) route.CustomMinimumSize = size;
     }
 
@@ -333,8 +337,8 @@ internal partial class Inspector : PopupWindow
         strip.AddChild(words);
         Body.AddChild(strip);
         // Both need the room of everything else.
-        status.Visible = !PicksStations && !PicksDepot;
-        if (PicksStations) { Body.AddChild(status); BuildEditor(t, id, stops); return; }
+        status.Visible = !PicksYards && !PicksDepot;
+        if (PicksYards) { Body.AddChild(status); BuildEditor(t, id, stops); return; }
         if (PicksDepot) { Body.AddChild(status); BuildDepots(others); return; }
         if (t.Locomotive || t.Wagons > 0) Body.AddChild(vehicles);
         BuildOrders(t, id, parked, others);
@@ -344,7 +348,7 @@ internal partial class Inspector : PopupWindow
         {
             Body.AddChild(Ui.Rule());
             var engine = Line("Locomotive");
-            string cost = !railway.Rules.Industry || t.Locomotive ? "" : railway.Industry.SpareLocomotives > 0 ? "\nUses a spare one" : $"\nCosts {Railway.LocomotiveSteel} t of steel. Connected stations have {steel} t";
+            string cost = !railway.Rules.Industry || t.Locomotive ? "" : railway.Industry.SpareLocomotives > 0 ? "\nUses a spare one" : $"\nCosts {Railway.LocomotiveSteel} t of steel. Connected yards have {steel} t";
             var add = Button(engine, t.Locomotive ? "Remove" : "Add", "A train has one locomotive" + cost, () => Order(["train", t.Locomotive ? "detach" : "attach", id, "locomotive"]));
             add.Name = "Engine";
             add.Disabled = !t.Locomotive && railway.Rules.Industry && railway.Industry.SpareLocomotives == 0 && steel < Railway.LocomotiveSteel;
@@ -354,7 +358,7 @@ internal partial class Inspector : PopupWindow
                 int spare = railway.Industry.SpareWagons[(int)kind], count = t.Cars[(int)kind];
                 var cars = Line($"{kind} wagons   {count}{(spare > 0 ? $"   ({spare} spare)" : "")}");
                 foreach (var r in Industry.Resources) if (Industry.WagonFor(r) == kind) cars.AddChild(new PictureView(r));
-                string price = !railway.Rules.Industry ? "" : spare > 0 ? "\nUses a spare one" : $"\nCosts {Railway.WagonSteel} t of steel. Connected stations have {steel} t";
+                string price = !railway.Rules.Industry ? "" : spare > 0 ? "\nUses a spare one" : $"\nCosts {Railway.WagonSteel} t of steel. Connected yards have {steel} t";
                 var less = Button(cars, "-1", $"Take off one {word} wagon", () => Order(["train", "detach", id, word]));
                 var more = Button(cars, "+1", $"Add one {word} wagon for {Goods.Carries(kind)}{price}", () => Order(["train", "attach", id, word]));
                 (less.Name, more.Name) = ($"Less{kind}", $"More{kind}");
@@ -405,7 +409,7 @@ internal partial class Inspector : PopupWindow
     {
         var list = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new(100, 34), SizeFlagsHorizontal = SizeFlags.ExpandFill };
         list.AddItem(title, 0);
-        // Numbers of stations and depots start at 1.
+        // Numbers of yards and depots start at 1.
         foreach (var (number, name) in all) list.AddItem(name, number);
         list.ItemSelected += index => { if (index > 0) chosen(list.GetItemId((int)index)); };
         row.AddChild(list);
@@ -415,10 +419,10 @@ internal partial class Inspector : PopupWindow
     {
         Body.AddChild(Ui.Rule());
         var head = Line(t.Route.IsEmpty ? "No route yet" : "Route");
-        Button(head, t.Route.IsEmpty ? "Create route" : "Edit route", "Choose stations and what the train does there", () =>
+        Button(head, t.Route.IsEmpty ? "Create route" : "Edit route", "Choose yards and what the train does there", () =>
         {
             plan.AddRange(t.Route);
-            (PicksStations, scrolled) = (true, 0);
+            (PicksYards, scrolled) = (true, 0);
         });
         if (t.Route.IsEmpty) return;
         ShowStops(t.Next);
@@ -448,7 +452,7 @@ internal partial class Inspector : PopupWindow
     {
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         row.AddThemeConstantOverride("separation", 5);
-        row.AddChild(new Label { Text = stops.First(o => o.Id == s.Station).Name, SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipText = true });
+        row.AddChild(new Label { Text = stops.First(o => o.Id == s.Yard).Name, SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipText = true });
         foreach (var (sign, verb, goods) in new[] { ("\u2212", "Unloads", s.Unload), ("+", "Loads", s.Load) })
         {
             if (goods.IsEmpty) continue;
@@ -458,16 +462,16 @@ internal partial class Inspector : PopupWindow
         return row;
     }
 
-    // The player clicks stations on the map, puts the stops in order, says what each one does and then gives them all to the train.
+    // The player clicks yards on the map, puts the stops in order, says what each one does and then gives them all to the train.
     private void BuildEditor(TrainView t, string id, (int Id, string Name)[] stops)
     {
-        Body.AddChild(Ui.Label(Ui.Note, "Click stations on the map to add stops. Drag a stop to move it."));
+        Body.AddChild(Ui.Label(Ui.Note, "Click yards on the map to add stops. Drag a stop to move it."));
         if (plan.Count > 0) ShowStops(null);
         for (int i = 0; i < plan.Count; i++) AddStop(i, plan[i], stops);
         string? wrong = Railway.WhyNotRoute(plan);
         if (wrong != null) Body.AddChild(Ui.Label(Ui.Note, wrong));
         else if (plan.Count > 1) Repeats(plan.Count);
-        Choices(Row(), "Add a stop from the list\u2026", stops, AddStation);
+        Choices(Row(), "Add a stop from the list\u2026", stops, AddYard);
         var last = Row();
         Button(last, "Cancel", "Keep the old route (Esc)", () => StopPicking());
         Button(last, "Clear stops", "Start again without stops", () => { plan.Clear(); open = null; }).Disabled = plan.Count == 0;
@@ -541,7 +545,7 @@ internal partial class Inspector : PopupWindow
     // What the train does now in a few words, and what follows from that.
     private static (string Now, string More) Doing(TrainView t, IReadOnlyList<TrainView> trains, (int Id, string Name)[] stops, bool paused)
     {
-        string? next = t.NextStation is { } n ? stops.First(s => s.Id == n).Name : null;
+        string? next = t.NextYard is { } n ? stops.First(s => s.Id == n).Name : null;
         string goal = t.Destination is { } to ? $"depot {to}" : next ?? "nowhere";
         string trip = t.Destination == null ? "" : $"{(t.Route.IsEmpty ? "" : "The route is on hold. ")}The train parks when it arrives.";
         if (t.WaitingBlock is { } block)
@@ -553,7 +557,7 @@ internal partial class Inspector : PopupWindow
         {
             { Mode: TrainMode.Crashed } => ("Crashed", "Remove it to clear the track."),
             { Mode: TrainMode.Lost } => ($"No way to {goal}", "Start it again once there is one."),
-            { Mode: TrainMode.Running, AtStation: true } => ($"Waiting at {next}", t.Route[t.Next].Leave switch
+            { Mode: TrainMode.Running, AtYard: true } => ($"Waiting at {next}", t.Route[t.Next].Leave switch
             {
                 Departure.Full => $"Loading, {(t.Load.Most == 0 ? 100 : 100 * t.Load.Filled / t.Load.Most)}% full. Leaves with a full load.",
                 Departure.Timed => $"Leaves in {(t.LeavesIn + GameTime.TicksPerSecond - 1) / GameTime.TicksPerSecond} s.",
