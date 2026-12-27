@@ -230,9 +230,11 @@ internal static class Views
             long half = width / 2L + 1;
             var window = new Window(Clip(x - half), Clip(y - half), Clip(x + half), Clip(y + half));
             var scene = Preview.World(s.Seed, s.Railway.Rules.PineForest, [.. s.Railway.Tracks.Select(t => t.Path)], s.Railway.Rules.Land,
-                [.. s.Railway.Industry.Actors.SelectMany(a => Scars.Around(a.Kind.ToString(), a.Id, a.X, a.Y, Industry.Footprint))]);
+                Surroundings.Of(s.Seed, s.Railway.Land, s.Railway.Industry.Actors.Where(a => Math.Abs((long)a.X - x) < half + Industry.Reach && Math.Abs((long)a.Y - y) < half + Industry.Reach)
+                    .Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, a.Size)), Industry.Footprint, Industry.Reach));
             foreach (var tree in ForestGenerator.Sample(scene, window, s.Railway.Land))
                 Put(tree.X, tree.Y, '^');
+            foreach (var plot in scene.Places.Standing(scene.Built)) if (!plot.Between) Put(plot.X, plot.Y, 'h');
         }
         foreach (var track in s.Railway.Tracks) Draw(track.Path, '=');
         foreach (var signal in s.Railway.Signals)
@@ -247,7 +249,7 @@ internal static class Views
                 if (s.Railway.PoseInTrain(train.Id, (2 * car + 1) * s.Railway.Rules.VehicleLength * 500L) is { } p) Put(p.X, p.Y, car == 0 ? '@' : 'o');
         foreach (var station in s.Railway.Stations) Put(s.Railway.PoseAt(station.At).X, s.Railway.PoseAt(station.At).Y, 'S');
         foreach (var actor in s.Railway.Industry.Actors) Put(actor.X, actor.Y, "CIWTFYPK"[(int)actor.Kind]);
-        if (s.Railway.Rules.Industry) Console.WriteLine("C coal mine  I iron mine  W steelworks  T city  F farm  Y your farm  P scrap pile  K wreck  S station");
+        if (s.Railway.Rules.Industry) Console.WriteLine("C coal mine  I iron mine  W steelworks  T city  F farm  Y your farm  P scrap pile  K wreck  h buildings around them  S station");
         Console.WriteLine($"tick={s.Tick}  ^ forest  . above 2 m  : above 10 m  , craters  # rock  ~ water  = rail  ! signal  1 one-way signal  D depot  @ locomotive  o wagon");
         for (int row = rows - 1; row >= 0; row--)
         {

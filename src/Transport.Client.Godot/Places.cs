@@ -20,7 +20,8 @@ internal partial class Places : Node3D
     private float smoke;
     private readonly MultiMeshInstance3D[] nodes;
     private readonly List<Label3D> actorNames = [], stationNames = [];
-    private readonly List<(int Id, Vector3 At)> actors = [], stations = [];
+    private readonly List<(int Id, Vector3 At, float Radius)> actors = [];
+    private readonly List<(int Id, Vector3 At)> stations = [];
     private int? opened;
     private RailMap? placed;
     private Relief? land;
@@ -102,7 +103,7 @@ internal partial class Places : Node3D
             foreach (var a in all)
             {
                 var at = new Vector3(a.X, (float)land.At(a.X, a.Y).Height, a.Y);
-                actors.Add((a.Id, at));
+                actors.Add((a.Id, at, Outskirts.Radius(a.Kind.ToString(), a.Size)));
                 var pose = new Transform3D(new Basis(Vector3.Up, (float)Scars.Turn(a.Id)), at);
                 poses[LookOf(a)].Add(pose);
                 foreach (var top in ActorModels.Chimneys(a.Kind, a.Size)) chimneys.Add((pose * top, chimneys.Count * 0.37f % 1));
@@ -166,12 +167,12 @@ internal partial class Places : Node3D
             .Where(s => s.Away < Math.Max(16, 14 * metre)).OrderBy(s => s.Away).Select(s => (int?)s.Id).FirstOrDefault();
     }
 
-    // The actor whose ground is under a point on the screen, or close to it in wide views.
+    // The actor whose buildings are under a point on the screen, or close to it in wide views.
     public int? Pick(Camera3D camera, Vector2 pixel)
     {
         float metre = GetViewport().GetVisibleRect().Size.Y / camera.Size;
-        return actors.Select(a => (a.Id, Away: camera.UnprojectPosition(a.At + Vector3.Up * 8).DistanceTo(pixel)))
-            .Where(a => a.Away < Math.Max(26, Industry.Footprint * 0.8f * metre)).OrderBy(a => a.Away).Select(a => (int?)a.Id).FirstOrDefault();
+        return actors.Select(a => (a.Id, a.Radius, Away: camera.UnprojectPosition(a.At + Vector3.Up * 8).DistanceTo(pixel)))
+            .Where(a => a.Away < Math.Max(26, a.Radius * 0.8f * metre)).OrderBy(a => a.Away).Select(a => (int?)a.Id).FirstOrDefault();
     }
 
     private static void Hide(List<Label3D> labels, int from) { for (int i = from; i < labels.Count; i++) labels[i].Hide(); }

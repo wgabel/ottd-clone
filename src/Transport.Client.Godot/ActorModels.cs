@@ -2,10 +2,12 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Transport.Presentation;
 using Transport.Simulation;
 
 // The drawings of actors. Each kind has one landmark that no other has, and a crowd of small sheds and gear around it.
 // Everything stands within 41 m of the middle, because track may pass at 45 m. The ground below is in ActorGround.cs.
+// Outskirts.cs in Transport.Presentation decides which buildings stand farther out, and Outskirt draws them.
 internal sealed class ActorModels
 {
     private const string Dark = Models.Dark, Glow = Models.Glow, Hot = "ff9c40", Molten = "e8803a", Straw = "d9b25a", Straw2 = "c79c48", Slag = "3f3740", Coal = "2f2d38", Ore = "8a4e38";
@@ -348,6 +350,189 @@ internal sealed class ActorModels
         Clutter((-24, 22, 4), (6, -14, 4));
         Snags((30, 24, 9), (-33, -18, 8));
         Boulders(10, p.Rock);
+    }
+
+    // Outskirts --------------------------------------------------------------------------------------------------------
+
+    // What stands on one plot of 16 by 16 m. The front faces positive z, which is down the hill. Buildings are at most 9 m
+    // deep, because the wall of the next row can be that close. The land is level here.
+    public static Sketch Outskirt(Palette palette, Building building)
+    {
+        var m = new ActorModels(palette, 200 + (int)building);
+        m.Draw(building);
+        return m.s;
+    }
+
+    private void Draw(Building building)
+    {
+        switch (building)
+        {
+            case Building.House:
+                // Two narrow houses side by side, one a floor higher.
+                Tall(-3.3f, 0, 5.4f, 8, 6.5f, p.Footing, Stuff.Plaster);
+                Tall(3, -0.4f, 6, 7.6f, 9.8f, p.Brick, Stuff.Brick);
+                s.Box(0.6f, 11.6f, -1.6f, 1.2f, 3.4f, 1.2f, p.Brick, Stuff.Brick, 0.12f);
+                break;
+            case Building.Flats:
+                Block(0, 0, 11, 14, 8.6f, p.Concrete[3], new Random(5), 0.25);
+                break;
+            case Building.Cottage:
+                Gable(-1, 0, 0.05f, 9, 7, 4, p.Footing, Stuff.Plaster, 0.75f, 1);
+                s.Box(1.6f, 7.4f, -1, 1.2f, 3, 1.2f, p.Brick, Stuff.Brick, 0.12f);
+                Fence((-7, 4.6f), (6.6f, 4.6f), (6.6f, -4));
+                Clutter((5.4f, 1, 3));
+                break;
+            case Building.Row:
+                // One long house for three families.
+                Gable(0, 0, 0, 14.6f, 7, 4.4f, p.Brick, Stuff.Brick, 0.6f, 2);
+                foreach (float x in new[] { -4.8f, 0, 4.8f }) s.Box(x, 7.6f, 0, 1.3f, 2.4f, 1.3f, p.Brick, Stuff.Brick, 0.12f);
+                break;
+            case Building.Huts:
+                Shacks((-4, -1, 0.1f), (3, 1.4f, -0.2f));
+                Clutter((-0.4f, 3, 4));
+                Wires((-7, 3, 8), (7, -3, 8.5f));
+                break;
+            case Building.Stall:
+                Awning(-4, 1, 0.1f);
+                Awning(2.6f, 1.4f, -0.15f);
+                Shack(0, -3.4f, 0);
+                Wires((-6.6f, -3, 9), (6.6f, -3, 9));
+                break;
+            case Building.Garden:
+                Field(new(-6, -3.6f, 8, 7.2f), true);
+                Shack(5.2f, 0, 0, 0.8f);
+                break;
+            case Building.Hall:
+                s.Box(0, 3.6f, 0, 13, 7.2f, 8.6f, p.Brick, Stuff.Brick, 0.2f);
+                s.Box(0, 0.5f, 0, 13.8f, 1.8f, 9.4f, p.Footing, Stuff.Plaster, 0.16f);
+                for (int i = 0; i < 3; i++)
+                {
+                    float x = -4.2f + i * 4.3f;
+                    s.Within(Sketch.At(x, 8.2f, 0, Mathf.Pi / 2), () => Roof(Sketch.At(0, 0, 0, tilt: 0.42f), 9.2f, 4.8f, 2.4f));
+                    s.Box(x - 2, 8, 0, 0.4f, 2, 8.2f, i == 1 ? Glow : Dark, i == 1 ? Stuff.Glow : Stuff.Glass, 0.12f);
+                    Window(new(x, 4, 4.3f), 0, i == 0, 2.2f, 3);
+                    Window(new(x, 4, -4.3f), Mathf.Pi, i == 2, 2.2f, 3);
+                }
+                break;
+            case Building.Pipes:
+                foreach (float z in new[] { -1.6f, 1.6f }) Pipe(0.8f, p.Sheets[z < 0 ? 2 : 0], new(-7.6f, 4.6f, z), new(7.6f, 4.6f, z));
+                foreach (float x in new[] { -5.6f, 0, 5.6f })
+                {
+                    foreach (int e in new[] { -1, 1 }) Beam(new(x, 0, e * 3.2f), new(x, 4, e * 2.4f), 0.4f, p.Planks[1]);
+                    Beam(new(x, 3.8f, -3), new(x, 3.8f, 3), 0.4f, p.Planks[1]);
+                }
+                Clutter((3, 4, 3));
+                break;
+            case Building.CoalHeap: Heaps(Coal); break;
+            case Building.OreHeap: Heaps(Ore); break;
+            case Building.Timber:
+                // Piles of pit props.
+                foreach (var (x, n) in new[] { (-4.4f, 4), (0.6f, 5) })
+                    for (int row = 0; row < n; row++)
+                        for (int i = 0; i < n - row; i++)
+                            s.Tube(Sketch.At(x + (i - (n - row - 1) / 2f) * 0.95f, 0.45f + row * 0.8f, 0, tilt: Mathf.Pi / 2), 0.46f, 0.42f, 7 + s.Next(-0.4f, 0.4f), s.Pick(p.Planks[0], p.Planks[2], p.Bark), Stuff.Wood, 7, 0.1f);
+                Shack(6, -1, 0, 0.8f);
+                break;
+            case Building.Carts:
+                // A short track for carts.
+                foreach (float z in new[] { -0.7f, 0.7f }) s.Box(0, 0.35f, z, 15, 0.16f, 0.16f, p.Sheets[1], Stuff.Metal, 0.08f);
+                for (int i = 0; i < 12; i++) s.Box(-7 + i * 1.27f, 0.18f, 0, 0.4f, 0.2f, 2.4f, Models.Tie, Stuff.Wood, 0.07f);
+                for (int i = 0; i < 3; i++) Cart(new(-4 + i * 3.4f, 0.2f, 0), 0, i == 1 ? Ore : Coal);
+                Lump(5, 0, 3, 1.2f, p.Rock);
+                Clutter((-5, 3.4f, 3));
+                break;
+            case Building.Wheat: Field(new(-6.8f, -5.6f, 13.6f, 11.2f), false); break;
+            case Building.Greens:
+                Field(new(-6.8f, -4.4f, 13.6f, 9), true);
+                // A hedge above it.
+                for (int i = 0; i < 8; i++) s.Tube(Sketch.At(-6.6f + i * 1.9f, 0.9f, -6.6f, s.Next(0, 3)), 1.2f, 0.7f, s.Next(1.8f, 2.6f), s.Pick(p.Leaves[0], p.Fern[0]), Stuff.Leaf, 7, 0.1f);
+                break;
+            case Building.Orchard:
+                foreach (float x in new[] { -5f, 0, 5 })
+                    foreach (float z in new[] { -2.8f, 2.8f })
+                    {
+                        float h = s.Next(1.6f, 2.1f);
+                        s.Limb(new(x, -0.2f, z), new(x + 0.2f, h, z), 0.28f, 0.2f, p.Bark, Stuff.Wood, 5, 0.1f);
+                        s.Tube(Sketch.At(x + 0.2f, h + 0.7f, z, s.Next(0, 3)), 1.3f, 1.8f, 1.5f, p.Leaves[0], Stuff.Leaf, 8, 0.12f);
+                        s.Tube(Sketch.At(x + 0.2f, h + 2.1f, z, s.Next(0, 3)), 1.8f, 0.6f, 1.4f, p.Leaves[0], Stuff.Leaf, 8, 0.12f);
+                    }
+                break;
+            case Building.Cars:
+                for (int i = 0; i < 5; i++) Hulk(-6 + i * 3, 0, Mathf.Pi / 2 + s.Next(-0.15f, 0.15f));
+                s.Within(Sketch.At(0, 2.6f, 0), () => Hulk(-3, 0.3f, Mathf.Pi / 2 + 0.2f));
+                break;
+            case Building.Scrap:
+                foreach (var (x, z, r) in new[] { (-3f, 0f, 4.4f), (4, 0.6f, 3.2f) })
+                {
+                    Heap(x, z, r, r * 0.5f, Models.Rust2);
+                    for (int i = 0; i < r * 4; i++)
+                    {
+                        float a = s.Next(0, Mathf.Tau), far = s.Next(0, 1);
+                        Models.Junk(s, x + MathF.Cos(a) * far * r, r * 0.5f * (1 - far * 0.9f) + 0.3f, z + MathF.Sin(a) * far * r, s.Next(1.2f, 2.8f));
+                    }
+                }
+                break;
+            case Building.Sheets:
+                for (int i = 0; i < 4; i++) s.Sheet(Sketch.At(-6 + i * 4, 1.8f, 3.4f, s.Next(-0.1f, 0.1f), s.Next(-0.1f, 0.1f), s.Next(-0.09f, 0.09f)), 4.2f, s.Next(3, 4), s.Pick(p.Sheets), 0.3f);
+                Shack(-3, -1.6f, 0.1f);
+                Clutter((3, -1, 5));
+                break;
+            case Building.Plates:
+                // Armor that tore off the hull, held up by its own ribs.
+                foreach (var (x, lean) in new[] { (-4f, 0.7f), (3.4f, 1.1f) })
+                {
+                    s.Box(Sketch.At(x, 2, 0, 0.3f, lean), new(6, 5.6f, 0.4f), p.Sheets[x < 0 ? 2 : 1], Stuff.Rust, 0.18f);
+                    foreach (float e in new[] { -2f, 1.8f }) Beam(new(x + e, -0.3f, -2.6f), new(x + e, 3, 0.4f), 0.4f, p.Planks[1]);
+                }
+                for (int i = 0; i < 9; i++) Models.Junk(s, s.Next(-7, 7), 0.4f, s.Next(-4, 4), s.Next(1, 2.4f));
+                break;
+            case Building.Tents:
+                foreach (var (x, z, turn, cloth) in new[] { (-4.4f, 0f, 0.2f, p.Trim), (0.6f, -1.6f, -0.3f, p.Water[0]), (5, 1, 0.1f, p.Trim) }) Tent(x, z, turn, cloth);
+                // A place for a fire.
+                for (int i = 0; i < 6; i++) Lump(0.4f + MathF.Cos(i * 1.05f), 0, 3.6f + MathF.Sin(i * 1.05f), 0.4f, p.Rock);
+                s.Box(0.4f, 0.25f, 3.6f, 0.8f, 0.4f, 0.8f, Hot, Stuff.Glow, 0.08f);
+                break;
+            case Building.Wall: Stones(-8.5f, 8.5f); break;
+            default:
+                Stones(-8.5f, -1.5f);
+                Stones(1.5f, 8.5f);
+                for (int i = 0; i < 8; i++) s.Box(0, (i + 1) * 0.19f - 0.3f, 2.6f - i * 0.5f, 3, (i + 1) * 0.38f + 0.6f, 0.56f, p.Concrete[2], Stuff.Plaster, 0.1f);
+                break;
+        }
+    }
+
+    // A narrow house with a row of windows on every floor above the first.
+    private void Tall(float x, float z, float w, float d, float h, string wall, Stuff stuff)
+    {
+        Gable(x, z, 0, w, d, h, wall, stuff, 0.85f, 1);
+        for (float y = h * 0.55f + 3.2f; y < h; y += 3.2f)
+            foreach (int e in new[] { -1, 1 })
+                foreach (int f in new[] { -1, 1 }) Window(new(x + f * w / 4, y, z + e * d / 2), e > 0 ? 0 : Mathf.Pi, s.Chance(0.3), 1.3f, 1.6f);
+    }
+
+    private void Heaps(string color)
+    {
+        Heap(-3, 0, 4.4f, 3.2f, color);
+        Heap(4, 0.6f, 3.2f, 2.2f, color);
+        Beam(new(-6.4f, 0, -4), new(-2.6f, 4.6f, -0.6f), 0.5f, p.Planks[0]);
+    }
+
+    private void Tent(float x, float z, float turn, string cloth) => s.Within(Sketch.At(x, 0, z, turn), () =>
+    {
+        Vector3 a = new(-1.6f, -0.1f, 2), b = new(1.6f, -0.1f, 2), c = new(0, 2.6f, 1.9f), d = new(-1.6f, -0.1f, -2), e = new(1.6f, -0.1f, -2), f = new(0, 2.6f, -1.9f);
+        s.Faces([a, b, c, e, d, f, b, e, f, b, f, c, d, a, c, d, c, f], cloth, Stuff.Plaster, 0.13f);
+        s.Box(Sketch.At(0, 0.8f, 2, tilt: -0.04f), new(0.9f, 1.6f, 0.1f), Dark, Stuff.Plain, 0.07f);
+    });
+
+    // A wall of rough blocks with an uneven top.
+    private void Stones(float from, float to)
+    {
+        int n = Mathf.RoundToInt((to - from) / 2.4f);
+        for (int i = 0; i < n; i++)
+        {
+            float h = s.Next(3.1f, 3.6f), w = (to - from) / n;
+            s.Box(from + (i + 0.5f) * w, h / 2 - 0.4f, s.Next(-0.1f, 0.1f), w + 0.05f, h, 1.2f, s.Pick(p.Concrete[1], p.Concrete[2], p.Rock), Stuff.Plaster, 0.14f);
+        }
     }
 
     // Landmarks --------------------------------------------------------------------------------------------------------

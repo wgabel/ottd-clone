@@ -78,7 +78,7 @@ These choices were made while building:
 - A train stops for 5 seconds and does not wait for a full load.
 - Actors take any amount of what they use. With a limit, a train that carries only iron would wait for good at a steelworks without coal. Only what an actor makes has a limit of 200 t.
 - Mines begin with 60 t, so the first train finds something.
-- A station serves the nearest actor within 120 m.
+- A station serves the nearest actor within 120 m. It is 200 m since places have [outskirts](GAME_DESIGN.md#outskirts).
 - Trains turn round in depots on their way.
 
 The numbers should let a game last 30 to 60 minutes and are not tuned. A simple automatic player with one locomotive needed 72, 90 and 150 minutes of game clock on three maps at normal speed. Its first card came after 3 to 6 minutes.

@@ -14,7 +14,8 @@ public readonly record struct Site(int X, int Y, int Radius)
 public sealed record ScenerySnapshot(uint Seed, int Version, ImmutableArray<Forest> Planted, ImmutableArray<Corridor> Tracks)
 {
     public ImmutableArray<BuiltTrack> Built { get; init; } = [];
-    public ImmutableArray<Site> Sites { get; init; } = [];
+    public Surroundings Places { get; init; } = Surroundings.None;
+    public ImmutableArray<Site> Sites => Places.Sites;
     public RailPath? Alignment { get; init; }
     public double Setback { get; init; } = 8;
     // Nothing grows on rock and in lakes.
