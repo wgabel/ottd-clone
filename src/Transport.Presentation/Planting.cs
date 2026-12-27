@@ -88,18 +88,20 @@ public static class Planting
     // How much of a mountain forest there is, from 0 to 1. It begins above the foot and gets thin towards the tree line.
     private static double Wooded(Relief land, double x, double y)
     {
-        if (land.TreeLine <= 0) return 0;
+        double line = land.TreeLine(x, y);
+        if (line <= 0) return 0;
         double height = Height(land, x, y);
-        return Math.Clamp((height - 10) / 40, 0, 1) * Math.Clamp(2 * (1 - height / land.TreeLine), 0, 1);
+        return Math.Clamp((height - 10) / 40, 0, 1) * Math.Clamp(2 * (1 - height / line), 0, 1);
     }
 
     // Whether a tree finds hold on a mountain, and how large it gets there compared with others. The barer the land, the fewer
     // trees, and the higher the smaller. Chance is its own number from 0 to 1.
-    public static bool Holds(Relief land, LandPoint at, double chance, out double size)
+    public static bool Holds(Relief land, double x, double y, LandPoint at, double chance, out double size)
     {
         size = 1;
-        if (land.TreeLine <= 0) return true;
-        size = 1 - 0.65 * Math.Clamp(at.Height / land.TreeLine, 0, 1);
+        double line = land.TreeLine(x, y);
+        if (line <= 0) return true;
+        size = 1 - 0.65 * Math.Clamp(at.Height / line, 0, 1);
         return chance < 1.6 * (1 - at.Bare);
     }
 

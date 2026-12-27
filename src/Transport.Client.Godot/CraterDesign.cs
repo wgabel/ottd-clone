@@ -6,6 +6,7 @@ using Transport.World;
 public sealed record CraterDesign(CraterRecipe Craters) : IDesign
 {
     public static readonly CraterDesign Usual = new(CraterRecipe.Usual);
+    IDesign IDesign.First => Usual;
     [System.Text.Json.Serialization.JsonIgnore] public LandRecipe Land => Craters;
     [System.Text.Json.Serialization.JsonIgnore] public GullyRecipe Gullies => GullyRecipe.Game;
     [System.Text.Json.Serialization.JsonIgnore] public RockPaint Paint => RockPaint.Game;

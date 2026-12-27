@@ -326,6 +326,18 @@ Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--ro
 
 The mountain workshop is a development tool, not a part of the finished game. Start it with `Play.cmd --mountain-workshop`, followed by `low` or `tall` for another height than medium. It opens an empty world whose mountains are made in a new way, which the game does not use yet. One main shape decides where every mountain, its summit and the valleys around it are. Spurs run down its slopes from the main crest, with smaller ones on their sides. All other steps add detail in proportion to it. Ridges, crags and grooves are an older way to add detail. They are switched off at first and can be mixed in.
 
+- Choose one of six kinds of mountains at the top, or all of them mixed. Kinds differ in how the main shape becomes height, in their numbers and in the color of their rock. The sliders change only the chosen kind, except for **Regions** and **Main shape**, which all have in common.
+
+  | Kind | Shape |
+  | --- | --- |
+  | Alpine | Sharp peaks with spurs, and the design in older files |
+  | Old | Low, wide and green |
+  | Tables | Flat green tops above striped cliffs |
+  | Towers | Groups of steep pillars |
+  | Domes | Round, smooth and bare |
+  | Volcanoes | Cones with a crater on high places of the main shape. They are extinct |
+
+- With all kinds mixed, **Shares** sets how common each one is and how large its areas are.
 - Switch a step off to see what it adds. Click its name to open its sliders. A star marks a changed step.
 - **Giants** makes the highest parts of the mountains several times as high, in the middle of the largest regions. Their summits and valleys stay at the same places and the mountains around them do not change. It is off at first. `N` then goes to a giant. Raise **Region size** for wider and gentler ones. Ash begins higher up, because it follows the highest land. Lower **Ash height** if the other mountains should keep theirs.
 - **Growth** lets grass and trees climb the mountains up to a **Tree line**. Trees get smaller and rarer towards it, and steep land stays bare. It is on at first and only a look for the workshop. In the game land above 40 m is still rock. Lines of equal height show only the land below 40 m.

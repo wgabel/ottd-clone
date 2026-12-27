@@ -1,38 +1,92 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Transport.Presentation;
 using Transport.World;
 
 // Everything that decides how mountains look. The workshop reads and writes it as a file.
 public sealed record MountainDesign(MassifRecipe Land, GullyRecipe Gullies, RockPaint Paint) : IDesign
 {
+    // Old files have no mix and show alpine mountains, which are the ones in Land.
+    public MountainMix Mix { get; init; } = new();
     // Where the workshop starts.
-    public static readonly MountainDesign Usual = new(MassifRecipe.Usual, GullyRecipe.Game, RockPaint.Game);
-    LandRecipe IDesign.Land => Land;
-    // The summit of a giant is where both maps are high.
-    public double Region(uint seed, double x, double y) => WorldMaps.Mountains.At(seed, x, y, Land.RegionSize) * (Land.Giants ? WorldMaps.MountainMass.At(seed, x, y, Land.ShapeSize) : 1);
-    // Wide enough for a whole giant.
-    public float View => Land.Giants ? 4000 : 850;
+    public static readonly MountainDesign Usual = new(MassifRecipe.Usual, GullyRecipe.Game, RockPaint.Game) { Mix = new() { Shown = null } };
+    LandRecipe IDesign.Land => new MixedRecipe(Land, Mix);
+    IDesign IDesign.First => Usual with { Mix = Usual.Mix with { Shown = Mix.Shown } };
+    IEnumerable<IDesign> IDesign.Views => Choices.Select(c => c.Pick(this));
 
-    private static Knob Ground(string name, string hint, double from, double to, double by, Func<MassifRecipe, double> get, Func<MassifRecipe, double, MassifRecipe> set) =>
+    // The summit of a giant is where both maps are high.
+    public double Region(uint seed, double x, double y) => WorldMaps.Mountains.At(seed, x, y, Land.RegionSize) * (View > 850 ? WorldMaps.MountainMass.At(seed, x, y, Land.ShapeSize) : 1);
+    // Wide enough for a whole giant, and for the areas of several kinds.
+    public float View => Mix.Shown == null ? 6000 : Edited.Giants ? 4000 : 850;
+
+    // The kind that sliders change. What all kinds have in common is kept with the alpine one.
+    private MassifRecipe Edited => new MixedRecipe(Land, Mix).Of(Mix.Shown ?? MountainKind.Alpine);
+    private MountainDesign With(MassifRecipe r) => Mix.Shown switch
+    {
+        MountainKind.Old => this with { Mix = Mix with { Old = r } },
+        MountainKind.Tables => this with { Mix = Mix with { Tables = r } },
+        MountainKind.Towers => this with { Mix = Mix with { Towers = r } },
+        MountainKind.Domes => this with { Mix = Mix with { Domes = r } },
+        MountainKind.Volcanoes => this with { Mix = Mix with { Volcanoes = r } },
+        _ => this with { Land = r }
+    };
+
+    internal static readonly Choice[] Choices =
+    [
+        Kind("All mixed", "Every kind in areas of its own", null),
+        Kind("Alpine", "Sharp peaks with spurs", MountainKind.Alpine),
+        Kind("Old", "Low, wide and green", MountainKind.Old),
+        Kind("Tables", "Flat tops above cliffs", MountainKind.Tables),
+        Kind("Towers", "Groups of steep pillars", MountainKind.Towers),
+        Kind("Domes", "Round and bare", MountainKind.Domes),
+        Kind("Volcanoes", "Cones with a crater", MountainKind.Volcanoes)
+    ];
+    private static Choice Kind(string name, string hint, MountainKind? kind) =>
+        new(name, hint, d => (MountainDesign)d with { Mix = ((MountainDesign)d).Mix with { Shown = kind } }, d => ((MountainDesign)d).Mix.Shown == kind);
+
+    private static bool Single(IDesign d) => ((MountainDesign)d).Mix.Shown != null;
+    private static Func<IDesign, bool> Only(MountainForm form) => d => Single(d) && ((MountainDesign)d).Edited.Form == form;
+    // Belongs to the chosen kind.
+    private static Knob Ground(string name, string hint, double from, double to, double by, Func<MassifRecipe, double> get, Func<MassifRecipe, double, MassifRecipe> set, MountainForm? only = null) =>
+        new(name, hint, from, to, by, d => get(((MountainDesign)d).Edited), (d, v) => ((MountainDesign)d).With(set(((MountainDesign)d).Edited, v)), only is { } form ? Only(form) : null);
+    // All kinds have it in common.
+    private static Knob Shared(string name, string hint, double from, double to, double by, Func<MassifRecipe, double> get, Func<MassifRecipe, double, MassifRecipe> set) =>
         new(name, hint, from, to, by, d => get(((MountainDesign)d).Land), (d, v) => (MountainDesign)d with { Land = set(((MountainDesign)d).Land, v) });
+    private static Knob Mixed(string name, string hint, double from, double to, double by, Func<MountainMix, double> get, Func<MountainMix, double, MountainMix> set) =>
+        new(name, hint, from, to, by, d => get(((MountainDesign)d).Mix), (d, v) => (MountainDesign)d with { Mix = set(((MountainDesign)d).Mix, v) });
     private static Knob Gully(string name, string hint, double from, double to, double by, Func<GullyRecipe, double> get, Func<GullyRecipe, double, GullyRecipe> set) =>
         new(name, hint, from, to, by, d => get(((MountainDesign)d).Gullies), (d, v) => (MountainDesign)d with { Gullies = set(((MountainDesign)d).Gullies, v) });
     private static Knob Rock(string name, string hint, double from, double to, double by, Func<RockPaint, double> get, Func<RockPaint, double, RockPaint> set) =>
         new(name, hint, from, to, by, d => get(((MountainDesign)d).Paint), (d, v) => (MountainDesign)d with { Paint = set(((MountainDesign)d).Paint, v) });
     private static DesignStep Step(string name, string hint, Func<MassifRecipe, bool> get, Func<MassifRecipe, bool, MassifRecipe> set, params Knob[] knobs) =>
+        new(name, hint, d => get(((MountainDesign)d).Edited), (d, v) => ((MountainDesign)d).With(set(((MountainDesign)d).Edited, v)), knobs, Single);
+    private static DesignStep Common(string name, string hint, Func<MassifRecipe, bool> get, Func<MassifRecipe, bool, MassifRecipe> set, params Knob[] knobs) =>
         new(name, hint, d => get(((MountainDesign)d).Land), (d, v) => (MountainDesign)d with { Land = set(((MountainDesign)d).Land, v) }, knobs);
 
     // In the order in which the land is made. Limits keep every combination fast enough and free of broken shapes.
     internal static readonly DesignStep[] Steps =
     [
-        Step("Regions", "Where mountains are and where the plain is. Off puts them everywhere.", r => r.Regions, (r, v) => r with { Regions = v },
-            Ground("Flat share", "Share of the world without mountains", 0, 0.9, 0.01, r => r.Plain, (r, v) => r with { Plain = v }),
-            Ground("Region size", "Usual size of a region in metres", 1000, 8000, 100, r => r.RegionSize, (r, v) => r with { RegionSize = v })),
-        Step("Main shape", "One map without details. Its high places are summits, its low places valleys. Off makes a region one single rise.", r => r.Shape, (r, v) => r with { Shape = v },
-            Ground("Shape size", "Usual size of a mountain in metres. Small ones are steeper.", 300, 2500, 10, r => r.ShapeSize, (r, v) => r with { ShapeSize = v })),
-        Step("Profile", "Turns the main shape into height, gently below and steeply above. Off makes height grow evenly.", r => r.Profile, (r, v) => r with { Profile = v },
+        Common("Regions", "For all kinds. Where mountains are and where the plain is. Off puts them everywhere.", r => r.Regions, (r, v) => r with { Regions = v },
+            Shared("Flat share", "Share of the world without mountains", 0, 0.9, 0.01, r => r.Plain, (r, v) => r with { Plain = v }),
+            Shared("Region size", "Usual size of a region in metres", 1000, 8000, 100, r => r.RegionSize, (r, v) => r with { RegionSize = v })),
+        Common("Main shape", "For all kinds. One map without details. Its high places are summits, its low places valleys. Off makes a region one single rise.", r => r.Shape, (r, v) => r with { Shape = v },
+            Shared("Shape size", "Usual size of a mountain in metres. Small ones are steeper.", 300, 2500, 10, r => r.ShapeSize, (r, v) => r with { ShapeSize = v })),
+        new("Shares", "How common each kind is compared with the others. Off gives all the same share.", d => ((MountainDesign)d).Mix.Shares, (d, v) => (MountainDesign)d with { Mix = ((MountainDesign)d).Mix with { Shares = v } },
+        [
+            Mixed("Area size", "Usual size of an area with one kind in metres", 3000, 20000, 500, m => m.Area, (m, v) => m with { Area = v }),
+            Mixed("Alpine", "0 for none", 0, 5, 0.1, m => m.AlpineShare, (m, v) => m with { AlpineShare = v }),
+            Mixed("Old", "0 for none", 0, 5, 0.1, m => m.OldShare, (m, v) => m with { OldShare = v }),
+            Mixed("Tables", "0 for none", 0, 5, 0.1, m => m.TablesShare, (m, v) => m with { TablesShare = v }),
+            Mixed("Towers", "0 for none", 0, 5, 0.1, m => m.TowersShare, (m, v) => m with { TowersShare = v }),
+            Mixed("Domes", "0 for none", 0, 5, 0.1, m => m.DomesShare, (m, v) => m with { DomesShare = v }),
+            Mixed("Volcanoes", "0 for none", 0, 5, 0.1, m => m.VolcanoesShare, (m, v) => m with { VolcanoesShare = v })
+        ], d => !Single(d)),
+        Step("Profile", "Turns the main shape into height, in the way of this kind. Off makes height grow evenly, except for volcanoes.", r => r.Profile, (r, v) => r with { Profile = v },
             Ground("Height", "Of the highest summits, in metres. It also counts when this step is off.", 50, 600, 5, r => r.Height, (r, v) => r with { Height = v }),
-            Ground("Steepness", "Higher keeps more of the land low and makes summits more pointed", 1, 5, 0.1, r => r.Steepness, (r, v) => r with { Steepness = v })),
+            Ground("Steepness", "Higher keeps more of the land low and makes summits more pointed", 1, 5, 0.1, r => r.Steepness, (r, v) => r with { Steepness = v }, MountainForm.Peak),
+            Ground("Tower size", "Usual distance between towers in metres. Smaller ones are thinner.", 150, 800, 10, r => r.PillarSize, (r, v) => r with { PillarSize = v }, MountainForm.Tower),
+            Ground("Cone slope", "Usual slope of a volcano in percent. Lower makes it wider.", 25, 100, 1, r => r.ConeSlope, (r, v) => r with { ConeSlope = v }, MountainForm.Cone)),
         Step("Spurs", "Crests that run down the slope of the main shape, with smaller ones on their sides.", r => r.Spurs, (r, v) => r with { Spurs = v },
             Ground("Spacing", "Usual distance between large spurs in metres", 100, 800, 10, r => r.SpurSize, (r, v) => r with { SpurSize = v }),
             Ground("Spur depth", "Share of the height that is missing between the spurs, less high up", 0, 0.95, 0.01, r => r.SpurDepth, (r, v) => r with { SpurDepth = v }),

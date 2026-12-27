@@ -30,11 +30,15 @@ public interface IDesign
     double Region(uint seed, double x, double y);
     // Height of the first view of a place in metres.
     float View => 850;
+    // The first numbers of what is shown, and one design for everything that can be shown, for checking a file.
+    IDesign First { get; }
+    IEnumerable<IDesign> Views => [this];
 }
 
 // The mountains of the game, which are still made in the old way.
 public sealed record GameDesign : IDesign
 {
+    public IDesign First => this;
     public LandRecipe Land => MountainRecipe.Game;
     public GullyRecipe Gullies => GullyRecipe.Game;
     public RockPaint Paint => RockPaint.Game;
@@ -42,17 +46,19 @@ public sealed record GameDesign : IDesign
 }
 
 // One number of a design with its slider.
-internal sealed record Knob(string Name, string Hint, double From, double To, double By, Func<IDesign, double> Get, Func<IDesign, double, IDesign> Set);
-// One step in the making of the land, with its switch.
-internal sealed record DesignStep(string Name, string Hint, Func<IDesign, bool> Get, Func<IDesign, bool, IDesign> Set, Knob[] Knobs);
+internal sealed record Knob(string Name, string Hint, double From, double To, double By, Func<IDesign, double> Get, Func<IDesign, double, IDesign> Set, Func<IDesign, bool>? Applies = null);
+// One step in the making of the land, with its switch. Applies tells whether it has a meaning for what is shown, and always does if missing.
+internal sealed record DesignStep(string Name, string Hint, Func<IDesign, bool> Get, Func<IDesign, bool, IDesign> Set, Knob[] Knobs, Func<IDesign, bool>? Applies = null);
+// Something that can be shown alone and changed, such as a kind of mountains.
+internal sealed record Choice(string Name, string Hint, Func<IDesign, IDesign> Pick, Func<IDesign, bool> Chosen);
 
 // What a workshop is about. Old is what it can be compared with, if there is anything, and Widest its widest view in metres.
-internal sealed record WorkshopKind(string Title, string Extension, IDesign Usual, IDesign? Old, float Widest, DesignStep[] Steps)
+internal sealed record WorkshopKind(string Title, string Extension, IDesign Usual, IDesign? Old, float Widest, DesignStep[] Steps, params Choice[] Choices)
 {
-    public static readonly WorkshopKind Mountains = new("Mountain", "mountains.json", MountainDesign.Usual, new GameDesign(), 8000, MountainDesign.Steps);
+    public static readonly WorkshopKind Mountains = new("Mountain", "mountains.json", MountainDesign.Usual, new GameDesign(), 8000, MountainDesign.Steps, MountainDesign.Choices);
     // From higher above most craters are too small to see.
     public static readonly WorkshopKind Craters = new("Crater", "craters.json", CraterDesign.Usual, null, 3600, CraterDesign.Steps);
-    private static readonly JsonSerializerOptions format = new() { WriteIndented = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+    private static readonly JsonSerializerOptions format = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() }, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
     public string Write(IDesign design) => JsonSerializer.Serialize(design, design.GetType(), format);
 
@@ -64,8 +70,9 @@ internal sealed record WorkshopKind(string Title, string Extension, IDesign Usua
         catch (JsonException e) { throw new InvalidDataException($"This is not a {name} design. {e.Message}"); }
         if (design is not { Land: not null, Gullies: not null, Paint: not null }) throw new InvalidDataException($"This is not a {name} design.");
         // Numbers outside the sliders could take forever or divide by zero.
+        foreach (var view in design.Views)
         foreach (var knob in Steps.SelectMany(s => s.Knobs))
-            if (!(knob.Get(design) >= knob.From && knob.Get(design) <= knob.To))
+            if (!(knob.Get(view) >= knob.From && knob.Get(view) <= knob.To))
                 throw new InvalidDataException($"{knob.Name} must be between {knob.From} and {knob.To}.");
         return design;
     }
@@ -98,10 +105,20 @@ internal partial class Workshop : PanelContainer
         var all = new VBoxContainer { CustomMinimumSize = new(330, 0) };
         AddChild(all);
         all.AddChild(title);
-        compare = Row(("Compare", "Switch between your design and the mountains of the game (C)", Compare), ("Reset all", "Give every step its first numbers", () => Use(Kind.Usual)));
+        compare = Row(("Compare", "Switch between your design and the mountains of the game (C)", Compare), ("Reset all", "Give everything its first numbers", () => Use(Design.First)));
         compare.Visible = Kind.Old != null;
         Row(("Another place", "Go to another part of this world (N)", () => PlaceRequested?.Invoke()), ("Another seed", "Try the design in another world (Shift+N)", () => SeedRequested?.Invoke()));
         Row(("Open", "Open a design (Ctrl+O)", () => OpenRequested?.Invoke()), ("Save", "Save this design to a file (Ctrl+S)", () => SaveRequested?.Invoke()));
+        if (Kind.Choices.Length > 0)
+        {
+            var choices = new HFlowContainer();
+            all.AddChild(choices);
+            updates.Add(() =>
+            {
+                foreach (var old in choices.GetChildren()) { choices.RemoveChild(old); old.QueueFree(); }
+                foreach (var choice in Kind.Choices) choices.AddChild(Ui.Choice(choice.Name, choice.Hint, choice.Chosen(Design), () => Use(choice.Pick(Design))));
+            });
+        }
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         var list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scroll.AddChild(list);
@@ -125,7 +142,8 @@ internal partial class Workshop : PanelContainer
         var on = new CheckBox { TooltipText = step.Hint, FocusMode = FocusModeEnum.None };
         on.Toggled += value => Use(step.Set(Design, value));
         var body = new VBoxContainer { Visible = false };
-        var name = Ui.Button("", step.Hint, 0, () => { body.Visible = !body.Visible; Update(); });
+        bool open = false;
+        var name = Ui.Button("", step.Hint, 0, () => { open = !open; Update(); });
         name.Alignment = HorizontalAlignment.Left;
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(on);
@@ -135,9 +153,12 @@ internal partial class Workshop : PanelContainer
         // A star marks what was changed.
         updates.Add(() =>
         {
+            row.Visible = step.Applies?.Invoke(Design) ?? true;
+            body.Visible = open && row.Visible;
             on.SetPressedNoSignal(step.Get(Design));
-            bool changed = step.Get(Design) != step.Get(Kind.Usual) || step.Knobs.Any(k => k.Get(Design) != k.Get(Kind.Usual));
-            name.Text = $"{(body.Visible ? "-" : "+")}  {step.Name}{(changed ? " *" : "")}";
+            var first = Design.First;
+            bool changed = step.Get(Design) != step.Get(first) || step.Knobs.Any(k => k.Get(Design) != k.Get(first));
+            name.Text = $"{(open ? "-" : "+")}  {step.Name}{(changed ? " *" : "")}";
         });
         foreach (var knob in step.Knobs) Add(body, knob);
     }
@@ -153,7 +174,7 @@ internal partial class Workshop : PanelContainer
             SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Pass
         };
         var number = new Label { CustomMinimumSize = new(46, 0), HorizontalAlignment = HorizontalAlignment.Right };
-        var reset = Ui.Button("x", "Back to the first number", 26, () => Use(knob.Set(Design, knob.Get(Kind.Usual))));
+        var reset = Ui.Button("x", "Back to the first number", 26, () => Use(knob.Set(Design, knob.Get(Design.First))));
         foreach (Control part in new Control[] { name, slider, number, reset }) row.AddChild(part);
         list.AddChild(row);
         // Land is made again when the slider is released, paint at once.
@@ -168,9 +189,10 @@ internal partial class Workshop : PanelContainer
         };
         updates.Add(() =>
         {
+            row.Visible = knob.Applies?.Invoke(Design) ?? true;
             slider.SetValueNoSignal(knob.Get(Design));
             number.Text = Show(knob.Get(Design));
-            reset.Disabled = knob.Get(Design) == knob.Get(Kind.Usual);
+            reset.Disabled = knob.Get(Design) == knob.Get(Design.First);
         });
         static string Show(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
     }

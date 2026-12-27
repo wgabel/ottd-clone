@@ -16,6 +16,12 @@ public sealed record MassifRecipe : LandRecipe
     public bool Shape { get; init; } = true;
     public double ShapeSize { get; init; } = WorldMaps.MountainMass.Size;
 
+    // How the main shape becomes height, see MountainKinds.cs. Steepness belongs to peaks, pillar size to towers and cone slope
+    // to volcanoes. The slope is the usual one in percent, less at the foot and more at the top.
+    public MountainForm Form { get; init; }
+    public double PillarSize { get; init; } = 260;
+    public double ConeSlope { get; init; } = 50;
+
     // From the main shape to height. A higher steepness keeps more of the land low and makes summits more pointed. Without
     // this step height grows evenly.
     public bool Profile { get; init; } = true;
@@ -82,12 +88,7 @@ public sealed record MassifRecipe : LandRecipe
     public bool Growth { get; init; } = true;
     public double GrowthLine { get; init; } = 450;
     public double GrowthSlope { get; init; } = 110;
-    internal override double TreeLine(LandShape shape) => Growth ? GrowthLine * shape.Scale : 0;
-    internal override double Bareness(LandShape shape, double height, double slope)
-    {
-        double line = TreeLine(shape);
-        return line > 0 ? slope / GrowthSlope + Math.Max(0, height) / line * (Math.Max(0, height) / line) : base.Bareness(shape, height, slope);
-    }
+    public override bool Green => Growth;
 
     internal override double Highest
     {
@@ -104,6 +105,13 @@ public sealed record MassifRecipe : LandRecipe
 
 internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
 {
+    public double TreeLine(LandShape shape, double x, double y) => recipe.Growth ? recipe.GrowthLine * shape.Scale : 0;
+    public double Bareness(LandShape shape, double x, double y, double height, double slope)
+    {
+        double line = TreeLine(shape, x, y), share = Math.Max(0, height) / Math.Max(line, 1);
+        return line > 0 ? slope / recipe.GrowthSlope + share * share : Math.Max(height / shape.RockHeight, slope / shape.RockSlope);
+    }
+
     private readonly uint key = Noise.Mix(unchecked(seed + 0x2545f491u));
 
     // One part of the height. Giants add a second one to the usual height at the same places. Its spurs, ridges and crags are larger
@@ -139,9 +147,13 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
     // Height without any detail.
     private double Rise(Part g, double x, double y, out double mass)
     {
+        // Volcanoes know themselves how large they are.
+        if (recipe.Form == MountainForm.Cone) return g.Giant ? mass = 0 : Cone(x, y, out mass);
         mass = Mass(g, x, y);
         if (mass <= 0) return 0;
-        if (g.Giant) return recipe.Height * (g.Times - 1) * mass;
+        double height = recipe.Height * (g.Giant ? g.Times - 1 : 1);
+        if (recipe.Form != MountainForm.Peak) return height * (mass = recipe.Profile ? Curve(g, x, y, mass) : mass);
+        if (g.Giant) return height * mass;
         // Powers without Math.Pow, which may differ between machines. The steepness lies between two whole ones.
         double part = mass;
         if (recipe.Profile)
@@ -153,6 +165,68 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
             part *= 1 - rest + rest * mass;
         }
         return recipe.Height * part;
+    }
+
+    // From the main shape to a share of the height, for every form but peaks and cones.
+    private double Curve(Part g, double x, double y, double mass)
+    {
+        switch (recipe.Form)
+        {
+            case MountainForm.Round: return Step(0, 1, mass);
+            case MountainForm.Table:
+                // A gentle foot, a cliff and a top that is nearly level.
+                double foot = Math.Min(1, mass / 0.4);
+                return 0.35 * foot * foot + 0.57 * Step(0.4, 0.47, mass) + 0.08 * Step(0.47, 1, mass);
+            case MountainForm.Dome:
+                // Steep at once and rounder and rounder higher up.
+                double left = 1 - Math.Max(0, mass - 0.3) / 0.7;
+                return 0.08 * Math.Min(1, mass / 0.3) + 0.92 * (1 - left * left);
+            default:
+                // Pillars stand in groups where other mountains would be. Each has its own height.
+                double group = Step(0.2, 0.55, mass), pillar = WorldMaps.MountainPeaks.At(seed, x, y, recipe.PillarSize * g.Times);
+                return group * (0.12 + 0.88 * Step(0.55, 0.72, pillar) * (0.55 + 0.45 * Step(0.72, 1, pillar)));
+        }
+    }
+
+    // Volcanoes. One at most stands in every square, on the highest place of the main shape that a few tries find there.
+    private sealed record Volcano(double X, double Y, double Height, double Radius);
+    private readonly double square = 1.6 * recipe.ShapeSize;
+    private Memory<Volcano>? volcanoes;
+    private Memory<Volcano> Volcanoes => volcanoes ??= new(1 << 12, Erupt);
+
+    private Volcano? Erupt(long i, long j)
+    {
+        const int tries = 5;
+        double best = 0.4, x = 0, y = 0;
+        for (int k = 0; k < tries * tries; k++)
+        {
+            double px = (i + (k % tries + 0.5) / tries) * square, py = (j + (k / tries + 0.5) / tries) * square, mass = Mass(usual, px, py);
+            if (mass > best) (best, x, y) = (mass, px, py);
+        }
+        if (best <= 0.4) return null;
+        double height = recipe.Height * (0.55 + 0.45 * best + (recipe.Giants ? (giant.Times - 1) * Mass(giant, x, y) : 0));
+        // Only so wide that places never have to look far for them.
+        return new(x, y, height, Math.Min(height * 100 / recipe.ConeSlope, 2.2 * square));
+    }
+
+    private double Cone(double x, double y, out double part)
+    {
+        const int reach = 3;
+        const double rim = 0.88;
+        double h = 0, bent = 1 + 0.16 * Wave(x, y, 500, 60) + 0.08 * Wave(x, y, 170, 61);
+        part = 0;
+        long i = (long)Math.Floor(x / square), j = (long)Math.Floor(y / square);
+        for (long b = j - reach; b <= j + reach; b++)
+        for (long a = i - reach; a <= i + reach; a++)
+        {
+            if (Volcanoes.Get(a, b) is not { } v) continue;
+            double dx = x - v.X, dy = y - v.Y, up = 1 - Math.Sqrt(dx * dx + dy * dy) * bent / v.Radius;
+            if (up <= 0) continue;
+            // Steeper and steeper up to the rim, and then down into the crater.
+            double at = Math.Min(up, rim), share = at * (0.4 + 0.6 * at) - 0.1 * Step(rim, 0.95, up);
+            if (share * v.Height > h) (h, part) = (share * v.Height, share);
+        }
+        return h;
     }
 
     // The share of the height that stays at a place between spurs. The way to draw them is that of the gullies in Erosion.cs,

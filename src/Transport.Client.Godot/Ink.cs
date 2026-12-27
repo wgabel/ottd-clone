@@ -44,8 +44,8 @@ internal static class Ink
     // Lines of equal height end at lined metres. Where mountains are green, they are for the low land that the game lets players build on.
     public static void Rock(RockPaint paint, Relief relief)
     {
-        int highest = relief.Highest;
-        land.SetShaderParameter("lined", relief.TreeLine > 0 ? LandShape.DefaultRockHeight : 1e6);
+        int highest = relief.Ashen;
+        land.SetShaderParameter("lined", relief.Recipe.Green ? LandShape.DefaultRockHeight : 1e6);
         land.SetShaderParameter("ash_from", paint.Details ? Math.Max(140, 0.378 * highest) * paint.Ash : 1e6);
         land.SetShaderParameter("rock_look", new Vector3((float)paint.InkWidth, paint.Details ? (float)paint.InkStrength : 0, (float)paint.Contrast));
     }
@@ -70,7 +70,7 @@ internal static class Ink
     {
         Worn++;
         foreach (var (tone, color) in Tones.Zip([p.Shade, p.Deep, p.Corner, p.Haze])) RenderingServer.GlobalShaderParameterSet(tone, Palette.Paint(color));
-        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash), ("water", p.Water), ("mud", p.Mud), ("sand", p.Sand), ("places", p.Places) })
+        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash), ("mesa", p.Mesa), ("pillar", p.Pillar), ("dome", p.Dome), ("basalt", p.Basalt), ("water", p.Water), ("mud", p.Mud), ("sand", p.Sand), ("places", p.Places) })
             land.SetShaderParameter(name, Palette.Paint(colors));
         land.SetShaderParameter("crease", Palette.Paint(p.Crease));
         land.SetShaderParameter("ripple", Palette.Paint(p.Ripple));

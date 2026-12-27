@@ -36,16 +36,21 @@ public abstract record LandRecipe
     // What all heights are multiplied with. Land with 0 is flat.
     internal virtual double Scale(LandShape shape) => shape.Scale;
     internal abstract ILandShapes Shapes(uint seed);
-    // How bare land is at a height in metres that rises so many percent. Rock begins at 1.
-    internal virtual double Bareness(LandShape shape, double height, double slope) => Math.Max(height / shape.RockHeight, slope / shape.RockSlope);
-    // Height in metres where the last trees stand, or 0 if height does not matter to them.
-    internal virtual double TreeLine(LandShape shape) => 0;
+    // Height in metres that ash is measured by, for medium height.
+    internal virtual double Ashen => Highest;
+    // Whether green climbs mountains that are rock in the game.
+    public virtual bool Green => false;
 }
 
 // Height of any place in metres, for medium height.
 internal interface ILandShapes
 {
     double Height(double x, double y);
+    // How bare land is at a height in metres that rises so many percent. Rock begins at 1.
+    double Bareness(LandShape shape, double x, double y, double height, double slope) => Math.Max(height / shape.RockHeight, slope / shape.RockSlope);
+    // Height in metres where the last trees stand, or 0 if height does not matter to them.
+    double TreeLine(LandShape shape, double x, double y) => 0;
+    RockMix Rocks(double x, double y) => default;
 }
 
 // Bare reaches 1 where rock begins and passes it inside. Clients draw the same border.
@@ -99,7 +104,10 @@ public sealed class Relief
 
     public LandRecipe Recipe { get; }
     // Height in metres up to which mountains are green, or 0 if they are rock as in the game.
-    public double TreeLine => Recipe.TreeLine(shape);
+    public double TreeLine(double x, double y) => Recipe.Green ? shapes.TreeLine(shape, x, y) : 0;
+    public RockMix Rocks(double x, double y) => shapes.Rocks(x, y);
+    // Height in metres that ash is measured by.
+    public int Ashen => (int)Math.Ceiling(Recipe.Ashen * scale);
     public Water Water { get; }
     // Whether no place is higher than another. There can still be lakes.
     public bool IsFlat => scale == 0 && craters == null && hills == null;
@@ -161,7 +169,7 @@ public sealed class Relief
     }
 
     // How bare land of a height in metres is that rises by so much on every metre.
-    public double Bareness(double height, double dx, double dy) => Recipe.Bareness(shape, height, Math.Sqrt(dx * dx + dy * dy) * 100);
+    public double Bareness(double x, double y, double height, double dx, double dy) => shapes.Bareness(shape, x, y, height, Math.Sqrt(dx * dx + dy * dy) * 100);
 
     // Each square is cut along the higher diagonal, so the cut follows ridges. Rising means from its lower left corner.
     public static bool Rising(double p00, double p10, double p01, double p11) => p00 + p11 > p10 + p01;
@@ -189,7 +197,7 @@ public sealed class Relief
             int at = (j + 1) * wide + i + 1, k = j * Row + i;
             double dx = (all[at + 1] - all[at - 1]) / (2000d * Cell), dy = (all[at + wide] - all[at - wide]) / (2000d * Cell);
             heights[k] = all[at];
-            bare[k] = Bareness(all[at] / 1000d, dx, dy);
+            bare[k] = Bareness((left + i) * (double)Cell, (low + j) * (double)Cell, all[at] / 1000d, dx, dy);
         }
         return new(heights, bare);
     }
