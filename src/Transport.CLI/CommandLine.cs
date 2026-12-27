@@ -151,6 +151,9 @@ internal sealed class CommandLine
                 Views.Route(game.Railway.FindRoute(Point(ax, ay), Point(bx, by))); return;
             case ["route", "find", var ax, var ay, var bx, var by, "--towards", var tx, var ty]:
                 Views.Route(game.Railway.FindRoute(Point(ax, ay), Point(bx, by), Point(tx, ty))); return;
+            case ["map", "buildable"]: Views.Buildable(game, 0, 0, 1280); return;
+            case ["map", "buildable", var x, var y, var width]:
+                Views.Buildable(game, int.Parse(x), int.Parse(y), int.Parse(width)); return;
             case ["map", "render"]: Views.Map(game, 0, 0, 1280); return;
             case ["map", "render", var x, var y, var width]:
                 Views.Map(game, int.Parse(x), int.Parse(y), int.Parse(width)); return;

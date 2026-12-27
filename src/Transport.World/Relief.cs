@@ -194,6 +194,17 @@ public sealed class Relief
         return land.Height == 0 && Water.At(x, y) > 0 ? land with { Water = true } : land;
     }
 
+    // The map of buildable land, from 0 to 1. Rock and water are 0, and only they are. Level land is 1, and the steeper land is, the
+    // lower. The root sets gentle slopes well apart: 0.76 at 8%, 0.34 at 58% and 0.1 from RockSlope percent on. It always reads the
+    // natural land, also when the player shaped it, and knows nothing that anybody built. It has no direction either, so a way across land also needs the heights along it.
+    public double Buildable(double x, double y)
+    {
+        if (natural != null) return natural.Buildable(x, y);
+        if (!At(x, y).Usable) return 0;
+        double dx = (Raised(x + Cell, y).Height - Raised(x - Cell, y).Height) / (2 * Cell), dy = (Raised(x, y + Cell).Height - Raised(x, y - Cell).Height) / (2 * Cell);
+        return 1 - 0.9 * Math.Sqrt(Math.Min(1, Math.Sqrt(dx * dx + dy * dy) * 100 / shape.RockSlope));
+    }
+
     private LandPoint Raised(double x, double y)
     {
         if (IsFlat) return default;

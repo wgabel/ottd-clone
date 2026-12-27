@@ -202,7 +202,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `track beside X Y X2 Y2` | Lay track beside existing track, between two places next to it. |
 | `track double straight\|curve ...` | Lay two tracks at once. The points are those of `track straight` and `track curve`. |
 | `track preview [straight\|curve] X Y X2 Y2 [X3 Y3]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs, how fast a full train is there, how deep it lies in a cutting or how high on a bank, and the price. For free track it also lists the mirror images that could start there. |
-| `land show X Y` | Show the height of the land and its natural height, whether it is rock or water, and on whose ground it is. |
+| `land show X Y` | Show the height of the land and its natural height, whether it is rock or water, how easy the natural land is to build on, and on whose ground it is. |
 | `land higher\|lower\|smooth X Y [SIZE]` | [Shape the land](#shape-the-land) with one step of a round brush that is 30, 60 or 120 m wide. Without a size it is 60. |
 | `land check higher\|lower\|smooth X Y [SIZE]` | Show how much earth that would move, the price and why it cannot be done. |
 | `track list`, `track undo` | List track or remove the latest piece. |
@@ -232,6 +232,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `route find X Y X2 Y2 [--towards X3 Y3]` | Show the shortest way for a train that only moves forward. |
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
 | `map render [X Y WIDTH]` | Draw the map. |
+| `map buildable [X Y WIDTH]` | Draw [how easy the land is to build on](#see-where-you-can-build), from 0 for rock and water to 9 for level land. |
 
 Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 23. Older formats are rejected while the game is in early development.
 
@@ -327,6 +328,12 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 - Track cannot cross other track, also not at another height. There are no tunnels or bridges yet.
 
 Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--rock-slope`. The last two are the height above which alpine mountains are bare and the steepest green slope at their foot. Other land changes by the same share.
+
+### See where you can build
+
+![The same land as usual and as the map of buildable land](docs/buildable.jpg)
+
+Press `F9` once, or choose **Map of the land** in the options, for the map of buildable land. Black is rock or water, where nobody can build. White is level, and the darker the gray, the steeper the land. The map shows only the natural land, so [shaped land](#shape-the-land), track, yards and places do not change it. Press `F9` again for the other maps. In the terminal, `map buildable` draws the same map with digits.
 
 ### Shape the land
 

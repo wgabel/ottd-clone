@@ -6,14 +6,22 @@ using Transport.Presentation;
 using Transport.World;
 
 // One plane that moves with the camera. It is painted from a sheet of numbers about the land around the view, which a
-// worker prepares again when the camera leaves it. Can also show one map of the world in color.
+// worker prepares again when the camera leaves it. Can also show one map of the world, in color or in gray.
 internal partial class GroundSheet : MeshInstance3D
 {
     private const int Side = 256;
-    private sealed record Sheet(uint Seed, Relief Relief, LandShape Shape, WorldMap? Map, Surface Land, byte[] Shown)
+    private sealed record Sheet(uint Seed, Relief Relief, LandShape Shape, Chart? Map, Surface Land, byte[] Shown)
     {
         public Rect2 Area => new((float)Land.Left, (float)Land.Bottom, (float)(Side * Land.Pitch), (float)(Side * Land.Pitch));
     }
+
+    // A map to look at. Buildable land comes from the finished land and all others from the seed alone.
+    private sealed record Chart(string Name, Func<uint, Relief, double, double, double> At, bool Gray = false);
+    private static readonly Chart[] charts =
+    [
+        new("buildable land", (_, land, x, y) => land.Buildable(x, y), true),
+        .. WorldMaps.All.Select(map => new Chart(map.Main is { } main ? $"{map.Name}, part of {main.Name}" : map.Name, (seed, _, x, y) => map.At(seed, x, y)))
+    ];
 
     private readonly ShaderMaterial paint = Ink.Ground();
     private Sheet? shown;
@@ -38,10 +46,16 @@ internal partial class GroundSheet : MeshInstance3D
     }
 
     // Steps through all maps and ends with none.
-    public string MapName => Map is not { } map ? "off" : map.Main is { } main ? $"{map.Name}, part of {main.Name}" : map.Name;
-    public void NextMap() => chosen = chosen + 1 == WorldMaps.All.Count ? -1 : chosen + 1;
+    public string MapName => Map?.Name ?? "off";
+    public void NextMap() => chosen = chosen + 1 == charts.Length ? -1 : chosen + 1;
 
-    private WorldMap? Map => chosen < 0 ? null : WorldMaps.All[chosen];
+    public void ShowMap(string name)
+    {
+        int found = Array.FindIndex(charts, c => c.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase));
+        chosen = found >= 0 ? found : throw new ArgumentException($"There is no map called {name}.");
+    }
+
+    private Chart? Map => chosen < 0 ? null : charts[chosen];
 
     public void Aim(uint seed, Relief land, LandShape shape, Rect2 view, bool wait)
     {
@@ -70,12 +84,12 @@ internal partial class GroundSheet : MeshInstance3D
         work = null;
     }
 
-    private static Sheet Prepare(uint seed, Relief land, LandShape shape, WorldMap? map, long left, long bottom, double pitch)
+    private static Sheet Prepare(uint seed, Relief land, LandShape shape, Chart? map, long left, long bottom, double pitch)
     {
         var colors = new byte[Side * Side];
         if (map != null)
             for (int i = 0; i < colors.Length; i++)
-                colors[i] = (byte)(map.At(seed, (left + i % Side + 0.5) * pitch, (bottom + i / Side + 0.5) * pitch) * 255);
+                colors[i] = (byte)(map.At(seed, land, (left + i % Side + 0.5) * pitch, (bottom + i / Side + 0.5) * pitch) * 255);
         return new(seed, land, shape, map, new(seed, land, left, bottom, Side, pitch), colors);
     }
 
@@ -100,6 +114,6 @@ internal partial class GroundSheet : MeshInstance3D
         // 0 without small craters.
         paint.SetShaderParameter("dents", unchecked((int)sheet.Relief.DentKey));
         paint.SetShaderParameter("shift", new Vector2(sheet.Land.Shift.X, sheet.Land.Shift.Y));
-        paint.SetShaderParameter("show_map", sheet.Map != null);
+        paint.SetShaderParameter("show_map", sheet.Map is not { } map ? 0 : map.Gray ? 2 : 1);
     }
 }

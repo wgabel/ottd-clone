@@ -7,7 +7,8 @@ render_mode ambient_light_disabled, specular_disabled;
 #include "land.gdshaderinc"
 #include "wind.gdshaderinc"
 uniform sampler2D shown : repeat_disable, filter_linear;
-uniform bool show_map;
+// 0 shows the land, 1 a map in color and 2 one in gray.
+uniform int show_map;
 // The plain is drawn this far behind everything else, so that hollows show in front of it. The camera has no perspective, so it
 // looks the same there. 0 in worlds without land below the plain.
 global uniform float behind;
@@ -571,14 +572,14 @@ void fragment() {
 	if (!rock && !dug && layer_paint) c = worn(c, at.xz, p, d, plain, metres);
 	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);
 	if (!rock && !dug && level > -0.24) c = layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
-	if (show_map) {
+	if (show_map == 1) {
 		// Ten steps from sand to deep blue. Red and green belong to signals.
 		float share = floor(textureLod(shown, on_sheet(at.xz), 0.0).r * 9.99) / 9.0;
 		c = share < 0.5 ? mix(vec3(0.86, 0.74, 0.50), vec3(0.62, 0.62, 0.60), share * 2.0) : mix(vec3(0.62, 0.62, 0.60), vec3(0.16, 0.28, 0.52), share * 2.0 - 1.0);
 	}
 	float b = noise(at.xz * vec2(0.8, 3.1)) - 0.5;
 	vec3 bright = c * vec3(1.12, 1.05, 0.98), dark = mix(c * tone_shade, tone_deep, 0.4);
-	if (rock && !show_map) {
+	if (rock && show_map == 0) {
 		float rough;
 		n = normalize(up);
 		bright = rocky(p, n, d, calm, metres, textureLod(soil, on_sheet(at.xz), 0.0).r, dark, rough);
@@ -593,6 +594,8 @@ void fragment() {
 	vec3 day = daylight(open_sky(at.xz - sun.xz / sun.y * at.y));
 	lit = linear(grained(day * bright, at.xz * 0.7));
 	shade = linear(grained(day * dark, at.xz * 0.7));
+	// Plain gray without light and shade, so that the same number looks the same everywhere.
+	if (show_map == 2) lit = shade = linear(vec3(textureLod(shown, on_sheet(at.xz), 0.0).r));
 	if (contours && !rock && !dug) {
 		// The same color in light and shade.
 		float line = contoured(metres, VIEWPORT_SIZE.y);
