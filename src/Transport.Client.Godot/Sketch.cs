@@ -225,8 +225,8 @@ internal sealed class Sketch(int seed)
         return Surface(mesh, arrays, material, 0);
     }
 
-    // The layout is described in ink.gdshader.
-    private static ArrayMesh Pen(ArrayMesh mesh, Material material, List<Line> lines, int curved) => Surface(mesh, Strokes(lines, curved), material, PenFormat);
+    // The layout is described in ink.gdshader. A model without lines gets no surface for them, because Godot rejects empty ones.
+    private static ArrayMesh Pen(ArrayMesh mesh, Material material, List<Line> lines, int curved) => lines.Count == 0 ? mesh : Surface(mesh, Strokes(lines, curved), material, PenFormat);
 
     private static Godot.Collections.Array Strokes(List<Line> lines, int curved)
     {
