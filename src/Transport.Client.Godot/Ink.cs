@@ -147,7 +147,19 @@ internal static class Ink
     private static ImageTexture Dabs()
     {
         if (dabs != null) return dabs;
-        const int size = 2048;
+        var image = Image.CreateFromData(DabSize, DabSize, false, Image.Format.Rgba8, dabbed.Value);
+        image.GenerateMipmaps();
+        return dabs = ImageTexture.CreateFromImage(image);
+    }
+
+    // Pure numbers that take a while, so a worker can make them before the first use.
+    private const int DabSize = 2048;
+    private static readonly Lazy<byte[]> dabbed = new(BakeDabs);
+    public static void Prepare() => _ = dabbed.Value;
+
+    private static byte[] BakeDabs()
+    {
+        const int size = DabSize;
         const float scale = size / Span;
         var data = new byte[size * size * 4];
         var random = new Random(3);
@@ -176,8 +188,6 @@ internal static class Ink
                         (data[at + 2], data[at + 3]) = (own, rare);
                     }
             }
-        var image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, data);
-        image.GenerateMipmaps();
-        return dabs = ImageTexture.CreateFromImage(image);
+        return data;
     }
 }
