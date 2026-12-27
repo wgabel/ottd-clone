@@ -55,16 +55,17 @@ public partial class Main
         if (shaped == null || shaped.Recipe != recipe) shaped = new(game.Seed, railway.Rules.Land, recipe);
         // The camera must see down to the lowest land.
         PlaceCamera();
-        Ink.Rock(workshop.Rock, Land.Highest);
+        Ink.Rock(workshop.Rock, Land);
     }
 
-    // Goes deep into another region of mountains or craters. The best of some random places always is in one.
+    // Goes deep into another region of mountains or craters. The best of some random places always is in one. Giants are rare, so
+    // finding a summit takes more of them.
     private void NextPlace()
     {
         var random = new Random(place++);
-        var (x, y) = Enumerable.Range(0, 40).Select(_ => (X: random.Next(-20000, 20000), Y: random.Next(-20000, 20000)))
+        var (x, y) = Enumerable.Range(0, workshop!.Design.View > 850 ? 400 : 40).Select(_ => (X: random.Next(-20000, 20000), Y: random.Next(-20000, 20000)))
             .MaxBy(p => workshop!.Design.Region(game.Seed, p.X, p.Y));
-        opening = (x, y, 850);
+        opening = (x, y, workshop!.Design.View);
         ShowStart();
     }
 

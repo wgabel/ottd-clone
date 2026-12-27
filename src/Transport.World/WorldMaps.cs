@@ -41,12 +41,10 @@ public static class WorldMaps
     public static readonly WorldMap
         // Some parts of the world have broad ranges and others hardly a hill.
         HighLand = new("high land", 11000, broad: true),
-        // Relief.cs turns these four into height. Mountains tells where regions of mountains lie.
+        // MountainKinds.cs and Massifs.cs turn these three into height. Mountains tells where regions of mountains lie.
         Mountains = new("mountains", 3800, region: HighLand, pull: 0.7),
-        MountainKind = new("mountain kind", 620, Mountains),
-        MountainGaps = new("mountain gaps", 480, Mountains),
         MountainPeaks = new("mountain peaks", 330, Mountains),
-        // The main shape of single mountains. Only the mountain workshop reads it so far.
+        // The main shape of single mountains.
         MountainMass = new("mountain mass", 1400, Mountains),
         // Hills.cs turns these two into gentle hills on the plain.
         RollingLand = new("rolling land", 2600),
@@ -64,6 +62,8 @@ public static class WorldMaps
         Reedbeds = new("reedbeds", 90, Moisture),
         TreeType = new("tree type", 600, Moisture),
         Clearings = new("clearings", 170, Moisture, WetLand, 0.5),
+        // Old and young parts of forests.
+        TreeAge = new("tree age", 110, Moisture),
         Meadow = new("meadow", 45, Moisture),
         Flowers = new("flowers", 70, Moisture),
         FlowerColor = new("flower color", 160, Moisture),
@@ -74,7 +74,7 @@ public static class WorldMaps
         Footing = new("footing", 170);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, RollingLand, Rises, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble, Footing];
+        [HighLand, Mountains, MountainPeaks, MountainMass, RollingLand, Rises, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, TreeAge, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble, Footing];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.

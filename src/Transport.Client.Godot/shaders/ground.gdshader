@@ -1,6 +1,6 @@
 // The ground, flat or raised. The texture of dabs holds only the shapes of brush strokes: how far away the middle of the dab is, and its
 // own random number. Color comes from noise at that middle, so each dab is one flat color and the picture never repeats.
-// The maps of the world decide what the ground is made of. Rock is drawn exactly where the rules forbid building.
+// The maps of the world decide what the ground is made of. Rock is drawn exactly where the rules forbid building, except in the mountain workshop when it lets green climb.
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 #include "brush.gdshaderinc"
@@ -26,6 +26,8 @@ varying float burnt;
 varying float crater;
 // Gullies in rock of two sizes, see Erosion.cs.
 varying vec4 gully;
+// How much of the rock belongs to tables, towers and volcanoes.
+varying vec3 kinds;
 varying vec3 shade;
 varying vec3 lit;
 
@@ -39,6 +41,10 @@ uniform vec3 litter[2];
 // Rock where it is dry and where it is wet, and ash on summits above some height.
 uniform vec3 cliff[2];
 uniform vec3 slate[2];
+// Rock of other kinds of mountains, tables with a color for stripes.
+uniform vec3 mesa[3];
+uniform vec3 pillar[2];
+uniform vec3 basalt[2];
 uniform vec3 ash[2];
 // Ink in the gullies of rock.
 uniform vec3 crease;
@@ -465,9 +471,19 @@ vec3 rocky(vec2 p, vec3 n, vec4 d, float calm, float metres, float wet, out vec3
 	float tone = own * 0.55 + noise(s * 0.07) * 0.5;
 	float dry = 1.0 - wet + (noise(p * 0.012 + 40.0) - 0.5) * 0.5 + (d.b - 0.5) * 0.16;
 	vec3 c = dry > 0.55 ? mix(cliff[0], cliff[1], tone) : mix(slate[0], slate[1], tone);
+	// Where two kinds meet, their colors lie beside each other in dabs.
+	float pick = clamp(noise(p * 0.05 + 17.0) * 0.6 + d.b * 0.4, 0.0, 0.999);
+	bool usual = false;
+	if (pick < kinds.x) {
+		// Level layers, a little uneven.
+		float layer = noise(vec2(at.y * 0.13 + noise(p * 0.008 + 3.0) * 1.5, 7.0));
+		c = layer > 0.60 ? mesa[2] : layer < 0.38 ? mesa[0] : mix(mesa[0], mesa[1], 0.5 + 0.5 * tone);
+	} else if (pick < kinds.x + kinds.y) c = mix(pillar[0], pillar[1], tone);
+	else if (pick < kinds.x + kinds.y + kinds.z) c = mix(basalt[0], basalt[1], tone);
+	else usual = true;
 	c *= 1.0 - 0.17 * step(0.64, b);
 	// Ash gathers where it is not too steep, with an edge torn by dabs.
-	if (at.y + (d.b - 0.5) * 22.0 + (noise(p * 0.045) - 0.5) * 26.0 - (1.0 - n.y) * 26.0 - gully.y * 16.0 - gully.w * 7.0 > ash_from) c = b > 0.45 ? ash[1] : ash[0];
+	if (usual && at.y + (d.b - 0.5) * 22.0 + (noise(p * 0.045) - 0.5) * 26.0 - (1.0 - n.y) * 26.0 - gully.y * 16.0 - gully.w * 7.0 > ash_from) c = b > 0.45 ? ash[1] : ash[0];
 	float t = dot(n, sun) + (b - 0.5) * 0.42;
 	dark = mix(c * tone_shade * 0.9, tone_deep, 0.42) * (t < -0.30 ? 0.68 : t < -0.02 ? 0.86 : 1.0);
 	vec3 bright = t > 0.36 ? c * vec3(1.20, 1.08, 0.97) + vec3(0.04, 0.015, 0.0) : t > 0.06 ? c * vec3(0.86, 0.77, 0.82) : dark;
@@ -519,6 +535,7 @@ void vertex() {
 	burnt = max(UV2.y - 1.0, 0.0);
 	crater = UV2.y;
 	gully = CUSTOM0;
+	kinds = CUSTOM1.xyz;
 }
 
 void fragment() {

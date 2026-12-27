@@ -33,7 +33,7 @@ public static class Vegetation
 
 public static class ForestGenerator
 {
-    public const int Version = 5;
+    public const int Version = 6;
     const int Step = 6;
 
     static uint Mix(uint v)
@@ -78,6 +78,8 @@ public static class ForestGenerator
 
             uint variant = key;
             Thing? species = null;
+            // How deep in a forest it is, from 0 to 1.
+            double deep = 0;
             foreach (var f in forests)
             {
                 long dx = x - f.X, dy = y - f.Y;
@@ -88,15 +90,17 @@ public static class ForestGenerator
                 if (dx * dx + dy * dy > radius * radius) continue;
                 // A few trees are dead.
                 (variant, species) = (own, Mix(own ^ 6) % 19 == 0 ? Thing.DeadTree : f.Species);
+                deep = Math.Min(1, (radius - Math.Sqrt(dx * dx + dy * dy)) / 40);
                 break;
             }
             if (species == null)
             {
                 var (land, share) = Planting.At(world.Seed, relief, x, y);
                 species = Planting.Pick(Planting.Trees, land.Trees, land.Kept, share, world.Seed, x, y, Mix(key ^ 6) / 4294967296.0);
+                if (species != null) deep = Planting.Forest(world.Seed, x, y, land, share);
             }
-            if (species is not { } kind || !relief.At(x, y).Usable) continue;
-            var tree = new Tree((int)x, (int)y, 7 + (int)(Mix(variant ^ 3) % 15), (int)(Mix(variant ^ 4) % 360), kind, (byte)Mix(variant ^ 5));
+            if (species is not { } kind || relief.At(x, y) is var spot && (!spot.Usable || !Planting.Holds(relief, x, y, spot, Mix(key ^ 8) / 4294967296.0, out double size))) continue;
+            var tree = new Tree((int)x, (int)y, Math.Max(2, (int)Math.Round(size * Planting.TreeHeight(world.Seed, x, y, deep, Mix(variant ^ 3) / 4294967296.0))), (int)(Mix(variant ^ 4) % 360), kind, (byte)Mix(variant ^ 5));
             if (tracks.Any(track => track.Excludes(tree)) || world.Built.Any(t => t.Path.Within(x, y, world.Setback)) || world.Sites.Any(s => s.Holds(x, y)) || world.Places.Cleared(x, y, Mix(key ^ 7)) ||
                 world.Alignment?.Within(x, y, world.Setback) == true) continue;
             yield return tree;

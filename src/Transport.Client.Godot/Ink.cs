@@ -40,9 +40,10 @@ internal static class Ink
     public static ShaderMaterial Strokes(bool standing, Vector3 sway = default) => Material("ink", -4, ("standing", standing), ("sway", sway));
     public static ShaderMaterial Glints() => Material("glint", -3, ("sun", Sun));
     public static ShaderMaterial Ground() => Material(land, "ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach), ("sun", Sun), ("yard_maps", ActorGround.Maps()));
-    // Summits above some height are covered with ash. Highest is that of any land in the world.
-    public static void Rock(RockPaint paint, int highest)
+    // Summits above some height are covered with ash. The height depends on the highest land in the world.
+    public static void Rock(RockPaint paint, Relief relief)
     {
+        int highest = relief.Ashen;
         land.SetShaderParameter("ash_from", paint.Details ? Math.Max(140, 0.378 * highest) * paint.Ash : 1e6);
         land.SetShaderParameter("rock_look", new Vector3((float)paint.InkWidth, paint.Details ? (float)paint.InkStrength : 0, (float)paint.Contrast));
     }
@@ -67,7 +68,7 @@ internal static class Ink
     {
         Worn++;
         foreach (var (tone, color) in Tones.Zip([p.Shade, p.Deep, p.Corner, p.Haze])) RenderingServer.GlobalShaderParameterSet(tone, Palette.Paint(color));
-        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash), ("water", p.Water), ("mud", p.Mud), ("sand", p.Sand), ("places", p.Places) })
+        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash), ("mesa", p.Mesa), ("pillar", p.Pillar), ("basalt", p.Basalt), ("water", p.Water), ("mud", p.Mud), ("sand", p.Sand), ("places", p.Places) })
             land.SetShaderParameter(name, Palette.Paint(colors));
         land.SetShaderParameter("crease", Palette.Paint(p.Crease));
         land.SetShaderParameter("ripple", Palette.Paint(p.Ripple));

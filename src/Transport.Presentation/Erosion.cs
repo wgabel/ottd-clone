@@ -14,7 +14,7 @@ public sealed record GullyRecipe
     public bool Gullies { get; init; } = true;
     // Distance between the gullies of three sizes and how deep they are.
     public double LargeSize { get; init; } = 42;
-    public double LargeDepth { get; init; } = 12;
+    public double LargeDepth { get; init; } = 3.5;
     public double MediumSize { get; init; } = 20;
     public double MediumDepth { get; init; } = 6;
     public double SmallSize { get; init; } = 9.5;
