@@ -45,6 +45,8 @@ public partial class Main
     private async Task Load(string title, Func<Task> enter)
     {
         ProcessMode = ProcessModeEnum.Disabled;
+        // Nobody sees the world behind the screen, and drawing it would hold up the lines and the work.
+        GetViewport().Disable3D = true;
         loading.Open(title);
         // The first of these pictures is only the one that was already on its way.
         await Frame();
@@ -63,12 +65,16 @@ public partial class Main
             await Dress(shown);
             await FinishScenery();
             loading.Begin("Drawing the first picture");
+            await Frame();
+            await Frame();
+            GetViewport().Disable3D = false;
             Refresh();
             await Frame();
             await Frame();
         }
         finally
         {
+            GetViewport().Disable3D = false;
             loading.Close();
             ProcessMode = ProcessModeEnum.Inherit;
             clock.Restart();
@@ -137,7 +143,7 @@ public partial class Main
     private async Task Prepare()
     {
         loading.Begin("Preparing models and paint");
-        await Work(() => { ActorGround.Prepare(); return Splats.Data; });
+        await Work(() => { Parallel.Invoke(ActorGround.Prepare, Ink.Prepare); return Splats.Data; });
         var palette = Palette.Of(shown);
         posts = new();
         scenery = new();
