@@ -21,8 +21,8 @@ Settle ten People cards. A [city](#the-city) makes one each time it grows. The g
 You start with a small farm of your own. Beside it are a station with 60 t of food, 40 t of coal and 40 t of steel, a piece of track and a depot with a train.
 
 1. The small map shows your farm (Y), coal mines (C), iron mines (I), steelworks (W), farms (F), the city (T), scrap piles (P) and a wreck (K). Click it to look at a place.
-2. Take the **track** tool in the bar at the bottom and lay track from your farm past a coal mine and a steelworks, within 120 m of both. The price stands beside the pointer.
-3. Click **Buildings** and take the **station** tool. Circles show how far a place reaches. Click the track inside a circle to place a station.
+2. Take the **track** tool in the bar at the bottom and lay track from your farm past a coal mine and a steelworks, within 200 m of both. The price stands beside the pointer.
+3. Click **Buildings** and take the **station** tool. Circles show how far a place reaches. Click the track inside a circle to place a station. Track and stations may stand on the outer buildings of a place, which make room for free, but not on its middle.
 4. Take the **depot** tool from the same list and place a depot at the far end of the line. Trains turn round there.
 5. Right click to put the tool down. Click your train and press **Create route**. Then click the stations on the map in the order of the trip. **Cargo** shows what the train unloads and loads at a stop and lets you change that.
 6. Press **Save and run**. Click the play button to let time run. A new game starts paused, and a yellow sign says so.

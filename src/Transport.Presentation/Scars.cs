@@ -20,6 +20,20 @@ public static class Scars
         ["Wreck"] = [[new(6, 1, 12), new(34, 8, 11), new(58, 18, 9.5), new(82, 32, 7.5), new(100, 47, 5)]]
     };
 
+    // The roads that lead away from each kind of place. Buildings leave them open.
+    private static readonly Dictionary<string, Spot[][]> Ways = new()
+    {
+        ["CoalMine"] = [[new(-108, 34, 3), new(-78, 40, 3), new(-44, 27, 3), new(-34, 22, 3), new(-20, 18, 3), new(-4, 18, 3), new(8, 9, 3), new(22, 5, 3)], [new(8, 9, 3), new(24, 24, 3), new(34, 36, 3), new(52, 58, 3), new(84, 70, 3)]],
+        ["IronMine"] = [[new(106, 20, 3), new(74, 38, 3), new(42, 26, 3), new(26, 21, 3), new(10, 16, 3), new(-4, 14, 3), new(-12, 16, 3)], [new(10, 16, 3), new(18, 0, 3), new(18, -18, 3), new(30, -36, 3), new(34, -66, 3), new(56, -92, 3)]],
+        ["Steelworks"] = [[new(108, 34, 3), new(74, 18, 3), new(44, 25, 3), new(28, 23, 3), new(12, 22, 3)], [new(12, 22, 3), new(4, 10, 3), new(12, -2, 3), new(34, -4, 3), new(60, -12, 3), new(82, -44, 3)]],
+        ["City"] = [[new(-108, 18, 3), new(-74, -8, 3), new(-42, -2, 3), new(-20, -3, 3), new(0, -6, 3), new(18, -9, 3), new(38, -4, 3), new(66, 6, 3), new(106, -10, 3)], [new(0, -6, 3), new(4, 10, 3), new(0, 26, 3), new(6, 44, 3), new(-8, 74, 3), new(6, 106, 3)], [new(18, -9, 3), new(30, -34, 3), new(24, -64, 3), new(44, -98, 3)]],
+        ["Farm"] = [[new(-106, -8, 3), new(-74, -12, 3), new(-42, -10, 3), new(-28, 0, 3), new(-8, 1, 3), new(10, 1, 3), new(28, -1, 3), new(44, 10, 3), new(74, 12, 3), new(106, 32, 3)]],
+        ["OwnFarm"] = [[new(-90, 16, 3), new(-60, 2, 3), new(-40, -4, 3), new(-20, -1, 3), new(0, -1, 3), new(14, -2, 3)]],
+        ["ScrapPile"] = [[new(-106, 24, 3), new(-76, 40, 3), new(-40, 24, 3), new(-18, 10, 3), new(0, 2, 3), new(18, -8, 3), new(40, -20, 3), new(72, -34, 3), new(104, -30, 3)]],
+        ["Wreck"] = [[new(92, -40, 3), new(60, -34, 3), new(40, -26, 3), new(22, -20, 3), new(6, -18, 3), new(-10, -18, 3)]]
+    };
+    public static IReadOnlyList<Spot[]> Roads(string kind) => Ways.TryGetValue(kind, out var lines) ? lines : [];
+
     // The marks of a kind of actor by its name, because this project does not know the simulation.
     public static IReadOnlyList<Spot[]> Of(string kind) => Lines.TryGetValue(kind, out var lines) ? lines : [];
 

@@ -260,7 +260,7 @@ public partial class Main : Node3D
         // Craters above the picture reach down into it.
         var seen = view.Merge(new(view.Position + down, view.Size)).Merge(new(view.Position + Toward * Land.Lowest, view.Size));
         view = seen.Merge(new(view.Position + new Vector2(Ink.Sun.X, Ink.Sun.Z) / Ink.Sun.Y * high, view.Size));
-        scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, [.. railway.Industry.Actors.SelectMany(a => Scars.Around(a.Kind.ToString(), a.Id, a.X, a.Y, Industry.Footprint))], view, seen, wait, workshop?.Gullies);
+        scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, Around, view, seen, wait, workshop?.Gullies);
         if (wait) scenery.Finish(); else scenery.Advance(3);
         if (top != scenery.Top || low != scenery.Low) PlaceCamera();
     }
@@ -822,6 +822,18 @@ public partial class Main : Node3D
         PreviewBuild(GetViewport().GetMousePosition());
     }
 
+    // What places put on the land. It changes only when one of them grows or disappears.
+    private (Relief? Land, Place[] Places, Surroundings Result) around = (null, [], Surroundings.None);
+    private Surroundings Around
+    {
+        get
+        {
+            Place[] now = [.. railway.Industry.Actors.Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, a.Size))];
+            if (!ReferenceEquals(around.Land, Land) || !around.Places.SequenceEqual(now)) around = (Land, now, Surroundings.Of(game.Seed, Land, now, Industry.Footprint, Industry.Reach));
+            return around.Result;
+        }
+    }
+
     // Where the land is under a point on the screen, with the cuttings and banks around track.
     private Vector2 OnLand(Vector2 pixel)
     {
@@ -832,11 +844,11 @@ public partial class Main : Node3D
         // Craters lie below the plain. There the line goes on behind it.
         var line = new Rect2(plain.X, plain.Z, 0, 0).Expand(start).Expand(new Vector2(plain.X, plain.Z) + Toward * Land.Lowest).Grow((float)Earthworks.Reach);
         var near = railway.Tracks.Where(t => t.Path.Within(line.GetCenter().X, line.GetCenter().Y, line.Size.Length() / 2)).Select(Scenery.Of);
-        var (x, y) = new Earthworks(Land, [.. near], workshop?.Gullies).Hit(start.X, start.Y, high, -Toward.X, -Toward.Y);
+        var (x, y) = new Earthworks(Land, [.. near], workshop?.Gullies, Around.Near(new((int)line.Position.X, (int)line.Position.Y, (int)line.End.X, (int)line.End.Y))).Hit(start.X, start.Y, high, -Toward.X, -Toward.Y);
         return new((float)x, (float)y);
     }
 
-    private float LandHeight(double x, double y) => (float)new Earthworks(Land, [.. railway.Tracks.Where(t => t.Path.Within(x, y, Earthworks.Reach)).Select(Scenery.Of)], workshop?.Gullies).At(x, y).Height;
+    private float LandHeight(double x, double y) => (float)new Earthworks(Land, [.. railway.Tracks.Where(t => t.Path.Within(x, y, Earthworks.Reach)).Select(Scenery.Of)], workshop?.Gullies, Around.Near(new((int)x, (int)y, (int)x + 1, (int)y + 1))).At(x, y).Height;
 
     private Vector3 Ground(Vector2 pixel)
     {

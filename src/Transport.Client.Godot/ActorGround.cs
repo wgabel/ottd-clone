@@ -71,9 +71,10 @@ internal static class ActorGround
         }
 
         // A curve through the given places. It holds how close its middle is and ends before the edge of the picture.
-        public Yard Road(params (float X, float Z)[] by)
+        public Yard Roads(ActorKind kind) { foreach (var line in Scars.Roads(kind.ToString())) Road(line); return this; }
+        private void Road(Scars.Spot[] by)
         {
-            var points = by.Select(b => new Vector2(b.X, b.Z)).ToArray();
+            var points = by.Select(b => new Vector2((float)b.X, (float)b.Y)).ToArray();
             var line = new List<Vector2>();
             for (int i = 0; i + 1 < points.Length; i++)
                 for (int j = 0; j < 8; j++)
@@ -85,7 +86,6 @@ internal static class ActorGround
                 for (int i = 0; i + 1 < line.Count; i++) near = Math.Min(near, p.DistanceTo(line[i].Lerp(line[i + 1], Along(p, line[i], line[i + 1]))));
                 return 1 - near / 8 - Math.Max(0, p.Length() - 84) / 60;
             });
-            return this;
         }
 
         public byte[] Picture()
@@ -112,22 +112,14 @@ internal static class ActorGround
 
     private static Yard Draw(ActorKind kind) => kind switch
     {
-        ActorKind.CoalMine => new Yard().Earth(4, 0, 38).Earth(-22, 24, 16).Earth(-24, -34, 18).Dust(-11, -4, 24).Dust(-3, -29, 14).Dust(18, -8, 12).Marks(kind, true)
-            .Road((-108, 34), (-78, 40), (-44, 27), (-34, 22), (-20, 18), (-4, 18), (8, 9), (22, 5)).Road((8, 9), (24, 24), (34, 36), (52, 58), (84, 70)),
-        ActorKind.IronMine => new Yard().Earth(0, 0, 36).Earth(24, 14, 15).Earth(-24, 34, 14).Dust(-24, 16, 17).Dust(-8, 28, 12).Dust(26, 10, 9).Dust(-14, -8, 12).Marks(kind, true)
-            .Road((106, 20), (74, 38), (42, 26), (26, 21), (10, 16), (-4, 14), (-12, 16)).Road((10, 16), (18, 0), (18, -18), (30, -36), (34, -66), (56, -92)),
-        ActorKind.Steelworks => new Yard().Earth(4, 2, 40).Earth(-14, 44, 30).Earth(-22, 66, 20).Dust(-8, -8, 26).Dust(22, 12, 10).Marks(kind, false)
-            .Road((108, 34), (74, 18), (44, 25), (28, 23), (12, 22)).Road((12, 22), (4, 10), (12, -2), (34, -4), (60, -12), (82, -44)),
-        ActorKind.City => new Yard().Earth(0, 0, 42).Earth(-46, 24, 9).Earth(40, 34, 10).Paved(0, 2, 16).Paved(-20, 4, 9).Paved(18, 18, 9).Paved(8, -20, 9).Paved(50, 2, 8).Paved(-52, -14, 9).Paved(6, 54, 7)
-            .Road((-108, 18), (-74, -8), (-42, -2), (-20, -3), (0, -6), (18, -9), (38, -4), (66, 6), (106, -10)).Road((0, -6), (4, 10), (0, 26), (6, 44), (-8, 74), (6, 106)).Road((18, -9), (30, -34), (24, -64), (44, -98)),
+        ActorKind.CoalMine => new Yard().Earth(4, 0, 38).Earth(-22, 24, 16).Earth(-24, -34, 18).Dust(-11, -4, 24).Dust(-3, -29, 14).Dust(18, -8, 12).Marks(kind, true).Roads(kind),
+        ActorKind.IronMine => new Yard().Earth(0, 0, 36).Earth(24, 14, 15).Earth(-24, 34, 14).Dust(-24, 16, 17).Dust(-8, 28, 12).Dust(26, 10, 9).Dust(-14, -8, 12).Marks(kind, true).Roads(kind),
+        ActorKind.Steelworks => new Yard().Earth(4, 2, 40).Earth(-14, 44, 30).Earth(-22, 66, 20).Dust(-8, -8, 26).Dust(22, 12, 10).Marks(kind, false).Roads(kind),
+        ActorKind.City => new Yard().Earth(0, 0, 42).Earth(-46, 24, 9).Earth(40, 34, 10).Paved(0, 2, 16).Paved(-20, 4, 9).Paved(18, 18, 9).Paved(8, -20, 9).Paved(50, 2, 8).Paved(-52, -14, 9).Paved(6, 54, 7).Roads(kind),
         ActorKind.Farm => new Yard().Earth(-4, -12, 25).Earth(24, -8, 9).Field(ActorModels.Wheat).Field(ActorModels.Greens)
-            .Fallow(52, 34, 34, 26, -0.25f).Fallow(8, 52, 44, 24, 0.08f).Fallow(-52, 40, 26, 34, 0.12f).Fallow(-56, -34, 30, 24, -0.2f)
-            .Road((-106, -8), (-74, -12), (-42, -10), (-28, 0), (-8, 1), (10, 1), (28, -1), (44, 10), (74, 12), (106, 32)),
-        ActorKind.OwnFarm => new Yard().Earth(0, -10, 19).Field(ActorModels.OwnWheat).Fallow(-34, 24, 24, 20, 0.15f).Fallow(36, 18, 24, 26, -0.1f)
-            .Road((-90, 16), (-60, 2), (-40, -4), (-20, -1), (0, -1), (14, -2)),
-        ActorKind.ScrapPile => new Yard().Earth(0, 0, 34).Earth(34, 26, 14).Dust(-12, -6, 17).Dust(13, 8, 16).Dust(28, 26, 9)
-            .Road((-106, 24), (-76, 40), (-40, 24), (-18, 10), (0, 2), (18, -8), (40, -20), (72, -34), (104, -30)),
-        _ => new Yard().Earth(-4, 0, 34).Earth(40, 10, 20).Earth(68, 24, 16).Dust(-14, -2, 20).Marks(kind, false)
-            .Road((92, -40), (60, -34), (40, -26), (22, -20), (6, -18), (-10, -18))
+            .Fallow(52, 34, 34, 26, -0.25f).Fallow(8, 52, 44, 24, 0.08f).Fallow(-52, 40, 26, 34, 0.12f).Fallow(-56, -34, 30, 24, -0.2f).Roads(kind),
+        ActorKind.OwnFarm => new Yard().Earth(0, -10, 19).Field(ActorModels.OwnWheat).Fallow(-34, 24, 24, 20, 0.15f).Fallow(36, 18, 24, 26, -0.1f).Roads(kind),
+        ActorKind.ScrapPile => new Yard().Earth(0, 0, 34).Earth(34, 26, 14).Dust(-12, -6, 17).Dust(13, 8, 16).Dust(28, 26, 9).Roads(kind),
+        _ => new Yard().Earth(-4, 0, 34).Earth(40, 10, 20).Earth(68, 24, 16).Dust(-14, -2, 20).Marks(kind, false).Roads(kind)
     };
 }
