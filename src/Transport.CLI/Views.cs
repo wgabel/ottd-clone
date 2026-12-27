@@ -104,7 +104,7 @@ internal static class Views
     internal static void Land(Railway railway, BuildPoint point)
     {
         var land = railway.Land.At(point.X, point.Y);
-        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} rock={land.Rock} water={land.Water} ground_of={railway.Industry.At(point.X, point.Y)?.Id.ToString() ?? "none"}");
+        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} rock={land.Rock} water={land.Water} buildable_percent={railway.Land.Buildable(point.X, point.Y) * 100:F0} ground_of={railway.Industry.At(point.X, point.Y)?.Id.ToString() ?? "none"}");
     }
 
     private static string Metres(long mm) => $"{mm / 1000m:F3}";
@@ -249,10 +249,23 @@ internal static class Views
             Console.WriteLine($"leg track={leg.Track + 1} from_m={Metres(leg.FromMm)} to_m={Metres(leg.ToMm)} block={leg.Block + 1}");
     }
 
+    private const int MapRows = 40, MapColumns = 96;
+
+    // One digit for the middle of each character. Rounds up, so that only rock and water are 0.
+    internal static void Buildable(Session s, int x, int y, int width)
+    {
+        if (width <= 0) throw new InvalidDataException("View width must be positive.");
+        double step = (double)width / MapColumns;
+        Console.WriteLine($"center={x},{y} column_m={step:0.###} row_m={2 * step:0.###}  0 rock or water  1 steepest  9 level");
+        for (int row = MapRows - 1; row >= 0; row--)
+            Console.WriteLine(string.Concat(Enumerable.Range(0, MapColumns).Select(col =>
+                (int)Math.Ceiling(s.Railway.Land.Buildable(x + (col + 0.5 - MapColumns / 2d) * step, y + (row + 0.5 - MapRows / 2d) * 2 * step) * 9))));
+    }
+
     internal static void Map(Session s, int x, int y, int width)
     {
         if (width <= 0) throw new InvalidDataException("View width must be positive.");
-        const int rows = 40, cols = 96;
+        const int rows = MapRows, cols = MapColumns;
         var grid = new char[rows, cols];
         void Put(double px, double py, char mark)
         {

@@ -118,6 +118,26 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
 - Hills may lie between the first places of a new game. Mountains, which is all land above 40 m, lakes and deep craters may not.
 - Pine Crossing stays flat.
 
+### Buildable land
+
+Approved by the owner on 2026-12-27.
+
+| Field | |
+| --- | --- |
+| Part of | World |
+| Purpose | Give everything that builds the same answer about the land |
+| Is | One map that says how easy each place is to build on |
+| Begins | With the world, from the finished land |
+| Has | Nothing that is saved |
+| Changes | Nothing. Rules that are to use it need their own approval |
+| Player | Looks at it in gray |
+| Ends | Never |
+
+- Rock and water are black. Nobody can build there.
+- Level land is white. The steeper the land, the darker it is.
+- It shows only the natural land. Track, yards and places change during a game and are asked separately.
+- It has no direction. Along a hillside is easy and straight up is not, so whoever looks for a way also compares heights.
+
 ### Lakes and swamps
 
 Approved by the owner on 2026-12-26.

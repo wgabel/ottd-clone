@@ -46,7 +46,7 @@ internal static class CommandHelp
             new("report show", "FILE", "Show a report in words. Use world load to open the game inside it.", "report show problem.json")
         ]),
         ("Land", [
-            new("land show", "X Y", "Show how high the land is at a place, in metres above the plain, whether it is mountain rock or water, and on whose ground it is.", "land show -7600 -8000")
+            new("land show", "X Y", "Show how high the land is at a place, in metres above the plain, whether it is mountain rock or water, how easy it is to build on, and on whose ground it is.", "land show -7600 -8000")
         ]),
         ("Track", [
             new("track build", "X Y X2 Y2", Points +
@@ -134,6 +134,7 @@ internal static class CommandHelp
             new("simulation run", "TICKS", $"Run the game for a nonnegative number of ticks. {GameTime.TicksPerSecond} ticks make one second.\nThe resulting tick must fit a signed 64-bit integer.", "simulation run 200")
         ]),
         ("Map", [
+            new("map buildable", "[CENTER_X CENTER_Y WIDTH]", "Draw how easy the natural land is to build on, with one digit for each place.\n0 is rock or water, where nobody can build. 9 is level, and lower numbers are steeper. Track, yards and places are not on this map.\nThe three values work as in map render. land show gives the exact share of one place.", "map buildable 0 0 6000"),
             new("map render", "[CENTER_X CENTER_Y WIDTH]", "Draw the default view or supply all three values in metres.\nCENTER_X and CENTER_Y select the center. WIDTH must be positive. Above 4000 m trees are omitted.\nHills are land that rises more than 2 m.\nDefault view is 0 0 1280.", "map render 0 210 420")
         ]),
         ("Standalone snapshots (outside the shell)", [
