@@ -439,13 +439,31 @@ Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and 
 ### Track, blocks and signals
 
 - **Track** is a map of connections between junctions, freight yards and depots. It changes only through construction. There is no stored list of every possible route, because the number of routes doubles with each passing loop in a row.
-- Junctions and ends divide track into parts. The player removes a whole part, or only a stretch of track. A signal or depot protects what it stands on, and an occupied block cannot be changed.
+- Junctions and ends divide track into parts. The player removes a whole part, or only a stretch of track. A signal or depot protects what it stands on, and [claimed track](#building-while-trains-run) cannot be changed.
 - A **block** is all connected track, including junctions, up to the nearest signals. It is either free or occupied. Track without signals is one block. A signal in the middle of a line divides it into two.
 - A **signal** is a boundary between blocks. It is green when the block behind it is free and red otherwise. It makes no decisions.
 - A **one-way signal** is the same signal, but trains cannot pass it from the other side.
-- Track and signals can be changed only in a free block.
+- Track and signals can be changed [while trains run](#building-while-trains-run).
 - The player can [lay track beside other track](ROADMAP.md#track-beside-track) or two tracks at once. The result is ordinary track.
 - Track and signals are the only building tools. Passing loops, turning loops and larger layouts are not separate objects. The player makes them from track and signals.
+
+### Building while trains run
+
+Approved by the owner on 2026-12-27.
+
+A change is refused only if it touches track that a train has claimed, or if it would put two trains in the same block.
+
+- **Claimed track** is the track under a train and the track it has already committed to, up to a junction, a signal, a stop or an end of track. It consists of whole pieces between junctions, signals and ends of yards. The junctions and signals along it and at its ends belong to it. A line without any of them is claimed as a whole.
+- Trains still occupy whole blocks. Claimed track matters only for building.
+- The rule is the same for track, signals, freight yards and depots. A freight yard touches the track that crosses its short ends.
+- New track may join the far end of claimed track. This changes nothing that the train has claimed, and the player can build on for a train at a dead end. A signal or depot there still has to be removed first.
+- Removing a signal or laying track cannot join two blocks that different trains occupy.
+- A new signal can appear too close for a train to stop. The train passes it at red, as it does when blocks are too short, and a collision is the player's loss.
+- A train whose way is gone drives to the end of its claimed track and stops there.
+- Stopped, waiting and crashed trains keep their claimed track.
+- The game names the train that is in the way.
+
+Signals on claimed track are not part of this.
 
 ### Train movement
 

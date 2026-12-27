@@ -78,7 +78,10 @@ public sealed partial class Railway
         double offset = -Rules.Beside;
         if (guide.At != null && Meeting(guide.Start.Offset(offset)).At == null && Meeting(guide.Start.Offset(-offset)).At != null) offset = -offset;
         var second = Settle([(path, drawn.StartHeightMm, drawn.EndHeightMm)], offset);
-        return Price(new Plan([drawn with { Error = null }, .. second.Parts], drawn.Error ?? second.Error, true));
+        // Together both tracks can join blocks that neither of them joins alone.
+        string? error = drawn.Error ?? second.Error ?? (second.Parts.IsEmpty ? null :
+            Meet(BlocksJoined(drawn.Start, drawn.End), BlocksJoined(second.Parts[0].Start, second.Parts[^1].End)));
+        return Price(new Plan([drawn with { Error = null }, .. second.Parts], error, true));
     }
 
     // The place on track that a point beside it refers to, and the side where the point lies. Side is 1 toward greater angles and -1 toward smaller ones.
@@ -130,7 +133,7 @@ public sealed partial class Railway
         var (first, last) = (paths[0]!.PointAt(0), paths[^1]!.PointAt(paths[^1]!.LengthMm));
         var (start, startError) = Meeting(first);
         var (end, endError) = Meeting(last.Reversed);
-        error ??= startError ?? endError ?? Barred(start) ?? Barred(end) ?? (Inside(first.X, first.Y) && Inside(last.X, last.Y) ? null : "Outside build area");
+        error ??= startError ?? endError ?? Barred(start) ?? Barred(end) ?? Meet(BlocksJoined(start, end)) ?? (Inside(first.X, first.Y) && Inside(last.X, last.Y) ? null : "Outside build area");
         var parts = ImmutableArray.CreateBuilder<Proposal>();
         for (int i = 0; i < paths.Length; i++)
         {

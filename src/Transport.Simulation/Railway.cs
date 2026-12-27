@@ -201,7 +201,7 @@ public sealed partial class Railway
     {
         long startHeight = 0, endHeight = 0;
         Proposal Reject(string reason, RailPath? path = null) => new(path, start, end, reason, startHeight, endHeight);
-        if ((Barred(start) ?? Barred(end)) is { } barred) return Reject(barred);
+        if ((Barred(start) ?? Barred(end) ?? Meet(BlocksJoined(start, end))) is { } barred) return Reject(barred);
         if (!Inside(a.X, a.Y) || !Inside(b.X, b.Y)) return Reject("Outside build area");
         if (double.Hypot(b.X - a.X, b.Y - a.Y) < Rules.MinTrack) return Reject($"Minimum length {Rules.MinTrack} m");
         // Track in open ground begins on the land. A joined end has the height of the other track.
@@ -227,7 +227,7 @@ public sealed partial class Railway
     private string? Barred(TrackPoint? joint) => joint is not { } j ? null :
         Signals.Any(s => s.At == j) ? "Remove the signal at this point first" :
         Depots.Any(d => d.At == j) ? "A depot stands at this end of track" :
-        Occupied(j) ? Busy : null;
+        Claimed(j, true);
 
     // Only a bend of hundreds of kilometres needs longer to separate.
     private const long LongestLeaving = 2_000_000, Sample = 500;
@@ -404,7 +404,7 @@ public sealed partial class Railway
         if (Tracks.IsEmpty) return "Nothing to undo.";
         if (Signals.Any(s => s.At.Track == Tracks.Length - 1)) return "Remove the signals on the latest track first.";
         if (Depots.Any(d => d.At.Track == Tracks.Length - 1)) return "Remove the depot on the latest track first.";
-        if (Map.Pieces.Any(p => p.Track == Tracks.Length - 1 && !IsFree(p.Block))) return Busy;
+        if (Claimed(new TrackPart(Tracks.Length - 1, 0, Tracks[^1].Path.LengthMm)) is { } claimed) return claimed;
         ReturnTrack(WorthMm(Tracks[^1]));
         Change(Tracks.RemoveAt(Tracks.Length - 1), Signals);
         return null;
@@ -416,7 +416,7 @@ public sealed partial class Railway
         if (Nearest(point) is not { } at) return (null, $"No track within {Rules.Snap} m.");
         if (Map.Sides(at) != null)
             return (at, Signals.Any(s => s.At == at) ? "There is already a signal here." : "Place the signal beside the junction or end of track, not on it.");
-        return (at, Occupied(at) ? Busy : null);
+        return (at, Claimed(at));
     }
 
     // Places a signal at the nearest point of track. Towards makes it one-way, for trains heading to that side.
@@ -442,7 +442,7 @@ public sealed partial class Railway
     {
         int found = SignalNear(point);
         if (found < 0) return $"No signal within {Rules.Snap} m.";
-        if (Occupied(Signals[found].At)) return Busy;
+        if (Claimed(Signals[found].At) is { } claimed) return claimed;
         var way = Signals[found].Way switch
         {
             SignalWay.Both => SignalWay.Forward,
@@ -457,7 +457,7 @@ public sealed partial class Railway
     {
         int found = SignalNear(point);
         if (found < 0) return $"No signal within {Rules.Snap} m.";
-        if (Occupied(Signals[found].At)) return Busy;
+        if ((Claimed(Signals[found].At) ?? Meet([.. Map.BlocksAt(Signals[found].At)])) is { } error) return error;
         Change(Tracks, Signals.RemoveAt(found));
         return null;
     }
