@@ -407,7 +407,7 @@ Approved by the project owner on 2026-12-26 and implemented as [sprint 2](ROADMA
 
 The main loop is to fetch a resource from a producer and decide what to do with it: trade it, build with it or store it for later.
 
-- **Nothing is free.** A producer hands over goods only for goods that it needs, at a fixed price and on the spot. A place keeps what it was given. What it cannot pay for stays on the train.
+- **Nothing is free.** A producer hands over goods only for goods that it needs, at a fixed price and on the spot. A place keeps what it was given and uses it as [supplies](#supplies). What it cannot pay for stays on the train.
 - **Start.** The player has a depot, a piece of track, a train and a [homestead](#homestead) with some food, coal, steel and scrap. About 300 m of old track pass it towards the first coal mine, with a freight yard at the homestead and a depot at each end. The homestead grows a little food for nothing, so a mistake costs time and never the game.
 - **Freight yards** store the player's goods. Payment without a suitable wagon waits there. Nothing is built with these goods until they are at the homestead.
 - **Producers.** Mines produce without end. Scrap piles and wrecks run out and disappear.
@@ -450,6 +450,31 @@ This detail came up while building it. The owner has not confirmed it yet:
 - A train that is given the homestead as a stop unloads everything there and loads food, unless the player changes that.
 
 Not included: new models for the first train.
+
+#### Supplies
+
+Approved by the owner on 2026-12-27 and implemented. Before that only the steelworks kept what it was given, and food at a mine disappeared. It is a simple form of [how actors live](#how-actors-live).
+
+| Field | |
+| --- | --- |
+| Part of | Place |
+| Purpose | Make it worth coming back to a place, and show when it needs a train |
+| Is | Goods that a place was given and uses up to make more |
+| Begins | When a place takes goods in trade |
+| Has | An amount of each good, without a limit |
+| Does | Is used up evenly while the place works |
+| Changes | How much the place makes |
+| Player | Brings more, and reads how much is left and how long it lasts |
+| Takes | What trains trade at the place |
+| Gives | Nothing |
+| Ends | When it is used up. The place then makes what it makes alone |
+
+- A mine makes 20 t a day alone and 20 t more from 20 t of food. A farm makes 20 t alone and 20 t more from 10 t of steel. A steelworks makes 4 t alone and 20 t more from 20 t of coal and 20 t of iron or scrap.
+- At full output, a mine and a farm use exactly as much as the player pays for that output.
+- A place whose storage is full stops and uses nothing. One that needs two supplies uses neither while one is missing.
+- Cards raise the output and the use of supplies by the same percentage.
+- The panel shows the amount and the time at normal speed. The name on the map shows them in closer views.
+- Scrap piles and wrecks make nothing, so what they are given is only the price. The city shows [its needs](#people) instead.
 
 #### Contracts
 

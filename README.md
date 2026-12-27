@@ -58,10 +58,25 @@ Nothing is free, but nobody uses money. When a train unloads what a place takes,
 | All that the city needs for a step | A People card | [City](#the-city) |
 
 - The payment lies at your freight yard. If the train has no wagon for it, it waits there for one that has.
-- A place takes only what it can pay for. The rest stays on the train.
+- A place keeps what it takes and [works better with it](#supplies). It takes only what it can pay for. The rest stays on the train.
 - Every freight yard also stores your goods. Build one anywhere on the track to keep goods between two lines. To build with them, take them to your homestead.
 - The plots of your homestead add 4 t of food a day for nothing. Equipment and People cards make it more. If you lose everything else, you can start again with it. A day lasts one minute.
-- Mines and farms make 20 t a day and store up to 200 t. A steelworks makes 4 t, and 20 t more from the coal, iron and scrap that it gets. Scrap piles and wrecks run out and disappear.
+- Scrap piles and wrecks run out and disappear.
+
+### Supplies
+
+Mines, farms and steelworks work alone, and make more while they have supplies. What you trade with them is their supply. They store up to 200 t of what they make and any amount of supplies.
+
+| Place | Alone | With supplies | Uses in a day |
+| --- | --- | --- | --- |
+| Coal mine or iron mine | 20 t | 40 t | 20 t of food |
+| Farm | 20 t | 40 t | 10 t of steel |
+| Steelworks | 4 t | 24 t | 20 t of coal and 20 t of iron or scrap |
+
+- The panel of a place shows how much it has of each supply and how long that lasts at normal speed. In closer views its name on the map shows the same.
+- Without supplies a place goes back to what it makes alone. While its storage is full it stops and uses nothing.
+- Equipment and People cards make a place produce more and use more supplies in the same measure.
+- In the terminal, `actors` shows the amounts in `stock_t`, whether each supply is `used`, `missing`, `waiting` for another one or left alone because the storage is `full`, and in `supplies_last_s` the seconds it lasts at work.
 
 ### The city
 
@@ -235,7 +250,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `map render [X Y WIDTH]` | Draw the map. Old roads are drawn with `-`, also where they have faded. |
 | `map buildable [X Y WIDTH]` | Draw [how easy the land is to build on](#see-where-you-can-build), from 0 for rock and water to 9 for level land. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 25. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 26. Older formats are rejected while the game is in early development.
 
 ## Freight yards
 

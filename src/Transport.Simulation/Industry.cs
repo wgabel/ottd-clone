@@ -14,11 +14,14 @@ public sealed record Deal(Resource Takes, int Pay, int Get);
 // Tonnes of a resource that a city needs for each step of its growth, once it has grown From times.
 public sealed record Need(Resource Resource, int Tonnes, int From);
 
-// All that differs between kinds of places. PerDay is made from nothing. A place that can use supplies makes up to
-// FromSupplies more, each tonne from one of coal and one of iron or scrap. A place that makes nothing is a deposit and
+// All that differs between kinds of places. PerDay is made from nothing. A place that uses supplies makes up to
+// FromSupplies more. A tonne of each of its supplies makes Yield tonnes. A place that makes nothing is a deposit and
 // disappears once Start has been handed out.
 public sealed record Recipe(ImmutableArray<Deal> Deals, Resource? Gives, int PerDay = 0, int FromSupplies = 0, int Start = 0)
 {
+    // Each supply is one resource or several of which any will do. The first is used first.
+    public ImmutableArray<ImmutableArray<Resource>> Supplies { get; init; } = [];
+    public int Yield { get; init; } = 1;
     // A place with needs grows. Each step makes one People card.
     public ImmutableArray<Need> Needs { get; init; } = [];
     public bool Grows => !Needs.IsEmpty;
@@ -30,6 +33,11 @@ public sealed record Recipe(ImmutableArray<Deal> Deals, Resource? Gives, int Per
 // Stock is counted in parts of a tonne and listed by resource. Size is how many times the place has grown. Fed is
 // what has arrived for the next step, by resource and in hundredths of a tonne.
 public sealed record ActorState(int Id, ActorKind Kind, int X, int Y, ImmutableArray<long> Stock, int Equipment, int People, int Size, ImmutableArray<long> Fed);
+
+// Missing: there is none. Full: the place has no room for more of what it makes. Waiting: another supply is missing.
+public enum SupplyUse { Used, Missing, Full, Waiting }
+// One supply of a place. Parts lists what is there of each resource in AnyOf. Ticks is how long all of it lasts at work.
+public sealed record Supply(ImmutableArray<Resource> AnyOf, ImmutableArray<long> Parts, SupplyUse Use, long Ticks);
 
 public enum ContractStage { Offered, Taken, Completed }
 // A place asks for goods. Only what arrives after the player has taken the contract counts. At is the tick of the offer.
@@ -69,11 +77,12 @@ public sealed class Industry
 
     private static readonly ImmutableDictionary<ActorKind, Recipe> Recipes = new Dictionary<ActorKind, Recipe>
     {
-        [ActorKind.CoalMine] = new([new(Resource.Food, 1, 2)], Resource.Coal, 20, Start: 100),
-        [ActorKind.IronMine] = new([new(Resource.Food, 1, 2)], Resource.Iron, 20, Start: 100),
-        [ActorKind.Steelworks] = new([new(Resource.Coal, 3, 1), new(Resource.Iron, 3, 1), new(Resource.Scrap, 3, 1)], Resource.Steel, 4, FromSupplies: 20, Start: 40),
+        [ActorKind.CoalMine] = new([new(Resource.Food, 1, 2)], Resource.Coal, 20, FromSupplies: 20, Start: 100) { Supplies = [[Resource.Food]] },
+        [ActorKind.IronMine] = new([new(Resource.Food, 1, 2)], Resource.Iron, 20, FromSupplies: 20, Start: 100) { Supplies = [[Resource.Food]] },
+        [ActorKind.Steelworks] = new([new(Resource.Coal, 3, 1), new(Resource.Iron, 3, 1), new(Resource.Scrap, 3, 1)], Resource.Steel, 4, FromSupplies: 20, Start: 40)
+            { Supplies = [[Resource.Coal], [Resource.Iron, Resource.Scrap]] },
         [ActorKind.City] = new([], null) { Needs = [new(Resource.Food, 60, 0), new(Resource.Coal, 60, 3), new(Resource.Steel, 20, 6)] },
-        [ActorKind.Farm] = new([new(Resource.Steel, 1, 4)], Resource.Food, 20, Start: 100),
+        [ActorKind.Farm] = new([new(Resource.Steel, 1, 4)], Resource.Food, 20, FromSupplies: 20, Start: 100) { Supplies = [[Resource.Steel]], Yield = 2 },
         [ActorKind.Homestead] = new([], Resource.Food, 4) { Stores = true },
         [ActorKind.ScrapPile] = new([new(Resource.Food, 1, 2)], Resource.Scrap, Start: 160),
         [ActorKind.Wreck] = new([new(Resource.Food, 1, 2)], Resource.Scrap, Start: 400)
@@ -88,7 +97,7 @@ public sealed class Industry
 
     // Whether some place always makes more of it. Contracts ask for nothing else.
     private static bool Endless(Resource resource) => Recipes.Values.Any(r => r.Gives == resource && r.PerDay > 0);
-    private static bool Supplies(ActorKind kind, Resource resource) => Recipes[kind].FromSupplies > 0 && resource is Resource.Coal or Resource.Iron or Resource.Scrap;
+    private static bool Supplies(ActorKind kind, Resource resource) => Recipes[kind].Supplies.Any(s => s.Contains(resource));
 
     private readonly uint seed;
     private readonly int goal;
@@ -140,7 +149,7 @@ public sealed class Industry
             Require(a != null && a.Id > before && Enum.IsDefined(a.Kind) && !a.Stock.IsDefault, $"actor after {before}");
             var recipe = RecipeOf(a!.Kind);
             Require(a.Stock.Length == Resources.Length && Resources.All(r => a.Stock[(int)r] >= 0 && a.Stock[(int)r] <= (recipe.Stores ? MostStored : Tonne *
-                    (recipe.Gives == r ? recipe.Lasts ? Storage : recipe.Start : Supplies(a.Kind, r) ? MostStock : 0))) &&
+                    (recipe.Gives == r ? recipe.Lasts ? Storage : recipe.Start : Supplies(a.Kind, r) ? MostStored / Tonne : 0))) &&
                 (recipe.Lasts || a.Stock[(int)recipe.Gives!] > 0) &&
                 a.Equipment is >= 0 and < MostCards && a.People is >= 0 and < MostCards && (recipe.Lasts || a.Equipment + a.People == 0) &&
                 a.Size >= 0 && a.Size < (recipe.Grows ? MostCards : 1) && !a.Fed.IsDefault && a.Fed.Length == Resources.Length &&
@@ -180,6 +189,23 @@ public sealed class Industry
     // Whole tonnes that are ready to be handed over.
     public static int Ready(ActorState actor) => RecipeOf(actor.Kind).Gives is { } r ? (int)(actor.Stock[(int)r] / Tonne) : 0;
 
+    private static bool IsFull(ActorState actor) => RecipeOf(actor.Kind) is { Stores: false, Gives: { } r } && actor.Stock[(int)r] >= Storage * Tonne;
+    private static long Held(ActorState actor, ImmutableArray<Resource> supply) => supply.Sum(r => actor.Stock[(int)r]);
+    // Parts of each supply that a place uses on a tick. Yield divides FromSupplies in every recipe.
+    private static long UsedPerTick(ActorState actor) => RecipeOf(actor.Kind).FromSupplies / RecipeOf(actor.Kind).Yield * WorkPercent(actor);
+
+    // What a place has of each of its supplies, and for how long. Empty for a place that uses none.
+    public static ImmutableArray<Supply> SuppliesOf(ActorState actor)
+    {
+        var supplies = RecipeOf(actor.Kind).Supplies;
+        return [.. supplies.Select(s =>
+        {
+            long held = Held(actor, s), rate = UsedPerTick(actor);
+            var use = held == 0 ? SupplyUse.Missing : IsFull(actor) ? SupplyUse.Full : supplies.Any(o => Held(actor, o) == 0) ? SupplyUse.Waiting : SupplyUse.Used;
+            return new Supply(s, [.. s.Select(r => actor.Stock[(int)r])], use, (held + rate - 1) / rate);
+        })];
+    }
+
     // The land that belongs to an actor. It never changes.
     public PlaceGround GroundOf(ActorState actor)
     {
@@ -211,8 +237,8 @@ public sealed class Industry
         if (recipe.Gives is not { } made || recipe.PerDay == 0) return a;
         long room = (recipe.Stores ? MostStored : Storage * Tonne) - a.Stock[(int)made];
         if (room <= 0) return a;
-        long percent = WorkPercent(a), alone = recipe.PerDay * percent, rate = recipe.FromSupplies * percent;
-        long supplies = rate == 0 ? 0 : Math.Min(a.Stock[(int)Resource.Coal], a.Stock[(int)Resource.Iron] + a.Stock[(int)Resource.Scrap]);
+        long percent = WorkPercent(a), alone = recipe.PerDay * percent, rate = UsedPerTick(a);
+        long supplies = rate == 0 ? 0 : recipe.Supplies.Min(s => Held(a, s));
         // The storage is full after this many ticks at the latest, so nothing below can overflow.
         ticks = Math.Min(ticks, room / alone + 1);
         long Used(long n) => Math.Min(rate * n, supplies);
@@ -220,24 +246,27 @@ public sealed class Industry
         while (whole < most)
         {
             long middle = whole + (most - whole + 1) / 2;
-            if (alone * middle + Used(middle) <= room) whole = middle; else most = middle - 1;
+            if (alone * middle + Used(middle) * recipe.Yield <= room) whole = middle; else most = middle - 1;
         }
         long nothing = alone * whole, used = Used(whole);
         if (whole < ticks)
         {
             // The tick that fills the storage.
-            long first = Math.Min(alone, room - nothing - used);
+            long first = Math.Min(alone, room - nothing - used * recipe.Yield);
             nothing += first;
-            used += Math.Min(Math.Min(rate, supplies - used), room - nothing - used);
+            used += Math.Min(Math.Min(rate, supplies - used), (room - nothing - used * recipe.Yield) / recipe.Yield);
         }
         var stock = a.Stock.ToBuilder();
-        stock[(int)made] += nothing + used;
-        if (used > 0)
+        stock[(int)made] += nothing + used * recipe.Yield;
+        foreach (var supply in recipe.Supplies)
         {
-            long iron = Math.Min(used, stock[(int)Resource.Iron]);
-            stock[(int)Resource.Coal] -= used;
-            stock[(int)Resource.Iron] -= iron;
-            stock[(int)Resource.Scrap] -= used - iron;
+            long left = used;
+            foreach (var r in supply)
+            {
+                long part = Math.Min(left, stock[(int)r]);
+                stock[(int)r] -= part;
+                left -= part;
+            }
         }
         return a with { Stock = stock.ToImmutable() };
     }

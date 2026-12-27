@@ -32,7 +32,10 @@ internal static class Views
             string trade = Listed(Industry.DealsOf(a).Select(d => $"{d.Pay}{d.Takes.Name()}{(d.Get > 0 ? $"->{d.Get}{recipe.Gives!.Value.Name()}" : "")}"));
             string makes = (recipe.Stores ? " stores=True" : "") + (recipe.Grows ? $" size={a.Size} needs_t={Listed(Industry.NeedsOf(a).Select(n => $"{n.Resource.Name()}:{a.Fed[(int)n.Resource] / 100m:0.##}/{n.Tonnes}"))} next_step_adds={Listed(Industry.NextNeedsOf(a).Select(n => n.Resource.Name()))}" : recipe.Lasts ?
                 $" makes={recipe.Gives!.Value.Name()} per_day_t={recipe.PerDay * Industry.WorkPercent(a) / 100m:0.##}{(recipe.FromSupplies > 0 ? $" from_supplies_t={recipe.FromSupplies * Industry.WorkPercent(a) / 100m:0.##}" : "")}" : " runs_out=True");
-            Console.WriteLine($"actor={a.Id} kind=\"{a.Kind.Title()}\" at={a.X},{a.Y} trade={trade}{makes} equipment={a.Equipment} people={a.People}" +
+            var supplies = Industry.SuppliesOf(a);
+            string uses = supplies.IsEmpty ? "" : $" supplies={Listed(supplies.Select(u => $"{string.Join('|', u.AnyOf.Select(r => r.Name()))}:{u.Use.ToString().ToLowerInvariant()}"))}" +
+                $" supplies_last_s={Listed(supplies.Select(u => $"{u.Ticks / (decimal)GameTime.TicksPerSecond:0.##}"))}";
+            Console.WriteLine($"actor={a.Id} kind=\"{a.Kind.Title()}\" at={a.X},{a.Y} trade={trade}{makes}{uses} equipment={a.Equipment} people={a.People}" +
                 $" stock_t={Goods(a.Stock.Select((parts, r) => ((Resource)r, decimal.Floor(parts * 100m / Industry.Tonne) / 100)))}");
         }
         if (s.Railway.Industry.Actors.IsEmpty) Console.WriteLine("actors=0");

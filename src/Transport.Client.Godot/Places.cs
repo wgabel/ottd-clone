@@ -125,7 +125,7 @@ internal partial class Places : Node3D
             // Far away only the name fits.
             string wants = string.Concat(railway.Industry.Contracts.Where(c => c.Actor == all[i].Id && c.Stage != ContractStage.Completed)
                 .Select(c => c.Stage == ContractStage.Offered ? "\nNew contract" : $"\nContract: {c.Resource.Name()} {c.Delivered} / {c.Amount} t"));
-            wants = string.Concat(Industry.NeedsOf(all[i]).Select(n => $"\n{n.Resource} {all[i].Fed[(int)n.Resource] / 100} / {n.Tonnes}")) + wants;
+            wants = string.Concat(Industry.NeedsOf(all[i]).Select(n => $"\n{n.Resource} {all[i].Fed[(int)n.Resource] / 100} / {n.Tonnes}")) + string.Concat(Industry.SuppliesOf(all[i]).Select(Left)) + wants;
             Write(actorNames, i, all[i].Kind.Title() + (narrow || all[i].Id == chosen ? wants : ""), actors[i].At + Vector3.Up * 46, all[i].Id == chosen);
         }
         Hide(actorNames, all.Length);
@@ -142,6 +142,10 @@ internal partial class Places : Node3D
         }
         ShowGoods(railway);
     }
+
+    // What is left of a supply, with the days that it lasts while it is used.
+    private static string Left(Supply s) => $"\n{string.Join(" or ", s.AnyOf.Select(r => r.Name()))} {s.Parts.Sum() / (double)Industry.Tonne:0.#} t" +
+        (s.Use == SupplyUse.Used ? $", {s.Ticks / (double)Industry.TicksPerDay:0.0} days" : "");
 
     // The number of each yard, and in closer views what lies there.
     private void ShowGoods(Railway railway)
