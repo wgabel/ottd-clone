@@ -10,7 +10,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 18;
+    public const int SaveVersion = 19;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -212,8 +212,22 @@ public sealed class Session
     }
 
     // A stop is the number of a station, then a minus and a name for what to unload there and a plus and a name for what to
-    // load. A number alone means what a train usually does there, and a number with a plus nothing.
+    // load. A number alone means what a train usually does there, and a number with a plus nothing. An @ at the end says how
+    // long the train waits, either full or a number of seconds.
     private Stop StopFrom(string text)
+    {
+        if (text.IndexOf('@') is > 0 and var at)
+        {
+            var stop = OrdersFrom(text[..at]);
+            string wait = text[(at + 1)..];
+            if (wait == "full") return stop with { Leave = Departure.Full };
+            return int.TryParse(wait, out int seconds) ? stop with { Leave = Departure.Timed, Seconds = seconds }
+                : throw new InvalidDataException($"Unknown wait '{wait}'. Use @full or a number of seconds, for example @30.");
+        }
+        return OrdersFrom(text);
+    }
+
+    private Stop OrdersFrom(string text)
     {
         int end = text.IndexOfAny(['+', '-'], 1 < text.Length ? 1 : 0);
         int station = int.Parse(end < 0 ? text : text[..end]);
@@ -234,8 +248,9 @@ public sealed class Session
     }
 
     // The same text for a stop, which every client can send back.
-    public static string TextOf(Stop stop) => stop.Unload.IsEmpty && stop.Load.IsEmpty ? $"{stop.Station}+" :
-        stop.Station + string.Concat(stop.Unload.Select(r => $"-{r.Name()}")) + string.Concat(stop.Load.Select(r => $"+{r.Name()}"));
+    public static string TextOf(Stop stop) => (stop.Unload.IsEmpty && stop.Load.IsEmpty ? $"{stop.Station}+" :
+        stop.Station + string.Concat(stop.Unload.Select(r => $"-{r.Name()}")) + string.Concat(stop.Load.Select(r => $"+{r.Name()}"))) +
+        stop.Leave switch { Departure.Full => "@full", Departure.Timed => $"@{stop.Seconds}", _ => "" };
 
     public void Write(string file) => WriteFile(file, ToJson());
 

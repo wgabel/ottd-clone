@@ -212,9 +212,22 @@ public partial class Main : Node3D
         else Apply(["card", "play", $"{number}", .. to.Command]);
     }
 
+    private const string PickStation = "Click a station to add it to the route. Drag to move the view", PickDepot = "Click the depot that the train goes to. Drag to move the view";
+
     // A platform is smaller than the ground of a place, so it is tried first.
     private void OpenAt(int? train, int? depot, Vector2 pixel)
     {
+        // The player is choosing for a train, so the click opens nothing else.
+        if (inspector.PicksStations)
+        {
+            if (places.PickStation(camera, pixel) is { } chosen) inspector.AddStation(chosen); else Tell(PickStation);
+            return;
+        }
+        if (inspector.PicksDepot)
+        {
+            if (models.PickDepot(camera, pixel) is { } goal) inspector.SendTo(goal); else Tell(PickDepot);
+            return;
+        }
         bool other = train == null && depot == null;
         int? station = other ? places.PickStation(camera, pixel) : null;
         inspector.Choose(train, depot, other && station == null ? places.Pick(camera, pixel) : null, station);
@@ -279,6 +292,8 @@ public partial class Main : Node3D
             trains = railway.Trains;
             posts.Display(railway);
         }
+        (models.Picking, models.Faded) = (inspector.PicksDepot, inspector.PicksStations);
+        (places.Picking, places.Faded) = (inspector.PicksStations, inspector.PicksDepot);
         models.Display(railway, trains, fraction, inspector.Train, inspector.Depot);
         posts.Visible = models.Visible = showRails;
         places.Display(railway, inspector.Actor, inspector.Station);
@@ -299,6 +314,8 @@ public partial class Main : Node3D
     private string Hint()
     {
         if (!showRails) return "The railway is hidden. The options of the picture show it again";
+        if (inspector.PicksStations) return PickStation;
+        if (inspector.PicksDepot) return PickDepot;
         if (!Full) return railway.Depots.IsEmpty ? "Lay track and place a depot with the tools below" : "Click a depot or a train to open it";
         if (cards.Held is { } held)
         {
@@ -911,7 +928,7 @@ public partial class Main : Node3D
             }
             return;
         }
-        if (input is InputEventKey { Pressed: true, Keycode: Key.Escape }) { if (!PopupWindow.Dismiss(GetTree())) inspector.Choose(null, null); return; }
+        if (input is InputEventKey { Pressed: true, Keycode: Key.Escape }) { if (!inspector.StopPicking() && !PopupWindow.Dismiss(GetTree())) inspector.Choose(null, null); return; }
         if (input is InputEventMouseMotion motion &&
             motion.ButtonMask.HasFlag(building ? MouseButtonMask.Middle : MouseButtonMask.Left))
         {

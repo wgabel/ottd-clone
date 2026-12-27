@@ -15,6 +15,8 @@ internal static class Ui
     public static readonly Color Text = new("f4efe6"), Quiet = new("b9b3a9"), Dim = new("77746f"), Line = new("c4bdb3");
     // What is chosen, open or switched on.
     public static readonly Color Lit = new("ffcf6b"), LitFill = new("4b4129");
+    // The line of a route. Darker than the red that means stop.
+    public static readonly Color Route = new("a83c2c");
     // Numbers that wait for the player.
     public static readonly Color Attention = new("b9472a");
     // Go and stop. Only for what is allowed and what is not.
@@ -135,6 +137,19 @@ internal static class Ui
         button.Pressed += action;
         return button;
     }
+
+    // One of several answers on paper. The chosen one is gold.
+    public static Button Choice(string text, string hint, bool chosen, Action action)
+    {
+        var button = Button(text, hint, 44, action);
+        if (!chosen) return button;
+        foreach (string state in new[] { "normal", "hover", "pressed" }) button.AddThemeStyleboxOverride(state, Box(LitFill, 10, 4, edge: Ink));
+        foreach (string color in new[] { "font_color", "font_hover_color", "font_pressed_color" }) button.AddThemeColorOverride(color, Lit);
+        return button;
+    }
+
+    // A strip of paper behind what matters most in a window. Gold when something is on hold.
+    public static StyleBoxFlat Strip(bool held) => Box(new(held ? Lit : Ink, held ? 0.55f : 0.07f), 12, 6);
 
     public static Label Label(string text, int size = 0, Color? color = null)
     {
