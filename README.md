@@ -18,7 +18,7 @@ Choose what the land is like with one option, for example `Play.cmd --hills many
 
 Settle ten People cards. A [city](#the-city) makes one each time it grows. The game shows how long you took, and you can go on afterwards.
 
-You are a scrapper who lives beside an old railway. You repaired a locomotive and built a few wagons for it. Your homestead has a shack full of inventions, a scrap yard and a few plots with food. It holds 60 t of food, 40 t of coal, 40 t of steel and 30 t of scrap. About 700 m of old track pass it, with a freight yard at the homestead and a depot at each end. Your train stands in one of them.
+You are a scrapper who lives beside an old railway. You repaired a locomotive and built a few wagons for it. Your homestead has a shack full of inventions, a scrap yard and a few plots with food. It holds 60 t of food, 40 t of coal, 40 t of steel and 30 t of scrap. About 300 m of old track pass it, with a freight yard at the homestead and a depot at each end. Your train stands in one of them.
 
 **Everything you build is paid from your homestead**, anywhere on the map. Goods in freight yards or on trains do not count until a train unloads them at your homestead.
 
