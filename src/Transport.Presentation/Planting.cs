@@ -143,6 +143,19 @@ public static class Planting
         return null;
     }
 
+    // Nominal height of a tree in metres, from how deep in a forest it stands and its own chance, both from 0 to 1. Old parts of
+    // a forest have tall trees and young parts low ones, and trees differ from their neighbors everywhere. At an edge
+    // most are saplings with a few tall ones between them. The same is true for lone trees.
+    public static double TreeHeight(uint seed, double x, double y, double deep, double chance)
+    {
+        const double least = 4, young = 9, old = 18;
+        double usual = young + (old - young) * WorldMaps.TreeAge.At(seed, x, y) - least;
+        double edge = 1.6 * chance * chance * chance, inside = 0.5 + chance;
+        // Half as dense as the thickest forest already counts as inside.
+        double share = Math.Clamp(2 * deep, 0, 1);
+        return least + usual * (edge + (inside - edge) * share);
+    }
+
     // How closely trees stand, from 0 to 1. Forests have their own floor.
     public static double Forest(uint seed, double x, double y, Habitat kind, double share) => (1 - (1 - kind.Kept) * share) *
         Math.Min(1, Trees[0].At(seed, x, y) / Trees[0].Chance + Trees[1].At(seed, x, y) / Trees[1].Chance);

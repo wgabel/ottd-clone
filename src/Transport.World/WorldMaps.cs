@@ -64,6 +64,8 @@ public static class WorldMaps
         Reedbeds = new("reedbeds", 90, Moisture),
         TreeType = new("tree type", 600, Moisture),
         Clearings = new("clearings", 170, Moisture, WetLand, 0.5),
+        // Old and young parts of forests.
+        TreeAge = new("tree age", 110, Moisture),
         Meadow = new("meadow", 45, Moisture),
         Flowers = new("flowers", 70, Moisture),
         FlowerColor = new("flower color", 160, Moisture),
@@ -72,7 +74,7 @@ public static class WorldMaps
         Rubble = new("rubble", 60, Ruin);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, RollingLand, Rises, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
+        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, RollingLand, Rises, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, TreeAge, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.
