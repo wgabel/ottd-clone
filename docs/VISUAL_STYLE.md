@@ -73,6 +73,7 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Tables, towers and volcanoes have rock of their own color, from `Palette.cs`. That of tables lies in level stripes. Where two kinds meet, their colors lie beside each other in dabs. Only alpine summits have ash.
 - Rock is warm where the land is dry and cool where it is wet. The foot of a cliff is darker. The highest summits are covered with pale ash, which reaches farther down on ridges than in gullies.
 - Cuttings and banks show bare earth. A steep wall divides neighbouring tracks at different heights.
+- Land that the player shaped with the brush looks like the natural ground around it, with the same paint, light and contour lines. Never paint it as bare earth, because large brown patches hid its shape. The owner decided this on 2026-12-27.
 - On flat land nothing changes. Strokes that suggest slopes appear only where there is one.
 
 ### Contour lines
