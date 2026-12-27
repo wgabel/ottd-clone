@@ -60,8 +60,6 @@ public sealed class RailMap
     public ImmutableArray<YardTrack> UnservedTracks { get; }
     // States in which a train arrives at the far end of a yard, by the number of the yard.
     private readonly Dictionary<int, HashSet<int>> stops = [];
-    // Places where track crosses the short end of a yard.
-    private readonly HashSet<Node> mouths = [];
     // Blocks are numbered from 0 in the order of their first piece.
     public int BlockCount { get; }
 
@@ -127,8 +125,6 @@ public sealed class RailMap
         {
             // Two tracks can meet exactly at the end.
             Node[] near = [.. first.Select(p => nodes[Resolve(tracks, p)]).Distinct()], far = [.. last.Select(p => nodes[Resolve(tracks, p)]).Distinct()];
-            mouths.UnionWith(near);
-            mouths.UnionWith(far);
             var here = stops[yard.Id] = [];
             foreach (var (from, to) in new[] { (near, far), (far, near) })
                 foreach (int state in from.SelectMany(n => Enter([.. n.Before, .. n.After])))
@@ -367,7 +363,6 @@ public sealed class RailMap
     // States in which a train arrives at an end of track, and those in which it can stop in a yard.
     internal IReadOnlySet<int> Arriving(TrackPoint end) => Exits(end).Select(s => s ^ 1).ToHashSet();
     internal IReadOnlySet<int> StopsIn(int yard) => stops.TryGetValue(yard, out var states) ? states : new HashSet<int>();
-    internal bool EndsAtYard(int state) => mouths.Contains(FarEnd(state).Node);
 
     // Shortest way from one of the given states to one of the goals. With free, the first signal on the way must lead
     // into a block for which it returns true. Ties resolve by the order of pieces.

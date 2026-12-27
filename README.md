@@ -296,7 +296,10 @@ These rules hold for all track:
 - Signals and depots protect the part or stretch they stand on. Remove them first.
 - When a joined track is removed, its junction disappears and the parts beside it are one again.
 - `track undo` removes the latest piece.
-- Track and signals in a block that a train occupies cannot be changed.
+- You can build while trains run. Only track that a train has claimed cannot be changed, with the junctions and signals along it. That is the track under the train and ahead of it, in whole pieces between junctions, signals and ends of yards. The rest of its block is free to change. The game names the train that is in the way.
+- New track may join the place where the claimed track of a train ends, so you can build on for a train at a dead end. Start it again with `train start`.
+- A change cannot put two trains in the same block, for example when you remove the signal between them.
+- A new signal can appear too close for a train to stop. The train then passes it at red.
 
 The limits are options of `world create`.
 

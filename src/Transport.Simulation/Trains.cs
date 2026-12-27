@@ -279,14 +279,61 @@ public sealed partial class Railway
         if (DepotWith(id) is not { } depot) return NoDepot(id);
         if (trains.Any(t => t.Depot == id)) return "There are trains in this depot.";
         // A train may be on its way in and unable to stop.
-        if (Occupied(depot.At)) return Busy;
+        if (Claimed(depot.At) is { } claimed) return claimed;
         Depots = Depots.Remove(depot);
         revision++;
         return null;
     }
 
-    private const string Busy = "A train occupies this block.";
-    private bool Occupied(TrackPoint at) => Map.BlocksAt(at).Any(b => !IsFree(b));
+    // Changes under way ----------------------------------------------------------------------------------------------
+
+    // Why a change that touches this track must wait, or null. A train has claimed its whole way, with the junctions and
+    // signals along it and at both ends. The rest of its blocks may change.
+    // New track may join the far end of a way, because this changes no piece on it.
+    private string? Claimed(TrackPart part, bool joining = false)
+    {
+        TrackPoint from = Place(part.Track, part.FromMm), to = Place(part.Track, part.ToMm);
+        bool On(TrackPoint node) => node == from || node == to || node.Track == part.Track && part.FromMm <= node.AtMm && node.AtMm <= part.ToMm;
+        foreach (var t in trains)
+            for (int i = 0; i < t.Way.Count; i++)
+            {
+                var (track, start, end) = t.Way[i].Part;
+                var last = Place(track, end);
+                bool open = joining && i == t.Way.Count - 1 && last == from;
+                if (On(Place(track, start)) || !open && (On(last) ||
+                    track == part.Track && Math.Min(start, end) <= part.ToMm && part.FromMm <= Math.Max(start, end))) return $"Train {t.Id} is using this track.";
+            }
+        return null;
+    }
+    private string? Claimed(TrackPoint at, bool joining = false) => Claimed(new TrackPart(at.Track, at.AtMm, at.AtMm), joining);
+
+    // Why blocks cannot become one, or null. Each set of blocks is joined by one change. Two trains that do not share a
+    // block yet must not find themselves in the same one, because no signal would stand between them any more.
+    private string? Meet(params ReadOnlySpan<int[]> joined)
+    {
+        var groups = new List<HashSet<int>>();
+        foreach (int[] blocks in joined)
+        {
+            var group = blocks.ToHashSet();
+            foreach (var other in groups.Where(g => g.Overlaps(group)).ToArray())
+            {
+                group.UnionWith(other);
+                groups.Remove(other);
+            }
+            groups.Add(group);
+        }
+        foreach (var group in groups)
+        {
+            var inside = trains.Where(t => t.Blocks.Any(group.Contains)).ToArray();
+            for (int i = 0; i < inside.Length; i++)
+                for (int j = i + 1; j < inside.Length; j++)
+                    if (!inside[i].Blocks.Intersect(inside[j].Blocks).Any()) return $"This would put trains {inside[i].Id} and {inside[j].Id} in the same block.";
+        }
+        return null;
+    }
+
+    // Blocks that new track between two places would join.
+    private int[] BlocksJoined(TrackPoint? start, TrackPoint? end) => [.. new[] { start, end }.OfType<TrackPoint>().SelectMany(Map.BlocksAt).Distinct()];
 
     // Player orders --------------------------------------------------------------------------------------------------
 
@@ -492,7 +539,7 @@ public sealed partial class Railway
         way.Select(l => Place(l.Part.Track, l.Part.FromMm)).Append(Place(way[^1].Part.Track, way[^1].Part.ToMm));
     private TrackPoint Place(int track, long mm) => RailMap.Resolve(Tracks, new(track, mm));
 
-    // Occupied track never changes, so every way keeps its shape. Only the numbers of pieces and blocks may differ.
+    // Claimed track never changes, so every way keeps its shape. Only the numbers of pieces and blocks may differ.
     private void Renumber()
     {
         holders = new int[Map.BlockCount];
@@ -502,7 +549,7 @@ public sealed partial class Railway
         {
             t.Blocks = [];
             bool atEnd = t.Way.Count > 0 && t.Front == t.WayLength;
-            foreach (ref var leg in CollectionsMarshal.AsSpan(t.Way)) leg = LegOf(Map.StateOf(leg.Part) ?? throw new InvalidOperationException("Occupied track changed."));
+            foreach (ref var leg in CollectionsMarshal.AsSpan(t.Way)) leg = LegOf(Map.StateOf(leg.Part) ?? throw new InvalidOperationException("Claimed track changed."));
             if (t.Way.Count == 0) continue;
             Hold(t);
             // The end of a yard may have moved by a millimetre.

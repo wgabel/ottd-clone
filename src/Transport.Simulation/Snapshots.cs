@@ -134,14 +134,13 @@ public sealed partial class Railway
                 saved.Mode != TrainMode.Crashed && saved.Destination != saved.Depot, name);
             else
             {
-                // Whole pieces that follow each other, up to a decision.
+                // Whole pieces that follow each other. The last one usually ends at a decision, unless new track has joined it there.
                 foreach (var part in saved.Way)
                 {
                     int? piece = map.StateOf(part);
                     Require(piece != null && (train.Way.Count == 0 || map.Exits(train.Way[^1].State).Contains(piece.Value)), name);
                     train.Way.Add(railway.LegOf(piece!.Value));
                 }
-                Require(map.AheadOf(train.Way[^1].State) != Ahead.Through || map.EndsAtYard(train.Way[^1].State), name);
                 railway.Hold(train);
                 long tail = train.Front - railway.LengthOf(train);
                 Require(tail < train.Way[0].Length && (train.Front <= train.WayLength || train.EndsInDepot), name);

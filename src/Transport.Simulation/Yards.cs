@@ -160,11 +160,11 @@ public sealed partial class Railway
                 if (!land.Usable) return land.Water ? "Water is in the way." : "Rock is in the way.";
                 if (Math.Abs(land.Height * 1000 - yard.HeightMm) > Yard.LevelMm) return $"The ground is not level. A freight yard needs {Yard.Length} by {Yard.Width} m of nearly level land.";
             }
-        return OccupiedBy(yard) ? Busy : null;
+        return ClaimedBeside(yard);
     }
 
     // Building or removing a yard divides or joins the pieces of track that cross its short ends.
-    private bool OccupiedBy(Yard yard) => yard.Crossings(Tracks, false).Concat(yard.Crossings(Tracks, true)).Any(Occupied);
+    private string? ClaimedBeside(Yard yard) => yard.Crossings(Tracks, false).Concat(yard.Crossings(Tracks, true)).Select(at => Claimed(at)).FirstOrDefault(c => c != null);
 
     public string? AddYard(BuildPoint point)
     {
@@ -181,7 +181,7 @@ public sealed partial class Railway
         if (YardWith(id) is not { } yard) return NoYard(id);
         if (trains.Find(t => t.Route.Any(s => s.Yard == id)) is { } user) return $"Train {user.Id} stops here. Change its route first.";
         if (yard.Stock.Any(t => t > 0)) return "Your goods lie here. Take them away or use them first.";
-        if (OccupiedBy(yard)) return Busy;
+        if (ClaimedBeside(yard) is { } claimed) return claimed;
         Yards = Yards.Remove(yard);
         Change(Tracks, Signals);
         return null;

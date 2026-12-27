@@ -52,7 +52,7 @@ public sealed partial class Railway
         bool On(TrackPoint at) => parts.Any(p => p.Track == at.Track && p.FromMm <= at.AtMm && at.AtMm <= p.ToMm);
         return new(parts, error ?? (Signals.Any(s => On(s.At)) ? "Remove the signals on this track first." :
             Depots.Any(d => On(d.At)) ? "Remove the depot on this track first." :
-            Map.Pieces.Any(p => !IsFree(p.Block) && parts.Any(q => q.Track == p.Track && q.FromMm < p.ToMm && p.FromMm < q.ToMm)) ? Busy : null), parts.IsEmpty || !Rules.Industry ? 0 : (int)(WorthMm(parts) / TrackPerSteel));
+            parts.Select(p => Claimed(p)).FirstOrDefault(c => c != null)), parts.IsEmpty || !Rules.Industry ? 0 : (int)(WorthMm(parts) / TrackPerSteel));
     }
 
     private Removal PartAt(BuildPoint point)

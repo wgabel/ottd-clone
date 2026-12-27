@@ -86,7 +86,7 @@ internal static class CommandHelp
             new("track undo", "", "Remove the latest track, or the last piece of it that is left. Remove the signals and depots on it first."),
             new("track remove", "X Y [X2 Y2]", $"Remove the part of track within {railway.Rules.Snap} m of X Y, up to the nearest junction or end on each side." +
                 $"\nWith X2 Y2, remove only the stretch between both points. It and what remains beside it are at least {railway.Rules.MinTrack} m long." +
-                "\nTrack that joined it stays. Its block must be free. Remove signals and depots on it first. In the complete game your homestead gets back what the track and its earthworks cost.", "track remove 0 200 60 200"),
+                "\nTrack that joined it stays. No train may be using it. Remove signals and depots on it first. In the complete game your homestead gets back what the track and its earthworks cost.", "track remove 0 200 60 200"),
             new("track check", "X Y [X2 Y2]", "Show what track remove would take and why it cannot, without removing it.", "track check 0 200")
         ]),
         ("Signals, blocks and ways", [
@@ -114,10 +114,10 @@ internal static class CommandHelp
                 "\nIt serves every track that enters at one short end and leaves at the other, without junctions inside. Three fit beside each other. Lay and remove them like any other track." +
                 $"\nTrains stop with their front at the far end and choose the shortest free way to any of these tracks.\nIf the middle of the yard stands on the ground of a place, trains trade with it. The ground reaches about {PlaceGround.Usual} m on level land and less far uphill. land show tells whose ground it is.", "yard add 100 210"),
             new("yard check", "X Y", "Show what yard add would build, on which tracks trains could stop and why not on others, without building it.", "yard check 100 210"),
-            new("yard remove", "N", "Remove a freight yard that no route uses and that holds no goods. The blocks at its ends must be free.", "yard remove 1"),
+            new("yard remove", "N", "Remove a freight yard that no route uses and that holds no goods. No train may be using the track at its ends.", "yard remove 1"),
             new("yard list", "", "List freight yards with the places they serve, your goods there and their tracks, and why trains cannot stop on some."),
             new("depot add", "X Y", $"Place a depot at the open end of track within {railway.Rules.Snap} m of X Y. Any number of trains fits inside.", "depot add -180 200"),
-            new("depot remove", "N", "Remove an empty depot. Its block must be free.", "depot remove 1"),
+            new("depot remove", "N", "Remove an empty depot. No train may be using the track there.", "depot remove 1"),
             new("depot list", "", "List depots with their numbers and the trains inside."),
             new("train create", "DEPOT", "Create an empty train in a depot. Trains are numbered from 1.", "train create 1"),
             new("train attach", "N locomotive|open|covered|flat [COUNT]", $"Add a locomotive or wagons to a train parked in a depot. A train has at most one locomotive." +
