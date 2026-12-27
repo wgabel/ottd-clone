@@ -12,12 +12,12 @@ public readonly record struct BuiltTrack(RailPath Path, long StartHeightMm = 0, 
     public double Slope => (EndHeightMm - StartHeightMm) / (double)Path.LengthMm;
 }
 
-// Dug tells whether somebody moved earth here.
-public readonly record struct Shaped(double Height, double Bare, bool Dug);
+// Dug tells whether somebody moved earth here, and Stepped whether it belongs to the terraces of a place.
+public readonly record struct Shaped(double Height, double Bare, bool Dug, bool Stepped = false);
 
-// The land as it looks around track, with cuttings and banks. The rules of the game never read it. They use the natural land.
+// The land as it looks around track and places, with cuttings, banks and terraces. The rules of the game never read it. They use the natural land.
 // Only one thread may use an instance.
-public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, GullyRecipe? gullies = null)
+public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, GullyRecipe? gullies = null, Surroundings? places = null)
 {
     // The ground is level this far from the middle of track. Then it leans until it meets the land, and after Steep metres
     // it becomes a wall, so that it always meets the land within Reach.
@@ -27,6 +27,8 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
     // Gullies would tear the low walls of a crater apart, so craters have none.
     private readonly Erosion erosion = new(land, gullies);
     private Erosion? smooth;
+    private readonly Terraces? terraces = places == null || places.Bases.IsEmpty && places.Plots.IsEmpty ? null : new(places);
+    public bool Stepped(double x, double y, double radius) => terraces?.Near(x, y, radius) == true;
 
     public bool Near(double x, double y, double radius)
     {
@@ -48,10 +50,17 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
             large = new(large.Across * share, large.Down * share);
             small = new(small.Across * share, small.Down * share);
         }
-        if (Land.IsFlat || Closest(x, y) is not var (track, mm, distance)) return new(natural.Height, natural.Bare, false);
+        if (Land.IsFlat) return new(natural.Height, natural.Bare, false);
+        var (wall, stepped) = (false, false);
+        if (terraces != null && !natural.Rock && !natural.Water)
+        {
+            (double raised, wall, stepped) = terraces.At(x, y, natural);
+            natural = natural with { Height = raised };
+        }
+        if (Closest(x, y) is not var (track, mm, distance)) return new(natural.Height, natural.Bare, wall, stepped);
         double gap = Math.Max(0, distance - Shoulder), room = gap * Lean + Math.Max(0, gap - Steep) * Wall, rail = track.Height(mm);
         double height = Math.Clamp(natural.Height, rail - room, rail + room);
-        return new(height, natural.Bare, Math.Abs(height - natural.Height) > 0.3);
+        return new(height, natural.Bare, wall || Math.Abs(height - natural.Height) > 0.3, stepped);
     }
 
     private (BuiltTrack Track, long Mm, double Distance)? Closest(double x, double y)
@@ -107,7 +116,7 @@ public sealed class LandMesh
     public double Low { get; private set; }
 
     // Edges of the window must lie on corners of the land. Rock has a corner every so many metres, 1, 2, 4 or 8. Squares near
-    // track have one every metre.
+    // track have one every metre, and terraces are divided like rock.
     public LandMesh(Earthworks ground, Window w, int rock = 2)
     {
         (this.ground, window) = (ground, w);
@@ -134,7 +143,7 @@ public sealed class LandMesh
             LandPoint a = Corner(x, y), b = Corner(x + Cell, y), c = Corner(x, y + Cell), d = Corner(x + Cell, y + Cell);
             bool stone = a.Rock || b.Rock || c.Rock || d.Rock;
             // Squares near track are divided, so that cuttings and banks have their shape.
-            int part = ground.Near(x + Cell / 2, y + Cell / 2, Earthworks.Reach + Cell * 0.7072) ? 1 : stone ? rock : Cell;
+            int part = ground.Near(x + Cell / 2, y + Cell / 2, Earthworks.Reach + Cell * 0.7072) ? 1 : stone || ground.Stepped(x + Cell / 2, y + Cell / 2, Cell * 0.7072) ? rock : Cell;
             bool level = part == Cell && a.Height == 0 && b.Height == 0 && c.Height == 0 && d.Height == 0;
             // Level squares in a row are one.
             int end = level ? x + Cell : x;
@@ -150,8 +159,8 @@ public sealed class LandMesh
             for (int u = 0; u < Cell; u += part)
             {
                 int p = Put(x + u, y + v), q = Put(x + u + part, y + v), r = Put(x + u, y + v + part), s = Put(x + u + part, y + v + part);
-                // Small squares of rock have their own best cut.
-                bool cut = stone && part < Cell ? Relief.Rising(Corners[p].Height, Corners[q].Height, Corners[r].Height, Corners[s].Height) : rising;
+                // Small squares have their own best cut.
+                bool cut = part < Cell ? Relief.Rising(Corners[p].Height, Corners[q].Height, Corners[r].Height, Corners[s].Height) : rising;
                 if (cut) { Add(p, q, s); Add(p, s, r); } else { Add(p, q, r); Add(q, s, r); }
             }
         }
@@ -166,12 +175,13 @@ public sealed class LandMesh
             double height = here.Height;
             // Meets squares with longer edges without a gap.
             int dx = x & (rock - 1), dy = y & (rock - 1);
-            if (here.Bare > 1 && x % Cell == 0 && dy != 0) height = High(x, y - dy) + (High(x, y - dy + rock) - High(x, y - dy)) * dy / rock;
-            if (here.Bare > 1 && y % Cell == 0 && dx != 0) height = High(x - dx, y) + (High(x - dx + rock, y) - High(x - dx, y)) * dx / rock;
+            bool fine = here.Bare > 1 || here.Stepped;
+            if (fine && x % Cell == 0 && dy != 0) height = High(x, y - dy) + (High(x, y - dy + rock) - High(x, y - dy)) * dy / rock;
+            if (fine && y % Cell == 0 && dx != 0) height = High(x - dx, y) + (High(x - dx + rock, y) - High(x - dx, y)) * dx / rock;
             var (sx, sy, foot) = Facts(x, y);
-            if (here.Bare > 1)
+            if (fine)
             {
-                double share = Math.Min(1, (here.Bare - 1) / 0.25);
+                double share = here.Stepped ? 1 : Math.Min(1, (here.Bare - 1) / 0.25);
                 var (fx, fy) = Lean(x, y, rock);
                 (sx, sy) = (sx + (fx - sx) * share, sy + (fy - sy) * share);
             }

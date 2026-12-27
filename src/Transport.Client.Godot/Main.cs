@@ -211,9 +211,22 @@ public partial class Main : Node3D
         else Apply(["card", "play", $"{number}", .. to.Command]);
     }
 
+    private const string PickYard = "Click a freight yard to add it to the route. Drag to move the view", PickDepot = "Click the depot that the train goes to. Drag to move the view";
+
     // A freight yard is smaller than the ground of a place, so it is tried first.
     private void OpenAt(int? train, int? depot, Vector2 pixel)
     {
+        // The player is choosing for a train, so the click opens nothing else.
+        if (inspector.PicksYards)
+        {
+            if (places.PickYard(camera, pixel) is { } chosen) inspector.AddYard(chosen); else Tell(PickYard);
+            return;
+        }
+        if (inspector.PicksDepot)
+        {
+            if (models.PickDepot(camera, pixel) is { } goal) inspector.SendTo(goal); else Tell(PickDepot);
+            return;
+        }
         bool other = train == null && depot == null;
         int? yard = other ? places.PickYard(camera, pixel) : null;
         inspector.Choose(train, depot, other && yard == null ? places.Pick(camera, pixel) : null, yard);
@@ -246,7 +259,7 @@ public partial class Main : Node3D
         // Craters above the picture reach down into it.
         var seen = view.Merge(new(view.Position + down, view.Size)).Merge(new(view.Position + Toward * Land.Lowest, view.Size));
         view = seen.Merge(new(view.Position + new Vector2(Ink.Sun.X, Ink.Sun.Z) / Ink.Sun.Y * high, view.Size));
-        scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, [.. railway.Industry.Actors.SelectMany(a => Scars.Around(a.Kind.ToString(), a.Id, a.X, a.Y, Industry.Footprint))], view, seen, wait, workshop?.Gullies);
+        scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, Around, view, seen, wait, workshop?.Gullies);
         if (wait) scenery.Finish(); else scenery.Advance(3);
         if (top != scenery.Top || low != scenery.Low) PlaceCamera();
     }
@@ -278,6 +291,8 @@ public partial class Main : Node3D
             trains = railway.Trains;
             posts.Display(railway);
         }
+        (models.Picking, models.Faded) = (inspector.PicksDepot, inspector.PicksYards);
+        (places.Picking, places.Faded) = (inspector.PicksYards, inspector.PicksDepot);
         models.Display(railway, trains, fraction, inspector.Train, inspector.Depot);
         posts.Visible = models.Visible = showRails;
         places.Display(railway, inspector.Actor, inspector.Yard);
@@ -298,6 +313,8 @@ public partial class Main : Node3D
     private string Hint()
     {
         if (!showRails) return "The railway is hidden. The options of the picture show it again";
+        if (inspector.PicksYards) return PickYard;
+        if (inspector.PicksDepot) return PickDepot;
         if (!Full) return railway.Depots.IsEmpty ? "Lay track and place a depot with the tools below" : "Click a depot or a train to open it";
         if (cards.Held is { } held)
         {
@@ -823,6 +840,18 @@ public partial class Main : Node3D
         PreviewBuild(GetViewport().GetMousePosition());
     }
 
+    // What places put on the land. It changes only when one of them grows or disappears.
+    private (Relief? Land, Place[] Places, Surroundings Result) around = (null, [], Surroundings.None);
+    private Surroundings Around
+    {
+        get
+        {
+            Place[] now = [.. railway.Industry.Actors.Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, a.Size))];
+            if (!ReferenceEquals(around.Land, Land) || !around.Places.SequenceEqual(now)) around = (Land, now, Surroundings.Of(game.Seed, Land, now, Industry.Footprint, Industry.Reach));
+            return around.Result;
+        }
+    }
+
     // Where the land is under a point on the screen, with the cuttings and banks around track.
     private Vector2 OnLand(Vector2 pixel)
     {
@@ -833,11 +862,11 @@ public partial class Main : Node3D
         // Craters lie below the plain. There the line goes on behind it.
         var line = new Rect2(plain.X, plain.Z, 0, 0).Expand(start).Expand(new Vector2(plain.X, plain.Z) + Toward * Land.Lowest).Grow((float)Earthworks.Reach);
         var near = Scenery.Of(railway).Where(t => t.Path.Within(line.GetCenter().X, line.GetCenter().Y, line.Size.Length() / 2));
-        var (x, y) = new Earthworks(Land, [.. near], workshop?.Gullies).Hit(start.X, start.Y, high, -Toward.X, -Toward.Y);
+        var (x, y) = new Earthworks(Land, [.. near], workshop?.Gullies, Around.Near(new((int)line.Position.X, (int)line.Position.Y, (int)line.End.X, (int)line.End.Y))).Hit(start.X, start.Y, high, -Toward.X, -Toward.Y);
         return new((float)x, (float)y);
     }
 
-    private float LandHeight(double x, double y) => (float)new Earthworks(Land, [.. Scenery.Of(railway).Where(t => t.Path.Within(x, y, Earthworks.Reach))], workshop?.Gullies).At(x, y).Height;
+    private float LandHeight(double x, double y) => (float)new Earthworks(Land, [.. Scenery.Of(railway).Where(t => t.Path.Within(x, y, Earthworks.Reach))], workshop?.Gullies, Around.Near(new((int)x, (int)y, (int)x + 1, (int)y + 1))).At(x, y).Height;
 
     private Vector3 Ground(Vector2 pixel)
     {
@@ -929,7 +958,7 @@ public partial class Main : Node3D
             }
             return;
         }
-        if (input is InputEventKey { Pressed: true, Keycode: Key.Escape }) { if (!PopupWindow.Dismiss(GetTree())) inspector.Choose(null, null); return; }
+        if (input is InputEventKey { Pressed: true, Keycode: Key.Escape }) { if (!inspector.StopPicking() && !PopupWindow.Dismiss(GetTree())) inspector.Choose(null, null); return; }
         if (input is InputEventMouseMotion motion &&
             motion.ButtonMask.HasFlag(building ? MouseButtonMask.Middle : MouseButtonMask.Left))
         {

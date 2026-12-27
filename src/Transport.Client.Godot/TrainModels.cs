@@ -116,9 +116,17 @@ internal partial class TrainModels : Node3D
         for (int i = 0; i < loads.Length; i++) Show(loads[i], heaps[i]);
     }
 
+    // Depots stand out while the player chooses one, and fade while the player chooses a yard.
+    public bool Picking { get; set; }
+    public bool Faded { get; set; }
+
     private void ShowDepots(Railway railway, int? chosen)
     {
-        for (int i = 0; i < depots.Count && i < railway.Depots.Length; i++) Mark(depotNames[i], Calm, railway.Depots[i].Id == chosen);
+        for (int i = 0; i < depots.Count && i < railway.Depots.Length; i++)
+        {
+            Mark(depotNames[i], Picking ? Ui.Lit : Faded ? new(Calm, 0.3f) : Calm, Picking || railway.Depots[i].Id == chosen);
+            depotNames[i].OutlineModulate = new(Ui.Dark, Faded ? 0.3f : 1);
+        }
         // A depot keeps its number for good, so the same map with the same last depot shows the same sheds.
         var now = (railway.Map, railway.Depots.Length == 0 ? 0 : railway.Depots[^1].Id * 100000 + railway.Depots.Length);
         if (ReferenceEquals(now.Map, placed.Map) && now.Item2 == placed.Count) return;

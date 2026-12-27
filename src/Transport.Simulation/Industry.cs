@@ -50,7 +50,7 @@ public sealed class Industry
     public const int Storage = 200;
     public const int WagonLoad = 20;
     // Track keeps this far from the middle of an actor, and a yard serves an actor within reach.
-    public const int Footprint = 45, Reach = 120;
+    public const int Footprint = 45, Reach = 200;
     public const int TrackCard = 1000, WagonCard = 2, EquipmentPercent = 30, PeoplePercent = 50, FasterPercent = 15;
     // Ticks between two contracts, how far one may come earlier or later, and how many wait for an answer at most.
     public const int ContractEvery = 10 * TicksPerDay, ContractSpread = 2 * TicksPerDay, MostOffered = 3;

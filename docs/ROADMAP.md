@@ -56,7 +56,11 @@ Ideas for later, each of which needs its own approval: a tool that places signal
 
 ### Freight yards
 
-Approved on 2026-12-27 and implemented headlessly, in the CLI and in the Godot client. [Freight yards](GAME_DESIGN.md#freight-yards) replaced the stations of sprint 1. Several tracks and separate lines can use one yard, and saves changed to format 19.
+Approved on 2026-12-27 and implemented headlessly, in the CLI and in the Godot client. [Freight yards](GAME_DESIGN.md#freight-yards) replaced the stations of sprint 1. Several tracks and separate lines can use one yard, and saves changed to format 20.
+
+### Train window and waiting
+
+Approved on 2026-12-27 after the owner tried several versions of the window as a clickable page. Implemented headlessly, in the CLI and in the Godot client, but not tested yet. The [rules](GAME_DESIGN.md#orders) say how a train waits and which order wins. The window shows what the train does, the orders to stop, run and go to a depot, and the stops on a line that leads back to the first one. Freight yards and depots are chosen on the map. A combined wait for a full load with a time limit and one route shared by several trains are not included.
 
 ### Sprint 1
 
@@ -82,7 +86,7 @@ These choices were made while building:
 - A train stops for 5 seconds and does not wait for a full load.
 - Actors take any amount of what they use. With a limit, a train that carries only iron would wait for good at a steelworks without coal. Only what an actor makes has a limit of 200 t.
 - Mines begin with 60 t, so the first train finds something.
-- A freight yard serves the nearest actor within 120 m.
+- A freight yard serves the nearest actor within 120 m. It is 200 m since places have [outskirts](GAME_DESIGN.md#outskirts).
 - Trains turn round in depots on their way.
 
 The numbers should let a game last 30 to 60 minutes and are not tuned. A simple automatic player with one locomotive needed 72, 90 and 150 minutes of game clock on three maps at normal speed. Its first card came after 3 to 6 minutes.

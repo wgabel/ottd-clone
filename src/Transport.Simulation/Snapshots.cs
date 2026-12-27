@@ -109,9 +109,9 @@ public sealed partial class Railway
             };
             saved.Cars.CopyTo(train.Cars);
             Require(!saved.Route.IsDefault && saved.Route.Length != 1 && saved.Route.All(s => s != null && railway.YardWith(s.Yard) != null &&
-                    new[] { s.Unload, s.Load }.All(g => !g.IsDefault && g.All(Enum.IsDefined) && g.Distinct().Count() == g.Length)) &&
+                    new[] { s.Unload, s.Load }.All(g => !g.IsDefault && g.All(Enum.IsDefined) && g.Distinct().Count() == g.Length) && Enum.IsDefined(s.Leave)) &&
                 saved.Next >= 0 && saved.Next < Math.Max(1, saved.Route.Length) &&
-                !RepeatsYard(saved.Route) &&
+                WhyNotRoute(saved.Route) == null &&
                 !saved.Cargo.IsDefault && saved.Cargo.Length == train.Cargo.Length && saved.Cargo.All(c => c is >= 0 and <= MaxWagons * Industry.WagonLoad), name);
             (train.Route, train.Next, train.LeavesAt) = (saved.Route, saved.Next, saved.LeavesAt);
             saved.Cargo.CopyTo(train.Cargo);
@@ -137,7 +137,7 @@ public sealed partial class Railway
                 long tail = train.Front - railway.LengthOf(train);
                 Require(tail < train.Way[0].Length && (train.Front <= train.WayLength || train.EndsInDepot), name);
                 Require(saved.LeavesAt is not { } leaves || saved.SpeedUm == 0 && train.Front == train.WayLength && !saved.Route.IsEmpty &&
-                    leaves > 0 && leaves <= tick + state.Rules.StopTime * GameTime.TicksPerSecond, name);
+                    leaves > 0 && leaves <= tick + StandsFor(saved.Route[saved.Next], state.Rules), name);
                 // Only a depot can hide the end of a train.
                 var origin = railway.Place(saved.Way[0].Track, saved.Way[0].FromMm);
                 Require(tail >= 0 || railway.Depots.Any(d => d.At == origin), name);

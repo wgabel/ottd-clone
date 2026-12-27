@@ -100,7 +100,7 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
 - The player chooses none, few, medium or many. About 100, 60, 20 or 5% of the plain then stays level. Medium is the default. With many, about 11% stays level instead of the approved 5%, because hills also run out at shores and mountains.
 - Valley floors and level areas stay at the height of the plain. Lakes and most places are there.
 - Hills run out before shores and at the foot of mountains. Craters are cut into hills.
-- Places need nearly level ground.
+- Places stand on the plain or on hills. The ground below their middle may differ by 4 m, and [the buildings around it](#outskirts) follow the hill.
 - Hills may lie between the first places of a new game. Mountains, lakes and deep craters may not.
 - Pine Crossing stays flat.
 
@@ -245,6 +245,42 @@ An amenity stays once built. Without supplies it stands idle and the additional 
 
 Actors are placed once from the world seed and then saved. The first scenario was planned with about 5 cities and 25 other sites in 10 by 10 km, which a scenario can change. The new chains need about 50 other sites, so the size of the region has to be decided again. Cities are at least 2.5 km apart and prefer ruined land. Every other site tries several random places and takes the best one: farms on moist open land, sawmills by forest, steelworks in ruins. Only a minimum distance between actors is kept. Names and starting stats are drawn within a range for each kind. Empty worlds without actors stay available.
 
+### Outskirts
+
+Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
+
+| Field | |
+| --- | --- |
+| Name | Outskirts |
+| Part of | Actor |
+| Purpose | Make places large and fit them to the land |
+| Is | Buildings around the middle that follow the height of the land |
+| Begins | With the world, from its seed |
+| Has | Nothing of its own. It reads the kind and size of the actor |
+| Changes | Nothing. It is only a look |
+| Player | Builds over it |
+| Ends | With the actor |
+
+- The middle of a place is 90 m across and holds its landmark. No track can cross it.
+- Around it lie plots of 16 m. A place takes those that are easiest to reach from its middle, where 1 m up or down counts as much as 20 m on the level. It leaves out rock, water and its own roads and slag.
+- So a place is round on a plain. On a slope it is long and narrow and bends with the hill.
+- On slopes buildings stand in rows on steps 3 m high, with walls and stairs between them. The middle stands on level ground with a steep edge. Only the picture shows these steps. The rules read the natural land.
+- Track, freight yards, depots and signals may stand on outskirts. The buildings in the way disappear, which costs nothing, and return when the track is removed. Production does not change.
+- The layout is fixed when the world begins and is never saved. A city uses more of it with each step of growth.
+
+| Place | Size on level land | Outskirts |
+| --- | --- | --- |
+| City | 160 m, grows to 240 m in ten steps | Narrow houses, flats, stalls, huts, gardens |
+| Coal mine | 180 m | Miners' rows, coal heaps, timber yards, carts |
+| Iron mine | 180 m | Red heaps, carts, workshops, huts |
+| Steelworks | 200 m | Brick halls, pipes, scrap yards, workers' houses |
+| Farm | 240 m | Fields along the slope, hedges, orchards, a few cottages |
+| Your farm | 120 m | Small fields, orchard, sheds |
+| Scrap pile | 140 m | Rows of cars, heaps, fences of sheets |
+| Wreck | 120 m | Torn plates, tents, huts |
+
+Not included: streets that affect the game, damage to buildings and people walking around.
+
 ### Trade, steel and people
 
 Approved by the project owner on 2026-12-26 and implemented as [sprint 2](ROADMAP.md#sprint-2) and [sprint 3](ROADMAP.md#sprint-3). The [README](../README.md#rebuild-the-land) lists the numbers, which may be tuned.
@@ -346,6 +382,10 @@ Not included: extra coal for climbing and stronger locomotives.
 
 - A train has a list of orders and can visit many freight yards. The player clicks a train to see and change its orders.
 - An order says how much to load and how long to wait. The train can wait for a full load or for a set time.
+- Each stop has one of three ways to leave, approved on 2026-12-27. *When loaded* leaves after the usual time. *Full load* leaves once every wagon that can carry the chosen goods is full, other kinds do not count. It can wait forever and blocks the track. It needs something to load. *Set time* leaves after 10 to 300 seconds with what it has.
+- A train that waits goes on unloading, trading and loading once a second.
+- A route repeats from its last stop to its first.
+- The last order wins. Sending a train to a depot puts its route on hold. Starting it or giving it a route cancels the trip to the depot. A new route starts the train at once. It keeps heading for the same yard if the new route has it, and otherwise starts from the first stop.
 - Loading time is a variable that depends on the cargo type, the actor and global upgrades.
 - The player can order a train to return to a depot. It tries to get there.
 - If no track leads to the destination, because the track was changed or the destination was demolished, the train logs this, goes to the nearest freight yard and stops there. The same rule applies to a yard and to a depot.
@@ -374,7 +414,7 @@ Approved by the project owner on 2026-12-27 and implemented. They replace statio
 4. It needs nearly level ground, and its tracks lie on that ground. "Nearly" means 2 m.
 5. Its tracks are ordinary track and can be removed like any other. The yard and its goods stay.
 
-- It trades with the actor within 120 m. Without one it only stores goods.
+- It trades with the actor whose middle is within 200 m. No building of a place stands farther out. Without one it only stores goods.
 - Lines that never touch share the stock of a yard. If all of its tracks are taken, a train waits.
 - For more than three tracks the player builds a second yard, which has its own stock.
 - The longest trains stick out of the yard and still load completely.

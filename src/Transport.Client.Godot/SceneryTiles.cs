@@ -21,7 +21,9 @@ internal partial class SceneryTiles : Node3D
     private const int Pines = 4, Leaves = 3, Grasses = 3, Flowers = 3, Tufts = 2, Rubbles = 2, ReedKinds = 2, LilyKinds = 3;
     // The order of the pieces below and of the batches of a tile.
     private const int Bed = 0, Sleeper = 1, Rail = 2, Pine = 3, Leafy = Pine + Pines, Dead = Leafy + Leaves, Grass = Dead + 1, Fern = Grass + Grasses, Rock = Fern + 1,
-        Flower = Rock + 1, Tuft = Flower + Flowers, Rubble = Tuft + Tufts, Reeds = Rubble + Rubbles, WaterReeds = Reeds + ReedKinds, Iris = WaterReeds + ReedKinds, Lily = Iris + 1, Kinds = Lily + LilyKinds;
+        Flower = Rock + 1, Tuft = Flower + Flowers, Rubble = Tuft + Tufts, Reeds = Rubble + Rubbles, WaterReeds = Reeds + ReedKinds, Iris = WaterReeds + ReedKinds, Lily = Iris + 1, Built = Lily + LilyKinds;
+    // Last come the buildings around places, in the order of Building.
+    private static readonly int Kinds = Built + Enum.GetValues<Building>().Length;
     private sealed record Content(float[][] Batches, int Trees, LandTile Land)
     {
         public int Extras => Batches[Flower..Reeds].Sum(b => b.Length) / Batch.Stride;
@@ -29,6 +31,7 @@ internal partial class SceneryTiles : Node3D
     private sealed class Tile
     {
         public ImmutableArray<BuiltTrack> Paths;
+        public Surroundings Places = Surroundings.None;
         public bool Stale;
         // Whether it has everything that close views show.
         public bool Detail;
@@ -58,7 +61,7 @@ internal partial class SceneryTiles : Node3D
     private (uint Seed, bool Pine, LandShape Land) world;
     private Relief relief = new(0, default);
     private GullyRecipe gullies = GullyRecipe.Game;
-    private ImmutableArray<Site> sites = [];
+    private Surroundings places = Surroundings.None;
     private ImmutableArray<BuiltTrack> built = [];
     private (long Left, long Bottom, long Right, long Top) range;
     // What is in the picture, in tiles.
@@ -114,7 +117,8 @@ internal partial class SceneryTiles : Node3D
             .. Enumerable.Range(0, ReedKinds).Select(i => Make(Models.Reeds(p, i), 300, true, reed)),
             .. Enumerable.Range(0, ReedKinds).Select(i => Make(Models.Reeds(p, ReedKinds + i, true), Lakeside, true, reed) with { Patch = true }),
             Make(Models.Irises(p), Lakeside, true, flower) with { Patch = true },
-            .. Enumerable.Range(0, LilyKinds).Select(i => Make(Models.Lilies(p, i), Lakeside, false) with { Patch = true })
+            .. Enumerable.Range(0, LilyKinds).Select(i => Make(Models.Lilies(p, i), Lakeside, false) with { Patch = true }),
+            .. Enum.GetValues<Building>().Select(b => Make(ActorModels.Outskirt(p, b), 330, true))
         ];
     }
 
@@ -168,7 +172,7 @@ internal partial class SceneryTiles : Node3D
     }
 
     // Says what should be visible, and what of it is in the picture and not only throws shadows into it. Keeps every tile whose content is still right.
-    public void Aim(uint seed, bool pineForest, Relief land, LandShape shape, ImmutableArray<BuiltTrack> paths, ImmutableArray<Site> places, Rect2 view, Rect2 seen, bool wait, GullyRecipe? carving = null)
+    public void Aim(uint seed, bool pineForest, Relief land, LandShape shape, ImmutableArray<BuiltTrack> paths, Surroundings around, Rect2 view, Rect2 seen, bool wait, GullyRecipe? carving = null)
     {
         Ground.Aim(seed, land, shape, seen, wait);
         picture = new(seen.Position / Size, seen.Size / Size);
@@ -184,14 +188,14 @@ internal partial class SceneryTiles : Node3D
         var next = (Cell(view.Position.X) - ahead, Cell(view.Position.Y) - ahead, Cell(view.End.X) + ahead, Cell(view.End.Y) + ahead);
         // The tile without details stays in sight until the new one is ready.
         if (detail) foreach (var tile in tiles.Values.Where(t => !t.Detail)) tile.Detail = tile.Stale = true;
-        bool other = world != (seed, pineForest, shape) || !sites.SequenceEqual(places), edited = other || paths != built;
+        bool other = world != (seed, pineForest, shape), edited = other || paths != built || !ReferenceEquals(places, around);
         // The workshop shapes the same world in another way. Old tiles stay in sight until the new ones are ready.
         bool reshaped = !other && (relief.Recipe != land.Recipe || gullies != (carving ?? GullyRecipe.Game));
         if (reshaped) foreach (var tile in tiles.Values) tile.Stale = true;
         if (!edited && !reshaped && next == range && tiles.Count > 0) return;
         if (other)
             foreach (var key in tiles.Keys.ToArray()) Drop(key);
-        (world, relief, gullies, built, sites, range) = ((seed, pineForest, shape), land, carving ?? GullyRecipe.Game, paths, places, next);
+        (world, relief, gullies, built, places, range) = ((seed, pineForest, shape), land, carving ?? GullyRecipe.Game, paths, around, next);
 
         // Tiles just outside the view stay for a while, because the camera often turns back.
         foreach (var key in tiles.Keys.Where(k => k.X < range.Left - Spare || k.X > range.Right + Spare ||
@@ -200,15 +204,16 @@ internal partial class SceneryTiles : Node3D
             foreach (var (key, tile) in tiles)
             {
                 var near = Near(key);
-                if (near.SequenceEqual(tile.Paths)) continue;
-                (tile.Paths, tile.Stale) = (near, true);
+                var here = PlacesNear(key);
+                if (near.SequenceEqual(tile.Paths) && here.Same(tile.Places)) continue;
+                (tile.Paths, tile.Places, tile.Stale) = (near, here, true);
             }
         for (long y = range.Bottom; y <= range.Top; y++)
             for (long x = range.Left; x <= range.Right; x++)
                 // Coordinates of the world are 32-bit.
                 if (!tiles.ContainsKey((x, y)) && x * Size >= int.MinValue && (x + 1) * Size <= int.MaxValue &&
                     y * Size >= int.MinValue && (y + 1) * Size <= int.MaxValue)
-                    tiles.Add((x, y), new() { Paths = Near((x, y)), Stale = true, Detail = detail });
+                    tiles.Add((x, y), new() { Paths = Near((x, y)), Places = PlacesNear((x, y)), Stale = true, Detail = detail });
     }
 
     // Starts missing work and shows what is ready, for at most the given time.
@@ -236,9 +241,8 @@ internal partial class SceneryTiles : Node3D
         foreach (var (key, tile) in tiles.Where(t => t.Value is { Stale: true, Work: null })
                      .OrderBy(t => Away(t.Key)).ThenBy(t => Math.Abs(t.Key.X + 0.5f - middle.X) + Math.Abs(t.Key.Y + 0.5f - middle.Y)).Take(free).ToArray())
         {
-            var bounds = new Transport.World.Window((int)(key.X * Size), (int)(key.Y * Size), (int)((key.X + 1) * Size), (int)((key.Y + 1) * Size));
-            var snapshot = Preview.World(world.Seed, world.Pine, tile.Paths, world.Land,
-                [.. sites.Where(s => s.X + s.Radius >= bounds.Left && s.X - s.Radius <= bounds.Right && s.Y + s.Radius >= bounds.Bottom && s.Y - s.Radius <= bounds.Top)]);
+            var bounds = Bound(key);
+            var snapshot = Preview.World(world.Seed, world.Pine, tile.Paths, world.Land, tile.Places);
             var (land, carved, detail) = (relief, gullies, tile.Detail);
             tile.Stale = false;
             tile.Work = Task.Run(() => Generate(snapshot, land, carved, bounds, detail));
@@ -271,11 +275,14 @@ internal partial class SceneryTiles : Node3D
         tiles.Remove(key);
     }
 
-    // Track that can draw rails in a tile or clear its trees.
+    private static Transport.World.Window Bound((long X, long Y) key) => new((int)(key.X * Size), (int)(key.Y * Size), (int)((key.X + 1) * Size), (int)((key.Y + 1) * Size));
+    private Surroundings PlacesNear((long X, long Y) key) => places.Near(Bound(key));
+
+    // Track that can draw rails in a tile or clear its trees and buildings.
     private ImmutableArray<BuiltTrack> Near((long X, long Y) key)
     {
         // Cuttings and banks reach farther than track.
-        double reach = Size * 0.7072 + (relief.IsFlat ? 10 : Earthworks.Reach + 2 * Relief.Cell);
+        double reach = Size * 0.7072 + (relief.IsFlat ? Outskirts.Clearance + 1 : Earthworks.Reach + 2 * Relief.Cell);
         double x = (key.X + 0.5) * Size, y = (key.Y + 0.5) * Size;
         return [.. built.Where(t => t.Path.Within(x, y, reach))];
     }
@@ -320,7 +327,7 @@ internal partial class SceneryTiles : Node3D
     // Runs on a worker. Uses only its arguments and plain values.
     private static Content Generate(ScenerySnapshot snapshot, Relief land, GullyRecipe gullies, Transport.World.Window bounds, bool detail)
     {
-        var shaped = new Earthworks(land, snapshot.Built, gullies);
+        var shaped = new Earthworks(land, snapshot.Built, gullies, snapshot.Places);
         var batches = Enumerable.Range(0, Kinds).Select(_ => new Batch()).ToArray();
         int count = 0;
         foreach (var tree in ForestGenerator.Sample(snapshot, bounds, land))
@@ -331,6 +338,14 @@ internal partial class SceneryTiles : Node3D
             int kind = dead ? Dead : tree.Species == Thing.Leafy ? Leafy + tree.Tint % Leaves : tree.Tint % 14 == 1 ? Pine + Pines - 1 : Pine + tree.Tint % (Pines - 1);
             float h = tree.Height * (dead ? 0.6f : tree.Species == Thing.Leafy ? 0.7f : 0.85f), shade = 0.82f + tree.Tint / 255f * 0.3f;
             batches[kind].Add(Upright(tree.X, tree.Y, h, tree.Rotation), dead ? Colors.White : new(shade, shade, shade));
+        }
+        foreach (var plot in snapshot.Places.Standing(snapshot.Built))
+        {
+            if (plot.X < bounds.Left || plot.X >= bounds.Right || plot.Y < bounds.Bottom || plot.Y >= bounds.Top) continue;
+            // A wall stands on the lower one of its two rows.
+            var (sin, cos) = plot.Between ? Math.SinCos(plot.Turn) : (0, 0);
+            float shade = plot.Between ? 1 : 0.86f + plot.Tint / 255f * 0.24f;
+            batches[Built + (int)plot.Building].Add(new(new Basis(Vector3.Up, (float)plot.Turn), new((float)plot.X, Height(plot.X + 3 * sin, plot.Y + 3 * cos), (float)plot.Y)), new(shade, shade, shade));
         }
         if (!detail) return Done();
         var ground = Surface.Around(snapshot.Seed, land, bounds);

@@ -21,12 +21,16 @@ internal partial class Places : Node3D
     private float smoke;
     private readonly MultiMeshInstance3D[] nodes;
     private readonly List<Label3D> actorNames = [], yardNames = [];
-    private readonly List<(int Id, Vector3 At)> actors = [], yards = [];
+    private readonly List<(int Id, Vector3 At, float Radius)> actors = [];
+    private readonly List<(int Id, Vector3 At)> yards = [];
     private int? opened;
     private RailMap? placed;
     private Relief? land;
     private int[] looks = [];
     private bool far, narrow = true;
+    // Yards stand out while the player chooses one, and fade while the player chooses something else.
+    public bool Picking { get; set; }
+    public bool Faded { get; set; }
     public int Actors => actors.Count;
     public int Smoking => chimneys.Count;
     public int Yards => yardNames.Count(n => n.Visible);
@@ -105,7 +109,7 @@ internal partial class Places : Node3D
             foreach (var a in all)
             {
                 var at = new Vector3(a.X, (float)land.At(a.X, a.Y).Height, a.Y);
-                actors.Add((a.Id, at));
+                actors.Add((a.Id, at, Outskirts.Radius(a.Kind.ToString(), a.Size)));
                 var pose = new Transform3D(new Basis(Vector3.Up, (float)Scars.Turn(a.Id)), at);
                 poses[LookOf(a)].Add(pose);
                 foreach (var top in ActorModels.Chimneys(a.Kind, a.Size)) chimneys.Add((pose * top, chimneys.Count * 0.37f % 1));
@@ -144,7 +148,7 @@ internal partial class Places : Node3D
         {
             if (railway.YardWith(id) is not { } yard) continue;
             var goods = narrow ? railway.GoodsAt(yard).Select((t, r) => (t, r)).Where(g => g.t > 0).Select(g => $"\n{g.t} t {((Resource)g.r).Name()}") : [];
-            Write(yardNames, shown++, $"Yard {id}{string.Concat(goods)}", at + Vector3.Up * 15, id == opened);
+            Write(yardNames, shown++, $"Yard {id}{string.Concat(goods)}", at + Vector3.Up * 15, id == opened || Picking, Faded);
         }
         Hide(yardNames, shown);
     }
@@ -157,17 +161,17 @@ internal partial class Places : Node3D
             .Where(s => s.Away < Math.Max(16, 24 * metre)).OrderBy(s => s.Away).Select(s => (int?)s.Id).FirstOrDefault();
     }
 
-    // The actor whose ground is under a point on the screen, or close to it in wide views.
+    // The actor whose buildings are under a point on the screen, or close to it in wide views.
     public int? Pick(Camera3D camera, Vector2 pixel)
     {
         float metre = GetViewport().GetVisibleRect().Size.Y / camera.Size;
-        return actors.Select(a => (a.Id, Away: camera.UnprojectPosition(a.At + Vector3.Up * 8).DistanceTo(pixel)))
-            .Where(a => a.Away < Math.Max(26, Industry.Footprint * 0.8f * metre)).OrderBy(a => a.Away).Select(a => (int?)a.Id).FirstOrDefault();
+        return actors.Select(a => (a.Id, a.Radius, Away: camera.UnprojectPosition(a.At + Vector3.Up * 8).DistanceTo(pixel)))
+            .Where(a => a.Away < Math.Max(26, a.Radius * 0.8f * metre)).OrderBy(a => a.Away).Select(a => (int?)a.Id).FirstOrDefault();
     }
 
     private static void Hide(List<Label3D> labels, int from) { for (int i = from; i < labels.Count; i++) labels[i].Hide(); }
 
-    private void Write(List<Label3D> labels, int index, string text, Vector3 at, bool chosen)
+    private void Write(List<Label3D> labels, int index, string text, Vector3 at, bool chosen, bool faded = false)
     {
         if (index == labels.Count)
         {
@@ -180,7 +184,8 @@ internal partial class Places : Node3D
         }
         var label = labels[index];
         if (label.Text != text) label.Text = text;
-        (label.Position, label.Modulate, label.FontSize) = (at, chosen ? Chosen : Calm, chosen ? 42 : 34);
+        (label.Position, label.Modulate, label.FontSize) = (at, chosen ? Picking ? Ui.Lit : Chosen : faded ? new(Calm, 0.3f) : Calm, chosen ? 42 : 34);
+        label.OutlineModulate = new(Ui.Dark, faded ? 0.3f : 1);
         label.Show();
     }
 }

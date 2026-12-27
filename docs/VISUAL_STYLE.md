@@ -117,7 +117,7 @@ The owner chose this look on 2026-12-26 with five example pictures: distinct, de
 - Around the landmark stands a crowd of small sheds, awnings, fences, barrels and wires. Never a few large boxes alone.
 - An actor changes the land around it. Slag runs out of a steelworks, soot lies around a coal mine, red mud runs from an iron mine, old fields surround a farm, and a wreck lies at the end of the furrow it made. Roads lead away from most of them.
 - These marks reach about 100 m and are only paint. The player can build on them. Nothing decorative grows on slag, soot, red mud and the furrow.
-- Models stay within 41 m of the middle, because track may pass at 45 m.
+- Models of the middle stay within 41 m, because track may pass at 45 m. Around it stand smaller buildings in rows along the hill, see [outskirts](GAME_DESIGN.md#outskirts). They are as large as buildings are beside a train and never taller than the landmark. Each fits a plot of 16 m and is at most 9 m deep, except fields.
 - Actors show their front to where the camera stands when a game begins.
 - Molten slag glows orange, never red. It is the only strong glow besides lamps and lit windows.
 
@@ -133,7 +133,8 @@ The owner chose this look on 2026-12-26 with five example pictures: distinct, de
 
 The owner asked for one uniform interface on 2026-12-26, gave mockups for it and then corrected the first version. These are the owner's decisions:
 
-- Nothing has rounded corners or a border around it, except cards. Round buttons and thin square text buttons are fine.
+- Nothing has rounded corners or a border around it, except cards and the stops of a route while the player edits it. That edge shows that a stop is a block to drag. Round buttons and thin square text buttons are fine.
+- The stops of a route hang on a dark red line with their numbers. A small arrow between them shows the way and a dotted line leads from the last one back to the first. The owner asked for this on 2026-12-27 and rejected a schematic map of the line in the train window.
 - A window is light paper that fades into the land until nothing is left. It has a large picture at the left and its words at the right. It does not follow the place it is about.
 - Text in windows has distinct kinds: a large serif name, a spaced narrow line below it, narrow text for facts and serif italics for remarks.
 - The bar at the top is a light gray strip with small icons and small text. The one at the bottom is dark mist without an edge.
@@ -147,6 +148,7 @@ How it is built:
 - `Pictures.cs` holds every icon, also those of goods and cards. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars. Icons are made for the dark, so on paper they stand on a dark disc.
 - `IconButton.cs` is the only button with an icon: round in bars, square in windows and a row in menus and in the bar at the top. What is chosen or open is gold.
 - `PopupWindow` is every window, menu and message. Set `Title`, `Subtitle` and `Image` and fill `Body`. Paper windows open at the same place, one at a time. Menus and messages are dark mist. All of them fit their content and scroll when they are too tall.
+- `RouteList.cs` draws the line of a route and the blocks of its stops. `Ui.Choice` is one of several answers, and `Ui.Strip` the background of what matters most in a window. A window folds its picture away with `ShowsPicture` while the player chooses something on the map.
 - `SlideMenu` is a vertical list of small buttons. A menu with tools stays open while the player holds one of them.
 - `SlideBar` is a bar whose buttons slide out menus. It shows one hint where it covers no button.
 - While a card is dragged, a green edge means that the place under it accepts the card and a red one that it does not. The caption says why.
@@ -175,10 +177,10 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `Models.cs` | The models, built in code from boxes, tubes, limbs and strokes |
 | `Places.cs` | Puts actors and the labels of actors and freight yards on the map |
 | `YardModels.cs` | Freight yards with their goods, loading floors and stop boards |
-| `ActorModels.cs` | The drawings of actors |
+| `ActorModels.cs` | The drawings of actors and of the buildings around them |
 | `ActorGround.cs` | The worn ground around actors, as one small picture for each kind that `ground.gdshader` reads |
 | `Workshop.cs` | The panel of both workshops. `MountainDesign.cs` and `CraterDesign.cs` hold their steps and sliders |
-| `Ui.cs`, `Pictures.cs`, `IconButton.cs`, `PopupWindow.cs`, `SlideBar.cs` | The shared parts of the [interface](#interface) |
+| `Ui.cs`, `Pictures.cs`, `IconButton.cs`, `PopupWindow.cs`, `SlideBar.cs`, `RouteList.cs` | The shared parts of the [interface](#interface) |
 | `GameBar.cs`, `TopBar.cs`, `CardTable.cs` | The two bars and the cards of the player |
 | `Palette.cs` | Every color that a map style changes, by role |
 | `Ink.cs` | Materials, switches of the layers and the texture of brush dabs |

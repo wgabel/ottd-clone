@@ -192,6 +192,12 @@ internal static class Views
                 $" waiting_s={t.WaitTicks / (decimal)GameTime.TicksPerSecond:F1}";
             string route = t.Route.IsEmpty && t.Cargo.Sum() == 0 && !s.Railway.Rules.Industry ? "" : $" route={Listed(t.Route.Select(Session.TextOf))} next_yard={t.NextYard?.ToString() ?? "none"} cargo_t={Goods(t.Cargo)} capacity_t={t.Capacity}" +
                 (s.Railway.Rules.Industry ? $" coal_t={t.Coal:F2}/{Railway.TankTonnes}" : "");
+            string leaves = !t.AtYard ? "" : t.Route[t.Next].Leave switch
+            {
+                Departure.Full => $" waits_for=full_load loaded_t={t.Load.Filled}/{t.Load.Most}",
+                Departure.Timed => $" leaves_in_s={t.LeavesIn / (decimal)GameTime.TicksPerSecond:F1}",
+                _ => ""
+            };
             string reason = t.Mode switch
             {
                 TrainMode.Lost => " reason=\"No way to the destination. Start the train again once there is one.\"",
@@ -200,7 +206,7 @@ internal static class Views
             };
             Console.WriteLine($"train={t.Id} state={state} at={at}{height} destination={(t.Destination is { } goal ? $"depot{goal}" : "none")} locomotive={(t.Locomotive ? 1 : 0)} wagons={Wagons(t.Cars)}" +
                 $" length_m={Metres(t.LengthMm)} speed_kmh={Kmh(t.SpeedUm)} slope_percent={t.Slope:F1}" +
-                $" blocks={(t.Blocks.IsEmpty ? "none" : string.Join(',', t.Blocks.Select(b => b + 1)))}{route}{wait}{reason}");
+                $" blocks={(t.Blocks.IsEmpty ? "none" : string.Join(',', t.Blocks.Select(b => b + 1)))}{route}{leaves}{wait}{reason}");
         }
         if (trains.IsEmpty) Console.WriteLine("trains=0");
     }
@@ -258,9 +264,11 @@ internal static class Views
             long half = width / 2L + 1;
             var window = new Window(Clip(x - half), Clip(y - half), Clip(x + half), Clip(y + half));
             var scene = Preview.World(s.Seed, s.Railway.Rules.PineForest, [.. s.Railway.Tracks.Select(t => new BuiltTrack(t.Path)), .. s.Railway.Yards.SelectMany(y => y.Ground).Select(line => new BuiltTrack(line, Rails: false))], s.Railway.Rules.Land,
-                [.. s.Railway.Industry.Actors.SelectMany(a => Scars.Around(a.Kind.ToString(), a.Id, a.X, a.Y, Industry.Footprint))]);
+                Surroundings.Of(s.Seed, s.Railway.Land, s.Railway.Industry.Actors.Where(a => Math.Abs((long)a.X - x) < half + Industry.Reach && Math.Abs((long)a.Y - y) < half + Industry.Reach)
+                    .Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, a.Size)), Industry.Footprint, Industry.Reach));
             foreach (var tree in ForestGenerator.Sample(scene, window, s.Railway.Land))
                 Put(tree.X, tree.Y, '^');
+            foreach (var plot in scene.Places.Standing(scene.Built)) if (!plot.Between) Put(plot.X, plot.Y, 'h');
         }
         foreach (var track in s.Railway.Tracks) Draw(track.Path, '=');
         foreach (var signal in s.Railway.Signals)
@@ -275,7 +283,7 @@ internal static class Views
                 if (s.Railway.PoseInTrain(train.Id, (2 * car + 1) * s.Railway.Rules.VehicleLength * 500L) is { } p) Put(p.X, p.Y, car == 0 ? '@' : 'o');
         foreach (var yard in s.Railway.Yards) Put(yard.X, yard.Y, 'G');
         foreach (var actor in s.Railway.Industry.Actors) Put(actor.X, actor.Y, "CIWTFYPK"[(int)actor.Kind]);
-        if (s.Railway.Rules.Industry) Console.WriteLine("C coal mine  I iron mine  W steelworks  T city  F farm  Y your farm  P scrap pile  K wreck  G freight yard");
+        if (s.Railway.Rules.Industry) Console.WriteLine("C coal mine  I iron mine  W steelworks  T city  F farm  Y your farm  P scrap pile  K wreck  h buildings around them  G freight yard");
         Console.WriteLine($"tick={s.Tick}  ^ forest  . above 2 m  : above 10 m  , craters  # rock  ~ water  = rail  ! signal  1 one-way signal  D depot  @ locomotive  o wagon");
         for (int row = rows - 1; row >= 0; row--)
         {
