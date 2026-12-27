@@ -48,9 +48,6 @@ public static class WorldMaps
         MountainPeaks = new("mountain peaks", 330, Mountains),
         // The main shape of single mountains. Only the mountain workshop reads it so far.
         MountainMass = new("mountain mass", 1400, Mountains),
-        // The same two for mountains that are several times as large.
-        Giants = new("giants", 15200, region: HighLand, pull: 0.7),
-        GiantMass = new("giant mass", 5600, Giants),
         // Hills.cs turns these two into gentle hills on the plain.
         RollingLand = new("rolling land", 2600),
         Rises = new("rises", 720, RollingLand, broad: true),
@@ -79,7 +76,7 @@ public static class WorldMaps
         Footing = new("footing", 170);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, Giants, GiantMass, RollingLand, Rises, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, TreeAge, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble, Footing];
+        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, RollingLand, Rises, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, TreeAge, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble, Footing];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.

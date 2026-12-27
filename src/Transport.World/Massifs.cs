@@ -51,11 +51,14 @@ public sealed record MassifRecipe : LandRecipe
     public double CragHeight { get; init; } = 45;
     public double CragSize { get; init; } = 100;
 
-    // A second group of mountains with the same numbers, but so many times as high and as wide. Slopes stay the same and nothing
-    // else changes. Share is that of the world where they can stand. All steps below are details of one size for both groups.
+    // The highest parts of the same mountains rise much higher. They stand deep inside the regions of mountains, with their summits
+    // and valleys where the main shape has them. Times is how many times as high the highest summit gets. Share is that of the
+    // world where the land rises more, so mountains outside of it stay as they are. Body is the part of the additional height
+    // that is one wide mountain as large as the region. The rest follows the main shape, which is narrower and so steeper.
     public bool Giants { get; init; }
     public double GiantTimes { get; init; } = 4;
     public double GiantShare { get; init; } = 0.3;
+    public double GiantBody { get; init; } = 0.6;
 
     public bool Grooves { get; init; }
     public double GrooveDepth { get; init; } = 14;
@@ -78,7 +81,7 @@ public sealed record MassifRecipe : LandRecipe
         get
         {
             double times = Giants ? Math.Max(1, GiantTimes) : 1;
-            double all = Math.Max(Height * times, BumpHeight) + CragHeight * times + (Giants ? MassifShapes.Blend * 0.25 : 0) + LedgeHeight * 0.5;
+            double all = Math.Max(Height * times, BumpHeight) + CragHeight * times + LedgeHeight * 0.5;
             // The sides of table land are twice as steep, so they can rise above everything else.
             return Math.Max(all, Tables ? Math.Min(2 * all, 1.1 * TableHeight + 0.06 * all) : 0);
         }
@@ -88,15 +91,13 @@ public sealed record MassifRecipe : LandRecipe
 
 internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
 {
-    // Below this difference in height, in metres, mountains of both groups run into each other.
-    internal const double Blend = 60;
     private readonly uint key = Noise.Mix(unchecked(seed + 0x2545f491u));
 
-    // Mountains that share their maps. Key keeps their random numbers apart from those of the other group. Spurs of giants have
-    // more levels, so the smallest ones are about as small as elsewhere.
-    private sealed record Group(WorldMap Region, WorldMap Shape, double Plain, double Times, int Levels, uint Key);
-    private readonly Group usual = new(WorldMaps.Mountains, WorldMaps.MountainMass, recipe.Plain, 1, 3, 0),
-        giants = new(WorldMaps.Giants, WorldMaps.GiantMass, 1 - recipe.GiantShare, recipe.GiantTimes, 5, 100);
+    // One part of the height. Giants add a second one to the usual height at the same places. Its spurs, ridges and crags are larger
+    // by the same number, and it has more levels of spurs, so the smallest ones are about as small as elsewhere. Key keeps the
+    // random numbers of its details apart.
+    private sealed record Part(bool Giant, double Times, int Levels, uint Key);
+    private readonly Part usual = new(false, 1, 3, 0), giant = new(true, recipe.GiantTimes, 5, 100);
 
     private static double Step(double from, double to, double v)
     {
@@ -107,24 +108,27 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
     // 1 on lines and 0 between them.
     private double Fold(double x, double y, double size, double sharp, uint k) => 1 - Math.Min(1, Math.Abs(Wave(x, y, size, k)) * sharp);
 
-    // The main shape, from 0 on the plain to 1 on the highest summit.
-    private double Mass(Group g, double x, double y)
+    // The main shape, from 0 on the plain to 1 on the highest summit. Giants read the same maps.
+    private double Mass(Part g, double x, double y)
     {
         double mass = 1;
         if (recipe.Regions)
         {
-            double t = (g.Region.At(seed, x, y, recipe.RegionSize * g.Times) - g.Plain) / (1 - g.Plain);
+            double plain = g.Giant ? Math.Max(recipe.Plain, 1 - recipe.GiantShare) : recipe.Plain, t = (WorldMaps.Mountains.At(seed, x, y, recipe.RegionSize) - plain) / (1 - plain);
             if (t <= 0) return 0;
-            mass = Step(0, 0.7, t);
+            // A giant keeps rising up to the middle of its region, or it would have a flat top.
+            mass = Step(0, g.Giant ? 1 : 0.7, t);
         }
-        return recipe.Shape ? mass * g.Shape.At(seed, x, y, recipe.ShapeSize * g.Times) : mass;
+        double shape = recipe.Shape ? WorldMaps.MountainMass.At(seed, x, y, recipe.ShapeSize) : 1;
+        return mass * (g.Giant ? recipe.GiantBody + (1 - recipe.GiantBody) * shape : shape);
     }
 
     // Height without any detail.
-    private double Rise(Group g, double x, double y, out double mass)
+    private double Rise(Part g, double x, double y, out double mass)
     {
         mass = Mass(g, x, y);
         if (mass <= 0) return 0;
+        if (g.Giant) return recipe.Height * (g.Times - 1) * mass;
         // Powers without Math.Pow, which may differ between machines. The steepness lies between two whole ones.
         double part = mass;
         if (recipe.Profile)
@@ -135,12 +139,12 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
             for (int i = 1; i < whole; i++) part *= mass;
             part *= 1 - rest + rest * mass;
         }
-        return recipe.Height * g.Times * part;
+        return recipe.Height * part;
     }
 
     // The share of the height that stays at a place between spurs. The way to draw them is that of the gullies in Erosion.cs,
     // but these belong to the land. Every place is calculated alone.
-    private double Spurs(Group g, double x, double y, double h)
+    private double Spurs(Part g, double x, double y, double h)
     {
         const double smallest = 4 * Relief.Cell;
         double largest = recipe.SpurSize * g.Times, size = largest, wide = size / 4;
@@ -206,8 +210,8 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
         return s + 0.225 * (s * Math.Abs(s) - s);
     }
 
-    // Mountains of one group with everything that belongs to their shape.
-    private double Raise(Group g, double x, double y)
+    // One part of the height with everything that belongs to its shape.
+    private double Raise(Part g, double x, double y)
     {
         double h = Rise(g, x, y, out double mass);
         if (mass <= 0) return 0;
@@ -221,17 +225,16 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
             double crest = 0.75 * Fold(a, b, size, recipe.RidgeSharpness, g.Key + 3) + 0.25 * Fold(a, b, size * 0.4, recipe.RidgeSharpness, g.Key + 4);
             h *= 1 - recipe.RidgeDepth * (1 - crest) * (1 - near * near);
         }
-        // Hills are as high as they are, also at the foot of giants.
-        if (recipe.Bumps && h < recipe.BumpHeight)
+        if (!g.Giant && recipe.Bumps && h < recipe.BumpHeight)
         {
             // What is missing up to the height of hills, less and less towards it, so they end without an edge on a slope.
-            double room = 1 - h / recipe.BumpHeight, bump = Math.Max(0, Wave(a, b, recipe.BumpSize, g.Key + 5) + 0.2) + 0.35 * Math.Max(0, Wave(a, b, recipe.BumpSize * 0.42, g.Key + 6));
+            double room = 1 - h / recipe.BumpHeight, bump = Math.Max(0, Wave(a, b, recipe.BumpSize, 5) + 0.2) + 0.35 * Math.Max(0, Wave(a, b, recipe.BumpSize * 0.42, 6));
             h += recipe.BumpHeight * room * room * Math.Min(1, bump) * Step(0, 0.5, mass);
         }
         if (recipe.Crags)
         {
             double fold = Fold(a, b, recipe.CragSize * g.Times, 2.2, g.Key + 7);
-            h += recipe.CragHeight * g.Times * mass * mass * fold * fold;
+            h += recipe.CragHeight * (g.Giant ? g.Times - 1 : 1) * mass * mass * fold * fold;
         }
         return h;
     }
@@ -239,12 +242,7 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
     public double Height(double x, double y)
     {
         double h = Raise(usual, x, y);
-        if (recipe.Giants && recipe.GiantShare > 0)
-        {
-            // The higher one counts, and where both are nearly as high they run into each other.
-            double giant = Raise(giants, x, y), top = Math.Max(h, giant), k = Math.Min(Blend, 0.7 * top) + 1e-6, near = Math.Max(0, k - Math.Abs(h - giant)) / k;
-            h = top + near * near * k * 0.25;
-        }
+        if (recipe.Giants) h += Raise(giant, x, y);
         if (h <= 0) return 0;
         double much = Step(20, 80, h), a = x + Wave(x, y, 60, 8) * 30, b = y + Wave(x, y, 60, 9) * 30;
         if (recipe.Grooves) h -= much * recipe.GrooveDepth * (Math.Abs(Wave(a, b, recipe.GrooveSize, 10)) + 0.4 * Math.Abs(Wave(a, b, recipe.GrooveSize * 0.4, 11)));
