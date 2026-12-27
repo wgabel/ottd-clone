@@ -27,6 +27,9 @@ public readonly record struct Guide(TrackPoint? At, RailPose Start, int First, i
     };
 }
 
+// The parts of making a new world, in this order. A client can say which one is running. That never changes the result.
+public enum WorldStep { Land, Places, Roads }
+
 // The player's railway. It consists of track and signals and nothing else. Junctions, passing loops and
 // turning loops are only ways of laying track. Map holds everything derived from the two lists.
 public sealed partial class Railway
@@ -44,13 +47,16 @@ public sealed partial class Railway
     // Actors, contracts, cards and the player's supplies.
     public Industry Industry { get; }
 
-    public Railway(RailScenario? rules = null, uint seed = 0) : this(rules, seed, land => new((rules ?? new()).Validate(), seed, land))
+    public Railway(RailScenario? rules = null, uint seed = 0, Action<WorldStep>? began = null) : this(rules, seed, land => new((rules ?? new()).Validate(), seed, land), began)
     {
-        if (Rules.Industry) LayStart(seed);
+        if (!Rules.Industry) return;
+        began?.Invoke(WorldStep.Places);
+        LayStart(seed);
     }
 
-    private Railway(RailScenario? rules, uint seed, Func<Relief, Industry> industry)
+    private Railway(RailScenario? rules, uint seed, Func<Relief, Industry> industry, Action<WorldStep>? began = null)
     {
+        began?.Invoke(WorldStep.Land);
         Rules = (rules ?? new RailScenario()).Validate();
         Land = new(seed, Rules.Land);
         Industry = industry(Land);

@@ -101,14 +101,21 @@ internal static class ActorGround
 
     private static Texture2DArray? maps;
 
+    // Pure numbers, so a worker can make them before the first use.
+    private static readonly Lazy<byte[][]> pictures = new(() =>
+    {
+        var made = new byte[Enum.GetValues<ActorKind>().Length][];
+        Parallel.For(0, made.Length, i => made[i] = Draw((ActorKind)i).Picture());
+        return made;
+    });
+    public static void Prepare() => _ = pictures.Value;
+
     // One layer for each kind, in the order of ActorKind.
     public static Texture2DArray Maps()
     {
         if (maps != null) return maps;
-        var pictures = new byte[Enum.GetValues<ActorKind>().Length][];
-        Parallel.For(0, pictures.Length, i => pictures[i] = Draw((ActorKind)i).Picture());
         maps = new();
-        maps.CreateFromImages([.. pictures.Select(p => Image.CreateFromData(Points, Points, false, Image.Format.Rgba8, p))]);
+        maps.CreateFromImages([.. pictures.Value.Select(p => Image.CreateFromData(Points, Points, false, Image.Format.Rgba8, p))]);
         return maps;
     }
 

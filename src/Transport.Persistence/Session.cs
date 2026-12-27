@@ -35,12 +35,16 @@ public sealed class Session
     private readonly Queue<PastAction> actions = [];
     public IReadOnlyCollection<PastAction> Actions => actions;
 
-    public Session(uint seed, RailScenario? scenario = null, MapStyle? style = null) : this(seed, new Railway(scenario, seed), null, 0, style) { }
+    public Session(uint seed, RailScenario? scenario = null, MapStyle? style = null, Action<WorldStep>? began = null) : this(seed, new Railway(scenario, seed, began), null, 0, style, began) { }
 
-    private Session(uint seed, Railway railway, ImmutableArray<Road>? roads, long tick, MapStyle? style) =>
+    private Session(uint seed, Railway railway, ImmutableArray<Road>? roads, long tick, MapStyle? style, Action<WorldStep>? began = null)
+    {
+        if (roads == null && !railway.Industry.Actors.IsEmpty) began?.Invoke(WorldStep.Roads);
         (Seed, Railway, Roads, Tick, Style) = (seed, railway, roads ?? Simulation.Roads.Lay(seed, railway.Land, railway.Rules, railway.Industry.Actors), tick, style ?? MapStyles.Of(seed));
+    }
 
-    public static Session Create(string[] options)
+    // Began hears about each part of the work when it starts, on the thread that calls this.
+    public static Session Create(string[] options, Action<WorldStep>? began = null)
     {
         uint worldSeed = 12345;
         MapStyle? style = null;
@@ -136,13 +140,13 @@ public sealed class Session
         // New worlds have mountains, hills, lakes and craters. Pine Crossing has only craters.
         rules = rules with { Mountains = mountains ?? (rules.PineForest ? Mountains.Flat : Mountains.Medium), Lakes = lakes ?? (rules.PineForest ? Lakes.None : Lakes.Medium),
             Craters = craters ?? CraterAmount.Medium, Hills = hills ?? (rules.PineForest ? HillAmount.None : HillAmount.Medium) };
-        return rules.PineForest ? PineCrossing(worldSeed, rules, style) : new Session(worldSeed, rules, style);
+        return rules.PineForest ? PineCrossing(worldSeed, rules, style, began) : new Session(worldSeed, rules, style, began);
     }
 
     // The starting world of the desktop client. Its railway is ordinary track that players can change.
-    public static Session PineCrossing(uint seed = 12345, RailScenario? rules = null, MapStyle? style = null)
+    public static Session PineCrossing(uint seed = 12345, RailScenario? rules = null, MapStyle? style = null, Action<WorldStep>? began = null)
     {
-        var session = new Session(seed, (rules ?? new()) with { PineForest = true }, style);
+        var session = new Session(seed, (rules ?? new()) with { PineForest = true }, style, began);
         session.Railway.LayPineCrossing();
         return session;
     }

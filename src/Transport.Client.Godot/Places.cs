@@ -53,6 +53,9 @@ internal partial class Places : Node3D
         foreach (int look in looks) Need(look);
     }
 
+    // Draws what the places of a world look like before it is shown, one look for each step of the result.
+    public IEnumerable<object?> Prepare(IEnumerable<ActorState> actors) { foreach (int look in actors.Select(LookOf).Distinct()) { Need(look); yield return null; } }
+
     private static int LookOf(ActorState a) => a.Size == 0 ? (int)a.Kind : Kinds + Math.Min(a.Size, ActorModels.CityLooks);
     private void Need(int look) { if (meshes[look].Near == null) meshes[look] = look < Kinds ? ActorModels.Draw(palette, (ActorKind)look) : ActorModels.Draw(palette, ActorKind.City, look - Kinds); }
 

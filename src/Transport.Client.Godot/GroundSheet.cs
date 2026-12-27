@@ -30,6 +30,10 @@ internal partial class GroundSheet : MeshInstance3D
     private Sheet? shown;
     private Task<Sheet>? work;
     private int chosen = -1;
+    // Behind the loading screen even another world waits for a worker, so that the game never stops.
+    public bool Patient { get; set; }
+    // Whether the sheet for the last view is painted.
+    public bool Painted { get; private set; }
 
     public GroundSheet()
     {
@@ -75,16 +79,17 @@ internal partial class GroundSheet : MeshInstance3D
         // Leaves room for splats whose middle is outside the view.
         bool right = shown != null && shown.Seed == seed && shown.Shape == shape && shown.Roads == roads && shown.Map == Map;
         // The workshop makes other land for the same world. The old sheet stays until the new one is ready.
-        if (right && shown!.Relief == land && shown.Land.Pitch == pitch && shown.Area.Encloses(view.Grow(Splats.Reach))) return;
+        Painted = right && shown!.Relief == land && shown.Land.Pitch == pitch && shown.Area.Encloses(view.Grow(Splats.Reach));
+        if (Painted) return;
         // Another world or another map must not wait for a worker.
-        wait |= !right;
+        wait |= !right && !Patient;
         if (!wait && work != null) return;
         var map = Map;
         long left = (long)Math.Floor(centre.X / pitch) - Side / 2, bottom = (long)Math.Floor(centre.Y / pitch) - Side / 2;
         work = Task.Run(() => Prepare(seed, land, shape, roads, map, left, bottom, pitch));
         if (!wait) return;
         Show(work.Result);
-        work = null;
+        (work, Painted) = (null, true);
     }
 
     private static Sheet Prepare(uint seed, Relief land, LandShape shape, ImmutableArray<RoadPiece> roads, Chart? map, long left, long bottom, double pitch)
