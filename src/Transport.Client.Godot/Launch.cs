@@ -53,5 +53,7 @@ public partial class Main
         // For pictures of one place: --view X Z HEIGHT.
         int view = Array.IndexOf(args, "--view");
         if (view >= 0) Look(int.Parse(args[view + 1]), int.Parse(args[view + 2]), Number(args[view + 3]));
+        // For pictures of a tool in the hand of the player: --tool NAME.
+        if (After("--tool") is { } held) Take(Enum.Parse<Tool>(held, true));
     }
 }

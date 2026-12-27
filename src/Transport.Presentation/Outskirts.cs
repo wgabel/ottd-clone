@@ -17,7 +17,7 @@ public readonly record struct Plot(double X, double Y, double Turn, Building Bui
 // The level ground below the middle of a place.
 public readonly record struct Base(int X, int Y, double Height);
 // A place as this project knows it. Kind is its name and Size how often it has grown.
-public readonly record struct Place(string Kind, int Id, int X, int Y, int Size);
+public readonly record struct Place(string Kind, int Id, int X, int Y, int Size, PlaceGround Ground);
 
 // The buildings around the middle of each place. They are only a look, like forests: track, yards, depots and signals may
 // stand anywhere on them, and the buildings in the way are gone for as long as the track is there.
@@ -69,12 +69,12 @@ public static class Outskirts
     private static readonly (int I, int J)[] Ways =
         [.. from i in Enumerable.Range(-2, 5) from j in Enumerable.Range(-2, 5) where (i, j) != (0, 0) && (Math.Max(Math.Abs(i), Math.Abs(j)) == 1 || Math.Abs(i * j) == 2) select (i, j)];
 
-    // The plots in use. No building stands farther from the middle than the reach of the place, so every yard among them serves it.
-    public static IEnumerable<Plot> Of(uint seed, Relief land, Place place, double reach)
+    // The plots in use. Buildings stand only on the ground of the place, so every yard among them serves it.
+    public static IEnumerable<Plot> Of(uint seed, Relief land, Place place)
     {
         if (!Styles.TryGetValue(place.Kind, out var style)) yield break;
         double radius = Radius(place.Kind, place.Size);
-        int wanted = (int)Math.Round(Math.PI * (radius * radius - Middle * Middle) / (Side * Side)), half = (int)(reach / Side) + 1;
+        int wanted = (int)Math.Round(Math.PI * (radius * radius - Middle * Middle) / (Side * Side)), half = (int)(PlaceGround.Farthest / Side) + 1;
         double angle = Scars.Turn(place.Id);
         var (sin, cos) = Math.SinCos(angle);
         // Slag, soot and roads of the place itself stay open.
@@ -108,10 +108,9 @@ public static class Outskirts
         {
             if (taken == wanted) yield break;
             var (px, py) = Local(i, j);
-            double far = double.Hypot(px, py);
-            if (far < Middle || far > reach - Corner || marks.Any(line => Covers(line, px, py))) continue;
+            if (double.Hypot(px, py) < Middle || marks.Any(line => Covers(line, px, py))) continue;
             var (x, y) = World(i, j);
-            if (!Open(x, y)) continue;
+            if (place.Ground.At(x, y) < Corner / PlaceGround.Usual || !Open(x, y)) continue;
             taken++;
             var random = Own(i, j);
             random.NextDouble();
@@ -182,37 +181,43 @@ public static class Outskirts
 }
 
 // Everything that places put on the land. It never changes, so workers can share it.
-public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plot> Plots, ImmutableArray<Base> Bases)
+public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plot> Plots, ImmutableArray<Base> Bases, ImmutableArray<PlaceGround> Grounds)
 {
-    public static readonly Surroundings None = new([], [], []);
+    public static readonly Surroundings None = new([], [], [], []);
+
+    // Of the trees and plants on the ground of a place only so many in a hundred are left. Own is a random number of each.
+    private const int Left = 25;
+    public bool Cleared(double x, double y, uint own) => own % 100 >= Left && Grounds.Any(g => g.Holds(x, y));
 
     // Footprint is the radius of the middle of a place, where nobody else can build.
-    public static Surroundings Of(uint seed, Relief land, IEnumerable<Place> places, int footprint, int reach)
+    public static Surroundings Of(uint seed, Relief land, IEnumerable<Place> places, int footprint)
     {
         var sites = ImmutableArray.CreateBuilder<Site>();
         var plots = ImmutableArray.CreateBuilder<Plot>();
         var bases = ImmutableArray.CreateBuilder<Base>();
+        var grounds = ImmutableArray.CreateBuilder<PlaceGround>();
         foreach (var place in places)
         {
             sites.AddRange(Scars.Around(place.Kind, place.Id, place.X, place.Y, footprint));
+            grounds.Add(place.Ground);
             bases.Add(new(place.X, place.Y, land.At(place.X, place.Y).Height));
-            foreach (var plot in Outskirts.Of(seed, land, place, reach))
+            foreach (var plot in Outskirts.Of(seed, land, place))
             {
                 plots.Add(plot);
                 sites.Add(new((int)Math.Round(plot.X), (int)Math.Round(plot.Y), 10));
             }
         }
-        return new(sites.ToImmutable(), plots.ToImmutable(), bases.ToImmutable());
+        return new(sites.ToImmutable(), plots.ToImmutable(), bases.ToImmutable(), grounds.ToImmutable());
     }
 
     // What matters inside a window.
     public Surroundings Near(Window w)
     {
         bool In(double x, double y, double r) => x + r >= w.Left && x - r <= w.Right && y + r >= w.Bottom && y - r <= w.Top;
-        return new([.. Sites.Where(s => In(s.X, s.Y, s.Radius))], [.. Plots.Where(p => In(p.X, p.Y, Terraces.Reach + 2 * Relief.Cell))], [.. Bases.Where(b => In(b.X, b.Y, Terraces.Reach + 60))]);
+        return new([.. Sites.Where(s => In(s.X, s.Y, s.Radius))], [.. Plots.Where(p => In(p.X, p.Y, Terraces.Reach + 2 * Relief.Cell))], [.. Bases.Where(b => In(b.X, b.Y, Terraces.Reach + 60))], [.. Grounds.Where(g => In(g.X, g.Y, PlaceGround.Farthest))]);
     }
 
-    public bool Same(Surroundings other) => ReferenceEquals(this, other) || Sites.SequenceEqual(other.Sites) && Plots.SequenceEqual(other.Plots) && Bases.SequenceEqual(other.Bases);
+    public bool Same(Surroundings other) => ReferenceEquals(this, other) || Sites.SequenceEqual(other.Sites) && Plots.SequenceEqual(other.Plots) && Bases.SequenceEqual(other.Bases) && Grounds.SequenceEqual(other.Grounds);
 
     // The buildings that no track has taken the place of.
     public IEnumerable<Plot> Standing(ImmutableArray<BuiltTrack> built) => Plots.Where(p => !built.Any(t => t.Path.Within(p.X, p.Y, Outskirts.Clearance)));

@@ -116,7 +116,9 @@ The owner chose this look on 2026-12-26 with five example pictures: distinct, de
 - Each kind has one landmark that no other has, and it reads from far away. A coal mine has a pit and a tall headframe, an iron mine a mill like a staircase, a steelworks two furnaces with slag, a city a water tower with huts on top, a farm fields and a wind pump, a scrap pile a crane, and a wreck a hull with open ribs.
 - Around the landmark stands a crowd of small sheds, awnings, fences, barrels and wires. Never a few large boxes alone.
 - An actor changes the land around it. Slag runs out of a steelworks, soot lies around a coal mine, red mud runs from an iron mine, old fields surround a farm, and a wreck lies at the end of the furrow it made. Roads lead away from most of them.
-- These marks reach about 100 m and are only paint. The player can build on them. Nothing decorative grows on slag, soot, red mud and the furrow.
+- The [ground of a place](GAME_DESIGN.md#ground-of-a-place) has the paint and pattern of its kind: paths and gardens around a city, soot drifts at a coal mine, rust-brown mud at an iron mine, grey ash at a steelworks, fields at farms, pale grey with rust at a scrap pile and scorched streaks at a wreck. The colors are `Places` in `Palette.cs`. It gets a little stronger in wide views.
+- The ground never ends in a sharp edge or a line. It falls apart into blots and dabs over the outer 80 m, and fields end one by one. The owner asked for this on 2026-12-27. Nothing is painted outside the real border, so a yard on paint always works.
+- Slag, soot, red mud and the furrow reach about 100 m and are only paint. The player can build on them. Nothing decorative grows on slag, soot, red mud and the furrow.
 - Models of the middle stay within 41 m, because track may pass at 45 m. Around it stand smaller buildings in rows along the hill, dense near the middle and scattered farther out, see [outskirts](GAME_DESIGN.md#outskirts). They are as large as buildings are beside a train and never taller than the landmark. Each fits a plot of 16 m and is at most 9 m deep, except fields.
 - Actors show their front to where the camera stands when a game begins.
 - Molten slag glows orange, never red. It is the only strong glow besides lamps and lit windows.
@@ -161,6 +163,7 @@ Do not bring these back without asking the owner.
 
 | Idea | Why it was rejected |
 | --- | --- |
+| Ground of places that ends at a clear border with a thin line | It looked cut off |
 | Brush strokes on the ground that bend and flow | They looked like hills and valleys on flat land |
 | Rays of light below openings in the clouds | Two versions did not look good. The owner paused the idea on 2026-12-25 |
 | A grunge or dirt effect over the picture | The owner did not like it |

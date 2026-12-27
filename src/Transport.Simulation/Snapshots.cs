@@ -31,7 +31,7 @@ public sealed partial class Railway
         }
         Require(!state.Tracks.IsDefault && !state.Signals.IsDefault, "track or signal list");
         Require(state.Industry != null, "industry");
-        var railway = new Railway(state.Rules, seed, _ => new(state.Rules, seed, state.Industry!, tick));
+        var railway = new Railway(state.Rules, seed, land => new(state.Rules, seed, land, state.Industry!, tick));
         for (int i = 0; i < state.Tracks.Length; i++)
         {
             string name = $"track {i + 1}";

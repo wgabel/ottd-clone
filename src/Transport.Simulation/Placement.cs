@@ -48,7 +48,7 @@ internal static class Placement
                 var (mx, my) = within > 0 ? places[^1] : (cx, cy);
                 var (x, y) = (mx + random.Below(side / 10) * 10 - side / 2, my + random.Below(side / 10) * 10 - side / 2);
                 bool inside = Math.Abs(x - cx) <= half && Math.Abs(y - cy) <= half &&
-                    (rules.Width is not { } w || Math.Abs(x) + Industry.Reach <= w / 2) && (rules.Height is not { } h || Math.Abs(y) + Industry.Reach <= h / 2);
+                    (rules.Width is not { } w || Math.Abs(x) + PlaceGround.Usual <= w / 2) && (rules.Height is not { } h || Math.Abs(y) + PlaceGround.Usual <= h / 2);
                 if (inside && places.All(p => double.Hypot(p.X - x, p.Y - y) >= Spacing) && Flat(land, x, y) && (within == 0 || Open(land, places[^1], (x, y), within))) places.Add((x, y));
             }
             if (places.Count < Kinds.Length) continue;

@@ -97,7 +97,7 @@ public static class ForestGenerator
             }
             if (species is not { } kind || !relief.At(x, y).Usable) continue;
             var tree = new Tree((int)x, (int)y, 7 + (int)(Mix(variant ^ 3) % 15), (int)(Mix(variant ^ 4) % 360), kind, (byte)Mix(variant ^ 5));
-            if (tracks.Any(track => track.Excludes(tree)) || world.Built.Any(t => t.Path.Within(x, y, world.Setback)) || world.Sites.Any(s => s.Holds(x, y)) ||
+            if (tracks.Any(track => track.Excludes(tree)) || world.Built.Any(t => t.Path.Within(x, y, world.Setback)) || world.Sites.Any(s => s.Holds(x, y)) || world.Places.Cleared(x, y, Mix(key ^ 7)) ||
                 world.Alignment?.Within(x, y, world.Setback) == true) continue;
             yield return tree;
         }

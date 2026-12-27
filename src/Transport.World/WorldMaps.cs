@@ -69,10 +69,12 @@ public static class WorldMaps
         FlowerColor = new("flower color", 160, Moisture),
         Ruin = new("ruin", 2100),
         Concrete = new("concrete", 190, Ruin),
-        Rubble = new("rubble", 60, Ruin);
+        Rubble = new("rubble", 60, Ruin),
+        // How hard the land is to cross on foot. PlaceGround.cs reads it, so it gives places their uneven shape.
+        Footing = new("footing", 170);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, RollingLand, Rises, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
+        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, RollingLand, Rises, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble, Footing];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.
