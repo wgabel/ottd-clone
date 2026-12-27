@@ -118,7 +118,7 @@ internal partial class GroundSheet : MeshInstance3D
         Set("shores", Image.Format.Rgf, Bytes(sheet.Land.Wet));
         Set("dryness", Image.Format.Rgf, Bytes(sheet.Land.Dryness));
         Set("shown", Image.Format.R8, sheet.Shown);
-        Set("roads", Image.Format.Rg8, sheet.Drawn, sheet.Points);
+        Set("roads", Image.Format.Rgba8, sheet.Drawn, sheet.Points);
         paint.SetShaderParameter("corner", sheet.Area.Position);
         paint.SetShaderParameter("extent", sheet.Area.Size.X);
         // 0 without small craters.

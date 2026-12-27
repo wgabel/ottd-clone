@@ -450,29 +450,112 @@ vec3 worn(vec3 c, vec2 spot, vec2 p, vec4 d, float v, float metres) {
 	return c;
 }
 
-// Old roads around the view, see OldRoads.cs. Red falls by one over 8 m to both sides of the middle and green is the condition.
+// Old roads around the view, see OldRoads.cs. Red falls by one over 8 m to both sides of the middle, green is the condition.
+// Blue goes from 0 to 1 over 4 m to both sides and tells the distance exactly near the middle, where red has a blunt peak. Alpha
+// is above a half on each dash of the line.
 uniform sampler2D roads : repeat_disable, filter_linear;
+uniform vec3 asphalt[3];
+uniform vec3 marking;
+const float ROAD = 3.0;
 
-// What is left of a road: plates of its surface, and between them the earth below with two ruts. Both have the colors of the ground.
-// The worse the condition, the fewer plates and the more the land shows through, until nothing is left. Wide views keep a faint line,
-// so that track stands out.
-vec3 old_road(vec3 c, vec2 spot, vec2 p, vec4 d, float v, float metres) {
-	vec2 r = textureLod(roads, on_sheet(spot), 0.0).rg;
-	if (r.x < 0.45 || r.y <= 0.0) return c;
-	float away = (1.0 - r.x) * 8.0, left = r.y, detail = 1.0 - smoothstep(0.25, 0.8, metres), wide = smoothstep(0.4, 1.5, metres);
-	// Edges are torn by dabs and crumble more the worse the road is.
-	float edge = away + (d.b - 0.5) * 0.8 + (noise(p * 0.55 + 14.0) - 0.5) * (2.2 - 1.4 * left), seen = smoothstep(0.0, 0.15, left) * mix(1.0, 0.45, wide);
-	if (edge > 3.0) return edge < 3.6 && noise(p * 0.8 + 61.0) > 0.45 ? mix(c, earth[1], 0.35 * seen * detail) : c;
-	vec3 o = mix(c, mix(earth[1], earth[2], step(0.5, v + (d.b - 0.5) * 0.3)), 0.35 + 0.4 * left);
-	if (abs(away - 1.15) < 0.34 && noise(p * 0.45 + 8.0) > 0.34) o = mix(o, earth[1] * 0.9, 0.6 * detail);
-	float whole = mix(0.30, 0.80, left) - noise(p * 0.13 + 57.0) * 0.55 - noise(p * 0.48 + 23.0) * 0.30 - d.b * 0.15;
-	if (whole > 0.0) {
-		o = wash(stone[0], stone[1], stone[2], stone[3], v * 0.7 + 0.1, v, d.b);
-		// Cracks with grass in them, and a thin broken line of shade where a plate ends.
-		if (abs(noise(p * 0.27 + 40.0) - 0.5) < 0.022 - 0.014 * left) o = mix(o, noise(p * 0.8) > 0.5 ? grass[2] * 0.85 : stone[0] * 0.7, detail);
-		else if (whole < 0.025 && noise(p * 0.9 + 60.0) > 0.36) o = mix(o, o * tone_shade, detail);
+// Angular pieces that fill the plane. Gives the way to the middle of the piece here in xy and to that of its closest neighbour in
+// zw, both from p, and how far away the crack between them is.
+vec4 pieces(vec2 p, out float crack) {
+	vec2 cell = floor(p), own = vec2(0.0), next = vec2(0.0);
+	float nearest = 9.0;
+	for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+		vec2 o = cell + vec2(float(i), float(j)), way = o + 0.12 + 0.76 * vec2(hash(o + 6007.0), hash(o + 7001.0)) - p;
+		if (dot(way, way) < nearest) { nearest = dot(way, way); own = way; }
 	}
-	return mix(c, o, seen);
+	crack = 9.0;
+	vec2 middle = floor(p + own);
+	for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+		if (i == 0 && j == 0) continue;
+		vec2 o = middle + vec2(float(i), float(j)), way = o + 0.12 + 0.76 * vec2(hash(o + 6007.0), hash(o + 7001.0)) - p;
+		float off = dot(0.5 * (own + way), normalize(way - own));
+		if (off < crack) { crack = off; next = way; }
+	}
+	return vec4(own, next);
+}
+
+// Whether a plate of the surface with its middle at this place is left. Those at the edge break off first.
+bool plate(vec2 spot, vec2 cell) {
+	vec2 r = textureLod(roads, on_sheet(spot), 0.0).rg;
+	float away = (1.0 - r.x) * 8.0, hole = noise((spot + shift) * 0.11 + 57.0) * 0.75 + hash(cell + 8009.0) * 0.25;
+	return away < ROAD + 0.6 && hole + 0.28 * smoothstep(1.2, ROAD, away) * (1.25 - r.y) < 0.30 + 0.62 * r.y;
+}
+
+// Loose stones, lit on top and dark below, on the ground c.
+vec3 stones(vec3 c, vec2 p, float much) {
+	float gap;
+	vec4 way = pieces(p * 1.5, gap);
+	vec2 cell = floor(p * 1.5 + way.xy);
+	float own = hash(cell + 9001.0), size = 0.06 + 0.16 * hash(cell + 9103.0);
+	if (own > much) return c;
+	if (gap > size) return way.y < -0.10 ? mix(stone[1], stone[2], 0.5) : own < much * 0.4 ? stone[3] * 1.06 : mix(stone[2], stone[3], 0.6);
+	return gap > size - 0.09 || way.y > 0.12 ? mix(c * tone_shade, tone_deep, 0.35) : c;
+}
+
+// What is left of a road: broken plates of asphalt with a worn line, dust that drifted over them, and shoulders of dust and rubble.
+// Everything is paint. The worse the condition, the fewer plates and the more the land shows through, until nothing is left. Wide
+// views keep a faint line, so that track stands out.
+vec3 old_road(vec3 c, vec2 spot, vec2 p, vec4 d, float v, float metres) {
+	vec4 r = textureLod(roads, on_sheet(spot), 0.0);
+	if (r.x < 0.3 || r.y <= 0.0) return c;
+	float away = (1.0 - r.x) * 8.0, left = r.y, detail = 1.0 - smoothstep(0.25, 0.7, metres), wide = smoothstep(0.4, 1.5, metres);
+	away = mix(abs(r.z * 2.0 - 1.0) * 4.0, away, smoothstep(1.4, 2.4, away));
+	float broad = noise(p * 0.10 + 14.0), fine = noise(p * 0.55 + 14.0), seen = smoothstep(0.0, 0.15, left) * mix(1.0, 0.5, wide);
+	vec3 dust = mix(earth[3], stone[3], 0.45), dirt = mix(earth[2], stone[2], 0.3);
+
+	// The shoulder. It is wide in some places and gone in others, and falls apart into dabs.
+	float shoulder = 3.1 + 2.0 * broad * (0.45 + 0.55 * left) - away + (fine - 0.5) * 1.5 + (d.b - 0.5) * 0.7;
+	vec3 o = c;
+	if (shoulder > 0.0) o = mix(c, v + (fine - 0.5) * 0.5 + (d.b - 0.5) * 0.3 > 0.52 ? dust : dirt, shoulder > 0.45 ? 0.45 + 0.45 * left : 0.4);
+	else if (shoulder > -0.5 && d.b > 0.5) o = mix(c, dirt, 0.4 * detail);
+	// Weeds took over the middle of what nobody drives on any more.
+	if (shoulder > 0.0 && noise(p * 0.32 + 77.0) + (d.b - 0.5) * 0.25 > 0.52 + 0.4 * left) o = mix(o, c, 0.8);
+
+	// How much dust covers the surface, above 0 where it does. It gathers at the edges.
+	float blown = noise(p * vec2(0.09, 0.12) + 101.0) * 0.8 + fine * 0.2 + (d.b - 0.5) * 0.10 + 0.16 * smoothstep(1.0, ROAD, away) - 0.55 - 0.07 * left;
+	float rubble = noise(p * 0.21 + 131.0) + 0.24 * smoothstep(1.4, ROAD, away) - 0.14 - 0.06 * left;
+	// Stones and cracks get too small to see before plates do.
+	float close = 1.0 - smoothstep(0.14, 0.32, metres);
+	vec3 even = mix(asphalt[0], asphalt[1], 0.75);
+	if (detail > 0.0) {
+		// Bent a little, so that no crack is a ruled line.
+		const float size = 1.9;
+		vec2 q = (p + (vec2(noise(p * 0.9 + 3.0), noise(p * 0.9 + 43.0)) - 0.5) * 0.7) / size;
+		float crack;
+		vec4 way = pieces(q, crack);
+		crack *= size;
+		vec2 cell = floor(q + way.xy);
+		bool here = away + (fine - 0.5) * 0.35 < ROAD && plate(spot + way.xy * size, cell);
+		vec3 s = o;
+		if (here) {
+			bool open = !plate(spot + way.zw * size, floor(q + way.zw));
+			float own = hash(cell + 8101.0), tone = noise(p * 0.07 + 23.0) * 0.6 + v * 0.4 + (own - 0.5) * 0.22 + (d.b - 0.5) * 0.10;
+			s = tone < 0.42 ? asphalt[0] : tone < 0.62 ? asphalt[1] : mix(asphalt[1], asphalt[2], 0.6);
+			// Grit.
+			s *= 1.0 - 0.10 * step(0.74, noise(p * 3.1 + 9.0));
+			// The line in the middle, chipped.
+			if (away < 0.24 && r.a > 0.45 && noise(p * 2.1 + 19.0) * 0.6 + noise(p * 0.3 + 29.0) * 0.4 < 0.36 + 0.22 * left) s = mix(s, marking, d.b > 0.5 ? 0.85 : 0.65);
+			// Cracks swell and end. Those of bad roads are wide and have grass in them.
+			float pen = (0.03 + 0.10 * noise(p * 0.8 + 33.0)) * smoothstep(0.30, 0.62, noise(p * 0.16 + 88.0) + 0.45 * (1.0 - left)) * close;
+			if (open && crack < 0.13) s = dot(way.zw - way.xy, sun.xz) > 0.0 ? asphalt[2] * 1.08 : asphalt[0] * 0.55;
+			else if (crack < max(pen, 0.6 * metres * step(0.05, pen))) s = mix(s, noise(p * 0.5 + 5.0) > 0.35 + 0.5 * left ? grass[1] : asphalt[0] * 0.62, close);
+		} else if (away < ROAD && plate(spot + way.zw * size, floor(q + way.zw)) && crack < 0.16 && dot(way.zw - way.xy, sun.xz) > 0.0) s = mix(o * tone_shade, tone_deep, 0.2);
+		// Dust lies in drifts with a torn, spotted edge.
+		if (here && blown > 0.0) s = mix(s, blown > 0.10 && v > 0.45 ? dust * 1.04 : dust, 0.94);
+		else if (here && blown > -0.09 && close > 0.5 && noise(p * 2.3 + 61.0) > 0.70 + blown * -1.5) s = mix(s, dust, 0.75);
+		if (shoulder > 0.2 && rubble > 0.60 && close > 0.0) s = mix(s, stones(s, p, clamp((rubble - 0.60) * 5.0, 0.0, 0.8)), close);
+		even = mix(even, s, detail);
+	}
+	// From far away only the surface and the dust are left.
+	if (detail < 1.0) {
+		vec3 far = away < ROAD ? mix(o, mix(even, dust, 0.45 * smoothstep(-0.04, 0.06, blown)), smoothstep(0.0, 0.5, left)) : o;
+		even = detail > 0.0 ? mix(away < ROAD ? far : o, even, detail) : far;
+	}
+	return mix(c, even, seen);
 }
 
 // Strength of the ink on models, see ink.gdshader. Lines in gullies follow it.
