@@ -35,11 +35,16 @@ public partial class BuildOverlay : Node2D
 
     // Places where the chosen tool can work.
     public void Mark(IEnumerable<(RailPose Pose, double Height)> places) => marks = [.. places.Select(p => Lift(p.Pose, p.Height))];
-    // Circles on the land around actors, within which a yard serves them.
-    private ImmutableArray<Vector3[]> circles = [];
-    public int CirclesShown => circles.Length;
-    public void Circle(IEnumerable<Vector3> middles, float radius) => circles = [.. middles.Select(m =>
-        Enumerable.Range(0, 49).Select(i => m + new Vector3(MathF.Cos(i * Mathf.Tau / 48), 0, MathF.Sin(i * Mathf.Tau / 48)) * radius).ToArray())];
+    // The borders of the ground of actors, in pairs of ends. A yard serves an actor if its middle stands inside.
+    private (Industry Industry, int Actors, Vector3[] Ends)? borders;
+    private bool bordered;
+    public void Borders(Railway? railway)
+    {
+        bordered = railway != null;
+        if (railway?.Industry is not { } industry || borders is { } known && known.Industry == industry && known.Actors == industry.Actors.Length) return;
+        Vector3 On((double X, double Y) p) => new((float)p.X, (float)railway.Land.At(p.X, p.Y).Height + 0.5f, (float)p.Y);
+        borders = (industry, industry.Actors.Length, [.. industry.Actors.SelectMany(a => industry.GroundOf(a).Border()).SelectMany(l => new[] { On(l.From), On(l.To) })]);
+    }
     // The outline of a yard that is being placed or pointed at, and the tracks where trains could stop once it or new track is built.
     private (Vector3[] Corners, bool Allowed)? yard;
     private ImmutableArray<Vector3[]> floors = [];
@@ -185,11 +190,11 @@ public partial class BuildOverlay : Node2D
 
         Color Light(RailSignal signal, bool forward) => railway.IsGreen(signal, forward) ? Ui.Allowed : Ui.Refused;
 
-        foreach (var circle in circles)
+        if (bordered && borders is { Ends.Length: > 0 } around)
         {
-            var points = circle.Select(p => camera.UnprojectPosition(p)).ToArray();
-            DrawPolyline(points, Ink, 5, true);
-            DrawPolyline(points, Joined, 2, true);
+            Vector2[] ends = [.. around.Ends.Select(p => camera.UnprojectPosition(p))];
+            DrawMultiline(ends, Ink, 5, true);
+            DrawMultiline(ends, Joined, 2, true);
         }
         foreach (var place in marks)
         {

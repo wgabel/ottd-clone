@@ -104,7 +104,7 @@ internal static class Views
     internal static void Land(Railway railway, BuildPoint point)
     {
         var land = railway.Land.At(point.X, point.Y);
-        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} rock={land.Rock} water={land.Water}");
+        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} rock={land.Rock} water={land.Water} ground_of={railway.Industry.At(point.X, point.Y)?.Id.ToString() ?? "none"}");
     }
 
     private static string Metres(long mm) => $"{mm / 1000m:F3}";
@@ -275,6 +275,7 @@ internal static class Views
         {
             var land = s.Railway.Land.At(x + ((col + 0.5) / cols - 0.5) * width, y + (row + 0.5 - rows / 2d) * width * 2 / cols);
             if (land.Rock) grid[row, col] = '#'; else if (land.Water) grid[row, col] = '~'; else if (land.Height > 10) grid[row, col] = ':'; else if (land.Height > 2) grid[row, col] = '.'; else if (land.Height < -2) grid[row, col] = ',';
+            if (land.Usable && s.Railway.Industry.At(x + ((col + 0.5) / cols - 0.5) * width, y + (row + 0.5 - rows / 2d) * width * 2 / cols) != null) grid[row, col] = '"';
         }
         // Detail is a view choice. Never enumerate the entire world to draw a terminal map.
         if (width <= 4000)
@@ -283,8 +284,8 @@ internal static class Views
             long half = width / 2L + 1;
             var window = new Window(Clip(x - half), Clip(y - half), Clip(x + half), Clip(y + half));
             var scene = Preview.World(s.Seed, s.Railway.Rules.PineForest, [.. s.Railway.Tracks.Select(t => new BuiltTrack(t.Path)), .. s.Railway.Yards.SelectMany(y => y.Ground).Select(line => new BuiltTrack(line, Rails: false))], s.Railway.Rules.Land,
-                Surroundings.Of(s.Seed, s.Railway.Land, s.Railway.Industry.Actors.Where(a => Math.Abs((long)a.X - x) < half + Industry.Reach && Math.Abs((long)a.Y - y) < half + Industry.Reach)
-                    .Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, a.Size)), Industry.Footprint, Industry.Reach));
+                Surroundings.Of(s.Seed, s.Railway.Land, s.Railway.Industry.Actors.Where(a => Math.Abs((long)a.X - x) < half + PlaceGround.Farthest && Math.Abs((long)a.Y - y) < half + PlaceGround.Farthest)
+                    .Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, a.Size, s.Railway.Industry.GroundOf(a))), Industry.Footprint));
             foreach (var tree in ForestGenerator.Sample(scene, window, s.Railway.Land))
                 Put(tree.X, tree.Y, '^');
             foreach (var plot in scene.Places.Standing(scene.Built)) if (!plot.Between) Put(plot.X, plot.Y, 'h');
@@ -302,7 +303,7 @@ internal static class Views
                 if (s.Railway.PoseInTrain(train.Id, (2 * car + 1) * s.Railway.Rules.VehicleLength * 500L) is { } p) Put(p.X, p.Y, car == 0 ? '@' : 'o');
         foreach (var yard in s.Railway.Yards) Put(yard.X, yard.Y, 'G');
         foreach (var actor in s.Railway.Industry.Actors) Put(actor.X, actor.Y, "CIWTFYPK"[(int)actor.Kind]);
-        if (s.Railway.Rules.Industry) Console.WriteLine("C coal mine  I iron mine  W steelworks  T city  F farm  Y your farm  P scrap pile  K wreck  h buildings around them  G freight yard");
+        if (s.Railway.Rules.Industry) Console.WriteLine("C coal mine  I iron mine  W steelworks  T city  F farm  Y your farm  P scrap pile  K wreck  h buildings around them  \" ground of a place  G freight yard");
         Console.WriteLine($"tick={s.Tick}  ^ forest  . above 2 m  : above 10 m  , craters  # rock  ~ water  = rail  ! signal  1 one-way signal  D depot  @ locomotive  o wagon");
         for (int row = rows - 1; row >= 0; row--)
         {

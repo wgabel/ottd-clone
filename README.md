@@ -21,8 +21,8 @@ Settle ten People cards. A [city](#the-city) makes one each time it grows. The g
 You start with a small farm of your own. Beside it are a freight yard with 60 t of food, 40 t of coal and 40 t of steel, a piece of track and a depot with a train.
 
 1. The small map shows your farm (Y), coal mines (C), iron mines (I), steelworks (W), farms (F), the city (T), scrap piles (P) and a wreck (K). Click it to look at a place.
-2. Take the **track** tool in the bar at the bottom and lay track from your farm past a coal mine and a steelworks, within 200 m of both. The price stands beside the pointer.
-3. Click **Buildings** and take the **freight yard** tool. Circles show how far a place reaches. Point beside the track inside a circle, on the side where the goods should lie, and click. The preview shows the tracks where trains will stop. Track and freight yards may stand on the outer buildings of a place, which make room for free, but not on its middle.
+2. Take the **track** tool in the bar at the bottom and lay track from your farm across the ground of a coal mine and a steelworks. Each kind of place has ground of its own color. The price stands beside the pointer.
+3. Click **Buildings** and take the **freight yard** tool. Yellow lines show how far the ground of each place reaches. Point beside the track inside such a line, on the side where the goods should lie, and click. The preview shows the tracks where trains will stop. Track and freight yards may stand on the outer buildings of a place, which make room for free, but not on its middle.
 4. Take the **depot** tool from the same list and place a depot at the far end of the line. Trains turn round there.
 5. Right click to put the tool down. Click your train and press **Create route**. Then click the freight yards on the map in the order of the trip. **Cargo** shows what the train unloads and loads at a stop and lets you change that.
 6. Press **Save and run**. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
@@ -199,7 +199,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `track beside X Y X2 Y2` | Lay track beside existing track, between two places next to it. |
 | `track double straight\|curve ...` | Lay two tracks at once. The points are those of `track straight` and `track curve`. |
 | `track preview [straight\|curve] X Y X2 Y2 [X3 Y3]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs, how fast a full train is there, how deep it lies in a cutting or how high on a bank, and the price. For free track it also lists the mirror images that could start there. |
-| `land show X Y` | Show the height of the land, how steep it is and whether it is rock or water. |
+| `land show X Y` | Show the height of the land, whether it is rock or water, and on whose ground it is. |
 | `track list`, `track undo` | List track or remove the latest piece. |
 | `track remove X Y [X2 Y2]` | Remove the part of track at a place, or only the stretch between two places. |
 | `track check X Y [X2 Y2]` | Show what would be removed and why it cannot be. |
@@ -231,7 +231,7 @@ Use `--session FILE` before a command, shell or script to open a save and write 
 
 ## Freight yards
 
-Trains load and unload in freight yards. A yard is 80 m long and 45 m wide, holds your goods and trades with the place within 200 m. It needs nearly level ground.
+Trains load and unload in freight yards. A yard is 80 m long and 45 m wide, holds your goods and trades with the place on whose ground its middle stands. That ground reaches about 200 m on level land, less far uphill, and never across water or rock. It needs nearly level ground.
 
 - Place it beside a track. The goods lie on the side where you point, and the other side has room for three tracks.
 - Trains stop on every track that enters at one short end of the yard and leaves at the other. There may be no junctions inside. Lay these tracks like any other, before or after the yard.

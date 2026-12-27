@@ -160,7 +160,7 @@ All actors share one model and differ only in a table of values.
 | Stat | Meaning |
 | --- | --- |
 | Kind, name, place | Fixed when the world is created |
-| Footprint and reach | The ground it covers, where no track can go, and how far away a freight yard can serve it |
+| Footprint and reach | The ground it covers, where no track can go, and [the ground](#ground-of-a-place) on which a freight yard can serve it |
 | People | Those who live and work there |
 | Stock | Amount of each good, with a storage limit |
 | Condition | 0 to 100%, from ruined to restored |
@@ -283,6 +283,29 @@ The sizes are rough, because the edge is uneven and single buildings stand farth
 | Wreck | 120 m | Torn plates, tents, huts |
 
 Not included: streets that affect the game, damage to buildings and people walking around.
+
+### Ground of a place
+
+Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
+
+| Field | |
+| --- | --- |
+| Name | Ground of a place |
+| Part of | Actor |
+| Purpose | Show what a place is and where a freight yard serves it |
+| Is | The land that is close enough to the middle of the place |
+| Begins | With the world, from its seed and the natural land |
+| Has | Nothing that is saved |
+| Changes | Which place a freight yard trades with |
+| Player | Places freight yards on it. Track and buildings may stand on it as anywhere else |
+| Ends | With the actor |
+
+- A freight yard trades with a place if the middle of the yard stands on its ground.
+- The ground reaches about 200 m on level land and never more than 260 m. A metre up or down counts as much as 10 m on the level, and some land is harder to cross than other land. So the ground has an uneven shape and is shorter up and down a hill.
+- It never leads across rock or water and bends around them.
+- Every kind of place has its own paint. It gets thinner towards the border and ends there without a line. The freight yard tool shows the exact border.
+- About a quarter of the trees and plants on it are left.
+- Grounds never meet, because places are at least 800 m apart.
 
 ### Trade, steel and people
 
@@ -418,7 +441,7 @@ Approved by the project owner on 2026-12-27 and implemented. They replace statio
 4. It needs nearly level ground, and its tracks lie on that ground. "Nearly" means 2 m.
 5. Its tracks are ordinary track and can be removed like any other. The yard and its goods stay.
 
-- It trades with the actor whose middle is within 200 m. No building of a place stands farther out. Without one it only stores goods.
+- It trades with the actor on whose [ground](#ground-of-a-place) its middle stands. All buildings of a place stand on that ground. Without an actor it only stores goods.
 - Lines that never touch share the stock of a yard. If all of its tracks are taken, a train waits.
 - For more than three tracks the player builds a second yard, which has its own stock.
 - The longest trains stick out of the yard and still load completely.

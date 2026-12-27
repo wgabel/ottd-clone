@@ -4,8 +4,8 @@ using Transport.World;
 
 namespace Transport.Simulation;
 
-// A level area where trains load and unload. It holds goods of the player, in tonnes by resource, and trades with the actor in
-// reach, if there is one. Numbers are never used again.
+// A level area where trains load and unload. It holds goods of the player, in tonnes by resource, and trades with the actor on
+// whose ground its middle stands, if there is one. Numbers are never used again.
 //
 // Its middle lies on the track it was placed beside. Along runs with the track and across away from the goods. Goods lie on one
 // long side and the rest is for track. Which tracks it serves follows from the map, see RailMap.YardTracks.
@@ -136,7 +136,7 @@ public sealed partial class Railway
         if (left) pose = pose.Reversed;
         var yard = new Yard(nextYard, pose.X, pose.Y, pose.Angle, HeightMm(at), [.. Industry.Resources.Select(_ => 0)]);
         var map = new RailMap(Tracks, Signals, [.. Yards, yard]);
-        return new(yard, Industry.Near(yard.X, yard.Y), [.. map.YardTracks.Where(t => t.Yard == yard.Id)], [.. map.UnservedTracks.Where(t => t.Yard == yard.Id)], WhyNot(yard));
+        return new(yard, Industry.At(yard.X, yard.Y), [.. map.YardTracks.Where(t => t.Yard == yard.Id)], [.. map.UnservedTracks.Where(t => t.Yard == yard.Id)], WhyNot(yard));
     }
 
     private string? WhyNot(Yard yard)

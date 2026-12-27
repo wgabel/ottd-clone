@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Transport.World;
 
 public enum Stuff { Plain, Rust, Wood, Brick, Plaster, Leaf, Bed, Glow, Metal, Glass }
 
@@ -47,11 +48,12 @@ internal static class Ink
     }
 
     // The worn ground around actors: where each stands, how far it is turned and its kind.
-    public static void Yards(Vector4[] places)
+    public static void Yards(Vector4[] places, PlaceGround[] grounds)
     {
         const int most = 32;
         land.SetShaderParameter("yard_count", Math.Min(most, places.Length));
         land.SetShaderParameter("yards", places.Take(most).Concat(Enumerable.Repeat(Vector4.Zero, Math.Max(0, most - places.Length))).ToArray());
+        if (grounds.Length > 0) land.SetShaderParameter("grounds", ActorGround.Grounds(grounds.Take(most)));
     }
 
     // Draws the plain so many metres farther away, behind land that lies below it.
@@ -65,7 +67,7 @@ internal static class Ink
     {
         Worn++;
         foreach (var (tone, color) in Tones.Zip([p.Shade, p.Deep, p.Corner, p.Haze])) RenderingServer.GlobalShaderParameterSet(tone, Palette.Paint(color));
-        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash), ("water", p.Water), ("mud", p.Mud), ("sand", p.Sand) })
+        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash), ("water", p.Water), ("mud", p.Mud), ("sand", p.Sand), ("places", p.Places) })
             land.SetShaderParameter(name, Palette.Paint(colors));
         land.SetShaderParameter("crease", Palette.Paint(p.Crease));
         land.SetShaderParameter("ripple", Palette.Paint(p.Ripple));

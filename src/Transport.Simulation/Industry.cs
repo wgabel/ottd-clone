@@ -49,8 +49,8 @@ public sealed class Industry
     // A place stops when it holds this much of what it makes.
     public const int Storage = 200;
     public const int WagonLoad = 20;
-    // Track keeps this far from the middle of an actor, and a yard serves an actor within reach.
-    public const int Footprint = 45, Reach = 200;
+    // Track keeps this far from the middle of an actor.
+    public const int Footprint = 45;
     public const int TrackCard = 1000, WagonCard = 2, EquipmentPercent = 30, PeoplePercent = 50, FasterPercent = 15;
     // Ticks between two contracts, how far one may come earlier or later, and how many wait for an answer at most.
     public const int ContractEvery = 10 * TicksPerDay, ContractSpread = 2 * TicksPerDay, MostOffered = 3;
@@ -89,6 +89,9 @@ public sealed class Industry
 
     private readonly uint seed;
     private readonly int goal;
+    private readonly Relief land;
+    // Follows from the seed and the land, so it is worked out when somebody asks and never saved.
+    private readonly Dictionary<int, PlaceGround> grounds = [];
     private readonly List<ActorState> actors = [];
     private long settled;
 
@@ -109,16 +112,16 @@ public sealed class Industry
 
     internal Industry(RailScenario rules, uint seed, Relief land)
     {
-        (this.seed, goal) = (seed, rules.PeopleGoal);
+        (this.seed, this.land, goal) = (seed, land, rules.PeopleGoal);
         (SpareTrackMm, SpareLocomotives, SpareWagons) = (rules.StartTrack * 1000L, rules.StartLocomotives, [.. WagonKinds.Select(_ => rules.StartWagons)]);
         if (rules.Industry) actors.AddRange(Placement.Find(rules, seed, land));
     }
 
     // Nothing but the goal and the seed is read from the rules, because the state holds the rest.
-    internal Industry(RailScenario rules, uint seed, IndustryState state, long tick)
+    internal Industry(RailScenario rules, uint seed, Relief land, IndustryState state, long tick)
     {
         void Require(bool valid, string part) { if (!valid) throw new InvalidDataException($"The save is damaged. Invalid {part}."); }
-        (this.seed, goal, settled) = (seed, rules.PeopleGoal, tick);
+        (this.seed, this.land, goal, settled) = (seed, land, rules.PeopleGoal, tick);
         Require(!state.Actors.IsDefault && !state.Hand.IsDefault && !state.Offers.IsDefault && !state.Contracts.IsDefault && !state.SpareWagons.IsDefault, "actor, contract or card list");
         Require(rules.Industry || state.Actors.IsEmpty && state.Contracts.IsEmpty && state.Hand.IsEmpty && state.Offers.IsEmpty, "actor list");
         foreach (var a in state.Actors)
@@ -166,8 +169,16 @@ public sealed class Industry
     // Whole tonnes that are ready to be handed over.
     public static int Ready(ActorState actor) => RecipeOf(actor.Kind).Gives is { } r ? (int)(actor.Stock[(int)r] / Tonne) : 0;
 
-    // The actor that a yard at this place serves. Actors stand too far apart for two to be in reach.
-    public ActorState? Near(double x, double y) => actors.Find(a => double.Hypot(a.X - x, a.Y - y) <= Reach);
+    // The land that belongs to an actor. It never changes.
+    public PlaceGround GroundOf(ActorState actor)
+    {
+        if (!grounds.TryGetValue(actor.Id, out var ground)) grounds[actor.Id] = ground = new(seed, land, actor.X, actor.Y);
+        return ground;
+    }
+
+    // The actor on whose ground a place lies. A yard serves it. Actors stand too far apart for two grounds to meet.
+    public ActorState? At(double x, double y) =>
+        actors.Find(a => Math.Abs(a.X - x) < PlaceGround.Farthest && Math.Abs(a.Y - y) < PlaceGround.Farthest && GroundOf(a).Holds(x, y));
 
     // Time ------------------------------------------------------------------------------------------------------------
 

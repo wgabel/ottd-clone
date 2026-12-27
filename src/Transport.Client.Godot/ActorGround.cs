@@ -2,9 +2,11 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Transport.Presentation;
 using Transport.Simulation;
+using Transport.World;
 
 // What people did to the ground around their places. Each kind of actor has one picture that the shader of the ground reads:
 // bare earth, dust, roads, and crops or paving. The places of buildings are in ActorModels.cs, and both use the same metres.
@@ -108,6 +110,14 @@ internal static class ActorGround
         maps = new();
         maps.CreateFromImages([.. pictures.Select(p => Image.CreateFromData(Points, Points, false, Image.Format.Rgba8, p))]);
         return maps;
+    }
+
+    // How far the ground of each place reaches, with the numbers that the rules use. One layer for each place.
+    public static Texture2DArray Grounds(IEnumerable<PlaceGround> grounds)
+    {
+        var layers = new Texture2DArray();
+        layers.CreateFromImages([.. grounds.Select(g => Image.CreateFromData(PlaceGround.Side, PlaceGround.Side, false, Image.Format.Rf, MemoryMarshal.AsBytes(g.Values).ToArray()))]);
+        return layers;
     }
 
     private static Yard Draw(ActorKind kind) => kind switch

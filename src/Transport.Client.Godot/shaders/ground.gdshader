@@ -287,6 +287,80 @@ uniform int yard_count = 0;
 const float YARD = 112.0;
 const int COAL = 0, IRON = 1, WORKS = 2, CITY = 3, SCRAP = 6, WRECK = 7;
 
+// The ground of places from PlaceGround.cs, one layer for each. A freight yard trades with a place if it stands on its ground, so
+// the paint ends where that ground does. It breaks up on the way there. The freight yard tool shows the exact border.
+uniform sampler2DArray grounds : repeat_disable, filter_linear;
+uniform vec3 places[16];
+const float GROUND = 260.0, GROUND_CELL = 10.0, GROUND_USUAL = 200.0;
+const int FARM = 4, OWN = 5;
+
+// Strips of fields, each with its own crop and furrows. Size is that of a field in metres.
+// Last is how far out this field still lies.
+vec3 strips(vec3 dark, vec3 light, vec2 p, vec2 q, vec2 size, float detail, out float last) {
+	q += (vec2(noise(p * 0.05 + 9.0), noise(p * 0.05 + 47.0)) - 0.5) * 9.0;
+	// Fields lie in groups that run in different directions.
+	vec2 group = floor((q + (vec2(noise(p * 0.02 + 33.0), noise(p * 0.02 + 87.0)) - 0.5) * 70.0) / size.x / 1.6);
+	float turn = (hash(group + 1500.0) - 0.5) * 2.6;
+	q = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * q;
+	float row = floor(q.y / size.y);
+	vec2 g = vec2(q.x / size.x + hash(vec2(row, 77.0)), q.y / size.y), side = abs(fract(g) - 0.5) * size;
+	float own = hash(floor(g) + 900.0);
+	last = hash(floor(g) + group * 17.0 + 2300.0);
+	vec3 c = own < 0.3 ? dark : own < 0.55 ? mix(dark, light, 0.45) : own < 0.8 ? light : mix(light, grass[2], 0.5);
+	c = mix(c, c * tone_shade, 0.45 * detail * step(fract(q.y / 2.2 + noise(p * 0.2) * 0.3), 0.36));
+	// Weeds between two fields.
+	return side.x > size.x * 0.5 - 1.1 || side.y > size.y * 0.5 - 0.9 ? mix(grass[1], dark, 0.3) : c;
+}
+
+// Q is the place seen from the middle and turned with it. Inside is 1 in the middle and 0 at the border.
+vec3 grounded(vec3 c, vec2 p, vec2 q, vec4 d, float inside, int kind, float v, float metres) {
+	if (inside <= 0.0) return c;
+	vec3 dark = places[kind * 2], light = places[kind * 2 + 1];
+	float detail = 1.0 - smoothstep(0.25, 0.8, metres), wide = smoothstep(0.4, 1.5, metres), last = -1.0;
+	float broad = noise(p * 0.045 + 81.0), fine = noise(p * 0.17 + 19.0), tone = clamp(broad * 0.5 + v * 0.3 + d.b * 0.2, 0.0, 1.0);
+	vec3 g = mix(dark, light, smoothstep(0.3, 0.7, tone));
+	// Streaks and drifts are a little uneven. They never bend, because bent ones look like hills.
+	vec2 r = q + (vec2(noise(p * 0.03 + 5.0), noise(p * 0.03 + 95.0)) - 0.5) * 12.0;
+	if (kind == COAL) {
+		// Soot blown into drifts.
+		float blown = noise(r * vec2(0.035, 0.12) + 13.0) + (d.b - 0.5) * 0.2;
+		g = blown > 0.56 ? dark * 0.82 : blown < 0.36 ? light : mix(dark, light, 0.35);
+	} else if (kind == IRON) {
+		// Mud that ran downwards in streaks, with puddles.
+		float streak = noise(r * vec2(0.11, 0.05) + 27.0) + (d.b - 0.5) * 0.2, pool = noise(p * vec2(0.10, 0.15) + 64.0);
+		g = streak > 0.55 ? light : streak < 0.4 ? dark : mix(dark, light, 0.5);
+		if (pool > 0.72) g = mix(g, mix(dark, tone_deep, 0.35), 0.4 + 0.6 * detail);
+	} else if (kind == WORKS) {
+		if (noise(p * 0.11 + 35.0) > 0.66) g = mix(dark, tone_deep, 0.4);
+		// Cinders.
+		g = mix(g, dark * 0.6, detail * step(0.80, noise(p * 1.5 + 50.0)));
+	} else if (kind == CITY) {
+		// Trodden paths between gardens.
+		float path = abs(noise(p * 0.028 + 3.0) - 0.5);
+		if (noise(p * 0.075 + 58.0) > 0.68) g = mix(grass[1], dark, 0.25) * (0.94 + 0.12 * d.b);
+		if (path < 0.022) g = light * 1.05;
+	} else if (kind == FARM) g = strips(dark, light, p, q, vec2(58.0, 21.0), detail, last);
+	else if (kind == OWN) g = strips(dark, light, p, q, vec2(24.0, 13.0), detail, last);
+	else if (kind == SCRAP) {
+		if (noise(p * 0.10 + 41.0) > 0.66) g = mix(g, places[IRON * 2 + 1], 0.6);
+		if (noise(p * 0.14 + 73.0) > 0.76) g = mix(dark, tone_deep, 0.6);
+		// Pairs of tyre tracks.
+		float track = abs(noise(p * 0.02 + 55.0) - 0.5) * 50.0;
+		if (abs(track - 1.6) < 0.45) g = mix(g, dark * 0.7, 0.8 * detail);
+	} else if (kind == WRECK) {
+		// Burnt streaks along the furrow, see Scars.cs.
+		const vec2 way = vec2(0.898, 0.440);
+		float streak = noise(vec2(dot(r, way) * 0.045, dot(r, vec2(-way.y, way.x)) * 0.11) + 31.0) + (d.b - 0.5) * 0.18;
+		g = streak > 0.56 ? mix(dark, tone_deep, 0.35) : streak < 0.38 ? light : mix(dark, light, 0.45);
+	}
+	// Grass shows through everywhere. Towards the border the ground falls apart into blots and dabs, and fields end one by one.
+	float torn = (d.b - 0.5) * 0.22 + (noise(p * 0.45 + 7.0) - 0.5) * 0.16, near = smoothstep(0.0, 0.40, inside), blot = (broad * 0.45 + fine * 0.55 - 0.5) * 1.5 + 0.5;
+	float over = last < 0.0 ? mix(0.14, 1.0, near) - blot - torn : inside - 0.03 - 0.27 * last - torn * 0.35;
+	float much = over > 0.12 ? 0.86 : over > 0.05 ? 0.70 : over > 0.0 ? 0.50 : over > -0.12 && d.b > 0.45 ? 0.32 : 0.30 * near;
+	c = mix(c, g, mix(much, max(much, 0.84 * near), wide));
+	return c;
+}
+
 // Slag that ran out over the land and cooled, 1 in the middle of a tongue. Slope is above 0 on the side of the sun.
 vec3 slagged(vec3 c, vec2 p, vec4 d, float much, float slope, float hot, float metres) {
 	float lump = noise(p * 0.42 + 5.0) * 0.6 + noise(p * 1.15 + 40.0) * 0.4 + (d.b - 0.5) * 0.12, detail = 1.0 - smoothstep(0.4, 1.4, metres);
@@ -305,10 +379,13 @@ vec3 slagged(vec3 c, vec2 p, vec4 d, float much, float slope, float hot, float m
 vec3 worn(vec3 c, vec2 spot, vec2 p, vec4 d, float v, float metres) {
 	for (int i = 0; i < yard_count; i++) {
 		vec2 o = spot - yards[i].xy;
-		if (dot(o, o) > YARD * YARD) continue;
+		if (max(abs(o.x), abs(o.y)) > GROUND) continue;
 		float s = sin(yards[i].z), t = cos(yards[i].z), detail = 1.0 - smoothstep(0.25, 0.8, metres);
 		int kind = int(yards[i].w + 0.5);
 		vec2 q = vec2(o.x * t - o.y * s, o.x * s + o.y * t);
+		vec2 cell = o / GROUND_CELL + GROUND / GROUND_CELL + 0.5;
+		c = grounded(c, p, q, d, textureLod(grounds, vec3(cell / (2.0 * GROUND / GROUND_CELL + 1.0), float(i)), 0.0).r, kind, v, metres);
+		if (dot(o, o) > YARD * YARD) return c;
 		vec4 m = textureLod(yard_maps, vec3(q / (2.0 * YARD) + 0.5, float(kind)), 0.0);
 		// Edges are torn by dabs, like those of every other ground.
 		float torn = (d.b - 0.5) * 0.34 + (noise(p * 0.35 + 33.0) - 0.5) * 0.30 + (noise(p * 1.3 + 12.0) - 0.5) * 0.12;
