@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Transport.Simulation;
 
-internal enum Tool { Track, Signals, Yards, Depots, Remove }
+internal enum Tool { Track, Signals, Yards, Depots, Remove, Level, Restore }
 // How the track tool lays track.
 internal enum Laying { Straight, Curved, Free, Beside }
 
@@ -20,7 +20,9 @@ internal partial class GameBar : SlideBar
         (Tool.Signals, Picture.Signal, "Signals", "S", "Signals (S)\nThey divide track into blocks, one train in each"),
         (Tool.Yards, Picture.Yard, "Freight yards", "T", "Freight yards (T)\nTrains load and unload there, and your goods lie there"),
         (Tool.Depots, Picture.Depot, "Depots", "D", "Depots (D)\nYou create trains there, and trains turn round"),
-        (Tool.Remove, Picture.Remove, "Remove track", "X", "Remove track (X)\nClick a part, or drag along the track to take a stretch")
+        (Tool.Remove, Picture.Remove, "Remove track", "X", "Remove track (X)\nClick a part, or drag along the track to take a stretch"),
+        (Tool.Level, Picture.Level, "Level", "G", "Level the land (G)\nDrag a rectangle. It gets the height of the place where you begin.\nThen make it higher or lower, and click the land to do it"),
+        (Tool.Restore, Picture.Restore, "Put back", "H", "Put the land back (H)\nDrag a rectangle. The land there becomes natural again and the steel comes back")
     ];
     private static readonly (Laying Way, Picture Icon, string Name, string Hint)[] Ways =
     [
@@ -33,10 +35,12 @@ internal partial class GameBar : SlideBar
     private static (Tool Tool, Picture Icon, string Name, string Key, string Hint) Of(Tool tool) => Tools.First(t => t.Tool == tool);
 
     public event Action? UndoRequested, MapRequested, HomeRequested, ContractsToggled, DoubleToggled;
+    // 1 for higher and -1 for lower.
+    public event Action<int>? HeightChanged;
     public event Action<Tool>? ToolChosen;
     public event Action<Laying>? LayingChosen;
     public event Action<int>? TrainChosen;
-    private SlideMenu track = null!, buildings = null!, trains = null!, view = null!;
+    private SlideMenu track = null!, land = null!, buildings = null!, trains = null!, view = null!;
     private readonly Label offers = Ui.Badge();
     // The trains in their menu. The rows stay in place while only their words change, so that a click never misses.
     private readonly List<(int Id, IconButton Row)> listed = [];
@@ -52,7 +56,7 @@ internal partial class GameBar : SlideBar
         base._Ready();
         Row.AddThemeConstantOverride("separation", 26);
         AddThemeStyleboxOverride("panel", Ui.Mist(new(Ui.Panel, 0.92f), 90, 20, 2, 150));
-        (track, buildings, trains, view) = (Menu(), Menu(), Menu(), Menu());
+        (track, land, buildings, trains, view) = (Menu(), Menu(), Menu(), Menu(), Menu());
 
         Large(Picture.Track, "Track", Of(Tool.Track).Hint, () => ToolChosen?.Invoke(Tool.Track));
         foreach (var (way, icon, name, hint) in Ways) Add(track, icon, name, "", hint, () => LayingChosen?.Invoke(way), true);
@@ -61,6 +65,12 @@ internal partial class GameBar : SlideBar
         Add(track, Picture.Undo, "Undo", "Z", "Undo (Z)\nRemoves the latest track", () => UndoRequested?.Invoke(), true);
 
         Large(Picture.Signal, "Signals", Of(Tool.Signals).Hint, () => ToolChosen?.Invoke(Tool.Signals));
+
+        Large(Picture.Land, "Land", "Shape the land", () => Slide(land, this[Picture.Land]));
+        AddTool(land, Tool.Level);
+        Add(land, Picture.Higher, "Higher", "Page up", "One metre higher (Page up)", () => HeightChanged?.Invoke(1), true);
+        Add(land, Picture.Lower, "Lower", "Page down", "One metre lower (Page down)", () => HeightChanged?.Invoke(-1), true);
+        AddTool(land, Tool.Restore);
 
         Large(Picture.Buildings, "Buildings", "Freight yards and depots", () => Slide(buildings, this[Picture.Buildings]));
         AddTool(buildings, Tool.Yards);
@@ -106,6 +116,7 @@ internal partial class GameBar : SlideBar
             held = tool;
             // The menu of a tool follows it, also when a key was pressed.
             if (tool is Tool.Track or Tool.Remove) track.OpenAt(this[Picture.Track], true); else track.Close();
+            if (tool is Tool.Level or Tool.Restore) land.OpenAt(this[Picture.Land], true); else land.Close();
             if (tool is Tool.Yards or Tool.Depots) buildings.OpenAt(this[Picture.Buildings], true); else buildings.Close();
         }
         foreach (var (each, icon, _, _, _) in Tools) this[icon].Lit = each == tool || each == Tool.Track && track.Visible;
@@ -119,6 +130,13 @@ internal partial class GameBar : SlideBar
             this[Picture.Double].QueueRedraw();
         }
         this[Picture.Buildings].Lit = buildings.Visible || tool is Tool.Yards or Tool.Depots;
+        this[Picture.Land].Lit = land.Visible || tool is Tool.Level or Tool.Restore;
+        foreach (var icon in new[] { Picture.Higher, Picture.Lower })
+        {
+            if (this[icon].Disabled == (tool != Tool.Level)) continue;
+            this[icon].Disabled = tool != Tool.Level;
+            this[icon].QueueRedraw();
+        }
         this[Picture.Train].Lit = trains.Visible;
         this[Picture.View].Lit = view.Visible;
         this[Picture.Contracts].Lit = contracts;

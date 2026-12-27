@@ -189,7 +189,8 @@ public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plo
     private const int Left = 25;
     public bool Cleared(double x, double y, uint own) => own % 100 >= Left && Grounds.Any(g => g.Holds(x, y));
 
-    // Footprint is the radius of the middle of a place, where nobody else can build.
+    // Footprint is the radius of the middle of a place, where nobody else can build. Buildings keep the plots that the natural land
+    // gives them, and those that shaped land would reach are gone for as long as it is shaped.
     public static Surroundings Of(uint seed, Relief land, IEnumerable<Place> places, int footprint)
     {
         var sites = ImmutableArray.CreateBuilder<Site>();
@@ -201,8 +202,9 @@ public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plo
             sites.AddRange(Scars.Around(place.Kind, place.Id, place.X, place.Y, footprint));
             grounds.Add(place.Ground);
             bases.Add(new(place.X, place.Y, land.At(place.X, place.Y).Height));
-            foreach (var plot in Outskirts.Of(seed, land, place))
+            foreach (var plot in Outskirts.Of(seed, land.Natural, place))
             {
+                if (land.MovedNear(plot.X, plot.Y, Terraces.Reach)) continue;
                 plots.Add(plot);
                 sites.Add(new((int)Math.Round(plot.X), (int)Math.Round(plot.Y), 10));
             }

@@ -36,8 +36,11 @@ public sealed partial class Railway
     public ImmutableArray<RailSignal> Signals { get; private set; } = [];
     public RailMap Map { get; private set; } = new([], []);
 
-    // The natural land. Track never changes it, so the order of building does not matter.
-    public Relief Land { get; }
+    // The land as the player has shaped it. Track never changes it, so the order of building track does not matter. The land
+    // under track, yards and places never changes, so prices that follow from it stay the same.
+    public Relief Land { get; private set; }
+    // The land before anybody moved earth.
+    public Relief Natural => Land.Natural;
     // Actors, contracts, cards and the player's supplies.
     public Industry Industry { get; }
 
@@ -340,8 +343,10 @@ public sealed partial class Railway
             if (land.Water) return "Water. Go around it";
             long above = track.HeightMm(at) - (long)Math.Round(land.Height * 1000);
             (cut, fill) = (Math.Max(cut, -above), Math.Max(fill, above));
-            if (Math.Max(cut, fill) > Rules.MaxDigging * 1000L)
-                digging ??= $"More than {Rules.MaxDigging} m {(cut > fill ? "below" : "above")} the land. End the track sooner";
+            // Shaping land first does not let track go deeper or higher.
+            if (Land != Natural) above = track.HeightMm(at) - Natural.HeightMm(p.X, p.Y);
+            if (Math.Abs(above) > Rules.MaxDigging * 1000L)
+                digging ??= $"More than {Rules.MaxDigging} m {(above < 0 ? "below" : "above")} the natural land. End the track sooner";
         }
         // Rounds up, so the number never looks permitted when it is not.
         if (climb * 100 > Rules.MaxSlope * mm)
@@ -349,7 +354,7 @@ public sealed partial class Railway
         return digging;
     }
 
-    // Earthworks cost as much as this many millimetres of track. Every metre below or above the natural land adds a share to the
+    // Earthworks cost as much as this many millimetres of track. Every metre below or above the land adds a share to the
     // price of the track there, but the first one is free. Each metre of track is measured in its middle.
     private long EarthworksMm(RailTrack track)
     {
@@ -364,7 +369,7 @@ public sealed partial class Railway
         return moved / 1000 * DiggingPercent / 100;
     }
 
-    // What the player paid for track, in millimetres of level track. It depends only on the track and the land, so nothing is saved.
+    // What the player paid for track, in millimetres of level track. It depends only on the track and the land below it, so nothing is saved.
     private long WorthMm(RailTrack track) => track.Path.LengthMm + EarthworksMm(track);
 
     // What removing these parts gives back. What remains keeps its own worth, so nothing is lost or won by cutting.

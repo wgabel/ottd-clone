@@ -15,7 +15,8 @@ public readonly record struct BuiltTrack(RailPath Path, long StartHeightMm = 0, 
 // Dug tells whether somebody moved earth here, and Stepped whether it belongs to the terraces of a place.
 public readonly record struct Shaped(double Height, double Bare, bool Dug, bool Stepped = false);
 
-// The land as it looks around track and places, with cuttings, banks and terraces. The rules of the game never read it. They use the natural land.
+// The land as it looks around track and places, with cuttings, banks and terraces. The rules of the game never read it. They use
+// the land that the player has shaped, which is dug here too.
 // Only one thread may use an instance.
 public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, GullyRecipe? gullies = null, Surroundings? places = null)
 {
@@ -51,10 +52,11 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
             small = new(small.Across * share, small.Down * share);
         }
         if (Land.IsFlat) return new(natural.Height, natural.Bare, false);
-        var (wall, stepped) = (false, false);
+        var (wall, stepped) = (Math.Abs(Land.Shift(x, y)) > 0.3, false);
         if (terraces != null && !natural.Rock && !natural.Water)
         {
-            (double raised, wall, stepped) = terraces.At(x, y, natural);
+            (double raised, bool steep, stepped) = terraces.At(x, y, natural);
+            wall |= steep;
             natural = natural with { Height = raised };
         }
         if (Closest(x, y) is not var (track, mm, distance)) return new(natural.Height, natural.Bare, wall, stepped);

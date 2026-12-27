@@ -8,7 +8,7 @@ using Resource = Transport.Simulation.Resource;
 internal enum Picture
 {
     // Tools and what they build.
-    Track, Signal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Double,
+    Track, Signal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Double, Land, Level, Higher, Lower, Restore,
     // Lists and views.
     Train, Contracts, View, Left, Right, Map, Home,
     // Time and the game.
@@ -29,7 +29,7 @@ internal sealed record Art(string Tint, Action<Pen> Paint, float Side = 28);
 // card can show it. Shapes differ, so that color is never needed to tell two apart.
 internal static class Pictures
 {
-    private const string Cream = "f2ead8", Track = "a9d3a4", Salmon = "f0917c", Yellow = "f6cf62", Blue = "86cfe8", Lilac = "a9b4ec", Orange = "f0964a";
+    private const string Cream = "f2ead8", Track = "a9d3a4", Salmon = "f0917c", Yellow = "f6cf62", Blue = "86cfe8", Lilac = "a9b4ec", Orange = "f0964a", Earth = "d9b27c";
 
     private static readonly Dictionary<Picture, Art> all = new()
     {
@@ -79,6 +79,41 @@ internal static class Pictures
             p.Box(p.Ink, 9, 13, 10, 9);
             p.Box(p.Back, 10.8f, 14.8f, 6.4f, 3);
             p.Box(p.Ink, 1, 25.4f, 26, 1.8f);
+        }),
+        // A hill with a spade in it.
+        [Picture.Land] = new(Earth, p =>
+        {
+            p.Fill(p.Ink, 0, 25, 7, 16, 14, 13, 21, 16, 28, 25);
+            p.Line(p.Back, 5, 14, 5, 14, 19);
+            p.Line(p.Ink, 2.6f, 14, 3, 14, 13);
+            p.Box(p.Ink, 10, 1, 8, 2.6f);
+            p.Fill(p.Color(Orange), 10, 11, 18, 11, 18, 17, 14, 21, 10, 17);
+        }),
+        // A slope that was cut and filled to a level step.
+        [Picture.Level] = new(Earth, p =>
+        {
+            p.Fill(p.Ink, 1, 26, 6, 15, 21, 15, 21, 26);
+            p.Fill(p.Ink, 21, 26, 21, 15, 27, 3, 27, 26);
+            p.Line(p.Color(Orange), 3, 4, 10.5f, 20, 10.5f);
+        }),
+        [Picture.Higher] = new(Earth, p =>
+        {
+            p.Box(p.Ink, 3, 22, 22, 4);
+            p.Box(p.Ink, 12, 9, 4, 10);
+            p.Fill(p.Ink, 14, 2, 21, 11, 7, 11);
+        }),
+        [Picture.Lower] = new(Earth, p =>
+        {
+            p.Box(p.Ink, 3, 2, 22, 4);
+            p.Box(p.Ink, 12, 9, 4, 10);
+            p.Fill(p.Ink, 14, 26, 7, 17, 21, 17);
+        }),
+        // The old hill comes back over the level step.
+        [Picture.Restore] = new(Earth, p =>
+        {
+            p.Box(p.Ink, 1, 22, 26, 4);
+            p.Arc(p.Ink, 3.4f, 14, 19, 9, 1.05f, 1.85f);
+            p.Fill(p.Color(Orange), 26, 19, 17.5f, 17, 25, 9);
         }),
         [Picture.Grip] = new(Cream, p =>
         {

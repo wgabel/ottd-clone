@@ -10,7 +10,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 21;
+    public const int SaveVersion = 22;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -179,6 +179,9 @@ public sealed class Session
             ["track", "double", "straight", var x, var y, var u, var v] => Railway.PlaceDoubleStraight(Point(x, y), Point(u, v)),
             ["track", "double", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceDoubleCurve(Point(x, y), Point(u, v), Point(s, t)),
             ["track", "undo"] => Railway.Undo(),
+            ["land", "level", var x, var y, var u, var v] => Railway.Level(Point(x, y), Point(u, v)),
+            ["land", "level", var x, var y, var u, var v, var metres] => Railway.Level(Point(x, y), Point(u, v), int.Parse(metres)),
+            ["land", "restore", var x, var y, var u, var v] => Railway.RestoreLand(Point(x, y), Point(u, v)),
             ["signal", "add", var x, var y] => Railway.AddSignal(Point(x, y)),
             ["signal", "add", var x, var y, "--towards", var u, var v] => Railway.AddSignal(Point(x, y), Point(u, v)),
             ["signal", "turn", var x, var y] => Railway.TurnSignal(Point(x, y)),

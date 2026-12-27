@@ -1,0 +1,15 @@
+# A dam for track across level land, and how to take it away again. Without the complete game earth costs nothing.
+world create --seed 12345 --mountains flat --craters none --hills none --lakes none
+
+# Three metres above the plain. The edges need a few metres more on every side.
+land check level 0 0 200 48 3
+land level 0 0 200 48 3
+land show 100 24
+
+# Track in open ground begins on the land, so it lies on the dam. Land under track cannot change.
+track build 10 24 190 24
+land check restore 0 0 200 48
+
+track undo
+land restore 0 0 200 48
+land show 100 24

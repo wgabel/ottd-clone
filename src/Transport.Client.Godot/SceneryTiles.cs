@@ -67,6 +67,9 @@ internal partial class SceneryTiles : Node3D
     // What is in the picture, in tiles.
     private Rect2 picture;
 
+    // Metres from a corner of the land up to which the picture reads it.
+    private const double Noticed = 4 * Relief.Cell;
+
     private static long Cell(double metres) => (long)Math.Floor(metres / Size);
 
     public int Trees => tiles.Values.Sum(t => t.Trees);
@@ -192,7 +195,23 @@ internal partial class SceneryTiles : Node3D
         // The workshop shapes the same world in another way. Old tiles stay in sight until the new ones are ready.
         bool reshaped = !other && (relief.Recipe != land.Recipe || gullies != (carving ?? GullyRecipe.Game));
         if (reshaped) foreach (var tile in tiles.Values) tile.Stale = true;
-        if (!edited && !reshaped && next == range && tiles.Count > 0) return;
+        // Earth that the player moved changes the tiles around it. The first hollow or hill of a flat world changes them all.
+        bool whole = !other && !reshaped && (relief.IsFlat != land.IsFlat || relief.Lowest < 0 != land.Lowest < 0);
+        if (whole) edited = true;
+        if (whole) foreach (var tile in tiles.Values) tile.Stale = true;
+        if (!other && !reshaped && !whole)
+            foreach (var (i, j) in land.Differences(relief))
+            {
+                double x = i * (double)Relief.Cell, y = j * (double)Relief.Cell;
+                for (long b = Cell(y - Noticed); b <= Cell(y + Noticed); b++)
+                for (long a = Cell(x - Noticed); a <= Cell(x + Noticed); a++)
+                    if (tiles.TryGetValue((a, b), out var tile)) tile.Stale = true;
+            }
+        if (!edited && !reshaped && next == range && tiles.Count > 0)
+        {
+            relief = land;
+            return;
+        }
         if (other)
             foreach (var key in tiles.Keys.ToArray()) Drop(key);
         (world, relief, gullies, built, places, range) = ((seed, pineForest, shape), land, carving ?? GullyRecipe.Game, paths, around, next);

@@ -84,14 +84,35 @@ Later: tunnels. Not decided: bridges and rivers.
 
 ### Shaping land
 
-Approved by the project owner on 2026-12-27. Not built yet.
+Approved by the project owner on 2026-12-27 and implemented.
+
+| Field | |
+| --- | --- |
+| Part of | World |
+| Purpose | Make room on a slope for freight yards and track |
+| Is | Land whose height the player has changed |
+| Begins | When the player levels a rectangle |
+| Has | The new height of every corner of the land that was moved |
+| Changes | The height of land, which Track and Freight yard read |
+| Player | Levels land and puts it back |
+| Takes | Steel from connected freight yards |
+| Gives | The steel back when the land is put back |
+| Ends | When the land has its natural height again |
 
 One tool digs, raises and levels. The player drags a rectangle, and the land in it becomes level at the height where the drag began. That height can be moved up or down before confirming. The edges slope back to the land around them.
 
 - **Where:** only on land that can be built on, and not under track, depots, freight yards or places.
 - **How far:** at most 6 m above or below the natural land, the same limit as that of track. Track on shaped land keeps to it too.
 - **Price:** 0.5 t of steel for every 1,000 m³ moved, from a connected freight yard.
-- **Undo:** putting the land back returns the steel.
+- **Undo:** putting the land back returns the steel. A second tool does it for a dragged rectangle, and shaped land around it slopes towards it.
+
+These details came up while building it. The owner has not confirmed them yet:
+
+- Land is not connected to anything, so the yards connected to the nearest track pay. Without a yard the returned steel becomes spare track, as with removed track.
+- The price is that of all shaped land together in whole tonnes. Two small edits never cost more than one large one.
+- Edges rise or fall by half a metre on every metre. Moving earth neither makes rock nor takes it away.
+- Rectangles end on the 8 m grid of the land. One rectangle is at most 512 m long and wide, which only keeps one command small.
+- Trees and [scattered buildings](#outskirts) make way for shaped land and come back with the natural land. The middle of a place never does.
 
 Not included: tunnels, bridges, making lakes and blasting rock.
 

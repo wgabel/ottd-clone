@@ -8,7 +8,7 @@ public sealed partial class Railway
 {
     // One tonne of steel makes this much track.
     public const long TrackPerSteel = 100_000;
-    // Track may lie this far from the natural land for nothing. Every further metre adds so many percent to its price.
+    // Track may lie this far from the land for nothing. Every further metre adds so many percent to its price.
     private const long FreeDiggingMm = 1000;
     private const int DiggingPercent = 50;
     public const int WagonSteel = 5, LocomotiveSteel = 20;

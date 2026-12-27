@@ -36,14 +36,14 @@ public partial class BuildOverlay : Node2D
     // Places where the chosen tool can work.
     public void Mark(IEnumerable<(RailPose Pose, double Height)> places) => marks = [.. places.Select(p => Lift(p.Pose, p.Height))];
     // The borders of the ground of actors, in pairs of ends. A yard serves an actor if its middle stands inside.
-    private (Industry Industry, int Actors, Vector3[] Ends)? borders;
+    private (Industry Industry, Relief Land, int Actors, Vector3[] Ends)? borders;
     private bool bordered;
     public void Borders(Railway? railway)
     {
         bordered = railway != null;
-        if (railway?.Industry is not { } industry || borders is { } known && known.Industry == industry && known.Actors == industry.Actors.Length) return;
+        if (railway?.Industry is not { } industry || borders is { } known && known.Industry == industry && known.Land == railway.Land && known.Actors == industry.Actors.Length) return;
         Vector3 On((double X, double Y) p) => new((float)p.X, (float)railway.Land.At(p.X, p.Y).Height + 0.5f, (float)p.Y);
-        borders = (industry, industry.Actors.Length, [.. industry.Actors.SelectMany(a => industry.GroundOf(a).Border()).SelectMany(l => new[] { On(l.From), On(l.To) })]);
+        borders = (industry, railway.Land, industry.Actors.Length, [.. industry.Actors.SelectMany(a => industry.GroundOf(a).Border()).SelectMany(l => new[] { On(l.From), On(l.To) })]);
     }
     // The outline of a yard that is being placed or pointed at, and the tracks where trains could stop once it or new track is built.
     private (Vector3[] Corners, bool Allowed)? yard;
@@ -51,6 +51,10 @@ public partial class BuildOverlay : Node2D
     public int FloorsShown => floors.Length;
     public void Outline(Yard? shown = null, bool allowed = true) => yard = shown == null ? null : ([.. shown.Corners.Select(c => Lift(c, shown.HeightMm / 1000d))], allowed);
     public void Floors(RailMap map, IEnumerable<YardTrack> tracks) => floors = [.. tracks.Select(t => map.Along(t, 16).Select(p => Lift(p.Pose, p.HeightMm / 1000d)).ToArray())];
+    // The border of land that is being shaped, at its new height, with stakes down or up to the land as it is.
+    private (Vector3[] Line, Vector3[] Land, bool Allowed)? earth;
+    public void Earth(Railway railway, LandPlan? plan) => earth = plan is not { Outline.IsEmpty: false } ? null :
+        ([.. plan.Outline.Select(p => Lift(new(p.X, p.Y, 0), p.HeightMm / 1000d))], [.. plan.Outline.Select(p => Lift(new(p.X, p.Y, 0), railway.Land.At(p.X, p.Y).Height))], plan.Valid);
     private Railway railway = null!;
     private ImmutableArray<(Vector3[] Line, int Color)> lines = [];
     private ImmutableArray<(Vector3 At, Vector3 Ahead, RailSignal Signal)> signals = [];
@@ -207,6 +211,21 @@ public partial class BuildOverlay : Node2D
             Vector2[] points = [.. corners.Append(corners[0]).Select(p => camera.UnprojectPosition(p))];
             DrawPolyline(points, Ink, 6, true);
             DrawPolyline(points, allowed ? Joined : Ui.Refused, 3, true);
+        }
+        if (earth is var (border, ground, fine))
+        {
+            Vector2[] points = [.. border.Select(p => camera.UnprojectPosition(p))], feet = [.. ground.Select(p => camera.UnprojectPosition(p))];
+            var tint = fine ? Ui.Allowed : Ui.Refused;
+            // Stakes too close to tell apart are left out.
+            int every = Mathf.Max(1, Mathf.CeilToInt(10 / Mathf.Max(0.1f, points[0].DistanceTo(points[1]))));
+            for (int i = 0; i < points.Length; i += every)
+            {
+                DrawLine(points[i], feet[i], Ink, 4, true);
+                DrawLine(points[i], feet[i], tint, 2, true);
+            }
+            DrawPolyline(points, Ink, 7, true);
+            DrawPolyline(points, tint, 4, true);
+            DrawPrice();
         }
         // The loading floor with a bar where the front of a train stops at either end.
         foreach (var floor in floors)

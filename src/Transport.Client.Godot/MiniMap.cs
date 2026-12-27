@@ -42,9 +42,10 @@ internal partial class MiniMap : Control
         railway = game;
         Visible = !game.Industry.Actors.IsEmpty;
         if (!Visible) return;
-        if (!ReferenceEquals(land, game.Land))
+        if (!ReferenceEquals(land, game.Natural))
         {
-            land = game.Land;
+            // Shaped land is too small to see here.
+            land = game.Natural;
             var places = game.Industry.Actors.Select(a => new Vector2(a.X, a.Y)).ToArray();
             var box = new Rect2(places[0], Vector2.Zero);
             foreach (var place in places) box = box.Expand(place);

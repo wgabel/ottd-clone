@@ -104,7 +104,12 @@ internal static class Views
     internal static void Land(Railway railway, BuildPoint point)
     {
         var land = railway.Land.At(point.X, point.Y);
-        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} rock={land.Rock} water={land.Water} ground_of={railway.Industry.At(point.X, point.Y)?.Id.ToString() ?? "none"}");
+        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} natural_height_m={railway.Natural.At(point.X, point.Y).Height:F3} rock={land.Rock} water={land.Water} ground_of={railway.Industry.At(point.X, point.Y)?.Id.ToString() ?? "none"}");
+    }
+
+    internal static void LandPlan(Railway railway, LandPlan plan)
+    {
+        Console.WriteLine($"valid={plan.Valid} corners={plan.Moves.Length} dug_m3={plan.Dug} raised_m3={plan.Raised} deepest_m={Metres(plan.DeepestMm)} highest_m={Metres(plan.HighestMm)}{(railway.Rules.Industry ? $" steel_t={plan.Steel} steel_at_hand_t={plan.SteelAtHand}" : "")} reason=\"{plan.Error ?? "none"}\"");
     }
 
     private static string Metres(long mm) => $"{mm / 1000m:F3}";
