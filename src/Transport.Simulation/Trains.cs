@@ -24,6 +24,13 @@ public sealed record Stop(int Yard, ImmutableArray<Resource> Unload, ImmutableAr
 // Part of the way of one train, always a whole piece of the map. Runs backward along its track when ToMm is smaller.
 public readonly record struct TrainLeg(int Track, long FromMm, long ToMm);
 
+// One wagon with the goods in it, as (resource, tonnes).
+public sealed record WagonView(WagonKind Kind, ImmutableArray<(Resource Resource, int Tonnes)> Goods)
+{
+    public int Tonnes => Goods.Sum(g => g.Tonnes);
+    public int Room => Industry.WagonLoad - Tonnes;
+}
+
 // What anyone may see of a train. WaitingBlock is the occupied block that keeps a standing train from moving.
 public sealed record TrainView(int Id, bool Locomotive, ImmutableArray<int> Cars, long LengthMm, TrainMode Mode, int? Depot, int? Destination,
     long SpeedUm, ImmutableArray<int> Blocks, int? WaitingBlock, long WaitTicks)
@@ -52,6 +59,38 @@ public sealed record TrainView(int Id, bool Locomotive, ImmutableArray<int> Cars
     // Cars counts wagons by kind.
     public int Wagons => Cars.Sum();
     public int Capacity => Wagons * Industry.WagonLoad;
+    // The wagons from front to back, in the order of their kinds. A train knows only how much it carries of each resource.
+    // Those of one kind fill from the front, one resource after another, so one wagon can hold the end of one and the start of the next.
+    public ImmutableArray<WagonView> Contents
+    {
+        get
+        {
+            var all = ImmutableArray.CreateBuilder<WagonView>(Wagons);
+            foreach (var kind in Industry.WagonKinds)
+            {
+                var carried = Industry.Resources.Where(r => Industry.WagonFor(r) == kind).ToArray();
+                int next = 0, left = Cargo[(int)carried[0]];
+                for (int i = 0; i < Cars[(int)kind]; i++)
+                {
+                    var goods = ImmutableArray.CreateBuilder<(Resource, int)>();
+                    for (int room = Industry.WagonLoad; room > 0;)
+                    {
+                        if (left == 0)
+                        {
+                            if (++next >= carried.Length) break;
+                            left = Cargo[(int)carried[next]];
+                            continue;
+                        }
+                        int put = Math.Min(room, left);
+                        goods.Add((carried[next], put));
+                        (room, left) = (room - put, left - put);
+                    }
+                    all.Add(new(kind, goods.ToImmutable()));
+                }
+            }
+            return all.MoveToImmutable();
+        }
+    }
     // Coal in the locomotive, in tonnes. Without any it crawls.
     public double Coal { get; init; }
     // How much higher the front is than the rear, in percent of the length. Negative on the way down.

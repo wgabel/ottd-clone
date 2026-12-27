@@ -23,12 +23,20 @@ public readonly record struct Place(string Kind, int Id, int X, int Y, int Size)
 // stand anywhere on them, and the buildings in the way are gone for as long as the track is there.
 //
 // A place is divided into plots and takes those that are easiest to reach from its middle, where one metre up or down counts
-// as much as 20 m on the level. So it is round on a plain, long and narrow on a slope, and bends with a hill. It is a formula of
-// the seed and the land, and nothing is saved.
+// as much as 20 m on the level. So it is long and narrow on a slope and bends with a hill. Some ground is easier to cross than
+// other ground, which gives a place arms and bays. Chance makes each plot seem farther away than it is, and more so the farther it
+// is, so buildings stand close together near the middle and get rare farther out. It is a formula of the seed and the land, and
+// nothing is saved.
 public static class Outskirts
 {
     // Side of a plot, and how many metres on the level one metre of height counts for.
     private const double Side = 16, Climb = 20;
+    // How much farther away chance makes a plot at most, as a share of the way to it. Plots closer than the last one divided by
+    // one more than this are all taken, and from there on they get rarer.
+    private const double Scatter = 1.2;
+    // How hard easy and difficult ground is to cross, and the size of such patches in plots.
+    private const double Easy = 0.5, Hard = 1.8;
+    private const int Patch = 5;
     // The middle of a place ends before the first plot. Height of one step between two rows.
     private const double Middle = 52;
     public const double Step = 3;
@@ -40,7 +48,7 @@ public static class Outskirts
     private const double Free = 6.5, Gentle = 0.025;
     private const int MostGrown = 10;
 
-    // Radius on level ground, how much each step of growth adds, and what is built with which weight.
+    // Radius that a round place without gaps would have on level ground, how much each step of growth adds, and what is built with which weight.
     private sealed record Style(int Radius, int Growth, params (Building Building, int Weight)[] Mix);
     private static readonly Dictionary<string, Style> Styles = new()
     {
@@ -54,7 +62,7 @@ public static class Outskirts
         ["Wreck"] = new(60, 0, (Building.Plates, 40), (Building.Tents, 35), (Building.Huts, 25))
     };
 
-    // How far a place reaches on level ground.
+    // About how far a place reaches on level ground. Single buildings stand farther out.
     public static int Radius(string kind, int size) => Styles.TryGetValue(kind, out var style) ? style.Radius + style.Growth * Math.Min(size, MostGrown) : 0;
 
     // Steps to a neighbour in sixteen directions, so that a place on a plain comes out round.
@@ -82,12 +90,13 @@ public static class Outskirts
         while (queue.TryDequeue(out var at, out double cost))
         {
             if (!done.Add(at)) continue;
-            ready.Add((at.I, at.J, cost + 14 * Own(at.I, at.J).NextDouble()));
+            ready.Add((at.I, at.J, cost * (1 + Scatter * Own(at.I, at.J).NextDouble())));
             foreach (var (i, j) in Ways)
             {
                 var next = (I: at.I + i, J: at.J + j);
                 if (Math.Abs(next.I) > half || Math.Abs(next.J) > half || done.Contains(next) || Height(next) is not { } there) continue;
-                double sum = cost + Side * double.Hypot(i, j) + Climb * Math.Abs(there - (Height(at) ?? there));
+                var (a, b) = (Local(at.I, at.J), Local(next.I, next.J));
+                double sum = cost + double.Hypot(b.X - a.X, b.Y - a.Y) * Ground(b.X, b.Y) + Climb * Math.Abs(there - (Height(at) ?? there));
                 if (costs.TryGetValue(next, out double known) && known <= sum) continue;
                 costs[next] = sum;
                 queue.Enqueue(next, sum);
@@ -98,7 +107,8 @@ public static class Outskirts
         foreach (var (i, j, _) in ready.OrderBy(r => r.Cost).ThenBy(r => r.I).ThenBy(r => r.J))
         {
             if (taken == wanted) yield break;
-            double px = i * Side, py = j * Side, far = double.Hypot(px, py);
+            var (px, py) = Local(i, j);
+            double far = double.Hypot(px, py);
             if (far < Middle || far > reach - Corner || marks.Any(line => Covers(line, px, py))) continue;
             var (x, y) = World(i, j);
             if (!Open(x, y)) continue;
@@ -110,7 +120,7 @@ public static class Outskirts
             double height = land.At(x, y).Height, gx = (land.At(x + 8, y).Height - land.At(x - 8, y).Height) / 16, gy = (land.At(x, y + 8).Height - land.At(x, y - 8).Height) / 16, slope = double.Hypot(gx, gy);
             if (slope < Gentle)
             {
-                yield return new(x + 3 * random.NextDouble() - 1.5, y + 3 * random.NextDouble() - 1.5, angle + random.Next(4) * Math.PI / 2 + 0.24 * random.NextDouble() - 0.12, building, tint);
+                yield return new(x + 5 * random.NextDouble() - 2.5, y + 5 * random.NextDouble() - 2.5, angle + random.Next(4) * Math.PI / 2 + 0.7 * random.NextDouble() - 0.35, building, tint);
                 continue;
             }
             // Rows follow the hill. A building that would stand on the wall between two rows moves into the closer one.
@@ -121,7 +131,23 @@ public static class Outskirts
         }
 
         Random Own(int i, int j) => new(unchecked((int)((seed ^ (uint)place.Id * 0x9e3779b1u) * 0x2c1b3c6du ^ (uint)i * 0x85ebca77u ^ (uint)j * 0xc2b2ae3du)));
-        (double X, double Y) World(int i, int j) => (place.X + (i * cos + j * sin) * Side, place.Y + (j * cos - i * sin) * Side);
+        // Metres from the middle before the place is turned. Each row is shifted by its own amount, so that no streets run straight through.
+        (double X, double Y) Local(int i, int j) => ((i + (j == 0 ? 0 : Own(1000, j).NextDouble() - 0.5)) * Side, j * Side);
+        (double X, double Y) World(int i, int j)
+        {
+            var (px, py) = Local(i, j);
+            return (place.X + px * cos + py * sin, place.Y + py * cos - px * sin);
+        }
+        // Changes smoothly from patch to patch.
+        double Ground(double px, double py)
+        {
+            double u = px / (Patch * Side), v = py / (Patch * Side);
+            int a = (int)Math.Floor(u), b = (int)Math.Floor(v);
+            (u, v) = (u - a, v - b);
+            (u, v) = (u * u * (3 - 2 * u), v * v * (3 - 2 * v));
+            double At(int i, int j) => Own(2000 + i, j).NextDouble();
+            return Easy + (Hard - Easy) * ((At(a, b) * (1 - u) + At(a + 1, b) * u) * (1 - v) + (At(a, b + 1) * (1 - u) + At(a + 1, b + 1) * u) * v);
+        }
         double? Height((int I, int J) at)
         {
             if (heights.TryGetValue(at, out var known)) return known;

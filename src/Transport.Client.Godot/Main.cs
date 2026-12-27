@@ -153,6 +153,7 @@ public partial class Main : Node3D
             if (at is { } pose) { Face(pose.X, pose.Y); PositionCamera(); }
         };
         inspector.Order = Apply;
+        inspector.Models = models;
         inspector.Created += () => inspector.Choose(trains[^1].Id, null);
         upper.PauseToggled += () => paused = !paused;
         upper.SpeedChosen += chosen => { speed = chosen; paused = false; };

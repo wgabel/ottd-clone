@@ -117,7 +117,7 @@ The owner chose this look on 2026-12-26 with five example pictures: distinct, de
 - Around the landmark stands a crowd of small sheds, awnings, fences, barrels and wires. Never a few large boxes alone.
 - An actor changes the land around it. Slag runs out of a steelworks, soot lies around a coal mine, red mud runs from an iron mine, old fields surround a farm, and a wreck lies at the end of the furrow it made. Roads lead away from most of them.
 - These marks reach about 100 m and are only paint. The player can build on them. Nothing decorative grows on slag, soot, red mud and the furrow.
-- Models of the middle stay within 41 m, because track may pass at 45 m. Around it stand smaller buildings in rows along the hill, see [outskirts](GAME_DESIGN.md#outskirts). They are as large as buildings are beside a train and never taller than the landmark. Each fits a plot of 16 m and is at most 9 m deep, except fields.
+- Models of the middle stay within 41 m, because track may pass at 45 m. Around it stand smaller buildings in rows along the hill, dense near the middle and scattered farther out, see [outskirts](GAME_DESIGN.md#outskirts). They are as large as buildings are beside a train and never taller than the landmark. Each fits a plot of 16 m and is at most 9 m deep, except fields.
 - Actors show their front to where the camera stands when a game begins.
 - Molten slag glows orange, never red. It is the only strong glow besides lamps and lit windows.
 
@@ -149,6 +149,7 @@ How it is built:
 - `IconButton.cs` is the only button with an icon: round in bars, square in windows and a row in menus and in the bar at the top. What is chosen or open is gold.
 - `PopupWindow` is every window, menu and message. Set `Title`, `Subtitle` and `Image` and fill `Body`. Paper windows open at the same place, one at a time. Menus and messages are dark mist. All of them fit their content and scroll when they are too tall.
 - `RouteList.cs` draws the line of a route and the blocks of its stops. `Ui.Choice` is one of several answers, and `Ui.Strip` the background of what matters most in a window. A window folds its picture away with `ShowsPicture` while the player chooses something on the map.
+- `TrainStrip.cs` draws a train from the side in its window. It uses the models of the map in a small world with a sun of its own, and draws them again only when something changes. It shows only what is not scrolled away, because a train can be very long.
 - `SlideMenu` is a vertical list of small buttons. A menu with tools stays open while the player holds one of them.
 - `SlideBar` is a bar whose buttons slide out menus. It shows one hint where it covers no button.
 - While a card is dragged, a green edge means that the place under it accepts the card and a red one that it does not. The caption says why.
@@ -180,7 +181,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `ActorModels.cs` | The drawings of actors and of the buildings around them |
 | `ActorGround.cs` | The worn ground around actors, as one small picture for each kind that `ground.gdshader` reads |
 | `Workshop.cs` | The panel of both workshops. `MountainDesign.cs` and `CraterDesign.cs` hold their steps and sliders |
-| `Ui.cs`, `Pictures.cs`, `IconButton.cs`, `PopupWindow.cs`, `SlideBar.cs`, `RouteList.cs` | The shared parts of the [interface](#interface) |
+| `Ui.cs`, `Pictures.cs`, `IconButton.cs`, `PopupWindow.cs`, `SlideBar.cs`, `RouteList.cs`, `TrainStrip.cs` | The shared parts of the [interface](#interface) |
 | `GameBar.cs`, `TopBar.cs`, `CardTable.cs` | The two bars and the cards of the player |
 | `Palette.cs` | Every color that a map style changes, by role |
 | `Ink.cs` | Materials, switches of the layers and the texture of brush dabs |

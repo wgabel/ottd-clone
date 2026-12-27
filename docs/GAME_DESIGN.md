@@ -263,10 +263,13 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 
 - The middle of a place is 90 m across and holds its landmark. No track can cross it.
 - Around it lie plots of 16 m. A place takes those that are easiest to reach from its middle, where 1 m up or down counts as much as 20 m on the level. It leaves out rock, water and its own roads and slag.
-- So a place is round on a plain. On a slope it is long and narrow and bends with the hill.
+- On a slope a place is long and narrow and bends with the hill.
+- A place is never a neat circle. Some ground is easier to cross than other ground, which gives it arms and bays. Buildings stand close together near the middle and get rarer farther out, with single ones at the edge. The owner asked for this on 2026-12-27.
 - On slopes buildings stand in rows on steps 3 m high, with walls and stairs between them. The middle stands on level ground with a steep edge. Only the picture shows these steps. The rules read the natural land.
 - Track, freight yards, depots and signals may stand on outskirts. The buildings in the way disappear, which costs nothing, and return when the track is removed. Production does not change.
 - The layout is fixed when the world begins and is never saved. A city uses more of it with each step of growth.
+
+The sizes are rough, because the edge is uneven and single buildings stand farther out.
 
 | Place | Size on level land | Outskirts |
 | --- | --- | --- |
@@ -323,6 +326,7 @@ Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and 
 - A train has at most one locomotive for now.
 - A train without a locomotive still exists but cannot leave the depot.
 - Locomotives differ in statistics such as speed, acceleration and power. A more powerful one can pull more tonnes of cargo. The first locomotive reaches 36 km/h in 20 seconds and brakes within 50 m. The load matters only when [climbing](#climbing).
+- The window of a train shows every vehicle and what is in it, approved on 2026-12-27. The game stores only how much a train carries of each resource. For the picture, wagons of one kind fill from front to back, one resource after another, so one wagon can hold two kinds. This never affects the game, and the map shows the same.
 - A depot stands at an open end of track and holds any number of trains. It can be removed only when empty. Depots cost nothing. Locomotives and wagons [cost steel](#trade-steel-and-people).
 - A train inside a depot occupies no track. It leaves when the first block is free. It always leaves front first, so a depot at the end of a line also lets trains turn round.
 

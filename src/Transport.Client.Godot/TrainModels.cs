@@ -85,12 +85,7 @@ internal partial class TrainModels : Node3D
             if (t.Depot != null) continue;
             long behind = (long)(t.SpeedUm * (1 - fraction) / 1000);
             Vector3? name = null;
-            // Wagons stand in the order of their kinds. Those of one kind fill from the front, one resource after another.
-            var order = Industry.WagonKinds.SelectMany(kind =>
-            {
-                int[] full = [.. Industry.Resources.Where(r => Industry.WagonFor(r) == kind).SelectMany(r => Enumerable.Repeat((int)r, (t.Cargo[(int)r] + Industry.WagonLoad - 1) / Industry.WagonLoad))];
-                return Enumerable.Range(0, t.Cars[(int)kind]).Select(i => (Kind: (int)kind, Load: i < full.Length ? full[i] : -1));
-            }).ToArray();
+            var order = t.Contents;
             for (int car = 0; car < t.Wagons + 1; car++)
             {
                 long middle = behind + car * length + length / 2;
@@ -100,9 +95,8 @@ internal partial class TrainModels : Node3D
                 double angle = Math.Atan2(front.Y - rear.Y, front.X - rear.X);
                 float climb = MathF.Atan2((high - low) / 1000f, (float)double.Hypot(front.X - rear.X, front.Y - rear.Y));
                 var pose = new Transform3D(new Basis(Vector3.Up, -(float)angle) * new Basis(Vector3.Back, climb) * Basis.FromScale(new(stretch, 1, 1)), at);
-                (car == 0 ? poses[(t.Id - 1) % Liveries.Length] : cars[order[car - 1].Kind]).Add(pose);
-                // Nobody sees into a covered wagon.
-                if (car > 0 && order[car - 1] is { Load: >= 0, Kind: not (int)WagonKind.Covered }) heaps[order[car - 1].Load].Add(pose);
+                (car == 0 ? poses[(t.Id - 1) % Liveries.Length] : cars[(int)order[car - 1].Kind]).Add(pose);
+                if (car > 0) foreach (var (r, heap) in Heaps(order[car - 1], pose)) heaps[(int)r].Add(heap);
                 vehicles.Add((t.Id, at + Vector3.Up * 2, pose.Basis.X * ModelLength / 2));
                 name ??= at;
             }
@@ -114,6 +108,25 @@ internal partial class TrainModels : Node3D
         for (int i = 0; i < engines.Length; i++) Show(engines[i], poses[i]);
         for (int i = 0; i < wagons.Length; i++) Show(wagons[i], cars[i]);
         for (int i = 0; i < loads.Length; i++) Show(loads[i], heaps[i]);
+    }
+
+    // The same models for a picture of a train in a window.
+    public Mesh EngineOf(int train) => meshes[(train - 1) % Liveries.Length].Near;
+    public Mesh WagonOf(WagonKind kind) => meshes[Liveries.Length + (int)kind].Near;
+    public Mesh LoadOf(Resource resource) => loads[(int)resource].Multimesh.Mesh;
+
+    // The goods that show on a wagon. Several kinds share its length by weight. Nobody sees into a covered wagon.
+    public static IEnumerable<(Resource Resource, Transform3D Pose)> Heaps(WagonView wagon, Transform3D pose)
+    {
+        if (wagon.Kind == WagonKind.Covered) yield break;
+        const float bed = 11.6f;
+        float all = wagon.Tonnes, front = bed / 2;
+        foreach (var (resource, tonnes) in wagon.Goods)
+        {
+            float share = tonnes / all;
+            yield return (resource, pose * new Transform3D(Basis.FromScale(new(share, 1, 1)), new(front - share * bed / 2, 0, 0)));
+            front -= share * bed;
+        }
     }
 
     // Depots stand out while the player chooses one, and fade while the player chooses a yard.

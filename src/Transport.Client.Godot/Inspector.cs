@@ -35,13 +35,18 @@ internal partial class Inspector : PopupWindow
     private int scrolled, settling;
     // What the controls were built for. They stay in place while only the text changes, so that a click never misses.
     private string built = "";
+    // The train as a picture. It stays when the other controls are built anew, so that it never flickers or scrolls back.
+    private readonly TrainStrip vehicles = new();
+    public TrainModels Models { set => vehicles.Models = value; }
     private bool sure;
 
     public override void _Ready() => Closed += () => Choose(null, null);
+    public override void _ExitTree() { if (!vehicles.IsInsideTree()) vehicles.Free(); }
 
     public void Choose(int? train, int? depot, int? actor = null, int? yard = null)
     {
         (Train, Depot, Actor, Yard, sure, built, scrolled) = (train, depot, actor, yard, false, "", 0);
+        vehicles.Reset();
         StopPicking();
         if (train == null && depot == null && actor == null && yard == null) Close();
     }
@@ -86,7 +91,9 @@ internal partial class Inspector : PopupWindow
             Write(doing, now);
             Write(detail, more);
             detail.Visible = more != "";
-            Write(status, Describe(train, stops.Length > 0, railway.Rules.Industry));
+            Write(status, Describe(train, railway.Rules.Industry));
+            status.Visible = status.Text != "" && !PicksYards && !PicksDepot;
+            vehicles.Display(train, railway.Rules.Industry);
         }
         else if (Depot is { } number)
         {
@@ -237,7 +244,7 @@ internal partial class Inspector : PopupWindow
     {
         if (built == wanted) return;
         built = wanted;
-        foreach (var child in Body.GetChildren()) { Body.RemoveChild(child); child.QueueFree(); }
+        foreach (var child in Body.GetChildren()) { Body.RemoveChild(child); if (child != vehicles) child.QueueFree(); }
         (route, line) = (null, null);
         blocks.Clear();
         live.Clear();
@@ -333,6 +340,7 @@ internal partial class Inspector : PopupWindow
         status.Visible = !PicksYards && !PicksDepot;
         if (PicksYards) { Body.AddChild(status); BuildEditor(t, id, stops); return; }
         if (PicksDepot) { Body.AddChild(status); BuildDepots(others); return; }
+        if (t.Locomotive || t.Wagons > 0) Body.AddChild(vehicles);
         BuildOrders(t, id, parked, others);
         Body.AddChild(status);
         if (stops.Length > 0 && t.Mode != TrainMode.Crashed) BuildRoute(t, stops);
@@ -563,17 +571,13 @@ internal partial class Inspector : PopupWindow
         };
     }
 
-    private static string Describe(TrainView t, bool yards, bool game)
+    private static string Describe(TrainView t, bool game)
     {
-        string cargo = t.Cargo.Sum() == 0 ? yards && t.Wagons > 0 ? $"Empty, room for {t.Capacity} t\n" : "" :
-            $"{string.Join(", ", t.Cargo.Select((c, r) => (c, r)).Where(c => c.c > 0).Select(c => $"{c.c} t of {((Resource)c.r).Name()}"))}, room for {t.Capacity} t\n";
-        if (game) cargo += t.Coal > 0 ? $"Coal for {t.Coal * Railway.KilometresPerTonne:0.#} km\n" : "Out of coal, so it crawls. It takes coal at any stop that has some\n";
-        string parts = t.Depot != null && t.Mode != TrainMode.Running ? "" : $"{t.Wagons} {(t.Wagons == 1 ? "wagon" : "wagons")}, {t.LengthMm / 1000.0:F0} m{(t.SpeedUm > 0 ? $", {Speed(t)}" : "")}\n";
+        string coal = game && t.Locomotive && t.Coal <= 0 ? "Out of coal, so it crawls\n" : "";
+        string parts = t.Depot != null && t.Mode != TrainMode.Running ? "" : $"{t.Wagons} {(t.Wagons == 1 ? "wagon" : "wagons")}, {t.LengthMm / 1000.0:F0} m{(t.SpeedUm > 0 ? $", {Goods.Speed(t)}" : "")}\n";
         string occupied = t.Blocks.IsEmpty ? "" : $"This train occupies block {string.Join(", ", t.Blocks.Select(b => b + 1))}";
-        return (parts + cargo + occupied).TrimEnd('\n');
+        return (parts + coal + occupied).TrimEnd('\n');
     }
-
-    private static string Speed(TrainView t) => $"{t.SpeedUm * GameTime.TicksPerSecond * 36 / 10_000_000.0:F0} km/h{(Math.Abs(t.Slope) < 0.05 ? "" : $", {(t.Slope > 0 ? "up" : "down")} {Math.Abs(t.Slope):F1}%")}";
 
     private void Header(string title)
     {

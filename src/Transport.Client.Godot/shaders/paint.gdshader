@@ -9,6 +9,8 @@ global uniform float glow;
 uniform vec3 sun;
 // Standing things take their texture from the ground they stand on. Moving ones carry it along.
 uniform bool standing = false;
+// A picture in a window lies under no cloud.
+uniform bool posed = false;
 varying vec3 at;
 varying vec3 facing;
 varying vec3 local;
@@ -63,7 +65,7 @@ void fragment() {
 	vec3 dark = mix(c * tone_shade * 0.92, tone_deep, 0.42) * (k < -0.52 ? 0.62 : 1.0);
 	vec3 bright = k > 0.36 ? c * vec3(1.24, 1.07, 0.95) + vec3(0.05, 0.015, 0.0) : k > 0.02 ? c * vec3(0.86, 0.77, 0.82) : dark;
 	if (kind == 7) { dark = c; bright = c; }
-	float open = soft > 0.0 ? open_sky(land) : 1.0;
+	float open = soft > 0.0 && !posed ? open_sky(land) : 1.0;
 	if (kind != 7) { dark *= daylight(open); bright *= daylight(open); }
 	if (shine && gloss > 0.0 && open > 0.25 && dot(n, day) > 0.02) {
 		// Dry brush marks. Where they lie belongs to the surface. The angle to the sun only decides how many of them show.
