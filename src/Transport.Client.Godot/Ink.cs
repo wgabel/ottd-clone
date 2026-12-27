@@ -33,6 +33,9 @@ internal static class Ink
         return paint;
     }
 
+    // Paint for a picture in a window. It has its own sun, and clouds of the map do not darken it.
+    public static ShaderMaterial Posed(Vector3 sun) => Material("paint", 0, ("standing", false), ("sun", sun), ("posed", true));
+
     public static ShaderMaterial Strokes(bool standing, Vector3 sway = default) => Material("ink", -4, ("standing", standing), ("sway", sway));
     public static ShaderMaterial Glints() => Material("glint", -3, ("sun", Sun));
     public static ShaderMaterial Ground() => Material(land, "ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach), ("sun", Sun), ("yard_maps", ActorGround.Maps()));
@@ -54,9 +57,13 @@ internal static class Ink
     // Draws the plain so many metres farther away, behind land that lies below it.
     public static void MovePlain(float metres) => RenderingServer.GlobalShaderParameterSet("behind", metres);
 
+    // Changes whenever the colors of the map do, so that pictures of models in windows are drawn again.
+    public static int Worn { get; private set; }
+
     // Gives the ground, light and shade the colors of a map. Models get theirs when they are made.
     public static void Wear(Palette p)
     {
+        Worn++;
         foreach (var (tone, color) in Tones.Zip([p.Shade, p.Deep, p.Corner, p.Haze])) RenderingServer.GlobalShaderParameterSet(tone, Palette.Paint(color));
         foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash), ("water", p.Water), ("mud", p.Mud), ("sand", p.Sand) })
             land.SetShaderParameter(name, Palette.Paint(colors));

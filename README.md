@@ -27,6 +27,12 @@ You start with a small farm of your own. Beside it are a freight yard with 60 t 
 5. Right click to put the tool down. Click your train and press **Create route**. Then click the freight yards on the map in the order of the trip. **Cargo** shows what the train unloads and loads at a stop and lets you change that.
 6. Press **Save and run**. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
 
+### What a train carries
+
+The window of a train shows it from the side, with the locomotive at the left. Under each wagon stand its goods, a bar and the tonnes, also for covered wagons. Under the locomotive stands its coal. Click a vehicle to read more about it. A long train scrolls sideways.
+
+Wagons of one kind fill from the front, one resource after another, so one wagon can hold the end of the coal and the start of the iron.
+
 ### Routes
 
 A train visits its stops one after another and then starts again at the first. It never reverses, so it needs a depot or a turning loop at each end of its line.
@@ -216,6 +222,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `train stop N`, `train start N` | Brake to a stop, or start and continue. A train that was sent to a depot goes back to its route. |
 | `train remove N` | Take a train off the map. |
 | `train list` | Show each train, its speed and blocks, and what it waits for. |
+| `train show N` | Show each vehicle of a train: the coal of the locomotive and the goods in each wagon. |
 | `route find X Y X2 Y2 [--towards X3 Y3]` | Show the shortest way for a train that only moves forward. |
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
 | `map render [X Y WIDTH]` | Draw the map. |

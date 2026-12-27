@@ -62,6 +62,10 @@ Approved on 2026-12-27 and implemented headlessly, in the CLI and in the Godot c
 
 Approved on 2026-12-27 after the owner tried several versions of the window as a clickable page. Implemented headlessly, in the CLI and in the Godot client, but not tested yet. The [rules](GAME_DESIGN.md#orders) say how a train waits and which order wins. The window shows what the train does, the orders to stop, run and go to a depot, and the stops on a line that leads back to the first one. Freight yards and depots are chosen on the map. A combined wait for a full load with a time limit and one route shared by several trains are not included.
 
+### Train picture
+
+Approved on 2026-12-27. Implemented in the CLI with `train show` and in the Godot client. The window of a train shows its locomotive and wagons [with their contents](GAME_DESIGN.md#4-railway-traffic). The same picture in the window of a depot, and removing or moving single wagons in it, are not included.
+
 ### Sprint 1
 
 Approved on 2026-12-25. Implemented headlessly, in the CLI and in the Godot client. [Sprint 2](#sprint-2) replaced its trade, contracts and goal. It asked whether it is fun to connect places and choose cards that let you connect more. Build a line, deliver, choose a card, build further.
