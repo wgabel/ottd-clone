@@ -144,6 +144,7 @@ public partial class Main : Node3D
         minimap.Chosen += place => { Face(place.X, place.Y); PositionCamera(); };
         upper.NewRequested += () => NewGame((uint)Random.Shared.Next(1, 1_000_000));
         upper.Asked += Tell;
+        upper.TestGoodsWanted += () => Apply("debug", "goods");
         bar.ToolChosen += Hold;
         bar.LayingChosen += Lay;
         bar.DoubleToggled += () => { twice = !twice; Lay(laying, this.corner); };

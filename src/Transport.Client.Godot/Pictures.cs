@@ -12,7 +12,7 @@ internal enum Picture
     // Lists and views.
     Train, Contracts, View, Left, Right, Map, Home,
     // Time and the game.
-    Pause, Play, Menu, New, Open, Save, Report, Options, Close,
+    Pause, Play, Menu, New, Open, Save, Report, Options, Close, Test,
     // Six dots on what can be dragged.
     Grip,
     // Cards.
@@ -42,6 +42,12 @@ internal static class Pictures
                 p.Line(color, width, 5, 6, 23, 23);
                 p.Line(color, width, 23, 6, 5, 23);
             }
+        }),
+        // Only for the button that adds goods for testing.
+        [Picture.Test] = new(Orange, p =>
+        {
+            p.Box(p.Ink, 11, 3, 6, 22);
+            p.Box(p.Ink, 3, 11, 22, 6);
         }),
         [Picture.Signal] = new(Salmon, p =>
         {

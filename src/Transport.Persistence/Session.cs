@@ -10,7 +10,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 22;
+    public const int SaveVersion = 23;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -191,6 +191,7 @@ public sealed class Session
             ["yard", "add", var x, var y] => Railway.AddYard(Point(x, y)),
             ["yard", "remove", var id] => Railway.RemoveYard(int.Parse(id)),
             ["train", "route", var id, .. var yards] => Railway.RouteTrain(int.Parse(id), [.. yards.Select(StopFrom)]),
+            ["debug", "goods"] => Railway.AddTestGoods(),
             ["contract", "accept", var id] => Railway.AcceptContract(int.Parse(id)),
             ["card", "play", var card, "depot", var depot, var kind] => Railway.PlayCardOnDepot(int.Parse(card), int.Parse(depot), Kind(kind)),
             ["card", "take", var card] => Railway.TakeCard(int.Parse(card)),

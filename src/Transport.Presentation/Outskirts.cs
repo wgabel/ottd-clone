@@ -59,7 +59,8 @@ public static class Outskirts
         ["Farm"] = new(120, 0, (Building.Wheat, 48), (Building.Greens, 30), (Building.Orchard, 10), (Building.Garden, 6), (Building.Cottage, 6)),
         ["OwnFarm"] = new(60, 0, (Building.Wheat, 35), (Building.Greens, 30), (Building.Orchard, 20), (Building.Huts, 15)),
         ["ScrapPile"] = new(70, 0, (Building.Cars, 40), (Building.Scrap, 30), (Building.Sheets, 15), (Building.Huts, 15)),
-        ["Wreck"] = new(60, 0, (Building.Plates, 40), (Building.Tents, 35), (Building.Huts, 25))
+        ["Wreck"] = new(60, 0, (Building.Plates, 40), (Building.Tents, 35), (Building.Huts, 25)),
+        ["Stockpile"] = new(60, 0, (Building.Hall, 25), (Building.Timber, 25), (Building.Huts, 25), (Building.Carts, 15), (Building.Garden, 10))
     };
 
     // About how far a place reaches on level ground. Single buildings stand farther out.

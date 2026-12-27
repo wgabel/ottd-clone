@@ -5,7 +5,7 @@ namespace Transport.Simulation;
 
 public readonly record struct BuildPoint(int X, int Y);
 // CutMm and FillMm tell how deep the rails lie below the land and how high above it at most. Only valid track has them.
-// Steel is the price in tonnes, and SteelAtHand what lies at yards that the track would be connected to. Earthworks are part of
+// Steel is the price in tonnes, and SteelAtHand what lies in the stockpile. Earthworks are part of
 // that price and cost as much as so many millimetres of track. Mirrored track repeats the shape of other track at its junction.
 public readonly record struct Proposal(RailPath? Path, TrackPoint? Start, TrackPoint? End, string? Error,
     long StartHeightMm = 0, long EndHeightMm = 0, long CutMm = 0, long FillMm = 0, int Steel = 0, int SteelAtHand = 0, long EarthworksMm = 0, bool Mirrored = false)
@@ -46,7 +46,7 @@ public sealed partial class Railway
 
     public Railway(RailScenario? rules = null, uint seed = 0) : this(rules, seed, land => new((rules ?? new()).Validate(), seed, land))
     {
-        if (Rules.Industry) LayStart();
+        if (Rules.Industry) LayStart(seed);
     }
 
     private Railway(RailScenario? rules, uint seed, Func<Relief, Industry> industry)
@@ -393,7 +393,7 @@ public sealed partial class Railway
     private string? Place(Proposal plan)
     {
         if (!plan.Valid) return plan.Error;
-        PayTrack(YardsFrom(Joined(plan)), plan.Steel, plan.Path!.LengthMm + plan.EarthworksMm);
+        PayTrack(plan.Steel, plan.Path!.LengthMm + plan.EarthworksMm);
         Change(Tracks.Add(new(plan.Path!, plan.Start, plan.End, plan.StartHeightMm, plan.EndHeightMm)), Signals);
         return null;
     }
@@ -405,7 +405,7 @@ public sealed partial class Railway
         if (Signals.Any(s => s.At.Track == Tracks.Length - 1)) return "Remove the signals on the latest track first.";
         if (Depots.Any(d => d.At.Track == Tracks.Length - 1)) return "Remove the depot on the latest track first.";
         if (Map.Pieces.Any(p => p.Track == Tracks.Length - 1 && !IsFree(p.Block))) return Busy;
-        ReturnTrack(Tracks.Length - 1, WorthMm(Tracks[^1]));
+        ReturnTrack(WorthMm(Tracks[^1]));
         Change(Tracks.RemoveAt(Tracks.Length - 1), Signals);
         return null;
     }

@@ -50,8 +50,8 @@ internal static class CommandHelp
             new("land level", "X Y X2 Y2 [METRES]", "Level the land in the rectangle between two places. It gets the height of the land at X Y. METRES raise that height, or lower it if negative." +
                 $"\nThe rectangle ends on multiples of {Relief.Cell} m and is at most {Railway.LongestShape} m long and wide. Around it the land rises or falls by half a metre on every metre until it meets the land that is there." +
                 $"\nNo land gets more than {railway.Rules.MaxDigging} m higher or lower than its natural height. Rock, water, track, freight yards and places must not be in the way." +
-                $"\nIn the complete game every {Railway.EarthPerSteel} m3 cost 1 t of steel from the freight yards connected to the nearest track. All shaped land counts together, in whole tonnes and measured from its natural height.", "land level 0 0 96 48 2"),
-            new("land restore", "X Y X2 Y2", "Give the land in the rectangle between two places its natural height again. Shaped land around it slopes towards it. The steel comes back.", "land restore 0 0 96 48"),
+                $"\nIn the complete game every {Railway.EarthPerSteel} m3 cost 1 t of steel from the stockpile. All shaped land counts together, in whole tonnes and measured from its natural height.", "land level 0 0 96 48 2"),
+            new("land restore", "X Y X2 Y2", "Give the land in the rectangle between two places its natural height again. Shaped land around it slopes towards it. The steel comes back to the stockpile.", "land restore 0 0 96 48"),
             new("land check", "level|restore X Y X2 Y2 [METRES]", "Show how much earth land level or land restore would move, the price, and why it cannot be done. Changes nothing. A negative price comes back.", "land check level 0 0 96 48 2")
         ]),
         ("Track", [
@@ -63,7 +63,7 @@ internal static class CommandHelp
                 "\nJoined tracks may run close together from their junction until they have separated. Then they keep apart." +
                 "\nTrack in open ground starts and ends on the land and joined track has the height of the other track. Between its ends it climbs evenly." +
                 $"\nIt climbs at most {railway.Rules.MaxSlope}% and lies at most {railway.Rules.MaxDigging} m below or above the land. It cannot cross mountain rock or water." +
-                $"\nIn the complete game every {Railway.TrackPerSteel / 1000} m cost 1 t of steel from yards that the track is connected to. Every metre that track lies below or above the land adds 50% to its price there, but the first metre is free. What is left over is spare track and used first.", "track build -180 200 180 200"),
+                $"\nIn the complete game every {Railway.TrackPerSteel / 1000} m cost 1 t of steel from the stockpile, wherever you build. Every metre that track lies below or above the land adds 50% to its price there, but the first metre is free. What is left over is spare track and used first.", "track build -180 200 180 200"),
             new("track straight", "X Y X2 Y2", $"Lay straight track towards X2 Y2, in steps of {railway.Rules.Step} m." +
                 $"\nIn open ground it starts on a multiple of {railway.Rules.Step} m and its direction is a multiple of {railway.Rules.StepAngle} degrees." +
                 $"\nOn existing track it starts at an end, at a junction or every {railway.Rules.Step} m, and leaves in the direction of that track." +
@@ -74,7 +74,7 @@ internal static class CommandHelp
             new("track beside", "X Y X2 Y2", $"Lay track {railway.Rules.Beside} m beside existing track, from the place next to X Y to the place next to X2 Y2." +
                 $"\nBoth points lie within {railway.BesideReach} m of the track to follow. The new track runs on the side of X Y and follows every bend, also across several tracks." +
                 $"\nIts ends lie at an end of the followed track or every {railway.Rules.Step} m along it. A point within {railway.Rules.Snap} m of the open end of track that already runs beside it continues that track." +
-                "\nIt has the height of the followed track. On slopes it becomes one track for each that it follows. In the complete game yards connected to the followed track pay too.", "track beside 0 10 200 10"),
+                "\nIt has the height of the followed track. On slopes it becomes one track for each that it follows.", "track beside 0 10 200 10"),
             new("track double", "straight|curve X Y X2 Y2 [X3 Y3]", $"Lay two tracks {railway.Rules.Beside} m apart. The points work as in track straight and track curve and describe the first track." +
                 "\nThe second runs on its left, seen in the direction of building. It runs on the right if only there it continues track, so that a pair goes on from either end." +
                 "\nBoth are placed or none. Signals are yours to place. In a bend the inner track needs the minimum radius too.", "track double straight 0 0 200 0"),
@@ -83,7 +83,7 @@ internal static class CommandHelp
             new("track undo", "", "Remove the latest track, or the last piece of it that is left. Remove the signals and depots on it first."),
             new("track remove", "X Y [X2 Y2]", $"Remove the part of track within {railway.Rules.Snap} m of X Y, up to the nearest junction or end on each side." +
                 $"\nWith X2 Y2, remove only the stretch between both points. It and what remains beside it are at least {railway.Rules.MinTrack} m long." +
-                "\nTrack that joined it stays. Its block must be free. Remove signals and depots on it first. In the complete game a connected yard gets back what the track and its earthworks cost.", "track remove 0 200 60 200"),
+                "\nTrack that joined it stays. Its block must be free. Remove signals and depots on it first. In the complete game the stockpile gets back what the track and its earthworks cost.", "track remove 0 200 60 200"),
             new("track check", "X Y [X2 Y2]", "Show what track remove would take and why it cannot, without removing it.", "track check 0 200")
         ]),
         ("Signals, blocks and ways", [
@@ -98,7 +98,8 @@ internal static class CommandHelp
                 "\nThe train may start to either side, or only to the side of X3 Y3 with --towards.", "route find -100 200 100 200")
         ]),
         ("Places, contracts and cards", [
-            new("actor list", "", $"List places with what they take and give, what they make a day and their stock.\nA city grows each time everything that it needs has arrived, and each step makes one People card.\nneeds_t shows what has arrived for this step. next_step_adds shows what the city will need as well after it."),
+            new("actor list", "", $"List places with what they take and give, what they make a day and their stock.\nA city grows each time everything that it needs has arrived, and each step makes one People card.\nneeds_t shows what has arrived for this step. next_step_adds shows what the city will need as well after it.\nThe stockpile is yours. All that you build is paid with what lies there. A freight yard on its ground unloads into it and loads from it."),
+            new("debug goods", "", $"For testing only. Put {Railway.TestGoods} t of every resource into the stockpile. The final game will not have it."),
             new("contract list", "", "List contracts that are offered, taken and completed. A new one comes about every 10 minutes."),
             new("contract accept", "N", "Take contract N. Only what arrives from now on counts. The place pays as usual, and a completed contract lets you choose one of three cards.", "contract accept 1"),
             new("card list", "", "List the cards in your hand and the three to choose from."),
@@ -118,13 +119,13 @@ internal static class CommandHelp
             new("train create", "DEPOT", "Create an empty train in a depot. Trains are numbered from 1.", "train create 1"),
             new("train attach", "N locomotive|open|covered|flat [COUNT]", $"Add a locomotive or wagons to a train parked in a depot. A train has at most one locomotive." +
                 $"\nOpen wagons carry coal, iron and scrap, covered ones food and flat ones steel. Each holds {Industry.WagonLoad} t." +
-                $"\nIn the complete game a wagon costs {Railway.WagonSteel} t and a locomotive {Railway.LocomotiveSteel} t of steel from connected yards. Spare ones from cards are used first." +
+                $"\nIn the complete game a wagon costs {Railway.WagonSteel} t and a locomotive {Railway.LocomotiveSteel} t of steel from the stockpile. Spare ones from cards are used first." +
                 $"\nEach vehicle takes up {railway.Rules.VehicleLength} m. COUNT is for wagons and defaults to 1.", "train attach 1 open 4"),
-            new("train detach", "N locomotive|open|covered|flat [COUNT]", "Take a locomotive or wagons off a train parked in a depot. The steel goes to a connected yard. Cargo that no longer fits is lost.", "train detach 1 open"),
+            new("train detach", "N locomotive|open|covered|flat [COUNT]", "Take a locomotive or wagons off a train parked in a depot. The steel goes to the stockpile. Cargo that no longer fits is lost.", "train detach 1 open"),
             new("train send", "N DEPOT", "Send a train to a depot, where it parks. Its route is on hold until train start. A parked train leaves when the first block is free.", "train send 1 2"),
             new("train route", "N [STOP STOP ...]", "Give a train the yards that it visits again and again. Omit them to clear the route." +
                 "\nA STOP is the number of a yard with what to unload and load there, for example 2-food+coal." +
-                "\nThe number alone unloads what the place takes and loads what it gives, or unloads everything at a yard without a place. 2+ does neither." +
+                "\nThe number alone unloads what the place takes and loads what it gives, or unloads everything at the stockpile and at a yard without a place. 2+ does neither." +
                 "\nWhat the place gives lies at your yard, so goods without room on the train wait there. The locomotive takes coal from the yard." +
                 $"\nThe train leaves when it is loaded. @full at the end lets it wait until its wagons for these goods are full, and @30 for 30 seconds, from {Stop.LeastSeconds} to {Stop.MostSeconds}." +
                 "\nA waiting train goes on trading once a second. It blocks the track and can wait forever. A new order sends it on." +

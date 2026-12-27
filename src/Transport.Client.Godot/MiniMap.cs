@@ -106,8 +106,8 @@ internal partial class MiniMap : Control
         DrawRect(new(Vector2.Zero, Size), new(Ui.Line, 0.7f), false, 1);
     }
 
-    private static string Letter(ActorKind kind) => kind switch { ActorKind.CoalMine => "C", ActorKind.IronMine => "I", ActorKind.Steelworks => "W", ActorKind.City => "T", ActorKind.Farm => "F", ActorKind.OwnFarm => "Y", ActorKind.ScrapPile => "P", _ => "K" };
-    private static string Tint(ActorKind kind) => kind switch { ActorKind.CoalMine => "b9b3c0", ActorKind.IronMine => "e08a5a", ActorKind.Steelworks => "8fc0dc", ActorKind.City => "f4f0e4", ActorKind.OwnFarm => "ffda66", ActorKind.Farm => "c9b45a", _ => "a08a7c" };
+    private static string Letter(ActorKind kind) => kind switch { ActorKind.CoalMine => "C", ActorKind.IronMine => "I", ActorKind.Steelworks => "W", ActorKind.City => "T", ActorKind.Farm => "F", ActorKind.OwnFarm => "Y", ActorKind.ScrapPile => "P", ActorKind.Stockpile => "S", _ => "K" };
+    private static string Tint(ActorKind kind) => kind switch { ActorKind.CoalMine => "b9b3c0", ActorKind.IronMine => "e08a5a", ActorKind.Steelworks => "8fc0dc", ActorKind.City => "f4f0e4", ActorKind.OwnFarm or ActorKind.Stockpile => "ffda66", ActorKind.Farm => "c9b45a", _ => "a08a7c" };
 
     public override void _GuiInput(InputEvent input)
     {

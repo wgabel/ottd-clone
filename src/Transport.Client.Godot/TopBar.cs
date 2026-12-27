@@ -4,12 +4,12 @@ using System.Linq;
 using Transport.Simulation;
 using Resource = Transport.Simulation.Resource;
 
-// The bar at the top: all goods of the player, the goal, time and the menu of the game. Holds no game state.
+// The bar at the top: the goods in the stockpile, the goal, time and the menu of the game. Holds no game state.
 internal partial class TopBar : SlideBar
 {
     public const int Tall = 30;
     public static readonly int[] Speeds = [1, 2, 5, 10];
-    public event Action? PauseToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested;
+    public event Action? PauseToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested, TestGoodsWanted;
     public event Action<int>? SpeedChosen;
     public event Action<string>? Asked;
     private readonly PopupWindow options;
@@ -56,8 +56,10 @@ internal partial class TopBar : SlideBar
         foreach (var r in Industry.Resources)
         {
             if (r != Industry.Resources[0]) goods.AddChild(Ui.Label("/", 14, new(Ui.Text, 0.35f)));
-            Add(new IconButton(Pictures.Of(r), $"All your {r.Name()}\nClick to see where it lies", () => Show(r), Shape.Row, 24, " "), into: goods);
+            Add(new IconButton(Pictures.Of(r), $"The {r.Name()} in your stockpile, which you can build with\nClick to see what lies in your freight yards", () => Show(r), Shape.Row, 24, " "), into: goods);
         }
+        // TODO: remove before the final game, see Testing.cs.
+        Add(new IconButton(Picture.Test, $"Only for testing: adds {Railway.TestGoods} t of everything to your stockpile", () => TestGoodsWanted?.Invoke(), Shape.Row, 24, "TEST"), into: goods);
         Row.AddChild(goods);
         Row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         goal.AddThemeConstantOverride("separation", 6);
@@ -134,10 +136,12 @@ internal partial class TopBar : SlideBar
     private void ShowGoods(Railway railway)
     {
         var industry = railway.Industry;
-        var stores = railway.Yards.Select(s => (Yard: s, Goods: railway.GoodsAt(s))).ToArray();
+        var stored = industry.Stored;
+        // Yards on the ground of the stockpile hold nothing of their own.
+        var yards = railway.Yards.Select(s => (Yard: s, Place: railway.ActorAt(s), Goods: railway.GoodsAt(s))).Where(s => s.Place?.Kind != ActorKind.Stockpile).ToArray();
         foreach (var r in Industry.Resources)
         {
-            this[Pictures.Of(r)].Words = $"{r.ToString().ToUpperInvariant()} {stores.Sum(s => s.Goods[(int)r])} t";
+            this[Pictures.Of(r)].Words = $"{r.ToString().ToUpperInvariant()} {stored[(int)r]} t";
             this[Pictures.Of(r)].Lit = stock.Visible && shown == r;
         }
         string done = industry.FinishedAt is { } at ? $"   Finished in {Clock(at / GameTime.TicksPerSecond)}" : "";
@@ -145,18 +149,19 @@ internal partial class TopBar : SlideBar
         if (!stock.Visible) return;
         (string Name, string Amount)[] lines =
         [
-            .. stores.Where(s => s.Goods[(int)shown] > 0).Select(s => ($"Yard {s.Yard.Id}   {railway.ActorAt(s.Yard)?.Kind.Title() ?? "Stockpile"}", $"{s.Goods[(int)shown]} t")),
+            .. yards.Where(s => s.Goods[(int)shown] > 0).Select(s => ($"Yard {s.Yard.Id}   {s.Place?.Kind.Title() ?? "Storage"}", $"{s.Goods[(int)shown]} t")),
             .. shown == Resource.Steel ? Spare(industry) : []
         ];
         // Built again only after something has changed.
-        string wanted = $"{shown} {string.Join(';', lines)}";
+        string wanted = $"{shown} {stored[(int)shown]} {string.Join(';', lines)}";
         if (built == wanted) return;
         built = wanted;
         foreach (var child in places.GetChildren()) { places.RemoveChild(child); child.QueueFree(); }
         kind.Shown = Pictures.Of(shown);
-        places.AddChild(Ui.Label($"{shown} {stores.Sum(s => s.Goods[(int)shown])} t", 24));
+        places.AddChild(Ui.Label($"{shown} {stored[(int)shown]} t", 24));
+        places.AddChild(Ui.Label("In your stockpile", 0, Ui.Quiet));
         places.AddChild(Ui.Rule(false));
-        if (lines.Length == 0) places.AddChild(Ui.Label("None at your freight yards", 0, Ui.Quiet));
+        if (lines.Length == 0) places.AddChild(Ui.Label("None in your freight yards", 0, Ui.Quiet));
         foreach (var (name, amount) in lines)
         {
             var row = new HBoxContainer();

@@ -150,7 +150,7 @@ public sealed partial class Railway
         var plan = new LandPlan(all, [.. patch.Border().Select(c => (c.I * Relief.Cell, c.J * Relief.Cell, height(c.I, c.J)))], error ?? InTheWay(all));
         if (!Rules.Industry || all.IsEmpty) return plan;
         long after = moved + all.Sum(m => Distance(m.I, m.J, m.ToMm) - Distance(m.I, m.J, m.FromMm));
-        int steel = SteelIn(after) - SteelIn(moved), have = YardsFrom(TrackNear(plan)).Sum(y => y.Stock[(int)Resource.Steel]);
+        int steel = SteelIn(after) - SteelIn(moved), have = SteelAtHand;
         return plan with { Steel = steel, SteelAtHand = have, Error = plan.Error ?? (steel > have ? TooDear(steel, have) : null) };
     }
 
@@ -179,28 +179,14 @@ public sealed partial class Railway
     // cost as much as a large one and natural land always gives everything back.
     private static int SteelIn(long millimetres) => (int)Math.Min(int.MaxValue, (millimetres * CornerArea + EarthPerSteel * 1000L - 1) / (EarthPerSteel * 1000L));
 
-    // Land is not connected to anything, so the track nearest to it says which yards pay.
-    private IEnumerable<int> TrackNear(LandPlan plan)
-    {
-        if (Tracks.IsEmpty) return [];
-        double x = (plan.Outline.Min(p => p.X) + (double)plan.Outline.Max(p => p.X)) / 2, y = (plan.Outline.Min(p => p.Y) + (double)plan.Outline.Max(p => p.Y)) / 2;
-        return [Enumerable.Range(0, Tracks.Length).MinBy(i => Tracks[i].Path.Nearest(x, y).Distance)];
-    }
-
     public string? Level(BuildPoint from, BuildPoint to, int metres = 0) => Shape(PreviewLevel(from, to, metres));
     public string? RestoreLand(BuildPoint from, BuildPoint to) => Shape(PreviewRestore(from, to));
 
     private string? Shape(LandPlan plan)
     {
         if (!plan.Valid) return plan.Error;
-        if (plan.Steel > 0) TakeSteel(YardsFrom(TrackNear(plan)), plan.Steel);
-        else if (plan.Steel < 0)
-        {
-            // Without a yard it becomes spare track, like the steel of removed track.
-            int[] track = [.. TrackNear(plan)];
-            if (track.Length > 0 && YardsFrom(track).Length > 0) TakeSteelBack(track[0], -plan.Steel);
-            else Industry.SpareTrackMm += -plan.Steel * TrackPerSteel;
-        }
+        // Land that gets back its natural height gives steel.
+        if (plan.Steel != 0) Industry.Store(Resource.Steel, -plan.Steel);
         SetLand(Land.With(plan.Moves.Select(m => new MovedCorner(m.I, m.J, m.ToMm))));
         return null;
     }
