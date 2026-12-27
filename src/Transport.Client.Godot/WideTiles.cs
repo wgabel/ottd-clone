@@ -36,6 +36,8 @@ internal partial class WideTiles : Node3D
     // Whether everything in the picture is there.
     public bool Complete => land != null && tiles.All(t => t.Value.Shown == land || !In(t.Key));
 
+    public (int Ready, int All) Progress => (tiles.Values.Count(t => t.Shown == land), tiles.Count);
+
     private bool In((int X, int Y) key) => picture.Intersects(new(key.X, key.Y, 1, 1));
 
     // View is what should be visible. Old tiles stay in sight until the new ones are ready, unless they show another world.

@@ -53,7 +53,8 @@ internal partial class SceneryTiles : Node3D
     private Node3D shown;
     private uint wideSeed;
     private WideTiles? Asked => width <= Widest ? null : wide.First(w => width <= w.Widest).Tiles;
-    private Piece[] pieces;
+    // None before the first palette.
+    private Piece[] pieces = [];
     private float width;
 
     private readonly Dictionary<(long X, long Y), Tile> tiles = new();
@@ -86,12 +87,18 @@ internal partial class SceneryTiles : Node3D
     public Transport.World.Window Bounds =>
         new((int)range.Left * Size, (int)range.Bottom * Size, (int)(range.Right + 1) * Size, (int)(range.Top + 1) * Size);
 
-    public SceneryTiles(Palette palette) => (pieces, shown) = (Pieces(palette), close);
+    // Tiles whose newest version is shown, for the loading screen.
+    public (int Ready, int All) Progress => Asked is { } far ? far.Progress : (tiles.Values.Count(t => t is { Stale: false, Work: null }), tiles.Count);
 
-    // Puts the same scenery into other colors. Nothing is generated again.
-    public void Wear(Palette palette)
+    public SceneryTiles() => shown = close;
+
+    // Puts the same scenery into other colors. Nothing is generated again. It is done in small parts, one for each step of
+    // the result, and only finished when all of them were taken.
+    public IEnumerable<object?> Wear(Palette palette)
     {
-        pieces = Pieces(palette);
+        var made = new List<Piece>();
+        foreach (var piece in Pieces(palette)) { made.Add(piece); yield return null; }
+        pieces = [.. made];
         foreach (var tile in tiles.Values)
             foreach (var child in tile.Node?.GetChildren().OfType<MultiMeshInstance3D>() ?? [])
             {
@@ -100,29 +107,32 @@ internal partial class SceneryTiles : Node3D
             }
     }
 
-    private static Piece[] Pieces(Palette p)
+    // Each piece is drawn when it is asked for.
+    private static IEnumerable<Piece> Pieces(Palette p)
     {
         // Sway is described in wind.gdshaderinc. Only plants have it.
         static Piece Make(Sketch s, float far, bool shadow, Vector3 sway = default) =>
             new(s.Painted(Ink.Paint(true, sway)), s.Inked(Ink.Strokes(true, sway)), far, shadow);
         Vector3 tree = new(0.035f, 1, 0.002f), crown = new(0.04f, 1, 0.004f), dead = new(0.015f, 1, 0.002f), grass = new(0.45f, 1.5f, 0.09f), fern = new(0.28f, 1.3f, 0.06f),
             flower = new(0.3f, 1.4f, 0.05f), tuft = new(0.2f, 0.9f, 0.05f), reed = new(0.3f, 1.4f, 0.07f);
-        return
+        static IEnumerable<Piece> Each(int kinds, Func<int, Piece> make) => Enumerable.Range(0, kinds).Select(make);
+        IEnumerable<Piece>[] all =
         [
-            Make(Models.Bed(p), 0, false), Make(Models.Sleeper(), 200, false), Make(Models.Rail(), float.PositiveInfinity, true),
-            .. Enumerable.Range(0, Pines).Select(i => Make(Models.Pine(p, i), 330, true, tree)),
-            .. Enumerable.Range(0, Leaves).Select(i => Make(Models.Leafy(p, i), 330, true, crown)), Make(Models.DeadTree(p), 330, true, dead),
-            .. Enumerable.Range(0, Grasses).Select(i => Make(Models.Grass(p, i), 300, false, grass)),
-            Make(Models.Fern(p), 200, true, fern), Make(Models.Rock(p), 330, true),
-            .. Enumerable.Range(0, Flowers).Select(i => Make(Models.Flowers(p, i), 170, false, flower) with { Patch = true }),
-            .. Enumerable.Range(0, Tufts).Select(i => Make(Models.Tuft(p, i), 170, false, tuft) with { Patch = true }),
-            .. Enumerable.Range(0, Rubbles).Select(i => Make(Models.Rubble(p, i), 230, true) with { Patch = true }),
-            .. Enumerable.Range(0, ReedKinds).Select(i => Make(Models.Reeds(p, i), 300, true, reed)),
-            .. Enumerable.Range(0, ReedKinds).Select(i => Make(Models.Reeds(p, ReedKinds + i, true), Lakeside, true, reed) with { Patch = true }),
-            Make(Models.Irises(p), Lakeside, true, flower) with { Patch = true },
-            .. Enumerable.Range(0, LilyKinds).Select(i => Make(Models.Lilies(p, i), Lakeside, false) with { Patch = true }),
-            .. Enum.GetValues<Building>().Select(b => Make(ActorModels.Outskirt(p, b), 330, true))
+            Each(1, _ => Make(Models.Bed(p), 0, false)), Each(1, _ => Make(Models.Sleeper(), 200, false)), Each(1, _ => Make(Models.Rail(), float.PositiveInfinity, true)),
+            Each(Pines, i => Make(Models.Pine(p, i), 330, true, tree)),
+            Each(Leaves, i => Make(Models.Leafy(p, i), 330, true, crown)), Each(1, _ => Make(Models.DeadTree(p), 330, true, dead)),
+            Each(Grasses, i => Make(Models.Grass(p, i), 300, false, grass)),
+            Each(1, _ => Make(Models.Fern(p), 200, true, fern)), Each(1, _ => Make(Models.Rock(p), 330, true)),
+            Each(Flowers, i => Make(Models.Flowers(p, i), 170, false, flower) with { Patch = true }),
+            Each(Tufts, i => Make(Models.Tuft(p, i), 170, false, tuft) with { Patch = true }),
+            Each(Rubbles, i => Make(Models.Rubble(p, i), 230, true) with { Patch = true }),
+            Each(ReedKinds, i => Make(Models.Reeds(p, i), 300, true, reed)),
+            Each(ReedKinds, i => Make(Models.Reeds(p, ReedKinds + i, true), Lakeside, true, reed) with { Patch = true }),
+            Each(1, _ => Make(Models.Irises(p), Lakeside, true, flower) with { Patch = true }),
+            Each(LilyKinds, i => Make(Models.Lilies(p, i), Lakeside, false) with { Patch = true }),
+            Enum.GetValues<Building>().Select(b => Make(ActorModels.Outskirt(p, b), 330, true))
         ];
+        return all.SelectMany(kind => kind);
     }
 
     public override void _Ready()

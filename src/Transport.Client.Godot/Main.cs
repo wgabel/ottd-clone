@@ -1,8 +1,10 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Transport.Persistence;
 using Transport.Presentation;
 using Transport.Simulation;
@@ -30,7 +32,8 @@ public partial class Main : Node3D
     private Railway railway => game.Railway;
     // The land in the picture. Only the workshop shows another one than that of the rules.
     private Relief Land => shaped ?? railway.Land;
-    private readonly SceneryTiles scenery;
+    // Made behind the loading screen, like everything below that has no value yet.
+    private SceneryTiles scenery = null!;
     private (RailMap? Map, bool Shown, ImmutableArray<BuiltTrack> Paths) rails = (null, true, []);
     private readonly BuildOverlay overlay = new() { Visible = false };
     // The tool in the hand of the player. Without one a click opens things.
@@ -63,16 +66,16 @@ public partial class Main : Node3D
     private double fraction;
     private bool paused;
     private int speed = 1;
-    private readonly SignalPosts posts;
+    private SignalPosts posts = null!;
     // Holds everything of the interface and gives it the theme.
     private readonly Control screen = new() { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = Ui.Theme };
     private readonly GameBar bar = new();
     private readonly TopBar upper;
     private readonly ErrorLog errors = new();
-    private readonly TrainModels models;
+    private TrainModels models = null!;
     private readonly FrameMeter meter = new();
     private readonly Inspector inspector = new();
-    private readonly Places places;
+    private Places places = null!;
     private readonly CardTable cards = new();
     private ContractPanel contracts = null!;
     private readonly MiniMap minimap = new();
@@ -95,17 +98,26 @@ public partial class Main : Node3D
     {
         Ink.Register();
         shown = game.Style;
-        var palette = Palette.Of(shown);
-        (scenery, posts, models, places) = (new(palette), new(), new(palette), new(palette));
-        Ink.Wear(palette);
         options = Options();
         optionPanel = new(options, Step);
         upper = new(optionPanel);
     }
 
-    public override void _Ready()
+    public override async void _Ready()
     {
         OS.AddLogger(errors);
+        AddChild(loading);
+        await Load("Loading", async () =>
+        {
+            await Prepare();
+            Assemble();
+            await RunArguments(OS.GetCmdlineUserArgs());
+        });
+    }
+
+    // Puts the parts of the client together.
+    private void Assemble()
+    {
         AddChild(camera);
         camera.Current = true;
         PositionCamera();
@@ -173,31 +185,38 @@ public partial class Main : Node3D
             else if (workshop != null) OpenDesign(file); else OpenGame(file);
         };
         AddChild(files);
-        RunArguments(OS.GetCmdlineUserArgs());
-        ShowScenery(true);
     }
 
     private void Wear(MapStyle style)
     {
-        if (shown == style) return;
-        shown = style;
+        if (bare || shown != style) foreach (var _ in Coloring(style)) { }
+    }
+
+    // Gives everything the colors of a style, one part for each step of the result.
+    private IEnumerable<object?> Coloring(MapStyle style)
+    {
+        (shown, bare) = (style, false);
         var palette = Palette.Of(style);
         Ink.Wear(palette);
-        scenery.Wear(palette);
+        foreach (var part in scenery.Wear(palette)) yield return part;
         models.Wear(palette);
+        yield return null;
         places.Wear(palette);
+        yield return null;
     }
 
     // What the land of new worlds is like.
     private string mountains = "medium", hills = "medium", lakes = "medium", craters = "medium";
 
     // The complete game. The seed decides the map.
-    private void NewGame(uint seed)
+    private async void NewGame(uint seed) => await Load($"Map {seed}", () => MakeGame(seed));
+
+    private async Task MakeGame(uint seed)
     {
-        Start(Session.Create(["--game", "--seed", $"{seed}", "--mountains", mountains, "--hills", hills, "--lakes", lakes, "--craters", craters]));
+        loading.Title = $"Map {seed}";
+        await Enter(await Create("--game", "--seed", $"{seed}", "--mountains", mountains, "--hills", hills, "--lakes", lakes, "--craters", craters));
         ShowStart();
         Refresh();
-        ShowScenery(true);
         Tell($"Map {seed}. Help the city grow and settle {railway.Rules.PeopleGoal} People cards");
     }
 
@@ -252,6 +271,14 @@ public partial class Main : Node3D
     // Follows the camera, the track and the R key. Cheap when nothing changed, so it runs every frame.
     private void ShowScenery(bool wait = false)
     {
+        AimScenery(wait);
+        if (wait) scenery.Finish(); else scenery.Advance(3);
+        if (top != scenery.Top || low != scenery.Low) PlaceCamera();
+    }
+
+    // Tells the scenery what should be visible.
+    private void AimScenery(bool wait)
+    {
         if (!ReferenceEquals(rails.Map, railway.Map) || rails.Shown != showRails)
             rails = (railway.Map, showRails, showRails ? [.. Scenery.Of(railway)] : []);
         var size = GetViewport().GetVisibleRect().Size;
@@ -269,8 +296,6 @@ public partial class Main : Node3D
         var seen = Reaching(Toward).Merge(new(view.Position + Toward * Land.Lowest, view.Size));
         view = seen.Merge(Reaching(sunny));
         scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, Around, view, seen, wait, workshop?.Gullies);
-        if (wait) scenery.Finish(); else scenery.Advance(3);
-        if (top != scenery.Top || low != scenery.Low) PlaceCamera();
     }
 
     // Turns real time into whole ticks. A frame never makes up for more than a quarter of a second.
@@ -412,16 +437,20 @@ public partial class Main : Node3D
     }
 
     // The current game stays untouched if the file cannot be read.
-    private void OpenGame(string file)
+    private async void OpenGame(string file) => await Load(Path.GetFileName(file), () => ReadGame(file));
+
+    private async Task ReadGame(string file)
     {
+        loading.Title = Path.GetFileName(file);
+        loading.Begin("Reading the save");
         Session opened;
-        try { opened = Session.Read(file); }
+        try { opened = await Work(() => Session.Read(file)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             Tell($"Could not open {Path.GetFileName(file)}. {e.Message}");
             return;
         }
-        Start(opened);
+        await Enter(opened);
         if (!railway.Tracks.IsEmpty)
         {
             var path = railway.Tracks[0].Path;
@@ -431,7 +460,6 @@ public partial class Main : Node3D
             PositionCamera();
         }
         Refresh();
-        ShowScenery(true);
         Tell($"Opened {Path.GetFileName(file)}. Press play to let time run.");
     }
 

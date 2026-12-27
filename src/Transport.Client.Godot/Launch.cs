@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using Transport.Persistence;
 using Transport.Simulation;
 using Transport.World;
@@ -15,7 +16,7 @@ public partial class Main
         PositionCamera();
     }
 
-    private void RunArguments(string[] args)
+    private async Task RunArguments(string[] args)
     {
         string? After(string name) => Array.IndexOf(args, name) is >= 0 and var at ? args[at + 1] : null;
         static float Number(string text) => float.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
@@ -28,14 +29,17 @@ public partial class Main
         bool shells = OS.IsDebugBuild() && args.Contains("--crater-workshop");
         if (shop != null || shells)
         {
+            await Dress(this.shown);
             OpenWorkshop(shells ? WorkshopKind.Craters : WorkshopKind.Mountains, shells ? Mountains.Flat : Enum.Parse<Mountains>(shop!, true), seed ?? Seed);
             if (After("--design") is { } design) OpenDesign(design);
         }
-        else if (After("--open") is { } file) OpenGame(file);
+        else if (After("--open") is { } file) await ReadGame(file);
         // The forest line as a world to play in.
-        else if (args.Contains("--pine")) Start(Session.Create(["--pine-crossing", "--seed", $"{seed ?? Seed}", "--craters", craters, "--style", "autumn-steppe"]));
-        else NewGame(seed ?? (uint)Random.Shared.Next(1, 1_000_000));
+        else if (args.Contains("--pine")) await Enter(await Create("--pine-crossing", "--seed", $"{seed ?? Seed}", "--craters", craters, "--style", "autumn-steppe"));
+        else await MakeGame(seed ?? (uint)Random.Shared.Next(1, 1_000_000));
 
+        // Nothing has colors yet if the file could not be opened.
+        await Dress(this.shown);
         if (After("--style") is { } style) Wear(Enum.Parse<MapStyle>(style, true));
         if (args.Contains("--overview")) ShowAll();
         // For pictures of a later moment: --ticks N.

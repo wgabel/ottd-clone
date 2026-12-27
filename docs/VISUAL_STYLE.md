@@ -166,6 +166,7 @@ How it is built:
 - `TrainStrip.cs` draws a train from the side in its window. It uses the models of the map in a small world with a sun of its own, and draws them again only when something changes. It shows only what is not scrolled away, because a train can be very long.
 - `SlideMenu` is a vertical list of small buttons. A menu with tools stays open while the player holds one of them.
 - `SlideBar` is a bar whose buttons slide out menus. It shows one hint where it covers no button.
+- `LoadingScreen.cs` covers everything while a world is prepared, at the start, for a new game and for a save. Each step has a line with the time it took and a total stands below them. It closes by itself and writes the times to the log of the game. The owner approved this on 2026-12-27. Pictures made with `--write-movie` skip it.
 - While a card is dragged, a green edge means that the place under it accepts the card and a red one that it does not. The caption says why.
 - Fonts are Barlow Condensed and Alegreya, both under the SIL Open Font License, which lies beside them in `fonts/`. Fonts and pictures are read as plain files. An exported game must include both folders.
 
