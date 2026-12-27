@@ -3,14 +3,15 @@ using Transport.World;
 
 namespace Transport.Presentation;
 
-// A few metres of old road that can still be seen, with its condition at both ends from 0 to 1.
-public readonly record struct RoadPiece(double X1, double Y1, double X2, double Y2, double From, double To)
+// A few metres of old road that can still be seen, with its condition at both ends from 0 to 1. Start is how many metres of the
+// road lie before it, and Rest how many lie after it.
+public readonly record struct RoadPiece(double X1, double Y1, double X2, double Y2, double From, double To, double Start, double Rest)
 {
-    // How far away a place is and the condition there.
-    public (double Distance, double Condition) At(double x, double y)
+    // How far away a place is, the condition there and how far along the piece it lies, from 0 to 1.
+    public (double Distance, double Condition, double Along) At(double x, double y)
     {
         double dx = X2 - X1, dy = Y2 - Y1, square = dx * dx + dy * dy, t = square == 0 ? 0 : Math.Clamp(((x - X1) * dx + (y - Y1) * dy) / square, 0, 1);
-        return (double.Hypot(X1 + dx * t - x, Y1 + dy * t - y), From + (To - From) * t);
+        return (double.Hypot(X1 + dx * t - x, Y1 + dy * t - y), From + (To - From) * t, t);
     }
 }
 
@@ -22,6 +23,10 @@ public static class OldRoads
     public const double Trees = 6, Plants = 3.6;
     // How far from the middle a picture of roads tells the distance.
     public const double Reach = 8;
+    // The same for the side of the road on which a place lies.
+    public const double Beside = 4;
+    // A dash of the line in the middle and the gap after it, in metres, and how far from a junction the line ends.
+    public const double Dash = 9, Junction = 9;
     // Short enough to follow the tightest bend, and a whole part of a section.
     private const long Piece = Road.Section * 1000L / 4;
 
@@ -35,7 +40,7 @@ public static class OldRoads
             {
                 long end = Math.Min(mm + Piece, road.Path.LengthMm);
                 var to = road.Path.PointAt(end);
-                if (road.Condition[(int)(mm / (Road.Section * 1000L))] > 0) pieces.Add(new(from.X, from.Y, to.X, to.Y, road.ConditionAt(mm) / 100, road.ConditionAt(end) / 100));
+                if (road.Condition[(int)(mm / (Road.Section * 1000L))] > 0) pieces.Add(new(from.X, from.Y, to.X, to.Y, road.ConditionAt(mm) / 100, road.ConditionAt(end) / 100, mm / 1000d, (road.Path.LengthMm - end) / 1000d));
                 from = to;
             }
         }
@@ -52,11 +57,13 @@ public static class OldRoads
         return false;
     }
 
-    // A square picture for the shader of the ground, with two bytes for each point: how close the middle of a road is, from 0 at
-    // Reach to 1, and the condition there.
+    // A square picture for the shader of the ground, with four bytes for each point: how close the middle of a road is, from 0 at
+    // Reach to 1, the condition there, on which side the middle lies, and the line in the middle. The side goes from 0 at Beside to the
+    // right to 1 at Beside to the left, so it can be blended across the middle, where the first number has a sharp peak. The line
+    // rises to 1 in the middle of each dash and falls to 0 between two of them.
     public static byte[] Picture(ImmutableArray<RoadPiece> roads, double left, double bottom, int side, double pitch)
     {
-        var data = new byte[side * side * 2];
+        var data = new byte[side * side * 4];
         foreach (var r in roads)
         {
             int Point(double metres, double corner) => (int)Math.Clamp(Math.Floor((metres - corner) / pitch), -1, side);
@@ -65,10 +72,16 @@ public static class OldRoads
             for (int j = j0; j <= j1; j++)
                 for (int i = i0; i <= i1; i++)
                 {
-                    var (distance, condition) = r.At(left + (i + 0.5) * pitch, bottom + (j + 0.5) * pitch);
-                    int at = (j * side + i) * 2;
+                    double over = left + (i + 0.5) * pitch, top = bottom + (j + 0.5) * pitch;
+                    var (distance, condition, t) = r.At(over, top);
+                    int at = (j * side + i) * 4;
                     byte near = (byte)Math.Clamp((1 - distance / Reach) * 255 + 0.5, 0, 255);
-                    if (near > data[at]) (data[at], data[at + 1]) = (near, (byte)(condition * 255 + 0.5));
+                    if (near <= data[at]) continue;
+                    double length = double.Hypot(r.X2 - r.X1, r.Y2 - r.Y1), along = r.Start + length * t, end = Math.Min(along, r.Rest + length * (1 - t));
+                    double across = (r.X2 - r.X1) * (top - r.Y1) - (r.Y2 - r.Y1) * (over - r.X1) > 0 ? distance : -distance;
+                    double line = Math.Clamp((end - Junction) / 4, 0, 1) * (1 - 2 * Math.Abs(along / Dash - Math.Round(along / Dash)));
+                    (data[at], data[at + 1]) = (near, (byte)(condition * 255 + 0.5));
+                    (data[at + 2], data[at + 3]) = ((byte)((Math.Clamp(across / Beside, -1, 1) + 1) * 127.5 + 0.5), (byte)(line * 255 + 0.5));
                 }
         }
         return data;

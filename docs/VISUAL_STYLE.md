@@ -130,9 +130,15 @@ The owner chose this look on 2026-12-26 with five example pictures: distinct, de
 
 [Old roads](GAME_DESIGN.md#old-roads) are paint on the ground and never add an object.
 
-- They take the colors of the ground from `Palette.cs`: plates of worn surface in the color of stone, and earth with two ruts between them.
+The owner rejected the first look, a smooth pale band, on 2026-12-27 and gave pictures of ruined streets as the example.
+
+- The surface is dark asphalt that broke into angular plates. Cracks follow the edges of plates, swell and end. Never draw them as loops.
+- A broken line of worn paint runs along the middle and ends before a junction. Its color is a dull straw and never amber, which means waiting.
+- Pale dust lies on the asphalt in drifts and along both sides as a shoulder. Loose stones lie in heaps, mostly at the edges.
 - The worse the condition, the fewer plates are left and the more the land shows through. At 0 nothing is painted.
-- Edges are torn by dabs. Never draw a line along them.
+- The colors are `Asphalt` and `Marking` in `Palette.cs`. Dust and stones take those of earth and concrete.
+- Shoulders are torn by dabs and plates break off at the edge. Never draw a line along a road.
+- Stones and cracks disappear first when the view gets wider, then the plates.
 - Track comes first. In wide views a road is only a faint line, always weaker than track.
 
 ### Freight yards
@@ -213,7 +219,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `shaders/brush.gdshaderinc` | Noise, paper grain and the light below clouds |
 | `shaders/haze.gdshader`, `wind.gdshaderinc` | Haze and wind |
 
-`Scars.cs` in `src/Transport.Presentation` holds the lines of slag, soot, red mud and furrows. The ground is painted from them and plants keep clear of them. `OldRoads.cs` beside it turns old roads into a small picture of distance and condition, which `old_road` in `ground.gdshader` paints from. `Planting.cs` and `Surface.cs` in `src/Transport.Presentation` decide what grows and lies where. The ground shader and `Surface.cs` read the same numbers and must give the same answer about what the ground is made of. If you change one, change the other.
+`Scars.cs` in `src/Transport.Presentation` holds the lines of slag, soot, red mud and furrows. The ground is painted from them and plants keep clear of them. `OldRoads.cs` beside it turns old roads into a small picture of distance, condition and the dashes of the line, which `old_road` in `ground.gdshader` paints from. `Planting.cs` and `Surface.cs` in `src/Transport.Presentation` decide what grows and lies where. The ground shader and `Surface.cs` read the same numbers and must give the same answer about what the ground is made of. If you change one, change the other.
 
 Random numbers in the painted shaders come from `hash` in `brush.gdshaderinc`, which takes whole numbers and calculates exactly. Never replace it with arithmetic on fractions. Graphics cards round those differently, and then the ground shows straight cuts.
 
