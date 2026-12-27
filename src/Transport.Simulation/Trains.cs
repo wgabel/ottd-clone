@@ -14,8 +14,8 @@ public enum TrainMode { Idle, Running, Lost, Crashed }
 // When a train goes on from a stop: after the usual time, once its wagons for what it loads there are full, or after a time of its own.
 public enum Departure { Loaded, Full, Timed }
 
-// What a train does at a station of its route. Seconds counts only for Timed.
-public sealed record Stop(int Station, ImmutableArray<Resource> Unload, ImmutableArray<Resource> Load, Departure Leave = Departure.Loaded, int Seconds = 0)
+// What a train does at a yard of its route. Seconds counts only for Timed.
+public sealed record Stop(int Yard, ImmutableArray<Resource> Unload, ImmutableArray<Resource> Load, Departure Leave = Departure.Loaded, int Seconds = 0)
 {
     // Limits of a time of its own.
     public const int LeastSeconds = 10, MostSeconds = 300;
@@ -28,14 +28,14 @@ public readonly record struct TrainLeg(int Track, long FromMm, long ToMm);
 public sealed record TrainView(int Id, bool Locomotive, ImmutableArray<int> Cars, long LengthMm, TrainMode Mode, int? Depot, int? Destination,
     long SpeedUm, ImmutableArray<int> Blocks, int? WaitingBlock, long WaitTicks)
 {
-    // Stations in the order of travel, again and again. A destination comes first.
+    // Yards in the order of travel, again and again. A destination comes first.
     public ImmutableArray<Stop> Route { get; init; } = [];
-    // The station it is heading for or standing at.
-    public int? NextStation { get; init; }
-    // Position of that station in the route, which can name a station more than once.
+    // The yard it is heading for or standing at.
+    public int? NextYard { get; init; }
+    // Position of that yard in the route, which can name a yard more than once.
     public int Next { get; init; }
-    public bool AtStation { get; init; }
-    // Ticks until the train may leave the station.
+    public bool AtYard { get; init; }
+    // Ticks until the train may leave the yard.
     public long LeavesIn { get; init; }
     // Tonnes in the wagons for what is loaded at the next stop, and the most they hold.
     public (int Filled, int Most) Load
@@ -86,7 +86,7 @@ public sealed partial class Railway
         public readonly List<Leg> Way = [];
         public ImmutableArray<Stop> Route = [];
         public int Next;
-        // While the train stands at a station, the tick at which it leaves.
+        // While the train stands at a yard, the tick at which it leaves.
         public long? LeavesAt;
         public readonly int[] Cargo = new int[Enum.GetValues<Resource>().Length];
         // Tonnes that still fit into wagons for this resource.
@@ -134,7 +134,7 @@ public sealed partial class Railway
         return new(t.Id, t.Locomotive, [.. t.Cars], LengthOf(t) / Um, t.Mode, t.Depot, t.Destination, t.Speed, [.. t.Blocks],
             block, block != null ? now - t.WaitSince!.Value : 0)
         {
-            Route = t.Route, NextStation = t.Route.IsEmpty ? null : t.Route[t.Next].Station, Next = t.Next, AtStation = t.LeavesAt != null,
+            Route = t.Route, NextYard = t.Route.IsEmpty ? null : t.Route[t.Next].Yard, Next = t.Next, AtYard = t.LeavesAt != null,
             LeavesIn = t.LeavesAt is { } leaves ? Math.Max(0, leaves - now) : 0, Cargo = [.. t.Cargo],
             Coal = t.Range / (double)TonneRange, Slope = LengthOf(t) == 0 ? 0 : RiseMm(t) * 100.0 / (LengthOf(t) / Um)
         };
@@ -143,14 +143,14 @@ public sealed partial class Railway
     // What a train is doing and, if it stands, why.
     public string Explain(TrainView t, bool paused = false)
     {
-        string goal = t.Destination is { } depot ? $"depot {depot}" : t.NextStation is { } next ? $"station {next}" : "nowhere";
+        string goal = t.Destination is { } depot ? $"depot {depot}" : t.NextYard is { } next ? $"yard {next}" : "nowhere";
         string others = t.WaitingBlock is not { } block ? "" : string.Join(", ", trains.Where(o => o.Id != t.Id && o.Blocks.Contains(block)).Select(o => o.Id));
         return t switch
         {
             { Mode: TrainMode.Crashed } => "crashed",
             { Mode: TrainMode.Lost } => $"found no way to {goal}",
             { WaitingBlock: { } b } => $"waits {t.WaitTicks / GameTime.TicksPerSecond} s for block {b + 1}, occupied by {(others == "" ? "itself" : $"train {others}")}",
-            { Mode: TrainMode.Running, AtStation: true } => $"loads at station {t.NextStation}{t.Route[t.Next].Leave switch
+            { Mode: TrainMode.Running, AtYard: true } => $"loads at yard {t.NextYard}{t.Route[t.Next].Leave switch
             {
                 Departure.Full => $" and waits for a full load, {t.Load.Filled} of {t.Load.Most} t",
                 Departure.Timed => $" and leaves in {t.LeavesIn / GameTime.TicksPerSecond} s",
@@ -290,44 +290,44 @@ public sealed partial class Railway
             (t.Mode, t.Destination, t.WaitSince) = (TrainMode.Idle, null, null);
             return null;
         }
-        if (!(t.Way.Count > 0 && EndOf(t) == goal.At) && Map.FindWay(ExitsOf(t), goal.At, Turns) == null) return "No way leads there without reversing.";
+        if (!(t.Way.Count > 0 && EndOf(t) == goal.At) && Map.FindWay(ExitsOf(t), Map.Arriving(goal.At), Turns) == null) return "No way leads there without reversing.";
         (t.Destination, t.LeavesAt) = (depot, null);
         Start(t);
         return null;
     }
 
-    // What a train usually does at a station. It brings what the place takes and fetches what the place gives.
-    // At a station without a place it leaves everything.
-    public Stop UsualStop(int station)
+    // What a train usually does at a yard. It brings what the place takes and fetches what the place gives.
+    // At a yard without a place it leaves everything.
+    public Stop UsualStop(int yard)
     {
-        if (StationWith(station) is not { } s) return new(station, [], []);
-        if (ActorAt(s) is not { } actor) return new(station, Industry.Resources, []);
-        return new(station, [.. Industry.DealsOf(actor).Select(d => d.Takes)], Industry.RecipeOf(actor.Kind).Gives is { } gives ? [gives] : []);
+        if (YardWith(yard) is not { } s) return new(yard, [], []);
+        if (ActorAt(s) is not { } actor) return new(yard, Industry.Resources, []);
+        return new(yard, [.. Industry.DealsOf(actor).Select(d => d.Takes)], Industry.RecipeOf(actor.Kind).Gives is { } gives ? [gives] : []);
     }
 
     // Why no train can have this route, or null.
     public static string? WhyNotRoute(IReadOnlyList<Stop> stops)
     {
-        if (stops.Count == 1) return "A route needs at least two stations.";
-        if (RepeatsStation(stops)) return "A route cannot name the same station twice in a row.";
-        if (stops.FirstOrDefault(s => s.Leave == Departure.Full && s.Load.IsEmpty) is { } idle) return $"The train loads nothing at station {idle.Station}, so it cannot wait there for a full load.";
+        if (stops.Count == 1) return "A route needs at least two yards.";
+        if (RepeatsYard(stops)) return "A route cannot name the same yard twice in a row.";
+        if (stops.FirstOrDefault(s => s.Leave == Departure.Full && s.Load.IsEmpty) is { } idle) return $"The train loads nothing at yard {idle.Yard}, so it cannot wait there for a full load.";
         if (stops.Any(s => s.Leave == Departure.Timed && s.Seconds is < Stop.LeastSeconds or > Stop.MostSeconds)) return $"A train can wait {Stop.LeastSeconds} to {Stop.MostSeconds} seconds.";
         return null;
     }
 
-    // Stations that the train visits one after another, again and again. The last order wins, so the train follows its
-    // new route at once, even instead of a trip to a depot. It keeps heading for the same station if the new route has it.
+    // Yards that the train visits one after another, again and again. The last order wins, so the train follows its
+    // new route at once, even instead of a trip to a depot. It keeps heading for the same yard if the new route has it.
     public string? RouteTrain(int id, Stop[] stops)
     {
         if (Find(id) is not { } t) return NoTrain(id);
-        foreach (var stop in stops) if (StationWith(stop.Station) == null) return NoStation(stop.Station);
+        foreach (var stop in stops) if (YardWith(stop.Yard) == null) return NoYard(stop.Yard);
         if (WhyNotRoute(stops) is { } error) return error;
         if (stops.Length == 0 && t.Mode == TrainMode.Running && t.Destination == null) return "Stop the train or send it to a depot first.";
         int next = 0;
         if (!t.Route.IsEmpty)
         {
-            int station = t.Route[t.Next].Station;
-            next = t.Next < stops.Length && stops[t.Next].Station == station ? t.Next : Math.Max(0, Array.FindIndex(stops, s => s.Station == station));
+            int yard = t.Route[t.Next].Yard;
+            next = t.Next < stops.Length && stops[t.Next].Yard == yard ? t.Next : Math.Max(0, Array.FindIndex(stops, s => s.Yard == yard));
         }
         (t.Route, t.Next, t.LeavesAt, t.RefusedAt) = ([.. stops], next, null, -1);
         // Without a locomotive the train only remembers its route.
@@ -337,7 +337,7 @@ public sealed partial class Railway
         return null;
     }
 
-    private static bool RepeatsStation(IReadOnlyList<Stop> stops) => stops.Count > 0 && stops.Zip(stops.Skip(1).Append(stops[0])).Any(p => p.First.Station == p.Second.Station);
+    private static bool RepeatsYard(IReadOnlyList<Stop> stops) => stops.Count > 0 && stops.Zip(stops.Skip(1).Append(stops[0])).Any(p => p.First.Yard == p.Second.Yard);
 
     public string? StopTrain(int id)
     {
@@ -381,13 +381,14 @@ public sealed partial class Railway
     // Decisions ------------------------------------------------------------------------------------------------------
 
     // Where a train is going next. A destination comes before the route.
-    private TrackPoint? TargetOf(Train t) => t.Destination != null ? DepotWith(t.Destination)?.At : RouteTarget(t);
-    private TrackPoint? RouteTarget(Train t) => t.Route.IsEmpty ? null : StationWith(t.Route[t.Next].Station)?.At;
+    // In a yard any track will do. The states are those in which the train arrives.
+    private IReadOnlySet<int>? TargetOf(Train t) => t.Destination != null ? DepotWith(t.Destination) is { } depot ? Map.Arriving(depot.At) : null : RouteTarget(t);
+    private IReadOnlySet<int>? RouteTarget(Train t) => t.Route.IsEmpty ? null : Map.StopsIn(t.Route[t.Next].Yard);
     // Trains that enter a depot leave it front first, so every depot is a place to turn round.
     private IEnumerable<TrackPoint> Turns => Depots.Select(d => d.At);
     private List<int> ExitsOf(Train t) => t.Way.Count == 0 ? Map.Exits(DepotWith(t.Depot)!.At) : t.EndsInDepot ? Map.Exits(EndOf(t)) : Map.Exits(t.Way[^1].State);
     private TrackPoint EndOf(Train t) => Place(t.Way[^1].Part.Track, t.Way[^1].Part.ToMm);
-    private bool StopsAhead(Train t) => t.Destination == null && t.Way.Count > 0 && TargetOf(t) == EndOf(t);
+    private bool StopsAhead(Train t) => t.Destination == null && t.Way.Count > 0 && TargetOf(t)?.Contains(t.Way[^1].State) == true;
 
     private enum Verdict { Go, Wait, NoWay }
     private readonly record struct Decision(Verdict Verdict, int Block = -1, List<int>? Steps = null);
@@ -411,7 +412,7 @@ public sealed partial class Railway
             way = open;
             first = way.FindIndex(1, Map.StartsAtSignal);
         }
-        // A way to a station ends there, even if no decision is due.
+        // A way to a yard ends there, even if no decision is due.
         int last = first < 0 ? -1 : way.FindIndex(first, s => Map.AheadOf(s) != Ahead.Through);
         if (last < 0) last = way.Count - 1;
         return new(Verdict.Go, Steps: way[..(last + 1)]);
@@ -463,8 +464,12 @@ public sealed partial class Railway
         foreach (var t in trains)
         {
             t.Blocks = [];
+            bool atEnd = t.Way.Count > 0 && t.Front == t.WayLength;
             foreach (ref var leg in CollectionsMarshal.AsSpan(t.Way)) leg = LegOf(Map.StateOf(leg.Part) ?? throw new InvalidOperationException("Occupied track changed."));
-            if (t.Way.Count > 0) Hold(t);
+            if (t.Way.Count == 0) continue;
+            Hold(t);
+            // The end of a yard may have moved by a millimetre.
+            if (atEnd || !t.EndsInDepot && t.Front > t.WayLength) t.Front = t.WayLength;
         }
     }
 
@@ -632,17 +637,17 @@ public sealed partial class Railway
     // The least time at a stop, in ticks.
     private static long StandsFor(Stop stop, RailScenario rules) => (stop.Leave == Departure.Timed ? stop.Seconds : rules.StopTime) * GameTime.TicksPerSecond;
 
-    // First the train unloads, and the place pays with goods for the station. Then the locomotive takes coal from the
-    // station, and last the train loads from there.
+    // First the train unloads, and the place pays with goods for the yard. Then the locomotive takes coal from the
+    // yard, and last the train loads from there.
     private void Trade(Train t, Stop stop)
     {
-        var station = StationWith(stop.Station)!;
-        var stock = station.Stock.ToBuilder();
+        var yard = YardWith(stop.Yard)!;
+        var stock = yard.Stock.ToBuilder();
         foreach (var r in stop.Unload)
         {
             ref int cargo = ref t.Cargo[(int)r];
             if (cargo == 0) continue;
-            if (ActorAt(station) is { } actor && Industry.DealsOf(actor).Any(d => d.Takes == r))
+            if (ActorAt(yard) is { } actor && Industry.DealsOf(actor).Any(d => d.Takes == r))
             {
                 var (taken, given) = Industry.Swap(actor.Id, r, cargo, now);
                 cargo -= taken;
@@ -660,10 +665,10 @@ public sealed partial class Railway
         {
             int room = t.Room(Industry.WagonFor(r)), taken = Math.Min(room, stock[(int)r]);
             stock[(int)r] -= taken;
-            if (OwnFarmAt(station) is { } farm && Industry.RecipeOf(farm.Kind).Gives == r) taken += Industry.Collect(farm.Id, room - taken, now);
+            if (OwnFarmAt(yard) is { } farm && Industry.RecipeOf(farm.Kind).Gives == r) taken += Industry.Collect(farm.Id, room - taken, now);
             t.Cargo[(int)r] += taken;
         }
-        Stations = Stations.Replace(station, station with { Stock = stock.ToImmutable() });
+        Yards = Yards.Replace(yard, yard with { Stock = stock.ToImmutable() });
     }
 
     private static bool SignalAhead(Train t)

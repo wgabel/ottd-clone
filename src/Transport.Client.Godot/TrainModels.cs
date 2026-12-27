@@ -116,7 +116,7 @@ internal partial class TrainModels : Node3D
         for (int i = 0; i < loads.Length; i++) Show(loads[i], heaps[i]);
     }
 
-    // Depots stand out while the player chooses one, and fade while the player chooses a station.
+    // Depots stand out while the player chooses one, and fade while the player chooses a yard.
     public bool Picking { get; set; }
     public bool Faded { get; set; }
 

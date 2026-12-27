@@ -19,7 +19,7 @@ public readonly record struct Base(int X, int Y, double Height);
 // A place as this project knows it. Kind is its name and Size how often it has grown.
 public readonly record struct Place(string Kind, int Id, int X, int Y, int Size);
 
-// The buildings around the middle of each place. They are only a look, like forests: track, stations, depots and signals may
+// The buildings around the middle of each place. They are only a look, like forests: track, yards, depots and signals may
 // stand anywhere on them, and the buildings in the way are gone for as long as the track is there.
 //
 // A place is divided into plots and takes those that are easiest to reach from its middle, where one metre up or down counts
@@ -61,7 +61,7 @@ public static class Outskirts
     private static readonly (int I, int J)[] Ways =
         [.. from i in Enumerable.Range(-2, 5) from j in Enumerable.Range(-2, 5) where (i, j) != (0, 0) && (Math.Max(Math.Abs(i), Math.Abs(j)) == 1 || Math.Abs(i * j) == 2) select (i, j)];
 
-    // The plots in use. No building stands farther from the middle than the reach of the place, so every station among them serves it.
+    // The plots in use. No building stands farther from the middle than the reach of the place, so every yard among them serves it.
     public static IEnumerable<Plot> Of(uint seed, Relief land, Place place, double reach)
     {
         if (!Styles.TryGetValue(place.Kind, out var style)) yield break;
