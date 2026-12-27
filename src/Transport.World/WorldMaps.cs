@@ -77,11 +77,7 @@ public static class WorldMaps
         Rubble = new("rubble", 60, Ruin);
 
     public static readonly IReadOnlyList<WorldMap> All =
-<<<<<<< Updated upstream
-        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, RollingLand, Rises, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, TreeAge, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
-=======
-        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, Giants, GiantMass, RollingLand, Rises, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
->>>>>>> Stashed changes
+        [HighLand, Mountains, MountainKind, MountainGaps, MountainPeaks, MountainMass, Giants, GiantMass, RollingLand, Rises, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, TreeAge, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.
