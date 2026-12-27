@@ -46,7 +46,7 @@ internal static class CommandHelp
             new("report show", "FILE", "Show a report in words. Use world load to open the game inside it.", "report show problem.json")
         ]),
         ("Land", [
-            new("land show", "X Y", "Show how high the land is at a place, in metres above the plain, and whether it is mountain rock or water.", "land show -7600 -8000")
+            new("land show", "X Y", "Show how high the land is at a place, in metres above the plain, whether it is mountain rock or water, and on whose ground it is.", "land show -7600 -8000")
         ]),
         ("Track", [
             new("track build", "X Y X2 Y2", Points +
@@ -102,7 +102,7 @@ internal static class CommandHelp
         ("Freight yards, depots and trains", [
             new("yard add", "X Y", $"Place a freight yard beside track within {railway.YardReach} m of X Y. It is {Yard.Length} m long, {Yard.Width} m wide and needs nearly level ground. Your goods lie on the side of X Y." +
                 "\nIt serves every track that enters at one short end and leaves at the other, without junctions inside. Three fit beside each other. Lay and remove them like any other track." +
-                $"\nTrains stop with their front at the far end and choose the shortest free way to any of these tracks.\nIf a place lies within {Industry.Reach} m, trains trade with it.", "yard add 100 210"),
+                $"\nTrains stop with their front at the far end and choose the shortest free way to any of these tracks.\nIf the middle of the yard stands on the ground of a place, trains trade with it. The ground reaches about {PlaceGround.Usual} m on level land and less far uphill. land show tells whose ground it is.", "yard add 100 210"),
             new("yard check", "X Y", "Show what yard add would build, on which tracks trains could stop and why not on others, without building it.", "yard check 100 210"),
             new("yard remove", "N", "Remove a freight yard that no route uses and that holds no goods. The blocks at its ends must be free.", "yard remove 1"),
             new("yard list", "", "List freight yards with the places they serve, your goods there and their tracks, and why trains cannot stop on some."),

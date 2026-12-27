@@ -114,7 +114,7 @@ internal partial class Places : Node3D
                 poses[LookOf(a)].Add(pose);
                 foreach (var top in ActorModels.Chimneys(a.Kind, a.Size)) chimneys.Add((pose * top, chimneys.Count * 0.37f % 1));
             }
-            Ink.Yards([.. all.Select(a => new Vector4(a.X, a.Y, (float)Scars.Turn(a.Id), (int)a.Kind))]);
+            Ink.Yards([.. all.Select(a => new Vector4(a.X, a.Y, (float)Scars.Turn(a.Id), (int)a.Kind))], [.. all.Select(railway.Industry.GroundOf)]);
             for (int i = 0; i < poses.Length; i++) if (i != Kinds) TrainModels.Show(nodes[i], poses[i]);
         }
         for (int i = 0; i < all.Length; i++)

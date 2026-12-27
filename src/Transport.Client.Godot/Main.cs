@@ -503,7 +503,7 @@ public partial class Main : Node3D
         overlay.Tag();
         overlay.Outline();
         overlay.Floors(railway.Map, []);
-        overlay.Circle(tool != Tool.Yards ? [] : railway.Industry.Actors.Select(a => new Vector3(a.X, (float)railway.Land.At(a.X, a.Y).Height + 0.5f, a.Y)), Industry.Reach);
+        overlay.Borders(tool != Tool.Yards ? null : railway);
         string status = tool switch
         {
             Tool.Signals => PreviewSignal(point, pixel),
@@ -713,7 +713,7 @@ public partial class Main : Node3D
         overlay.Outline(plan.Yard, allowed);
         overlay.Floors(railway.Map, allowed ? plan.Served : []);
         overlay.ShowProposal(camera, railway, null, null, pixel, allowed, false);
-        if (plan.Yard == null) return "Point beside track. The goods lie on the side of the pointer. Inside a circle trains trade with the place";
+        if (plan.Yard == null) return "Point beside track. The goods lie on the side of the pointer. On the ground of a place trains trade with it";
         string tracks = plan.Served.Length switch
         {
             0 => plan.Unserved.IsEmpty ? "No track runs through it yet" : $"Trains cannot stop yet. {plan.Unserved[0].Problem}", 1 => "Trains stop on 1 track", var n => $"Trains stop on {n} tracks"
@@ -854,8 +854,8 @@ public partial class Main : Node3D
     {
         get
         {
-            Place[] now = [.. railway.Industry.Actors.Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, a.Size))];
-            if (!ReferenceEquals(around.Land, Land) || !around.Places.SequenceEqual(now)) around = (Land, now, Surroundings.Of(game.Seed, Land, now, Industry.Footprint, Industry.Reach));
+            Place[] now = [.. railway.Industry.Actors.Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, a.Size, railway.Industry.GroundOf(a)))];
+            if (!ReferenceEquals(around.Land, Land) || !around.Places.SequenceEqual(now)) around = (Land, now, Surroundings.Of(game.Seed, Land, now, Industry.Footprint));
             return around.Result;
         }
     }

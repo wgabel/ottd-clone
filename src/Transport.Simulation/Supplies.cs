@@ -22,7 +22,7 @@ public sealed partial class Railway
     public int WagonLimit => Rules.WagonLimit is { } most ? (int)Math.Min(MaxWagons, (long)most + Industry.Longer) : MaxWagons;
 
     // The actor that trades at a yard. Deposits disappear, so this can change.
-    public ActorState? ActorAt(Yard yard) => Industry.Near(yard.X, yard.Y);
+    public ActorState? ActorAt(Yard yard) => Industry.At(yard.X, yard.Y);
     private ActorState? OwnFarmAt(Yard yard) => ActorAt(yard) is { Kind: ActorKind.OwnFarm } farm ? farm : null;
 
     // The player's goods at a yard. What the player's own farm has made lies there too.
@@ -176,7 +176,7 @@ public sealed partial class Railway
                 Change([track], []);
                 // The goods lie between the track and the farm.
                 var goods = On(0, side - Math.Sign(side) * 10);
-                if (PreviewYard(goods) is not { Error: null, Served.IsEmpty: false }) { Change([], []); continue; }
+                if (PreviewYard(goods) is not { Error: null, Served.IsEmpty: false } plan || plan.Actor?.Id != farm.Id) { Change([], []); continue; }
                 AddDepot(from);
                 AddYard(goods);
                 var stock = new int[Industry.Resources.Length];
