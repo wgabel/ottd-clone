@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Transport.Simulation;
@@ -10,13 +11,15 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 23;
+    public const int SaveVersion = 24;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
+    // Roads of the old world. They are laid once and are no part of the railway.
+    public ImmutableArray<Road> Roads { get; }
     public long Tick { get; private set; }
     // Looks stand apart from the state of the game. Without them the seed decides again.
-    private sealed record Save(int Version, uint Seed, long Tick, RailState Railway, Looks? Looks = null);
+    private sealed record Save(int Version, uint Seed, long Tick, RailState Railway, ImmutableArray<Road> Roads, Looks? Looks = null);
     private sealed record Looks(MapStyle Style);
     internal static readonly JsonSerializerOptions Options = new()
     {
@@ -32,10 +35,10 @@ public sealed class Session
     private readonly Queue<PastAction> actions = [];
     public IReadOnlyCollection<PastAction> Actions => actions;
 
-    public Session(uint seed, RailScenario? scenario = null, MapStyle? style = null) : this(seed, new Railway(scenario, seed), 0, style) { }
+    public Session(uint seed, RailScenario? scenario = null, MapStyle? style = null) : this(seed, new Railway(scenario, seed), null, 0, style) { }
 
-    private Session(uint seed, Railway railway, long tick, MapStyle? style) =>
-        (Seed, Railway, Tick, Style) = (seed, railway, tick, style ?? MapStyles.Of(seed));
+    private Session(uint seed, Railway railway, ImmutableArray<Road>? roads, long tick, MapStyle? style) =>
+        (Seed, Railway, Roads, Tick, Style) = (seed, railway, roads ?? Simulation.Roads.Lay(seed, railway.Land, railway.Rules, railway.Industry.Actors), tick, style ?? MapStyles.Of(seed));
 
     public static Session Create(string[] options)
     {
@@ -279,7 +282,7 @@ public sealed class Session
 
     public string ToJson()
     {
-        return JsonSerializer.Serialize(new Save(SaveVersion, Seed, Tick, Railway.Capture(), new(Style)), Options);
+        return JsonSerializer.Serialize(new Save(SaveVersion, Seed, Tick, Railway.Capture(), Roads, new(Style)), Options);
     }
 
     public static Session FromJson(string text)
@@ -296,7 +299,11 @@ public sealed class Session
                 throw new InvalidDataException($"This save uses format {version.GetRawText()}. This build only opens format {SaveVersion}. Start a new world.");
             var save = root.Deserialize<Save>(Options)!;
             if (save.Tick < 0) throw new InvalidDataException("The save is damaged. Invalid clock.");
-            return new(save.Seed, Railway.Restore(save.Railway, save.Tick, save.Seed), save.Tick, save.Looks?.Style);
+            if (save.Roads.IsDefault) throw new InvalidDataException("The save is damaged. Invalid road list.");
+            for (int i = 0; i < save.Roads.Length; i++)
+                if (save.Roads[i] is not { Path: { } path, Condition: { IsDefault: false } condition } || condition.Length != Road.SectionsOf(path) || condition.Any(c => c is < 0 or > 100))
+                    throw new InvalidDataException($"The save is damaged. Invalid road {i + 1}.");
+            return new(save.Seed, Railway.Restore(save.Railway, save.Tick, save.Seed), save.Roads, save.Tick, save.Looks?.Style);
         }
         catch (Exception e) when (e is JsonException or ArgumentException or OverflowException)
         {

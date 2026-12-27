@@ -54,7 +54,8 @@ internal static class CommandHelp
                 $"\nIn the complete game every {Railway.EarthPerSteel} m3 cost 1 t of steel from the stockpile. All shaped land counts together, in whole tonnes and measured from its natural height. Land that gets closer to it gives steel back.", "land higher 0 0 120"),
             new("land lower", "X Y [SIZE]", "Lower the land by one step of the brush. The same rules hold as for land higher.", "land lower 0 0 120"),
             new("land smooth", "X Y [SIZE]", "Move bumps and hollows below the brush towards the height of the land around them, at most as fast as the other brushes. The same rules hold as for land higher.", "land smooth 0 0 120"),
-            new("land check", "higher|lower|smooth X Y [SIZE]", "Show how much earth one step of the brush would move, the price, and why it cannot be done. Changes nothing. A negative price comes back.", "land check higher 0 0 120")
+            new("land check", "higher|lower|smooth X Y [SIZE]", "Show how much earth one step of the brush would move, the price, and why it cannot be done. Changes nothing. A negative price comes back.", "land check higher 0 0 120"),
+            new("road list", "", $"List the roads of the old world, which --game lays between the places. They are only a picture: they block nothing and nothing uses them yet.\nEach runs from a place or junction to the next. sections holds the condition in percent of every {Road.Section} m from its start. 0 cannot be seen, but the road is still there.")
         ]),
         ("Track", [
             new("track build", "X Y X2 Y2", Points +
@@ -144,7 +145,7 @@ internal static class CommandHelp
         ]),
         ("Map", [
             new("map buildable", "[CENTER_X CENTER_Y WIDTH]", "Draw how easy the natural land is to build on, with one digit for each place.\n0 is rock or water, where nobody can build. 9 is level, and lower numbers are steeper. Track, yards and places are not on this map.\nThe three values work as in map render. land show gives the exact share of one place.", "map buildable 0 0 6000"),
-            new("map render", "[CENTER_X CENTER_Y WIDTH]", "Draw the default view or supply all three values in metres.\nCENTER_X and CENTER_Y select the center. WIDTH must be positive. Above 4000 m trees are omitted.\nHills are land that rises more than 2 m.\nDefault view is 0 0 1280.", "map render 0 210 420")
+            new("map render", "[CENTER_X CENTER_Y WIDTH]", "Draw the default view or supply all three values in metres.\nCENTER_X and CENTER_Y select the center. WIDTH must be positive. Above 4000 m trees are omitted.\nHills are land that rises more than 2 m. Old roads are drawn with -, also where they cannot be seen any more.\nDefault view is 0 0 1280.", "map render 0 210 420")
         ]),
         ("Standalone snapshots (outside the shell)", [
             new("SEED", "", "Print terrain before, during and after railway clearance. " + Seed, "12345")
