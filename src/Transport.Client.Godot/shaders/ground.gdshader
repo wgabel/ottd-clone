@@ -26,8 +26,8 @@ varying float burnt;
 varying float crater;
 // Gullies in rock of two sizes, see Erosion.cs.
 varying vec4 gully;
-// How much of the rock belongs to tables, towers, domes and volcanoes.
-varying vec4 kinds;
+// How much of the rock belongs to tables, towers and volcanoes.
+varying vec3 kinds;
 varying vec3 shade;
 varying vec3 lit;
 
@@ -44,7 +44,6 @@ uniform vec3 slate[2];
 // Rock of other kinds of mountains, tables with a color for stripes.
 uniform vec3 mesa[3];
 uniform vec3 pillar[2];
-uniform vec3 dome[2];
 uniform vec3 basalt[2];
 uniform vec3 ash[2];
 // Ink in the gullies of rock.
@@ -480,8 +479,7 @@ vec3 rocky(vec2 p, vec3 n, vec4 d, float calm, float metres, float wet, out vec3
 		float layer = noise(vec2(at.y * 0.13 + noise(p * 0.008 + 3.0) * 1.5, 7.0));
 		c = layer > 0.60 ? mesa[2] : layer < 0.38 ? mesa[0] : mix(mesa[0], mesa[1], 0.5 + 0.5 * tone);
 	} else if (pick < kinds.x + kinds.y) c = mix(pillar[0], pillar[1], tone);
-	else if (pick < kinds.x + kinds.y + kinds.z) c = mix(dome[0], dome[1], tone);
-	else if (pick < kinds.x + kinds.y + kinds.z + kinds.w) c = mix(basalt[0], basalt[1], tone);
+	else if (pick < kinds.x + kinds.y + kinds.z) c = mix(basalt[0], basalt[1], tone);
 	else usual = true;
 	c *= 1.0 - 0.17 * step(0.64, b);
 	// Ash gathers where it is not too steep, with an edge torn by dabs.
@@ -539,7 +537,7 @@ void vertex() {
 	burnt = max(UV2.y - 1.0, 0.0);
 	crater = UV2.y;
 	gully = CUSTOM0;
-	kinds = CUSTOM1;
+	kinds = CUSTOM1.xyz;
 }
 
 void fragment() {

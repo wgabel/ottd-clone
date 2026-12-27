@@ -5,7 +5,8 @@ namespace Transport.World;
 // mountain workshop uses it so far. The steps are in the order in which MassifShapes takes them, and each can be left out.
 public sealed record MassifRecipe : LandRecipe
 {
-    public static readonly MassifRecipe Usual = new();
+    // The design that the owner chose on 2026-12-27.
+    public static readonly MassifRecipe Usual = new() { Plain = 0.09, RegionSize = 3700, ShapeSize = 1780, SpurSize = 400, SpurDepth = 0.9, Giants = true, GiantTimes = 2.6 };
 
     // Where the plain is. Plain is its share of the world. Without this step mountains stand everywhere.
     public bool Regions { get; init; } = true;
@@ -16,9 +17,11 @@ public sealed record MassifRecipe : LandRecipe
     public bool Shape { get; init; } = true;
     public double ShapeSize { get; init; } = WorldMaps.MountainMass.Size;
 
-    // How the main shape becomes height, see MountainKinds.cs. Steepness belongs to peaks, pillar size to towers and cone slope
-    // to volcanoes. The slope is the usual one in percent, less at the foot and more at the top.
+    // How the main shape becomes height, see MountainKinds.cs. Steepness belongs to peaks, mesa size to tables, pillar size to
+    // towers and cone slope to volcanoes. The slope is the usual one in percent, less at the foot and more at the top.
     public MountainForm Form { get; init; }
+    // Usual distance between tables.
+    public double MesaSize { get; init; } = 450;
     public double PillarSize { get; init; } = 260;
     public double ConeSlope { get; init; } = 50;
 
@@ -39,23 +42,10 @@ public sealed record MassifRecipe : LandRecipe
     public double SpurBranching { get; init; } = 1;
     public double SpurVariation { get; init; } = 0.5;
 
-    // The next step, crags and grooves are lines of noise that do not follow the slope and often close into rings. Spurs replace
-    // them. They are kept, switched off, until the owner has compared both.
-    // Depth is the share of the height that is missing between them.
-    public bool Ridges { get; init; }
-    public double RidgeDepth { get; init; } = 0.6;
-    public double RidgeSize { get; init; } = 300;
-    public double RidgeSharpness { get; init; } = 2;
-
     // Round hills on low land. They reach up to this height above the plain, and higher land stays as it is.
     public bool Bumps { get; init; } = true;
     public double BumpHeight { get; init; } = 50;
     public double BumpSize { get; init; } = 165;
-
-    // Small sharp crests on the upper parts.
-    public bool Crags { get; init; }
-    public double CragHeight { get; init; } = 45;
-    public double CragSize { get; init; } = 100;
 
     // The highest parts of the same mountains rise much higher. They stand deep inside the regions of mountains, with their summits
     // and valleys where the main shape has them. Times is how many times as high the highest summit gets. Share is that of the
@@ -66,22 +56,6 @@ public sealed record MassifRecipe : LandRecipe
     public double GiantShare { get; init; } = 0.3;
     public double GiantBody { get; init; } = 0.6;
 
-    public bool Grooves { get; init; }
-    public double GrooveDepth { get; init; } = 14;
-    public double GrooveSize { get; init; } = 46;
-    public bool Ledges { get; init; } = true;
-    public double LedgeHeight { get; init; } = 21;
-    // Usual width of their shapes along the slope.
-    public double LedgeSize { get; init; } = 80;
-    public double LedgeStrength { get; init; } = 0.3;
-
-    // In some areas the way up has a wide flat step at one height, so low mountains have a flat top. Share is that of the land with mountains.
-    public bool Tables { get; init; } = true;
-    public double TableShare { get; init; } = 0.15;
-    public double TableHeight { get; init; } = 62;
-    // Usual size of an area with flat tops. Smaller ones would cut through single mountains.
-    public double TableSize { get; init; } = 2000;
-
     // Grass and trees climb the mountains. Line is the height where the last ones end on level land. Steep land is bare, from
     // Slope percent on low land and from less higher up, so green runs out in tongues along the gentle parts. Only the workshop
     // has it, because the rules of the game forbid building on rock and tell it by height.
@@ -90,16 +64,7 @@ public sealed record MassifRecipe : LandRecipe
     public double GrowthSlope { get; init; } = 110;
     public override bool Green => Growth;
 
-    internal override double Highest
-    {
-        get
-        {
-            double times = Giants ? Math.Max(1, GiantTimes) : 1;
-            double all = Math.Max(Height * times, BumpHeight) + CragHeight * times + LedgeHeight * 0.5;
-            // The sides of table land are twice as steep, so they can rise above everything else.
-            return Math.Max(all, Tables ? Math.Min(2 * all, 1.1 * TableHeight + 0.06 * all) : 0);
-        }
-    }
+    internal override double Highest => Math.Max(Height * (Giants ? Math.Max(1, GiantTimes) : 1), BumpHeight);
     internal override ILandShapes Shapes(uint seed) => new MassifShapes(seed, this);
 }
 
@@ -114,7 +79,7 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
 
     private readonly uint key = Noise.Mix(unchecked(seed + 0x2545f491u));
 
-    // One part of the height. Giants add a second one to the usual height at the same places. Its spurs, ridges and crags are larger
+    // One part of the height. Giants add a second one to the usual height at the same places. Its spurs are larger
     // by the same number, and it has more levels of spurs, so the smallest ones are about as small as elsewhere. Key keeps the
     // random numbers of its details apart.
     private sealed record Part(bool Giant, double Times, int Levels, uint Key);
@@ -126,8 +91,6 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
         return t * t * (3 - 2 * t);
     }
     private double Wave(double x, double y, double size, uint k) => Noise.Smooth(unchecked(key + k), x / size, y / size);
-    // 1 on lines and 0 between them.
-    private double Fold(double x, double y, double size, double sharp, uint k) => 1 - Math.Min(1, Math.Abs(Wave(x, y, size, k)) * sharp);
 
     // The main shape, from 0 on the plain to 1 on the highest summit. Giants read the same maps.
     private double Mass(Part g, double x, double y)
@@ -174,13 +137,11 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
         {
             case MountainForm.Round: return Step(0, 1, mass);
             case MountainForm.Table:
-                // A gentle foot, a cliff and a top that is nearly level.
-                double foot = Math.Min(1, mass / 0.4);
-                return 0.35 * foot * foot + 0.57 * Step(0.4, 0.47, mass) + 0.08 * Step(0.47, 1, mass);
-            case MountainForm.Dome:
-                // Steep at once and rounder and rounder higher up.
-                double left = 1 - Math.Max(0, mass - 0.3) / 0.7;
-                return 0.08 * Math.Min(1, mass / 0.3) + 0.92 * (1 - left * left);
+                // Many tables with valleys between them, in groups where other mountains would be. Each has a gentle foot, a
+                // cliff, a shelf and, if it is large, a second cliff below a top that is nearly level. Edges have bays.
+                double near = Step(0.1, 0.45, mass), table = WorldMaps.MountainPeaks.At(seed, x, y, recipe.MesaSize * g.Times) + 0.05 * Wave(x, y, 90 * g.Times, g.Key + 70);
+                double steps = 0.2 * Step(0.25, 0.52, table) + 0.38 * Step(0.52, 0.58, table) + 0.3 * Step(0.72, 0.78, table) + 0.06 * Step(0.78, 1, table);
+                return near * (0.6 + 0.4 * mass) * (0.06 + steps);
             default:
                 // Pillars stand in groups where other mountains would be. Each has its own height.
                 double group = Step(0.2, 0.55, mass), pillar = WorldMaps.MountainPeaks.At(seed, x, y, recipe.PillarSize * g.Times);
@@ -304,24 +265,11 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
         if (mass <= 0) return 0;
         if (recipe.Spurs) h *= Spurs(g, x, y, h);
         double bend = 170 * g.Times, far = 60 * g.Times, a = x + Wave(x, y, bend, g.Key + 1) * far, b = y + Wave(x, y, bend, g.Key + 2) * far;
-        if (recipe.Ridges)
-        {
-            // Summits keep their height, so crests meet there.
-            double near = mass * mass * mass, size = recipe.RidgeSize * g.Times;
-            near *= near;
-            double crest = 0.75 * Fold(a, b, size, recipe.RidgeSharpness, g.Key + 3) + 0.25 * Fold(a, b, size * 0.4, recipe.RidgeSharpness, g.Key + 4);
-            h *= 1 - recipe.RidgeDepth * (1 - crest) * (1 - near * near);
-        }
         if (!g.Giant && recipe.Bumps && h < recipe.BumpHeight)
         {
             // What is missing up to the height of hills, less and less towards it, so they end without an edge on a slope.
             double room = 1 - h / recipe.BumpHeight, bump = Math.Max(0, Wave(a, b, recipe.BumpSize, 5) + 0.2) + 0.35 * Math.Max(0, Wave(a, b, recipe.BumpSize * 0.42, 6));
             h += recipe.BumpHeight * room * room * Math.Min(1, bump) * Step(0, 0.5, mass);
-        }
-        if (recipe.Crags)
-        {
-            double fold = Fold(a, b, recipe.CragSize * g.Times, 2.2, g.Key + 7);
-            h += recipe.CragHeight * (g.Giant ? g.Times - 1 : 1) * mass * mass * fold * fold;
         }
         return h;
     }
@@ -330,25 +278,6 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
     {
         double h = Raise(usual, x, y);
         if (recipe.Giants) h += Raise(giant, x, y);
-        if (h <= 0) return 0;
-        double much = Step(20, 80, h), a = x + Wave(x, y, 60, 8) * 30, b = y + Wave(x, y, 60, 9) * 30;
-        if (recipe.Grooves) h -= much * recipe.GrooveDepth * (Math.Abs(Wave(a, b, recipe.GrooveSize, 10)) + 0.4 * Math.Abs(Wave(a, b, recipe.GrooveSize * 0.4, 11)));
-        if (recipe.Ledges)
-        {
-            double q = h / recipe.LedgeHeight + Wave(x, y, recipe.LedgeSize, 12) * 1.6, u = q - Math.Floor(q);
-            h += recipe.LedgeHeight * (Step(0.12, 0.62, u) - u) * recipe.LedgeStrength * much;
-        }
-        if (recipe.Tables && recipe.TableShare > 0)
-        {
-            double table = 1 - Step(recipe.TableShare * 0.7, recipe.TableShare, WorldMaps.MountainKind.At(seed, x, y, recipe.TableSize));
-            if (table > 0)
-            {
-                // Steeper sides up to the edge of a nearly flat top.
-                double top = recipe.TableHeight * (1 + 0.08 * Wave(x, y, 120, 13)) + 0.06 * h, side = h * 2, soft = 10, k = Math.Max(0, soft - Math.Abs(top - side)) / soft;
-                // Tall mountains rise out of it, so it never cuts a summit off.
-                h += (Math.Min(top, side) - k * k * soft / 4 - h) * table * (1 - Step(1.5 * top, 3 * top, h));
-            }
-        }
         return Math.Max(0, h);
     }
 }

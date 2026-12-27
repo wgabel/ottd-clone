@@ -1,11 +1,11 @@
 namespace Transport.World;
 
 // How the main shape becomes height. Every kind of mountain has its own form and everything else in common.
-public enum MountainForm { Peak, Round, Table, Tower, Dome, Cone }
-public enum MountainKind { Alpine, Old, Tables, Towers, Domes, Volcanoes }
+public enum MountainForm { Peak, Round, Table, Tower, Cone }
+public enum MountainKind { Alpine, Old, Tables, Towers, Volcanoes }
 
 // How much of the rock at a place belongs to a kind with a color of its own, from 0 to 1. The rest has the usual one.
-public readonly record struct RockMix(double Table, double Tower, double Dome, double Volcano);
+public readonly record struct RockMix(double Table, double Tower, double Volcano);
 
 // The kinds of mountains beside the alpine one, and where they stand. Only the mountain workshop uses them.
 public sealed record MountainMix
@@ -20,47 +20,41 @@ public sealed record MountainMix
     public double OldShare { get; init; } = 1;
     public double TablesShare { get; init; } = 1;
     public double TowersShare { get; init; } = 1;
-    public double DomesShare { get; init; } = 1;
     public double VolcanoesShare { get; init; } = 1;
 
     // Low, wide and green almost everywhere.
     public MassifRecipe Old { get; init; } = new()
     {
-        Form = MountainForm.Round, Height = 170, SpurSize = 300, SpurDepth = 0.35, BumpHeight = 40, Ledges = false, Tables = false, GrowthLine = 600, GrowthSlope = 130
+        Form = MountainForm.Round, Height = 170, SpurSize = 300, SpurDepth = 0.35, BumpHeight = 40, GrowthLine = 600, GrowthSlope = 130
     };
-    // Cliffs around a flat green top.
+    // Groups of small tables with flat green tops above cliffs.
     public MassifRecipe Tables { get; init; } = new()
     {
-        Form = MountainForm.Table, Height = 220, SpurDepth = 0.25, Bumps = false, LedgeHeight = 28, LedgeStrength = 0.5, Tables = false, GrowthLine = 500, GrowthSlope = 60
+        Form = MountainForm.Table, Height = 220, SpurSize = 140, SpurDepth = 0.3, Bumps = false, GrowthLine = 500, GrowthSlope = 60
     };
     public MassifRecipe Towers { get; init; } = new()
     {
-        Form = MountainForm.Tower, Height = 200, Spurs = false, Bumps = false, Ledges = false, Tables = false, GrowthSlope = 90
-    };
-    // Smooth and bare.
-    public MassifRecipe Domes { get; init; } = new()
-    {
-        Form = MountainForm.Dome, Height = 260, SpurDepth = 0.15, Bumps = false, Ledges = false, Tables = false, GrowthLine = 200, GrowthSlope = 45
+        Form = MountainForm.Tower, Height = 200, Spurs = false, Bumps = false, GrowthSlope = 90
     };
     public MassifRecipe Volcanoes { get; init; } = new()
     {
-        Form = MountainForm.Cone, Height = 320, SpurSize = 160, SpurDepth = 0.4, Bumps = false, Ledges = false, Tables = false, GrowthLine = 230, GrowthSlope = 80
+        Form = MountainForm.Cone, Height = 320, SpurSize = 160, SpurDepth = 0.4, Bumps = false, GrowthLine = 230, GrowthSlope = 80
     };
 
     public double Share(MountainKind kind) => !Shares ? 1 : kind switch
     {
-        MountainKind.Alpine => AlpineShare, MountainKind.Old => OldShare, MountainKind.Tables => TablesShare, MountainKind.Towers => TowersShare, MountainKind.Domes => DomesShare, _ => VolcanoesShare
+        MountainKind.Alpine => AlpineShare, MountainKind.Old => OldShare, MountainKind.Tables => TablesShare, MountainKind.Towers => TowersShare, _ => VolcanoesShare
     };
 }
 
 // All kinds together. They read the same maps with the same sizes, so mountains stand at the same places whatever their kind.
 public sealed record MixedRecipe(MassifRecipe Alpine, MountainMix Mix) : LandRecipe
 {
-    internal const int Kinds = 6;
+    internal const int Kinds = 5;
 
     public MassifRecipe Of(MountainKind kind) => kind switch
     {
-        MountainKind.Alpine => Alpine, MountainKind.Old => Mix.Old, MountainKind.Tables => Mix.Tables, MountainKind.Towers => Mix.Towers, MountainKind.Domes => Mix.Domes, _ => Mix.Volcanoes
+        MountainKind.Alpine => Alpine, MountainKind.Old => Mix.Old, MountainKind.Tables => Mix.Tables, MountainKind.Towers => Mix.Towers, _ => Mix.Volcanoes
     };
     // With the regions and the main shape that all kinds have in common.
     internal MassifRecipe Whole(MountainKind kind) => Of(kind) with { Regions = Alpine.Regions, Plain = Alpine.Plain, RegionSize = Alpine.RegionSize, Shape = Alpine.Shape, ShapeSize = Alpine.ShapeSize };
@@ -153,6 +147,6 @@ internal sealed class MixedShapes : ILandShapes
     {
         Span<double> shares = stackalloc double[MixedRecipe.Kinds];
         Weigh(x, y, shares);
-        return new(shares[(int)MountainKind.Tables], shares[(int)MountainKind.Towers], shares[(int)MountainKind.Domes], shares[(int)MountainKind.Volcanoes]);
+        return new(shares[(int)MountainKind.Tables], shares[(int)MountainKind.Towers], shares[(int)MountainKind.Volcanoes]);
     }
 }

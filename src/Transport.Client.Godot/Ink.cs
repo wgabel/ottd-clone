@@ -70,7 +70,7 @@ internal static class Ink
     {
         Worn++;
         foreach (var (tone, color) in Tones.Zip([p.Shade, p.Deep, p.Corner, p.Haze])) RenderingServer.GlobalShaderParameterSet(tone, Palette.Paint(color));
-        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash), ("mesa", p.Mesa), ("pillar", p.Pillar), ("dome", p.Dome), ("basalt", p.Basalt), ("water", p.Water), ("mud", p.Mud), ("sand", p.Sand), ("places", p.Places) })
+        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash), ("mesa", p.Mesa), ("pillar", p.Pillar), ("basalt", p.Basalt), ("water", p.Water), ("mud", p.Mud), ("sand", p.Sand), ("places", p.Places) })
             land.SetShaderParameter(name, Palette.Paint(colors));
         land.SetShaderParameter("crease", Palette.Paint(p.Crease));
         land.SetShaderParameter("ripple", Palette.Paint(p.Ripple));

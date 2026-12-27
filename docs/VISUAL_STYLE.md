@@ -70,7 +70,7 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Bare rock means that nothing can be built there, and grass means that it can. Never draw one as the other. The border follows the rules of the game and only its edge is brushed.
 - Rock looks carved by water. Gullies run down the slope, small ones join large ones, and rounded ridges stand between them. The owner chose the mountains of the game Songs of Silence as the example. Grass hills are round, with pen strokes down the shaded side and light ones towards the sun.
 - Ink lies in the bottom of the gullies, in lines that swell and thin out on the way down. Never draw ink along the edges of triangles, and never show the triangles themselves. Brush strokes run down the slope too.
-- In the mountain workshop tables, towers, domes and volcanoes have rock of their own color, from `Palette.cs`. That of tables lies in level stripes. Where two kinds meet, their colors lie beside each other in dabs. Only alpine summits have ash.
+- In the mountain workshop tables, towers and volcanoes have rock of their own color, from `Palette.cs`. That of tables lies in level stripes. Where two kinds meet, their colors lie beside each other in dabs. Only alpine summits have ash.
 - Rock is warm where the land is dry and cool where it is wet. The foot of a cliff is darker. The highest summits are covered with pale ash, which reaches farther down on ridges than in gullies.
 - Cuttings and banks show bare earth. A steep wall divides neighbouring tracks at different heights.
 - On flat land nothing changes. Strokes that suggest slopes appear only where there is one.

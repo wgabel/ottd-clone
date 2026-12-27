@@ -58,7 +58,8 @@ internal sealed record WorkshopKind(string Title, string Extension, IDesign Usua
     public static readonly WorkshopKind Mountains = new("Mountain", "mountains.json", MountainDesign.Usual, new GameDesign(), 8000, MountainDesign.Steps, MountainDesign.Choices);
     // From higher above most craters are too small to see.
     public static readonly WorkshopKind Craters = new("Crater", "craters.json", CraterDesign.Usual, null, 3600, CraterDesign.Steps);
-    private static readonly JsonSerializerOptions format = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() }, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+    // Older files may name steps that are gone. They are skipped.
+    private static readonly JsonSerializerOptions format = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
     public string Write(IDesign design) => JsonSerializer.Serialize(design, design.GetType(), format);
 

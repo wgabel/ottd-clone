@@ -324,27 +324,26 @@ Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--ro
 
 ### Try other mountains
 
-The mountain workshop is a development tool, not a part of the finished game. Start it with `Play.cmd --mountain-workshop`, followed by `low` or `tall` for another height than medium. It opens an empty world whose mountains are made in a new way, which the game does not use yet. One main shape decides where every mountain, its summit and the valleys around it are. Spurs run down its slopes from the main crest, with smaller ones on their sides. All other steps add detail in proportion to it. Ridges, crags and grooves are an older way to add detail. They are switched off at first and can be mixed in.
+The mountain workshop is a development tool, not a part of the finished game. Start it with `Play.cmd --mountain-workshop`, followed by `low` or `tall` for another height than medium. It opens an empty world whose mountains are made in a new way, which the game does not use yet. One main shape decides where every mountain, its summit and the valleys around it are. Spurs run down its slopes from the main crest, with smaller ones on their sides. All other steps add detail in proportion to it. It starts with the design that the owner chose.
 
-- Choose one of six kinds of mountains at the top, or all of them mixed. Kinds differ in how the main shape becomes height, in their numbers and in the color of their rock. The sliders change only the chosen kind, except for **Regions** and **Main shape**, which all have in common.
+- Choose one of five kinds of mountains at the top, or all of them mixed. Kinds differ in how the main shape becomes height, in their numbers and in the color of their rock. The sliders change only the chosen kind, except for **Regions** and **Main shape**, which all have in common.
 
   | Kind | Shape |
   | --- | --- |
   | Alpine | Sharp peaks with spurs, and the design in older files |
   | Old | Low, wide and green |
-  | Tables | Flat green tops above striped cliffs |
+  | Tables | Groups of small tables with flat green tops above striped cliffs. **Table size** divides them more or less |
   | Towers | Groups of steep pillars |
-  | Domes | Round, smooth and bare |
   | Volcanoes | Cones with a crater on high places of the main shape. They are extinct |
 
 - With all kinds mixed, **Shares** sets how common each one is and how large its areas are.
 - Switch a step off to see what it adds. Click its name to open its sliders. A star marks a changed step.
-- **Giants** makes the highest parts of the mountains several times as high, in the middle of the largest regions. Their summits and valleys stay at the same places and the mountains around them do not change. It is off at first. `N` then goes to a giant. Raise **Region size** for wider and gentler ones. Ash begins higher up, because it follows the highest land. Lower **Ash height** if the other mountains should keep theirs.
+- **Giants** makes the highest parts of the mountains several times as high, in the middle of the largest regions. Their summits and valleys stay at the same places and the mountains around them do not change. `N` goes to a giant while it is on. Raise **Region size** for wider and gentler ones. Ash begins higher up, because it follows the highest land. Lower **Ash height** if the other mountains should keep theirs.
 - **Growth** lets grass and trees climb the mountains up to a **Tree line**. Trees get smaller and rarer towards it, and steep land stays bare. It is on at first and only a look for the workshop. In the game land above 40 m is still rock. Lines of equal height show only the land below 40 m.
 - Land is made again when you release a slider, first where you look. Paint changes at once.
 - The view goes up to 8 km from top to bottom, five times wider than in the game. `M` shows all of it. Above 1.6 km there are no trees and less detail.
 - `C` compares your design with the mountains of the game. `N` goes to other mountains and `Shift+N` to another world.
-- `Ctrl+S` saves the design as a small text file and `Ctrl+O` opens one.
+- `Ctrl+S` saves the design as a small text file and `Ctrl+O` opens one. Steps in older files that no longer exist are skipped.
 
 ### Try craters
 
