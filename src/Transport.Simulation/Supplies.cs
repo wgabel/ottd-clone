@@ -101,7 +101,7 @@ public sealed partial class Railway
     // Start -----------------------------------------------------------------------------------------------------------
 
     // Metres of the old track before and after the homestead, and how far beside its middle the track runs.
-    private const int TrackBefore = 100, TrackAfter = 600, TrackBeside = 75;
+    private const int TrackBefore = 100, TrackAfter = 200, TrackBeside = 75;
 
     // The places, the player's homestead first, and the old track that passes it with a train.
     private void LayStart(uint seed)

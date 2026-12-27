@@ -408,7 +408,7 @@ Approved by the project owner on 2026-12-26 and implemented as [sprint 2](ROADMA
 The main loop is to fetch a resource from a producer and decide what to do with it: trade it, build with it or store it for later.
 
 - **Nothing is free.** A producer hands over goods only for goods that it needs, at a fixed price and on the spot. A place keeps what it was given. What it cannot pay for stays on the train.
-- **Start.** The player has a depot, a piece of track, a train and a [homestead](#homestead) with some food, coal, steel and scrap. About 700 m of old track pass it towards the first coal mine, with a freight yard at the homestead and a depot at each end. The homestead grows a little food for nothing, so a mistake costs time and never the game.
+- **Start.** The player has a depot, a piece of track, a train and a [homestead](#homestead) with some food, coal, steel and scrap. About 300 m of old track pass it towards the first coal mine, with a freight yard at the homestead and a depot at each end. The homestead grows a little food for nothing, so a mistake costs time and never the game.
 - **Freight yards** store the player's goods. Payment without a suitable wagon waits there. Nothing is built with these goods until they are at the homestead.
 - **Producers.** Mines produce without end. Scrap piles and wrecks run out and disappear.
 - **Wagons.** Each kind carries only its own goods.
