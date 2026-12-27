@@ -62,7 +62,8 @@ public static class Planting
     ];
 
     // Swamps and sand have trees and plants of their own. Of everything else they keep only a share.
-    public sealed record Habitat(double Kept, Rule[] Trees, Rule[] Plants);
+    // Wood is how much of a forest their own trees are, from 0 to 1.
+    public sealed record Habitat(double Kept, Rule[] Trees, Rule[] Plants, double Wood = 0);
     public static readonly Habitat Marsh = new(0.15, [new(Thing.DeadTree, 0.09)], [new(Thing.Reeds, 0.42), new(Thing.Fern, 0.14)]);
     public static readonly Habitat Dunes = new(0, [new(Thing.DeadTree, 0.006)], [new(Thing.Grass, 0.06), new(Thing.Stone, 0.012)]);
 
@@ -73,13 +74,34 @@ public static class Planting
     public static readonly Habitat Hollow = new(0.08, [new(Thing.Leafy, 0.02)], [new(Thing.Grass, 0.5), new(Thing.Fern, 0.28)]);
     public static readonly Habitat Dent = new(0, [], [new(Thing.Grass, 0.2), new(Thing.Fern, 0.06)]);
 
+    // Mountains below the tree line, only in the mountain workshop. Conifers stand between everything that grows there anyway.
+    public static readonly Habitat Slopes = new(1, [new(Thing.Conifer, 0.3)], [], 0.7);
+
     // Burnt land is nothing else, and neither is a small crater. Hollows come after swamps, which are wetter. A place is never a swamp and sand. Swamps need wet land and sand needs dry land.
     public static (Habitat Kind, double Share) At(uint seed, Relief land, double x, double y) => At(seed, land, x, y, Dryness(seed, land, x, y));
     public static (Habitat Kind, double Share) At(uint seed, Relief land, double x, double y, double dryness) =>
         land.Cover(x, y) is var (burnt, grown) && burnt > 0.1 ? (Burnt, burnt) :
         land.Dent(x, y) > 0 ? (Dent, 1) :
         Swamp(seed, land, x, y) is > 0 and var swamp ? (Marsh, swamp) :
-        grown > 0 ? (Hollow, grown) : (Dunes, Sand(land, x, y, dryness));
+        grown > 0 ? (Hollow, grown) : Wooded(land, x, y) is > 0 and var wooded ? (Slopes, wooded) : (Dunes, Sand(land, x, y, dryness));
+
+    // How much of a mountain forest there is, from 0 to 1. It begins above the foot and gets thin towards the tree line.
+    private static double Wooded(Relief land, double x, double y)
+    {
+        if (land.TreeLine <= 0) return 0;
+        double height = Height(land, x, y);
+        return Math.Clamp((height - 10) / 40, 0, 1) * Math.Clamp(2 * (1 - height / land.TreeLine), 0, 1);
+    }
+
+    // Whether a tree finds hold on a mountain, and how large it gets there compared with others. The barer the land, the fewer
+    // trees, and the higher the smaller. Chance is its own number from 0 to 1.
+    public static bool Holds(Relief land, LandPoint at, double chance, out double size)
+    {
+        size = 1;
+        if (land.TreeLine <= 0) return true;
+        size = 1 - 0.65 * Math.Clamp(at.Height / land.TreeLine, 0, 1);
+        return chance < 1.6 * (1 - at.Bare);
+    }
 
     // How swampy a place is, from 0 to 1. Swamps lie on low land where it is very wet, and more often beside lakes.
     public static double Swamp(uint seed, Relief land, double x, double y)
@@ -157,6 +179,6 @@ public static class Planting
     }
 
     // How closely trees stand, from 0 to 1. Forests have their own floor.
-    public static double Forest(uint seed, double x, double y, Habitat kind, double share) => (1 - (1 - kind.Kept) * share) *
-        Math.Min(1, Trees[0].At(seed, x, y) / Trees[0].Chance + Trees[1].At(seed, x, y) / Trees[1].Chance);
+    public static double Forest(uint seed, double x, double y, Habitat kind, double share) => Math.Max(kind.Wood * share, (1 - (1 - kind.Kept) * share) *
+        Math.Min(1, Trees[0].At(seed, x, y) / Trees[0].Chance + Trees[1].At(seed, x, y) / Trees[1].Chance));
 }

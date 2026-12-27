@@ -328,6 +328,7 @@ The mountain workshop is a development tool, not a part of the finished game. St
 
 - Switch a step off to see what it adds. Click its name to open its sliders. A star marks a changed step.
 - **Giants** makes the highest parts of the mountains several times as high, in the middle of the largest regions. Their summits and valleys stay at the same places and the mountains around them do not change. It is off at first. `N` then goes to a giant. Raise **Region size** for wider and gentler ones. Ash begins higher up, because it follows the highest land. Lower **Ash height** if the other mountains should keep theirs.
+- **Growth** lets grass and trees climb the mountains up to a **Tree line**. Trees get smaller and rarer towards it, and steep land stays bare. It is on at first and only a look for the workshop. In the game land above 40 m is still rock. Lines of equal height show only the land below 40 m.
 - Land is made again when you release a slider, first where you look. Paint changes at once.
 - The view goes up to 8 km from top to bottom, five times wider than in the game. `M` shows all of it. Above 1.6 km there are no trees and less detail.
 - `C` compares your design with the mountains of the game. `N` goes to other mountains and `Shift+N` to another world.

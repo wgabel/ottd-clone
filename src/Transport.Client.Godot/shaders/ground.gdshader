@@ -1,6 +1,6 @@
 // The ground, flat or raised. The texture of dabs holds only the shapes of brush strokes: how far away the middle of the dab is, and its
 // own random number. Color comes from noise at that middle, so each dab is one flat color and the picture never repeats.
-// The maps of the world decide what the ground is made of. Rock is drawn exactly where the rules forbid building.
+// The maps of the world decide what the ground is made of. Rock is drawn exactly where the rules forbid building, except in the mountain workshop when it lets green climb.
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 #include "brush.gdshaderinc"
@@ -482,6 +482,8 @@ vec3 rocky(vec2 p, vec3 n, vec4 d, float calm, float metres, float wet, out vec3
 }
 
 uniform bool contours = true;
+// Lines of equal height end here.
+uniform float lined = 1000000.0;
 
 // Lines of equal height, from 0 to 1. A thin one every 2 m and a bold one every 10 m, always equally wide on the screen. They
 // show numbers, so nothing here is brushed. Land in a triangle is flat, so the distance to a line is exact.
@@ -571,7 +573,7 @@ void fragment() {
 	vec3 day = daylight(open_sky(at.xz - sun.xz / sun.y * at.y));
 	lit = linear(grained(day * bright, at.xz * 0.7));
 	shade = linear(grained(day * dark, at.xz * 0.7));
-	if (contours && !rock && !dug) {
+	if (contours && !rock && !dug && at.y < lined) {
 		// The same color in light and shade.
 		float line = contoured(metres, VIEWPORT_SIZE.y);
 		vec3 pen = linear(tone_deep * 0.3);

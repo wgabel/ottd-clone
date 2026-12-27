@@ -76,6 +76,19 @@ public sealed record MassifRecipe : LandRecipe
     // Usual size of an area with flat tops. Smaller ones would cut through single mountains.
     public double TableSize { get; init; } = 2000;
 
+    // Grass and trees climb the mountains. Line is the height where the last ones end on level land. Steep land is bare, from
+    // Slope percent on low land and from less higher up, so green runs out in tongues along the gentle parts. Only the workshop
+    // has it, because the rules of the game forbid building on rock and tell it by height.
+    public bool Growth { get; init; } = true;
+    public double GrowthLine { get; init; } = 450;
+    public double GrowthSlope { get; init; } = 110;
+    internal override double TreeLine(LandShape shape) => Growth ? GrowthLine * shape.Scale : 0;
+    internal override double Bareness(LandShape shape, double height, double slope)
+    {
+        double line = TreeLine(shape);
+        return line > 0 ? slope / GrowthSlope + Math.Max(0, height) / line * (Math.Max(0, height) / line) : base.Bareness(shape, height, slope);
+    }
+
     internal override double Highest
     {
         get

@@ -55,7 +55,7 @@ public partial class Main
         if (shaped == null || shaped.Recipe != recipe) shaped = new(game.Seed, railway.Rules.Land, recipe);
         // The camera must see down to the lowest land.
         PlaceCamera();
-        Ink.Rock(workshop.Rock, Land.Highest);
+        Ink.Rock(workshop.Rock, Land);
     }
 
     // Goes deep into another region of mountains or craters. The best of some random places always is in one. Giants are rare, so

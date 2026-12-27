@@ -435,7 +435,7 @@ public partial class Main : Node3D
         contracts.Forget();
         opening = Full ? FirstView() : Crossing;
         Wear(game.Style);
-        Ink.Rock(RockPaint.Game, railway.Land.Highest);
+        Ink.Rock(RockPaint.Game, railway.Land);
         inspector.Choose(null, null);
         stale = true;
         fraction = 0;

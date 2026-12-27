@@ -36,6 +36,10 @@ public abstract record LandRecipe
     // What all heights are multiplied with. Land with 0 is flat.
     internal virtual double Scale(LandShape shape) => shape.Scale;
     internal abstract ILandShapes Shapes(uint seed);
+    // How bare land is at a height in metres that rises so many percent. Rock begins at 1.
+    internal virtual double Bareness(LandShape shape, double height, double slope) => Math.Max(height / shape.RockHeight, slope / shape.RockSlope);
+    // Height in metres where the last trees stand, or 0 if height does not matter to them.
+    internal virtual double TreeLine(LandShape shape) => 0;
 }
 
 // Height of any place in metres, for medium height.
@@ -94,6 +98,8 @@ public sealed class Relief
     }
 
     public LandRecipe Recipe { get; }
+    // Height in metres up to which mountains are green, or 0 if they are rock as in the game.
+    public double TreeLine => Recipe.TreeLine(shape);
     public Water Water { get; }
     // Whether no place is higher than another. There can still be lakes.
     public bool IsFlat => scale == 0 && craters == null && hills == null;
@@ -155,7 +161,7 @@ public sealed class Relief
     }
 
     // How bare land of a height in metres is that rises by so much on every metre.
-    public double Bareness(double height, double dx, double dy) => Math.Max(height / shape.RockHeight, Math.Sqrt(dx * dx + dy * dy) * 100 / shape.RockSlope);
+    public double Bareness(double height, double dx, double dy) => Recipe.Bareness(shape, height, Math.Sqrt(dx * dx + dy * dy) * 100);
 
     // Each square is cut along the higher diagonal, so the cut follows ridges. Rising means from its lower left corner.
     public static bool Rising(double p00, double p10, double p01, double p11) => p00 + p11 > p10 + p01;

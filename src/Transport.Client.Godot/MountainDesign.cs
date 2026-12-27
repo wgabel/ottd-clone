@@ -64,6 +64,9 @@ public sealed record MountainDesign(MassifRecipe Land, GullyRecipe Gullies, Rock
             Ground("Table share", "Share of the land with mountains", 0, 1, 0.01, r => r.TableShare, (r, v) => r with { TableShare = v }),
             Ground("Table height", "Metres", 20, 200, 1, r => r.TableHeight, (r, v) => r with { TableHeight = v }),
             Ground("Table size", "Usual size of an area with flat tops in metres", 500, 5000, 100, r => r.TableSize, (r, v) => r with { TableSize = v })),
+        Step("Growth", "Grass and trees climb the mountains up to a tree line. Off shows rock where the game has it, above 40 m.", r => r.Growth, (r, v) => r with { Growth = v },
+            Ground("Tree line", "Height in metres where the last green ends on level land. It ends lower on steep land.", 50, 2000, 10, r => r.GrowthLine, (r, v) => r with { GrowthLine = v }),
+            Ground("Green slope", "How steep land can be and still be green, in percent. 100 is 45 degrees. Less higher up.", 40, 200, 1, r => r.GrowthSlope, (r, v) => r with { GrowthSlope = v })),
         new("Gullies", "Carved down the slope, only for the picture. Off shows smooth rock.", d => ((MountainDesign)d).Gullies.Gullies, (d, v) => (MountainDesign)d with { Gullies = ((MountainDesign)d).Gullies with { Gullies = v } },
         [
             Gully("Large distance", "Metres between large gullies", 20, 120, 1, g => g.LargeSize, (g, v) => g with { LargeSize = v }),
