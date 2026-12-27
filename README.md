@@ -1,4 +1,4 @@
-Send a train to a depot. Its route is on hold. |# Freight railway prototype
+# Freight railway prototype
 
 A railway game whose simulation runs without graphics. Start with a small farm, one train and some steel in a ruined land. Swap food for coal and coal for steel, and use the steel for more track and trains. Help a city grow to bring people back.
 
@@ -210,7 +210,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `train create DEPOT` | Create an empty train in a depot. |
 | `train attach N locomotive\|open\|covered\|flat [COUNT]`, `train detach ...` | Change a train parked in a depot. |
 | `train route N [STOP STOP ...]` | Give a train the stops it visits again and again. `2-food+coal` unloads food and loads coal at station 2, and `2` alone means its usual orders. `@full` at the end waits for a full load and `@30` for 30 seconds. The train starts at once. Without stops the route is deleted. |
-| `train send N DEPOT` | Send a train to a depot. |
+| `train send N DEPOT` | Send a train to a depot. Its route is on hold. |
 | `train stop N`, `train start N` | Brake to a stop, or start and continue. A train that was sent to a depot goes back to its route. |
 | `train remove N` | Take a train off the map. |
 | `train list` | Show each train, its speed and blocks, and what it waits for. |

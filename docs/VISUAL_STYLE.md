@@ -1,4 +1,4 @@
-`PopupWindow.cs`, `SlideBar.cs`, `RouteList.cs` |# Visual style
+# Visual style
 
 Read this before you change how anything looks in the desktop client. It says what the picture should look like, why, and how the code does it. The owner approved the direction on 2026-12-24 and chose the details by comparing versions in the game.
 
@@ -171,7 +171,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `ActorModels.cs` | The drawings of actors |
 | `ActorGround.cs` | The worn ground around actors, as one small picture for each kind that `ground.gdshader` reads |
 | `Workshop.cs` | The panel of both workshops. `MountainDesign.cs` and `CraterDesign.cs` hold their steps and sliders |
-| `Ui.cs`, `Pictures.cs`, `IconButton.cs`, `PopupWindow.cs`, `SlideBar.cs` | The shared parts of the [interface](#interface) |
+| `Ui.cs`, `Pictures.cs`, `IconButton.cs`, `PopupWindow.cs`, `SlideBar.cs`, `RouteList.cs` | The shared parts of the [interface](#interface) |
 | `GameBar.cs`, `TopBar.cs`, `CardTable.cs` | The two bars and the cards of the player |
 | `Palette.cs` | Every color that a map style changes, by role |
 | `Ink.cs` | Materials, switches of the layers and the texture of brush dabs |
