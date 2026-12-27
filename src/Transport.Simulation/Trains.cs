@@ -307,9 +307,8 @@ public sealed partial class Railway
         if (engines is < 0 or > 1) return engines < 0 ? "The train has no locomotive." : "A train can have one locomotive.";
         if (cars < 0) return "The train does not have so many wagons of this kind.";
         if (wagons > 0 && all > WagonLimit) return $"A train can have at most {WagonLimit} wagons.";
-        int track = DepotWith(t.Depot)!.At.Track;
-        if (PayVehicles(track, Math.Max(0, locomotives), kind, Math.Max(0, wagons)) is { } error) return error;
-        ReturnVehicles(track, Math.Max(0, -locomotives), kind, Math.Max(0, -wagons));
+        if (PayVehicles(Math.Max(0, locomotives), kind, Math.Max(0, wagons)) is { } error) return error;
+        ReturnVehicles(Math.Max(0, -locomotives), Math.Max(0, -wagons));
         (t.Locomotive, t.Cars[(int)kind]) = (engines == 1, (int)cars);
         // What no longer fits is lost.
         foreach (var r in Industry.Resources)
@@ -336,11 +335,11 @@ public sealed partial class Railway
     }
 
     // What a train usually does at a yard. It brings what the place takes and fetches what the place gives.
-    // At a yard without a place it leaves everything.
+    // At the stockpile and at a yard without a place it leaves everything.
     public Stop UsualStop(int yard)
     {
         if (YardWith(yard) is not { } s) return new(yard, [], []);
-        if (ActorAt(s) is not { } actor) return new(yard, Industry.Resources, []);
+        if (ActorAt(s) is not { } actor || Industry.RecipeOf(actor.Kind).Stores) return new(yard, Industry.Resources, []);
         return new(yard, [.. Industry.DealsOf(actor).Select(d => d.Takes)], Industry.RecipeOf(actor.Kind).Gives is { } gives ? [gives] : []);
     }
 
@@ -408,9 +407,7 @@ public sealed partial class Railway
     public string? RemoveTrain(int id)
     {
         if (Find(id) is not { } t) return NoTrain(id);
-        int track = t.Depot is { } depot ? DepotWith(depot)!.At.Track : t.Way[0].Part.Track;
-        foreach (var kind in Industry.WagonKinds) ReturnVehicles(track, 0, kind, t.Cars[(int)kind]);
-        if (t.Locomotive) ReturnVehicles(track, 1, WagonKind.Open, 0);
+        ReturnVehicles(t.Locomotive ? 1 : 0, t.Wagons);
         t.Way.Clear();
         Hold(t);
         trains.Remove(t);
@@ -677,11 +674,12 @@ public sealed partial class Railway
     private static long StandsFor(Stop stop, RailScenario rules) => (stop.Leave == Departure.Timed ? stop.Seconds : rules.StopTime) * GameTime.TicksPerSecond;
 
     // First the train unloads, and the place pays with goods for the yard. Then the locomotive takes coal from the
-    // yard, and last the train loads from there.
+    // yard, and last the train loads from there. The goods of a yard on the ground of the stockpile are those of the stockpile.
     private void Trade(Train t, Stop stop)
     {
         var yard = YardWith(stop.Yard)!;
-        var stock = yard.Stock.ToBuilder();
+        bool stores = ActorAt(yard) is { } owner && Industry.RecipeOf(owner.Kind).Stores;
+        var stock = (stores ? Industry.Stored : yard.Stock).ToBuilder();
         foreach (var r in stop.Unload)
         {
             ref int cargo = ref t.Cargo[(int)r];
@@ -707,7 +705,8 @@ public sealed partial class Railway
             if (OwnFarmAt(yard) is { } farm && Industry.RecipeOf(farm.Kind).Gives == r) taken += Industry.Collect(farm.Id, room - taken, now);
             t.Cargo[(int)r] += taken;
         }
-        Yards = Yards.Replace(yard, yard with { Stock = stock.ToImmutable() });
+        if (stores) Industry.Store(stock.ToImmutable());
+        else Yards = Yards.Replace(yard, yard with { Stock = stock.ToImmutable() });
     }
 
     private static bool SignalAhead(Train t)

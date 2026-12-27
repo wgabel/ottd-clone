@@ -98,9 +98,9 @@ internal partial class Places : Node3D
         opened = yard;
         var all = railway.Industry.Actors;
         // Scrap piles and wrecks disappear, and cities grow.
-        if (!ReferenceEquals(land, railway.Land) || !looks.SequenceEqual(all.Select(LookOf)))
+        if (!ReferenceEquals(land, railway.Natural) || !looks.SequenceEqual(all.Select(LookOf)))
         {
-            (land, looks) = (railway.Land, [.. all.Select(LookOf)]);
+            (land, looks) = (railway.Natural, [.. all.Select(LookOf)]);
             foreach (int look in looks) Need(look);
             Sharpen();
             actors.Clear();

@@ -42,9 +42,10 @@ internal partial class MiniMap : Control
         railway = game;
         Visible = !game.Industry.Actors.IsEmpty;
         if (!Visible) return;
-        if (!ReferenceEquals(land, game.Land))
+        if (!ReferenceEquals(land, game.Natural))
         {
-            land = game.Land;
+            // Shaped land is too small to see here.
+            land = game.Natural;
             var places = game.Industry.Actors.Select(a => new Vector2(a.X, a.Y)).ToArray();
             var box = new Rect2(places[0], Vector2.Zero);
             foreach (var place in places) box = box.Expand(place);
@@ -105,8 +106,8 @@ internal partial class MiniMap : Control
         DrawRect(new(Vector2.Zero, Size), new(Ui.Line, 0.7f), false, 1);
     }
 
-    private static string Letter(ActorKind kind) => kind switch { ActorKind.CoalMine => "C", ActorKind.IronMine => "I", ActorKind.Steelworks => "W", ActorKind.City => "T", ActorKind.Farm => "F", ActorKind.OwnFarm => "Y", ActorKind.ScrapPile => "P", _ => "K" };
-    private static string Tint(ActorKind kind) => kind switch { ActorKind.CoalMine => "b9b3c0", ActorKind.IronMine => "e08a5a", ActorKind.Steelworks => "8fc0dc", ActorKind.City => "f4f0e4", ActorKind.OwnFarm => "ffda66", ActorKind.Farm => "c9b45a", _ => "a08a7c" };
+    private static string Letter(ActorKind kind) => kind switch { ActorKind.CoalMine => "C", ActorKind.IronMine => "I", ActorKind.Steelworks => "W", ActorKind.City => "T", ActorKind.Farm => "F", ActorKind.OwnFarm => "Y", ActorKind.ScrapPile => "P", ActorKind.Stockpile => "S", _ => "K" };
+    private static string Tint(ActorKind kind) => kind switch { ActorKind.CoalMine => "b9b3c0", ActorKind.IronMine => "e08a5a", ActorKind.Steelworks => "8fc0dc", ActorKind.City => "f4f0e4", ActorKind.OwnFarm or ActorKind.Stockpile => "ffda66", ActorKind.Farm => "c9b45a", _ => "a08a7c" };
 
     public override void _GuiInput(InputEvent input)
     {

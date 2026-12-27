@@ -86,7 +86,7 @@ public partial class Main
         if (key.Keycode == Key.C) { if (workshop.Kind.Old != null) workshop.Compare(); }
         else if (key.Keycode == Key.N) { if (key.ShiftPressed) NextSeed(); else NextPlace(); }
         // Nothing can be built here and time does not matter.
-        else return !key.CtrlPressed && key.Keycode is (Key.B or Key.S or Key.D or Key.T or Key.X or Key.Z or Key.R or Key.Space);
+        else return !key.CtrlPressed && key.Keycode is (Key.B or Key.S or Key.D or Key.T or Key.X or Key.G or Key.H or Key.J or Key.Z or Key.R or Key.Space);
         return true;
     }
 

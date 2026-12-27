@@ -4,10 +4,10 @@ using Transport.World;
 namespace Transport.Simulation;
 
 // Saved records hold only facts that cannot be derived from the others. Adding gameplay state means adding it here.
-// Blocks and connections follow from track and signals.
+// Blocks and connections follow from track and signals. Land has only the corners that the player moved.
 public sealed record RailState(RailScenario Rules, ImmutableArray<RailTrack> Tracks, ImmutableArray<RailSignal> Signals,
     ImmutableArray<Depot> Depots, int NextDepot, ImmutableArray<Yard> Yards, int NextYard, ImmutableArray<TrainState> Trains, int NextTrain,
-    IndustryState Industry);
+    IndustryState Industry, ImmutableArray<MovedCorner> Land);
 
 // FrontUm runs along Way. A train inside a depot has no way. WaitSince and LeavesAt are ticks. Next is a position in Route.
 // Cars counts wagons by kind. RangeUm is how far the coal in the locomotive lasts.
@@ -19,7 +19,7 @@ public sealed partial class Railway
 {
     public RailState Capture() => new(Rules, Tracks, Signals, Depots, nextDepot, Yards, nextYard, [.. trains.Select(t => new TrainState(t.Id, t.Locomotive,
         [.. t.Cars], t.Range, t.Mode, t.Depot, t.Destination, t.Speed, t.Front, t.WaitSince, [.. t.Way.Select(l => l.Part)],
-        t.Route, t.Next, t.LeavesAt, [.. t.Cargo]))], nextTrain, Industry.Capture());
+        t.Route, t.Next, t.LeavesAt, [.. t.Cargo]))], nextTrain, Industry.Capture(), [.. Land.Moved]);
 
     // Rebuilds the exact railway. Placement rules are not applied again, so changing them never invalidates a saved line.
     // Checks only what the simulation relies on and reports the damaged part.
@@ -32,6 +32,15 @@ public sealed partial class Railway
         Require(!state.Tracks.IsDefault && !state.Signals.IsDefault, "track or signal list");
         Require(state.Industry != null, "industry");
         var railway = new Railway(state.Rules, seed, land => new(state.Rules, seed, land, state.Industry!, tick));
+        Require(!state.Land.IsDefault, "land");
+        for (int i = 0; i < state.Land.Length; i++)
+        {
+            var c = state.Land[i];
+            // Row by row, each corner once. Leaves room for arithmetic with heights anywhere.
+            Require((i == 0 || (state.Land[i - 1].J, state.Land[i - 1].I).CompareTo((c.J, c.I)) < 0) && Math.Abs((long)c.HeightMm) <= int.MaxValue / 2 &&
+                Math.Abs((long)c.I) <= int.MaxValue / Relief.Cell && Math.Abs((long)c.J) <= int.MaxValue / Relief.Cell, $"corner {i + 1} of the land");
+        }
+        railway.SetLand(railway.Land.With(state.Land));
         for (int i = 0; i < state.Tracks.Length; i++)
         {
             string name = $"track {i + 1}";

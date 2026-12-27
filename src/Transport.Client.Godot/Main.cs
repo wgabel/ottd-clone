@@ -46,6 +46,10 @@ public partial class Main : Node3D
     private Vector2? lastCursor;
     // Where the left button went down with the tool that removes track.
     private (BuildPoint From, Vector2 Pixel)? cut;
+    // How wide the brush for land is, in metres, and the seconds since its last step while the left button is down.
+    private int brush = Railway.UsualBrush;
+    private double? stroke;
+    private const double StrokeStep = 0.5;
     private const float DragFrom = 6;
     private bool showRails = true;
     private float yaw = -0.57f, zoom = 65;
@@ -139,10 +143,12 @@ public partial class Main : Node3D
         minimap.Chosen += place => { Face(place.X, place.Y); PositionCamera(); };
         upper.NewRequested += () => NewGame((uint)Random.Shared.Next(1, 1_000_000));
         upper.Asked += Tell;
+        upper.TestGoodsWanted += () => Apply("debug", "goods");
         bar.ToolChosen += Hold;
         bar.LayingChosen += Lay;
         bar.DoubleToggled += () => { twice = !twice; Lay(laying, this.corner); };
         bar.UndoRequested += Undo;
+        bar.BrushChosen += size => { brush = size; lastCursor = null; };
         bar.MapRequested += ShowAll;
         bar.HomeRequested += ShowStart;
         bar.TrainChosen += id =>
@@ -307,7 +313,7 @@ public partial class Main : Node3D
         var size = GetViewport().GetVisibleRect().Size;
         minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(Ground).Select(p => new Vector2(p.X, p.Z))]);
         minimap.Avoid(bar);
-        bar.Display(tool, laying, twice, Full, railway.Industry.Contracts.Count(c => c.Stage == ContractStage.Offered), contracts.Open, railway.Tracks.Length > 0, trains);
+        bar.Display(tool, laying, twice, brush, Full, railway.Industry.Contracts.Count(c => c.Stage == ContractStage.Offered), contracts.Open, railway.Tracks.Length > 0, trains);
         upper.Display(railway, game.Tick, paused, speed);
         optionPanel.Display();
         if (!building) ShowStatus();
@@ -505,14 +511,16 @@ public partial class Main : Node3D
         overlay.Guide([]);
         overlay.Tag();
         overlay.Outline();
+        overlay.Brush(null);
         overlay.Floors(railway.Map, []);
-        overlay.Borders(tool != Tool.Yards ? null : railway);
+        overlay.Borders(tool == Tool.Yards || GameBar.Shapes(tool) ? railway : null);
         string status = tool switch
         {
             Tool.Signals => PreviewSignal(point, pixel),
             Tool.Depots => PreviewDepot(point, pixel),
             Tool.Yards => PreviewYard(point, pixel),
             Tool.Remove => PreviewRemoval(point, pixel),
+            Tool.Higher or Tool.Lower or Tool.Smooth => PreviewBrush(point, pixel),
             _ => PreviewTrack(point, pixel)
         };
         caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(corner != null ? "goes back one step" : anchor != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the middle button to move the view.";
@@ -752,6 +760,39 @@ public partial class Main : Node3D
         PreviewBuild(pixel);
     }
 
+    private LandBrush Held => tool switch { Tool.Higher => LandBrush.Higher, Tool.Lower => LandBrush.Lower, _ => LandBrush.Smooth };
+
+    private string PreviewBrush(BuildPoint point, Vector2 pixel)
+    {
+        var plan = railway.PreviewBrush(Held, point, brush);
+        overlay.Brush(railway, point, brush, plan.Valid);
+        if (plan.Steel != 0) overlay.Tag((Transport.Simulation.Resource.Steel, plan.Steel < 0 ? $"+{-plan.Steel}" : $"{plan.Steel}", !plan.TooDear));
+        overlay.ShowProposal(camera, railway, null, null, pixel, plan.Valid, false);
+        double height = railway.Land.At(point.X, point.Y).Height, shift = height - railway.Natural.At(point.X, point.Y).Height;
+        string here = $"{height:F1} m high{(Math.Abs(shift) < 0.05 ? "" : $", {Math.Abs(shift):F1} m {(shift > 0 ? "above" : "below")} the natural land")}   /   ";
+        return here + (plan.Error ?? $"Hold the left button to {Held switch { LandBrush.Higher => "raise", LandBrush.Lower => "lower", _ => "smooth" }} the land");
+    }
+
+    // One step of the brush. The stroke goes on over land that cannot move, but not without steel.
+    private void StepBrush(BuildPoint point)
+    {
+        bool tooDear = railway.PreviewBrush(Held, point, brush).TooDear;
+        if (Apply("land", $"{Held}".ToLowerInvariant(), $"{point.X}", $"{point.Y}", $"{brush}")) notice = null;
+        else if (tooDear) stroke = null;
+        lastCursor = null;
+    }
+
+    // Goes on while the button is down. The pointer may rest or move. Above a panel the brush waits.
+    private void Paint(double delta)
+    {
+        if (stroke is not { } since) return;
+        if (!Input.IsMouseButtonPressed(MouseButton.Left)) { stroke = null; return; }
+        stroke = since + delta;
+        if (stroke < StrokeStep || GetViewport().GuiGetHoveredControl() != null) return;
+        stroke = 0;
+        StepBrush(GroundPoint(GetViewport().GetMousePosition()));
+    }
+
     private void ClickYard(BuildPoint point)
     {
         if (railway.YardAt(point) is { } near) Apply("yard", "remove", $"{near.Id}");
@@ -780,6 +821,7 @@ public partial class Main : Node3D
         if (wanted == Tool.Yards && !Full) return;
         if (tool == null && wanted != null) inspector.Choose(null, null);
         (tool, anchor, corner, cut, lastCursor, notice, captionDue, pressed) = (wanted, null, null, null, null, null, 0, null);
+        stroke = null;
         if (wanted == null) { overlay.Hide(); Refresh(); return; }
         if (!openedConstruction)
         {
@@ -805,7 +847,13 @@ public partial class Main : Node3D
             if (key.Keycode == Key.Z) { Undo(); return true; }
             if (key.Keycode == Key.C && Full) { contracts.Toggle(); return true; }
             if (key.Keycode == Key.Escape && building) { PutDown(); return true; }
-            Tool? chosen = key.Keycode switch { Key.B => Tool.Track, Key.S => Tool.Signals, Key.D => Tool.Depots, Key.T => Tool.Yards, Key.X => Tool.Remove, _ => null };
+            Tool? chosen = key.Keycode switch { Key.B => Tool.Track, Key.S => Tool.Signals, Key.D => Tool.Depots, Key.T => Tool.Yards, Key.X => Tool.Remove, Key.G => Tool.Higher, Key.H => Tool.Lower, Key.J => Tool.Smooth, _ => null };
+            if (GameBar.Shapes(tool) && key.Keycode is (Key.Pageup or Key.Pagedown))
+            {
+                int next = Railway.BrushSizes.IndexOf(brush) + (key.Keycode == Key.Pageup ? 1 : -1);
+                (brush, lastCursor) = (Railway.BrushSizes[Math.Clamp(next, 0, Railway.BrushSizes.Length - 1)], null);
+                return true;
+            }
             if (chosen is not { } wanted) return false;
             Hold(wanted);
             return true;
@@ -813,6 +861,11 @@ public partial class Main : Node3D
         if (cut != null && input is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } up)
         {
             ReleaseCut(up.Position);
+            return true;
+        }
+        if (stroke != null && input is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left })
+        {
+            stroke = null;
             return true;
         }
         if (!building || input is not InputEventMouseButton { Pressed: true } button) return false;
@@ -829,6 +882,11 @@ public partial class Main : Node3D
             else if (tool == Tool.Depots) ClickDepot(point);
             else if (tool == Tool.Yards) ClickYard(point);
             else if (tool == Tool.Remove) cut = (point, button.Position);
+            else if (GameBar.Shapes(tool))
+            {
+                stroke = 0;
+                StepBrush(point);
+            }
             else ClickTrack(point);
         }
         else return false;
@@ -855,13 +913,18 @@ public partial class Main : Node3D
     private (Relief? Land, Place[] Places, Surroundings Result) around = (null, [], Surroundings.None);
     // Old roads never change, so the ground is only painted again for another game.
     private (Session? Game, ImmutableArray<RoadPiece> Pieces) roads = (null, []);
+    private readonly System.Collections.Generic.Dictionary<Place, Plot[]> plots = [];
     private Surroundings Around
     {
         get
         {
             Place[] now = [.. railway.Industry.Actors.Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, a.Size, railway.Industry.GroundOf(a)))];
             if (!ReferenceEquals(roads.Game, game)) (roads, around.Land) = ((game, OldRoads.Pieces(game.Roads)), null);
-            if (!ReferenceEquals(around.Land, Land) || !around.Places.SequenceEqual(now)) around = (Land, now, Surroundings.Of(game.Seed, Land, now, Industry.Footprint, roads.Pieces));
+            if (!ReferenceEquals(around.Land, Land) || !around.Places.SequenceEqual(now)) 
+            {
+                if (around.Land?.Natural != Land.Natural || plots.Count > 1000) plots.Clear();
+                around = (Land, now, Surroundings.Of(game.Seed, Land, now, Industry.Footprint, roads.Pieces, plots));
+            }
             return around.Result;
         }
     }
@@ -1004,6 +1067,7 @@ public partial class Main : Node3D
         clock.Restart();
         Elapse(elapsed);
         ShowScenery();
+        Paint(delta);
         if (building) PreviewBuild(GetViewport().GetMousePosition());
         int turn = (Input.IsKeyPressed(Key.E) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) ? 1 : 0) + bar.Turning;
         if (turn == 0) return;

@@ -11,7 +11,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 22;
+    public const int SaveVersion = 24;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -165,6 +165,11 @@ public sealed class Session
         }
     }
 
+    public static LandBrush BrushFrom(string text) => text switch
+    {
+        "higher" => LandBrush.Higher, "lower" => LandBrush.Lower, "smooth" => LandBrush.Smooth, _ => throw new InvalidDataException($"Unknown brush {text}. Choose higher, lower or smooth.")
+    };
+
     private void Carry(string[] args)
     {
         static BuildPoint Point(string x, string y) => new(int.Parse(x), int.Parse(y));
@@ -182,6 +187,8 @@ public sealed class Session
             ["track", "double", "straight", var x, var y, var u, var v] => Railway.PlaceDoubleStraight(Point(x, y), Point(u, v)),
             ["track", "double", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceDoubleCurve(Point(x, y), Point(u, v), Point(s, t)),
             ["track", "undo"] => Railway.Undo(),
+            ["land", "higher" or "lower" or "smooth", var x, var y] => Railway.Brush(BrushFrom(args[1]), Point(x, y)),
+            ["land", "higher" or "lower" or "smooth", var x, var y, var size] => Railway.Brush(BrushFrom(args[1]), Point(x, y), int.Parse(size)),
             ["signal", "add", var x, var y] => Railway.AddSignal(Point(x, y)),
             ["signal", "add", var x, var y, "--towards", var u, var v] => Railway.AddSignal(Point(x, y), Point(u, v)),
             ["signal", "turn", var x, var y] => Railway.TurnSignal(Point(x, y)),
@@ -191,6 +198,7 @@ public sealed class Session
             ["yard", "add", var x, var y] => Railway.AddYard(Point(x, y)),
             ["yard", "remove", var id] => Railway.RemoveYard(int.Parse(id)),
             ["train", "route", var id, .. var yards] => Railway.RouteTrain(int.Parse(id), [.. yards.Select(StopFrom)]),
+            ["debug", "goods"] => Railway.AddTestGoods(),
             ["contract", "accept", var id] => Railway.AcceptContract(int.Parse(id)),
             ["card", "play", var card, "depot", var depot, var kind] => Railway.PlayCardOnDepot(int.Parse(card), int.Parse(depot), Kind(kind)),
             ["card", "take", var card] => Railway.TakeCard(int.Parse(card)),

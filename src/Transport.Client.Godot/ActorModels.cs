@@ -53,6 +53,7 @@ internal sealed class ActorModels
             case ActorKind.Farm: m.Farm(); break;
             case ActorKind.OwnFarm: m.OwnFarm(); break;
             case ActorKind.ScrapPile: m.ScrapPile(); break;
+            case ActorKind.Stockpile: m.Stockpile(); break;
             default: m.Wreck(); break;
         }
         return m.s.Both(true);
@@ -293,6 +294,48 @@ internal sealed class ActorModels
         }
         Clutter((12, -20, 5), (-14, 30, 4), (0, 8, 4));
         Boulders(5, p.Rock);
+    }
+
+    // The player's store: a long hall and a gantry crane that carries a crate over stacks of goods.
+    private void Stockpile()
+    {
+        Gable(-8, -20, 0, 42, 13, 8, p.Sheets[0], Stuff.Rust, 0.5f, 5, 3);
+        // Doors toward the open floor.
+        foreach (float x in new[] { -22f, -8, 6 }) s.Box(x, 3.4f, -13.4f, 7, 5.8f, 0.4f, p.Planks[0], Stuff.Wood, 0.16f);
+        s.Box(-3, 0.15f, 8, 58, 0.5f, 34, p.Concrete[2], Stuff.Plaster, 0.18f);
+        // Two frames on rails and two girders between them.
+        foreach (int side in new[] { -1, 1 })
+        {
+            float z = 8 + side * 15;
+            s.Box(-3, 0.6f, z, 56, 0.4f, 0.6f, Dark, Stuff.Metal, 0.12f);
+            foreach (float x in new[] { -4f, 8 }) Beam(new(x, 0.6f, z), new(2 + (x - 2) * 0.4f, 17, z), 0.9f, p.Sheets[2]);
+            Beam(new(-2, 7, z), new(6, 7, z), 0.5f, p.Sheets[2]);
+        }
+        foreach (float x in new[] { 0.2f, 3.8f }) s.Box(x, 17.6f, 8, 1.1f, 1.8f, 36, p.Sheets[2], Stuff.Rust, 0.2f);
+        s.Box(2, 19.2f, 3, 5, 1.8f, 4, p.Sheets[1], Stuff.Rust, 0.18f);
+        s.Box(6.4f, 14.6f, 19, 3, 3, 3.4f, p.Sheets[0], Stuff.Rust, 0.16f);
+        Window(new(6.4f, 14.8f, 20.8f), 0, true, 2, 1.4f);
+        foreach (float x in new[] { 0.8f, 3.2f }) s.Stroke(new(x, 18, 3), new(2, 11.4f, 3), 0.18f, 3);
+        Crate(2, 8.4f, 3, 3);
+        // Stacks of crates and of steel, a heap of coal and one of scrap.
+        foreach (var (x, z, high) in new[] { (-28f, -2f, 3), (-24.4f, -2, 2), (-28, 2, 2), (-24.4f, 2, 1), (-14, 17, 2), (-10.4f, 17, 1), (14, -3, 1) })
+            for (int i = 0; i < high; i++) Crate(x, 0.4f + i * 3.1f, z, 3);
+        for (int row = 0; row < 3; row++)
+            for (int i = 0; i < 5 - row; i++) s.Box(17 + (i - (4 - row) / 2f) * 1.7f, 0.9f + row * 0.95f, 13, 1.4f, 0.8f, 13, p.Sheets[1], Stuff.Metal, 0.13f);
+        Heap(-25, 14, 6, 4, Coal);
+        Heap(-11, 4, 5, 3, Models.Rust2);
+        Shacks((30, -14, 0.3f), (24, -24, -0.2f));
+        Clutter((12, 3, 4), (-32, 8, 3), (22, 0, 3));
+        Wires((-31, -26, 10), (-3, -30, 11), (24, -28, 9));
+        Fence((-33, -20), (-37, -6), (-36, 10));
+        Boulders(4, p.Rock);
+    }
+
+    // Stands on the given height.
+    private void Crate(float x, float y, float z, float side)
+    {
+        s.Box(x, y + side / 2, z, side, side, side, p.Planks[0], Stuff.Wood, 0.16f);
+        foreach (int e in new[] { -1, 1 }) s.Box(x, y + side / 2 + e * (side / 2 - 0.25f), z, side + 0.2f, 0.4f, side + 0.2f, p.Planks[1], Stuff.Wood, 0.1f);
     }
 
     // A war machine on tracks that broke in two and sank into the ground. People live below its hull.

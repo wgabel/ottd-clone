@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Transport.Simulation;
 
-internal enum Tool { Track, Signals, Yards, Depots, Remove }
+internal enum Tool { Track, Signals, Yards, Depots, Remove, Higher, Lower, Smooth }
 // How the track tool lays track.
 internal enum Laying { Straight, Curved, Free, Beside }
 
@@ -20,7 +20,10 @@ internal partial class GameBar : SlideBar
         (Tool.Signals, Picture.Signal, "Signals", "S", "Signals (S)\nThey divide track into blocks, one train in each"),
         (Tool.Yards, Picture.Yard, "Freight yards", "T", "Freight yards (T)\nTrains load and unload there, and your goods lie there"),
         (Tool.Depots, Picture.Depot, "Depots", "D", "Depots (D)\nYou create trains there, and trains turn round"),
-        (Tool.Remove, Picture.Remove, "Remove track", "X", "Remove track (X)\nClick a part, or drag along the track to take a stretch")
+        (Tool.Remove, Picture.Remove, "Remove track", "X", "Remove track (X)\nClick a part, or drag along the track to take a stretch"),
+        (Tool.Higher, Picture.Higher, "Higher", "G", "Raise the land (G)\nHold the left button over the land"),
+        (Tool.Lower, Picture.Lower, "Lower", "H", "Lower the land (H)\nHold the left button over the land"),
+        (Tool.Smooth, Picture.Smooth, "Smooth", "J", "Smooth the land (J)\nHold the left button to take out bumps and hollows")
     ];
     private static readonly (Laying Way, Picture Icon, string Name, string Hint)[] Ways =
     [
@@ -29,14 +32,18 @@ internal partial class GameBar : SlideBar
         (Laying.Free, Picture.Free, "Free", "Free track\nClick where it starts and ends. The shortest smooth shape is chosen.\nFrom a junction, dotted lines show the other tracks there mirrored"),
         (Laying.Beside, Picture.Beside, "Beside", "Track beside other track\nClick next to a track, then farther along it. The new track follows every bend")
     ];
+    private static readonly (int Size, Picture Icon, string Name)[] Brushes = [.. Railway.BrushSizes.Zip([Picture.SmallBrush, Picture.MiddleBrush, Picture.LargeBrush], ["Small", "Medium", "Large"])];
+    public static bool Shapes(Tool? tool) => tool is Tool.Higher or Tool.Lower or Tool.Smooth;
     public static string Title(Tool tool) => Of(tool).Name;
     private static (Tool Tool, Picture Icon, string Name, string Key, string Hint) Of(Tool tool) => Tools.First(t => t.Tool == tool);
 
     public event Action? UndoRequested, MapRequested, HomeRequested, ContractsToggled, DoubleToggled;
+    // How wide the brush for land is, in metres.
+    public event Action<int>? BrushChosen;
     public event Action<Tool>? ToolChosen;
     public event Action<Laying>? LayingChosen;
     public event Action<int>? TrainChosen;
-    private SlideMenu track = null!, buildings = null!, trains = null!, view = null!;
+    private SlideMenu track = null!, land = null!, buildings = null!, trains = null!, view = null!;
     private readonly Label offers = Ui.Badge();
     // The trains in their menu. The rows stay in place while only their words change, so that a click never misses.
     private readonly List<(int Id, IconButton Row)> listed = [];
@@ -52,7 +59,7 @@ internal partial class GameBar : SlideBar
         base._Ready();
         Row.AddThemeConstantOverride("separation", 26);
         AddThemeStyleboxOverride("panel", Ui.Mist(new(Ui.Panel, 0.92f), 90, 20, 2, 150));
-        (track, buildings, trains, view) = (Menu(), Menu(), Menu(), Menu());
+        (track, land, buildings, trains, view) = (Menu(), Menu(), Menu(), Menu(), Menu());
 
         Large(Picture.Track, "Track", Of(Tool.Track).Hint, () => ToolChosen?.Invoke(Tool.Track));
         foreach (var (way, icon, name, hint) in Ways) Add(track, icon, name, "", hint, () => LayingChosen?.Invoke(way), true);
@@ -61,6 +68,10 @@ internal partial class GameBar : SlideBar
         Add(track, Picture.Undo, "Undo", "Z", "Undo (Z)\nRemoves the latest track", () => UndoRequested?.Invoke(), true);
 
         Large(Picture.Signal, "Signals", Of(Tool.Signals).Hint, () => ToolChosen?.Invoke(Tool.Signals));
+
+        Large(Picture.Land, "Land", "Shape the land", () => Slide(land, this[Picture.Land]));
+        foreach (var tool in new[] { Tool.Higher, Tool.Lower, Tool.Smooth }) AddTool(land, tool);
+        foreach (var (size, icon, name) in Brushes) Add(land, icon, name, "", $"A brush that is {size} m wide\nPage up and Page down choose the next size", () => BrushChosen?.Invoke(size), true);
 
         Large(Picture.Buildings, "Buildings", "Freight yards and depots", () => Slide(buildings, this[Picture.Buildings]));
         AddTool(buildings, Tool.Yards);
@@ -99,13 +110,14 @@ internal partial class GameBar : SlideBar
         }
     }
 
-    public void Display(Tool? tool, Laying laying, bool twice, bool full, int offered, bool contracts, bool undo, IReadOnlyList<TrainView> all)
+    public void Display(Tool? tool, Laying laying, bool twice, int brush, bool full, int offered, bool contracts, bool undo, IReadOnlyList<TrainView> all)
     {
         if (tool != held)
         {
             held = tool;
             // The menu of a tool follows it, also when a key was pressed.
             if (tool is Tool.Track or Tool.Remove) track.OpenAt(this[Picture.Track], true); else track.Close();
+            if (Shapes(tool)) land.OpenAt(this[Picture.Land], true); else land.Close();
             if (tool is Tool.Yards or Tool.Depots) buildings.OpenAt(this[Picture.Buildings], true); else buildings.Close();
         }
         foreach (var (each, icon, _, _, _) in Tools) this[icon].Lit = each == tool || each == Tool.Track && track.Visible;
@@ -119,6 +131,8 @@ internal partial class GameBar : SlideBar
             this[Picture.Double].QueueRedraw();
         }
         this[Picture.Buildings].Lit = buildings.Visible || tool is Tool.Yards or Tool.Depots;
+        this[Picture.Land].Lit = land.Visible || Shapes(tool);
+        foreach (var (size, icon, _) in Brushes) this[icon].Lit = size == brush;
         this[Picture.Train].Lit = trains.Visible;
         this[Picture.View].Lit = view.Visible;
         this[Picture.Contracts].Lit = contracts;
