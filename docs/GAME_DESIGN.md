@@ -95,7 +95,7 @@ Approved by the project owner on 2026-12-27 and implemented. A brush replaced th
 | Has | The new height of every corner of the land that was moved |
 | Changes | The height of land, which Track and Freight yard read |
 | Player | Raises, lowers and smooths land with a round brush |
-| Takes | Steel from the [stockpile](#stockpile) |
+| Takes | Steel from the [homestead](#homestead) |
 | Gives | Steel back when land gets closer to its natural height |
 | Ends | When the land has its natural height again |
 
@@ -107,7 +107,7 @@ The player picks **Higher**, **Lower** or **Smooth** and holds the button over t
 - **What stays:** rock, water and land at track, depots and freight yards. The rest below the brush still moves.
 - **Places are protected.** The whole [ground of a place](#ground-of-a-place) stays as it is, so that its buildings keep their land. The owner decided this on 2026-12-27. Lines show the border while the player holds a brush. The protection ends with the place. A yard that serves a place stands on that ground, so its land cannot be made level for it.
 - **How far:** at most 6 m above or below the natural land, the same limit as that of track. Track on shaped land keeps to it too. The brush never makes a slope steeper than half a metre on every metre.
-- **Price:** 1 t of steel for every 2,000 m³ moved, from the [stockpile](#stockpile) with every step. The brush stops when the steel runs out.
+- **Price:** 1 t of steel for every 2,000 m³ moved, from the [homestead](#homestead) with every step. The brush stops when the steel runs out.
 - **No tool puts land back.** The player lowers a hill again and gets the steel for it. Without the exact natural height a little steel can stay in the ground.
 
 These details came up while building it. The owner has not confirmed them yet:
@@ -336,8 +336,7 @@ The sizes are rough, because the edge is uneven and single buildings stand farth
 | Iron mine | 180 m | Red heaps, carts, workshops, huts |
 | Steelworks | 200 m | Brick halls, pipes, scrap yards, workers' houses |
 | Farm | 240 m | Fields along the slope, hedges, orchards, a few cottages |
-| Your farm | 120 m | Small fields, orchard, sheds |
-| Your stockpile | 120 m | Halls, timber, huts, carts |
+| Your homestead | 130 m | Small fields, orchard, rows of cars, scrap, huts |
 | Scrap pile | 140 m | Rows of cars, heaps, fences of sheets |
 | Wreck | 120 m | Torn plates, tents, huts |
 
@@ -364,7 +363,43 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 - It never leads across rock or water and bends around them.
 - Every kind of place has its own paint. It gets thinner towards the border and ends there without a line. The freight yard tool shows the exact border.
 - About a quarter of the trees and plants on it are left.
-- Grounds never meet, because places are at least 800 m apart. Only the stockpile stands closer to your farm, 540 or 600 m away.
+- Grounds never meet, because places are at least 800 m apart.
+
+### Old roads
+
+Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
+
+| Field | |
+| --- | --- |
+| Name | Old roads |
+| Part of | World |
+| Purpose | Show that the places of the old world belonged together |
+| Is | Cracked roads that join the places and have partly disappeared |
+| Begins | With the world, from its seed, the land and the places |
+| Has | Its line and a condition from 0 to 100% for every 20 m |
+| Changes | Nothing. It is only a look so far |
+| Player | Looks at it and builds over it |
+| Ends | Never |
+
+- Roads join all places except scrap piles and wrecks, which are 10 in a full game with your homestead. They form the shortest network that joins them all, with about 3 more links that make loops.
+- A road takes the easiest way over [buildable land](#buildable-land) and avoids going up and down. It never crosses rock or water. A place that cannot be reached has no road.
+- Existing road is cheaper than new road, so roads merge and part at junctions.
+- Roads are 6 m wide, bend with a radius of at least 15 m and climb at most 12%. They begin where the dirt tracks of a place end.
+- Roads are more worn on ruined land. About a quarter of them cannot be seen at first. Only the picture reads the condition. The road below is always complete.
+- Trees and outer buildings keep off the road that can be seen. Trees grow where it has faded.
+- Roads and track ignore each other, and roads block nothing.
+- Roads and their condition are saved.
+
+Not included: trucks, repairs, a road tool, bridges and traffic.
+
+These details were chosen during the work and not discussed with the owner beforehand:
+
+- A metre on existing road costs 0.6 of a new one. A metre up or down costs as much as 10 m on the level.
+- Loops go where they save the longest way round. At least half of a loop has to be new road.
+- Roads stay 80 m from the middle of every place, also of scrap piles and wrecks. They reach at most 600 m beyond the outermost places.
+- Chance and the ruin of the land count the same for the condition.
+- Trees keep 6 m from the middle of a visible road and buildings 13 m.
+- Roads are not on the small map.
 
 ### Trade, steel and people
 
@@ -373,37 +408,48 @@ Approved by the project owner on 2026-12-26 and implemented as [sprint 2](ROADMA
 The main loop is to fetch a resource from a producer and decide what to do with it: trade it, build with it or store it for later.
 
 - **Nothing is free.** A producer hands over goods only for goods that it needs, at a fixed price and on the spot. A place keeps what it was given. What it cannot pay for stays on the train.
-- **Start.** The player has a depot, a piece of track, a train, a small farm and a [stockpile](#stockpile) with some food, coal and steel. A line with a freight yard at each of the two and a depot at each end connects them. The farm gives a little food for nothing, so a mistake costs time and never the game.
-- **Freight yards** store the player's goods. Payment without a suitable wagon waits there. Nothing is built with these goods until they are in the stockpile.
+- **Start.** The player has a depot, a piece of track, a train and a [homestead](#homestead) with some food, coal, steel and scrap. About 300 m of old track pass it towards the first coal mine, with a freight yard at the homestead and a depot at each end. The homestead grows a little food for nothing, so a mistake costs time and never the game.
+- **Freight yards** store the player's goods. Payment without a suitable wagon waits there. Nothing is built with these goods until they are at the homestead.
 - **Producers.** Mines produce without end. Scrap piles and wrecks run out and disappear.
 - **Wagons.** Each kind carries only its own goods.
 - **Orders.** The player chooses for every stop what to unload and load.
-- **Steel** in the stockpile pays for track, wagons and locomotives. Removing them returns it. The price stands beside the pointer as a list with one icon and amount per line.
+- **Steel** at the homestead pays for track, wagons and locomotives. Removing them returns it. The price stands beside the pointer as a list with one icon and amount per line.
 - **Coal** drives the locomotives. They take it at stops where the player has some, so the player decides where to store it. Without coal a train crawls and never stands still for good.
 
-#### Stockpile
+#### Homestead
 
-Approved by the owner on 2026-12-27 and implemented. It replaces the rule that freight yards connected to the track pay for it. The goal is to make building simple.
+Approved by the owner on 2026-12-27 and implemented. It joins the player's farm and the stockpile, which were two places before. The player is a scrapper who repaired an old locomotive, built janky wagons for it and lives beside an old railway.
 
 | Field | |
 | --- | --- |
 | Part of | Place |
-| Purpose | Show in one place what the player can build with |
-| Is | A place of the player that holds goods |
-| Begins | With a new game, close to the player's farm |
+| Purpose | Be the home of the player and show in one place what they can build with |
+| Is | A shack, a scrap yard and a few plots that hold the goods of the player |
+| Begins | With a new game, beside the old track |
+| Has | An amount of every resource, and the cards played on it |
+| Does | Adds 4 t of food a day to its goods |
 | Changes | What the player can build |
+| Player | Loads and unloads there, and plays Equipment and People cards on it for more food |
 | Takes | What trains unload in a freight yard on its ground, and what removed things give back |
 | Gives | The price of everything that is built, and what trains load there |
 | Ends | Never |
 
 1. Everything the player builds takes from it, anywhere on the map and without any connection by rail.
 2. Goods in freight yards, at other places and on trains cannot be used for building.
-3. Goods get in and out by train, as at any other place. What is unloaded on its ground is in it at once.
+3. Goods get in and out by train, as at any other place. What is unloaded on its ground is in it at once. Only its own food needs no train.
 
 - There is exactly one. It has no limit and cannot be moved or removed.
 - Several freight yards on its ground share its goods.
-- Cards cannot be played on it, and it asks for no contracts.
+- It asks for no contracts.
+- The scrap yard starts with 30 t of scrap and makes no more.
+- The old track leads to the first coal mine. If the land does not allow it, the track takes the closest direction that works.
 - For testing, a button adds 100 t of everything. It must be removed before the final game.
+
+This detail came up while building it. The owner has not confirmed it yet:
+
+- A train that is given the homestead as a stop unloads everything there and loads food, unless the player changes that.
+
+Not included: new models for the first train.
 
 #### Contracts
 
@@ -580,7 +626,7 @@ Ideas for later:
 
 ## 5. Resources, inventories and storage
 
-Goods move only by train. The one exception is building, which takes from the [stockpile](#stockpile) wherever it happens. A warehouse here is any place that stores goods. A depot is the place where [trains are assembled](#trains-and-depots). Every quantity has a type, a unit, an owner and a physical place. An aggregate overview is a query, not a storage location.
+Goods move only by train. The one exception is building, which takes from the [homestead](#homestead) wherever it happens. A warehouse here is any place that stores goods. A depot is the place where [trains are assembled](#trains-and-depots). Every quantity has a type, a unit, an owner and a physical place. An aggregate overview is a query, not a storage location.
 
 ### Who owns what
 
@@ -623,7 +669,7 @@ Approved by the owner on 2026-12-26.
 | Is | A higher price for track that lies away from the land |
 | Begins | When track is built |
 | Changes | The price of the Track |
-| Takes | Steel from the [stockpile](#stockpile), like track |
+| Takes | Steel from the [homestead](#homestead), like track |
 | Gives | The steel back when the track is removed |
 | Ends | With its track |
 

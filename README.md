@@ -1,6 +1,6 @@
 # Freight railway prototype
 
-A railway game whose simulation runs without graphics. Start with a small farm, one train and some steel in a ruined land. Swap food for coal and coal for steel, and use the steel for more track and trains. Help a city grow to bring people back.
+A railway game whose simulation runs without graphics. Start with a scrap yard, a few fields, one train and some steel in a ruined land. Swap food for coal and coal for steel, and use the steel for more track and trains. Help a city grow to bring people back.
 
 ![The window of a coal mine, with the two bars and the folded cards of the player](docs/game.jpg)
 
@@ -18,12 +18,12 @@ Choose what the land is like with one option, for example `Play.cmd --hills many
 
 Settle ten People cards. A [city](#the-city) makes one each time it grows. The game shows how long you took, and you can go on afterwards.
 
-You start with a small farm of your own and, about 550 m away, a stockpile with 60 t of food, 40 t of coal and 40 t of steel. A line with two freight yards and two depots connects them, and a train stands in one of the depots.
+You are a scrapper who lives beside an old railway. You repaired a locomotive and built a few wagons for it. Your homestead has a shack full of inventions, a scrap yard and a few plots with food. It holds 60 t of food, 40 t of coal, 40 t of steel and 30 t of scrap. About 300 m of old track pass it, with a freight yard at the homestead and a depot at each end. Your train stands in one of them.
 
-**Everything you build is paid from the stockpile**, anywhere on the map. Goods in freight yards or on trains do not count until a train unloads them at the stockpile.
+**Everything you build is paid from your homestead**, anywhere on the map. Goods in freight yards or on trains do not count until a train unloads them at your homestead.
 
-1. The small map shows your farm (Y), your stockpile (S), coal mines (C), iron mines (I), steelworks (W), farms (F), the city (T), scrap piles (P) and a wreck (K). Click it to look at a place.
-2. Take the **track** tool in the bar at the bottom and lay track from the line at your farm across the ground of a coal mine and a steelworks. Each kind of place has ground of its own color. The price stands beside the pointer.
+1. The small map shows your homestead (Y), coal mines (C), iron mines (I), steelworks (W), farms (F), the city (T), scrap piles (P) and a wreck (K). Click it to look at a place.
+2. Take the **track** tool in the bar at the bottom and lay track from the old line across the ground of a coal mine and a steelworks. Each kind of place has ground of its own color. The price stands beside the pointer.
 3. Click **Buildings** and take the **freight yard** tool. Yellow lines show how far the ground of each place reaches. Point beside the track inside such a line, on the side where the goods should lie, and click. The preview shows the tracks where trains will stop. Track and freight yards may stand on the outer buildings of a place, which make room for free, but not on its middle.
 4. Take the **depot** tool from the same list and place a depot at the far end of the line. Trains turn round there.
 5. Right click to put the tool down. Click your train and press **Create route**. Then click the freight yards on the map in the order of the trip. **Cargo** shows what the train unloads and loads at a stop and lets you change that.
@@ -59,8 +59,8 @@ Nothing is free, but nobody uses money. When a train unloads what a place takes,
 
 - The payment lies at your freight yard. If the train has no wagon for it, it waits there for one that has.
 - A place takes only what it can pay for. The rest stays on the train.
-- Every freight yard also stores your goods. Build one anywhere on the track to keep goods between two lines. To build with them, take them to your stockpile.
-- Your own farm brings 4 t of food a day for nothing. If you lose everything else, you can start again with it. A day lasts one minute.
+- Every freight yard also stores your goods. Build one anywhere on the track to keep goods between two lines. To build with them, take them to your homestead.
+- The plots of your homestead add 4 t of food a day for nothing. Equipment and People cards make it more. If you lose everything else, you can start again with it. A day lasts one minute.
 - Mines and farms make 20 t a day and store up to 200 t. A steelworks makes 4 t, and 20 t more from the coal, iron and scrap that it gets. Scrap piles and wrecks run out and disappear.
 
 ### The city
@@ -87,7 +87,7 @@ The city grows in steps. When everything for a step has arrived it grows, gives 
 | Flat | Steel |
 
 - A wagon holds 20 t. A train has at most 8 wagons.
-- 100 m of track cost 1 t of steel, and more where it [cuts into a hill or lies on a bank](#build-in-hills-and-mountains). A wagon costs 5 t and a locomotive 20 t. To get another train, click a depot, add a train and give it a locomotive and wagons. The steel comes from your stockpile. Whatever you remove gives it back.
+- 100 m of track cost 1 t of steel, and more where it [cuts into a hill or lies on a bank](#build-in-hills-and-mountains). A wagon costs 5 t and a locomotive 20 t. To get another train, click a depot, add a train and give it a locomotive and wagons. The steel comes from your homestead. Whatever you remove gives it back.
 - The locomotive burns 1 t of coal every 3 km and has room for 5 t. It fills up at every stop where you have coal. Without coal it crawls at a quarter of its speed.
 - A train stays for 5 seconds at a stop and does not wait for a full load.
 
@@ -127,7 +127,7 @@ Click a tool again or right click the land to put it down. Each block has its ow
 
 | In the bar at the top | What it does |
 | --- | --- |
-| Goods | What your stockpile holds. Click one to see what lies in your freight yards. The list of steel also has your spare parts. |
+| Goods | What your homestead holds. Click one to see what lies in your freight yards. The list of steel also has your spare parts. |
 | People | Settled People cards and the goal. |
 | Day and time | A day lasts one minute at normal speed. |
 | Play or pause, speed | Control time. |
@@ -216,7 +216,8 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `yard add X Y`, `yard remove N` | Place a [freight yard](#freight-yards) beside track, with the goods on the side of the point, or remove one. |
 | `yard check X Y` | Show what `yard add` would build and on which tracks trains could stop, without building it. |
 | `yard list` | List all freight yards with the goods there and their tracks, and why trains cannot stop on some. |
-| `debug goods` | Only for testing: put 100 t of every resource into your stockpile. The **Test** button in the bar at the top does the same. |
+| `road list` | List the [old roads](docs/GAME_DESIGN.md#old-roads) with their ends, length and condition. |
+| `debug goods` | Only for testing: put 100 t of every resource into your homestead. The **Test** button in the bar at the top does the same. |
 | `actor list` | Show what every place takes, gives, makes and stores. |
 | `contract list`, `contract accept N` | Show the contracts or take one. |
 | `card list`, `card take N` | Show the cards or choose one of the three on offer. |
@@ -231,10 +232,10 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `train show N` | Show each vehicle of a train: the coal of the locomotive and the goods in each wagon. |
 | `route find X Y X2 Y2 [--towards X3 Y3]` | Show the shortest way for a train that only moves forward. |
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
-| `map render [X Y WIDTH]` | Draw the map. |
+| `map render [X Y WIDTH]` | Draw the map. Old roads are drawn with `-`, also where they have faded. |
 | `map buildable [X Y WIDTH]` | Draw [how easy the land is to build on](#see-where-you-can-build), from 0 for rock and water to 9 for level land. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 23. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 25. Older formats are rejected while the game is in early development.
 
 ## Freight yards
 
@@ -354,8 +355,8 @@ For example, hold **Higher** over the low side of a slope for a few seconds. The
 
 - No land gets more than 6 m higher or lower than nature made it. Track on shaped land keeps to the same limit.
 - Rock, lakes and land at track and freight yards stay as they are. The rest below the brush still moves.
-- **The whole ground of a place is protected**, also that of your farm and your stockpile. Lines show its border while you hold a brush. A freight yard that serves a place has to stand on that ground, so find a level spot for it there.
-- Every 2,000 m³ of earth cost 1 t of steel. Your stockpile pays, and the brush stops when it has no steel left.
+- **The whole ground of a place is protected**, also that of your homestead. Lines show its border while you hold a brush. A freight yard that serves a place has to stand on that ground, so find a level spot for it there.
+- Every 2,000 m³ of earth cost 1 t of steel. Your homestead pays, and the brush stops when it has no steel left.
 - To undo a hill, lower it again. Land that gets closer to its natural height gives the steel back.
 
 In the terminal each `land higher`, `land lower` or `land smooth` is one step, and `land check` shows what it would do. See `examples/shaped-land.rail`.

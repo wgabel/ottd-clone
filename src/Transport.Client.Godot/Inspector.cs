@@ -138,6 +138,13 @@ internal partial class Inspector : PopupWindow
             live.Add(now => Write(missing, string.Join(" and ", Industry.NeedsOf(now).Select(n => (n, Left: n.Tonnes - now.Fed[(int)n.Resource] / 100.0)).Where(m => m.Left > 0)
                 .Select(m => $"{m.Left:0.#} t of {m.n.Resource.Name()}")) + " to grow"));
         }
+        else if (recipe.Stores)
+        {
+            foreach (var r in Industry.Resources) Pair(r.ToString(), now => $"{now.Stock[(int)r] / Industry.Tonne} t");
+            Pair("Food grown here", now => $"{recipe.PerDay * Industry.WorkPercent(now) / 100.0:0.#} t/day");
+            Body.AddChild(Ui.Rule());
+            Body.AddChild(Ui.Label(Ui.Note, "Pays for all that you build. Trains fill it through a freight yard on its ground"));
+        }
         else if (recipe.Gives is { } gives)
         {
             if (recipe.Lasts)
@@ -147,12 +154,6 @@ internal partial class Inspector : PopupWindow
                 if (recipe.FromSupplies > 0) Pair("From supplies", now => $"+{recipe.FromSupplies * Industry.WorkPercent(now) / 100.0:0.#} t/day");
             }
             else Pair($"{gives} left", now => $"{now.Stock[(int)gives] / Industry.Tonne} t");
-        }
-        else if (recipe.Stores)
-        {
-            foreach (var r in Industry.Resources) Pair(r.ToString(), now => $"{now.Stock[(int)r] / Industry.Tonne} t");
-            Body.AddChild(Ui.Rule());
-            Body.AddChild(Ui.Label(Ui.Note, "Pays for all that you build. Trains fill it through a freight yard on its ground"));
         }
         status = new();
         Body.AddChild(status);
@@ -354,7 +355,7 @@ internal partial class Inspector : PopupWindow
         {
             Body.AddChild(Ui.Rule());
             var engine = Line("Locomotive");
-            string cost = !railway.Rules.Industry || t.Locomotive ? "" : railway.Industry.SpareLocomotives > 0 ? "\nUses a spare one" : $"\nCosts {Railway.LocomotiveSteel} t of steel. The stockpile has {steel} t";
+            string cost = !railway.Rules.Industry || t.Locomotive ? "" : railway.Industry.SpareLocomotives > 0 ? "\nUses a spare one" : $"\nCosts {Railway.LocomotiveSteel} t of steel. Your homestead has {steel} t";
             var add = Button(engine, t.Locomotive ? "Remove" : "Add", "A train has one locomotive" + cost, () => Order(["train", t.Locomotive ? "detach" : "attach", id, "locomotive"]));
             add.Name = "Engine";
             add.Disabled = !t.Locomotive && railway.Rules.Industry && railway.Industry.SpareLocomotives == 0 && steel < Railway.LocomotiveSteel;
@@ -364,7 +365,7 @@ internal partial class Inspector : PopupWindow
                 int spare = railway.Industry.SpareWagons[(int)kind], count = t.Cars[(int)kind];
                 var cars = Line($"{kind} wagons   {count}{(spare > 0 ? $"   ({spare} spare)" : "")}");
                 foreach (var r in Industry.Resources) if (Industry.WagonFor(r) == kind) cars.AddChild(new PictureView(r));
-                string price = !railway.Rules.Industry ? "" : spare > 0 ? "\nUses a spare one" : $"\nCosts {Railway.WagonSteel} t of steel. The stockpile has {steel} t";
+                string price = !railway.Rules.Industry ? "" : spare > 0 ? "\nUses a spare one" : $"\nCosts {Railway.WagonSteel} t of steel. Your homestead has {steel} t";
                 var less = Button(cars, "-1", $"Take off one {word} wagon", () => Order(["train", "detach", id, word]));
                 var more = Button(cars, "+1", $"Add one {word} wagon for {Goods.Carries(kind)}{price}", () => Order(["train", "attach", id, word]));
                 (less.Name, more.Name) = ($"Less{kind}", $"More{kind}");

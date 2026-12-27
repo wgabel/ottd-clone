@@ -116,15 +116,24 @@ Approved by the owner on 2026-12-26.
 
 The owner chose this look on 2026-12-26 with five example pictures: distinct, detailed and grown into the land.
 
-- Each kind has one landmark that no other has, and it reads from far away. A coal mine has a pit and a tall headframe, an iron mine a mill like a staircase, a steelworks two furnaces with slag, your stockpile a gantry crane beside a long hall, a city a water tower with huts on top, a farm fields and a wind pump, a scrap pile a crane, and a wreck a hull with open ribs.
+- Each kind has one landmark that no other has, and it reads from far away. A coal mine has a pit and a tall headframe, an iron mine a mill like a staircase, a steelworks two furnaces with slag, your homestead a crooked shack with a room, a telescope and wheels on its roof, a city a water tower with huts on top, a farm fields and a wind pump, a scrap pile a crane, and a wreck a hull with open ribs.
 - Around the landmark stands a crowd of small sheds, awnings, fences, barrels and wires. Never a few large boxes alone.
 - An actor changes the land around it. Slag runs out of a steelworks, soot lies around a coal mine, red mud runs from an iron mine, old fields surround a farm, and a wreck lies at the end of the furrow it made. Roads lead away from most of them.
-- The [ground of a place](GAME_DESIGN.md#ground-of-a-place) has the paint and pattern of its kind: paths and gardens around a city, soot drifts at a coal mine, rust-brown mud at an iron mine, grey ash at a steelworks, fields at farms, pale grey with rust at a scrap pile, scorched streaks at a wreck and gravel with tyre tracks at your stockpile. The colors are `Places` in `Palette.cs`. It gets a little stronger in wide views.
+- The [ground of a place](GAME_DESIGN.md#ground-of-a-place) has the paint and pattern of its kind: paths and gardens around a city, soot drifts at a coal mine, rust-brown mud at an iron mine, grey ash at a steelworks, fields at farms, small fields with rust between them at your homestead, pale grey with rust at a scrap pile and scorched streaks at a wreck. The colors are `Places` in `Palette.cs`. It gets a little stronger in wide views.
 - The ground never ends in a sharp edge or a line. It falls apart into blots and dabs over the outer 80 m, and fields end one by one. The owner asked for this on 2026-12-27. Nothing is painted outside the real border, so a yard on paint always works.
 - Slag, soot, red mud and the furrow reach about 100 m and are only paint. The player can build on them. Nothing decorative grows on slag, soot, red mud and the furrow.
 - Models of the middle stay within 41 m, because track may pass at 45 m. Around it stand smaller buildings in rows along the hill, dense near the middle and scattered farther out, see [outskirts](GAME_DESIGN.md#outskirts). They are as large as buildings are beside a train and never taller than the landmark. Each fits a plot of 16 m and is at most 9 m deep, except fields.
 - Actors show their front to where the camera stands when a game begins.
 - Molten slag glows orange, never red. It is the only strong glow besides lamps and lit windows.
+
+### Old roads
+
+[Old roads](GAME_DESIGN.md#old-roads) are paint on the ground and never add an object.
+
+- They take the colors of the ground from `Palette.cs`: plates of worn surface in the color of stone, and earth with two ruts between them.
+- The worse the condition, the fewer plates are left and the more the land shows through. At 0 nothing is painted.
+- Edges are torn by dabs. Never draw a line along them.
+- Track comes first. In wide views a road is only a faint line, always weaker than track.
 
 ### Freight yards
 
@@ -169,6 +178,7 @@ Do not bring these back without asking the owner.
 | Ground of places that ends at a clear border with a thin line | It looked cut off |
 | Brush strokes on the ground that bend and flow | They looked like hills and valleys on flat land |
 | Rays of light below openings in the clouds | Two versions did not look good. The owner paused the idea on 2026-12-25 |
+| Old roads with objects on them | The objects looked out of place |
 | A grunge or dirt effect over the picture | The owner did not like it |
 | Blocks of pixels along the edges of models | Several versions did not reach the wanted look. The comic book replaced the idea |
 | Strong black outlines on everything | Too heavy. Ink in the color of the model looked best |
@@ -202,7 +212,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `shaders/brush.gdshaderinc` | Noise, paper grain and the light below clouds |
 | `shaders/haze.gdshader`, `wind.gdshaderinc` | Haze and wind |
 
-`Scars.cs` in `src/Transport.Presentation` holds the lines of slag, soot, red mud and furrows. The ground is painted from them and plants keep clear of them. `Planting.cs` and `Surface.cs` in `src/Transport.Presentation` decide what grows and lies where. The ground shader and `Surface.cs` read the same numbers and must give the same answer about what the ground is made of. If you change one, change the other.
+`Scars.cs` in `src/Transport.Presentation` holds the lines of slag, soot, red mud and furrows. The ground is painted from them and plants keep clear of them. `OldRoads.cs` beside it turns old roads into a small picture of distance and condition, which `old_road` in `ground.gdshader` paints from. `Planting.cs` and `Surface.cs` in `src/Transport.Presentation` decide what grows and lies where. The ground shader and `Surface.cs` read the same numbers and must give the same answer about what the ground is made of. If you change one, change the other.
 
 Random numbers in the painted shaders come from `hash` in `brush.gdshaderinc`, which takes whole numbers and calculates exactly. Never replace it with arithmetic on fractions. Graphics cards round those differently, and then the ground shows straight cuts.
 

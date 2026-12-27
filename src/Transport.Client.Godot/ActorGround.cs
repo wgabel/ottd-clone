@@ -128,9 +128,9 @@ internal static class ActorGround
         ActorKind.City => new Yard().Earth(0, 0, 42).Earth(-46, 24, 9).Earth(40, 34, 10).Paved(0, 2, 16).Paved(-20, 4, 9).Paved(18, 18, 9).Paved(8, -20, 9).Paved(50, 2, 8).Paved(-52, -14, 9).Paved(6, 54, 7).Roads(kind),
         ActorKind.Farm => new Yard().Earth(-4, -12, 25).Earth(24, -8, 9).Field(ActorModels.Wheat).Field(ActorModels.Greens)
             .Fallow(52, 34, 34, 26, -0.25f).Fallow(8, 52, 44, 24, 0.08f).Fallow(-52, 40, 26, 34, 0.12f).Fallow(-56, -34, 30, 24, -0.2f).Roads(kind),
-        ActorKind.OwnFarm => new Yard().Earth(0, -10, 19).Field(ActorModels.OwnWheat).Fallow(-34, 24, 24, 20, 0.15f).Fallow(36, 18, 24, 26, -0.1f).Roads(kind),
+        ActorKind.Homestead => new Yard().Earth(-20, -13, 19).Earth(10, -11, 20).Earth(28, 1, 11).Dust(-22, -16, 13).Dust(-13, -4, 8).Dust(31, 4, 5)
+            .Field(ActorModels.OwnWheat).Field(ActorModels.OwnGreens).Fallow(-40, 32, 24, 18, 0.15f).Fallow(42, 30, 20, 24, -0.1f).Roads(kind),
         ActorKind.ScrapPile => new Yard().Earth(0, 0, 34).Earth(34, 26, 14).Dust(-12, -6, 17).Dust(13, 8, 16).Dust(28, 26, 9).Roads(kind),
-        ActorKind.Stockpile => new Yard().Earth(-3, 2, 37).Earth(24, 18, 14).Dust(-20, 8, 14).Dust(12, 8, 13).Roads(kind),
         _ => new Yard().Earth(-4, 0, 34).Earth(40, 10, 20).Earth(68, 24, 16).Dust(-14, -2, 20).Marks(kind, false).Roads(kind)
     };
 }

@@ -4,7 +4,7 @@ using Transport.World;
 namespace Transport.Simulation;
 
 public enum Resource { Coal, Iron, Steel, Food, Scrap }
-public enum ActorKind { CoalMine, IronMine, Steelworks, City, Farm, OwnFarm, ScrapPile, Wreck, Stockpile }
+public enum ActorKind { CoalMine, IronMine, Steelworks, City, Farm, Homestead, ScrapPile, Wreck }
 public enum WagonKind { Open, Covered, Flat }
 public enum CardKind { Track, Locomotive, Wagons, Equipment, Faster, Longer, People }
 
@@ -22,7 +22,7 @@ public sealed record Recipe(ImmutableArray<Deal> Deals, Resource? Gives, int Per
     // A place with needs grows. Each step makes one People card.
     public ImmutableArray<Need> Needs { get; init; } = [];
     public bool Grows => !Needs.IsEmpty;
-    // Holds goods of the player. It makes nothing and asks for nothing.
+    // Holds goods of the player, without a limit, and asks for nothing. What it makes is the player's at once.
     public bool Stores { get; init; }
     public bool Lasts => Grows || Stores || PerDay > 0;
 }
@@ -74,10 +74,9 @@ public sealed class Industry
         [ActorKind.Steelworks] = new([new(Resource.Coal, 3, 1), new(Resource.Iron, 3, 1), new(Resource.Scrap, 3, 1)], Resource.Steel, 4, FromSupplies: 20, Start: 40),
         [ActorKind.City] = new([], null) { Needs = [new(Resource.Food, 60, 0), new(Resource.Coal, 60, 3), new(Resource.Steel, 20, 6)] },
         [ActorKind.Farm] = new([new(Resource.Steel, 1, 4)], Resource.Food, 20, Start: 100),
-        [ActorKind.OwnFarm] = new([], Resource.Food, 4),
+        [ActorKind.Homestead] = new([], Resource.Food, 4) { Stores = true },
         [ActorKind.ScrapPile] = new([new(Resource.Food, 1, 2)], Resource.Scrap, Start: 160),
-        [ActorKind.Wreck] = new([new(Resource.Food, 1, 2)], Resource.Scrap, Start: 400),
-        [ActorKind.Stockpile] = new([], null) { Stores = true }
+        [ActorKind.Wreck] = new([new(Resource.Food, 1, 2)], Resource.Scrap, Start: 400)
     }.ToImmutableDictionary();
     public static Recipe RecipeOf(ActorKind kind) => Recipes[kind];
 
@@ -143,13 +142,13 @@ public sealed class Industry
             Require(a.Stock.Length == Resources.Length && Resources.All(r => a.Stock[(int)r] >= 0 && a.Stock[(int)r] <= (recipe.Stores ? MostStored : Tonne *
                     (recipe.Gives == r ? recipe.Lasts ? Storage : recipe.Start : Supplies(a.Kind, r) ? MostStock : 0))) &&
                 (recipe.Lasts || a.Stock[(int)recipe.Gives!] > 0) &&
-                a.Equipment is >= 0 and < MostCards && a.People is >= 0 and < MostCards && (recipe.Lasts && !recipe.Stores || a.Equipment + a.People == 0) &&
+                a.Equipment is >= 0 and < MostCards && a.People is >= 0 and < MostCards && (recipe.Lasts || a.Equipment + a.People == 0) &&
                 a.Size >= 0 && a.Size < (recipe.Grows ? MostCards : 1) && !a.Fed.IsDefault && a.Fed.Length == Resources.Length &&
                 Resources.All(r => a.Fed[(int)r] >= 0 && a.Fed[(int)r] <= (NeedsOf(a).Any(n => n.Resource == r) ? MostStock : 0)) &&
                 !(recipe.Grows && HasAll(a.Fed, NeedsOf(a))), $"actor {a.Id}");
             actors.Add(a);
         }
-        Require(actors.Count(a => RecipeOf(a.Kind).Stores) == (rules.Industry ? 1 : 0), "stockpile");
+        Require(actors.Count(a => RecipeOf(a.Kind).Stores) == (rules.Industry ? 1 : 0), "homestead");
         Require(state.SpareTrackMm is >= 0 and < long.MaxValue / 4 && state.SpareLocomotives is >= 0 and < int.MaxValue / 2 && state.SpareWagons.Length == WagonKinds.Length &&
             state.SpareWagons.All(w => w is >= 0 and < int.MaxValue / 2) && state.Faster is >= 0 and < MostCards && state.Longer is >= 0 and < MostCards, "supply");
         int last = 0;
@@ -205,12 +204,13 @@ public sealed class Industry
     }
 
     // On every tick a place first makes goods from nothing and then from supplies, until its storage is full.
+    // The homestead has room for everything.
     private static ActorState Work(ActorState a, long ticks)
     {
         var recipe = RecipeOf(a.Kind);
         if (recipe.Gives is not { } made || recipe.PerDay == 0) return a;
-        long room = Storage * Tonne - a.Stock[(int)made];
-        if (room == 0) return a;
+        long room = (recipe.Stores ? MostStored : Storage * Tonne) - a.Stock[(int)made];
+        if (room <= 0) return a;
         long percent = WorkPercent(a), alone = recipe.PerDay * percent, rate = recipe.FromSupplies * percent;
         long supplies = rate == 0 ? 0 : Math.Min(a.Stock[(int)Resource.Coal], a.Stock[(int)Resource.Iron] + a.Stock[(int)Resource.Scrap]);
         // The storage is full after this many ticks at the latest, so nothing below can overflow.
@@ -333,22 +333,13 @@ public sealed class Industry
         return a;
     }
 
-    // The player's own farm asks for nothing.
-    internal int Collect(int id, int most, long tick)
-    {
-        Settle(tick);
-        var actor = Find(id)!;
-        int taken = Math.Min(most, Ready(actor));
-        if (taken > 0 && RecipeOf(actor.Kind).Gives is { } r) Keep(actor with { Stock = actor.Stock.SetItem((int)r, actor.Stock[(int)r] - taken * Tonne) });
-        return taken;
-    }
+    // Homestead -------------------------------------------------------------------------------------------------------
 
-    // Stockpile -------------------------------------------------------------------------------------------------------
-
-    public ActorState? Stockpile => actors.Find(a => RecipeOf(a.Kind).Stores);
+    public ActorState? Homestead => actors.Find(a => RecipeOf(a.Kind).Stores);
     // Whole tonnes by resource. All that the player builds is paid from here.
-    public ImmutableArray<int> Stored => Stockpile is { } s ? [.. s.Stock.Select(parts => (int)(parts / Tonne))] : [.. Resources.Select(_ => 0)];
-    internal void Store(ImmutableArray<int> tonnes) => Keep(Stockpile! with { Stock = [.. tonnes.Select(t => t * Tonne)] });
+    public ImmutableArray<int> Stored => Homestead is { } s ? [.. s.Stock.Select(parts => (int)(parts / Tonne))] : [.. Resources.Select(_ => 0)];
+    // Started tonnes stay, or food that is still growing would be lost with every trade.
+    internal void Store(ImmutableArray<int> tonnes) => Keep(Homestead! with { Stock = [.. Homestead!.Stock.Select((parts, r) => parts % Tonne + tonnes[r] * Tonne)] });
     internal void Store(Resource resource, int more) => Store(Stored.SetItem((int)resource, Stored[(int)resource] + more));
 
     // Cards -----------------------------------------------------------------------------------------------------------
@@ -389,7 +380,7 @@ public sealed class Industry
     public string? WhyNotOnDepot(int card) => Holds(card) ?? (GoesOnPlace(Hand[card - 1]) ? "Drop this card on a place." : null);
     public string? WhyNotOnActor(int card, int actor) => Holds(card) ??
         (!GoesOnPlace(Hand[card - 1]) ? "Drop this card on a depot." : Find(actor) is not { } a ? $"There is no actor {actor}." :
-            RecipeOf(a.Kind) is { Lasts: false } or { Stores: true } ? "This place makes nothing that could be improved." : null);
+            RecipeOf(a.Kind) is { Lasts: false } ? "This place makes nothing that could be improved." : null);
 
     // Wagons come in the kind that the player chooses while playing the card.
     internal string? PlayOnDepot(int card, WagonKind? wagons)

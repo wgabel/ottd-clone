@@ -4,7 +4,7 @@ using System.Linq;
 using Transport.Simulation;
 using Resource = Transport.Simulation.Resource;
 
-// The bar at the top: the goods in the stockpile, the goal, time and the menu of the game. Holds no game state.
+// The bar at the top: the goods at the homestead, the goal, time and the menu of the game. Holds no game state.
 internal partial class TopBar : SlideBar
 {
     public const int Tall = 30;
@@ -56,10 +56,10 @@ internal partial class TopBar : SlideBar
         foreach (var r in Industry.Resources)
         {
             if (r != Industry.Resources[0]) goods.AddChild(Ui.Label("/", 14, new(Ui.Text, 0.35f)));
-            Add(new IconButton(Pictures.Of(r), $"The {r.Name()} in your stockpile, which you can build with\nClick to see what lies in your freight yards", () => Show(r), Shape.Row, 24, " "), into: goods);
+            Add(new IconButton(Pictures.Of(r), $"The {r.Name()} at your homestead, which you can build with\nClick to see what lies in your freight yards", () => Show(r), Shape.Row, 24, " "), into: goods);
         }
         // TODO: remove before the final game, see Testing.cs.
-        Add(new IconButton(Picture.Test, $"Only for testing: adds {Railway.TestGoods} t of everything to your stockpile", () => TestGoodsWanted?.Invoke(), Shape.Row, 24, "TEST"), into: goods);
+        Add(new IconButton(Picture.Test, $"Only for testing: adds {Railway.TestGoods} t of everything to your homestead", () => TestGoodsWanted?.Invoke(), Shape.Row, 24, "TEST"), into: goods);
         Row.AddChild(goods);
         Row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         goal.AddThemeConstantOverride("separation", 6);
@@ -137,8 +137,8 @@ internal partial class TopBar : SlideBar
     {
         var industry = railway.Industry;
         var stored = industry.Stored;
-        // Yards on the ground of the stockpile hold nothing of their own.
-        var yards = railway.Yards.Select(s => (Yard: s, Place: railway.ActorAt(s), Goods: railway.GoodsAt(s))).Where(s => s.Place?.Kind != ActorKind.Stockpile).ToArray();
+        // Yards on the ground of the homestead hold nothing of their own.
+        var yards = railway.Yards.Select(s => (Yard: s, Place: railway.ActorAt(s), Goods: railway.GoodsAt(s))).Where(s => s.Place?.Kind != ActorKind.Homestead).ToArray();
         foreach (var r in Industry.Resources)
         {
             this[Pictures.Of(r)].Words = $"{r.ToString().ToUpperInvariant()} {stored[(int)r]} t";
@@ -159,7 +159,7 @@ internal partial class TopBar : SlideBar
         foreach (var child in places.GetChildren()) { places.RemoveChild(child); child.QueueFree(); }
         kind.Shown = Pictures.Of(shown);
         places.AddChild(Ui.Label($"{shown} {stored[(int)shown]} t", 24));
-        places.AddChild(Ui.Label("In your stockpile", 0, Ui.Quiet));
+        places.AddChild(Ui.Label("At your homestead", 0, Ui.Quiet));
         places.AddChild(Ui.Rule(false));
         if (lines.Length == 0) places.AddChild(Ui.Label("None in your freight yards", 0, Ui.Quiet));
         foreach (var (name, amount) in lines)

@@ -8,11 +8,11 @@ public sealed partial class Railway
 {
     public const int TestGoods = 100;
 
-    // Puts so many tonnes of every resource into the stockpile.
+    // Puts so many tonnes of every resource into the homestead.
     public string? AddTestGoods()
     {
-        if (!Rules.Industry) return "Only the complete game has a stockpile. Create a world with --game.";
-        if (Industry.Stored.Any(t => t > 1_000_000)) return "The stockpile holds more than enough.";
+        if (!Rules.Industry) return "Only the complete game has a homestead. Create a world with --game.";
+        if (Industry.Stored.Any(t => t > 1_000_000)) return "Your homestead holds more than enough.";
         Industry.Store([.. Industry.Stored.Select(t => t + TestGoods)]);
         return null;
     }

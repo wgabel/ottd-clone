@@ -17,7 +17,7 @@ public static class Names
 {
     public static string Title(this ActorKind kind) => kind switch
     {
-        ActorKind.CoalMine => "Coal mine", ActorKind.IronMine => "Iron mine", ActorKind.OwnFarm => "Your farm", ActorKind.Stockpile => "Your stockpile", ActorKind.ScrapPile => "Scrap pile", _ => kind.ToString()
+        ActorKind.CoalMine => "Coal mine", ActorKind.IronMine => "Iron mine", ActorKind.Homestead => "Your homestead", ActorKind.ScrapPile => "Scrap pile", _ => kind.ToString()
     };
     public static string Title(this CardKind kind) => kind switch { CardKind.Equipment => "Better equipment", CardKind.Faster => "Faster trains", CardKind.Longer => "Longer trains", _ => kind.ToString() };
     public static string Effect(this CardKind kind) => kind switch
