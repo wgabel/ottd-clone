@@ -42,8 +42,8 @@ internal sealed class LandTile
         mesh[(int)Mesh.ArrayType.TexUV] = corners.Select(c => new Vector2((float)c.Bare, c.Dug ? 1 : 0)).ToArray();
         mesh[(int)Mesh.ArrayType.TexUV2] = corners.Select(c => new Vector2((float)c.Foot, c.Crater ? 1 + (float)c.Scorch : 0)).ToArray();
         mesh[(int)Mesh.ArrayType.Custom0] = corners.SelectMany(c => new[] { (float)c.Large.Across, (float)c.Large.Down, (float)c.Small.Across, (float)c.Small.Down }).ToArray();
-        // How much of the rock belongs to other kinds of mountains, and how far down a chasm it lies.
-        mesh[(int)Mesh.ArrayType.Custom1] = corners.SelectMany(c => new[] { (float)c.Rocks.Table, (float)c.Rocks.Tower, (float)c.Rocks.Volcano, (float)c.Dark }).ToArray();
+        // How much of the rock belongs to other kinds of mountains.
+        mesh[(int)Mesh.ArrayType.Custom1] = corners.SelectMany(c => new[] { (float)c.Rocks.Table, (float)c.Rocks.Tower, (float)c.Rocks.Volcano }).ToArray();
         mesh[(int)Mesh.ArrayType.Index] = triangles.ToArray();
         return mesh;
     }
@@ -51,7 +51,7 @@ internal sealed class LandTile
     // The plain in between, in every view. It has no edges that throw a shadow.
     public MeshInstance3D? Plain() => level == null ? null : new() { Mesh = Sketch.Surface(new(), level, Ink.Ground(), Format), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 
-    private const long Format = (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift | (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift;
+    private const long Format = (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift | (long)Mesh.ArrayCustomFormat.RgbFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift;
     // Each with the narrowest and widest view that shows it.
     public IEnumerable<(MeshInstance3D Node, float From, float To)> Nodes()
     {

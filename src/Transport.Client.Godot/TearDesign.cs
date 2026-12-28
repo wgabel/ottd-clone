@@ -7,7 +7,7 @@ using Transport.World;
 
 public enum TearPlace { Range, Craters }
 
-// Everything that decides how chasms and ravines look, in long mountain ranges and around large craters. The workshop reads and
+// Everything that decides how ravines look, in long mountain ranges and around large craters. The workshop reads and
 // writes it as a file.
 public sealed record TearDesign(TornRecipe Range, CraterRecipe Craters) : IDesign
 {
@@ -24,7 +24,7 @@ public sealed record TearDesign(TornRecipe Range, CraterRecipe Craters) : IDesig
 
     internal static readonly Choice[] Choices =
     [
-        new("Torn range", "A long mountain range with chasms and ravines", d => (TearDesign)d with { Shown = TearPlace.Range }, d => ((TearDesign)d).Shown == TearPlace.Range),
+        new("Torn range", "A long mountain range with ravines", d => (TearDesign)d with { Shown = TearPlace.Range }, d => ((TearDesign)d).Shown == TearPlace.Range),
         new("Crater ravines", "Overgrown ravines that lead out of large craters", d => (TearDesign)d with { Shown = TearPlace.Craters }, d => ((TearDesign)d).Shown == TearPlace.Craters)
     ];
 
@@ -64,21 +64,19 @@ public sealed record TearDesign(TornRecipe Range, CraterRecipe Craters) : IDesig
             Mountain("Ragged", "Small bends on top of the large ones, in metres", 0, 200, 5, r => r.Ragged, (r, v) => r with { Ragged = v })),
         Torn("Roughness", "Uneven slopes. Off leaves them smooth.", r => r.Rough, (r, v) => r with { Rough = v },
             Mountain("Strength", "In metres", 0, 150, 5, r => r.Roughness, (r, v) => r with { Roughness = v })),
-        Torn("Tears", "Cuts between the crests that aim at a peak and end on the way up", r => r.Tears, (r, v) => r with { Tears = v },
+        Torn("Ravines", "Cuts between the crests that aim at a peak and end on the way up", r => r.Tears, (r, v) => r with { Tears = v },
             Mountain("Amount", "The chance of a tear between two crests", 0, 1, 0.02, r => r.Amount, (r, v) => r with { Amount = v }),
             Mountain("Into", "How far up the mountain tears climb, 0.5 for half way", 0.1, 0.8, 0.02, r => r.Into, (r, v) => r with { Into = v }),
             Mountain("Beyond", "How far tears reach into the plain", 0, 0.5, 0.02, r => r.Beyond, (r, v) => r with { Beyond = v }),
             Mountain("Forks", "The chance that a tear splits", 0, 1, 0.02, r => r.Forks, (r, v) => r with { Forks = v }),
             Mountain("Edges", "How uneven the edges are, in metres", 0, 80, 2, r => r.Edges, (r, v) => r with { Edges = v })),
-        Torn("Chasms", "Some tears have no visible bottom. Nothing can be built in them. Off makes all tears ravines.", r => r.Bottomless, (r, v) => r with { Bottomless = v },
-            Mountain("Number", "At most so many in each range. The other tears are ravines.", 0, 12, 1, r => r.Chasms, (r, v) => r with { Chasms = (int)Math.Round(v) }),
-            Mountain("Width", "Of the widest place in metres", 40, 600, 10, r => r.ChasmWidth, (r, v) => r with { ChasmWidth = v }),
-            Mountain("Depth", "In metres. Shallow ones do not get dark.", 40, 500, 10, r => r.ChasmDepth, (r, v) => r with { ChasmDepth = v })),
-        Torn("Ravines", "All other tears, full of trees. Off leaves only the chasms.", r => r.Ravines, (r, v) => r with { Ravines = v },
+        new("Ravine shape", "How wide and deep the tears are", _ => true, (d, _) => d,
+        [
             Mountain("Depth", "In metres. Deeper ones are wider.", 4, 120, 1, r => r.RavineDepth, (r, v) => r with { RavineDepth = v }),
             Mountain("Floor", "Width of the floor in metres", 0, 250, 5, r => r.RavineFloor, (r, v) => r with { RavineFloor = v }),
             Mountain("Sides", "How many percent the sides rise on average. They are steepest at the top, and too steep land is rock without plants.", 25, 100, 1, r => r.RavineSides, (r, v) => r with { RavineSides = v }),
-            Mountain("Growth", "How thick plants grow, 0 for no more than around it", 0, 1, 0.02, r => r.Growth, (r, v) => r with { Growth = v })),
+            Mountain("Growth", "How thick plants grow, 0 for no more than around it", 0, 1, 0.02, r => r.Growth, (r, v) => r with { Growth = v })
+        ], d => ((TearDesign)d).Shown == TearPlace.Range),
 
         Crater("Craters", "The craters of the game. The crater workshop has all their numbers.", d => ((TearDesign)d).Craters.Impacts, (d, v) => (TearDesign)d with { Craters = ((TearDesign)d).Craters with { Impacts = v } },
             Bowl("Amount", "How many craters there are", 0, 0.5, 0.01, r => r.Amount, (r, v) => r with { Amount = v }),
@@ -89,14 +87,13 @@ public sealed record TearDesign(TornRecipe Range, CraterRecipe Craters) : IDesig
             Ravine("Chance", "The share of these craters that have any", 0, 1, 0.02, r => r.Chance, (r, v) => r with { Chance = v }),
             Ravine("Fewest", "Ravines around one crater", 1, 8, 1, r => r.Fewest, (r, v) => r with { Fewest = (int)Math.Round(v) }),
             Ravine("Most", "Ravines around one crater", 1, 8, 1, r => r.Most, (r, v) => r with { Most = (int)Math.Round(v) }),
-            Ravine("Length", "Usual length in metres. Deep ones get longer if they must.", 100, 2500, 20, r => r.Length, (r, v) => r with { Length = v }),
+            Ravine("Length", "Usual length compared with the width of the crater. Deep ones get longer if they must.", 0.5, 4, 0.05, r => r.LengthShare, (r, v) => r with { LengthShare = v }),
             Ravine("Forks", "The chance that a ravine splits", 0, 1, 0.02, r => r.Forks, (r, v) => r with { Forks = v })),
         Crater("Ravine shape", "Off makes them straight", d => Of(d) is { Bend: > 0 } or { Edges: > 0 }, (d, v) => With(d, r => r with { Bend = v ? new RavineRecipe().Bend : 0, Edges = v ? new RavineRecipe().Edges : 0 }),
             Ravine("Bend", "How far they bend to the sides, in metres", 0, 150, 5, r => r.Bend, (r, v) => r with { Bend = v }),
             Ravine("Edges", "How uneven the edges are, in metres", 0, 60, 1, r => r.Edges, (r, v) => r with { Edges = v }),
-            Ravine("Floor", "Width of the floor in metres", 4, 200, 2, r => r.Floor, (r, v) => r with { Floor = v }),
-            Ravine("Deeper", "How many metres deeper than its crater a ravine gets. This also makes it wider and longer.", 0, 30, 1, r => r.Deeper, (r, v) => r with { Deeper = v }),
-            Ravine("Sides", "How many percent the sides rise on average. They are steepest at the top, and too steep land is rock without plants.", 25, 100, 1, r => r.Sides, (r, v) => r with { Sides = v })),
+            Ravine("Floor", "Width of the floor compared with that of the crater", 0.02, 0.4, 0.01, r => r.FloorShare, (r, v) => r with { FloorShare = v }),
+            Ravine("Sides", "How many percent the sides rise on average. They are steepest at the top, and too steep land is rock without plants.", 25, 130, 1, r => r.Sides, (r, v) => r with { Sides = v })),
         Crater("Level places", "Some ravines have room for a freight yard, 80 by 45 m", d => Of(d).Clearings, (d, v) => With(d, r => r with { Clearings = v }),
             Ravine("Chance", "The share of ravines with a level place", 0, 1, 0.02, r => r.ClearingChance, (r, v) => r with { ClearingChance = v }),
             Ravine("Width", "In metres. It is 100 m long.", 45, 250, 5, r => r.ClearingWidth, (r, v) => r with { ClearingWidth = v })),

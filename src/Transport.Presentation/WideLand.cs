@@ -3,7 +3,7 @@ using Transport.World;
 namespace Transport.Presentation;
 
 // Triangles of one square window of raised land for views from very high above, with a corner only every Step metres. It asks
-// for no other heights, so a wide view costs no more than a close one. Only around chasms and ravines it has every corner of the land, or their
+// for no other heights, so a wide view costs no more than a close one. Only around ravines it has every corner of the land, or their
 // edges would be teeth. Track is not dug into it.
 public sealed class WideLand
 {
@@ -44,7 +44,7 @@ public sealed class WideLand
             // As steep a hollow counts as deep as in LandMesh, which looks 14 m around.
             double foot = Math.Min(1, deep * 14 / (72 * 1.2 * step));
             double x = w.Left + (k % wide - 1) * step, y = w.Bottom + (k / wide - 1) * step;
-            Corners.Add(new(x, y, here, -dx, -dy, land.Bareness(x, y, here, dx, dy), false, foot, default, default, land.Scorch(x, y), land.Cratered(x, y), land.Rocks(x, y), land.Dark(x, y)));
+            Corners.Add(new(x, y, here, -dx, -dy, land.Bareness(x, y, here, dx, dy), false, foot, default, default, land.Scorch(x, y), land.Cratered(x, y), land.Rocks(x, y)));
             return (known[k] = Corners.Count) - 1;
         }
         // Whether a square has every corner of the land. The answer is the same for a square of the next window.
@@ -71,7 +71,7 @@ public sealed class WideLand
                 // Meets a square with one long edge without a gap.
                 if (u == 0 && !Fine(i - 1, j) || u == parts && !Fine(i + 1, j)) drawn = At(u, 0) + (At(u, parts) - At(u, 0)) * v / parts;
                 if (v == 0 && !Fine(i, j - 1) || v == parts && !Fine(i, j + 1)) drawn = At(0, v) + (At(parts, v) - At(0, v)) * u / parts;
-                Corners.Add(new(x, y, drawn, -dx, -dy, land.Bareness(x, y, here, dx, dy), false, 0, default, default, land.Scorch(x, y), land.Cratered(x, y), land.Rocks(x, y), land.Dark(x, y)));
+                Corners.Add(new(x, y, drawn, -dx, -dy, land.Bareness(x, y, here, dx, dy), false, 0, default, default, land.Scorch(x, y), land.Cratered(x, y), land.Rocks(x, y)));
                 (Top, Low) = (Math.Max(Top, drawn), Math.Min(Low, drawn));
             }
             for (int v = 0; v < parts; v++)

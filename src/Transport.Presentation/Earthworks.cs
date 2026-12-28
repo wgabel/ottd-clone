@@ -25,7 +25,7 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
     private const double Shoulder = 4, Lean = 0.8, Steep = 10, Wall = 20;
     public const double Reach = Shoulder + Steep + 4;
     public Relief Land { get; } = land;
-    // Gullies would tear the low walls of a crater and the edges of a chasm apart, so both have none.
+    // Gullies would tear the low walls of a crater apart, so craters have none.
     private readonly Erosion erosion = new(land, gullies);
     private Erosion? smooth;
     private readonly Terraces? terraces = places == null || places.Plots.IsEmpty ? null : new(places);
@@ -46,7 +46,7 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
         if (natural.Rock)
         {
             double t = Math.Min(1, (natural.Bare - 1) / 0.3), share = t * t * (3 - 2 * t);
-            double shape = (Land.Cratered(x, y) || Land.Dark(x, y) > 0 ? smooth ??= new(Land, GullyRecipe.Game with { Gullies = false }) : erosion).Height(x, y, out large, out small);
+            double shape = (Land.Cratered(x, y) ? smooth ??= new(Land, GullyRecipe.Game with { Gullies = false }) : erosion).Height(x, y, out large, out small);
             natural = natural with { Height = natural.Height + (Math.Max(Math.Min(0, natural.Height), shape) - natural.Height) * share };
             large = new(large.Across * share, large.Down * share);
             small = new(small.Across * share, small.Down * share);
@@ -101,8 +101,7 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
 
 // A corner of the drawn land. The normal is that of the smooth land. Foot is how deep the place lies below its
 // surroundings and Scorch how burnt it is, both from 0 to 1. Crater tells that the place is no mountain.
-// Dark is how far down a chasm it lies, from 0 to 1.
-public readonly record struct LandCorner(double X, double Y, double Height, double NormalX, double NormalY, double Bare, bool Dug, double Foot, Gully Large, Gully Small, double Scorch, bool Crater, RockMix Rocks, double Dark);
+public readonly record struct LandCorner(double X, double Y, double Height, double NormalX, double NormalY, double Bare, bool Dug, double Foot, Gully Large, Gully Small, double Scorch, bool Crater, RockMix Rocks);
 
 // Triangles of one square window of raised land. Flat land has none, because clients draw it as one plane.
 public sealed class LandMesh
@@ -191,7 +190,7 @@ public sealed class LandMesh
                 (sx, sy) = (sx + (fx - sx) * share, sy + (fy - sy) * share);
             }
             (Top, Low) = (Math.Max(Top, height), Math.Min(Low, height));
-            Corners.Add(new(x, y, height, -sx, -sy, here.Bare, here.Dug, foot, large, small, land.Scorch(x, y), land.Cratered(x, y), land.Rocks(x, y), land.Dark(x, y)));
+            Corners.Add(new(x, y, height, -sx, -sy, here.Bare, here.Dug, foot, large, small, land.Scorch(x, y), land.Cratered(x, y), land.Rocks(x, y)));
             if (usual) known[slot] = Corners.Count; else close[(x, y)] = Corners.Count;
             return Corners.Count - 1;
         }

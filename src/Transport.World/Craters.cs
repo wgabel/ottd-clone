@@ -66,7 +66,7 @@ public sealed record CraterRecipe : LandRecipe
 
     private double Top => 0.055 * Largest + (Rims ? 2.2 * RimHeight * Largest : 0);
     internal override double Highest => 2 * Top;
-    internal override double Lowest => -1.5 * Depth * Largest - (Ravines is { Carved: true } r ? r.Deeper : 0);
+    internal override double Lowest => -1.5 * Depth * Largest;
     // They do not depend on the mountains of a world.
     internal override double Scale(LandShape shape) => 1;
     internal override ILandShapes Shapes(uint seed) => new CraterShapes(seed, this);

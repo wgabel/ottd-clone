@@ -441,18 +441,18 @@ The crater workshop is another development tool. Games use the same craters, see
 - Switches, sliders, `N`, `Shift+N`, `Ctrl+S` and `Ctrl+O` work as in the mountain workshop. There is nothing to compare with.
 - The view goes up to 3.6 km from top to bottom.
 
-### Try chasms and ravines
+### Try ravines
 
 The tear workshop is a development tool too. **No game has this land yet.** Start it with `Play.cmd --tear-workshop`. It opens an empty world and shows one of two ideas, which you pick at the top.
 
 | Idea | What it shows |
 | --- | --- |
-| Torn range | A long mountain range. Peaks stand in a row, crests run down from each peak, and tears between them aim at the same peak and end on the way up. Two tears of a range are chasms without a visible bottom, and the others are overgrown ravines |
-| Crater ravines | Ravines full of trees that lead from the floor of a large crater up to the plain |
+| Torn range | A long mountain range. Peaks stand in a row, crests run down from each peak, and tears between them aim at the same peak and end on the way up. All of them are overgrown ravines |
+| Crater ravines | Ravines full of trees that lead from the floor of a large crater up to the plain. Their usual length and width are shares of the width of the crater |
 
 - Switch **Warp** off to see the straight lines behind a range. **Bend** and **Bend size** decide how crooked it is.
-- **Into** says how far tears climb the mountain, **Amount** how many there are and **Number** how many of them are chasms.
-- Nothing can be built in a chasm. Ravines follow the rules of hills: green land yes, rock no. **Sides** is the average rise. The top of a wall is almost twice as steep and usually rock.
+- **Into** says how far tears climb the mountain, and **Amount** how many there are.
+- Ravines follow the rules of hills: green land yes, rock no. **Sides** is the average rise. The top of a wall is almost twice as steep and usually rock.
 - The floor of a crater ravine never climbs more than 5.5%, so track could follow it. **Level places** gives some of them room for a freight yard.
 - The other controls work as in the mountain workshop. `N` goes to another range or crater. There is nothing to compare with.
 - The view goes up to 8 km from top to bottom. Trees appear below 1.6 km.

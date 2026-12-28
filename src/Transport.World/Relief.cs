@@ -58,10 +58,9 @@ internal interface ILandShapes
     // Height in metres where the last trees stand, or 0 if height does not matter to them.
     double TreeLine(LandShape shape, double x, double y) => 0;
     RockMix Rocks(double x, double y) => default;
-    // How far down a chasm a place is that nobody sees the bottom of, and how thick plants grow in a ravine, both from 0 to 1.
-    double Dark(double x, double y) => 0;
+    // How thick plants grow in a ravine, from 0 to 1.
     double Wild(double x, double y) => 0;
-    // Whether a chasm or ravine may lie within so many metres.
+    // Whether a ravine may lie within so many metres.
     bool Torn(double x, double y, double radius) => false;
     // The closest thing that a workshop wants to show, if it looks for one.
     (double X, double Y)? Sight(double x, double y) => null;
@@ -230,8 +229,7 @@ public sealed class Relief
     public int Highest => (int)Math.Ceiling(Math.Max(top / 1000d, Math.Max(Recipe.Highest * scale, (craters?.Recipe.Highest ?? 0) + (hills == null ? 0 : HillShapes.Highest))));
     // No land lies below this many metres. Only craters, tears and the player go below the plain.
     public int Lowest => (int)Math.Floor(Math.Min(bottom / 1000d, Math.Min(Recipe.Lowest, craters?.Recipe.Lowest ?? 0)));
-    // Chasms and ravines, only in the tear workshop. See ILandShapes.
-    public double Dark(double x, double y) => shapes.Dark(x, y);
+    // Ravines, only in the tear workshop. See ILandShapes.
     public double Wild(double x, double y) => shapes.Wild(x, y);
     public bool Torn(double x, double y, double radius) => shapes.Torn(x, y, radius);
     public (double X, double Y)? Sight(double x, double y) => shapes.Sight(x, y);
