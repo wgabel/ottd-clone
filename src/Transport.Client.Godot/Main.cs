@@ -29,6 +29,8 @@ public partial class Main : Node3D
     private Session game = Session.PineCrossing(Seed, style: MapStyle.AutumnSteppe);
     // What is on screen. F10 changes only this, never the map.
     private MapStyle shown;
+    // The land as an oil painting. So far only one map style has colors for it.
+    private bool oil = true;
     private Railway railway => game.Railway;
     // The land in the picture. Only the workshop shows another one than that of the rules.
     private Relief Land => shaped ?? railway.Land;
@@ -124,7 +126,6 @@ public partial class Main : Node3D
         PositionCamera();
         // The shaders decide the colors of light and shade. The lamp only tells them where shadows fall.
         AddChild(sun);
-        sun.LookAt(-Ink.Sun);
         AddChild(new WorldEnvironment { Environment = picture });
         Lens.Smooth(GetViewport());
         Lens.Light(picture, posts);
@@ -194,12 +195,19 @@ public partial class Main : Node3D
         if (bare || shown != style) foreach (var _ in Coloring(style)) { }
     }
 
+    // Gives the ground and the light their colors. The lamp must follow the sun of the shaders.
+    private void Tint()
+    {
+        Ink.Wear(oil && Palette.Painted(shown) is { } painted ? painted : Palette.Of(shown), oil && Palette.Painted(shown) != null);
+        sun.LookAtFromPosition(Vector3.Zero, -Ink.Sun);
+    }
+
     // Gives everything the colors of a style, one part for each step of the result.
     private IEnumerable<object?> Coloring(MapStyle style)
     {
         (shown, bare) = (style, false);
         var palette = Palette.Of(style);
-        Ink.Wear(palette);
+        Tint();
         foreach (var part in scenery.Wear(palette)) yield return part;
         models.Wear(palette);
         yield return null;
@@ -1017,7 +1025,7 @@ public partial class Main : Node3D
         return true;
     }
 
-    // What R, L, F1 to F11 and the panel of options change.
+    // What R, L, F1 to F12 and the panel of options change.
     private Option[] Options()
     {
         static string Is(bool on) => on ? "on" : "off";
@@ -1025,7 +1033,7 @@ public partial class Main : Node3D
         return
         [
             new("Railway", Key.R, "Hide the railway to see the land", () => showRails ? "shown" : "hidden", () => { Take(null); showRails = !showRails; }),
-            new("Contour lines", Key.L, "Lines of equal height, thin every 2 m and bold every 10 m. Dashed ones lie below the plain", () => Is(Ink.Contours), Ink.ToggleContours),
+            new("Contour lines", Key.L, "Lines of equal height, thin every 2 m and bold every 10 m. Dashed ones lie below the plain", () => Ink.Contours, Ink.NextContours),
             new("Paint", Key.F1, "Brush marks, patches, flowers, rubble and water plants", () => Is(Ink.Shows(0)), () => { Ink.Toggle(0); scenery.Sharpen(); }),
             Layer("Ambient occlusion", Key.F2, 1, "Dark corners. Turn it off first if the game runs slowly"),
             new("Ink outlines", Key.F3, "Strength of the pen strokes", () => Ink.Outline, () => Ink.NextOutline()),
@@ -1036,7 +1044,9 @@ public partial class Main : Node3D
             Layer("Highlights", Key.F8, 3, "Glints on metal and glass"),
             new("Map of the land", Key.F9, "Paints the ground by one map, for example where the land can be built on", () => scenery.Ground.MapName, () => scenery.Ground.NextMap()),
             new("Map style", Key.F10, "Only a preview. The map keeps its own style", () => $"{Palette.Of(shown).Title}{(shown == game.Style ? "" : ", a preview")}", () => Wear((MapStyle)(((int)shown + 1) % MapStyles.Count))),
-            new("Rifts", Key.F11, "The torn ground and the weather of Rifts", () => rifts.Shown, () => rifts.Next())
+            new("Rifts", Key.F11, "The torn ground and the weather of Rifts", () => rifts.Shown, () => rifts.Next()),
+            new("Look", Key.F12, "The land as an oil painting or as a comic book. Only Autumn steppe can be an oil painting so far",
+                () => Ink.Oil ? "oil painting" : oil ? "comic book, no oil yet" : "comic book", () => { oil = !oil; Tint(); })
         ];
     }
 
@@ -1118,6 +1128,7 @@ public partial class Main : Node3D
         clock.Restart();
         Elapse(elapsed);
         ShowScenery();
+        Ink.Contour(building || workshop != null);
         Paint(delta);
         if (building) PreviewBuild(GetViewport().GetMousePosition());
         int turn = (Input.IsKeyPressed(Key.E) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) ? 1 : 0) + bar.Turning;

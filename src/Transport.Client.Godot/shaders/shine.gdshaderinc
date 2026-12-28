@@ -4,8 +4,8 @@ const vec3 CREAM = vec3(1.0, 0.95, 0.80);
 
 // How well a surface throws the sun at the camera, from 0 to 1. Both are so far away that this is the same everywhere on
 // a flat face. Flat tops are treated as brushed along the vehicle or rail, so that they change when it turns.
-float caught(vec3 n, vec3 across, vec3 sun, vec3 eye) {
-	vec2 h = sun.xz + eye.xz;
+float caught(vec3 n, vec3 across, vec3 light, vec3 eye) {
+	vec2 h = light.xz + eye.xz;
 	h /= length(h) + 0.15;
 	float side = dot(normalize(n.xz + 1e-5), h), top = abs(dot(normalize(across.xz + 1e-5), h));
 	return clamp(mix(side, top, step(0.6, abs(n.y))), 0.0, 1.0);

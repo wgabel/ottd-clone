@@ -60,7 +60,6 @@ uniform vec3 sand[3];
 uniform float ash_from = 140.0;
 // Width and strength of the ink and the contrast between light and shade, see RockPaint in Workshop.cs.
 uniform vec3 rock_look = vec3(1.0);
-uniform vec3 sun;
 
 // A soft wash with only a few flat strokes left crisp on top. V is the smooth tone and w that of the dab.
 vec3 wash(vec3 a, vec3 b, vec3 c, vec3 d, float v, float w, float own) {
@@ -689,6 +688,8 @@ float contoured(float metres, float screen) {
 	return clamp((bold ? 0.9 : 0.6) * sharp - abs(at.y - height) / rise + 0.5, 0.0, 1.0) * seen;
 }
 
+#include "oil.gdshaderinc"
+
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	up = NORMAL;
@@ -710,6 +711,10 @@ void fragment() {
 	float metres = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y), calm = smoothstep(0.12, 0.7, metres);
 	vec2 p = at.xz + shift;
 	vec4 d = texture(dabs, p / span);
+	// The oil painting tears every edge with its own strokes.
+	bool oiled = oil && layer_paint;
+	vec2 st = oiled ? ground_strokes(p, normalize(up), metres) : vec2(0.5);
+	if (oiled) d = vec4(0.5, 0.5, st.r, 0.5);
 	float plain = noise(p * vec2(0.017, 0.022) + 5.0) * 0.6 + noise(p * vec2(0.05, 0.065) + 31.0) * 0.4;
 	// Faces of rock and of earthworks are flat. Grass is round.
 	vec3 face = normalize(cross(dFdy(at), dFdx(at)));
@@ -726,13 +731,15 @@ void fragment() {
 	}
 	float much = sandy(at.xz, inside);
 	vec3 c;
-	if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
+	if (dug && oiled) c = ramp3(earth[1], earth[2], earth[3], 0.45 + (plain - 0.5) * 0.6 + (st.r - 0.5) * 0.8);
+	else if (oiled) c = meadow(at.xz, p, st, metres, 2.0 / abs(PROJECTION_MATRIX[1][1]), much);
+	else if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
 	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
-	if (layer_paint && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
+	if (layer_paint && !oiled && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
 	if (dents != 0 && !rock && !dug && layer_paint) c = dented(c, at.xz, p, d, metres);
 	if (!rock && !dug && layer_paint) c = old_road(worn(rifted(c, at.xz, d, metres), at.xz, p, d, plain, metres), at.xz, p, d, plain, metres);
 	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);
-	if (!rock && !dug && level > -0.24) c = layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
+	if (!rock && !dug && level > -0.24) c = oiled ? oil_lake(c, p, st, inside, metres, TIME) : layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
 	if (show_map == 1) {
 		// Ten steps from sand to deep blue. Red and green belong to signals.
 		float share = floor(textureLod(shown, on_sheet(at.xz), 0.0).r * 9.99) / 9.0;
@@ -740,7 +747,10 @@ void fragment() {
 	}
 	float b = noise(at.xz * vec2(0.8, 3.1)) - 0.5;
 	vec3 bright = c * vec3(1.12, 1.05, 0.98), dark = mix(c * tone_shade, tone_deep, 0.4);
-	if (rock && show_map == 0) {
+	if (oiled && show_map == 0) {
+		if (rock) bright = oil_rock(p, normalize(up), metres, textureLod(soil, on_sheet(at.xz), 0.0).r, dark);
+		else bright = sunlit(c, inside > 0.0 ? 0.0 : clamp((k / sun.y - 1.0) * (dug ? 1.0 : 2.0), -1.0, 1.0), st, dark);
+	} else if (rock && show_map == 0) {
 		float rough;
 		n = normalize(up);
 		bright = rocky(p, n, d, calm, metres, textureLod(soil, on_sheet(at.xz), 0.0).r, dark, rough);

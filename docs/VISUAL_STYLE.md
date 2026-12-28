@@ -10,7 +10,14 @@ Each map has one of three color styles. The [color principles](COLORS.md) descri
 
 The last picture is the map of moisture on `F9`, not the normal look.
 
-**The direction may change.** On 2026-12-28 the owner gave a picture of the game Humankind as the example for the whole look, and said that the comic look may go if needed. The description of the new look is not approved yet. Until then this guide holds.
+**The look is changing to an oil painting.** On 2026-12-28 the owner gave pictures of Humankind and Age of Wonders: Planetfall as the example and said that the comic look may go. The new look comes in steps, and each needs its own approval:
+
+1. Land, rock, light and water. Approved and built for Autumn steppe, see [Oil painting](#oil-painting). The owner has not judged the result yet.
+2. Shapes of cliffs, and dense forests.
+3. Fields with hedges, places, and subtle signs of coal and iron.
+4. Trains and buildings without ink. After this the comic look is removed.
+
+Until then the rules for the comic look hold for everything that a step has not reached, and for the other two styles.
 
 ## The five principles
 
@@ -65,6 +72,21 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Trees differ in size, which the owner asked for on 2026-12-27. Forests have old parts with tall trees and young parts with low ones, about 110 m across, and neighbors differ too. Edges and clearings are mostly saplings with a few tall trees between them. On green mountains they get smaller and rarer towards the tree line.
 - The floor of a forest gets dark as the view gets wider, because the shadows between trees are lost there. It follows the same map as the trees, so forests stay dark masses with light clearings. Close views do not change.
 
+### Oil painting
+
+![The old look at the left and the oil painting at the right](oil.jpg)
+
+- Strokes are visible, like those of concept art in oil. Large areas stay calm and lively strokes lie in groups.
+- Strokes follow the land: level on flat ground, down the slope on hills, upright on rock. On flat ground they are never bent, because they would look like hills.
+- Colors mix inside a stroke. Borders between grounds are crisp in some parts and lost in others.
+- Rock has planes with a warm light side and a cool dark side that meet in a crisp edge. There is no ink on it.
+- The sun is low and warm. Shade is blue-green, never gray or black. Blue haze lies over the far side of wide views.
+- Water is turquoise at the shore and blue-green in the deep, with a soft band of sand around it. The border still follows the rules of the game.
+- The world stays ruined. Rust and ruins stand out against brighter and greener land.
+- `F12` switches between both looks, and `--look comic` starts with the old one. Ground of places, Rifts and old roads keep their old patterns for now, with softer edges.
+
+`OilStrokes.cs` bakes one repeating picture of strokes. `oil.gdshaderinc` turns it along the land and gives it colors. `Painted` in `Palette.cs` holds them. Bare earth follows the chance of earth in the soil sheet softly instead of the splats, so it is the one place where the paint does not show exactly what `Surface.cs` says.
+
 ### Hills and mountains
 
 ![Mountains in the three styles](mountains.jpg)
@@ -87,7 +109,7 @@ Approved by the owner on 2026-12-26.
 - The plain, bare rock, water, cuttings and banks have none.
 - They have one dark color in light and shade, made from the deep tone of the map style. Track, trains and signals lie over them.
 - Wide views lose the thin lines first. Thin lines also fade where they would run into each other.
-- They are on at the start. `L` and the options switch them. `contoured` in `ground.gdshader` draws them from the height of the land.
+- They show only while the player holds a tool, and in workshops. The owner approved this on 2026-12-28. `L` and the options also keep them on or off. `contoured` in `ground.gdshader` draws them from the height of the land.
 
 ### Lakes and swamps
 
@@ -230,6 +252,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `shaders/paint.gdshader` | Two tones, materials and painted highlights |
 | `shaders/ink.gdshader`, `glint.gdshader` | Pen strokes and light strokes on metal |
 | `shaders/ground.gdshader`, `land.gdshaderinc` | The painted ground |
+| `shaders/oil.gdshaderinc`, `OilStrokes.cs` | The land as an oil painting |
 | `shaders/contact.gdshader`, `carried.gdshader` | Ambient occlusion of the map and of vehicles |
 | `shaders/brush.gdshaderinc` | Noise, paper grain and the light below clouds |
 | `shaders/haze.gdshader`, `wind.gdshaderinc` | Haze and wind |

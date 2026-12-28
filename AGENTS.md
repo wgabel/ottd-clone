@@ -275,7 +275,7 @@ Prioritize clean silhouettes, stable rails in motion and material contrast. Ever
 
 Publish a consistent read-only baseline plus versioned deltas for changed world bounds and descriptors, entity creation and removal, movement records and immutable geometry descriptions. Define buffer lifetimes. A consumer that misses deltas must be able to resynchronize. Avoid full-world copies per frame. Keep simulation time independent of render frequency. UI statistics can refresh around 4 to 10 Hz while graphics may run at 30 to 240 FPS. Schedule autosaves separately.
 
-Aim for an inked comic book about a ruined industrial world, with an orthographic rotating camera, smooth zoom, chunky oversized vehicles and a compact toolbar. The owner approved this direction on 2026-12-24.
+Aim for an inked comic book about a ruined industrial world, with an orthographic rotating camera, smooth zoom, chunky oversized vehicles and a compact toolbar. The owner approved this direction on 2026-12-24. Since 2026-12-28 it is being replaced by an [oil painting](docs/VISUAL_STYLE.md#oil-painting) in steps, each with its own approval. The rules below hold for what the steps have not reached.
 
 Read [the visual style](docs/VISUAL_STYLE.md) before changing how anything looks. It holds the rules, the ideas the owner rejected, how the look is made and how to check it. Update it when the owner decides something new. The rules broken most easily are:
 
