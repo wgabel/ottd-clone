@@ -14,7 +14,7 @@ public sealed record TornRecipe : LandRecipe
 
     // Ridges and beds that run down the slope. Smaller ones branch off the large ones.
     public bool Ridged { get; init; } = true;
-    public double RidgeSize { get; init; } = 2400;
+    public double RidgeSize { get; init; } = 2300;
     public double Ridges { get; init; } = 1;
     public double Branches { get; init; } = 1;
 
@@ -27,7 +27,7 @@ public sealed record TornRecipe : LandRecipe
     public double Ragged { get; init; } = 110;
 
     public bool Rough { get; init; } = true;
-    public double Roughness { get; init; } = 14;
+    public double Roughness { get; init; } = 50;
 
     // Usual distance between two ravines. Region is the size of the parts of the world that have one kind of ravine or the other.
     public double Between { get; init; } = 1300;
@@ -78,6 +78,8 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
     private const double Pace = 70, Far = 6000;
     // Pieces are listed by squares, so that a place only looks at those around it.
     private const double Square = 400;
+    // The warp can squeeze the land, which makes ravines look wider before it. More than this is ignored.
+    private const double Squeeze = 2.5;
     // Silt covers this much land beside the last channels of a delta. It covers more where they part, which fills the fan between them.
     private const double Banks = 45, FanBanks = 110;
 
@@ -114,28 +116,16 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
                 y + bend * Wave(x, y, recipe.BendSize, 2) + fold * Wave(x, y, recipe.FoldSize, 4) + ragged * Wave(x, y, 620, 6));
     }
 
-    // What the large map says about a place. Lit is 1 on the crest of a range, 0 about at its foot and less than 0 on the plain. Here
-    // tells whether this part of the line has a range at all. High is the height without any valleys, as a share of the highest.
-    private (double Lit, double Here, double High, double Wide) Map(double x, double y)
-    {
-        const double e = 20;
-        (x, y) = Straight(x, y);
-        double here = Lines.Step(-0.16, 0.16, Wave(x, y, 0.8 * recipe.Spacing, 21) + 1.4 * (recipe.Share - 0.5));
-        double n = Wave(x, y, recipe.Spacing, 20), gx = (Wave(x + e, y, recipe.Spacing, 20) - n) / e, gy = (Wave(x, y + e, recipe.Spacing, 20) - n) / e;
-        double away = Math.Abs(n) / Math.Max(Math.Sqrt(gx * gx + gy * gy), 0.35 / recipe.Spacing);
-        double wide = recipe.Width * (0.3 + 0.7 * here) * (1 + 0.3 * Wave(x, y, 3800, 23)), lit = Math.Max(-2, 1 - away / wide);
-        double up = Math.Max(0, lit + 0.12);
-        // Slopes get steeper towards the crest, and the crest itself rises to peaks and sinks to passes.
-        return (lit, here, here * up * (0.55 + 0.45 * up) * (0.74 + 0.3 * Wave(x, y, 2300, 22)), wide);
-    }
-
-    // The same with Out, the way down.
+    // What the large map says about a place. Lit is 1 on the crest of a range, 0 about at its foot and less than 0 on the plain. Out is
+    // the way down. Here tells whether this part of the line has a range at all.
     private Spot Look(double x, double y)
     {
-        const double e = 8;
-        var at = Map(x, y);
-        double gx = at.Lit - Map(x + e, y).Lit, gy = at.Lit - Map(x, y + e).Lit, g = Math.Sqrt(gx * gx + gy * gy) + 1e-12;
-        return new(at.Lit, gx / g, gy / g, at.Here, at.Wide);
+        const double e = 20;
+        double n = Wave(x, y, recipe.Spacing, 20), gx = (Wave(x + e, y, recipe.Spacing, 20) - n) / e, gy = (Wave(x, y + e, recipe.Spacing, 20) - n) / e;
+        double g = Math.Sqrt(gx * gx + gy * gy) + 1e-12, away = Math.Abs(n) / Math.Max(g, 0.35 / recipe.Spacing), side = n < 0 ? -1 : 1;
+        double here = Lines.Step(-0.16, 0.16, Wave(x, y, 0.8 * recipe.Spacing, 21) + 1.4 * (recipe.Share - 0.5));
+        double wide = recipe.Width * (0.25 + 0.75 * here) * (1 + 0.35 * Wave(x, y, 3800, 23));
+        return new(Math.Max(-2, 1 - away / wide), side * gx / g, side * gy / g, here, wide);
     }
 
     private static (double X, double Y) Turned(double x, double y, double turns)
@@ -144,9 +134,9 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
         return (x * c - y * s, x * s + y * c);
     }
 
-    // Ridges that run along the slope: 1 on a ridge, -1 in the bed beside it and straight lines between them, so both are sharp. Down is the
-    // direction of the slope. Every cell has waves of its own around a random middle, and neighbours blend. Side tells on which side of the ridge a place lies.
-    private (double Ridge, double Side) Stripes(double x, double y, double size, double downX, double downY, uint k)
+    // Waves whose ridges are 1 and beds -1, which run along the slope. Down is the direction of the slope. Every cell has waves of its
+    // own around a random middle, and neighbours blend. Side tells which way the closest ridge lies.
+    private (double Ridge, double Side) Stripes(double x, double y, double size, (double X, double Y) down, uint k)
     {
         double u = x / size, v = y / size, left = Math.Floor(u), low = Math.Floor(v), a = 0, d = 0;
         uint own = Noise.Mix(unchecked(key + k));
@@ -157,63 +147,50 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
             double px = u - left - i - 0.2 - 0.6 * (luck & 0xffff) / 65536, py = v - low - j - 0.2 - 0.6 * (luck >> 16) / 65536;
             double w = 1 - (px * px + py * py) / 1.44;
             if (w <= 0) continue;
-            var (c, s) = Lines.Way(py * downX - px * downY);
+            var (c, s) = Lines.Way(py * down.X - px * down.Y);
             (a, d) = (a + s * w * w, d + c * w * w);
         }
-        double all = Math.Sqrt(a * a + d * d), full = Math.Min(1, 3 * all) / Math.Max(all, 1e-6), wave = Math.Min(1, Math.Abs(d * full));
-        // Close to the arc sine, which turns a wave into straight lines.
-        double straight = 1 - Math.Sqrt(1 - wave) * (1 - 0.135 * wave + 0.047 * wave * wave - 0.012 * wave * wave * wave);
-        return (d < 0 ? -straight : straight, a);
+        double all = Math.Sqrt(a * a + d * d);
+        double full = Math.Min(1, 2 * all) / Math.Max(all, 1e-6);
+        return (d * full, a * full);
     }
 
-    // The land without ravines. Rounds is how often it is carved.
-    private double Land(double x, double y, int rounds = 5)
+    // The land without ravines, before the warp.
+    private double Land(double x, double y, in Spot at)
     {
-        const double e = 8, foot = 10;
-        var at = Map(x, y);
-        if (at.High <= 0) return 0;
-        double h = recipe.Height * 1.25 * at.High;
-        if (recipe.Ridged)
+        if (at.Here <= 0 || at.Lit < -0.35) return 0;
+        double s1 = 0, s2 = 0, s3 = 0, crest = 1 - Lines.Step(0.7, 1, at.Lit);
+        if (recipe.Ridged && crest > 0)
         {
-            double gx = (recipe.Height * 1.25 * Map(x + e, y).High - h) / e, gy = (recipe.Height * 1.25 * Map(x, y + e).High - h) / e;
-            // Valleys need a slope to run down. They get shallow where the mountain ends.
-            double carved = 0, size = recipe.RidgeSize, kept = 0, free = 1, room = Lines.Step(0, 0.3 * recipe.Height, h);
-            for (int k = 0; k < rounds; k++, size *= 0.45)
-            {
-                double g = Math.Sqrt(gx * gx + gy * gy) + 1e-9, dx = -gx / g, dy = -gy / g;
-                var (ridge, side) = Stripes(x, y, size, dx, dy, 30 + (uint)k);
-                double much = size * 0.115 * recipe.Ridges * (k == 0 ? 1 : recipe.Branches) * room * free;
-                // Near the ridges and beds of the round before, this one gives way to them, or it would saw them into teeth.
-                carved += much * ridge + (1 - free) * size * 0.115 * recipe.Ridges * (k == 0 ? 1 : recipe.Branches) * room * kept;
-                double tilt = much * 4 / size * (side > 0 ? -1 : 1);
-                // The next round follows the slopes that this one leaves, so its valleys run into the larger ones.
-                (gx, gy) = (gx - dy * tilt, gy + dx * tilt);
-                kept = kept * (1 - free) + ridge * free;
-                free *= 1 - 0.9 * Lines.Step(0.8, 1, Math.Abs(ridge));
-            }
-            h += carved;
+            // The way down leans to one side or the other, so that side ridges do not stand like the legs of a centipede.
+            var down = Turned(at.OutX, at.OutY, 0.12 * Wave(x, y, 4200, 24));
+            (s1, double a1) = Stripes(x, y, recipe.RidgeSize, down, 30);
+            // Smaller ones turn towards the beds of the larger ones, so they branch.
+            (s2, double a2) = Stripes(x, y, recipe.RidgeSize * 0.43, Leaning(down, -0.9 * a1), 31);
+            (s3, _) = Stripes(x, y, recipe.RidgeSize * 0.19, Leaning(down, -0.8 * (a1 + a2)), 32);
+            (s1, s2, s3) = (recipe.Ridges * crest * s1, recipe.Ridges * recipe.Branches * crest * s2, recipe.Ridges * recipe.Branches * crest * s3);
         }
-        h -= 0.05 * recipe.Height;
+        // Side ridges reach out and beds reach in, which makes the foot uneven.
+        double shape = (at.Lit + 0.2 * s1 + 0.08 * s2 - 0.12) * at.Here * (0.72 + 0.28 * Wave(x, y, 1500, 22));
+        double calm = Lines.Step(0, 0.25, shape) * (1 - 0.5 * Lines.Step(0.4, 0.7, at.Lit));
+        double h = recipe.Height * (1.12 * shape + calm * (0.13 * s1 + 0.085 * s2 + 0.035 * s3) - 0.01);
+        const double foot = 12;
         if (h <= -foot) return 0;
         // Runs out into the plain without an edge.
         h = h < foot ? (h + foot) * (h + foot) / (4 * foot) : h;
-        if (recipe.Rough && rounds > 2)
+        if (recipe.Rough)
         {
-            double rough = 0, weight = 1, size = 260;
+            double rough = 0, weight = 1, size = 420;
             for (uint k = 0; k < 3; k++, weight *= 0.5, size *= 0.5) rough += weight * (0.35 - Math.Abs(Wave(x, y, size, 40 + k)));
-            h += recipe.Roughness * rough * Lines.Step(0, 250, h);
+            h += recipe.Roughness * rough * Lines.Step(0, 350, h);
         }
         return Math.Min(recipe.Highest, Math.Max(0, h));
-    }
 
-    // The way down into the large valleys and out of the mountain.
-    private (double X, double Y) Down(double x, double y, in Spot at)
-    {
-        const double e = 50;
-        double h = Land(x, y, 1), gx = h - Land(x + e, y, 1), gy = h - Land(x, y + e, 1), g = Math.Sqrt(gx * gx + gy * gy) + 1e-9;
-        (gx, gy) = (at.OutX * 0.7 + gx / g, at.OutY * 0.7 + gy / g);
-        g = Math.Sqrt(gx * gx + gy * gy);
-        return g < 0.2 || h <= 0 ? (at.OutX, at.OutY) : (gx / g, gy / g);
+        static (double X, double Y) Leaning((double X, double Y) down, double much)
+        {
+            double x = down.X - down.Y * much, y = down.Y + down.X * much, l = Math.Sqrt(x * x + y * y);
+            return (x / l, y / l);
+        }
     }
 
     private Luck LuckOf(long i, long j, uint k) => new(Noise.Mix(unchecked(Noise.Mix(key ^ k ^ (uint)i) + (uint)j)));
@@ -266,17 +243,16 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
 
     // Follows the slope from a place. Turns is the angle to the way down at the start, which fades by Straighten for every pace.
     // It stops after so many metres, or where stop says so.
-    private List<(double X, double Y, double Land, double Lit)> Walk(double x, double y, double turns, double straighten, double length, Func<double, double, bool>? stop, double weave, bool valleys)
+    private List<(double X, double Y, double Land, double Lit)> Walk(double x, double y, double turns, double straighten, double length, Func<double, double, bool>? stop, double weave)
     {
         List<(double, double, double, double)> way = [];
         for (int k = 0; k <= length / Pace; k++)
         {
             var at = Look(x, y);
-            double land = Land(x, y);
+            double land = Land(x, y, at);
             way.Add((x, y, land, at.Lit));
             if (stop?.Invoke(at.Lit, land) == true) break;
-            var slope = valleys ? Down(x, y, at) : (X: at.OutX, Y: at.OutY);
-            var (dx, dy) = Turned(slope.X, slope.Y, turns + weave * recipe.Winding * (0.3 * Wave(x, y, 900, 26) + 0.12 * Wave(x, y, 330, 27)));
+            var (dx, dy) = Turned(at.OutX, at.OutY, turns + weave * recipe.Winding * (0.3 * Wave(x, y, 900, 26) + 0.12 * Wave(x, y, 330, 27)));
             (x, y, turns) = (x + dx * Pace, y + dy * Pace, turns * straighten);
         }
         return way;
@@ -294,7 +270,7 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
             bool back = lit > lowest + 0.02;
             lowest = Math.Min(lowest, lit);
             return plain == 2 || back;
-        }, 0.5, true);
+        }, 1);
         int last = way.Count - 1;
         if (plain < 2 || last < 8) return;
         // Short ones carried less water.
@@ -307,7 +283,7 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
             if (chance * 6 >= recipe.SideRavines) continue;
             int from = (int)(where * last);
             // Up the slope and to the side. A walk upwards is one downwards that turned half around.
-            var up = Walk(way[from].X, way[from].Y, 0.5 + turn, 1, length, (lit, _) => lit > 0.93, 0.6, true);
+            var up = Walk(way[from].X, way[from].Y, 0.5 + turn, 1, length, (lit, _) => lit > 0.93, 0.6);
             if (up.Count < 5) continue;
             up.Reverse();
             var (f, w) = Bed(up, up.Count - 1, size * part, floors[from], Math.Min(wides[from], recipe.WaterFloor / 2 * size * part));
@@ -350,7 +326,7 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
         for (int k = 0; k < steps; k++)
         {
             double nx = x + dx * part / steps, ny = y + dy * part / steps, a = k / (double)steps, b = (k + 1) / (double)steps;
-            if (depth > 0 && Land(nx, ny) > 1) return;
+            if (depth > 0 && Land(nx, ny, Look(nx, ny)) > 1) return;
             pieces.Add(new(Kind.Delta, x, y, nx, ny, floor + (next - floor) * a, floor + (next - floor) * b, wide + (end - wide) * a, wide + (end - wide) * b, FanBanks + (Banks - FanBanks) * depth / splits));
             (x, y) = (nx, ny);
             (dx, dy) = Turned(dx, dy, bend / steps);
@@ -374,7 +350,7 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
         double slant = luck.Between(0.03, 0.17) * (luck.Next() < 0.5 ? -1 : 1), fork = luck.Next(), where = luck.Between(0.3, 0.6), aside = luck.Between(0.07, 0.13) * (luck.Next() < 0.5 ? -1 : 1), part = luck.Between(0.25, 0.5);
         int far = 0;
         // Ends where the next mountain begins.
-        var way = Walk(start.X, start.Y, slant, 1, length, (lit, land) => { if (land < 1) far = 1; return far == 1 && land > 6; }, 1, false);
+        var way = Walk(start.X, start.Y, slant, 1, length, (lit, land) => { if (land < 1) far = 1; return far == 1 && land > 6; }, 1);
         int last = way.Count - 1;
         if (far == 0 || last < 12) return;
         double deepest = recipe.CrackDepth * size, wide = recipe.CrackFloor / 2 * size;
@@ -391,7 +367,7 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
         if (fork >= recipe.Forks) return;
         int from = (int)(where * last);
         far = 0;
-        var branch = Walk(way[from].X, way[from].Y, slant + aside, 1, length * part, (_, land) => { if (land < 1) far = 1; return far == 1 && land > 6; }, 1, false);
+        var branch = Walk(way[from].X, way[from].Y, slant + aside, 1, length * part, (_, land) => { if (land < 1) far = 1; return far == 1 && land > 6; }, 1);
         if (branch.Count < 6) return;
         double[] f = new double[branch.Count], w = new double[branch.Count];
         for (int k = 0; k < branch.Count; k++)
@@ -416,8 +392,8 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
         _ => 3 * Channel
     };
 
-    // How far from its middle a piece changes the land.
-    private double Beside(in Piece p) => (1.6 * Math.Max(p.WideA, p.WideB) + 1.6 * recipe.Edges + (p.Kind == Kind.Delta ? p.Banks : Walls(p.Kind) + (p.Kind == Kind.Crack ? 1.5 * recipe.CrackDepth * 1.2 : 0)));
+    // How far from its middle a piece changes the land, before the warp.
+    private double Beside(in Piece p) => Squeeze * (1.6 * Math.Max(p.WideA, p.WideB) + 1.6 * recipe.Edges + (p.Kind == Kind.Delta ? p.Banks : Walls(p.Kind) + (p.Kind == Kind.Crack ? 1.5 * recipe.CrackDepth * 1.2 : 0)));
 
     private Piece[] Gather(long i, long j)
     {
@@ -436,25 +412,36 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
         return [.. near];
     }
 
-    private Piece[] Near(double x, double y) => Squares.Get((long)Math.Floor(x / Square), (long)Math.Floor(y / Square))!;
+    private Piece[] Near((double X, double Y) straight) => Squares.Get((long)Math.Floor(straight.X / Square), (long)Math.Floor(straight.Y / Square))!;
 
     // What the ravines do to a place, and how much silt a delta left there from 0 to 1.
-    private Cuts Cut(double x, double y, double land, out double silt)
+    private Cuts Cut(double x, double y, (double X, double Y) straight, double land, out double silt)
     {
         var cuts = new Cuts(recipe.CrackSides);
         silt = 0;
-        var near = Near(x, y);
+        var near = Near(straight);
         if (near.Length == 0) return cuts;
+        // How the warp stretches the land here. Ravines measure real metres, or it would make some twice as wide as others.
+        var (ex, ey) = Straight(x + 4, y);
+        var (nx, ny) = Straight(x, y + 4);
+        double xx = (ex - straight.X) / 4, xy = (ey - straight.Y) / 4, yx = (nx - straight.X) / 4, yy = (ny - straight.Y) / 4;
         double edge = recipe.Edges * (Wave(x, y, 230, 50) + 0.5 * Wave(x, y, 100, 51)), uneven = 1 + 0.5 * Wave(x, y, 420, 52);
         foreach (var p in near)
         {
-            double d = Lines.Distance(x, y, p.Ax, p.Ay, p.Bx, p.By, out double t);
+            double d = Lines.Distance(straight.X, straight.Y, p.Ax, p.Ay, p.Bx, p.By, out double t);
             if (d > Beside(p)) continue;
+            double real = d;
+            if (d > 1e-6)
+            {
+                double ux = (straight.X - p.Ax - t * (p.Bx - p.Ax)) / d, uy = (straight.Y - p.Ay - t * (p.By - p.Ay)) / d;
+                double a = xx * ux + xy * uy, b = yx * ux + yy * uy;
+                real = d / Math.Min(Squeeze, Math.Max(0.4, Math.Sqrt(a * a + b * b)));
+            }
             double sides = p.Kind == Kind.Water ? recipe.WaterSides : recipe.CrackSides;
-            if (p.Kind != Kind.Delta && Downhill(p, x, y, d, 0.6 * sides / 100, ref t, out double shifted)) d = shifted;
+            if (p.Kind != Kind.Delta && Downhill(p, straight, d, 0.6 * sides / 100, ref t, out double shifted)) real *= shifted / d;
             double wide = p.WideA + (p.WideB - p.WideA) * t, deep = land - p.FloorA - (p.FloorB - p.FloorA) * t;
             // Narrow parts have quiet edges, or they would break into pieces.
-            double away = d - wide * uneven + edge * Math.Min(1, wide / 12);
+            double away = real - wide * uneven + edge * Math.Min(1, wide / 12);
             if (p.Kind == Kind.Delta)
             {
                 // It lies on the plain and never cuts into the mountain beside it.
@@ -478,45 +465,53 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
 
     // Where a floor is steep, the wall beside a place belongs to a part of the floor further down. Looking straight across would leave a
     // notch at the end of every piece.
-    private bool Downhill(in Piece p, double x, double y, double d, double wall, ref double t, out double shifted)
+    private bool Downhill(in Piece p, (double X, double Y) at, double d, double wall, ref double t, out double shifted)
     {
         double dx = p.Bx - p.Ax, dy = p.By - p.Ay, length = Math.Sqrt(dx * dx + dy * dy), fall = (p.FloorA - p.FloorB) / length;
         shifted = d;
         if (fall <= 0 || d < 1e-6) return false;
-        double along = ((x - p.Ax) * dx + (y - p.Ay) * dy) / length, across = Math.Abs((x - p.Ax) * dy - (y - p.Ay) * dx) / length;
+        double along = ((at.X - p.Ax) * dx + (at.Y - p.Ay) * dy) / length, across = Math.Abs((at.X - p.Ax) * dy - (at.Y - p.Ay) * dx) / length;
         fall = Math.Min(fall, 0.85 * wall);
         t = Math.Min(1, Math.Max(0, (along + across * fall / Math.Sqrt(wall * wall - fall * fall)) / length));
         shifted = Math.Sqrt(across * across + (along - t * length) * (along - t * length));
         return true;
     }
 
+    private double Land((double X, double Y) straight) => Land(straight.X, straight.Y, Look(straight.X, straight.Y));
+
+    // The warp can stretch what lies around a place to about three times its size.
     public bool Torn(double x, double y, double radius)
     {
-        for (long b = (long)Math.Floor((y - radius) / Square); b <= (long)Math.Floor((y + radius) / Square); b++)
-        for (long a = (long)Math.Floor((x - radius) / Square); a <= (long)Math.Floor((x + radius) / Square); a++)
+        var (sx, sy) = Straight(x, y);
+        double wide = 3 * radius;
+        for (long b = (long)Math.Floor((sy - wide) / Square); b <= (long)Math.Floor((sy + wide) / Square); b++)
+        for (long a = (long)Math.Floor((sx - wide) / Square); a <= (long)Math.Floor((sx + wide) / Square); a++)
             foreach (var p in Squares.Get(a, b)!)
-                if (Lines.Distance(x, y, p.Ax, p.Ay, p.Bx, p.By, out _) < Beside(p) + radius) return true;
+                if (Lines.Distance(sx, sy, p.Ax, p.Ay, p.Bx, p.By, out _) < Beside(p) + wide) return true;
         return false;
     }
 
     public double Height(double x, double y)
     {
-        double land = Land(x, y);
-        return land - Cut(x, y, land, out _).Fall;
+        var straight = Straight(x, y);
+        double land = Land(straight);
+        return land - Cut(x, y, straight, land, out _).Fall;
     }
 
     public double Wild(double x, double y)
     {
-        if (recipe.Growth == 0 || Near(x, y).Length == 0) return 0;
+        var straight = Straight(x, y);
+        if (recipe.Growth == 0 || Near(straight).Length == 0) return 0;
         // Silt is bare.
-        double grown = Cut(x, y, Land(x, y), out double silt).Overgrown(Wave(x, y, 45, 53));
+        double grown = Cut(x, y, straight, Land(straight), out double silt).Overgrown(Wave(x, y, 45, 53));
         return recipe.Growth * grown * (1 - Lines.Step(0, 0.5, silt));
     }
 
     public double Silt(double x, double y)
     {
-        if (Near(x, y).Length == 0) return 0;
-        Cut(x, y, Land(x, y), out double silt);
+        var straight = Straight(x, y);
+        if (Near(straight).Length == 0) return 0;
+        Cut(x, y, straight, Land(straight), out double silt);
         return silt;
     }
 
@@ -528,7 +523,8 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
         return slope / (recipe.GrowthSlope * shape.SlopeShare) + share * share;
     }
 
-    // The closest ravine, or the closest range if there are none.
+    // The closest ravine, or the closest range if there are none. The warp hardly changes over a short way, so a few steps find where
+    // it moved a place to.
     public (double X, double Y)? Sight(double x, double y)
     {
         double size = recipe.Between;
@@ -537,10 +533,21 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
         for (long b = -ring; b <= ring; b++)
         for (long a = -ring; a <= ring; a += Math.Abs(b) == ring ? 1 : Math.Max(1, 2 * ring))
         {
-            if (Ravines.Get(i + a, j + b) is { } r) return (r.Pieces.Average(p => p.Ax), r.Pieces.Average(p => p.Ay));
+            if (Ravines.Get(i + a, j + b) is { } r) return Bent(r.Pieces.Average(p => p.Ax), r.Pieces.Average(p => p.Ay));
             double px = (i + a) * size, py = (j + b) * size;
-            if (!recipe.Watered && !recipe.Cracked && Look(px, py) is { Here: > 0.6, Lit: > 0.5 }) return (px, py);
+            if (!recipe.Watered && !recipe.Cracked && Look(px, py) is { Here: > 0.6, Lit: > 0.5 }) return Bent(px, py);
         }
         return null;
+
+        (double X, double Y) Bent(double wantedX, double wantedY)
+        {
+            var (px, py) = (wantedX, wantedY);
+            for (int k = 0; k < 12; k++)
+            {
+                var (sx, sy) = Straight(px, py);
+                (px, py) = (px + 0.7 * (wantedX - sx), py + 0.7 * (wantedY - sy));
+            }
+            return (px, py);
+        }
     }
 }
