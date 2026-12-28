@@ -59,6 +59,8 @@ internal sealed record WorkshopKind(string Title, string Extension, IDesign Usua
     public static readonly WorkshopKind Mountains = new("Mountain", "mountains.json", MountainDesign.Usual, new GameDesign(), 8000, MountainDesign.Steps, MountainDesign.Choices);
     // From higher above most craters are too small to see.
     public static readonly WorkshopKind Craters = new("Crater", "craters.json", CraterDesign.Usual, null, 3600, CraterDesign.Steps);
+    // Wide enough for a whole range.
+    public static readonly WorkshopKind Tears = new("Tear", "tears.json", TearDesign.Usual, null, 8000, TearDesign.Steps, TearDesign.Choices);
     // Older files may name steps that are gone. They are skipped.
     private static readonly JsonSerializerOptions format = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
@@ -70,7 +72,7 @@ internal sealed record WorkshopKind(string Title, string Extension, IDesign Usua
         IDesign? design;
         try { design = (IDesign?)JsonSerializer.Deserialize(text, Usual.GetType(), format); }
         catch (JsonException e) { throw new InvalidDataException($"This is not a {name} design. {e.Message}"); }
-        if (design is not { Land: not null, Gullies: not null, Paint: not null }) throw new InvalidDataException($"This is not a {name} design.");
+        if (design is TearDesign { Range: null } or TearDesign { Craters: null } || design is not { Land: not null, Gullies: not null, Paint: not null }) throw new InvalidDataException($"This is not a {name} design.");
         // Numbers outside the sliders could take forever or divide by zero.
         foreach (var view in design.Views)
         foreach (var knob in Steps.SelectMany(s => s.Knobs))

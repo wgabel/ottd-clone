@@ -441,6 +441,22 @@ The crater workshop is another development tool. Games use the same craters, see
 - Switches, sliders, `N`, `Shift+N`, `Ctrl+S` and `Ctrl+O` work as in the mountain workshop. There is nothing to compare with.
 - The view goes up to 3.6 km from top to bottom.
 
+### Try chasms and ravines
+
+The tear workshop is a development tool too. **No game has this land yet.** Start it with `Play.cmd --tear-workshop`. It opens an empty world and shows one of two ideas, which you pick at the top.
+
+| Idea | What it shows |
+| --- | --- |
+| Torn range | A long mountain range. Peaks stand in a row, crests run down from each peak, and tears between them aim at the same peak and end on the way up. Two tears of a range are chasms without a visible bottom, and the others are overgrown ravines |
+| Crater ravines | Ravines full of trees that lead from the floor of a large crater up to the plain |
+
+- Switch **Warp** off to see the straight lines behind a range. **Bend** and **Bend size** decide how crooked it is.
+- **Into** says how far tears climb the mountain, **Amount** how many there are and **Number** how many of them are chasms.
+- Nothing can be built in a chasm. Ravines follow the rules of hills: green land yes, rock no. Raise **Sides** above about 58% and their sides turn to rock.
+- The floor of a crater ravine never climbs more than 5.5%, so track could follow it. **Level places** gives some of them room for a freight yard.
+- The other controls work as in the mountain workshop. `N` goes to another range or crater. There is nothing to compare with.
+- The view goes up to 8 km from top to bottom. Trees appear below 1.6 km.
+
 ## Build around craters
 
 Every new world has the craters of the workshop, close together on old battlefields. Large ones are real hollows with a raised rim. **Track can cross a shallow crater but not a deep one**, because it may lie at most 6 m above the land. Steep walls are rock. Small craters are only painted. The small map shows hollows dark and the terminal shows them as `,`.

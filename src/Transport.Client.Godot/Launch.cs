@@ -24,13 +24,14 @@ public partial class Main
         // What new worlds are like: --mountains flat, low, medium or tall, and none, few, medium or many for the others.
         (mountains, hills, lakes, craters, riftAmount) = (After("--mountains") ?? mountains, After("--hills") ?? hills, After("--lakes") ?? lakes, After("--craters") ?? craters, After("--rifts") ?? riftAmount);
 
-        // Development tools: --mountain-workshop low, medium or tall, and --crater-workshop. --design FILE starts from a saved design.
+        // Development tools: --mountain-workshop low, medium or tall, --crater-workshop and --tear-workshop. --design FILE starts from a saved design.
         string? shop = OS.IsDebugBuild() ? After("--mountain-workshop") : null;
         bool shells = OS.IsDebugBuild() && args.Contains("--crater-workshop");
-        if (shop != null || shells)
+        bool tears = OS.IsDebugBuild() && args.Contains("--tear-workshop");
+        if (shop != null || shells || tears)
         {
             await Dress(this.shown);
-            OpenWorkshop(shells ? WorkshopKind.Craters : WorkshopKind.Mountains, shells ? Mountains.Flat : Enum.Parse<Mountains>(shop!, true), seed ?? Seed);
+            OpenWorkshop(tears ? WorkshopKind.Tears : shells ? WorkshopKind.Craters : WorkshopKind.Mountains, shells || tears ? Mountains.Flat : Enum.Parse<Mountains>(shop!, true), seed ?? Seed);
             if (After("--design") is { } design) OpenDesign(design);
         }
         else if (After("--open") is { } file) await ReadGame(file);

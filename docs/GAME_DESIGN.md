@@ -187,6 +187,21 @@ Approved by the owner on 2026-12-26, with the numbers the owner chose in the wor
 
 Not included: water or wrecks in craters and new impacts during a game.
 
+### Chasms and ravines
+
+**No game has them yet.** The owner approved the rules for craters on 2026-12-28 as a starting point, together with a [workshop](../README.md#try-chasms-and-ravines) to choose the numbers.
+
+Around craters:
+
+- Only craters wider than about 250 m can have ravines, and only some of them do. Each has 2 to 5.
+- Ravines are real land with the usual rules for building. Their thick vegetation is only a look, like forests.
+- They end before lakes, mountains and the ground of places.
+- They belong to the amount of craters, so there is no option of their own.
+
+In mountains, by an idea of the owner whose sketch the owner found good: a long range bent by one warp, with crests that meet at its peaks. Chasms and ravines follow the same lines and end about half way up.
+
+Proposals that the owner has not decided: such a range as a sixth kind of mountain, how many of its tears are chasms, and that nothing can be built in a chasm. The owner may later want an actor that lives in a ravine.
+
 ### Beaches and dunes
 
 Approved by the owner on 2026-12-26.

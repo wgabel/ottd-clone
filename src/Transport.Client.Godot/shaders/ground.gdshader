@@ -29,6 +29,8 @@ varying float crater;
 varying vec4 gully;
 // How much of the rock belongs to tables, towers and volcanoes.
 varying vec3 kinds;
+// How far down a chasm the place lies.
+varying float abyss;
 varying vec3 shade;
 varying vec3 lit;
 
@@ -700,6 +702,7 @@ void vertex() {
 	crater = UV2.y;
 	gully = CUSTOM0;
 	kinds = CUSTOM1.xyz;
+	abyss = CUSTOM1.w;
 }
 
 void fragment() {
@@ -748,6 +751,14 @@ void fragment() {
 		if (turned < 0.40) bright = dark;
 		else if (turned < 0.54) bright *= mix(tone_shade, vec3(1.0), 0.45);
 		else if (turned > 0.84) bright = mix(bright, grass[4] * 1.1, 0.35);
+	}
+	if (abyss > 0.0 && at.y != 0.0 && show_map == 0) {
+		// Walls sink into the dark in steps with torn edges. A few pale strokes at the bottom are mist.
+		float down = abyss + (d.b - 0.5) * 0.24 + (noise(at.xz * 0.11 + 19.0) - 0.5) * 0.3, sunk = down > 0.8 ? 1.0 : down > 0.5 ? 0.82 : down > 0.22 ? 0.5 : 0.0;
+		vec3 night = tone_deep * 0.16;
+		if (down > 0.8 && noise(p * vec2(0.018, 0.05) + 53.0) + (d.b - 0.5) * 0.2 > 0.70) night = tone_deep * 0.42;
+		bright = mix(bright, night, sunk);
+		dark = mix(dark, night, sunk);
 	}
 	vec3 day = daylight(open_sky(at.xz - sun.xz / sun.y * at.y));
 	lit = linear(grained(day * bright, at.xz * 0.7));
