@@ -479,26 +479,28 @@ Approved by the owner on 2026-12-28 as the first of three stages. All numbers ma
 | Begins | With the world, from its seed |
 | Has | Nothing that is saved |
 | Changes | Where places stand, and where the player can build mines and wells |
-| Player | Sees them painted on the ground and builds mines there |
+| Player | Reads in the panel of a cell what its ground holds, and builds mines there |
 | Ends | Never |
 
-The land comes first and places follow. Riches cover larger areas than the places, so there is also red ground without a mine.
+The land comes first and places follow. Riches cover larger areas than the places, so there is also iron without a mine.
 
-| Place | Looks for | Paint |
-| --- | --- | --- |
-| Coal mine | Coal, and a slope | Black streaks |
-| Iron mine | Iron, and a slope | Rust-red soil and rock |
-| Farm | Fertile land, and level land | Greener soil with the lines of old fields |
-| City | A lake shore, and ruined land | |
-| Steelworks, engine works | Ruined land, and level land | |
-| Scrap pile, wreck | An old battlefield, and ruined land | |
-| Oil well | Oil, and dry land | Dark spots |
+**The ground does not show riches yet.** The owner rejected the first paint on 2026-12-28: fields looked like bricks, black spots for coal were messy, and all of it was too strong. A subtler way needs its own approval.
+
+| Place | Looks for |
+| --- | --- |
+| Coal mine | Coal, and a slope |
+| Iron mine | Iron, and a slope |
+| Farm | Fertile land, and level land |
+| City | A lake shore, and ruined land |
+| Steelworks, engine works | Ruined land, and level land |
+| Scrap pile, wreck | An old battlefield, and ruined land |
+| Oil well | Oil, and dry land |
 
 - Every kind gives a piece of land a score from 0 to 1 by the same formula. Only the weights differ.
 - If nothing suits well, the best of what is there counts. Every world still gets all its places.
-- Iron is more common in mountainous parts of the world. Fertile land is moist and low, and forests end there.
+- Iron is more common in mountainous parts of the world. Fertile land is moist and low, never on rich coal or iron, and forests end there.
 - The panel of a place shows its reason, such as "Iron vein at the foot of a hill".
-- Everything can be seen from the start. Hidden deposits for prospecting cards may follow.
+- Every panel tells what the ground holds from the start. Hidden deposits for prospecting cards may follow.
 
 Chosen while building, for the owner to review:
 

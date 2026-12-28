@@ -17,15 +17,18 @@ internal static class Ink
     public static bool Objects => on[0];
     private static bool windy = true;
     private static float metres;
-    // Direction towards the sun.
-    public static readonly Vector3 Sun = new Vector3(-0.72f, 0.70f, 0.12f).Normalized();
+    // Direction towards the sun. It stands lower over the oil painting, for long shadows.
+    private static readonly Vector3 high = new Vector3(-0.72f, 0.70f, 0.12f).Normalized(), late = new Vector3(-0.72f, 0.50f, 0.12f).Normalized();
+    public static Vector3 Sun => Oil ? late : high;
+    // Whether the land is an oil painting. Otherwise it is a comic book.
+    public static bool Oil { get; private set; }
     private const float Span = 96, Reach = 9;
     private static ImageTexture? dabs;
     private static readonly ShaderMaterial land = new();
     // Colors of light and shade that all shaders share.
     private static readonly string[] Tones = ["tone_shade", "tone_deep", "tone_corner", "tone_haze"];
 
-    public static ShaderMaterial Paint(bool standing, Vector3 sway = default) => Material("paint", 0, ("standing", standing), ("sun", Sun), ("sway", sway));
+    public static ShaderMaterial Paint(bool standing, Vector3 sway = default) => Material("paint", 0, ("standing", standing), ("sway", sway));
     // Paint for things that move. It carries its own ambient occlusion, drawn just before that of the map.
     public static ShaderMaterial Carried()
     {
@@ -35,11 +38,11 @@ internal static class Ink
     }
 
     // Paint for a picture in a window. It has its own sun, and clouds of the map do not darken it.
-    public static ShaderMaterial Posed(Vector3 sun) => Material("paint", 0, ("standing", false), ("sun", sun), ("posed", true));
+    public static ShaderMaterial Posed(Vector3 sun) => Material("paint", 0, ("standing", false), ("own_sun", sun), ("posed", true));
 
     public static ShaderMaterial Strokes(bool standing, Vector3 sway = default) => Material("ink", -4, ("standing", standing), ("sway", sway));
-    public static ShaderMaterial Glints() => Material("glint", -3, ("sun", Sun));
-    public static ShaderMaterial Ground() => Material(land, "ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach), ("sun", Sun), ("yard_maps", ActorGround.Maps()));
+    public static ShaderMaterial Glints() => Material("glint", -3);
+    public static ShaderMaterial Ground() => Material(land, "ground", 0, ("dabs", Dabs()), ("span", Span), ("reach", Reach), ("strokes", OilStrokes.Texture()), ("yard_maps", ActorGround.Maps()));
     // Summits above some height are covered with ash. The height depends on the highest land in the world.
     public static void Rock(RockPaint paint, Relief relief)
     {
@@ -78,11 +81,14 @@ internal static class Ink
     public static int Worn { get; private set; }
 
     // Gives the ground, light and shade the colors of a map. Models get theirs when they are made.
-    public static void Wear(Palette p)
+    public static void Wear(Palette p, bool oil)
     {
         Worn++;
+        Oil = oil;
+        RenderingServer.GlobalShaderParameterSet("oil", oil);
+        RenderingServer.GlobalShaderParameterSet("sun", Sun);
         foreach (var (tone, color) in Tones.Zip([p.Shade, p.Deep, p.Corner, p.Haze])) RenderingServer.GlobalShaderParameterSet(tone, Palette.Paint(color));
-        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash), ("mesa", p.Mesa), ("pillar", p.Pillar), ("basalt", p.Basalt), ("water", p.Water), ("mud", p.Mud), ("sand", p.Sand), ("asphalt", p.Asphalt), ("places", p.Places), ("veins", p.Veins) })
+        foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash), ("mesa", p.Mesa), ("pillar", p.Pillar), ("basalt", p.Basalt), ("water", p.Water), ("mud", p.Mud), ("sand", p.Sand), ("asphalt", p.Asphalt), ("places", p.Places) })
             land.SetShaderParameter(name, Palette.Paint(colors));
         land.SetShaderParameter("crease", Palette.Paint(p.Crease));
         land.SetShaderParameter("ripple", Palette.Paint(p.Ripple));
@@ -99,13 +105,16 @@ internal static class Ink
     private static MeshInstance3D Cover(string shader, int order) => new()
     {
         Mesh = new QuadMesh { Size = new(2, 2) }, ExtraCullMargin = 16384, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        MaterialOverride = Material(shader, order, ("dabs", Dabs()), ("span", Span), ("sun", Sun))
+        MaterialOverride = Material(shader, order, ("dabs", Dabs()), ("span", Span))
     };
 
     // Must run before the first material is made.
     public static void Register()
     {
         foreach (string layer in Layers) RenderingServer.GlobalShaderParameterAdd(layer, RenderingServer.GlobalShaderParameterType.Bool, true);
+        RenderingServer.GlobalShaderParameterAdd("oil", RenderingServer.GlobalShaderParameterType.Bool, false);
+        RenderingServer.GlobalShaderParameterAdd("sun", RenderingServer.GlobalShaderParameterType.Vec3, Sun);
+        RenderingServer.GlobalShaderParameterAdd("distant", RenderingServer.GlobalShaderParameterType.Float, 0f);
         Sky.Register();
         foreach (string tone in Tones) RenderingServer.GlobalShaderParameterAdd(tone, RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Zero);
         RenderingServer.GlobalShaderParameterAdd("ink", RenderingServer.GlobalShaderParameterType.Vec2, Outlines[outline].Look);
@@ -124,8 +133,17 @@ internal static class Ink
 
     public static string Outline => Outlines[outline].Name;
     public static bool Windy => windy;
-    public static bool Contours { get; private set; } = true;
-    public static void ToggleContours() => land.SetShaderParameter("contours", Contours = !Contours);
+    // Lines of equal height show while the player builds or shapes land, always or never.
+    private static readonly string[] LineTimes = ["while building", "always", "off"];
+    private static int lines;
+    private static bool? drawn;
+    public static string Contours => LineTimes[lines];
+    public static void NextContours() => lines = (lines + 1) % LineTimes.Length;
+    public static void Contour(bool building)
+    {
+        bool wanted = lines == 1 || lines == 0 && building;
+        if (drawn != wanted) land.SetShaderParameter("contours", (drawn = wanted).Value);
+    }
     public static bool Regions { get; private set; } = true;
     public static void ToggleRegions() => land.SetShaderParameter("regions", Regions = !Regions);
     public static bool Shows(int layer) => on[layer];
@@ -141,6 +159,7 @@ internal static class Ink
     public static void Zoom(float height)
     {
         metres = height;
+        RenderingServer.GlobalShaderParameterSet("distant", Mathf.SmoothStep(180, 900, metres));
         RenderingServer.GlobalShaderParameterSet("wind", windy ? 1 - Mathf.SmoothStep(180, 300, metres) : 0f);
     }
 
@@ -172,7 +191,7 @@ internal static class Ink
     // Pure numbers that take a while, so a worker can make them before the first use.
     private const int DabSize = 2048;
     private static readonly Lazy<byte[]> dabbed = new(BakeDabs);
-    public static void Prepare() => _ = dabbed.Value;
+    public static void Prepare() => (_, _) = (dabbed.Value, OilStrokes.Data.Value);
 
     private static byte[] BakeDabs()
     {

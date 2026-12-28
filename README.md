@@ -150,7 +150,7 @@ A Rift is a piece of land where the laws of nature are broken. Its ground is tor
 
 ### Read the land
 
-The ground shows what it holds. **Black streaks** are coal, **rust-red soil** is iron, **dark spots** are oil, and **greener soil with old field lines** is fertile. Mines, wells and farms stand there, cities prefer lakes and ruins, and scrap lies on old battlefields. Click a place to read why it is there. In the terminal, `actor list` shows it in `stands_on`.
+Places stand where the land suits them. Mines and wells stand on coal, iron and oil, and farms on fertile land. Cities prefer lakes and ruins, and scrap lies on old battlefields. Click a place to read why it is there, or an empty cell to read what its ground holds. The ground itself does not show it yet. In the terminal, `actor list` shows it in `stands_on`.
 
 ### Build your own places
 
@@ -213,7 +213,7 @@ The keys are shortcuts and never needed.
 | `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
-| `R`, `L`, `F1` to `F12` | The options from top to bottom |
+| `R`, `L`, `F1` to `F12`, `V` | The options from top to bottom. `V` switches between the oil painting and the comic book |
 
 The meter in the lower left corner shows frames per second, the time for one frame and the time the graphics card needs for it.
 
@@ -369,7 +369,7 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 
 ![Contour lines on hills beside a railway](docs/contours.jpg)
 
-**Contour lines** show the height of the land you can build on. A thin line stands for every 2 m and a bold one for every 10 m. The closer they are, the steeper the land. Where thin lines are less than about 29 m apart, the land is steeper than the 7% that track may climb, so cross it at an angle or let the track cut into it. Dashed lines lie below the plain, in craters. The plain, rock, cuttings and banks have none. Wide views show only the bold lines. Switch them with `L` or in the options. `land show X Y` tells the exact height of one place in the terminal.
+**Contour lines** show the height of the land you can build on. A thin line stands for every 2 m and a bold one for every 10 m. The closer they are, the steeper the land. Where thin lines are less than about 29 m apart, the land is steeper than the 7% that track may climb, so cross it at an angle or let the track cut into it. Dashed lines lie below the plain, in craters. The plain, rock, cuttings and banks have none. Wide views show only the bold lines. They show while you hold a tool. `L` or the options keep them on or off. `land show X Y` tells the exact height of one place in the terminal.
 
 **Region lines** are pale and divide the land into its regions, which the terminal calls cells. Each place has a region of its own, and others are empty or a Rift. The sides are straight and the lines follow the hills. A Rift has a dark crack instead. Switch the lines with `F12` or in the options. `cell list` tells the corners in the terminal.
 
