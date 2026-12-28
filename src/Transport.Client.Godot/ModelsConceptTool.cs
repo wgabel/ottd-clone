@@ -8,7 +8,7 @@ using System.Linq;
 // games never read them. It is a scene of its own, so it opens without a world.
 // Concept.cs holds the layers of a model, ConceptMesh.cs turns them into shapes, Flow.cs makes flowing ones and ConceptPanels.cs has the controls.
 // ActorMaker.cs makes random places in the styles of ActorStyles.cs. ConceptPaint.cs has the colors.
-public partial class ActorWorkshop : Node3D
+public partial class ModelsConceptTool : Node3D
 {
     private const string Extension = "concept.json";
     // Up to here track never comes closer to a place in the game, and a goods wagon with its gap is this long.

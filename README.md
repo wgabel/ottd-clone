@@ -443,7 +443,7 @@ The crater workshop is another development tool. Games use the same craters, see
 
 ### Design a model
 
-The actor workshop is a development tool for finding the form of a model quickly. Its models are concepts to be made again in Blender. Games never read them. Start it with `Play.cmd --actor-workshop`, or on any system with `godot --path src/Transport.Client.Godot res://ActorWorkshop.tscn`. It opens without a world.
+The models concept tool is a development tool for finding the form of a model quickly. Its models are concepts to be made again in Blender. Games never read them. Start it with `Play.cmd --models-concept-tool`, or on any system with `godot --path src/Transport.Client.Godot res://ModelsConceptTool.tscn`. It opens without a world.
 
 1. Set up a shape with the sliders on the right. It is see-through until you click **Add**.
 2. Shapes that were added together are one **layer**. Click any of them, or its name on the left, to choose the whole layer and change it.
@@ -493,13 +493,13 @@ The tab **Random** on the left makes a whole place out of five ingredients. The 
 
 #### Pictures of a concept
 
-To look at a concept without the workshop, draw it from six sides into one PNG file. This also prints its layers with their triangles. It needs a screen, on a machine without one a virtual screen as in [the build guide](docs/AGENT_SKILLS.md#build-and-look).
+To look at a concept without opening the tool, draw it from six sides into one PNG file. This also prints its layers with their triangles. It needs a screen, on a machine without one a virtual screen as in [the build guide](docs/AGENT_SKILLS.md#build-and-look).
 
 ```sh
-godot --path src/Transport.Client.Godot res://ActorWorkshop.tscn -- --design my.concept.json --pictures my.png
+godot --path src/Transport.Client.Godot res://ModelsConceptTool.tscn -- --design my.concept.json --pictures my.png
 ```
 
-Use full paths for both files. Agents can write such a file by hand. Numbers have the names and ranges of the sliders in `Concept.cs`, everything left out has its usual value, and `Unit` is the side of the initial cube in metres. Each layer needs its own `Id`.
+Use full paths for both files. Agents build whole models this way with [the skill for the models concept tool](.agents/skills/transport-models-concept-tool/SKILL.md). Numbers have the names and ranges of the sliders in `Concept.cs`, everything left out has its usual value, and `Unit` is the side of the initial cube in metres. Each layer needs its own `Id`.
 
 ## Build around craters
 

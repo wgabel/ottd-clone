@@ -1,6 +1,6 @@
 # Agent skills
 
-The 13 imported skill directories are pinned in [the source manifest](agent-skill-sources.json). Preserve their supporting files, executable modes and licenses in .agents/vendor-licenses and find-skills/LICENSE. The five transport-* skills are local guidance inspired by Loomwork's motion, interface review, visual direction, polish and design system workflows. They use this repository's requirements.
+The 13 imported skill directories are pinned in [the source manifest](agent-skill-sources.json). Preserve their supporting files, executable modes and licenses in .agents/vendor-licenses and find-skills/LICENSE. Six transport-* skills are local. transport-models-concept-tool explains the models concept tool of this repository. The other five are guidance inspired by Loomwork's motion, interface review, visual direction, polish and design system workflows. They use this repository's requirements.
 
 Read the relevant .agents/skills/<name>/SKILL.md and its task-specific references. These resources are development aids. They do not ship with the game. No native hooks are installed. Optional Impeccable live tools require a compatible external binary. Review optional scripts before execution.
 
@@ -11,6 +11,7 @@ Read the relevant .agents/skills/<name>/SKILL.md and its task-specific reference
 | Review and handoff | requesting-code-review, receiving-code-review, verification-before-completion |
 | Interfaces and camera | impeccable and applicable transport-* guides |
 | Look of the world, models and shaders | [Visual style](VISUAL_STYLE.md) first, then transport-visual-direction and transport-polish |
+| Concepts of 3D models | transport-models-concept-tool |
 | Schematic network diagrams | node-link-and-diagram-layout |
 | Skill maintenance | find-skills, writing-skills |
 

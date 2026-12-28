@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 
-// Draws a concept from several sides into one picture, for looking at it without the workshop.
+// Draws a concept from several sides into one picture, for looking at it without opening the models concept tool.
 internal static class ConceptSheet
 {
     private const int Wide = 640, High = 560;

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 
-// The panel on the right of the actor workshop: adds shapes and holds the sliders of the one in hand.
+// The panel on the right of the models concept tool: adds shapes and holds the sliders of the one in hand.
 internal partial class ShapePanel : PanelContainer
 {
     public event Action<string, Func<Layer, Layer>>? Edited;
@@ -251,7 +251,7 @@ internal partial class LayerPanel : PanelContainer
         SetAnchorsAndOffsetsPreset(LayoutPreset.LeftWide, LayoutPresetMode.Minsize, Ui.Margin);
         var all = new VBoxContainer { CustomMinimumSize = new(290, 0) };
         AddChild(all);
-        all.AddChild(Ui.Label(Ui.Kind, "Actor workshop"));
+        all.AddChild(Ui.Label(Ui.Kind, "Models concept tool"));
         var file = new HBoxContainer();
         ShapePanel.Fill(file, ("Open", "Open a concept (Ctrl+O)", () => OpenRequested?.Invoke()), ("Save", "Save this concept to a file (Ctrl+S)", () => SaveRequested?.Invoke()),
             ("Clear", "Remove everything and start with an empty scene. Undo brings it back", () => ClearRequested?.Invoke()));
