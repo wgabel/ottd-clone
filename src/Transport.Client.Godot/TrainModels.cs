@@ -12,13 +12,17 @@ internal partial class TrainModels : Node3D
     // Body and roof colors repeat after the last pair. The number above the engine identifies a train.
     private static readonly (string Body, string Roof)[] Liveries =
         [("d8a940", "3a2b38"), ("5d7f90", "3a2b38"), ("a8583c", "3a2b38"), ("7d6f9c", "3a2b38"), ("7c8a55", "3a2b38")];
+    // The better locomotives look the same on every train.
+    private static readonly (string Body, string Roof)[] Better = [("8f86b0", "4a4466"), ("d9cfa8", "6b5a2c")];
+    private static readonly int Engines = Liveries.Length + Better.Length;
+    private static int LookOf(TrainView t) => t.Engine is { } kind and not EngineKind.Coal ? Liveries.Length + (int)kind - 1 : (t.Id - 1) % Liveries.Length;
     // Parts are made for vehicles this long. Others are stretched.
     private const float ModelLength = 13;
     private static readonly Color Calm = new("fff4cd"), Waits = new("ffc24a"), Trouble = new("ff7a68"), Chosen = new("ffffff");
 
     // Fine strokes are only worth drawing in views up to this height.
     private const float Close = 130;
-    private readonly (ArrayMesh Near, ArrayMesh Far)[] meshes = [.. Liveries.Select(l => Models.Engine(l.Body, l.Roof)), .. Enum.GetValues<WagonKind>().Select(Models.Wagon), default];
+    private readonly (ArrayMesh Near, ArrayMesh Far)[] meshes = [.. Liveries.Concat(Better).Select(l => Models.Engine(l.Body, l.Roof)), .. Enum.GetValues<WagonKind>().Select(Models.Wagon), default];
     private readonly MultiMeshInstance3D[] engines;
     // One kind of picture for each kind of wagon.
     private readonly MultiMeshInstance3D[] wagons;
@@ -39,8 +43,8 @@ internal partial class TrainModels : Node3D
     public TrainModels(Palette palette)
     {
         meshes[^1] = Models.Shed(palette);
-        engines = [.. meshes[..Liveries.Length].Select(m => Instances(m.Near))];
-        wagons = [.. meshes[Liveries.Length..^1].Select(m => Instances(m.Near))];
+        engines = [.. meshes[..Engines].Select(m => Instances(m.Near))];
+        wagons = [.. meshes[Engines..^1].Select(m => Instances(m.Near))];
         sheds = Instances(meshes[^1].Near);
     }
 
@@ -72,7 +76,7 @@ internal partial class TrainModels : Node3D
     {
         ShowDepots(railway, depot);
         vehicles.Clear();
-        var poses = Liveries.Select(_ => new List<Transform3D>()).ToArray();
+        var poses = engines.Select(_ => new List<Transform3D>()).ToArray();
         var cars = wagons.Select(_ => new List<Transform3D>()).ToArray();
         var heaps = loads.Select(_ => new List<Transform3D>()).ToArray();
         int named = 0;
@@ -91,17 +95,19 @@ internal partial class TrainModels : Node3D
                 long middle = behind + car * length + length / 2;
                 // A vehicle is out of sight as soon as either end of it is inside the depot.
                 if (railway.PlaceInTrain(t.Id, middle - bogie) is not var (front, high) || railway.PlaceInTrain(t.Id, middle + bogie) is not var (rear, low)) continue;
+                // Nothing is drawn while it is half way through a portal.
+                if (double.Hypot(front.X - rear.X, front.Y - rear.Y) * 1000 > 3 * bogie) continue;
                 var at = new Vector3((float)((front.X + rear.X) / 2), (high + low) / 2000f, (float)((front.Y + rear.Y) / 2));
                 double angle = Math.Atan2(front.Y - rear.Y, front.X - rear.X);
                 float climb = MathF.Atan2((high - low) / 1000f, (float)double.Hypot(front.X - rear.X, front.Y - rear.Y));
                 var pose = new Transform3D(new Basis(Vector3.Up, -(float)angle) * new Basis(Vector3.Back, climb) * Basis.FromScale(new(stretch, 1, 1)), at);
-                (car == 0 ? poses[(t.Id - 1) % Liveries.Length] : cars[(int)order[car - 1].Kind]).Add(pose);
+                (car == 0 ? poses[LookOf(t)] : cars[(int)order[car - 1].Kind]).Add(pose);
                 if (car > 0) foreach (var (r, heap) in Heaps(order[car - 1], pose)) heaps[(int)r].Add(heap);
                 vehicles.Add((t.Id, at + Vector3.Up * 2, pose.Basis.X * ModelLength / 2));
                 name ??= at;
             }
             if (name is not { } spot) continue;
-            var color = t.Mode is TrainMode.Crashed or TrainMode.Lost ? Trouble : t.WaitingBlock != null ? Waits : Calm;
+            var color = t.Mode is TrainMode.Crashed or TrainMode.Lost ? Trouble : t.WaitingBlock != null || t.WaitingRift != null ? Waits : Calm;
             Tag(trainNames, named++, t.Id.ToString(), spot + Vector3.Up * 11, color, t.Id == train);
         }
         for (int i = named; i < trainNames.Count; i++) trainNames[i].Hide();
@@ -111,14 +117,14 @@ internal partial class TrainModels : Node3D
     }
 
     // The same models for a picture of a train in a window.
-    public Mesh EngineOf(int train) => meshes[(train - 1) % Liveries.Length].Near;
-    public Mesh WagonOf(WagonKind kind) => meshes[Liveries.Length + (int)kind].Near;
+    public Mesh EngineOf(TrainView train) => meshes[LookOf(train)].Near;
+    public Mesh WagonOf(WagonKind kind) => meshes[Engines + (int)kind].Near;
     public Mesh LoadOf(Resource resource) => loads[(int)resource].Multimesh.Mesh;
 
-    // The goods that show on a wagon. Several kinds share its length by weight. Nobody sees into a covered wagon.
+    // The goods that show on a wagon. Several kinds share its length by weight. Nobody sees into a covered or a tank wagon.
     public static IEnumerable<(Resource Resource, Transform3D Pose)> Heaps(WagonView wagon, Transform3D pose)
     {
-        if (wagon.Kind == WagonKind.Covered) yield break;
+        if (wagon.Kind is WagonKind.Covered or WagonKind.Tank) yield break;
         const float bed = 11.6f;
         float all = wagon.Tonnes, front = bed / 2;
         foreach (var (resource, tonnes) in wagon.Goods)

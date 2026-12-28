@@ -57,6 +57,15 @@ internal static class Ink
         if (grounds.Length > 0) land.SetShaderParameter("grounds", ActorGround.Grounds(grounds.Take(most)));
     }
 
+    // Rifts on the ground, see ground.gdshader. Off draws none.
+    public const int MostRifts = 12, RiftSides = 12;
+    public static void Rifts(Vector4[] rifts, Vector3[] sides)
+    {
+        land.SetShaderParameter("rift_count", rifts.Length);
+        land.SetShaderParameter("rifts", rifts.Concat(Enumerable.Repeat(Vector4.Zero, MostRifts - rifts.Length)).ToArray());
+        land.SetShaderParameter("rift_sides", sides.Concat(Enumerable.Repeat(new Vector3(0, 0, 1e5f), MostRifts * RiftSides - sides.Length)).ToArray());
+    }
+
     // Draws the plain so many metres farther away, behind land that lies below it.
     public static void MovePlain(float metres) => RenderingServer.GlobalShaderParameterSet("behind", metres);
 

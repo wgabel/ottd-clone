@@ -20,6 +20,8 @@ internal partial class TopBar : SlideBar
     private Resource shown;
     private string built = "";
     private readonly HBoxContainer goods = new(), goal = new();
+    // The line in front of each kind of goods.
+    private readonly System.Collections.Generic.Dictionary<Resource, Control> lines = [];
     private readonly Label people = new(), day = new(), hour = new() { CustomMinimumSize = new(46, 0) };
     private readonly IconButton[] speeds = new IconButton[Speeds.Length];
     private SlideMenu pace = null!, menu = null!;
@@ -45,17 +47,20 @@ internal partial class TopBar : SlideBar
         SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
         Row.AddThemeConstantOverride("separation", 8);
         (pace, menu) = (Menu(), Menu());
-        var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 14);
-        line.AddChild(kind);
-        line.AddChild(places);
-        stock.Body.AddChild(line);
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 14);
+        row.AddChild(kind);
+        row.AddChild(places);
+        stock.Body.AddChild(row);
         AddChild(stock);
 
         goods.AddThemeConstantOverride("separation", 6);
         foreach (var r in Industry.Resources)
         {
-            if (r != Industry.Resources[0]) goods.AddChild(Ui.Label("/", 14, new(Ui.Text, 0.35f)));
+            var line = Ui.Label("/", 14, new(Ui.Text, 0.35f));
+            lines[r] = line;
+            line.Visible = r != Industry.Resources[0];
+            goods.AddChild(line);
             Add(new IconButton(Pictures.Of(r), $"The {r.Name()} at your homestead, which you can build with\nClick to see what lies in your freight yards", () => Show(r), Shape.Row, 24, " "), into: goods);
         }
         // TODO: remove before the final game, see Testing.cs.
@@ -141,28 +146,30 @@ internal partial class TopBar : SlideBar
         var yards = railway.Yards.Select(s => (Yard: s, Place: railway.ActorAt(s), Goods: railway.GoodsAt(s))).Where(s => s.Place?.Kind != ActorKind.Homestead).ToArray();
         foreach (var r in Industry.Resources)
         {
-            this[Pictures.Of(r)].Words = $"{r.ToString().ToUpperInvariant()} {stored[(int)r]} t";
+            // Strange goods take no room until there are some.
+            if (r > Resource.Scrap) lines[r].Visible = this[Pictures.Of(r)].Visible = stored[(int)r] > 0 || yards.Any(y => y.Goods[(int)r] > 0);
+            this[Pictures.Of(r)].Words = $"{r.Title().ToUpperInvariant()} {stored[(int)r]} t";
             this[Pictures.Of(r)].Lit = stock.Visible && shown == r;
         }
         string done = industry.FinishedAt is { } at ? $"   Finished in {Clock(at / GameTime.TicksPerSecond)}" : "";
         Write(people, $"{industry.PeopleSettled} / {railway.Rules.PeopleGoal}{done}");
         if (!stock.Visible) return;
-        (string Name, string Amount)[] lines =
+        (string Name, string Amount)[] parts =
         [
             .. yards.Where(s => s.Goods[(int)shown] > 0).Select(s => ($"Yard {s.Yard.Id}   {s.Place?.Kind.Title() ?? "Storage"}", $"{s.Goods[(int)shown]} t")),
             .. shown == Resource.Steel ? Spare(industry) : []
         ];
         // Built again only after something has changed.
-        string wanted = $"{shown} {stored[(int)shown]} {string.Join(';', lines)}";
+        string wanted = $"{shown} {stored[(int)shown]} {string.Join(';', parts)}";
         if (built == wanted) return;
         built = wanted;
         foreach (var child in places.GetChildren()) { places.RemoveChild(child); child.QueueFree(); }
         kind.Shown = Pictures.Of(shown);
-        places.AddChild(Ui.Label($"{shown} {stored[(int)shown]} t", 24));
+        places.AddChild(Ui.Label($"{shown.Title()} {stored[(int)shown]} t", 24));
         places.AddChild(Ui.Label("At your homestead", 0, Ui.Quiet));
         places.AddChild(Ui.Rule(false));
-        if (lines.Length == 0) places.AddChild(Ui.Label("None in your freight yards", 0, Ui.Quiet));
-        foreach (var (name, amount) in lines)
+        if (parts.Length == 0) places.AddChild(Ui.Label("None in your freight yards", 0, Ui.Quiet));
+        foreach (var (name, amount) in parts)
         {
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 24);
@@ -176,7 +183,7 @@ internal partial class TopBar : SlideBar
 
     // Spare parts are used before steel, so they stand in the same list.
     private static (string, string)[] Spare(Industry industry) =>
-        [.. new[] { ("Spare track", industry.SpareTrackMm / 1000, " m"), ("Spare locomotives", industry.SpareLocomotives, "") }
+        [.. new[] { ("Spare track", industry.SpareTrackMm / 1000, " m"), ("Spare locomotives", industry.SpareLocomotives, ""), ("Spare skyiron engines", industry.SpareEngines[(int)EngineKind.Skyiron], ""), ("Spare ichor engines", industry.SpareEngines[(int)EngineKind.Ichor], "") }
             .Concat(Industry.WagonKinds.Select(k => ($"Spare {k.ToString().ToLowerInvariant()} wagons", (long)industry.SpareWagons[(int)k], "")))
             .Where(p => p.Item2 > 0).Select(p => (p.Item1, $"{p.Item2:N0}{p.Item3}"))];
 

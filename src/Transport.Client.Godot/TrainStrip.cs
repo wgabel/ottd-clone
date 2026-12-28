@@ -88,7 +88,7 @@ internal partial class TrainStrip : VBoxContainer
         for (int i = first; i <= last; i++)
         {
             var at = new Transform3D(Basis.Identity, new(-(i + 0.5f) * Length, 0, 0));
-            if (WagonAt(i) is not { } wagon) { Put(Models!.EngineOf(train!.Id), at); continue; }
+            if (WagonAt(i) is not { } wagon) { Put(Models!.EngineOf(train!), at); continue; }
             Put(Models!.WagonOf(wagon.Kind), at);
             foreach (var (resource, pose) in TrainModels.Heaps(wagon, at)) Put(Models.LoadOf(resource), pose);
         }
@@ -107,7 +107,7 @@ internal partial class TrainStrip : VBoxContainer
         if (WagonAt(index) is not { } wagon)
         {
             string speed = train!.SpeedUm > 0 ? $"Runs {Goods.Speed(train)}" : "Stands still";
-            return ("Locomotive", !burnsCoal ? speed : train.Coal > 0 ? $"{train.Coal:0.0} t of coal, enough for {train.Coal * Railway.KilometresPerTonne:0} km. {speed}" : "No coal. It takes some at any stop that has it");
+            return (train.Engine!.Value.Title(), !burnsCoal ? speed : train.Coal > 0 ? $"{train.Coal:0.0} t of coal, enough for {train.Coal * Railway.KilometresPerTonne:0} km. {speed}" : "No coal. It takes some at any stop that has it");
         }
         int number = Enumerable.Range(0, index - Engines + 1).Count(i => wagons[i].Kind == wagon.Kind);
         string goods = wagon.Goods.IsEmpty ? "Empty" : string.Join(", ", wagon.Goods.Select(g => $"{g.Tonnes} t of {g.Resource.Name()}"));

@@ -26,7 +26,7 @@ internal partial class Places : Node3D
     private int? opened;
     private RailMap? placed;
     private Relief? land;
-    private int[] looks = [];
+    private (int Look, int X, int Y)[] looks = [];
     private bool far, narrow = true;
     // Yards stand out while the player chooses one, and fade while the player chooses something else.
     public bool Picking { get; set; }
@@ -50,7 +50,7 @@ internal partial class Places : Node3D
         // Actors take a while, so each look is drawn when it is needed.
         Array.Clear(meshes);
         meshes[Kinds] = Models.Puff(palette);
-        foreach (int look in looks) Need(look);
+        foreach (var (look, _, _) in looks) Need(look);
     }
 
     // Draws what the places of a world look like before it is shown, one look for each step of the result.
@@ -100,11 +100,11 @@ internal partial class Places : Node3D
     {
         opened = yard;
         var all = railway.Industry.Actors;
-        // Scrap piles and wrecks disappear, and cities grow.
-        if (!ReferenceEquals(land, railway.Natural) || !looks.SequenceEqual(all.Select(LookOf)))
+        // Scrap piles and wrecks disappear, cities grow, and the Wanderer moves.
+        if (!ReferenceEquals(land, railway.Natural) || !looks.SequenceEqual(all.Select(a => (LookOf(a), a.X, a.Y))))
         {
-            (land, looks) = (railway.Natural, [.. all.Select(LookOf)]);
-            foreach (int look in looks) Need(look);
+            (land, looks) = (railway.Natural, [.. all.Select(a => (LookOf(a), a.X, a.Y))]);
+            foreach (var (look, _, _) in looks) Need(look);
             Sharpen();
             actors.Clear();
             chimneys.Clear();
@@ -125,7 +125,7 @@ internal partial class Places : Node3D
             // Far away only the name fits.
             string wants = string.Concat(railway.Industry.Contracts.Where(c => c.Actor == all[i].Id && c.Stage != ContractStage.Completed)
                 .Select(c => c.Stage == ContractStage.Offered ? "\nNew contract" : $"\nContract: {c.Resource.Name()} {c.Delivered} / {c.Amount} t"));
-            wants = string.Concat(Industry.NeedsOf(all[i]).Select(n => $"\n{n.Resource} {all[i].Fed[(int)n.Resource] / 100} / {n.Tonnes}")) + string.Concat(Industry.SuppliesOf(all[i]).Select(Left)) + wants;
+            wants = string.Concat(Industry.NeedsOf(all[i]).Select(n => $"\n{n.Resource.Title()} {all[i].Fed[(int)n.Resource] / 100} / {n.Tonnes}")) + string.Concat(Industry.SuppliesOf(all[i]).Select(Left)) + wants;
             Write(actorNames, i, all[i].Kind.Title() + (narrow || all[i].Id == chosen ? wants : ""), actors[i].At + Vector3.Up * 46, all[i].Id == chosen);
         }
         Hide(actorNames, all.Length);
@@ -178,15 +178,18 @@ internal partial class Places : Node3D
 
     private static void Hide(List<Label3D> labels, int from) { for (int i = from; i < labels.Count; i++) labels[i].Hide(); }
 
+    // A name that stands over the map and always faces the player.
+    internal static Label3D Sign() => new()
+    {
+        Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0011f, FontSize = 34, LineSpacing = -6,
+        OutlineSize = 12, NoDepthTest = true, OutlineModulate = Ui.Dark, Font = Ui.Narrow, Uppercase = true
+    };
+
     private void Write(List<Label3D> labels, int index, string text, Vector3 at, bool chosen, bool faded = false)
     {
         if (index == labels.Count)
         {
-            labels.Add(new()
-            {
-                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0011f, FontSize = 34, LineSpacing = -6,
-                OutlineSize = 12, NoDepthTest = true, OutlineModulate = Ui.Dark, Font = Ui.Narrow, Uppercase = true
-            });
+            labels.Add(Sign());
             AddChild(labels[index]);
         }
         var label = labels[index];

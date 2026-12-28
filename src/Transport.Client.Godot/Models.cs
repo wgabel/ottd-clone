@@ -74,6 +74,8 @@ internal static class Models
             for (int i = 0; i < 6; i++) s.Box(Sketch.At(s.Next(-0.3f, 0.3f), 1.6f + i / 3 * 0.42f, (i % 3 - 1) * 0.72f), new(9, 0.38f, 0.6f), i % 2 == 0 ? "8fa0a8" : "7a8b95", Stuff.Metal, 0.08f);
         else if (kind == Resource.Scrap)
             for (int i = 0; i < 16; i++) Junk(s, s.Next(-4.4f, 4.4f), 1.7f + s.Next(0, 0.9f), s.Next(-0.7f, 0.7f), s.Next(0.7f, 1.7f));
+        else if (kind > Resource.Scrap)
+            foreach (float x in new[] { -3.6f, -1.8f, 0, 1.8f, 3.6f }) s.Within(Sketch.At(x, 1.4f, s.Next(-0.2f, 0.2f)), () => Lot(s, kind, 1));
         else
             foreach (float x in new[] { -3.3f, 0, 3.3f })
                 s.Tube(Sketch.At(x + s.Next(-0.2f, 0.2f), 2.1f, 0, s.Next(0, 3)), 1.75f, 0.5f, 1.1f, Heap(kind), Stuff.Plain, 8, 0.1f);
@@ -81,7 +83,31 @@ internal static class Models
     }
     public static void Junk(Sketch s, float x, float y, float z, float size) =>
         s.Box(Sketch.At(x, y, z, s.Next(0, 3), s.Next(-0.7f, 0.7f), s.Next(-0.7f, 0.7f)), new(size, size * s.Next(0.15f, 0.5f), size * s.Next(0.4f, 0.8f)), s.Pick("9b6a50", "7d8790", "84473a", "6b6470"), Stuff.Rust, 0.08f, 0.8f);
-    public static string Heap(Resource kind) => kind == Resource.Coal ? "3b3540" : "7a5a48";
+    public static string Heap(Resource kind) => kind switch
+    {
+        Resource.Coal => "3b3540", Resource.Oil => "4a3c36", Resource.BlackGlass => "3c3f5c", Resource.ColdLight => "b4dce0", Resource.Skyiron => "8f86b0", Resource.Ichor => "c9b45c", _ => "7a5a48"
+    };
+
+    // Strange goods and liquids lie in small lots of their own shape: drums, shards, lamps or ingots.
+    public static void Lot(Sketch s, Resource kind, float size)
+    {
+        string color = Heap(kind);
+        if (kind is Resource.Oil or Resource.Ichor)
+        {
+            s.Tube(Sketch.At(0, 0.8f * size, 0), 0.62f * size, 0.62f * size, 1.6f * size, color, kind == Resource.Ichor ? Stuff.Glass : Stuff.Rust, 9, 0.09f);
+            foreach (float y in new[] { 0.35f, 1.2f }) s.Tube(Sketch.At(0, y * size, 0), 0.67f * size, 0.67f * size, 0.12f * size, Dark, Stuff.Metal, 9, 0.06f);
+        }
+        else if (kind == Resource.BlackGlass)
+            for (int i = 0; i < 5; i++) s.Tube(Sketch.At(s.Next(-0.5f, 0.5f) * size, 0.6f * size, s.Next(-0.5f, 0.5f) * size, s.Next(0, 3), s.Next(-0.35f, 0.35f), s.Next(-0.35f, 0.35f)), 0.34f * size, 0.04f, s.Next(1.1f, 1.9f) * size, color, Stuff.Glass, 4, 0.08f);
+        else if (kind == Resource.ColdLight)
+        {
+            s.Box(0, 0.25f * size, 0, 1.2f * size, 0.5f * size, 1.2f * size, Dark, Stuff.Metal, 0.09f);
+            s.Tube(Sketch.At(0, 0.95f * size, 0), 0.4f * size, 0.4f * size, 0.9f * size, color, Stuff.Glass, 7, 0.08f);
+            s.Box(0, 1.5f * size, 0, 0.9f * size, 0.18f * size, 0.9f * size, Dark, Stuff.Metal, 0.08f);
+        }
+        else
+            for (int i = 0; i < 5; i++) s.Box(Sketch.At((i % 3 - 1) * 0.5f * size + (i > 2 ? 0.25f * size : 0), (0.22f + i / 3 * 0.42f) * size, 0, s.Next(-0.08f, 0.08f)), new(0.44f * size, 0.38f * size, 1.4f * size), color, Stuff.Metal, 0.08f);
+    }
 
     public static (ArrayMesh Near, ArrayMesh Far) Wagon(WagonKind kind)
     {
@@ -102,6 +128,15 @@ internal static class Models
                 s.Box(0.2f, 2.55f, side * 1.24f, 2.6f, 2.2f, 0.1f, "a8644a", Stuff.Wood, 0.12f);
                 foreach (float x in new[] { -4.9f, -2.9f, 3.1f, 4.9f }) s.Box(x, 2.6f, side * 1.22f, 0.16f, 2.4f, 0.1f, Rust2, Stuff.Rust, 0.08f);
             }
+            return s.Both(false);
+        }
+        if (kind == WagonKind.Tank)
+        {
+            // A long barrel with a dome, held by straps.
+            s.Tube(Sketch.At(0, 2.55f, 0, roll: Mathf.Pi / 2), 1.2f, 1.2f, 10, "7d6f5e", Stuff.Rust, 12, 0.15f);
+            foreach (float x in new[] { -4.2f, -1.6f, 1.6f, 4.2f }) s.Tube(Sketch.At(x, 2.55f, 0, roll: Mathf.Pi / 2), 1.26f, 1.26f, 0.22f, Dark, Stuff.Metal, 12, 0.08f);
+            s.Tube(Sketch.At(0, 3.9f, 0), 0.55f, 0.5f, 0.6f, "6b5e50", Stuff.Rust, 9, 0.1f);
+            foreach (int side in new[] { -1, 1 }) s.Stroke(new(0.7f, 1.4f, side * 1.2f), new(0.7f, 3.4f, side * 0.95f), 0.1f, 3);
             return s.Both(false);
         }
         if (kind == WagonKind.Open)

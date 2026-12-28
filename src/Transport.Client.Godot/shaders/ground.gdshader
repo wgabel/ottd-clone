@@ -297,7 +297,7 @@ const int COAL = 0, IRON = 1, WORKS = 2, CITY = 3, SCRAP = 6, WRECK = 7;
 // The ground of places from PlaceGround.cs, one layer for each. A freight yard trades with a place if it stands on its ground, so
 // the paint ends where that ground does. It breaks up on the way there. The freight yard tool shows the exact border.
 uniform sampler2DArray grounds : repeat_disable, filter_linear;
-uniform vec3 places[16];
+uniform vec3 places[32];
 const float GROUND = 260.0, GROUND_CELL = 10.0, GROUND_USUAL = 200.0;
 const int FARM = 4, HOME = 5;
 
@@ -384,6 +384,58 @@ vec3 slagged(vec3 c, vec2 p, vec4 d, float much, float slope, float hot, float m
 	float crack = abs(noise(p * vec2(0.23, 0.17) + 71.0) - 0.5), glowing = hot * smoothstep(0.62, 1.0, much);
 	if (crack < 0.030 * detail + 0.02 * glowing) s = glowing > 0.3 + 0.4 * noise(p * 0.2 + 13.0) ? mix(vec3(0.72, 0.36, 0.18), vec3(0.93, 0.62, 0.28), step(crack, 0.014)) : mix(s, tone_deep * 0.6, 0.7 * detail);
 	return s;
+}
+
+// Rifts. Each has its middle, how far its corners reach, and its kind, to which 10 is added while it is controlled. Its sides are
+// lines with the direction that leads out and the distance from the middle. RiftModels.cs sets them.
+uniform vec4 rifts[12];
+uniform vec3 rift_sides[144];
+uniform int rift_count = 0;
+const int SIDES = 12, FIRST_STATION = 10;
+
+vec3 rifted(vec3 c, vec2 spot, vec4 d, float metres) {
+	for (int i = 0; i < rift_count; i++) {
+		vec2 o = spot - rifts[i].xy;
+		if (dot(o, o) > rifts[i].z * rifts[i].z) continue;
+		float inside = 100000.0;
+		for (int j = 0; j < SIDES; j++) {
+			vec3 side = rift_sides[i * SIDES + j];
+			inside = min(inside, side.z - dot(o, side.xy));
+		}
+		if (inside <= 0.0) continue;
+		bool held = rifts[i].w > 9.5;
+		int kind = int(rifts[i].w + 0.5) - (held ? 10 : 0);
+		vec3 dark = places[(FIRST_STATION + kind) * 2], light = places[(FIRST_STATION + kind) * 2 + 1];
+		float detail = 1.0 - smoothstep(0.4, 1.6, metres), broad = noise(spot * 0.021 + 11.0), fine = noise(spot * 0.12 + 57.0), mark = 0.0;
+		vec3 g = broad > 0.58 ? light : broad < 0.40 ? dark : mix(dark, light, 0.5);
+		if (kind == 0) {
+			// Long scratches of wind, all in one direction.
+			mark = step(0.66, noise(vec2(spot.x * 0.012 + spot.y * 0.004, spot.y * 0.11 - spot.x * 0.035) + 23.0));
+			g = mix(g, light, mark * 0.8);
+		} else if (kind == 1) {
+			// Blots of two grounds that do not mix.
+			g = noise(spot * 0.045 + 71.0) + (fine - 0.5) * 0.3 > 0.5 ? light : dark;
+		} else if (kind == 2) {
+			// Ash that lies thicker in hollow blots.
+			g = mix(g, dark * 0.8, step(0.60, noise(spot * 0.034 + 39.0) + (d.b - 0.5) * 0.2));
+		} else if (kind == 3) {
+			// Pale ground with long cracks.
+			g = mix(light, g, 0.35);
+			mark = 1.0 - step(0.016, abs(noise(spot * 0.024 + 5.0) - 0.5));
+			g = mix(g, dark * 0.7, mark * (0.4 + 0.6 * detail));
+		} else {
+			// Broken rings around the way through.
+			float ring = fract(length(o) / 46.0 + (fine - 0.5) * 0.12);
+			g = mix(g, light, 0.8 * step(ring, 0.16) * step(0.36, noise(spot * 0.03 + 91.0)));
+		}
+		float much = (held ? 0.42 : 0.66) * smoothstep(0.0, 14.0, inside + (d.b - 0.5) * 6.0);
+		c = mix(c, g, much);
+		// The land is torn along the sides. The line itself is exactly where the rules have it.
+		float crack = 1.4 + 3.2 * noise(spot * 0.09 + 17.0) + metres;
+		if (inside < crack) c = mix(dark, tone_deep, 0.55);
+		else if (inside < crack + 1.6 + metres && d.b > 0.35) c = mix(c, light, 0.7);
+	}
+	return c;
 }
 
 vec3 worn(vec3 c, vec2 spot, vec2 p, vec4 d, float v, float metres) {
@@ -675,7 +727,7 @@ void fragment() {
 	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
 	if (layer_paint && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
 	if (dents != 0 && !rock && !dug && layer_paint) c = dented(c, at.xz, p, d, metres);
-	if (!rock && !dug && layer_paint) c = old_road(worn(c, at.xz, p, d, plain, metres), at.xz, p, d, plain, metres);
+	if (!rock && !dug && layer_paint) c = old_road(worn(rifted(c, at.xz, d, metres), at.xz, p, d, plain, metres), at.xz, p, d, plain, metres);
 	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);
 	if (!rock && !dug && level > -0.24) c = layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
 	if (show_map == 1) {

@@ -166,7 +166,7 @@ internal partial class GameBar : SlideBar
     {
         { Mode: TrainMode.Crashed } => "crashed",
         { Mode: TrainMode.Lost } => "no way",
-        { WaitingBlock: not null } => "waiting",
+        { WaitingBlock: not null } or { WaitingRift: not null } => "waiting",
         { Mode: TrainMode.Running, AtYard: true } => "loading",
         { Mode: TrainMode.Running, Depot: not null } => "leaving",
         { Mode: TrainMode.Running } => "running",

@@ -17,11 +17,13 @@ internal partial class YardModels : Node3D
     private static readonly int[] Heaps = [1, 25, 75, 150, 300];
     // Middle of the bay of each resource along the yard, and where its heaps lie from there.
     private const int BayWidth = 16;
-    private static float Bay(Resource r) => r switch { Resource.Coal => -32, Resource.Iron => -16, Resource.Scrap => 0, Resource.Steel => 16, _ => 32 };
+    // Strange goods and liquids stand in small lots in front of the bays.
+    private static float Bay(Resource r) => r > Resource.Scrap ? -32 + 16 * (r - Resource.Oil) : r switch { Resource.Coal => -32, Resource.Iron => -16, Resource.Scrap => 0, Resource.Steel => 16, _ => 32 };
     private static (float X, float Z)[] Spots(Resource r) => r switch
     {
         Resource.Steel => [(0, -12.5f), (-3, -12.5f), (3, -12.5f), (-6, -12.5f), (6, -12.5f)],
         Resource.Food => [(0, -9.4f), (-2.8f, -9.6f), (2.8f, -9.3f), (-5.6f, -9.4f), (5.6f, -9.6f)],
+        > Resource.Scrap => [(0, -6.5f), (-2, -6.4f), (2, -6.6f), (-4, -6.5f), (4, -6.4f)],
         _ => [(0, -10.2f), (-4.4f, -10.6f), (4.4f, -10.4f), (-2.3f, -15.4f), (2.5f, -15.2f)]
     };
 
@@ -172,6 +174,9 @@ internal partial class YardModels : Node3D
             case Resource.Steel:
                 // Beams across the yard, so that the crane can lift them onto a wagon.
                 for (int i = 0; i < 9; i++) s.Box(Sketch.At((i % 3 - 1) * 0.8f, 0.3f + i / 3 * 0.5f, s.Next(-0.3f, 0.3f)), new(0.66f, 0.42f, 9), i % 2 == 0 ? "8fa0a8" : "7a8b95", Stuff.Metal, 0.09f);
+                break;
+            case > Resource.Scrap:
+                Models.Lot(s, r, 1.05f);
                 break;
             case Resource.Food:
                 foreach (var (x, y, z) in new[] { (0f, 0.95f, 0f), (0.1f, 0.95f, 2.1f), (-0.1f, 2.75f, 0.5f) })

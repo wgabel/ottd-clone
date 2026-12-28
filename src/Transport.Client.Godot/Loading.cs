@@ -151,6 +151,7 @@ public partial class Main
         models = new(palette);
         await Frame();
         places = new(palette);
+        rifts = new(palette);
         await Frame();
     }
 }

@@ -112,7 +112,7 @@ public sealed partial class Railway
     // Shares of the usual speed in percent.
     public const int SwiftRaw = 50, SwiftControlled = 200, LeadenRaw = 25;
     // Track ends in the mouth of a portal if it lies this close to the middle of the Rift, in metres.
-    public const int MouthReach = 4;
+    public const int MouthReach = 10;
 
     public Cells Cells { get; private set; } = Cells.None;
     public ImmutableArray<Rift> Rifts { get; private set; } = [];
