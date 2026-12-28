@@ -688,6 +688,49 @@ float contoured(float metres, float screen) {
 	return clamp((bold ? 0.9 : 0.6) * sharp - abs(at.y - height) / rise + 0.5, 0.0, 1.0) * seen;
 }
 
+// Lines between regions, see RegionLines.cs. The frame holds the corner of the tiles and their pitch, and a pitch of 0 means no
+// regions. A tile holds the numbers of up to four cells close to it, or -1. A cell holds its middle, whether it lies outside the
+// region of the places, and whether it is a Rift with cracks along its sides.
+uniform bool regions = true;
+uniform vec3 region_frame = vec3(0.0);
+uniform sampler2D region_tiles : repeat_disable, filter_nearest;
+uniform sampler2D region_cells : repeat_disable, filter_nearest;
+const vec3 REGION_LINE = vec3(0.965, 0.925, 0.815);
+// Half of the width in pixels on a screen 1080 pixels high, and how much of the land the line covers.
+const float REGION_HALF = 2.6, REGION_COVER = 0.38;
+
+// Pixels on the screen from here to the closest line. The line lies on the land and is equally wide everywhere, like a contour line.
+float bordered() {
+	vec2 spot = at.xz, right = dFdx(spot), down = dFdy(spot);
+	const float far = 1000.0;
+	if (region_frame.z <= 0.0) return far;
+	ivec2 tile = ivec2(floor((spot - region_frame.xy) / region_frame.z));
+	if (any(lessThan(tile, ivec2(0))) || any(greaterThanEqual(tile, textureSize(region_tiles, 0)))) return far;
+	vec4 close = texelFetch(region_tiles, tile, 0);
+	if (close.y < 0.0) return far;
+	vec4 cells[4];
+	int count = 0, own = 0;
+	float least = 0.0;
+	for (int i = 0; i < 4; i++) {
+		if (close[i] < 0.0) break;
+		cells[i] = texelFetch(region_cells, ivec2(int(close[i] + 0.5), 0), 0);
+		float away = distance(cells[i].xy, spot);
+		if (i == 0 || away < least) {
+			least = away;
+			own = i;
+		}
+		count++;
+	}
+	float pixels = far;
+	for (int i = 0; i < count; i++) {
+		if (i == own || cells[i].z * cells[own].z > 0.5 || cells[i].w + cells[own].w > 0.5) continue;
+		vec2 way = normalize(cells[i].xy - cells[own].xy);
+		float away = dot((cells[i].xy + cells[own].xy) * 0.5 - spot, way);
+		pixels = min(pixels, away / max(length(vec2(dot(right, way), dot(down, way))), 0.00001));
+	}
+	return pixels;
+}
+
 #include "oil.gdshaderinc"
 
 void vertex() {
@@ -781,6 +824,13 @@ void fragment() {
 		vec3 pen = linear(tone_deep * 0.3);
 		lit = mix(lit, pen, line);
 		shade = mix(shade, pen, line);
+	}
+	if (regions) {
+		// A wide pale line that the land shows through. It crosses rock and water as well.
+		float line = clamp(REGION_HALF * max(1.0, VIEWPORT_SIZE.y / 1080.0) - bordered() + 0.5, 0.0, 1.0) * REGION_COVER;
+		vec3 pale = linear(REGION_LINE);
+		lit = mix(lit, pale, line);
+		shade = mix(shade, pale, line);
 	}
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;

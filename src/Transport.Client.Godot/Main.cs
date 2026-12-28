@@ -1025,7 +1025,7 @@ public partial class Main : Node3D
         return true;
     }
 
-    // What R, L, F1 to F12 and the panel of options change.
+    // What R, L, F1 to F12, V and the panel of options change.
     private Option[] Options()
     {
         static string Is(bool on) => on ? "on" : "off";
@@ -1045,7 +1045,8 @@ public partial class Main : Node3D
             new("Map of the land", Key.F9, "Paints the ground by one map, for example where the land can be built on", () => scenery.Ground.MapName, () => scenery.Ground.NextMap()),
             new("Map style", Key.F10, "Only a preview. The map keeps its own style", () => $"{Palette.Of(shown).Title}{(shown == game.Style ? "" : ", a preview")}", () => Wear((MapStyle)(((int)shown + 1) % MapStyles.Count))),
             new("Rifts", Key.F11, "The torn ground and the weather of Rifts", () => rifts.Shown, () => rifts.Next()),
-            new("Look", Key.F12, "The land as an oil painting or as a comic book. Only Autumn steppe can be an oil painting so far",
+            new("Regions", Key.F12, "Lines between the regions of the land. Each place has a region of its own", () => Is(Ink.Regions), Ink.ToggleRegions),
+            new("Look", Key.V, "The land as an oil painting or as a comic book. Only Autumn steppe can be an oil painting so far",
                 () => Ink.Oil ? "oil painting" : oil ? "comic book, no oil yet" : "comic book", () => { oil = !oil; Tint(); })
         ];
     }

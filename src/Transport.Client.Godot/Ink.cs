@@ -69,6 +69,11 @@ internal static class Ink
         land.SetShaderParameter("rift_sides", sides.Concat(Enumerable.Repeat(new Vector3(0, 0, 1e5f), MostRifts * RiftSides - sides.Length)).ToArray());
     }
 
+    // The lines between regions, see RegionLines.cs. A frame with a pitch of 0 draws none.
+    public static void RegionFrame(Vector3 cornerAndPitch) => land.SetShaderParameter("region_frame", cornerAndPitch);
+    public static void RegionTiles(Texture2D tiles) => land.SetShaderParameter("region_tiles", tiles);
+    public static void RegionCells(Texture2D cells) => land.SetShaderParameter("region_cells", cells);
+
     // Draws the plain so many metres farther away, behind land that lies below it.
     public static void MovePlain(float metres) => RenderingServer.GlobalShaderParameterSet("behind", metres);
 
@@ -139,7 +144,8 @@ internal static class Ink
         bool wanted = lines == 1 || lines == 0 && building;
         if (drawn != wanted) land.SetShaderParameter("contours", (drawn = wanted).Value);
     }
-
+    public static bool Regions { get; private set; } = true;
+    public static void ToggleRegions() => land.SetShaderParameter("regions", Regions = !Regions);
     public static bool Shows(int layer) => on[layer];
 
     public static bool ToggleWind()

@@ -83,7 +83,7 @@ Until then the rules for the comic look hold for everything that a step has not 
 - The sun is low and warm. Shade is blue-green, never gray or black. Blue haze lies over the far side of wide views.
 - Water is turquoise at the shore and blue-green in the deep, with a soft band of sand around it. The border still follows the rules of the game.
 - The world stays ruined. Rust and ruins stand out against brighter and greener land.
-- `F12` switches between both looks, and `--look comic` starts with the old one. Ground of places, Rifts and old roads keep their old patterns for now, with softer edges.
+- `V` switches between both looks, and `--look comic` starts with the old one. Ground of places, Rifts and old roads keep their old patterns for now, with softer edges.
 
 `OilStrokes.cs` bakes one repeating picture of strokes. `oil.gdshaderinc` turns it along the land and gives it colors. `Painted` in `Palette.cs` holds them. Bare earth follows the chance of earth in the soil sheet softly instead of the splats, so it is the one place where the paint does not show exactly what `Surface.cs` says.
 
@@ -110,6 +110,17 @@ Approved by the owner on 2026-12-26.
 - They have one dark color in light and shade, made from the deep tone of the map style. Track, trains and signals lie over them.
 - Wide views lose the thin lines first. Thin lines also fade where they would run into each other.
 - They show only while the player holds a tool, and in workshops. The owner approved this on 2026-12-28. `L` and the options also keep them on or off. `contoured` in `ground.gdshader` draws them from the height of the land.
+
+### Region lines
+
+Approved by the owner on 2026-12-28, who gave a picture of Humankind as the example.
+
+- A line runs along every side between two [cells](GAME_DESIGN.md#cells), also where the outermost ones end. It is plain and unbroken. The owner rejected dashes and a highlight for one region.
+- Sides are straight, exactly as in the rules. The lines follow the relief of the land like contour lines and are always equally wide on the screen.
+- They are wide and quiet: about 5 pixels on a screen 1080 pixels high, and the land shows through. The owner found the first ones, thin and opaque, too strong. The owner also rejected a dark edge along them.
+- They are pale cream, the same in every map style and in light and shade. Unlike contour lines they also cross rock, water, cuttings and banks. Track, trains and signals lie over them.
+- A Rift keeps its dark crack and gets no line. If the ground of Rifts is hidden, the line takes its place.
+- They are on at the start. `F12` and the options switch them. `bordered` in `ground.gdshader` draws them and `RegionLines.cs` tells it where cells are.
 
 ### Lakes and swamps
 
