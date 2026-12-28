@@ -120,7 +120,7 @@ These choices were made while building and wait for the owner's opinion:
 - At most three contracts wait to be accepted. The first comes after 3 to 7 minutes and the others about 10 minutes apart. They ask for 60 to 120 t, and only for goods that never run out.
 - Trains reach 72 km/h instead of 36, because the first test games took five hours. 1 t of coal lasts 3 km, because trains ran out at 2.
 - Your homestead makes 4 t of food a day. A train has at most 8 wagons.
-- A new world has 13 places. The first ones form a chain from your homestead to the city.
+- A new world has 13 places. The first ones formed a chain from your homestead to the city. Since 2026-12-28 all places [spread out](GAME_DESIGN.md#cells).
 
 The numbers should let a game last 30 to 60 minutes and are not tuned. A simple automatic player with one train needed 126, 126 and 128 minutes of game clock at normal speed on three flat maps and completed one to three contracts. A person with several trains should be faster, but nobody has tried. [Sprint 3](#sprint-3) replaced its city and the way to get locomotives.
 

@@ -169,6 +169,7 @@ internal partial class Inspector : PopupWindow
     private void BuildCell(int cell)
     {
         (Title, Subtitle, Image) = ("Empty cell", $"Cell {cell + 1}", "miner");
+        Body.AddChild(Ui.Label(Ui.Strong, railway.Industry.GroundAt(railway.Cells.All[cell].SpotX, railway.Cells.All[cell].SpotY)));
         Body.AddChild(Ui.Label(Ui.Note, "Build a place of your own here"));
         foreach (var (kind, steel) in Industry.Plans)
         {
@@ -233,6 +234,7 @@ internal partial class Inspector : PopupWindow
     {
         var recipe = Industry.RecipeOf(a.Kind);
         (Title, Subtitle, Image) = (a.Kind.Title(), recipe.Grows ? $"Growth step {a.Size}" : "", recipe.Grows ? "city" : "miner");
+        if (railway.Industry.ReasonFor(a) is { } reason) Body.AddChild(Ui.Label(Ui.Note, reason));
         foreach (var need in Industry.NeedsOf(a))
             Bar(need.Resource.Title(), need.Resource, need.Tonnes, now => now.Fed[(int)need.Resource] / 100.0,
                 $"The city needs {need.Tonnes} t of {need.Resource.Name()} to grow. It grows when every bar is full, and that makes a People card");

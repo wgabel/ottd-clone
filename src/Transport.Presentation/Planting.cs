@@ -30,11 +30,14 @@ public static class Planting
 {
     private static readonly WorldMap Wet = WorldMaps.Moisture, Ruin = WorldMaps.Ruin;
 
+    // Fertile land was cleared for fields long ago, so forests end there. Riches.cs marks it from the same map.
+    private static readonly Need Uncleared = new(WorldMaps.Fertile, 0.8, 0.68);
+
     // One tree at most in every square of 6 m.
     public static readonly Rule[] Trees =
     [
-        new(Thing.Conifer, 0.62, new(Wet, 0.62, 0.8), new(WorldMaps.TreeType, 0.38, 0.6), new(WorldMaps.Clearings, 0.18, 0.34), new(Ruin, 0.85, 0.65)),
-        new(Thing.Leafy, 0.5, new(Wet, 0.52, 0.76), new(WorldMaps.TreeType, 0.62, 0.4), new(WorldMaps.Clearings, 0.18, 0.34), new(Ruin, 0.9, 0.7)),
+        new(Thing.Conifer, 0.62, new(Wet, 0.62, 0.8), new(WorldMaps.TreeType, 0.38, 0.6), new(WorldMaps.Clearings, 0.18, 0.34), new(Ruin, 0.85, 0.65), Uncleared),
+        new(Thing.Leafy, 0.5, new(Wet, 0.52, 0.76), new(WorldMaps.TreeType, 0.62, 0.4), new(WorldMaps.Clearings, 0.18, 0.34), new(Ruin, 0.9, 0.7), Uncleared),
         // Lone trees between the forest and the dry land.
         new(Thing.Leafy, 0.02, new Need(Wet, 0.3, 0.55)),
         new(Thing.DeadTree, 0.03, new Need(Wet, 0.5, 0.15)),
@@ -123,7 +126,7 @@ public static class Planting
         return share * Math.Clamp(1 - Height(land, x, y) / 2, 0, 1);
     }
 
-    private static double Height(Relief land, double x, double y) => land.Alone((long)Math.Round(x / Relief.Cell), (long)Math.Round(y / Relief.Cell));
+    internal static double Height(Relief land, double x, double y) => land.Alone((long)Math.Round(x / Relief.Cell), (long)Math.Round(y / Relief.Cell));
 
     // A beach is at most so many metres wide. Its shore makes up for land that is not dry enough for dunes.
     private const double Beach = 26, Shore = 2.45;

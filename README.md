@@ -148,9 +148,13 @@ A Rift is a piece of land where the laws of nature are broken. Its ground is tor
 - The **Wanderer** comes when a Silent Rift gets its first supplies. It gives ichor for food and moves on every 60 days. Cold light holds it for longer.
 - `F11` hides the weather or the ground of Rifts. The game stays the same.
 
+### Read the land
+
+The ground shows what it holds. **Black streaks** are coal, **rust-red soil** is iron, **dark spots** are oil, and **greener soil with old field lines** is fertile. Mines, wells and farms stand there, cities prefer lakes and ruins, and scrap lies on old battlefields. Click a place to read why it is there. In the terminal, `actor list` shows it in `stands_on`.
+
 ### Build your own places
 
-Some cells are empty. Look for the words **Empty cell** and click there to build a farm, a mine, an oil well or a steelworks with steel from your homestead. The ground is level, has room for a freight yard, and track from your homestead can reach it. It works like any other place of its kind. A few cells in high mountains are too wild for a place and have no sign.
+Some cells are empty. Look for the words **Empty cell** and click there to build a farm, a mine, an oil well or a steelworks with steel from your homestead. The ground is level, has room for a freight yard, and track from your homestead can reach it. A mine needs coal or iron in the ground and an oil well needs oil. The panel shows what is there. In the terminal, `cell list` and `land show` tell it in `ground`. It works like any other place of its kind. A few cells in high mountains are too wild for a place and have no sign.
 
 ## Use the bars
 
@@ -471,7 +475,7 @@ Choose how many a new world has with `world create --craters none`, `few`, `medi
 
 Lakes lie in gentle hollows of the plain, away from the mountains. **Nothing can be built on water.** Lay track around it, right up to the shore. There are no bridges yet. The small map shows lakes in blue and the terminal shows them as `~`. The water is clear near the shore, and waves roll to it. The wind option stops them. Reeds, irises and water lilies grow along some shores and disappear when you zoom out. All of this only changes the look.
 
-Choose how much water a new world has with `world create --lakes none`, `few`, `medium` or `many`. That is about 0, 3, 6 or 12% of the plain. Without the option a new world has a medium amount. Pine Crossing has none. A lake never lies straight between the places of your first trade.
+Choose how much water a new world has with `world create --lakes none`, `few`, `medium` or `many`. That is about 0, 3, 6 or 12% of the plain. Without the option a new world has a medium amount. Pine Crossing has none.
 
 Swamps are a kind of forest on low, wet land and often lie beside lakes. They have mud, reeds, dead trees and small brown puddles. They only change the look, so you can build there as anywhere else.
 

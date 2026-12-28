@@ -130,6 +130,7 @@ internal partial class GroundSheet : MeshInstance3D
         }
         Set("shores", Image.Format.Rgf, Bytes(sheet.Land.Wet));
         Set("dryness", Image.Format.Rgf, Bytes(sheet.Land.Dryness));
+        Set("riches", Image.Format.Rgba8, sheet.Land.Riches);
         Set("shown", Image.Format.R8, sheet.Shown);
         Set("roads", Image.Format.Rgba8, sheet.Drawn, sheet.Points);
         paint.SetShaderParameter("corner", sheet.Area.Position);
