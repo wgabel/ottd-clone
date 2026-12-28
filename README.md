@@ -148,9 +148,13 @@ A Rift is a piece of land where the laws of nature are broken. Its ground is tor
 - The **Wanderer** comes when a Silent Rift gets its first supplies. It gives ichor for food and moves on every 60 days. Cold light holds it for longer.
 - `F11` hides the weather or the ground of Rifts. The game stays the same.
 
+### Read the land
+
+The ground shows what it holds. **Black streaks** are coal, **rust-red soil** is iron, **dark spots** are oil, and **greener soil with old field lines** is fertile. Mines, wells and farms stand there, cities prefer lakes and ruins, and scrap lies on old battlefields. Click a place to read why it is there. In the terminal, `actor list` shows it in `stands_on`.
+
 ### Build your own places
 
-Some cells are empty. Look for the words **Empty cell** and click there to build a farm, a mine, an oil well or a steelworks with steel from your homestead. The ground is level, has room for a freight yard, and track from your homestead can reach it. It works like any other place of its kind. A few cells in high mountains are too wild for a place and have no sign.
+Some cells are empty. Look for the words **Empty cell** and click there to build a farm, a mine, an oil well or a steelworks with steel from your homestead. The ground is level, has room for a freight yard, and track from your homestead can reach it. A mine needs coal or iron in the ground and an oil well needs oil. The panel shows what is there. In the terminal, `cell list` and `land show` tell it in `ground`. It works like any other place of its kind. A few cells in high mountains are too wild for a place and have no sign.
 
 ## Use the bars
 

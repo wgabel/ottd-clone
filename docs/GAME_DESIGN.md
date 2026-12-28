@@ -262,7 +262,7 @@ Every Rift is in one of three states:
 - Some cells are empty. A Rift is always one of them. In the others the player can [build places](#places-of-the-player).
 - Cells differ in size. Two middles are at least 800 m apart, so none is tiny. Chance moves many farther apart, up to 1500 m.
 - Cells are laid first, and then every cell gets [a spot for a place](#a-spot-in-every-cell). That spot can be anywhere in the cell. The places of a new world are put on such spots.
-- **Places spread out.** Approved by the owner on 2026-12-28. The homestead gets a random cell with good land. Then each place goes to the free spot that lies farthest from all places so far. The closest one to the homestead is a coal mine, and chance deals the other kinds. The economy may have to follow, because first lines are longer.
+- **Places spread out.** Approved by the owner on 2026-12-28. The homestead gets a random cell with good land. Then each kind in turn looks at the half of the free cells that lies farthest from all places so far and takes the one [that suits it best](#why-a-place-is-where-it-is). The first coal mine takes the best of the three cells closest to the homestead. The owner approved this looser rule on 2026-12-28. The economy may have to follow, because first lines are longer.
 - The middles are saved with the world. The sides follow from them.
 
 #### A spot in every cell
@@ -282,7 +282,7 @@ Approved by the owner on 2026-12-28. All numbers may be tuned after playtests.
 | Ends | Never |
 
 - **The spot can be anywhere in the cell**, at least 100 m from its sides. The spots of two cells are at least 520 m apart, so the grounds of two places never meet.
-- The world tries random spots and takes the first good one. A good one differs by at most 9 m over the 90 m below the middle of a place and has nearly level land for a freight yard beside it.
+- The world tries random spots. The homestead takes the first good one and every other cell the one [that the land suits best](#why-a-place-is-where-it-is). A good one differs by at most 9 m over the 90 m below the middle of a place and has nearly level land for a freight yard beside it.
 - **A cell without a good spot is repaired.** The land is made level where that moves the least earth, for a place and one yard.
 - **Every spot can be reached from the homestead.** The world checks that on a grid of 40 m for all cells at once. Where no track could climb, it makes a pass: a gentle valley along the easiest way, at most 5% steep, 35 m deep and 3 km long.
 - The ground below every place is level. The hill is cut on its high side and filled on its low side, and eases into the land around it.
@@ -299,6 +299,7 @@ Not included: bridges, tunnels and moving a place later.
 #### Places of the player
 
 - A click on the spot of an empty cell offers a farm (60 t of steel), a coal or iron mine (100 t), an oil well (120 t) or a steelworks (250 t). "Empty cell" is written there.
+- **Mines need coal or iron in the ground below them, and wells need oil.** Farms and steelworks can stand in any empty cell. The panel shows what the ground holds. Approved by the owner on 2026-12-28.
 - It stands on that spot, which is level from the start. Land that the player shaped there, track or freight yards can be in the way.
 - It works like every other place of its kind. It trades, uses supplies, takes cards and can offer contracts.
 - It cannot be removed.
@@ -458,7 +459,52 @@ A city starts with 200 people who feed themselves. Every 100 further people use 
 
 An amenity stays once built. Without supplies it stands idle and the additional people slowly leave, down to the first 200.
 
+### Why a place is where it is
+
+Approved by the owner on 2026-12-28 as the first of three stages. All numbers may be tuned after playtests.
+
+| Field | |
+| --- | --- |
+| Name | Riches |
+| Part of | World |
+| Purpose | Give every place a reason to be where it is |
+| Is | Coal, iron, oil and fertile land in the ground |
+| Begins | With the world, from its seed |
+| Has | Nothing that is saved |
+| Changes | Where places stand, and where the player can build mines and wells |
+| Player | Sees them painted on the ground and builds mines there |
+| Ends | Never |
+
+The land comes first and places follow. Riches cover larger areas than the places, so there is also red ground without a mine.
+
+| Place | Looks for | Paint |
+| --- | --- | --- |
+| Coal mine | Coal, and a slope | Black streaks |
+| Iron mine | Iron, and a slope | Rust-red soil and rock |
+| Farm | Fertile land, and level land | Greener soil with the lines of old fields |
+| City | A lake shore, and ruined land | |
+| Steelworks, engine works | Ruined land, and level land | |
+| Scrap pile, wreck | An old battlefield, and ruined land | |
+| Oil well | Oil, and dry land | Dark spots |
+
+- Every kind gives a piece of land a score from 0 to 1 by the same formula. Only the weights differ.
+- If nothing suits well, the best of what is there counts. Every world still gets all its places.
+- Iron is more common in mountainous parts of the world. Fertile land is moist and low, and forests end there.
+- The panel of a place shows its reason, such as "Iron vein at the foot of a hill".
+- Everything can be seen from the start. Hidden deposits for prospecting cards may follow.
+
+Chosen while building, for the owner to review:
+
+- Each kind of riches covers about a fifth of the land.
+- Every cell has only one spot. Coal, iron, oil and fertile land decide where it is, and ruins, shores and battlefields only where there are none of them. A city can therefore stand farther from a lake than its cell would allow.
+- A cell whose land has to be repaired still takes the spot that needs the least work.
+- Without craters nobody sees old battlefields, so scrap piles and wrecks look only for ruins.
+
+Next stages, which the owner has seen but which each need their own approval: small rocky hills where iron is rich, then wider fields around farms and mines that face away from their hill. Not included: deposits that run out, output that depends on the land, and new kinds of places.
+
 ### How actors are generated
+
+**[Why a place is where it is](#why-a-place-is-where-it-is) replaces the rules for placing below.**
 
 Actors are placed once from the world seed and then saved. The first scenario was planned with about 5 cities and 25 other sites in 10 by 10 km, which a scenario can change. The new chains need about 50 other sites, so the size of the region has to be decided again. Cities are at least 2.5 km apart and prefer ruined land. Every other site tries several random places and takes the best one: farms on moist open land, sawmills by forest, steelworks in ruins. Only a minimum distance between actors is kept. Names and starting stats are drawn within a range for each kind. Empty worlds without actors stay available.
 
