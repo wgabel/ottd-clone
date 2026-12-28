@@ -237,6 +237,7 @@ Every Rift is in one of three states:
 
 - A station uses 5 t a day and stores 100 t.
 - A portal that closes acts like a red signal. Trains inside leave safely and others wait in front of it. Nothing is destroyed.
+- A train inside a Silent Rift whose supplies run out leaves safely, and others wait at the edge.
 - One card opens both ends of a Twin Rift, and only one end needs supplies.
 - Every new world has at least one Rift of each kind. Five kinds need at least six Rifts, so the region of 6 by 6 km has to grow. About 8 by 8 km would hold around seven.
 
@@ -251,8 +252,8 @@ Goods change because of the way a train takes. Each trip through a controlled Ch
 | Skyiron | Iron ore | Leaden Rifts and better locomotives | Open |
 | Ichor | Titan wrecks in Silent Rifts, and the Wanderer | Twin Rifts and the best locomotive | Tank |
 
-- Cold light needs raw oil, so that a loop of track with nothing but coal cannot make it. The trip uses up the oil. The owner decided this on 2026-12-28.
-- One trip too many turns cold light and skyiron into scrap.
+- Cold light needs raw oil, so that a loop of track with nothing but coal cannot make it. The trip uses up 1 t of oil for each tonne of black glass.
+- One trip too many turns cold light and skyiron into scrap. Black glass without enough raw oil becomes scrap too.
 - All other goods pass through unchanged.
 
 #### New places
@@ -281,10 +282,7 @@ Each step needs its own [approved description](../AGENTS.md#approval-before-impl
 
 Not decided:
 
-- What happens to black glass on a second trip without enough raw oil. Proposal: it becomes scrap.
-- How much raw oil cold light needs. Proposal: 1 t for each tonne of black glass.
 - Whether a Titan wreck runs out of ichor.
-- What happens to a train that is inside a Silent Rift when its supplies run out. Proposal: it leaves safely, and others wait at the edge.
 
 ## 3. Map actors and ownership
 
