@@ -197,6 +197,95 @@ Approved by the owner on 2026-12-26.
 
 Not included: raised dunes, blowing sand, sand as a cargo and a choice of the amount.
 
+### Rifts
+
+Approved by the owner on 2026-12-28 as the basis for a detailed design. Nothing here is implemented. All numbers are starting values and untested.
+
+**Story.** Titans were far too heavy to walk. Ichor let them ignore the laws of nature. In the last battle they pushed too hard, the laws broke, and the land cracked like a pane of glass. All Titans stopped on that day. A **Rift** is a piece of land where the laws are still broken.
+
+**Shape.** The world is divided into Voronoi cells with straight, sharp edges, about 1.2 km wide. About one cell in six is a Rift, more often near old battlefields. The cells are a formula of the seed and the place, like the [maps of the land](../AGENTS.md#maps-of-the-land), so nothing about their shape is saved.
+
+Every Rift is in one of three states:
+
+1. **Raw.** Nobody controls it, and it only does harm.
+2. **Controlled.** It has a station with supplies and works for the player.
+3. **Out of supplies.** It acts like a raw Rift again. The station stays, and the next delivery restarts it.
+
+| Rift | Raw | Controlled | Supplied with |
+| --- | --- | --- | --- |
+| Swift | Trains go at half speed | Trains go at double speed | Coal |
+| Changing | Coal and iron ore become scrap | They become [strange goods](#strange-goods) | Food |
+| Leaden | Loaded trains crawl | Hills no longer slow trains down | Skyiron |
+| Silent | No track can be built | Track can be built, and the land inside is open | Black glass |
+| Twin | No way through | A portal joins it to a second Rift | Ichor |
+
+#### Rift station
+
+| Field | |
+| --- | --- |
+| Part of | Place |
+| Purpose | Turn a dangerous part of the map into something useful |
+| Is | A post at the edge of a Rift |
+| Begins | When a People card is dropped on a raw Rift |
+| Has | An amount of supplies |
+| Does | Uses supplies every day |
+| Changes | What the Rift does to trains or goods |
+| Player | Drops the card and brings supplies through a freight yard |
+| Takes | Supplies from trains |
+| Gives | Nothing |
+| Ends | Never |
+
+- A station uses 5 t a day and stores 100 t.
+- A portal that closes acts like a red signal. Trains inside leave safely and others wait in front of it. Nothing is destroyed.
+- One card opens both ends of a Twin Rift, and only one end needs supplies.
+- Every new world has at least one Rift of each kind. Five kinds need at least six Rifts, so the region of 6 by 6 km has to grow. About 8 by 8 km would hold around seven.
+
+#### Strange goods
+
+Goods change because of the way a train takes. Each trip through a controlled Changing Rift moves them one step.
+
+| Good | Made from | Used for | Wagon |
+| --- | --- | --- | --- |
+| Black glass | Coal | Silent Rifts and cities of level 4 | Open |
+| Cold light | Black glass and raw oil on the same train | Cities of level 5 and holding the Wanderer | Open |
+| Skyiron | Iron ore | Leaden Rifts and better locomotives | Open |
+| Ichor | Titan wrecks in Silent Rifts, and the Wanderer | Twin Rifts and the best locomotive | Tank |
+
+- Cold light needs raw oil, so that a loop of track with nothing but coal cannot make it. The trip uses up the oil. The owner decided this on 2026-12-28.
+- One trip too many turns cold light and skyiron into scrap.
+- All other goods pass through unchanged.
+
+#### New places
+
+- A **Titan wreck** lies in some Silent Rifts and gives ichor. The wrecks of today give only scrap.
+- The **engine works** builds better locomotives from goods: a diesel from steel and petrol, a skyiron engine for heavy loads from steel and skyiron, and an ichor engine for speed from skyiron and ichor.
+
+#### The Wanderer
+
+A spot where ichor can be collected and that changes its place. It comes after the Rifts and only late in a game.
+
+- It only gives. It never damages track or stops trains, and it is never needed to win.
+- It moves to a neighbouring cell every 60 days. The map shows the next cell 10 days ahead.
+- Supplies of cold light hold it in place. Each extension costs more than the last.
+- There are one or two on a map.
+
+#### Order of work
+
+Each step needs its own [approved description](../AGENTS.md#approval-before-implementation).
+
+1. Cells on the map with raw Rifts.
+2. The station, with Swift as the simplest kind.
+3. Changing, with one new good.
+4. Twin, which is the hardest because a long train is in two places at once.
+5. The Wanderer.
+
+Not decided:
+
+- What happens to black glass on a second trip without enough raw oil. Proposal: it becomes scrap.
+- How much raw oil cold light needs. Proposal: 1 t for each tonne of black glass.
+- Whether a Titan wreck runs out of ichor.
+- What happens to a train that is inside a Silent Rift when its supplies run out. Proposal: it leaves safely, and others wait at the edge.
+
 ## 3. Map actors and ownership
 
 A Map Actor is a persistent world entity with identity, spatial location or extent, and composable state/behavior. Examples: city, mine, farm, steelworks, salvage site, mobile raider band. A depot is a railway building and not an actor, because it has no people, stock or needs. A map actor may own inventories, facilities, assets, production processes, needs, projects, agreements, relationships and contract offers. Not every actor has every capability. A location can contain multiple actors or facilities; ownership is distinct from location. Avoid a rigid type hierarchy.
