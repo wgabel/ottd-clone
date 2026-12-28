@@ -23,6 +23,8 @@ public partial class ActorWorkshop : Node3D
     private Layer? draft;
     private int? selected;
     private bool asChild;
+    // What was copied, with the parent it had then.
+    private (Layer Layer, Layer? Parent)? copied;
     // While these are on screen a click chooses one of them.
     private Concept[] versions = [];
     private int levels = int.MaxValue;
@@ -106,6 +108,8 @@ public partial class ActorWorkshop : Node3D
         list.GuideShown += on => guide.Visible = on;
         list.LockToggled += () => Change("lock", l => l with { Locked = !l.Locked });
         list.DeleteRequested += Delete;
+        list.CopyRequested += Copy;
+        list.PasteRequested += Paste;
         list.UndoRequested += Undo;
         list.RedoRequested += Redo;
         list.ModelRequested += MakeModel;
@@ -293,6 +297,30 @@ public partial class ActorWorkshop : Node3D
         Move();
     }
 
+    private void Copy()
+    {
+        if (concept.Find(selected) is not { } layer) return;
+        copied = (layer, concept.ParentOf(selected));
+        stale = true;
+        Tell($"Copied {layer.Title.ToLowerInvariant()}{(layer.Children.IsEmpty ? "" : " with everything glued to it")}");
+    }
+
+    // Beside the chosen layer or glued to it. Without a choice it goes on the ground.
+    private void Paste(bool child)
+    {
+        Forget();
+        if (copied is not { } copy) return;
+        if (child && concept.Find(selected) == null) { Tell("Click a shape first"); return; }
+        int? parent = child ? selected : concept.ParentOf(selected)?.Id;
+        int id = concept.NextId;
+        var next = concept.Paste(copy.Layer, copy.Parent, parent);
+        if (!next.Fits) { TellFull(); return; }
+        draft = null;
+        Commit(next);
+        selected = id;
+        Reveal(id);
+    }
+
     private void Vary(double much, bool wholeLevel, bool several)
     {
         Forget();
@@ -391,7 +419,7 @@ public partial class ActorWorkshop : Node3D
         }
         shape.Display(Edited, draft != null, draft != null ? concept.Find(NewParent) : concept.ParentOf(selected), asChild, selected != null);
         var (shapes, _) = concept.Cost();
-        list.Display(concept, selected, levels, (int)shapes, before.Count > 0 || draft != null, undone.Count > 0);
+        list.Display(concept, selected, levels, (int)shapes, before.Count > 0 || draft != null, undone.Count > 0, copied != null);
     }
 
     private void ShowVersions()
@@ -510,6 +538,8 @@ public partial class ActorWorkshop : Node3D
         {
             if (key.Keycode == Key.Z) { if (key.ShiftPressed) Redo(); else Undo(); }
             else if (key.Keycode == Key.Y) Redo();
+            else if (key.Keycode == Key.C) Copy();
+            else if (key.Keycode == Key.V) Paste(key.ShiftPressed);
             else if (key.Keycode is Key.S or Key.O) AskForFile(key.Keycode == Key.S);
         }
         else if (key.Keycode is Key.Enter or Key.KpEnter) AddDraft();

@@ -155,12 +155,14 @@ internal partial class LayerPanel : PanelContainer
     public event Action<int>? Chosen, LevelsChosen, ModelRequested;
     // How different, whether the whole level changes, and whether to show several versions.
     public event Action<double, bool, bool>? Varied;
-    public event Action? LockToggled, DeleteRequested, UndoRequested, RedoRequested, OpenRequested, SaveRequested, ClearRequested;
+    public event Action? LockToggled, DeleteRequested, CopyRequested, UndoRequested, RedoRequested, OpenRequested, SaveRequested, ClearRequested;
+    // Whether to paste as a child.
+    public event Action<bool>? PasteRequested;
     public event Action<bool>? GuideShown;
 
     private readonly VBoxContainer rows = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly HFlowContainer scope = new();
-    private readonly HBoxContainer history = new(), chosen = new();
+    private readonly HBoxContainer history = new(), chosen = new(), copies = new();
     private readonly Label count = Ui.Label("", Ui.SmallSize, Ui.Quiet);
     private HBoxContainer levelRow = null!;
     private HSlider levelSlider = null!;
@@ -192,6 +194,10 @@ internal partial class LayerPanel : PanelContainer
         all.AddChild(scroll);
         ShapePanel.Fill(chosen, ("Lock", "Random changes leave a locked layer as it is", () => LockToggled?.Invoke()), ("Delete", "Delete this layer and everything glued to it (Del)", () => DeleteRequested?.Invoke()));
         all.AddChild(chosen);
+        ShapePanel.Fill(copies, ("Copy", "Copy this layer with everything glued to it (Ctrl+C)", () => CopyRequested?.Invoke()),
+            ("Paste sibling", "Paste on the same level as the chosen layer, or on the ground if none is chosen (Ctrl+V)", () => PasteRequested?.Invoke(false)),
+            ("Paste child", "Paste glued to every shape of the chosen layer (Ctrl+Shift+V)", () => PasteRequested?.Invoke(true)));
+        all.AddChild(copies);
         (levelRow, levelSlider, levelNumber) = Ui.Slider("Show levels", "Hides everything below this level", 1, 2, 1);
         levelSlider.ValueChanged += value => LevelsChosen?.Invoke(value >= levelSlider.MaxValue ? int.MaxValue : (int)value);
         all.AddChild(levelRow);
@@ -248,12 +254,13 @@ internal partial class LayerPanel : PanelContainer
         scope.AddChild(Ui.Choice("Its whole level", "Change every layer as deep as the chosen one", wholeLevel, () => { wholeLevel = true; ShowScope(); }));
     }
 
-    public void Display(Concept concept, int? selected, int levels, int shapes, bool canUndo, bool canRedo)
+    public void Display(Concept concept, int? selected, int levels, int shapes, bool canUndo, bool canRedo, bool canPaste)
     {
         (history.GetChild<Button>(0).Disabled, history.GetChild<Button>(1).Disabled) = (!canUndo, !canRedo);
         count.Text = $"{shapes} {(shapes == 1 ? "shape" : "shapes")}";
         var layer = concept.Find(selected);
         foreach (var button in chosen.GetChildren().OfType<Button>()) button.Disabled = layer == null;
+        (copies.GetChild<Button>(0).Disabled, copies.GetChild<Button>(1).Disabled, copies.GetChild<Button>(2).Disabled) = (layer == null, !canPaste, !canPaste || layer == null);
         chosen.GetChild<Button>(0).Text = layer?.Locked == true ? "UNLOCK" : "LOCK";
 
         int depth = concept.Depth;

@@ -462,10 +462,11 @@ The actor workshop is a development tool for finding the form of a model quickly
 - **Random shape** adds a layer with random options. **Vary** changes the chosen layer or its whole level, starting from what it is now. **How different** sets how much. **6 versions** shows six changes side by side, and a click takes one. A locked layer is never varied.
 - **New random model** replaces everything with a random collection of shapes, never more than **Most shapes**. Undo brings the old model back.
 - The check marks below **Random shapes** choose which shapes all of these may use. One always stays on. **Vary** can still change the roundness and taper of a shape step by step.
+- **Copy** takes the chosen layer with everything glued to it. **Paste sibling** puts it on the same level as the chosen layer and **Paste child** glues it to every shape of that layer. A copy keeps its size, and moves aside if it would lie exactly on another layer.
 - **Clear** removes everything. Undo brings it back.
 - **Show levels** hides the details below a level.
 - Drag turns the view, the right button moves it and the wheel zooms. `F` shows everything.
-- `Enter` adds, `Esc` cancels, `Delete` deletes a layer with its children. `Ctrl+Z` and `Ctrl+Y` undo and redo. `Ctrl+S` and `Ctrl+O` save and open a small text file.
+- `Enter` adds, `Esc` cancels, `Delete` deletes a layer with its children. `Ctrl+Z` and `Ctrl+Y` undo and redo. `Ctrl+C` copies, `Ctrl+V` pastes a sibling and `Ctrl+Shift+V` a child. `Ctrl+S` and `Ctrl+O` save and open a small text file.
 - A model has at most 150,000 triangles. The tool refuses more, because every slider changes the model while you drag it.
 
 ## Build around craters

@@ -201,6 +201,42 @@ public sealed record Concept
     public Concept Add(Layer layer, int? parent) =>
         parent is { } id ? Change(id, p => p with { Children = p.Children.Add(layer) }) : this with { Layers = Layers.Add(layer) };
 
+    // Adds a copy of a layer with everything glued to it. It keeps its size. From is the parent it had when it was copied.
+    public Concept Paste(Layer copied, Layer? from, int? parent)
+    {
+        int id = NextId;
+        var to = Find(parent);
+        var layer = Numbered(copied);
+        if (from == null != (to == null))
+        {
+            // Percentages mean other lengths on the ground than on a parent, so the arrangement is worked out again.
+            var ratio = Scale(from) / Scale(to);
+            var usual = Layer.Usual(to);
+            double Same(double value, float times, double least) => Math.Clamp(Math.Round(value * times), least, 400);
+            layer = layer with
+            {
+                OffsetX = usual.OffsetX, OffsetY = usual.OffsetY, OffsetZ = usual.OffsetZ, Radius = Same(layer.Radius, ratio.X, 0),
+                SpacingX = Same(layer.SpacingX, ratio.X, -400), SpacingY = Same(layer.SpacingY, ratio.Y, -400), SpacingZ = Same(layer.SpacingZ, ratio.Z, -400)
+            };
+        }
+        // A copy in the place of the first one would be invisible, so it moves aside.
+        var beside = to?.Children ?? Layers;
+        double wide = to != null ? 40 : 20 + layer.SizeX * layer.Unit / Layer.Cube
+            + (layer.Pattern == Pattern.Circle ? 2 * layer.Radius : layer.Pattern == Pattern.Line ? Math.Abs(layer.SpacingX) * (layer.Copies - 1) : 0);
+        // On the side of a parent it moves along that side.
+        bool sideways = to == null || Math.Abs(layer.OffsetX) < 100;
+        while (beside.Any(l => l.Offset == layer.Offset))
+        {
+            double at = sideways ? layer.OffsetX : layer.OffsetZ, next = Math.Min(400, Math.Round(at + wide));
+            if (next == at) break;
+            layer = sideways ? layer with { OffsetX = next } : layer with { OffsetZ = next };
+        }
+        return Add(layer, parent);
+
+        Layer Numbered(Layer l) => l with { Id = id++, Children = [.. l.Children.Select(Numbered)] };
+        static Vector3 Scale(Layer? on) => on?.Half ?? Vector3.One * (float)Layer.Cube;
+    }
+
     public Concept Remove(int id) => Change(id, _ => null);
 
     public Concept Change(int id, Func<Layer, Layer?> change)
