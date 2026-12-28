@@ -45,41 +45,51 @@ public sealed record TearDesign(TornRecipe Range, CraterRecipe Craters) : IDesig
     private static Knob Bowl(string name, string hint, double from, double to, double by, Func<CraterRecipe, double> get, Func<CraterRecipe, double, CraterRecipe> set) =>
         new(name, hint, from, to, by, d => get(((TearDesign)d).Craters), (d, v) => (TearDesign)d with { Craters = set(((TearDesign)d).Craters, v) });
 
-    // In the order in which the land is made. Limits keep every range within reach, see TornShapes.
+    // In the order in which the land is made. Limits keep every ravine within reach, see TornShapes.
     internal static readonly DesignStep[] Steps =
     [
-        new("Range", "Peaks in a row, with crests that run down from each of them", _ => true, (d, _) => d,
+        new("Ranges", "A very large noise says where mountains stand", _ => true, (d, _) => d,
         [
-            Mountain("Length", "From the first peak to the last, in metres. Ranges differ by a quarter.", 2000, 10000, 100, r => r.Length, (r, v) => r with { Length = v }),
+            Mountain("Spacing", "Size of the map of ranges in metres. Larger sets them further apart.", 6000, 20000, 250, r => r.Spacing, (r, v) => r with { Spacing = v }),
+            Mountain("Share", "How much of the world's lines of mountains are really there", 0.1, 1, 0.02, r => r.Share, (r, v) => r with { Share = v }),
+            Mountain("Width", "From the crest to the foot, in metres", 1200, 5000, 50, r => r.Width, (r, v) => r with { Width = v }),
             Mountain("Height", "Of the highest peaks, in metres", 200, 1200, 10, r => r.Height, (r, v) => r with { Height = v }),
-            Mountain("Peak distance", "Usual distance between two peaks in metres", 700, 3000, 50, r => r.PeakDistance, (r, v) => r with { PeakDistance = v }),
-            Mountain("Slope", "Usual slope of the sides in percent. Lower makes the range wider.", 45, 100, 1, r => r.Slope, (r, v) => r with { Slope = v }),
-            Mountain("Passes", "How far the main crest sinks between two peaks", 0, 0.7, 0.01, r => r.Passes, (r, v) => r with { Passes = v }),
             Mountain("Tree line", "Height in metres where the last trees end", 100, 900, 10, r => r.GrowthLine, (r, v) => r with { GrowthLine = v }),
             Mountain("Green slope", "Steeper land than this many percent is rock", 40, 130, 1, r => r.GrowthSlope, (r, v) => r with { GrowthSlope = v })
         ], d => ((TearDesign)d).Shown == TearPlace.Range),
-        Torn("Warp", "Bends the whole range with its crests and tears at once. Off shows the straight lines below.", r => r.Warped, (r, v) => r with { Warped = v },
+        Torn("Ridges", "Lines that run down the slopes. Off leaves smooth mountains.", r => r.Ridged, (r, v) => r with { Ridged = v },
+            Mountain("Size", "Usual distance between two large ridges in metres", 1200, 4000, 50, r => r.RidgeSize, (r, v) => r with { RidgeSize = v }),
+            Mountain("Strength", "How far they stand out", 0, 1.6, 0.05, r => r.Ridges, (r, v) => r with { Ridges = v }),
+            Mountain("Branches", "Smaller ridges that branch off the large ones", 0, 2, 0.05, r => r.Branches, (r, v) => r with { Branches = v })),
+        Torn("Warp", "Bends ranges, ridges and ravines at once. Off shows the map before it.", r => r.Warped, (r, v) => r with { Warped = v },
             Mountain("Bend", "How far the land moves to the side, in metres", 0, 2500, 50, r => r.Bend, (r, v) => r with { Bend = v }),
-            Mountain("Bend size", "Usual size of a bend in metres. Small ones also limit how far the land moves.", 2000, 9000, 100, r => r.BendSize, (r, v) => r with { BendSize = v }),
+            Mountain("Bend size", "Usual size of a bend in metres. Small ones also limit how far the land moves.", 2500, 9000, 100, r => r.BendSize, (r, v) => r with { BendSize = v }),
             Mountain("Folds", "Bends every ridge and ravine to the side, in metres", 0, 600, 10, r => r.Folds, (r, v) => r with { Folds = v }),
             Mountain("Fold size", "Usual size of these bends in metres. Small ones also limit how far they go.", 700, 3000, 50, r => r.FoldSize, (r, v) => r with { FoldSize = v }),
-            Mountain("Ragged", "Small bends on top of the large ones, in metres", 0, 200, 5, r => r.Ragged, (r, v) => r with { Ragged = v })),
+            Mountain("Ragged", "Small bends on top of the large ones, in metres", 0, 170, 5, r => r.Ragged, (r, v) => r with { Ragged = v })),
         Torn("Roughness", "Uneven slopes. Off leaves them smooth.", r => r.Rough, (r, v) => r with { Rough = v },
             Mountain("Strength", "In metres", 0, 150, 5, r => r.Roughness, (r, v) => r with { Roughness = v })),
-        Torn("Ravines", "Cuts between the crests that aim at a peak and end on the way up", r => r.Tears, (r, v) => r with { Tears = v },
-            Mountain("Amount", "The chance of a tear between two crests", 0, 1, 0.02, r => r.Amount, (r, v) => r with { Amount = v }),
-            Mountain("Into", "How far up the mountain tears climb, 0.5 for half way", 0.1, 0.8, 0.02, r => r.Into, (r, v) => r with { Into = v }),
-            Mountain("Beyond", "How far tears reach into the plain", 0, 0.8, 0.02, r => r.Beyond, (r, v) => r with { Beyond = v }),
-            Mountain("Forks", "The chance that a tear splits", 0, 1, 0.02, r => r.Forks, (r, v) => r with { Forks = v }),
-            Mountain("Winding", "How far ravines wind from side to side, in metres", 0, 200, 5, r => r.Winding, (r, v) => r with { Winding = v }),
-            Mountain("Edges", "How uneven the edges are, in metres", 0, 80, 2, r => r.Edges, (r, v) => r with { Edges = v })),
-        new("Ravine shape", "How wide and deep the tears are", _ => true, (d, _) => d,
+        new("Ravines", "What both kinds of ravine share. Parts of the world have one kind or the other. Switch one off to have only the other.", _ => true, (d, _) => d,
         [
-            Mountain("Depth", "In metres. Deeper ones are wider.", 4, 120, 1, r => r.RavineDepth, (r, v) => r with { RavineDepth = v }),
-            Mountain("Floor", "Width of the floor in metres", 0, 250, 5, r => r.RavineFloor, (r, v) => r with { RavineFloor = v }),
-            Mountain("Sides", "How many percent the sides rise on average. They are steepest at the top, and too steep land is rock without plants.", 25, 150, 1, r => r.RavineSides, (r, v) => r with { RavineSides = v }),
-            Mountain("Growth", "How thick plants grow, 0 for no more than around it", 0, 1, 0.02, r => r.Growth, (r, v) => r with { Growth = v })
+            Mountain("Distance", "Usual distance between two ravines in metres", 900, 4000, 50, r => r.Between, (r, v) => r with { Between = v }),
+            Mountain("Region", "Size of the parts of the world with one kind, in metres", 3000, 20000, 250, r => r.Region, (r, v) => r with { Region = v }),
+            Mountain("Winding", "How much they turn on their way", 0, 1, 0.02, r => r.Winding, (r, v) => r with { Winding = v }),
+            Mountain("Edges", "How uneven the edges are, in metres", 0, 40, 1, r => r.Edges, (r, v) => r with { Edges = v }),
+            Mountain("Growth", "How thick plants grow in them, 0 for no more than around them", 0, 1, 0.02, r => r.Growth, (r, v) => r with { Growth = v })
         ], d => ((TearDesign)d).Shown == TearPlace.Range),
+        Torn("Water ravines", "Cut by water. Sharp and narrow high up, wider downwards, with a dry delta on the plain.", r => r.Watered, (r, v) => r with { Watered = v },
+            Mountain("Climb", "How far up the mountain they begin, 1 for the crest", 0.2, 0.9, 0.02, r => r.Climb, (r, v) => r with { Climb = v }),
+            Mountain("Depth", "Below the slope beside them, in metres", 10, 120, 1, r => r.WaterDepth, (r, v) => r with { WaterDepth = v }),
+            Mountain("Floor", "Width of the floor where they leave the mountain, in metres", 10, 200, 5, r => r.WaterFloor, (r, v) => r with { WaterFloor = v }),
+            Mountain("Sides", "How many percent the sides rise on average. Too steep land is rock without plants.", 50, 150, 1, r => r.WaterSides, (r, v) => r with { WaterSides = v }),
+            Mountain("Side ravines", "Usual number of ravines that run into a large one", 0, 6, 0.5, r => r.SideRavines, (r, v) => r with { SideRavines = v }),
+            Mountain("Delta", "How far its channels reach into the plain, in metres. 0 for none.", 0, 1500, 20, r => r.Delta, (r, v) => r with { Delta = v })),
+        Torn("Cracks", "Long cuts through the plain that reach into the foot of a mountain, with edges like craters", r => r.Cracked, (r, v) => r with { Cracked = v },
+            Mountain("Length", "Usual length in metres", 1000, 3600, 50, r => r.CrackLength, (r, v) => r with { CrackLength = v }),
+            Mountain("Depth", "Below the plain, in metres", 8, 100, 1, r => r.CrackDepth, (r, v) => r with { CrackDepth = v }),
+            Mountain("Floor", "Width of the floor in metres", 10, 200, 5, r => r.CrackFloor, (r, v) => r with { CrackFloor = v }),
+            Mountain("Sides", "How many percent the sides rise on average. They are steepest at the top, and too steep land is rock without plants.", 50, 150, 1, r => r.CrackSides, (r, v) => r with { CrackSides = v }),
+            Mountain("Forks", "The chance that a crack splits", 0, 1, 0.02, r => r.Forks, (r, v) => r with { Forks = v })),
 
         Crater("Craters", "The craters of the game. The crater workshop has all their numbers.", d => ((TearDesign)d).Craters.Impacts, (d, v) => (TearDesign)d with { Craters = ((TearDesign)d).Craters with { Impacts = v } },
             Bowl("Amount", "How many craters there are", 0, 0.5, 0.01, r => r.Amount, (r, v) => r with { Amount = v }),

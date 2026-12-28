@@ -199,9 +199,14 @@ Around craters:
 - They end before lakes, mountains and the ground of places.
 - They belong to the amount of craters, so there is no option of their own.
 
-In mountains, by an idea of the owner whose sketch the owner found good: a long range bent by a large warp, with crests that meet at its peaks. A smaller warp bends every ridge and ravine. Ravines follow the same lines and end about half way up.
+In mountains, by an idea of the owner, who saw a sketch and approved it for the workshop on 2026-12-28:
 
-Proposals that the owner has not decided: such a range as a sixth kind of mountain. The owner rejected black chasms without a visible bottom on 2026-12-28 after seeing them, so do not bring them back. The owner may later want an actor that lives in a ravine.
+- One grayscale map decides where mountains and ravines are, and one warp bends all of it together.
+- Water ravines are made by water that ran down. They begin sharp and narrow on the mountain, get wider downwards, take in side ravines and end in a dry delta without any edge to the plain.
+- Cracks are another kind. They are long winding cuts of about the same width through the plain, with edges like craters, that reach into the foot of a mountain.
+- Each part of the world has one kind or the other. More kinds may follow.
+
+Proposals that the owner has not decided: such ranges and either kind of ravine in games. The owner rejected black chasms without a visible bottom on 2026-12-28 after seeing them, so do not bring them back. The owner may later want an actor that lives in a ravine.
 
 ### Beaches and dunes
 

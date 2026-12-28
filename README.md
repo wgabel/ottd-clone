@@ -447,11 +447,13 @@ The tear workshop is a development tool too. **No game has this land yet.** Star
 
 | Idea | What it shows |
 | --- | --- |
-| Torn range | A long mountain range. Peaks stand in a row, crests run down from each peak, and tears between them aim at the same peak and end on the way up. All of them are overgrown ravines |
+| Torn range | Long mountain ranges made from one grayscale map, with two kinds of ravine. **Water ravines** begin sharp and narrow high up, get wider downwards and end in a dry delta level with the plain. **Cracks** are long winding cuts through the plain that reach into the foot of a mountain |
 | Crater ravines | Ravines full of trees that lead from the floor of a large crater up to the plain. Their usual length and width are shares of the width of the crater |
 
-- Switch **Warp** off to see the straight lines behind a range. **Bend** and **Bend size** decide how crooked the whole range is, and **Folds** and **Fold size** do the same for every ridge and ravine. **Winding**, under Ravines, bends only the ravines.
-- **Into** says how far tears climb the mountain, and **Amount** how many there are.
+- F9 paints the ground by a map. The second one, **height of the land**, is the grayscale map: gray for the plain, white for peaks and black for ravines.
+- Switch **Warp** off to see the map before it is bent. **Ridges** and **Roughness** can be switched off too.
+- Each part of the world has one kind of ravine. **Region** says how large these parts are. Switch **Water ravines** or **Cracks** off to have only the other kind.
+- Designs saved before 2026-12-28 still open, but most of their numbers for the torn range are gone.
 - Ravines follow the rules of hills: green land yes, rock no. **Sides** is the average rise. The top of a wall is almost twice as steep and usually rock.
 - The floor of a crater ravine never climbs more than 5.5%, so track could follow it. **Level places** gives some of them room for a freight yard.
 - The other controls work as in the mountain workshop. `N` goes to another range or crater. There is nothing to compare with.

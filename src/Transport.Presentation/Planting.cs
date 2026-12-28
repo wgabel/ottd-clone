@@ -140,6 +140,8 @@ public static class Planting
     // From -3 to 1. Sand begins above 0 without any help from a shore.
     public static double Dryness(uint seed, Relief land, double x, double y)
     {
+        // Dry deltas are silt, which is painted like sand. Only the tear workshop has them.
+        if (land.Silt(x, y) is > 0 and var silt) return Math.Min(1, 1.8 * silt);
         double dry = (0.27 - Wet.At(seed, x, y)) / 0.13;
         if (dry <= -3) return -3;
         dry = Math.Min(Math.Min(dry, (WorldMaps.Sand.At(seed, x, y) - 0.5) / 0.14), 1);

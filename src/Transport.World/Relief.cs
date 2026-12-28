@@ -60,6 +60,8 @@ internal interface ILandShapes
     RockMix Rocks(double x, double y) => default;
     // How thick plants grow in a ravine, from 0 to 1.
     double Wild(double x, double y) => 0;
+    // How much silt a dry delta left, from 0 to 1. Only a look.
+    double Silt(double x, double y) => 0;
     // Whether a ravine may lie within so many metres.
     bool Torn(double x, double y, double radius) => false;
     // The closest thing that a workshop wants to show, if it looks for one.
@@ -231,6 +233,7 @@ public sealed class Relief
     public int Lowest => (int)Math.Floor(Math.Min(bottom / 1000d, Math.Min(Recipe.Lowest, craters?.Recipe.Lowest ?? 0)));
     // Ravines, only in the tear workshop. See ILandShapes.
     public double Wild(double x, double y) => shapes.Wild(x, y);
+    public double Silt(double x, double y) => shapes.Silt(x, y);
     public bool Torn(double x, double y, double radius) => shapes.Torn(x, y, radius);
     public (double X, double Y)? Sight(double x, double y) => shapes.Sight(x, y);
     // Whether what rises or falls here is a crater and no mountain or hill.

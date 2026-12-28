@@ -18,13 +18,20 @@ internal partial class GroundSheet : MeshInstance3D
         public Rect2 Area => new((float)Land.Left, (float)Land.Bottom, (float)(Side * Land.Pitch), (float)(Side * Land.Pitch));
     }
 
-    // A map to look at. Buildable land comes from the finished land and all others from the seed alone.
-    private sealed record Chart(string Name, Func<uint, Relief, double, double, double> At, bool Gray = false);
+    // A map to look at. The first two come from the finished land and all others from the seed alone.
+    private sealed record Chart(string Name, Func<uint, Relief, double, double, double> At, bool Gray = false, bool Fine = false);
     private static readonly Chart[] charts =
     [
         new("buildable land", (_, land, x, y) => land.Buildable(x, y), true),
+        // Dark gray on the plain, white on the highest peaks and black in ravines and other low land.
+        new("height of the land", (_, land, x, y) => Gray(land, x, y), true, true),
         .. WorldMaps.All.Select(map => new Chart(map.Main is { } main ? $"{map.Name}, part of {main.Name}" : map.Name, (seed, _, x, y) => map.At(seed, x, y)))
     ];
+    private static double Gray(Relief land, double x, double y)
+    {
+        double h = land.At(x, y).Height, tone = h < 0 ? 0.3 * (1 - h / Math.Min(land.Lowest, -1)) : 0.3 + 0.7 * Math.Min(1, h / Math.Max(land.Highest, 1));
+        return tone * (1 - 0.85 * Math.Max(land.Wild(x, y), land.Silt(x, y)));
+    }
 
     private readonly ShaderMaterial paint = Ink.Ground();
     private Sheet? shown;
@@ -97,7 +104,13 @@ internal partial class GroundSheet : MeshInstance3D
         var colors = new byte[Side * Side];
         if (map != null)
             for (int i = 0; i < colors.Length; i++)
-                colors[i] = (byte)(map.At(seed, land, (left + i % Side + 0.5) * pitch, (bottom + i / Side + 0.5) * pitch) * 255);
+            {
+                double x = (left + i % Side + 0.5) * pitch, y = (bottom + i / Side + 0.5) * pitch, q = pitch / 4;
+                // Ravines are narrower than the samples of a wide view and would fall apart into beads.
+                colors[i] = (byte)(255 * (map.Fine && pitch > Surface.Step
+                    ? (map.At(seed, land, x - q, y - q) + map.At(seed, land, x + q, y - q) + map.At(seed, land, x - q, y + q) + map.At(seed, land, x + q, y + q)) / 4
+                    : map.At(seed, land, x, y)));
+            }
         int finer = pitch > Surface.Step ? Finest : Finer;
         return new(seed, land, shape, roads, map, new(seed, land, left, bottom, Side, pitch), colors, Side * finer, OldRoads.Picture(roads, left * pitch, bottom * pitch, Side * finer, pitch / finer));
     }
