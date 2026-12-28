@@ -144,11 +144,14 @@ internal partial class TopBar : SlideBar
         var stored = industry.Stored;
         // Yards on the ground of the homestead hold nothing of their own.
         var yards = railway.Yards.Select(s => (Yard: s, Place: railway.ActorAt(s), Goods: railway.GoodsAt(s))).Where(s => s.Place?.Kind != ActorKind.Homestead).ToArray();
+        // Strange goods take no room until there are some. Then all goods lose their names, so that time and the menu stay in the window.
+        bool Has(Resource r) => r <= Resource.Scrap || stored[(int)r] > 0 || yards.Any(y => y.Goods[(int)r] > 0);
+        bool strange = Industry.Resources.Any(r => r > Resource.Scrap && Has(r));
         foreach (var r in Industry.Resources)
         {
-            // Strange goods take no room until there are some.
-            if (r > Resource.Scrap) lines[r].Visible = this[Pictures.Of(r)].Visible = stored[(int)r] > 0 || yards.Any(y => y.Goods[(int)r] > 0);
-            this[Pictures.Of(r)].Words = $"{r.Title().ToUpperInvariant()} {stored[(int)r]} t";
+            this[Pictures.Of(r)].Visible = Has(r);
+            lines[r].Visible = !strange && r != Industry.Resources[0] && Has(r);
+            this[Pictures.Of(r)].Words = strange ? $"{stored[(int)r]} t" : $"{r.Title().ToUpperInvariant()} {stored[(int)r]} t";
             this[Pictures.Of(r)].Lit = stock.Visible && shown == r;
         }
         string done = industry.FinishedAt is { } at ? $"   Finished in {Clock(at / GameTime.TicksPerSecond)}" : "";

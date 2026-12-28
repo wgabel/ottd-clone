@@ -158,6 +158,8 @@ internal partial class Inspector : PopupWindow
         row.AddChild(new Label { Text = $"{Industry.StationUse} t of {supply.Name()} a day" });
         if (rift.Station is { } station) Button(Row(), "Open station", "Show the supplies of the station", () => Choose(null, null, station));
         else Body.AddChild(Text("Drop a People card on this Rift to build a station at the marked place. A freight yard beside it brings supplies."));
+        // Trains that wait at the edge could never bring them inside.
+        if (rift.Kind == RiftKind.Silent && stage != RiftStage.Controlled) Body.AddChild(Text("Build the yard outside the Rift. No train gets in without supplies."));
         if (rift.Kind == RiftKind.Twin && stage != RiftStage.Raw) Body.AddChild(Text("Let track end below the ring in the middle of both Rifts. It goes on from one to the other."));
 
         static Label Text(string words) => new() { Text = words, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new(300, 0) };

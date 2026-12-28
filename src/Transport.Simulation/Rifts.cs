@@ -22,9 +22,10 @@ internal static class RiftPlan
 {
     // Metres. The least distance between two middles, how much farther chance can move them apart, and the cells around the region.
     private const int Least = 800, Spread = 700, Rim = 900, RimStep = 1000;
-    private const int Tries = 3000;
+    private const int Tries = 6000;
     // How far a station stands inside its Rift, and from other places, so that two grounds never meet.
-    private const int Inside = 60, Apart = 2 * PlaceGround.Farthest;
+    // A wreck stands closer to the edge, because its yard has to be outside while the Rift lets no train in.
+    private const int Inside = 60, WreckInside = 20, YardAway = 110, Apart = 2 * PlaceGround.Farthest;
     // The ends of a portal lie at least this far apart.
     private const int TwinApart = 2500;
     private static readonly RiftKind[] Kinds = [RiftKind.Swift, RiftKind.Leaden, RiftKind.Silent, RiftKind.Changing, RiftKind.Swift, RiftKind.Leaden, RiftKind.Changing, RiftKind.Silent];
@@ -38,7 +39,8 @@ internal static class RiftPlan
         for (int tries = 0; tries < Tries; tries++)
         {
             int x = cx + random.Below(Placement.Region / 10) * 10 - half, y = cy + random.Below(Placement.Region / 10) * 10 - half, apart = Least + random.Below(Spread + 1);
-            if (cells.All(c => double.Hypot(c.X - x, c.Y - y) >= apart)) cells.Add(new(x, y, true));
+            // Level middles come first, because the player can only build a place there. Then any middle fills the gaps.
+            if (cells.All(c => double.Hypot(c.X - x, c.Y - y) >= apart) && (tries >= Tries / 2 || Placement.Flat(land, x, y))) cells.Add(new(x, y, true));
         }
         // Cells outside the region, so that those at its edge end there.
         int rim = half + Rim;
@@ -75,7 +77,7 @@ internal static class RiftPlan
         foreach (var kind in Kinds.Take(Count(rules.Rifts)))
             foreach (int cell in free)
             {
-                if (Spot(cell) is not { } spot) continue;
+                if ((kind == RiftKind.Silent ? Spot(cell, WreckInside, true) : Spot(cell)) is not { } spot) continue;
                 rifts.Add(new(rifts.Count + 1, kind, cell, spot.X, spot.Y, null, null));
                 taken.Add(spot);
                 free.Remove(cell);
@@ -83,8 +85,8 @@ internal static class RiftPlan
             }
         return new(all.All, rifts.ToImmutable());
 
-        // Level ground just inside the edge, on the side of the homestead if possible.
-        (int X, int Y)? Spot(int cell)
+        // Level ground just inside the edge, on the side of the homestead if possible. With a yard there is level ground outside too.
+        (int X, int Y)? Spot(int cell, int inside = Inside, bool yard = false)
         {
             var (mx, my, _) = cells[cell];
             double towards = Math.Atan2(places[0].Y - my, places[0].X - mx);
@@ -93,11 +95,12 @@ internal static class RiftPlan
                 var (sin, cos) = Math.SinCos(towards + (turn % 2 == 0 ? turn : -turn - 1) / 2 * Math.PI / 18);
                 int far = 0;
                 while (far < 4000 && all.Holds(cell, mx + far * cos, my + far * sin)) far += 10;
-                far -= Inside;
+                far -= inside;
                 var (x, y) = ((int)Math.Round(mx + far * cos), (int)Math.Round(my + far * sin));
                 if (far <= 0 || !all.Holds(cell, x, y) || taken.Any(p => double.Hypot(p.X - x, p.Y - y) < Apart) ||
                     // The Wanderer can stand in any empty cell.
                     cells.Where((c, i) => c.Empty && i != cell).Any(c => double.Hypot(c.X - x, c.Y - y) < Apart) || !Placement.Flat(land, x, y) ||
+                    yard && !Placement.Flat(land, (int)Math.Round(x + YardAway * cos), (int)Math.Round(y + YardAway * sin)) ||
                     rules.Width is { } w && Math.Abs(x) + PlaceGround.Usual > w / 2 || rules.Height is { } h && Math.Abs(y) + PlaceGround.Usual > h / 2) continue;
                 return (x, y);
             }

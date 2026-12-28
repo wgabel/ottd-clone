@@ -199,7 +199,7 @@ Not included: raised dunes, blowing sand, sand as a cargo and a choice of the am
 
 ### Rifts
 
-Approved by the owner on 2026-12-28, who asked to build as much as possible at once and to judge it by playing. All of it is in the engine, the command line and the desktop game, but **nothing has been tested or played yet**. All numbers are starting values. Rules that the owner has not seen are listed under [chosen while building](#chosen-while-building).
+Approved by the owner on 2026-12-28, who asked to build as much as possible at once and to judge it by playing. All of it is in the engine, the command line and the desktop game, and was tested on 2026-12-28 with scripts and pictures. **Nobody has played it yet.** All numbers are starting values. Rules that the owner has not seen are listed under [chosen while building](#chosen-while-building).
 
 **Story.** Titans were far too heavy to walk. Ichor let them ignore the laws of nature. In the last battle they pushed too hard, the laws broke, and the land cracked like a pane of glass. All Titans stopped on that day. A **Rift** is a piece of land where the laws are still broken.
 
@@ -247,7 +247,7 @@ Every Rift is in one of three states:
 - **Each place has a cell of its own**, for example a mine or a city. Tracks, freight yards and depots can be built in any cell.
 - Some cells are empty. A Rift is always one of them. In the others the player can [build places](#places-of-the-player).
 - Cells differ in size. Two middles are at least 800 m apart, so none is tiny. Chance moves many farther apart, up to 1500 m.
-- Places are never moved around for this. They are put on the map first and empty cells fill the gaps, with a fixed number of tries. So making a world always ends.
+- Places are never moved around for this. They are put on the map first and empty cells fill the gaps, with a fixed number of tries. So making a world always ends. Level middles come first, because places can only be built there.
 - The middles are saved with the world. The sides follow from them.
 
 #### Places of the player
@@ -302,7 +302,7 @@ These rules were needed to finish the work. **The owner has not seen them.** Eac
 - Goods change when the front of the train leaves the Rift, so once on each trip. A raw Changing Rift leaves skyiron, black glass and cold light alone.
 - A closed Rift stops a train at the edge or in front of the portal. One that can no longer brake drives in. A waiting train may already occupy the block in front of it.
 - Track goes through a portal if it ends within 10 m of the middle of both Rifts. Both ends then belong to one block. No other track can join there and no depot fits.
-- The station stands about 60 m inside the Rift, at a level place chosen with the world. Only a People card builds it, and that card counts for the goal. Track there has to be removed first.
+- The station stands about 60 m inside the Rift, at a level place chosen with the world. A Titan wreck stands only 20 m inside with level ground beyond the edge, because its freight yard has to be outside. Trains cannot bring supplies into a closed Silent Rift. Only a People card builds it, and that card counts for the goal. Track there has to be removed first.
 - One card is enough for ever. A station takes no other cards and offers no contracts.
 - The city needs strange goods only after step 10, so the usual goal of ten can be reached without Rifts.
 - The Wanderer can stand on track of the player without harm. The player cannot build a place in the cell where it goes next.

@@ -54,6 +54,15 @@ public partial class Main
         }
         // For pictures of the window of a train: --train N.
         if (After("--train") is { } shown) inspector.Choose(int.Parse(shown), null);
+        // For pictures of other windows: --window actor, rift or cell and its number.
+        int window = Array.IndexOf(args, "--window");
+        if (window >= 0)
+        {
+            int number = int.Parse(args[window + 2]);
+            if (args[window + 1] == "rift") inspector.Choose(null, null, rift: number);
+            else if (args[window + 1] == "cell") inspector.Choose(null, null, cell: number - 1);
+            else inspector.Choose(null, null, number);
+        }
         // For pictures of one place: --view X Z HEIGHT.
         int view = Array.IndexOf(args, "--view");
         if (view >= 0) Look(int.Parse(args[view + 1]), int.Parse(args[view + 2]), Number(args[view + 3]));

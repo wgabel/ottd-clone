@@ -140,7 +140,7 @@ A Rift is a piece of land where the laws of nature are broken. Its ground is tor
 | Twin | The way through is closed | Track that ends in the middle goes on in the middle of the other Twin Rift | Ichor |
 
 1. Drag a People card onto a Rift. A station appears at the marked place, just inside the edge.
-2. Place a freight yard on its ground and bring supplies. It uses 5 t a day and holds 100 t.
+2. Place a freight yard on its ground and bring supplies. It uses 5 t a day and holds 100 t. For a Silent Rift the yard has to be **outside** the edge, because no train gets in without supplies.
 3. When the supplies run out, the Rift does harm again until more arrive. Trains wait in front of a closed Silent or Twin Rift and go on by themselves.
 
 - Goods change once on each trip through a Changing Rift. One trip too many turns cold light and skyiron into scrap. Black glass without enough oil becomes scrap too.
