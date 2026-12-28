@@ -3,14 +3,15 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 
-// The form of one shape around its middle: a box with rounded edges and a narrower top.
-internal readonly record struct Body(Vector3 Half, float Radius, float Taper, bool Upright)
+// The form of one shape around its middle: a box with rounded edges and a narrower top, or a flowing shape.
+internal readonly record struct Body(Vector3 Half, float Radius, float Taper, bool Upright, Flow? Flow = null)
 {
     // Thinner edges are sharp.
     private const float Sharp = 1e-5f;
 
-    public static Body Of(Layer layer, Vector3 half, double round)
+    public static Body Of(Layer layer, Vector3 half, double round, Flow? flow)
     {
+        if (flow != null) return new(half, 0, 0, false, flow);
         float least = layer.Upright ? Math.Min(half.X, half.Z) : Math.Min(half.X, Math.Min(half.Y, half.Z)), radius = least * (float)Math.Clamp(round / 100, 0, 1);
         return new(half, radius < Sharp ? 0 : radius, (float)layer.Taper / 100, layer.Upright);
     }
@@ -19,12 +20,14 @@ internal readonly record struct Body(Vector3 Half, float Radius, float Taper, bo
     public static int Faces(Layer layer)
     {
         int n = (int)layer.Facets;
+        if (layer.Form == Form.Flowing) return Flow.Faces(layer);
         return layer.Roundness <= 0 && layer.StrayRound <= 0 ? 12 : layer.Upright ? 16 * (n + 1) : 8 * n * n + 24 * n + 12;
     }
 
     // Moves a point of the sharp box to the same place of the finished shape. Points on its surface stay on the surface.
     public Vector3 Skin(Vector3 p)
     {
+        if (Flow != null) return Flow.Skin(p, Half);
         var flat = new Vector3(Half.X - Radius, Upright ? Half.Y : Half.Y - Radius, Half.Z - Radius);
         var inner = p.Clamp(-flat, flat);
         var d = p - inner;
@@ -41,6 +44,7 @@ internal readonly record struct Body(Vector3 Half, float Radius, float Taper, bo
     // Three corners and the direction of each triangle. Godot wants corners clockwise when seen from outside.
     public List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal)> Triangles(int facets)
     {
+        if (Flow != null) return Flow.Triangles(Half);
         List<(Vector3, Vector3, Vector3, Vector3)> all = [];
         var body = this;
         var half = Half;
@@ -175,25 +179,47 @@ internal sealed class ConceptMesh
         foreach (var layer in layers)
         {
             if (!meshes.TryGetValue(layer.Id, out var mesh)) meshes[layer.Id] = mesh = new(layer.Id);
+            var flow = layer.Form == Form.Flowing ? new Flow(layer) : null;
             for (int i = 0; i < layer.Copies; i++)
             {
                 // Each copy has random numbers of its own, so more copies never change the others.
                 ulong own = Mix(path ^ Mix((ulong)(uint)layer.Seed << 32 | (uint)i));
                 float Stray(int channel) => (float)(Mix(own + (ulong)channel) >> 11) / (1ul << 52) - 1;
                 float size = (float)layer.StraySize / 100 * 0.9f, turn = (float)layer.StrayTurn / 100;
-                var body = Body.Of(layer, layer.Half * new Vector3(1 + size * Stray(1), 1 + size * Stray(2), 1 + size * Stray(3)), layer.Roundness + layer.StrayRound * Stray(4));
-                var place = Place(layer, i, body, parent, new Vector3(Stray(5), Stray(6), Stray(7)) * (float)layer.StrayPosition / 200);
+                var body = Body.Of(layer, layer.Half * new Vector3(1 + size * Stray(1), 1 + size * Stray(2), 1 + size * Stray(3)), layer.Roundness + layer.StrayRound * Stray(4), flow);
+                var triangles = Triangles(body, (int)layer.Facets);
+                var place = Place(layer, i, body, triangles, parent, new Vector3(Stray(5), Stray(6), Stray(7)) * (float)layer.StrayPosition / 200);
                 if (turn > 0) place.Basis *= Basis.FromEuler(new(Stray(8) * turn * 0.45f, Stray(9) * turn * Mathf.Pi / 2, Stray(10) * turn * 0.45f));
                 var pose = frame * place;
-                Draw(mesh, pose, body, (int)layer.Facets);
+                Draw(mesh, pose, triangles);
                 Grow(layer.Children, level + 1, pose, body, own);
             }
         }
     }
 
-    private void Draw(LayerMesh mesh, Transform3D pose, Body body, int facets)
+    private List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal)> Triangles(Body body, int facets)
     {
         if (!bodies.TryGetValue((body, facets), out var triangles)) bodies[(body, facets)] = triangles = body.Triangles(facets);
+        return triangles;
+    }
+
+    // The lowest point of a flowing shape, or the lowest above something of this half size. A hat rests on a thin stem with the
+    // hollow side and on a wide floor with its rim.
+    private static float Lowest(List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal)> triangles, Vector3 within)
+    {
+        float low = float.MaxValue;
+        foreach (var (a, b, c, _) in triangles)
+        {
+            Look(a);
+            Look(b);
+            Look(c);
+        }
+        return low == float.MaxValue ? 0 : low;
+        void Look(Vector3 p) { if (p.Y < low && Math.Abs(p.X) <= within.X && Math.Abs(p.Z) <= within.Z) low = p.Y; }
+    }
+
+    private static void Draw(LayerMesh mesh, Transform3D pose, List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal)> triangles)
+    {
         foreach (var (a, b, c, normal) in triangles)
         {
             mesh.Points.Add(pose * a);
@@ -205,7 +231,7 @@ internal sealed class ConceptMesh
     }
 
     // Where a copy stands on its parent, or on the ground.
-    private static Transform3D Place(Layer layer, int index, Body body, Body? parent, Vector3 stray)
+    private static Transform3D Place(Layer layer, int index, Body body, List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal)> triangles, Body? parent, Vector3 stray)
     {
         // Copies go up from the offset. To the sides the offset is in their middle.
         float middle = index - (layer.Copies - 1) / 2f;
@@ -236,7 +262,7 @@ internal sealed class ConceptMesh
         {
             at += new Vector3(stray.X, 0, stray.Z);
             // The lowest shape of a standing circle touches the ground.
-            float lift = body.Half.Y + (layer.Pattern == Pattern.Circle && !standing ? radius * (float)Layer.Cube : 0);
+            float lift = (body.Flow == null ? body.Half.Y : -Lowest(triangles, Vector3.Inf)) + (layer.Pattern == Pattern.Circle && !standing ? radius * (float)Layer.Cube : 0);
             return new(turn, at * (float)Layer.Cube + new Vector3(0, lift, 0));
         }
         // Shapes stray along the surface that they touch and never away from it.
@@ -249,7 +275,8 @@ internal sealed class ConceptMesh
         var reach = on.Half;
         if (layer.Pattern != Pattern.Circle) reach += layer.Half; else reach[axis] += layer.Half[axis];
         var point = on.Skin(inside * on.Half) + (at - inside) * reach;
-        var touch = body.Skin((turn.Inverse() * -inside).Clamp(-Vector3.One, Vector3.One) * body.Half);
+        var facing = (turn.Inverse() * -inside).Clamp(-Vector3.One, Vector3.One) * body.Half;
+        var touch = body.Flow != null && inside.Y > 0.99f ? new Vector3(facing.X, Lowest(triangles, on.Half), facing.Z) : body.Skin(facing);
         return new(turn, point - turn * touch);
     }
 

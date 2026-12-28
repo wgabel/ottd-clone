@@ -6,7 +6,7 @@ using System.Linq;
 
 // Development tool for finding the form of a model out of simple shapes. Its models are concepts to be made again in Blender, and
 // games never read them. It is a scene of its own, so it opens without a world.
-// Concept.cs holds the layers of a model, ConceptMesh.cs turns them into shapes and ConceptPanels.cs has the controls.
+// Concept.cs holds the layers of a model, ConceptMesh.cs turns them into shapes, Flow.cs makes flowing ones and ConceptPanels.cs has the controls.
 public partial class ActorWorkshop : Node3D
 {
     private const string Extension = "concept.json";
@@ -108,6 +108,7 @@ public partial class ActorWorkshop : Node3D
         list.DeleteRequested += Delete;
         list.UndoRequested += Undo;
         list.RedoRequested += Redo;
+        list.ModelRequested += MakeModel;
         list.ClearRequested += Clear;
         list.OpenRequested += () => AskForFile(false);
         list.SaveRequested += () => AskForFile(true);
@@ -242,7 +243,7 @@ public partial class ActorWorkshop : Node3D
         int? parent = NewParent;
         draft = null;
         stale = true;
-        if (Chance.Add(concept, parent, random) is not { } layer) { TellFull(); return; }
+        if (Chance.Add(concept, parent, list.Kinds, random) is not { } layer) { TellFull(); return; }
         Commit(concept.Add(layer, parent));
         selected = layer.Id;
         Reveal(layer.Id);
@@ -261,6 +262,15 @@ public partial class ActorWorkshop : Node3D
         int? parent = concept.ParentOf(layer.Id)?.Id;
         Commit(concept.Remove(layer.Id));
         Select(parent);
+    }
+
+    private void MakeModel(int most)
+    {
+        Forget();
+        (draft, selected, levels) = (null, null, int.MaxValue);
+        Commit(Chance.Model(most, list.Kinds, random));
+        Rebuild();
+        FrameAll();
     }
 
     // One undo brings everything back, so it does not ask.
@@ -292,7 +302,7 @@ public partial class ActorWorkshop : Node3D
         int level = concept.All().First(l => l.Layer.Id == layer.Id).Level;
         int[] ids = [.. concept.All().Where(l => wholeLevel ? l.Level == level : l.Layer.Id == layer.Id).Where(l => !l.Layer.Locked).Select(l => l.Layer.Id)];
         if (ids.Length == 0) { Tell("What you chose is locked"); return; }
-        Concept[] made = [.. Enumerable.Range(0, several ? Versions : 1).Select(_ => Chance.Vary(concept, ids, much, random)).OfType<Concept>()];
+        Concept[] made = [.. Enumerable.Range(0, several ? Versions : 1).Select(_ => Chance.Vary(concept, ids, much, list.Kinds, random)).OfType<Concept>()];
         if (made.Length == 0) { TellFull(); return; }
         if (!several) { Commit(made[0]); return; }
         versions = made;
@@ -389,9 +399,10 @@ public partial class ActorWorkshop : Node3D
         // The slider for levels has nothing to do here.
         var built = versions.Select(v => ConceptMesh.Build(v)).ToArray();
         float wide = built.SelectMany(b => b).SelectMany(m => m.Points).Select(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Z))).DefaultIfEmpty(5).Max() * 2.3f;
-        // Two rows, seen from the side where the camera stands.
+        float high = built.SelectMany(b => b).SelectMany(m => m.Points).Select(p => p.Y).DefaultIfEmpty(5).Max();
+        // Two rows, seen from the side where the camera stands. High models need more room between them.
         Vector3 right = new(MathF.Cos(yaw), 0, -MathF.Sin(yaw)), back = new(-MathF.Sin(yaw), 0, -MathF.Cos(yaw));
-        Vector3[] places = [.. versions.Select((_, i) => right * ((i % 3 - 1) * wide) + back * ((i / 3 - 0.5f) * wide * 1.4f))];
+        Vector3[] places = [.. versions.Select((_, i) => right * ((i % 3 - 1) * wide) + back * ((i / 3 - 0.5f) * (wide * 1.2f + high)))];
         shown = [.. built.SelectMany((b, i) => b.Select(m => Moved(m, i, places[i])))];
         Show(shown.Select(m => (m, clay)));
 

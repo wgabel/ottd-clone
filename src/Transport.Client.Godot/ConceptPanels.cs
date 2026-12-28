@@ -16,6 +16,8 @@ internal partial class ShapePanel : PanelContainer
     private Layer usual = Layer.Usual(null);
     private readonly Label title = Ui.Label(Ui.Kind, ""), empty = new() { Text = "Nothing is chosen. Click a shape, or add a new one.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly HBoxContainer forms = new();
+    private readonly HFlowContainer outlines = new();
+    private readonly OutlineEditor outline = new();
     private readonly HFlowContainer places = new(), patterns = new(), along = new(), edges = new();
     private readonly HBoxContainer start = new(), finish = new();
     private readonly VBoxContainer body = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -40,11 +42,28 @@ internal partial class ShapePanel : PanelContainer
         scroll.AddChild(body);
         all.AddChild(scroll);
         body.AddChild(Ui.Label(Ui.Kind, "Start from"));
-        Fill(forms, ("Cube", "Give this layer the size and form of a cube", () => Choose("form", l => l.AsCube())), ("Round plane", "Give this layer the size and form of a thin round plate", () => Choose("form", l => l.AsRoundPlane())));
+        Fill(forms, ("Cube", "Give this layer the size and form of a cube", () => Choose("form", l => l.AsCube())), ("Round plane", "Give this layer the size and form of a thin round plate", () => Choose("form", l => l.AsRoundPlane())),
+            ("Flowing", "Draw an outline that is spun around the middle, for domes, hats and other soft shapes", () => Choose("form", l => l.AsFlowing())));
         body.AddChild(forms);
         foreach (var group in Dial.All.GroupBy(d => d.Group))
         {
-            body.AddChild(Ui.Label(Ui.Kind, group.Key));
+            var head = Ui.Label(Ui.Kind, group.Key);
+            body.AddChild(head);
+            updates.Add(() => head.Visible = group.Key == "Symmetry" || group.Any(d => d.Applies?.Invoke(layer!) ?? true));
+            if (group.Key == "Flow")
+            {
+                foreach (var (name, spots) in Flow.Starts) outlines.AddChild(Ui.Button(name, "Start from this outline", 44, () => Choose("outline", l => l with { Outline = spots })));
+                body.AddChild(outlines);
+                body.AddChild(outline);
+                outline.Changed += spots => Edited?.Invoke("outline", l => l with { Outline = spots });
+                outline.Ended += () => EditEnded?.Invoke();
+                updates.Add(() =>
+                {
+                    outlines.Visible = outline.Visible = layer!.Form == Form.Flowing;
+                    edges.Visible = !outline.Visible;
+                    outline.Display(layer.Outline);
+                });
+            }
             if (group.Key == "Symmetry") { body.AddChild(patterns); body.AddChild(along); }
             foreach (var dial in group) Add(dial);
             if (group.Key == "Form") body.AddChild(edges);
@@ -133,7 +152,7 @@ internal partial class ShapePanel : PanelContainer
 // The panel on the left: all layers of the model, random changes, files and what is shown.
 internal partial class LayerPanel : PanelContainer
 {
-    public event Action<int>? Chosen, LevelsChosen;
+    public event Action<int>? Chosen, LevelsChosen, ModelRequested;
     // How different, whether the whole level changes, and whether to show several versions.
     public event Action<double, bool, bool>? Varied;
     public event Action? LockToggled, DeleteRequested, UndoRequested, RedoRequested, OpenRequested, SaveRequested, ClearRequested;
@@ -147,6 +166,9 @@ internal partial class LayerPanel : PanelContainer
     private HSlider levelSlider = null!;
     private Label levelNumber = null!;
     private bool wholeLevel;
+    // The shapes that random buttons may use. There is always at least one.
+    private readonly HashSet<Kind> kinds = [.. Enum.GetValues<Kind>()];
+    public IReadOnlySet<Kind> Kinds => kinds;
     private string? listed;
 
     public override void _Ready()
@@ -180,11 +202,39 @@ internal partial class LayerPanel : PanelContainer
         var (row, slider, number) = Ui.Slider("How different", "0 changes nothing and 100 keeps nothing of the old numbers", 0, 100, 1);
         slider.ValueChanged += value => number.Text = $"{value:0}";
         slider.Value = 25;
+        number.Text = "25";
         all.AddChild(row);
         var vary = new HBoxContainer();
         ShapePanel.Fill(vary, ("Vary", "Change it at random, starting from what it is now", () => Varied?.Invoke(slider.Value / 100, wholeLevel, false)),
             ("6 versions", "Show six random changes side by side and click one", () => Varied?.Invoke(slider.Value / 100, wholeLevel, true)));
         all.AddChild(vary);
+
+        all.AddChild(Ui.Label(Ui.Kind, "Random shapes"));
+        var allowed = new HFlowContainer();
+        foreach (var (kind, name) in new[]
+        {
+            (Kind.Box, "Box"), (Kind.Ball, "Ball"), (Kind.Cone, "Cone"), (Kind.Cylinder, "Cylinder"), (Kind.Pyramid, "Pyramid"), (Kind.Flowing, "Flowing"),
+            (Kind.RoundPlane, "Round plane"), (Kind.RoundedBox, "Rounded box")
+        })
+        {
+            var box = new CheckBox { Text = name, TooltipText = "Whether random shapes, random models and Vary may use it. One always stays on", ButtonPressed = true, FocusMode = FocusModeEnum.None };
+            box.Toggled += on =>
+            {
+                if (on) kinds.Add(kind);
+                else if (kinds.Count > 1) kinds.Remove(kind);
+                else box.SetPressedNoSignal(true);
+            };
+            allowed.AddChild(box);
+        }
+        all.AddChild(allowed);
+        var (mostRow, most, mostNumber) = Ui.Slider("Most shapes", "The model gets a random number of shapes, but never more than this", 3, 200, 1);
+        most.ValueChanged += value => mostNumber.Text = $"{value:0}";
+        most.Value = 40;
+        mostNumber.Text = "40";
+        all.AddChild(mostRow);
+        var fresh = new HBoxContainer();
+        ShapePanel.Fill(fresh, ("New random model", "Replace everything with a random collection of shapes. Undo brings the old model back", () => ModelRequested?.Invoke((int)most.Value)));
+        all.AddChild(fresh);
 
         var guide = new CheckBox { Text = "Show scale", TooltipText = "Three goods wagons, and a ring of 41 m around the ground of a place", ButtonPressed = true, FocusMode = FocusModeEnum.None };
         guide.Toggled += on => GuideShown?.Invoke(on);

@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 public enum Pattern { None, Line, Circle }
+public enum Form { Box, Flowing }
 
 // One or several equal shapes that were added together. All of them carry the layers glued to them.
 // Percentages keep a layer in its place when its parent changes. Usual gives new layers their first numbers.
@@ -23,6 +24,7 @@ public sealed record Layer
     public bool Locked { get; init; }
     // The side of the initial cube in metres. It stays the same when the parent is stretched.
     public double Unit { get; init; } = Cube;
+    public Form Form { get; init; }
     public double SizeX { get; init; } = 100;
     public double SizeY { get; init; } = 100;
     public double SizeZ { get; init; } = 100;
@@ -31,12 +33,20 @@ public sealed record Layer
     public double Taper { get; init; }
     // Rounds only the four upright edges, which leads to a cylinder instead of a sphere.
     public bool Upright { get; init; }
+    // Only for a flowing shape. Flow.cs tells what they do.
+    public ImmutableArray<Spot> Outline { get; init; } = Flow.Starts[0].Outline;
+    public double Lobes { get; init; }
+    public double LobeDepth { get; init; }
+    public double Droop { get; init; }
+    public double Twist { get; init; }
+    public double Bend { get; init; }
+    public double Uneven { get; init; }
     public double OffsetX { get; init; }
     public double OffsetY { get; init; }
     public double OffsetZ { get; init; }
     public Pattern Pattern { get; init; }
     // The axis that a circle goes around.
-    public Vector3.Axis Along { get; init; }
+    public Vector3.Axis Along { get; init; } = Vector3.Axis.Y;
     public double Count { get; init; } = 6;
     // How far each copy is from the one before, on top of the circle if there is one. Several directions at once make steps and overhangs.
     public double SpacingX { get; init; }
@@ -66,9 +76,10 @@ public sealed record Layer
     public Layer Arranged(Pattern pattern, Layer? parent) =>
         this with { Pattern = pattern, Along = Vector3.Axis.Y, SpacingX = pattern == Pattern.Line ? parent == null ? 120 : 50 : 0, SpacingY = 0, SpacingZ = 0 };
 
-    // What a shape can start from. All sliders work on both.
-    public Layer AsCube() => this with { SizeX = 100, SizeY = 100, SizeZ = 100, Roundness = 0, Taper = 0, Upright = false };
-    public Layer AsRoundPlane() => this with { SizeX = 100, SizeY = 1, SizeZ = 100, Roundness = 100, Facets = 8, Taper = 0, Upright = true };
+    // What a shape can start from.
+    public Layer AsCube() => this with { Form = Form.Box, SizeX = 100, SizeY = 100, SizeZ = 100, Roundness = 0, Taper = 0, Upright = false };
+    public Layer AsRoundPlane() => this with { Form = Form.Box, SizeX = 100, SizeY = 1, SizeZ = 100, Roundness = 100, Facets = 8, Taper = 0, Upright = true };
+    public Layer AsFlowing() => this with { Form = Form.Flowing, SizeX = 100, SizeY = 60, SizeZ = 100, Facets = 5 };
 
     private static double UnitOn(Layer parent) => Math.Clamp(parent.Unit * Math.Max(parent.SizeX, Math.Max(parent.SizeY, parent.SizeZ)) / 100 * 0.4, 0.001, 1000);
 
@@ -85,7 +96,7 @@ public sealed record Layer
     {
         get
         {
-            string shape = Roundness < 1 ? Taper >= 95 ? "Pyramid" : "Box" : Upright ? Taper >= 95 ? "Cone" : Roundness >= 90 ? SizeY * 10 <= Math.Min(SizeX, SizeZ) ? "Round plane" : "Cylinder" : "Rounded box" : Roundness >= 90 ? "Ball" : "Rounded box";
+            string shape = Form == Form.Flowing ? "Flowing shape" : Roundness < 1 ? Taper >= 95 ? "Pyramid" : "Box" : Upright ? Taper >= 95 ? "Cone" : Roundness >= 90 ? SizeY * 10 <= Math.Min(SizeX, SizeZ) ? "Round plane" : "Cylinder" : "Rounded box" : Roundness >= 90 ? "Ball" : "Rounded box";
             return Pattern == Pattern.None ? shape : $"{Copies} x {shape.ToLowerInvariant()}, {Pattern.ToString().ToLowerInvariant()}";
         }
     }
@@ -106,16 +117,25 @@ internal sealed record Dial(string Group, string Name, string Hint, double From,
     }
 
     private static bool Several(Layer l) => l.Pattern != Pattern.None;
-    private static bool Round(Layer l) => l.Roundness > 0 || l.StrayRound > 0;
+    private static bool Boxed(Layer l) => l.Form == Form.Box;
+    private static bool Flowing(Layer l) => l.Form == Form.Flowing;
+    private static bool Lobed(Layer l) => Flowing(l) && l.Lobes > 0;
+    private static bool Round(Layer l) => Flowing(l) || l.Roundness > 0 || l.StrayRound > 0;
 
     public static readonly Dial[] All =
     [
         new("Size", "X", "Width in percent of the initial cube", 0.1, 300, l => l.SizeX, (l, v) => l with { SizeX = v }, Curved: true),
         new("Size", "Y", "Height in percent of the initial cube", 0.1, 300, l => l.SizeY, (l, v) => l with { SizeY = v }, Curved: true),
         new("Size", "Z", "Depth in percent of the initial cube", 0.1, 300, l => l.SizeZ, (l, v) => l with { SizeZ = v }, Curved: true),
-        new("Form", "Roundness", "0 is a cube and 100 a sphere. A long box becomes a pill", 0, 100, l => l.Roundness, (l, v) => l with { Roundness = v }),
-        new("Form", "Facets", "Flat faces along each rounded edge. 1 is a bevel", 1, 8, l => l.Facets, (l, v) => l with { Facets = v }, Round),
-        new("Form", "Taper", "Makes the top narrower. 100 ends in a point", 0, 100, l => l.Taper, (l, v) => l with { Taper = v }),
+        new("Form", "Roundness", "0 is a cube and 100 a sphere. A long box becomes a pill", 0, 100, l => l.Roundness, (l, v) => l with { Roundness = v }, Boxed),
+        new("Form", "Facets", "Flat faces along each rounded edge, where 1 is a bevel. More make a flowing shape smoother", 1, 8, l => l.Facets, (l, v) => l with { Facets = v }, Round),
+        new("Form", "Taper", "Makes the top narrower. 100 ends in a point", 0, 100, l => l.Taper, (l, v) => l with { Taper = v }, Boxed),
+        new("Flow", "Lobes", "Waves around the edge. 0 is perfectly round", 0, 24, l => l.Lobes, (l, v) => l with { Lobes = v }, Flowing),
+        new("Flow", "Lobe depth", "How far the waves go in and out", 0, 100, l => l.LobeDepth, (l, v) => l with { LobeDepth = v }, Lobed),
+        new("Flow", "Droop", "How far the edge hangs down between the lobes, like cloth", 0, 100, l => l.Droop, (l, v) => l with { Droop = v }, Lobed),
+        new("Flow", "Twist", "Turns the top against the bottom, in degrees. It shows with lobes or an uneven shape", -180, 180, l => l.Twist, (l, v) => l with { Twist = v }, Flowing),
+        new("Flow", "Bend", "Leans the shape over in a smooth curve. 100 is a quarter of a circle", -100, 100, l => l.Bend, (l, v) => l with { Bend = v }, Flowing),
+        new("Flow", "Unevenness", "Breaks the symmetry, as if it had grown", 0, 100, l => l.Uneven, (l, v) => l with { Uneven = v }, Flowing),
         new("Offset", "X", "From the centre of the parent in percent. 100 is its surface", -400, 400, l => l.OffsetX, (l, v) => l with { OffsetX = v }),
         new("Offset", "Y", "From the centre of the parent in percent. 100 stands on top of it. On the first level from the ground", -400, 400, l => l.OffsetY, (l, v) => l with { OffsetY = v }),
         new("Offset", "Z", "From the centre of the parent in percent. 100 is its surface", -400, 400, l => l.OffsetZ, (l, v) => l with { OffsetZ = v }),
@@ -127,7 +147,7 @@ internal sealed record Dial(string Group, string Name, string Hint, double From,
         new("Deviation", "Position", "How far shapes stray from their place", 0, 100, l => l.StrayPosition, (l, v) => l with { StrayPosition = v }),
         new("Deviation", "Size", "How much sizes differ", 0, 100, l => l.StraySize, (l, v) => l with { StraySize = v }),
         new("Deviation", "Rotation", "How far shapes turn and lean", 0, 100, l => l.StrayTurn, (l, v) => l with { StrayTurn = v }),
-        new("Deviation", "Roundness", "How much the roundness differs", 0, 100, l => l.StrayRound, (l, v) => l with { StrayRound = v })
+        new("Deviation", "Roundness", "How much the roundness differs", 0, 100, l => l.StrayRound, (l, v) => l with { StrayRound = v }, Boxed)
     ];
 }
 
@@ -224,36 +244,62 @@ public sealed record Concept
             foreach (var layer in layers)
             {
                 if (layer == null) throw new InvalidDataException("A layer is empty.");
-                if (!Enum.IsDefined(layer.Pattern) || !Enum.IsDefined(layer.Along)) throw new InvalidDataException("A layer has an unknown symmetry.");
+                if (!Enum.IsDefined(layer.Pattern) || !Enum.IsDefined(layer.Along) || !Enum.IsDefined(layer.Form)) throw new InvalidDataException("A layer has an unknown shape or symmetry.");
                 if (!(layer.Unit is >= 0.001 and <= 1000)) throw new InvalidDataException("The initial cube of a layer has a wrong size.");
                 foreach (var dial in Dial.All)
                     if (!(dial.Get(layer) >= dial.From && dial.Get(layer) <= dial.To)) throw new InvalidDataException($"{dial.Group} {dial.Name} must be between {dial.From} and {dial.To}.");
                 if (layer.Spacing is { } spacing && !(spacing is >= 0 and <= 400)) throw new InvalidDataException("Spacing must be between 0 and 400.");
-                if (layer.Count % 1 != 0 || layer.Facets % 1 != 0) throw new InvalidDataException("Count and facets must be whole numbers.");
+                if (layer.Outline.IsDefault || layer.Outline.Length != Flow.Spots || !layer.Outline.All(s => s.Out is >= 0 and <= 100 && s.Up is >= -100 and <= 100))
+                    throw new InvalidDataException($"An outline needs {Flow.Spots} points inside its frame.");
+                if (layer.Count % 1 != 0 || layer.Facets % 1 != 0 || layer.Lobes % 1 != 0) throw new InvalidDataException("Count, facets and lobes must be whole numbers.");
                 Check(layer.Children);
             }
         }
     }
 }
 
+// What random shapes can be. The player chooses which of them to use.
+public enum Kind { Box, RoundedBox, Ball, Cylinder, Cone, Pyramid, RoundPlane, Flowing }
+
 // Random layers, and random changes of layers that are there.
 internal static class Chance
 {
     private const int Tries = 30;
+    // More layers in a random model would only hide each other.
+    private const int MostLayers = 10;
+
+    // A whole model with a random number of shapes, at most as many as asked for. Each layer stands on the ground or on any layer
+    // that is already there.
+    public static Concept Model(int most, IReadOnlySet<Kind> kinds, Random random)
+    {
+        var concept = new Concept();
+        int goal = random.Next(Math.Min(3, most), most + 1), layers = 0;
+        for (int i = 0; i < Tries * 4 && layers < MostLayers && concept.Cost().Shapes < goal; i++)
+        {
+            var all = concept.All().Select(l => l.Layer.Id).ToArray();
+            int? parent = all.Length > 0 && random.NextDouble() < 0.7 ? all[random.Next(all.Length)] : null;
+            if (Add(concept, parent, kinds, random) is not { } layer) continue;
+            // Every copy of the parent gets the new layer, so this can add many shapes at once.
+            var next = concept.Add(layer, parent);
+            if (next.Cost().Shapes > goal) continue;
+            (concept, layers) = (next, layers + 1);
+        }
+        return concept;
+    }
 
     // A layer that fits into the model, or nothing if there is no room for one.
-    public static Layer? Add(Concept concept, int? parent, Random random)
+    public static Layer? Add(Concept concept, int? parent, IReadOnlySet<Kind> kinds, Random random)
     {
         for (int i = 0; i < Tries; i++)
         {
-            var layer = Any(concept.Find(parent), random) with { Id = concept.NextId };
+            var layer = Any(concept.Find(parent), kinds, random) with { Id = concept.NextId };
             if (concept.Add(layer, parent).Fits) return layer;
         }
         return null;
     }
 
     // Much is from 0 to 1. At 1 nothing of the old numbers is left. Layers below keep theirs.
-    public static Concept? Vary(Concept concept, IReadOnlyCollection<int> layers, double much, Random random)
+    public static Concept? Vary(Concept concept, IReadOnlyCollection<int> layers, double much, IReadOnlySet<Kind> kinds, Random random)
     {
         for (int i = 0; i < Tries; i++)
         {
@@ -261,20 +307,23 @@ internal static class Chance
             foreach (int id in layers)
             {
                 var parent = next.ParentOf(id);
-                next = next.Change(id, l => l.Locked ? l : Vary(l, parent, much, random));
+                next = next.Change(id, l => l.Locked ? l : Vary(l, parent, much, kinds, random));
             }
             if (next.Fits) return next;
         }
         return null;
     }
 
-    private static Layer Vary(Layer now, Layer? parent, double much, Random random)
+    private static Layer Vary(Layer now, Layer? parent, double much, IReadOnlySet<Kind> kinds, Random random)
     {
-        var to = Any(parent, random);
+        if (much <= 0) return now;
+        var to = Any(parent, kinds, random);
         var next = now;
         // Small changes rarely replace a whole choice.
         bool Jump() => random.NextDouble() < much * much;
         if (Jump()) next = next with { Upright = to.Upright };
+        if (Jump()) next = next with { Form = to.Form, Outline = to.Outline };
+        else next = next with { Outline = [.. now.Outline.Zip(to.Outline, (a, b) => new Spot(Math.Round(a.Out + (b.Out - a.Out) * much), Math.Round(a.Up + (b.Up - a.Up) * much)))] };
         if (Jump()) next = next with { Pattern = to.Pattern, Along = to.Along, SpacingX = to.SpacingX, SpacingY = to.SpacingY, SpacingZ = to.SpacingZ, OffsetX = to.OffsetX, OffsetY = to.OffsetY, OffsetZ = to.OffsetZ };
         if (random.NextDouble() < much) next = next with { Seed = to.Seed };
         foreach (var dial in Dial.All)
@@ -293,17 +342,17 @@ internal static class Chance
             double place = dial.Place(from) + (dial.Place(goal) - dial.Place(from)) * much;
             double value = dial.At(place);
             // Without this a small change would never reach the next whole number.
-            if (dial.Name is "Count" or "Facets") value = Math.Clamp(Math.Floor(dial.From + place * (dial.To - dial.From) + random.NextDouble()), dial.From, dial.To);
+            if (dial.Name is "Count" or "Facets" or "Lobes") value = Math.Clamp(Math.Floor(dial.From + place * (dial.To - dial.From) + random.NextDouble()), dial.From, dial.To);
             next = dial.Set(next, value);
         }
         return next;
     }
 
-    private static Layer Any(Layer? parent, Random random)
+    private static Layer Any(Layer? parent, IReadOnlySet<Kind> kinds, Random random)
     {
         double Between(double a, double b) => a + random.NextDouble() * (b - a);
         // As likely to be half as large as twice as large.
-        double Size(double a, double b) => Math.Round(Math.Exp(Between(Math.Log(a), Math.Log(b))), 1);
+        double Size(double a, double b) => Dial.All[0].At(Dial.All[0].Place(Math.Exp(Between(Math.Log(a), Math.Log(b)))));
         bool Half(double p = 0.5) => random.NextDouble() < p;
         double Whole(double a, double b) => Math.Round(Between(a, b));
         double Stray() => Half() ? 0 : Math.Round(Math.Pow(random.NextDouble(), 2) * 50);
@@ -311,11 +360,30 @@ internal static class Chance
         var (small, large) = parent == null ? (30, 250) : (12, 170);
         var layer = Layer.Usual(parent) with
         {
-            Seed = random.Next(), SizeX = Size(small, large), SizeY = Size(small, large), SizeZ = Size(small, large),
-            Roundness = Half(0.4) ? 0 : Whole(5, 100), Facets = random.Next(1, 6), Taper = Half(0.65) ? 0 : Whole(5, 100), Upright = Half(),
-            Pattern = (Pattern)random.Next(3), Count = random.Next(2, 13), StrayPosition = Stray(), StraySize = Stray(), StrayTurn = Stray(), StrayRound = Stray()
+            Seed = random.Next(), SizeX = Size(small, large), SizeY = Size(small, large), SizeZ = Size(small, large), Facets = random.Next(3, 7), Taper = Half(0.65) ? 0 : Whole(5, 60),
+            Pattern = (Pattern)random.Next(3), Count = random.Next(2, 13), StrayPosition = Stray(), StraySize = Stray(), StrayTurn = Stray()
         };
-        if (Half(0.15)) layer = layer.AsRoundPlane() with { SizeX = layer.SizeX, SizeY = Size(0.5, 6), SizeZ = layer.SizeZ };
+        // One of the outlines that a flowing shape can start from, with its points moved. The top stays closed.
+        double Moved(double value, double least) => Math.Clamp(Math.Round(value + Between(-14, 14)), least, 100);
+        layer = layer with
+        {
+            Outline = [.. Flow.Starts[random.Next(Flow.Starts.Length)].Outline.Select((s, i) => i == 0 ? s : new Spot(Moved(s.Out, 0), Moved(s.Up, -100)))],
+            Lobes = Half() ? 0 : random.Next(3, 13), LobeDepth = Whole(0, 80), Droop = Half() ? 0 : Whole(5, 70), Twist = Half(0.7) ? 0 : Whole(-90, 90),
+            Bend = Half(0.75) ? 0 : Whole(-60, 60), Uneven = Half(0.6) ? 0 : Whole(5, 70)
+        };
+        var ready = kinds.ToArray();
+        // Round shapes are as deep as they are wide, or they would become pills.
+        layer = ready[random.Next(ready.Length)] switch
+        {
+            Kind.RoundedBox => layer with { Roundness = Whole(8, 75), Upright = Half(), Facets = random.Next(1, 6), StrayRound = Stray() },
+            Kind.Ball => layer with { Roundness = 100, Taper = 0, SizeY = layer.SizeX, SizeZ = layer.SizeX },
+            Kind.Cylinder => layer with { Roundness = 100, Upright = true, SizeY = Math.Max(layer.SizeY, layer.SizeX * 0.2), SizeZ = layer.SizeX },
+            Kind.Cone => layer with { Roundness = 100, Upright = true, Taper = 100, SizeZ = layer.SizeX },
+            Kind.Pyramid => layer with { Taper = 100 },
+            Kind.RoundPlane => layer.AsRoundPlane() with { SizeX = layer.SizeX, SizeY = Size(layer.SizeX * 0.01, layer.SizeX * 0.08), SizeZ = layer.SizeX },
+            Kind.Flowing => layer with { Form = Form.Flowing, Facets = random.Next(3, 6) },
+            _ => layer
+        };
         layer = layer with { Along = Vector3.Axis.Y };
         // Some circles climb like a spiral.
         if (layer.Pattern == Pattern.Circle && Half(0.25)) layer = layer with { SpacingY = Whole(5, 30) };
