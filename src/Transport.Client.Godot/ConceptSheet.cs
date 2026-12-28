@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 internal static class ConceptSheet
 {
     private const int Wide = 640, High = 560;
-    private static readonly Color Paper = new("d9d5cd"), Clay = new("b9aa98");
+    private static readonly Color Paper = new("d9d5cd");
 
     // The way from the model to the camera. The last view shows only the outline.
     private static readonly (string Name, Vector3 From, bool Flat)[] Views =
@@ -31,6 +31,8 @@ internal static class ConceptSheet
         var (shapes, _) = concept.Cost();
         string about = FormattableString.Invariant($"{size.X:0.#} m wide, {size.Y:0.#} m high, {size.Z:0.#} m deep.  {shapes:0} shapes, {points.Length / 3} triangles");
         Write(sheet, about, new(12, High * 2 + 8));
+        var colors = ConceptPaint.Colors(concept);
+        var layers = concept.All().ToDictionary(l => l.Layer.Id, l => l.Layer);
         for (int i = 0; i < Views.Length; i++)
         {
             var (name, from, flat) = Views[i];
@@ -40,7 +42,7 @@ internal static class ConceptSheet
             sheet.AddChild(frame);
             frame.AddChild(view);
             Light(view, flat, size.Length());
-            foreach (var mesh in meshes) view.AddChild(Solid(mesh, flat));
+            foreach (var mesh in meshes) view.AddChild(Solid(mesh, flat, ConceptPaint.Material(colors[mesh.Id], layers[mesh.Id].Light, layers[mesh.Id].Strength)));
             Aim(view, points, from.Normalized(), (low + high) / 2, size.Length());
             Write(sheet, name, at + new Vector2(12, 8));
         }
@@ -66,20 +68,19 @@ internal static class ConceptSheet
 
     private static void Light(SubViewport view, bool flat, float reach)
     {
-        view.AddChild(new WorldEnvironment
+        var air = new Godot.Environment
         {
-            Environment = new()
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = flat ? Paper : new("5d6165"), AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new("aeb9c8"), AmbientLightEnergy = 0.55f, SsaoEnabled = !flat
-            }
-        });
+            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = flat ? Paper : new("5d6165"), AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new("aeb9c8"), AmbientLightEnergy = 0.55f, SsaoEnabled = !flat
+        };
+        if (!flat) ConceptPaint.Halo(air);
+        view.AddChild(new WorldEnvironment { Environment = air });
         if (flat) return;
         view.AddChild(new DirectionalLight3D { ShadowEnabled = true, LightEnergy = 1.1f, RotationDegrees = new(-48, 35, 0), DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowMaxDistance = reach * 3 + 10 });
         view.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new(4000, 4000) }, Position = new(0, -0.02f, 0), MaterialOverride = new StandardMaterial3D { AlbedoColor = new("6f7376"), Roughness = 1 } });
     }
 
-    private static MeshInstance3D Solid(LayerMesh mesh, bool flat)
+    private static MeshInstance3D Solid(LayerMesh mesh, bool flat, StandardMaterial3D paint)
     {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -89,7 +90,7 @@ internal static class ConceptSheet
         made.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return new()
         {
-            Mesh = made, MaterialOverride = flat ? new StandardMaterial3D { AlbedoColor = Ui.Ink, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded } : new StandardMaterial3D { AlbedoColor = Clay, Roughness = 1 }
+            Mesh = made, MaterialOverride = flat ? new StandardMaterial3D { AlbedoColor = Ui.Ink, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded } : paint
         };
     }
 

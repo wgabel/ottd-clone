@@ -21,6 +21,10 @@ internal partial class ShapePanel : PanelContainer
     private readonly OutlineEditor outline = new();
     private readonly HFlowContainer places = new(), patterns = new(), along = new(), edges = new();
     private readonly HBoxContainer start = new(), finish = new();
+    private readonly HFlowContainer swatches = new(), shining = new();
+    private readonly ColorPickerButton picker = new() { EditAlpha = false, FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new(0, 30), TooltipText = "Choose any color" };
+    // The color on screen, which can come from a parent.
+    private Color seen;
     private readonly VBoxContainer body = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly List<Action> updates = [];
     private string? choices;
@@ -53,11 +57,13 @@ internal partial class ShapePanel : PanelContainer
         var more = new HBoxContainer();
         Fill(more, ("Pitched roof", "A roof with a ridge from left to right", () => Choose("form", l => l.AsRoof())), ("Arch", "A gate, or a window if it is closed", () => Choose("form", l => l.AsArch())));
         body.AddChild(more);
-        foreach (var group in Dial.All.GroupBy(d => d.Group))
+        // Color comes first, because it is used on every layer.
+        foreach (var group in Dial.All.GroupBy(d => d.Group).OrderBy(g => g.Key == Dial.Paint ? 0 : 1))
         {
             var head = Ui.Label(Ui.Kind, group.Key);
             body.AddChild(head);
-            updates.Add(() => head.Visible = group.Key == "Symmetry" || group.Any(d => d.Applies?.Invoke(layer!) ?? true));
+            updates.Add(() => head.Visible = group.Key is "Symmetry" or Dial.Paint || group.Any(d => d.Applies?.Invoke(layer!) ?? true));
+            if (group.Key == Dial.Paint) MakePaint();
             if (group.Key == "Flow")
             {
                 foreach (var (name, spots) in Flow.Starts) outlines.AddChild(Ui.Button(name, "Start from this outline", 44, () => Choose("outline", l => l with { Outline = spots })));
@@ -76,6 +82,36 @@ internal partial class ShapePanel : PanelContainer
             foreach (var dial in group) Add(dial);
             if (group.Key == "Form") body.AddChild(edges);
         }
+    }
+
+    private void MakePaint()
+    {
+        foreach (var (name, color) in ConceptPaint.Swatches)
+        {
+            var swatch = Ui.Button("", name, 34, () => Choose("color", l => l with { Color = color }));
+            // The only boxes with a color of their own, because the color is what they are for.
+            foreach (string state in new[] { "normal", "hover", "pressed" }) swatch.AddThemeStyleboxOverride(state, Ui.Box(new(color), 10, 4, edge: state == "normal" ? Ui.Line : Ui.Lit));
+            swatches.AddChild(swatch);
+        }
+        body.AddChild(swatches);
+        var row = new HBoxContainer();
+        row.AddChild(picker);
+        var back = Ui.Button("x", "Remove the color. The layer then has that of its parent", 26, () => Choose("color", l => l with { Color = null }));
+        row.AddChild(back);
+        body.AddChild(row);
+        // Only what is needed for choosing a color, on a ground of its own.
+        var wheel = picker.GetPicker();
+        (wheel.PresetsVisible, wheel.ColorModesVisible, wheel.SlidersVisible) = (false, false, false);
+        picker.GetPopup().AddThemeStyleboxOverride("panel", Ui.Box(Ui.Dark, 12, 12, edge: Ui.Line));
+        picker.ColorChanged += color => Edited?.Invoke("color", l => l with { Color = color.ToHtml(false) });
+        picker.PopupClosed += () => EditEnded?.Invoke();
+        body.AddChild(shining);
+        updates.Add(() =>
+        {
+            back.Disabled = layer!.Color == null;
+            // While the picker is open it holds the finer color.
+            if (!picker.GetPopup().Visible) picker.Color = seen;
+        });
     }
 
     public static void Fill(Container row, params (string Text, string Hint, Action Action)[] buttons)
@@ -114,8 +150,11 @@ internal partial class ShapePanel : PanelContainer
         });
     }
 
-    public void Display(Layer? now, bool isDraft, Layer? parent, bool asChild, bool canBeChild)
+    public void Display(Layer? now, Color color, bool isDraft, Layer? parent, bool asChild, bool canBeChild)
     {
+        seen = color;
+        // The picker belongs to the layer it was opened for.
+        if (now?.Id != layer?.Id && picker.GetPopup().Visible) picker.GetPopup().Hide();
         // A name that is being typed belongs to the layer it was begun for.
         if (now?.Id != layer?.Id && name.HasFocus()) name.ReleaseFocus();
         (layer, under) = (now, parent);
@@ -126,17 +165,18 @@ internal partial class ShapePanel : PanelContainer
         (start.Visible, finish.Visible, body.Visible, empty.Visible) = (!isDraft, isDraft, now != null, now == null);
 
         // Buttons are made again only when an answer changes, so that a slider in the hand is never disturbed.
-        string wanted = $"{asChild} {canBeChild} {now?.Pattern} {now?.Along} {now?.Upright}";
+        string wanted = $"{asChild} {canBeChild} {now?.Pattern} {now?.Along} {now?.Upright} {now?.Light}";
         if (wanted != choices)
         {
             choices = wanted;
-            foreach (var list in new[] { places, patterns, along, edges }) Clear(list);
+            foreach (var list in new[] { places, patterns, along, edges, shining }) Clear(list);
             places.AddChild(Ui.Choice("Same level", "New shapes go beside the chosen one", !asChild || !canBeChild, () => PlaceChosen?.Invoke(false)));
             var child = Ui.Choice("Child", "New shapes are glued to the chosen one, once to each of its copies", asChild && canBeChild, () => PlaceChosen?.Invoke(true));
             child.Disabled = !canBeChild;
             places.AddChild(child);
             if (now != null)
             {
+                shining.AddChild(Ui.Choice("Light source", "The shape shines in its own color. It does not light up anything around it", now.Light, () => Choose("light", l => l with { Light = !l.Light })));
                 foreach (var pattern in Enum.GetValues<Pattern>())
                     patterns.AddChild(Ui.Choice(pattern.ToString(), "How copies are placed", pattern == now.Pattern, () => { if (pattern != now.Pattern) Choose("pattern", l => l.Arranged(pattern, under)); }));
                 if (now.Pattern == Pattern.Circle)

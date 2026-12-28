@@ -71,6 +71,11 @@ public sealed record Layer
     public double StraySize { get; init; }
     public double StrayTurn { get; init; }
     public double StrayRound { get; init; }
+    // Six digits like "9a4f2c". Without a color a layer has that of its parent.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Color { get; init; }
+    // A light source shines in its color and lights nothing around it. The layers glued to it do not shine.
+    public bool Light { get; init; }
+    public double Strength { get; init; } = 40;
     public ImmutableArray<Layer> Children { get; init; } = [];
 
     [JsonIgnore] public int Copies => Pattern switch { Pattern.None => 1, Pattern.Mirror => Along == Vector3.Axis.Y ? 4 : 2, _ => (int)Count };
@@ -140,6 +145,8 @@ internal sealed record Dial(string Group, string Name, string Hint, double From,
         return Math.Clamp(Math.Round(value, value < 1 ? 3 : value < 10 ? 2 : value < 100 ? 1 : 0), From, To);
     }
 
+    // Random changes leave this group alone.
+    public const string Paint = "Color";
     private static bool Several(Layer l) => l.Pattern is Pattern.Line or Pattern.Circle;
     private static bool Counted(Layer l) => Several(l) || l.Pattern == Pattern.Scatter;
     private static bool Boxed(Layer l) => l.Form == Form.Box;
@@ -179,7 +186,8 @@ internal sealed record Dial(string Group, string Name, string Hint, double From,
         new("Deviation", "Position", "How far shapes stray from their place", 0, 100, l => l.StrayPosition, (l, v) => l with { StrayPosition = v }),
         new("Deviation", "Size", "How much sizes differ", 0, 100, l => l.StraySize, (l, v) => l with { StraySize = v }),
         new("Deviation", "Rotation", "How far shapes turn and lean", 0, 100, l => l.StrayTurn, (l, v) => l with { StrayTurn = v }),
-        new("Deviation", "Roundness", "How much the roundness differs", 0, 100, l => l.StrayRound, (l, v) => l with { StrayRound = v }, Boxed)
+        new("Deviation", "Roundness", "How much the roundness differs", 0, 100, l => l.StrayRound, (l, v) => l with { StrayRound = v }, Boxed),
+        new(Paint, "Strength", "How bright the light source is and how far its halo reaches", 0, 100, l => l.Strength, (l, v) => l with { Strength = v }, l => l.Light)
     ];
 }
 
@@ -330,6 +338,7 @@ public sealed record Concept
                 if (layer == null) throw new InvalidDataException("A layer is empty.");
                 if (!Enum.IsDefined(layer.Pattern) || !Enum.IsDefined(layer.Along) || !Enum.IsDefined(layer.Form)) throw new InvalidDataException("A layer has an unknown shape or symmetry.");
                 if (layer.Name?.Length > Layer.LongestName) throw new InvalidDataException($"A name can have {Layer.LongestName} letters.");
+                if (layer.Color != null && (layer.Color.Length != 6 || !layer.Color.All(char.IsAsciiHexDigit))) throw new InvalidDataException("A color needs six digits, such as 9a4f2c.");
                 if (!(layer.Unit is >= 0.001 and <= 1000)) throw new InvalidDataException("The initial cube of a layer has a wrong size.");
                 foreach (var dial in Dial.All)
                     if (!(dial.Get(layer) >= dial.From && dial.Get(layer) <= dial.To)) throw new InvalidDataException($"{dial.Group} {dial.Name} must be between {dial.From} and {dial.To}.");
@@ -414,7 +423,7 @@ internal static class Chance
         foreach (var dial in Dial.All)
         {
             // Numbers without a meaning for this shape stay ready for later.
-            if (dial.Applies?.Invoke(next) == false) continue;
+            if (dial.Group == Dial.Paint || dial.Applies?.Invoke(next) == false) continue;
             double from = dial.Get(now), goal = dial.Get(to);
             // What was just replaced stays.
             if (dial.Get(next) != from) continue;

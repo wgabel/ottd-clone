@@ -7,7 +7,7 @@ using System.Linq;
 // Development tool for finding the form of a model out of simple shapes. Its models are concepts to be made again in Blender, and
 // games never read them. It is a scene of its own, so it opens without a world.
 // Concept.cs holds the layers of a model, ConceptMesh.cs turns them into shapes, Flow.cs makes flowing ones and ConceptPanels.cs has the controls.
-// ActorMaker.cs makes random places in the styles of ActorStyles.cs.
+// ActorMaker.cs makes random places in the styles of ActorStyles.cs. ConceptPaint.cs has the colors.
 public partial class ActorWorkshop : Node3D
 {
     private const string Extension = "concept.json";
@@ -50,11 +50,14 @@ public partial class ActorWorkshop : Node3D
     private FileDialog files = null!;
     private string? told;
 
-    private static readonly Color Clay = new("b9aa98");
-    private readonly StandardMaterial3D clay = new() { AlbedoColor = Clay, Roughness = 1 };
-    private readonly StandardMaterial3D chosen = new() { AlbedoColor = Ui.Lit, Roughness = 1 };
-    // What has not been added yet.
-    private readonly StandardMaterial3D planned = new() { AlbedoColor = new(Ui.Lit, 0.5f), Roughness = 1, Transparency = BaseMaterial3D.TransparencyEnum.Alpha };
+    // Kept while they are in use, because every step of a slider asks for them again.
+    private Dictionary<(Color, bool, double, bool), StandardMaterial3D> materials = [];
+    // The line around the chosen layer. It leaves the color of the layer as it is.
+    private readonly StandardMaterial3D line = new()
+    {
+        AlbedoColor = Ui.Lit, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Front, Grow = true
+    };
+    private readonly MeshInstance3D around = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
 
     // The layer that the sliders change.
     private Layer? Edited => draft ?? concept.Find(selected);
@@ -68,20 +71,21 @@ public partial class ActorWorkshop : Node3D
         camera.Current = true;
         AddChild(sun);
         sun.RotationDegrees = new(-48, 35, 0);
-        AddChild(new WorldEnvironment
+        var air = new Godot.Environment
         {
-            Environment = new()
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new("5d6165"),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("aeb9c8"), AmbientLightEnergy = 0.55f, SsaoEnabled = true
-            }
-        });
+            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new("5d6165"),
+            AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("aeb9c8"), AmbientLightEnergy = 0.55f, SsaoEnabled = true
+        };
+        ConceptPaint.Halo(air);
+        AddChild(new WorldEnvironment { Environment = air });
         AddChild(new MeshInstance3D
         {
             Mesh = new PlaneMesh { Size = new(1000, 1000) }, Position = new(0, -0.02f, 0),
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new("6f7376"), Roughness = 1 }
         });
         AddChild(model);
+        around.MaterialOverride = line;
+        AddChild(around);
         MakeGuide();
         AddChild(guide);
 
@@ -461,14 +465,32 @@ public partial class ActorWorkshop : Node3D
     {
         stale = false;
         draftParent = draft == null ? null : NewParent;
+        var all = WithDraft;
         if (versions.Length == 0)
         {
-            shown = ConceptMesh.Build(WithDraft, draft == null ? levels : int.MaxValue);
-            Show(shown.Select(m => (m, m.Id == draft?.Id ? planned : m.Id == selected ? chosen : clay)));
+            shown = ConceptMesh.Build(all, draft == null ? levels : int.MaxValue);
+            var paint = Paint(all);
+            Show(shown.Select(m => (m, paint(m.Id))), shown.FirstOrDefault(m => m.Id == Edited?.Id));
         }
-        shape.Display(Edited, draft != null, draft != null ? concept.Find(NewParent) : concept.ParentOf(selected), asChild, selected != null);
+        var edited = Edited;
+        shape.Display(edited, edited != null ? ConceptPaint.Colors(all)[edited.Id] : ConceptPaint.Clay, draft != null, draft != null ? concept.Find(NewParent) : concept.ParentOf(selected), asChild, selected != null);
         var (shapes, _) = concept.Cost();
         list.Display(concept, selected, levels, (int)shapes, before.Count > 0 || draft != null, undone.Count > 0, copied != null);
+    }
+
+    // The material of each layer. What has not been added yet can be seen through.
+    private Func<int, StandardMaterial3D> Paint(Concept concept)
+    {
+        var colors = ConceptPaint.Colors(concept);
+        var layers = concept.All().ToDictionary(l => l.Layer.Id, l => l.Layer);
+        // Dragging the color picker leaves many behind.
+        if (materials.Count > 300) materials = [];
+        return id =>
+        {
+            var key = (colors[id], layers[id].Light, layers[id].Light ? layers[id].Strength : 0, id == draft?.Id);
+            if (!materials.TryGetValue(key, out var made)) materials[key] = made = ConceptPaint.Material(key.Item1, key.Item2, key.Item3, key.Item4 ? 0.6f : 1);
+            return made;
+        };
     }
 
     private void ShowVersions()
@@ -480,8 +502,10 @@ public partial class ActorWorkshop : Node3D
         // Two rows, seen from the side where the camera stands. High models need more room between them.
         Vector3 right = new(MathF.Cos(yaw), 0, -MathF.Sin(yaw)), back = new(-MathF.Sin(yaw), 0, -MathF.Cos(yaw));
         Vector3[] places = [.. versions.Select((_, i) => right * ((i % 3 - 1) * wide) + back * ((i / 3 - 0.5f) * (wide * 1.2f + high)))];
-        shown = [.. built.SelectMany((b, i) => b.Select(m => Moved(m, i, places[i])))];
-        Show(shown.Select(m => (m, clay)));
+        var paints = versions.Select(Paint).ToArray();
+        var parts = built.SelectMany((b, i) => b.Select(m => (Mesh: Moved(m, i, places[i]), Material: paints[i](m.Id)))).ToArray();
+        shown = [.. parts.Select(p => p.Mesh)];
+        Show(parts, null);
 
         // The number of a mesh is that of its version here.
         static LayerMesh Moved(LayerMesh mesh, int version, Vector3 by)
@@ -493,8 +517,10 @@ public partial class ActorWorkshop : Node3D
         }
     }
 
-    private void Show(IEnumerable<(LayerMesh Mesh, StandardMaterial3D Material)> parts)
+    private void Show(IEnumerable<(LayerMesh Mesh, StandardMaterial3D Material)> parts, LayerMesh? lined)
     {
+        around.Visible = lined?.Points.Count > 0;
+        if (around.Visible) around.Mesh = ConceptPaint.Shell(lined!);
         int used = 0;
         foreach (var (mesh, material) in parts)
         {
@@ -519,6 +545,8 @@ public partial class ActorWorkshop : Node3D
         camera.LookAtFromPosition(focus + way * distance, focus);
         // Shadows are as fine as the view allows.
         sun.DirectionalShadowMaxDistance = distance * 3;
+        // The line stays equally thin at every distance.
+        line.GrowAmount = distance * 0.0022f;
     }
 
     // Moves the camera until everything is in view.

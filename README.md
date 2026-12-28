@@ -452,6 +452,7 @@ The actor workshop is a development tool for finding the form of a model quickly
 | Sliders | What they do |
 | --- | --- |
 | Start from | **Cube**, **Round plane**, which is a thin round plate, **Flowing** for domes, mushroom hats and other soft shapes, **Pitched roof** or **Arch** |
+| Color | Swatches, or any color from the picker. All copies of a layer share it. A layer without a color has that of its parent, and the x takes its color away. **Light source** makes a shape shine in its color with a halo of a chosen **Strength**. It lights nothing around it, and the layers glued to it do not shine |
 | Size | X, Y and Z from 0.1 to 300 percent of the initial cube. 100 is in the middle. The cube is 10 m wide on the first level, and 40% of the longest side of its parent below it |
 | Form | **Roundness** goes from a cube to a sphere, or to a cylinder with **Upright edges**. **Facets** is how many flat faces a rounded edge has, and 1 makes a bevel. **Taper** makes the top narrower, and slants both ends of a pitched roof. An arch has an **Opening**, where 0 is solid for windows and doors, and can be **Pointed** |
 | Flow | Only for flowing shapes. Drag the points of the outline, which is spun around the middle. Dome, Mushroom, Onion, Bell and Tent are places to start. **Lobes** are waves around the edge with a **Lobe depth** and a **Droop** between them. **Twist**, **Bend** and **Unevenness** make the shape less regular |
@@ -461,6 +462,7 @@ The actor workshop is a development tool for finding the form of a model quickly
 | Deviation | How far copies stray from the symmetry |
 
 - **Random shape** adds a layer with random options. **Vary** changes the chosen layer or its whole level, starting from what it is now. **How different** sets how much. **6 versions** shows six changes side by side, and a click takes one. A locked layer is never varied.
+- The chosen layer has a yellow line around it. **Vary** and random models never change colors or light sources.
 - **Copy** takes the chosen layer with everything glued to it. **Paste sibling** puts it on the same level as the chosen layer and **Paste child** glues it to every shape of that layer. A copy keeps its size, and moves aside if it would lie exactly on another layer.
 - **Clear** removes everything. Undo brings it back.
 - Give a layer a name at the top of its sliders. The list on the left shows about how many triangles each layer has with all its copies.
