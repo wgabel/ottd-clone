@@ -139,7 +139,7 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
 - Valley floors and level areas stay at the height of the plain. Lakes and most places are there.
 - Hills run out before shores and at the foot of mountains. Craters are cut into hills.
 - Places stand on the plain or on hills. The land below their middle may differ by 9 m, and [is made level](#a-spot-in-every-cell) when the world is created. [The buildings around it](#outskirts) follow the hill.
-- Hills may lie between the first places of a new game. Mountains, which is all land above 40 m, lakes and deep craters may not.
+- Hills, mountains, lakes and craters may all lie between the first places of a new game. The owner approved this on 2026-12-28.
 - Pine Crossing stays flat.
 
 ### Buildable land
@@ -169,7 +169,6 @@ Approved by the owner on 2026-12-26.
 - A map of water lowers the plain into gentle hollows. Land below the water is a lake. All lakes have one level, and they fade out towards mountains.
 - Nothing can be built on water: no track, depots, signals, freight yards or places. Track may reach the shore. There are no banks through shallow water.
 - The player chooses the amount when creating a world: none, few, medium or many, about 0, 3, 6 or 12% of the plain. Medium is the default.
-- The first places of a new game never have a lake straight between them, the same rule as for mountains.
 - Swamps are a look, like forests. They grow on low land where moisture is highest, often beside lakes. They do not affect the game, and anything can be built there.
 - Open water always means that nobody can build there, and mud always means that everybody can.
 
@@ -182,7 +181,7 @@ Approved by the owner on 2026-12-26, with the numbers the owner chose in the wor
 - Every new world has craters 65 to 400 m wide, close together on old battlefields and rare elsewhere. The player chooses none, few, medium or many. Medium is the default, few is half and many is one and a half times as many.
 - They lie where the workshop has them, but mountains and lakes take precedence. A crater runs out at the foot of a mountain and at a shore. Pine Crossing has them too, and its railway crosses them on banks and in cuttings.
 - They are real land, and building follows the same rules as on hills. Steep walls are rock, track climbs at most 7% and lies at most 6 m below or above the land.
-- Places stand on level ground, and no deep crater lies straight between the first places of a new game.
+- Places stand on level ground.
 - Small craters of 4 to 36 m are painted on the ground and never affect the game.
 
 Not included: water or wrecks in craters and new impacts during a game.
@@ -218,7 +217,7 @@ Approved by the owner on 2026-12-28, who asked to build as much as possible at o
 
 **Story.** Titans were far too heavy to walk. Ichor let them ignore the laws of nature. In the last battle they pushed too hard, the laws broke, and the land cracked like a pane of glass. All Titans stopped on that day. A **Rift** is a piece of land where the laws are still broken.
 
-**Shape.** The world is divided into [cells](#cells). In a new world with a medium amount seven of them are Rifts, more often on old battlefields. The first trade never has to cross one.
+**Shape.** The world is divided into [cells](#cells). In a new world with a medium amount seven of them are Rifts, more often on old battlefields. The straight way from the homestead to its closest coal mine never crosses one.
 
 Every Rift is in one of three states:
 
@@ -263,6 +262,7 @@ Every Rift is in one of three states:
 - Some cells are empty. A Rift is always one of them. In the others the player can [build places](#places-of-the-player).
 - Cells differ in size. Two middles are at least 800 m apart, so none is tiny. Chance moves many farther apart, up to 1500 m.
 - Cells are laid first, and then every cell gets [a spot for a place](#a-spot-in-every-cell). That spot can be anywhere in the cell. The places of a new world are put on such spots.
+- **Places spread out.** Approved by the owner on 2026-12-28. The homestead gets a random cell with good land. Then each place goes to the free spot that lies farthest from all places so far. The closest one to the homestead is a coal mine, and chance deals the other kinds. The economy may have to follow, because first lines are longer.
 - The middles are saved with the world. The sides follow from them.
 
 #### A spot in every cell
@@ -567,7 +567,7 @@ Approved by the project owner on 2026-12-26 and implemented as [sprint 2](ROADMA
 The main loop is to fetch a resource from a producer and decide what to do with it: trade it, build with it or store it for later.
 
 - **Nothing is free.** A producer hands over goods only for goods that it needs, at a fixed price and on the spot. A place keeps what it was given and uses it as [supplies](#supplies). What it cannot pay for stays on the train.
-- **Start.** The player has a depot, a piece of track, a train and a [homestead](#homestead) with some food, coal, steel and scrap. About 300 m of old track pass it towards the first coal mine, with a freight yard at the homestead and a depot at each end. The homestead grows a little food for nothing, so a mistake costs time and never the game.
+- **Start.** The player has a depot, a piece of track, a train and a [homestead](#homestead) with some food, coal, steel and scrap. About 300 m of old track pass it towards the closest coal mine, with a freight yard at the homestead and a depot at each end. The homestead grows a little food for nothing, so a mistake costs time and never the game.
 - **Freight yards** store the player's goods. Payment without a suitable wagon waits there. Nothing is built with these goods until they are at the homestead.
 - **Producers.** Mines produce without end. Scrap piles and wrecks run out and disappear.
 - **Wagons.** Each kind carries only its own goods.
@@ -601,7 +601,7 @@ Approved by the owner on 2026-12-27 and implemented. It joins the player's farm 
 - Several freight yards on its ground share its goods.
 - It asks for no contracts.
 - The scrap yard starts with 30 t of scrap and makes no more.
-- The old track leads to the first coal mine. If the land does not allow it, the track takes the closest direction that works.
+- The old track leads to the coal mine, which is the closest place. If the land does not allow it, the track takes the closest direction that works.
 - For testing, a button adds 100 t of everything. It must be removed before the final game.
 
 This detail came up while building it. The owner has not confirmed it yet:
