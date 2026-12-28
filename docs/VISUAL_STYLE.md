@@ -10,7 +10,7 @@ Each map has one of three color styles. The [color principles](COLORS.md) descri
 
 The last picture is the map of moisture on `F9`, not the normal look.
 
-**The look is changing to an oil painting.** On 2026-12-28 the owner gave pictures of Humankind and Age of Wonders: Planetfall as the example and said that the comic look may go. The new look comes in steps, and each needs its own approval:
+**The look is changing to an oil painting.** On 2026-12-28 the owner gave [pictures of Humankind and Age of Wonders: Planetfall](HANDOVER.md#reference-pictures) as the example and said that the comic look may go. The new look comes in steps, and each needs its own approval:
 
 1. Land, rock, light and water. Approved and built for Autumn steppe, see [Oil painting](#oil-painting). The owner has not judged the result yet.
 2. Shapes of cliffs, and dense forests.

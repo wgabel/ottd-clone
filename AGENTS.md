@@ -4,6 +4,8 @@ Build an original transport management game inspired by OpenTTD. Start with a da
 
 This document describes the intended architecture. The commands, project layout and performance targets below are proposals. Check the repository for actual implementations before claiming that anything works. Keep this guide current as decisions are tested.
 
+Work in progress: [the handover](docs/HANDOVER.md) tells the state of the new oil painting look and of the reasons for places, what is approved and what comes next. Read it before you continue either.
+
 ## Tests need approval
 
 The owner removed all automated tests on 2026-12-26 and decided the following.
