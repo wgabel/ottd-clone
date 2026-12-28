@@ -6,8 +6,6 @@ uniform sampler2D flowers : repeat_disable, filter_linear;
 uniform sampler2D shores : repeat_disable, filter_linear;
 // How dry and sandy a place is without the help of a shore, and the chance of a small crater.
 uniform sampler2D dryness : repeat_disable, filter_linear;
-// How much coal, iron and oil is in the ground and how fertile it is, see Riches.cs.
-uniform sampler2D riches : repeat_disable, filter_linear;
 uniform vec2 corner;
 uniform float extent;
 uniform vec2 shift;

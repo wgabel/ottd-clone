@@ -30,7 +30,7 @@ public static class Planting
 {
     private static readonly WorldMap Wet = WorldMaps.Moisture, Ruin = WorldMaps.Ruin;
 
-    // Fertile land was cleared for fields long ago, so forests end there. Riches.cs marks it from the same map.
+    // Fertile land was cleared for fields long ago, so forests end there. Riches.cs reads the same map.
     private static readonly Need Uncleared = new(WorldMaps.Fertile, 0.8, 0.68);
 
     // One tree at most in every square of 6 m.
@@ -126,7 +126,7 @@ public static class Planting
         return share * Math.Clamp(1 - Height(land, x, y) / 2, 0, 1);
     }
 
-    internal static double Height(Relief land, double x, double y) => land.Alone((long)Math.Round(x / Relief.Cell), (long)Math.Round(y / Relief.Cell));
+    private static double Height(Relief land, double x, double y) => land.Alone((long)Math.Round(x / Relief.Cell), (long)Math.Round(y / Relief.Cell));
 
     // A beach is at most so many metres wide. Its shore makes up for land that is not dry enough for dunes.
     private const double Beach = 26, Shore = 2.45;

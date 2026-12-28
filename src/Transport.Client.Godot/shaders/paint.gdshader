@@ -6,11 +6,13 @@ render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 #include "shine.gdshaderinc"
 // How bright lit windows and lamps are.
 global uniform float glow;
-uniform vec3 sun;
+// A picture in a window has its own sun.
+uniform vec3 own_sun;
 // Standing things take their texture from the ground they stand on. Moving ones carry it along.
 uniform bool standing = false;
 // A picture in a window lies under no cloud.
 uniform bool posed = false;
+#define SUN (posed ? own_sun : sun)
 varying vec3 at;
 varying vec3 facing;
 varying vec3 local;
@@ -27,7 +29,7 @@ void vertex() {
 	at = standing ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz : VERTEX * size;
 	if (standing) facing = normalize(MODEL_MATRIX[0].xyz * NORMAL.x / (size.x * size.x) + MODEL_MATRIX[1].xyz * NORMAL.y / (size.y * size.y) + MODEL_MATRIX[2].xyz * NORMAL.z / (size.z * size.z));
 	vec3 there = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	land = there.xz - sun.xz / sun.y * there.y;
+	land = there.xz - SUN.xz / SUN.y * there.y;
 	across = MODEL_MATRIX[2].xyz;
 	// Last, so that the texture bends with the plant.
 	VERTEX = blown(VERTEX, MODEL_MATRIX, TIME);
@@ -60,7 +62,7 @@ void fragment() {
 			c = mix(c, vec3(0.45, 0.31, 0.27), step(0.72, noise(p * vec2(3.2, 0.6) + 5.0)) * 0.6);
 		} else if (kind >= 5 && kind < 8) c *= 0.86 + 0.3 * step(0.5, s);
 	}
-	vec3 n = normalize(NORMAL), day = normalize((VIEW_MATRIX * vec4(sun, 0.0)).xyz);
+	vec3 n = normalize(NORMAL), day = normalize((VIEW_MATRIX * vec4(SUN, 0.0)).xyz);
 	float k = dot(n, day) + (layer_paint ? (b - 0.5) * 0.42 : 0.0);
 	vec3 dark = mix(c * tone_shade * 0.92, tone_deep, 0.42) * (k < -0.52 ? 0.62 : 1.0);
 	vec3 bright = k > 0.36 ? c * vec3(1.24, 1.07, 0.95) + vec3(0.05, 0.015, 0.0) : k > 0.02 ? c * vec3(0.86, 0.77, 0.82) : dark;
@@ -70,7 +72,7 @@ void fragment() {
 	if (shine && gloss > 0.0 && open > 0.25 && dot(n, day) > 0.02) {
 		// Dry brush marks. Where they lie belongs to the surface. The angle to the sun only decides how many of them show.
 		vec2 px = fwidth(p) / 0.7;
-		float angle = caught((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz, across, sun, INV_VIEW_MATRIX[2].xyz);
+		float angle = caught((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz, across, SUN, INV_VIEW_MATRIX[2].xyz);
 		float amount = gloss * smoothstep(0.25, 0.6, open) * smoothstep(0.15, 1.0, angle) * near(max(px.x, px.y));
 		vec2 q = kind == 9 ? vec2(p.x + p.y, p.x - p.y) * vec2(2.4, 0.3) : vec2(p.x + p.y * 0.35, p.y - p.x * 0.12) * vec2(0.5, 4.4);
 		float mark = noise(q + 23.0) * 0.7 + noise(q * vec2(2.3, 3.1) + 61.0) * 0.3;

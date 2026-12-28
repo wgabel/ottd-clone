@@ -60,7 +60,6 @@ uniform vec3 sand[3];
 uniform float ash_from = 140.0;
 // Width and strength of the ink and the contrast between light and shade, see RockPaint in Workshop.cs.
 uniform vec3 rock_look = vec3(1.0);
-uniform vec3 sun;
 
 // A soft wash with only a few flat strokes left crisp on top. V is the smooth tone and w that of the dab.
 vec3 wash(vec3 a, vec3 b, vec3 c, vec3 d, float v, float w, float own) {
@@ -440,60 +439,6 @@ vec3 rifted(vec3 c, vec2 spot, vec4 d, float metres) {
 	return c;
 }
 
-// What the ground holds. A dark and a light tone each for coal, iron, oil and fertile land.
-uniform vec3 veins[8];
-
-// Paint for coal, iron, oil and fertile land. It begins where a mine can stand. Coal lies in long straight streaks, iron stains the soil in
-// blots, oil seeps out in small dark spots, and fertile land has greener soil with the lines of old fields.
-vec3 veined(vec3 c, vec2 spot, vec2 p, vec4 d, float v, float metres) {
-	vec4 r = textureLod(riches, on_sheet(spot), 0.0);
-	if (max(max(r.x, r.y), max(r.z, r.w)) <= 0.05) return c;
-	float detail = 1.0 - smoothstep(0.25, 0.8, metres), calm = mix(1.0, 0.75, smoothstep(0.7, 3.0, metres)), torn = (d.b - 0.5) * 0.22 + (noise(p * 0.35 + 21.0) - 0.5) * 0.16;
-	float broad = noise(p * 0.03 + 63.0);
-	if (r.w > 0.05) {
-		float much = r.w + torn + (broad - 0.5) * 0.5;
-		if (much > 0.30) {
-			vec3 g = mix(veins[6], veins[7], step(0.5, v + (d.b - 0.5) * 0.3));
-			// Fields in strips of different width that all run one way, with a weedy line between two of them.
-			vec2 q = vec2(p.x * 0.94 + p.y * 0.34, p.y * 0.94 - p.x * 0.34) + (vec2(noise(p * 0.03 + 9.0), noise(p * 0.03 + 47.0)) - 0.5) * 6.0;
-			float row = floor(q.y / 27.0), part = q.x / 74.0 + hash(vec2(row, 311.0)), own = hash(vec2(floor(part), row) + 1200.0);
-			g = mix(g, own < 0.35 ? grass[3] : own < 0.6 ? veins[6] : veins[7], 0.45);
-			vec2 side = vec2(abs(fract(part) - 0.5) * 74.0, abs(fract(q.y / 27.0) - 0.5) * 27.0);
-			bool line = side.x > 37.0 - 1.0 - metres * 0.5 || side.y > 13.5 - 0.9 - metres * 0.5;
-			if (line && noise(p * 0.12 + 17.0) > 0.36) g = mix(grass[0], veins[6], 0.4);
-			else g *= 1.0 - 0.10 * detail * step(fract(q.y / 2.4 + noise(p * 0.2) * 0.3), 0.34);
-			c = mix(c, g, (much > 0.42 ? 0.72 : 0.42) * calm);
-		}
-	}
-	if (r.x > 0.05) {
-		// Streaks that all run one way, thicker where there is more coal.
-		float streak = noise(vec2(p.x * 0.022 + p.y * 0.010, p.y * 0.105 - p.x * 0.048) + 37.0), much = r.x * 0.42 + torn * 0.5;
-		if (streak > 0.86 - much) c = mix(c, veins[0], 0.85 * calm);
-		else if (streak > 0.76 - much) c = mix(c, veins[1], 0.65 * calm);
-		c = mix(c, veins[0] * 0.8, detail * step(0.2, r.x) * step(0.84, noise(p * 1.4 + 29.0)));
-	}
-	if (r.y > 0.05) {
-		float blot = noise(p * vec2(0.045, 0.06) + 83.0) * 0.6 + broad * 0.4, much = r.y * 0.5 + torn * 0.6;
-		if (blot > 0.80 - much) c = mix(c, v + (d.b - 0.5) * 0.3 > 0.5 ? veins[3] : veins[2], 0.82 * calm);
-		else if (blot > 0.70 - much && d.b > 0.4) c = mix(c, veins[3], 0.45 * calm);
-	}
-	if (r.z > 0.05) {
-		float seep = noise(p * vec2(0.07, 0.10) + 113.0), much = r.z * 0.22 + torn * 0.4;
-		if (seep > 0.84 - much) c = mix(c, veins[4], 0.9 * calm);
-		else if (seep > 0.75 - much) c = mix(c, veins[5], 0.6 * calm);
-	}
-	return c;
-}
-
-// Rust and coal in the rock of mountains, in streaks that run down its faces.
-vec3 stained(vec3 c, vec2 spot, vec2 p, vec4 d, float b, float light) {
-	vec2 r = textureLod(riches, on_sheet(spot), 0.0).xy;
-	float spots = noise(p * 0.04 + 151.0) * 0.6 + b * 0.4 + (d.b - 0.5) * 0.15;
-	if (r.y > 0.05 && spots > 0.82 - 0.45 * r.y) c = mix(c, veins[3] * light, 0.6);
-	if (r.x > 0.05 && spots < 0.12 + 0.35 * r.x) c = mix(c, veins[0] * light, 0.6);
-	return c;
-}
-
 vec3 worn(vec3 c, vec2 spot, vec2 p, vec4 d, float v, float metres) {
 	for (int i = 0; i < yard_count; i++) {
 		vec2 o = spot - yards[i].xy;
@@ -786,6 +731,8 @@ float bordered() {
 	return pixels;
 }
 
+#include "oil.gdshaderinc"
+
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	up = NORMAL;
@@ -807,6 +754,10 @@ void fragment() {
 	float metres = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y), calm = smoothstep(0.12, 0.7, metres);
 	vec2 p = at.xz + shift;
 	vec4 d = texture(dabs, p / span);
+	// The oil painting tears every edge with its own strokes.
+	bool oiled = oil && layer_paint;
+	vec2 st = oiled ? ground_strokes(p, normalize(up), metres) : vec2(0.5);
+	if (oiled) d = vec4(0.5, 0.5, st.r, 0.5);
 	float plain = noise(p * vec2(0.017, 0.022) + 5.0) * 0.6 + noise(p * vec2(0.05, 0.065) + 31.0) * 0.4;
 	// Faces of rock and of earthworks are flat. Grass is round.
 	vec3 face = normalize(cross(dFdy(at), dFdx(at)));
@@ -823,13 +774,15 @@ void fragment() {
 	}
 	float much = sandy(at.xz, inside);
 	vec3 c;
-	if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
+	if (dug && oiled) c = ramp3(earth[1], earth[2], earth[3], 0.45 + (plain - 0.5) * 0.6 + (st.r - 0.5) * 0.8);
+	else if (oiled) c = meadow(at.xz, p, st, metres, 2.0 / abs(PROJECTION_MATRIX[1][1]), much);
+	else if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
 	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
-	if (layer_paint && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
+	if (layer_paint && !oiled && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
 	if (dents != 0 && !rock && !dug && layer_paint) c = dented(c, at.xz, p, d, metres);
-	if (!rock && !dug && layer_paint) c = old_road(worn(rifted(veined(c, at.xz, p, d, plain, metres), at.xz, d, metres), at.xz, p, d, plain, metres), at.xz, p, d, plain, metres);
+	if (!rock && !dug && layer_paint) c = old_road(worn(rifted(c, at.xz, d, metres), at.xz, p, d, plain, metres), at.xz, p, d, plain, metres);
 	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);
-	if (!rock && !dug && level > -0.24) c = layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
+	if (!rock && !dug && level > -0.24) c = oiled ? oil_lake(c, p, st, inside, metres, TIME) : layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
 	if (show_map == 1) {
 		// Ten steps from sand to deep blue. Red and green belong to signals.
 		float share = floor(textureLod(shown, on_sheet(at.xz), 0.0).r * 9.99) / 9.0;
@@ -837,14 +790,13 @@ void fragment() {
 	}
 	float b = noise(at.xz * vec2(0.8, 3.1)) - 0.5;
 	vec3 bright = c * vec3(1.12, 1.05, 0.98), dark = mix(c * tone_shade, tone_deep, 0.4);
-	if (rock && show_map == 0) {
+	if (oiled && show_map == 0) {
+		if (rock) bright = oil_rock(p, normalize(up), metres, textureLod(soil, on_sheet(at.xz), 0.0).r, dark);
+		else bright = sunlit(c, inside > 0.0 ? 0.0 : clamp((k / sun.y - 1.0) * (dug ? 1.0 : 2.0), -1.0, 1.0), st, dark);
+	} else if (rock && show_map == 0) {
 		float rough;
 		n = normalize(up);
 		bright = rocky(p, n, d, calm, metres, textureLod(soil, on_sheet(at.xz), 0.0).r, dark, rough);
-		if (layer_paint) {
-			bright = stained(bright, at.xz, p, d, rough, 1.0);
-			dark = stained(dark, at.xz, p, d, rough, 0.5);
-		}
 	} else if (k < 0.05) bright = dark;
 	else if (crater > 0.5 && at.y != 0.0) {
 		// The walls of craters are not steep enough to lie in the shade of the sun, but without shade nobody sees the bowl.
