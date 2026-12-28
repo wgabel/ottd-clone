@@ -77,9 +77,13 @@ public static class Planting
     // Mountains below the tree line, only in the mountain workshop. Conifers stand between everything that grows there anyway.
     public static readonly Habitat Slopes = new(1, [new(Thing.Conifer, 0.3)], [], 0.7);
 
-    // Burnt land is nothing else, and neither is a small crater. Hollows come after swamps, which are wetter. A place is never a swamp and sand. Swamps need wet land and sand needs dry land.
+    // Ravines, only in the tear workshop. Trees and ferns fill them from side to side.
+    public static readonly Habitat Gorge = new(0.1, [new(Thing.Leafy, 0.6), new(Thing.Conifer, 0.18), new(Thing.DeadTree, 0.02)], [new(Thing.Fern, 0.5), new(Thing.Grass, 0.25)], 1);
+
+    // Ravines come first. Burnt land is nothing else, and neither is a small crater. Hollows come after swamps, which are wetter. A place is never a swamp and sand. Swamps need wet land and sand needs dry land.
     public static (Habitat Kind, double Share) At(uint seed, Relief land, double x, double y) => At(seed, land, x, y, Dryness(seed, land, x, y));
     public static (Habitat Kind, double Share) At(uint seed, Relief land, double x, double y, double dryness) =>
+        land.Wild(x, y) is > 0 and var wild ? (Gorge, wild) :
         land.Cover(x, y) is var (burnt, grown) && burnt > 0.1 ? (Burnt, burnt) :
         land.Dent(x, y) > 0 ? (Dent, 1) :
         Swamp(seed, land, x, y) is > 0 and var swamp ? (Marsh, swamp) :
@@ -102,7 +106,8 @@ public static class Planting
         double line = land.TreeLine(x, y);
         if (line <= 0) return true;
         size = 1 - 0.65 * Math.Clamp(at.Height / line, 0, 1);
-        return chance < 1.6 * (1 - at.Bare);
+        // The sides of a ravine are steep and overgrown all the same.
+        return chance < 1.6 * (1 - at.Bare) || chance < land.Wild(x, y);
     }
 
     // How swampy a place is, from 0 to 1. Swamps lie on low land where it is very wet, and more often beside lakes.

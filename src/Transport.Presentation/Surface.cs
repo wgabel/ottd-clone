@@ -44,8 +44,8 @@ public sealed class Surface
             var (kind, share) = Planting.At(seed, land, x, y, dryness);
             double forest = Planting.Forest(seed, x, y, kind, share), concrete = Planting.Concrete.At(seed, x, y);
             int at = j * side + i;
-            // Hollows are as green as wet land.
-            Soil[at * 4] = Byte(WorldMaps.Moisture.At(seed, x, y) is var wet && kind == Planting.Hollow ? wet + (Math.Max(wet, 0.72) - wet) * share : wet);
+            // Hollows and ravines are as green as wet land.
+            Soil[at * 4] = Byte(WorldMaps.Moisture.At(seed, x, y) is var wet && (kind == Planting.Hollow || kind == Planting.Gorge) ? wet + (Math.Max(wet, 0.72) - wet) * share : wet);
             Soil[at * 4 + 1] = Byte(forest);
             Soil[at * 4 + 2] = Byte(Planting.Patches.Sum(r => r.At(seed, x, y)) * (1 - 0.6 * forest) *
                 // Old concrete shows through sand. Bare earth does not.
@@ -56,7 +56,7 @@ public sealed class Surface
             // The finest samples are those of the rules.
             Wet[at * 2] = (float)(pitch == Water.Cell ? land.Water.Sample(left + i, bottom + j) : land.Water.Alone(x, y));
             Wet[at * 2 + 1] = kind == Planting.Marsh ? (float)share : 0;
-            (Dryness[at * 2], Dryness[at * 2 + 1]) = (kind == Planting.Hollow ? -3 : (float)dryness, (float)land.DentChance(x, y));
+            (Dryness[at * 2], Dryness[at * 2 + 1]) = (kind == Planting.Hollow || kind == Planting.Gorge ? -3 : (float)dryness, (float)land.DentChance(x, y));
         }
         static byte Byte(double v) => (byte)Math.Clamp(v * 255 + 0.5, 0, 255);
     }

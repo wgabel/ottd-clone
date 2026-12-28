@@ -61,9 +61,12 @@ public sealed record CraterRecipe : LandRecipe
     public bool Burnt { get; init; } = true;
     public double Scorch { get; init; } = 0;
 
+    // Ravines that lead out of large craters. Games have none yet. Only the tear workshop sets them.
+    public RavineRecipe? Ravines { get; init; }
+
     private double Top => 0.055 * Largest + (Rims ? 2.2 * RimHeight * Largest : 0);
     internal override double Highest => 2 * Top;
-    internal double Lowest => -1.5 * Depth * Largest;
+    internal override double Lowest => -1.5 * Depth * Largest;
     // They do not depend on the mountains of a world.
     internal override double Scale(LandShape shape) => 1;
     internal override ILandShapes Shapes(uint seed) => new CraterShapes(seed, this);
@@ -93,6 +96,7 @@ internal sealed class CraterShapes : ILandShapes
     // Craters that reach a small square, oldest first.
     private readonly Memory<Crater[]> near;
     private readonly double spread, unevenness;
+    private readonly CraterRavines? ravines;
 
     // Free tells how much of a crater is left at a place, from 0 in lakes and mountains to 1. Without it they lie everywhere.
     public CraterShapes(uint seed, CraterRecipe recipe, Func<double, double, double>? free = null)
@@ -111,6 +115,7 @@ internal sealed class CraterShapes : ILandShapes
         }
         levels = [.. all];
         near = new(1 << 12, Around);
+        if (recipe.Impacts && recipe.Ravines is { Carved: true } cut) ravines = new(cut, key, [.. levels.Select(l => (l.To, l.Square, l.Known))], Deep, recipe.Depth * recipe.Largest);
     }
 
     private static double Step(double from, double to, double v)
@@ -163,8 +168,23 @@ internal sealed class CraterShapes : ILandShapes
     public double Height(double x, double y)
     {
         double h = Land(x, y, null);
+        if (ravines != null) h = Math.Max(recipe.Lowest, Math.Min(h, ravines.Bed(x, y, Under)));
         return h == 0 || free == null ? h : h * free(x, y);
     }
+
+    // How deep the middle of a crater lies below the older land, without its lumps.
+    private double Deep(Crater c) => recipe.Depth * c.Width * (1 - 0.5 * Step(80, 250, c.Width)) * (1 - 0.65 * c.Age);
+    // Height of the older land in the middle of a crater.
+    private double Under(Crater c) => c.Base ??= Land(c.X, c.Y, c);
+
+    // How thick plants grow in a ravine.
+    public double Wild(double x, double y)
+    {
+        if (ravines == null || recipe.Ravines!.Growth == 0) return 0;
+        double bed = ravines.Bed(x, y, Under);
+        return bed == double.MaxValue ? 0 : recipe.Ravines.Growth * Math.Min(1, Math.Max(0, Land(x, y, null) - bed) / 3) * (free?.Invoke(x, y) ?? 1);
+    }
+    public (double X, double Y)? Sight(double x, double y) => ravines?.Sight(x, y);
 
     // The land before a crater was there, or as it is now.
     private double Land(double x, double y, Crater? before)
@@ -197,7 +217,7 @@ internal sealed class CraterShapes : ILandShapes
 
     private double Carve(Crater c, double x, double y, double t, double h)
     {
-        double big = Step(80, 250, c.Width), deep = recipe.Depth * c.Width * (1 - 0.5 * big) * (1 - 0.65 * c.Age);
+        double big = Step(80, 250, c.Width), deep = Deep(c);
         double high = recipe.Rims ? recipe.RimHeight * c.Width * (1 - 0.8 * c.Age) : 0;
         // Lumps of earth, about a fifth as wide as the crater.
         double lump = unevenness > 0 ? unevenness * Noise.Smooth(c.Key ^ 0x9e37u, (x - c.X) / c.Width * 5, (y - c.Y) / c.Width * 5) : 0;
@@ -207,7 +227,7 @@ internal sealed class CraterShapes : ILandShapes
         double far = Math.Max(0, t - 1), rim = high * Math.Min(2, Math.Max(0, 1 + 2.2 * broken + 0.4 * lump)) * Square(Math.Max(0, 1 - far / 0.4));
         if (recipe.Thrown) rim += Math.Max(0, 0.013 * c.Width * (1 - 0.7 * c.Age) * (1 + 1.6 * lump)) * Square(Math.Max(0, 1 - far / (spread - 1)));
         // The floor lies below the older land in the middle, and the rim follows the older land around it.
-        double old = c.Base ??= Land(c.X, c.Y, c), inner = 1 - Step(0.5, 1.2, t), level = old * inner + h * (1 - inner);
+        double old = Under(c), inner = 1 - Step(0.5, 1.2, t), level = old * inner + h * (1 - inner);
         if (t >= 1) return level + rim;
         double floor = recipe.Floors ? Math.Max(0, recipe.FloorSize * big * (1 + slid)) : 0, s = Math.Max(0, (t - floor) / (1 - floor));
         // Walls end sharply at a fresh rim and run gently into an old one. Slides leave steps and heaps on them.
@@ -240,6 +260,8 @@ internal sealed class CraterShapes : ILandShapes
     public double DentChance(double x, double y)
     {
         double chance = recipe.Dents ? Math.Min(0.5, recipe.DentAmount * Fighting(x, y)) : 0;
+        // Small ones would look painted on the trees of a ravine.
+        if (chance > 0 && ravines != null && Wild(x, y) > 0) return 0;
         return chance == 0 || free == null ? chance : chance * free(x, y);
     }
 

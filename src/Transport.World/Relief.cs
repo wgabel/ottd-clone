@@ -40,6 +40,8 @@ public abstract record LandRecipe
 {
     // No land rises above this many metres, for medium height.
     internal abstract double Highest { get; }
+    // No land lies below this many metres.
+    internal virtual double Lowest => 0;
     // What all heights are multiplied with. Land with 0 is flat.
     internal virtual double Scale(LandShape shape) => shape.Scale;
     internal abstract ILandShapes Shapes(uint seed);
@@ -56,6 +58,11 @@ internal interface ILandShapes
     // Height in metres where the last trees stand, or 0 if height does not matter to them.
     double TreeLine(LandShape shape, double x, double y) => 0;
     RockMix Rocks(double x, double y) => default;
+    // How far down a chasm a place is that nobody sees the bottom of, and how thick plants grow in a ravine, both from 0 to 1.
+    double Dark(double x, double y) => 0;
+    double Wild(double x, double y) => 0;
+    // The closest thing that a workshop wants to show, if it looks for one.
+    (double X, double Y)? Sight(double x, double y) => null;
 }
 
 // Bare reaches 1 where rock begins and passes it inside. Clients draw the same border.
@@ -219,8 +226,12 @@ public sealed class Relief
     public bool IsEmpty => IsFlat && Water.IsDry;
     // No land rises above this many metres.
     public int Highest => (int)Math.Ceiling(Math.Max(top / 1000d, Math.Max(Recipe.Highest * scale, (craters?.Recipe.Highest ?? 0) + (hills == null ? 0 : HillShapes.Highest))));
-    // No land lies below this many metres. Only craters and the player go below the plain.
-    public int Lowest => (int)Math.Floor(Math.Min(bottom / 1000d, craters?.Recipe.Lowest ?? 0));
+    // No land lies below this many metres. Only craters, tears and the player go below the plain.
+    public int Lowest => (int)Math.Floor(Math.Min(bottom / 1000d, Math.Min(Recipe.Lowest, craters?.Recipe.Lowest ?? 0)));
+    // Chasms and ravines, only in the tear workshop. See ILandShapes.
+    public double Dark(double x, double y) => shapes.Dark(x, y);
+    public double Wild(double x, double y) => shapes.Wild(x, y);
+    public (double X, double Y)? Sight(double x, double y) => shapes.Sight(x, y);
     // Whether what rises or falls here is a crater and no mountain or hill.
     public bool Cratered(double x, double y) => craters != null && plain(x, y) && (hills == null || craters.Height(x, y) != 0);
     // What craters did to a place, from 0 to 1. Only a look. Dents are small craters that are painted and not a part of the land.

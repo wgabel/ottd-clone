@@ -215,7 +215,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `YardModels.cs` | Freight yards with their goods, loading floors and stop boards |
 | `ActorModels.cs` | The drawings of actors and of the buildings around them |
 | `ActorGround.cs` | The worn ground around actors, as one small picture for each kind that `ground.gdshader` reads |
-| `Workshop.cs` | The panel of both workshops. `MountainDesign.cs` and `CraterDesign.cs` hold their steps and sliders |
+| `Workshop.cs` | The panel of all workshops. `MountainDesign.cs`, `CraterDesign.cs` and `TearDesign.cs` hold their steps and sliders |
 | `Ui.cs`, `Pictures.cs`, `IconButton.cs`, `PopupWindow.cs`, `SlideBar.cs`, `RouteList.cs`, `TrainStrip.cs` | The shared parts of the [interface](#interface) |
 | `GameBar.cs`, `TopBar.cs`, `CardTable.cs` | The two bars and the cards of the player |
 | `Palette.cs` | Every color that a map style changes, by role |
@@ -246,6 +246,7 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 - Craters lie below the plain. The plain is one sheet and must not hide them, so `ground.gdshader` draws it farther away than everything else while a hollow is in view. `LandMesh.Level` draws level ground at its true depth, so that buried parts of buildings stay hidden. The camera has no perspective, so it looks the same. A shader that reads the depth of the picture must use `place` in `contact.gdshaderinc`, which takes this back. In games nothing is moved.
 - Scorched earth is painted in dabs of the dark earth of the palette with soot in the shade color. Hardly any plant grows there, by the rules in `Planting.cs`. Crater walls have no gullies.
 - Craters follow pictures of the moon, but overgrown. The owner found the first ones too even and too rocky. Rims are high in some places and gone in others. Rock is the exception. The wall towards the sun lies in the shade, also where it is not steep, because the shade shows the shape.
+- The walls of chasms sink into a very dark shade of the ink in steps made of dabs, with a few pale strokes of mist at the bottom. `Dark` in `Relief.cs` says how far down a place is. Ravines are full of trees and ferns, by `Gorge` in `Planting.cs`. Only the tear workshop has both, and the owner has not seen them yet.
 - Craters under 40 m are painted flat, by an idea of the owner. `Dent` in `Craters.cs` and `dented` in `ground.gdshader` must find them with the same whole numbers, so that no living tree stands in one.
 - The mountain workshop has wider views than the game. Above 1600 m `WideTiles.cs` shows only land, with a corner every 16 or 32 m, exactly on the land of the rules. Forests are dark dabs in the shader. The game stays at 1600 m, because track and trains are too small to see from higher up. The owner has not decided on wider views for it.
 - The camera and the loaded tiles take the height of the mountains into account. `Skyline.cs` looks for summits that reach into the view, so views without any load no more land than on the plain. A click finds the first land in the line of sight.
