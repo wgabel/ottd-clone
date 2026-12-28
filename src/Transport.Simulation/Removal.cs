@@ -17,16 +17,38 @@ public static class Names
 {
     public static string Title(this ActorKind kind) => kind switch
     {
-        ActorKind.CoalMine => "Coal mine", ActorKind.IronMine => "Iron mine", ActorKind.Homestead => "Your homestead", ActorKind.ScrapPile => "Scrap pile", _ => kind.ToString()
+        ActorKind.CoalMine => "Coal mine", ActorKind.IronMine => "Iron mine", ActorKind.Homestead => "Your homestead", ActorKind.ScrapPile => "Scrap pile",
+        ActorKind.OilWell => "Oil well", ActorKind.EngineWorks => "Engine works", ActorKind.SwiftStation => "Swift station", ActorKind.ChangingStation => "Changing station",
+        ActorKind.LeadenStation => "Leaden station", ActorKind.TitanWreck => "Titan wreck", ActorKind.PortalStation => "Portal station", _ => kind.ToString()
+    };
+    public static string Title(this RiftKind kind) => $"{kind} Rift";
+    // What a Rift does while nobody controls it, and what it does for the player.
+    public static string Harm(this RiftKind kind) => kind switch
+    {
+        RiftKind.Swift => $"Trains go at {Railway.SwiftRaw}% speed", RiftKind.Changing => "Coal and iron on trains become scrap", RiftKind.Leaden => $"Loaded trains go at {Railway.LeadenRaw}% speed",
+        RiftKind.Silent => "Nothing can enter", _ => "The way through is closed"
+    };
+    public static string Gain(this RiftKind kind) => kind switch
+    {
+        RiftKind.Swift => $"Trains go at {Railway.SwiftControlled}% speed", RiftKind.Changing => "Trains turn coal into black glass, iron into skyiron, and black glass with oil into cold light",
+        RiftKind.Leaden => "Hills do not slow trains", RiftKind.Silent => "Track can be built, and the wreck gives ichor", _ => "Track that ends in the middle goes on in the other Rift of the pair"
+    };
+    public static string Title(this EngineKind kind) => kind switch { EngineKind.Coal => "Locomotive", _ => $"{kind} engine" };
+    public static string Effect(this EngineKind kind) => kind switch
+    {
+        EngineKind.Skyiron => $"{Railway.SkyironWagons} more wagons, and hills slow it half as much", EngineKind.Ichor => $"{Railway.IchorPercent}% speed", _ => "The usual one"
     };
     public static string Title(this CardKind kind) => kind switch { CardKind.Equipment => "Better equipment", CardKind.Faster => "Faster trains", CardKind.Longer => "Longer trains", _ => kind.ToString() };
     public static string Effect(this CardKind kind) => kind switch
     {
         CardKind.Track => $"{Industry.TrackCard / 1000} km of track without steel", CardKind.Locomotive => "+1 locomotive",
         CardKind.Wagons => $"+{Industry.WagonCard} wagons of one kind", CardKind.Equipment => $"A place works {Industry.EquipmentPercent}% better",
-        CardKind.Faster => $"All trains {Industry.FasterPercent}% faster", CardKind.Longer => "+1 wagon for every train", _ => $"A place works {Industry.PeoplePercent}% better"
+        CardKind.Faster => $"All trains {Industry.FasterPercent}% faster", CardKind.Longer => "+1 wagon for every train", _ => $"A place works {Industry.PeoplePercent}% better, or a Rift gets a station"
     };
-    public static string Name(this Resource resource) => resource.ToString().ToLowerInvariant();
+    public static string Title(this Resource resource) => resource switch { Resource.BlackGlass => "Black glass", Resource.ColdLight => "Cold light", _ => resource.ToString() };
+    public static string Name(this Resource resource) => resource.Title().ToLowerInvariant();
+    // One word, for commands.
+    public static string Word(this Resource resource) => resource.ToString().ToLowerInvariant();
 }
 
 // The removal of track, contracts and playing cards.

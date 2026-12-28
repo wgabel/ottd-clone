@@ -14,8 +14,6 @@ public readonly record struct Plot(double X, double Y, double Turn, Building Bui
 {
     public bool Between => Building >= Building.Wall;
 }
-// The level ground below the middle of a place.
-public readonly record struct Base(int X, int Y, double Height);
 // A place as this project knows it. Kind is its name and Size how often it has grown.
 public readonly record struct Place(string Kind, int Id, int X, int Y, int Size, PlaceGround Ground);
 
@@ -181,9 +179,9 @@ public static class Outskirts
 }
 
 // Everything that places put on the land, and the old roads between them. It never changes, so workers can share it.
-public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plot> Plots, ImmutableArray<Base> Bases, ImmutableArray<PlaceGround> Grounds, ImmutableArray<RoadPiece> Roads)
+public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plot> Plots, ImmutableArray<PlaceGround> Grounds, ImmutableArray<RoadPiece> Roads)
 {
-    public static readonly Surroundings None = new([], [], [], [], []);
+    public static readonly Surroundings None = new([], [], [], []);
 
     // Of the trees and plants on the ground of a place only so many in a hundred are left. Own is a random number of each.
     private const int Left = 25;
@@ -199,13 +197,11 @@ public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plo
     {
         var sites = ImmutableArray.CreateBuilder<Site>();
         var plots = ImmutableArray.CreateBuilder<Plot>();
-        var bases = ImmutableArray.CreateBuilder<Base>();
         var grounds = ImmutableArray.CreateBuilder<PlaceGround>();
         foreach (var place in places)
         {
             sites.AddRange(Scars.Around(place.Kind, place.Id, place.X, place.Y, footprint));
             grounds.Add(place.Ground);
-            bases.Add(new(place.X, place.Y, land.At(place.X, place.Y).Height));
             if (known == null || !known.TryGetValue(place, out var all))
             {
                 // On a slope a building moves into its row, which can bring it closer to a road.
@@ -219,24 +215,24 @@ public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plo
                 sites.Add(new((int)Math.Round(plot.X), (int)Math.Round(plot.Y), 10));
             }
         }
-        return new(sites.ToImmutable(), plots.ToImmutable(), bases.ToImmutable(), grounds.ToImmutable(), roads);
+        return new(sites.ToImmutable(), plots.ToImmutable(), grounds.ToImmutable(), roads);
     }
 
     // What matters inside a window.
     public Surroundings Near(Window w)
     {
         bool In(double x, double y, double r) => x + r >= w.Left && x - r <= w.Right && y + r >= w.Bottom && y - r <= w.Top;
-        return new([.. Sites.Where(s => In(s.X, s.Y, s.Radius))], [.. Plots.Where(p => In(p.X, p.Y, Terraces.Reach + 2 * Relief.Cell))], [.. Bases.Where(b => In(b.X, b.Y, Terraces.Reach + 60))], [.. Grounds.Where(g => In(g.X, g.Y, PlaceGround.Farthest))],
+        return new([.. Sites.Where(s => In(s.X, s.Y, s.Radius))], [.. Plots.Where(p => In(p.X, p.Y, Terraces.Reach + 2 * Relief.Cell))], [.. Grounds.Where(g => In(g.X, g.Y, PlaceGround.Farthest))],
             [.. Roads.Where(r => In((r.X1 + r.X2) / 2, (r.Y1 + r.Y2) / 2, OldRoads.Reach + Road.Section))]);
     }
 
-    public bool Same(Surroundings other) => ReferenceEquals(this, other) || Sites.SequenceEqual(other.Sites) && Plots.SequenceEqual(other.Plots) && Bases.SequenceEqual(other.Bases) && Grounds.SequenceEqual(other.Grounds) && Roads.SequenceEqual(other.Roads);
+    public bool Same(Surroundings other) => ReferenceEquals(this, other) || Sites.SequenceEqual(other.Sites) && Plots.SequenceEqual(other.Plots) && Grounds.SequenceEqual(other.Grounds) && Roads.SequenceEqual(other.Roads);
 
     // The buildings that no track has taken the place of.
     public IEnumerable<Plot> Standing(ImmutableArray<BuiltTrack> built) => Plots.Where(p => !built.Any(t => t.Path.Within(p.X, p.Y, Outskirts.Clearance)));
 }
 
-// The land below places as it looks: level below the middle and in steps below the buildings around it. The rules of the game
+// The land below places as it looks: in steps below the buildings around their middle. The rules of the game
 // never read it. They use the natural land.
 public sealed class Terraces(Surroundings places)
 {
@@ -245,12 +241,9 @@ public sealed class Terraces(Surroundings places)
     public const double Reach = 20;
     // The share of a step in which the land rises to the next one.
     public const double Rise = 0.04;
-    // Radius of the level ground below the middle and how steep its edge is.
-    private const double Level = 43, Edge = 2;
 
     public bool Near(double x, double y, double radius)
     {
-        foreach (var b in places.Bases) if (Close(b.X - x, b.Y - y, Level + 4 + radius)) return true;
         foreach (var p in places.Plots) if (Close(p.X - x, p.Y - y, Reach + radius)) return true;
         return false;
     }
@@ -268,13 +261,6 @@ public sealed class Terraces(Surroundings places)
             double q = land.Height / Outskirts.Step + 0.5, k = Math.Floor(q), rise = (q - k - (1 - Rise)) / Rise;
             wall = rise > 0 && much > 0.5;
             height += (Outskirts.Step * (k + Math.Max(0, rise)) - height) * much;
-        }
-        foreach (var b in places.Bases)
-        {
-            double far = double.Hypot(b.X - x, b.Y - y), room = Math.Max(0, far - Level) * Edge;
-            if (Math.Abs(height - b.Height) <= room) continue;
-            height = Math.Clamp(height, b.Height - room, b.Height + room);
-            wall = far > Level;
         }
         return (height, wall, height != land.Height);
     }

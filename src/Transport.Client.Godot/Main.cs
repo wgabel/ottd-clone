@@ -76,6 +76,7 @@ public partial class Main : Node3D
     private readonly FrameMeter meter = new();
     private readonly Inspector inspector = new();
     private Places places = null!;
+    private RiftModels rifts = null!;
     private readonly CardTable cards = new();
     private ContractPanel contracts = null!;
     private readonly MiniMap minimap = new();
@@ -133,6 +134,7 @@ public partial class Main : Node3D
         AddChild(posts);
         AddChild(models);
         AddChild(places);
+        AddChild(rifts);
         AddChild(scenery);
         AddChild(screen);
         screen.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -202,11 +204,12 @@ public partial class Main : Node3D
         models.Wear(palette);
         yield return null;
         places.Wear(palette);
+        rifts.Wear(palette);
         yield return null;
     }
 
     // What the land of new worlds is like.
-    private string mountains = "medium", hills = "medium", lakes = "medium", craters = "medium";
+    private string mountains = "medium", hills = "medium", lakes = "medium", craters = "medium", riftAmount = "medium";
 
     // The complete game. The seed decides the map.
     private async void NewGame(uint seed) => await Load($"Map {seed}", () => MakeGame(seed));
@@ -214,7 +217,7 @@ public partial class Main : Node3D
     private async Task MakeGame(uint seed)
     {
         loading.Title = $"Map {seed}";
-        await Enter(await Create("--game", "--seed", $"{seed}", "--mountains", mountains, "--hills", hills, "--lakes", lakes, "--craters", craters));
+        await Enter(await Create("--game", "--seed", $"{seed}", "--mountains", mountains, "--hills", hills, "--lakes", lakes, "--craters", craters, "--rifts", riftAmount));
         ShowStart();
         Refresh();
         Tell($"Map {seed}. Help the city grow and settle {railway.Rules.PeopleGoal} People cards");
@@ -255,16 +258,28 @@ public partial class Main : Node3D
         }
         bool other = train == null && depot == null;
         int? yard = other ? places.PickYard(camera, pixel) : null;
-        inspector.Choose(train, depot, other && yard == null ? places.Pick(camera, pixel) : null, yard);
+        int? actor = other && yard == null ? places.Pick(camera, pixel) : null;
+        inspector.Choose(train, depot, actor, yard, other && yard == null && actor == null ? RiftUnder(pixel)?.Id : null, other && yard == null && actor == null ? EmptyCellUnder(pixel) : null);
     }
 
-    private static string Needs(CardKind card) => Industry.GoesOnPlace(card) ? "Drop this card on a place" : "Drop this card on a depot";
+    private Rift? RiftUnder(Vector2 pixel) => railway.Rifts.IsEmpty ? null : OnLand(pixel) is var p ? railway.RiftAt(p.X, p.Y) : null;
+
+    // An empty cell without a Rift whose spot is close to a point on the screen.
+    private int? EmptyCellUnder(Vector2 pixel)
+    {
+        var p = OnLand(pixel);
+        int cell = railway.Cells.At(p.X, p.Y);
+        return cell >= 0 && railway.Cells.All[cell] is { Empty: true } at && double.Hypot(at.SpotX - p.X, at.SpotY - p.Y) < 120 && railway.Rifts.All(r => r.Cell != cell) ? cell : null;
+    }
+
+    private static string Needs(CardKind card) => card == CardKind.People ? "Drop this card on a place or a Rift" : Industry.GoesOnPlace(card) ? "Drop this card on a place" : "Drop this card on a depot";
 
     // What a card would be played on at this place, and why that is not possible.
     private (string[] Command, string Name, string? Why)? Receiver(int number, Vector2 pixel)
     {
         if (models.PickDepot(camera, pixel) is { } depot) return (["depot", $"{depot}"], $"depot {depot}", railway.Industry.WhyNotOnDepot(number));
         if (places.Pick(camera, pixel) is { } actor) return (["actor", $"{actor}"], railway.Industry.Find(actor)!.Kind.Title(), railway.Industry.WhyNotOnActor(number, actor));
+        if (railway.Industry.Hand[number - 1] == CardKind.People && RiftUnder(pixel) is { } rift) return (["rift", $"{rift.Id}"], $"{rift.Kind.Title()} {rift.Id}", railway.WhyNotOnRift(number, rift.Id));
         return null;
     }
 
@@ -330,6 +345,7 @@ public partial class Main : Node3D
         models.Display(railway, trains, fraction, inspector.Train, inspector.Depot);
         posts.Visible = models.Visible = showRails;
         places.Display(railway, inspector.Actor, inspector.Yard);
+        rifts.Display(railway, inspector.Rift, inspector.Cell);
         contracts.Display(railway.Industry);
         TellGrowth();
         inspector.Display(railway, trains, paused);
@@ -424,7 +440,7 @@ public partial class Main : Node3D
     private string? WriteReport()
     {
         string folder = Path.Combine(OS.GetUserDataDir(), "reports"), file = Path.Combine(folder, $"report-{DateTime.Now:yyyyMMdd-HHmmss}.json");
-        string? chosen = inspector.Train is { } t ? $"train {t}" : inspector.Depot is { } d ? $"depot {d}" : inspector.Actor is { } a ? $"actor {a}" : null;
+        string? chosen = inspector.Train is { } t ? $"train {t}" : inspector.Depot is { } d ? $"depot {d}" : inspector.Actor is { } a ? $"actor {a}" : inspector.Rift is { } r ? $"rift {r}" : null;
         try
         {
             Directory.CreateDirectory(folder);
@@ -502,6 +518,7 @@ public partial class Main : Node3D
         Sky.Zoom(zoom);
         models.Zoom(zoom);
         places.Zoom(zoom);
+        rifts.Zoom(zoom);
         PlaceCamera();
     }
 
@@ -535,7 +552,7 @@ public partial class Main : Node3D
         if (noticeUntil < Time.GetTicksMsec()) notice = null;
         lastCursor = pixel;
         var point = GroundPoint(pixel);
-        overlay.Mark(tool != Tool.Depots ? [] : railway.OpenEnds.Where(e => railway.Depots.All(d => d.At != e)).Select(On));
+        overlay.Mark(tool == Tool.Track ? Mouths : tool != Tool.Depots ? [] : railway.OpenEnds.Where(e => railway.Depots.All(d => d.At != e)).Select(On));
         overlay.Guide([]);
         overlay.Tag();
         overlay.Outline();
@@ -553,6 +570,10 @@ public partial class Main : Node3D
         };
         caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(corner != null ? "goes back one step" : anchor != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the middle button to move the view.";
     }
+
+    // Where track can go through the portal once somebody controls it.
+    private IEnumerable<(RailPose, double)> Mouths => railway.Rifts.Where(r => r.Kind == RiftKind.Twin && r.Station != null).Select(railway.MiddleOf)
+        .Select(m => (new RailPose(m.X, m.Y, 0), railway.Land.At(m.X, m.Y).Height));
 
     // A place on track with its height in metres.
     private (RailPose Pose, double Height) On(TrackPoint at) => (railway.PoseAt(at), railway.HeightMm(at) / 1000d);
@@ -996,7 +1017,7 @@ public partial class Main : Node3D
         return true;
     }
 
-    // What R, L, F1 to F10 and the panel of options change.
+    // What R, L, F1 to F11 and the panel of options change.
     private Option[] Options()
     {
         static string Is(bool on) => on ? "on" : "off";
@@ -1014,7 +1035,8 @@ public partial class Main : Node3D
             new("Anti-aliasing", Key.F7, "Smooth edges", () => Lens.Edges, () => Lens.NextSmoothing(GetViewport())),
             Layer("Highlights", Key.F8, 3, "Glints on metal and glass"),
             new("Map of the land", Key.F9, "Paints the ground by one map, for example where the land can be built on", () => scenery.Ground.MapName, () => scenery.Ground.NextMap()),
-            new("Map style", Key.F10, "Only a preview. The map keeps its own style", () => $"{Palette.Of(shown).Title}{(shown == game.Style ? "" : ", a preview")}", () => Wear((MapStyle)(((int)shown + 1) % MapStyles.Count)))
+            new("Map style", Key.F10, "Only a preview. The map keeps its own style", () => $"{Palette.Of(shown).Title}{(shown == game.Style ? "" : ", a preview")}", () => Wear((MapStyle)(((int)shown + 1) % MapStyles.Count))),
+            new("Rifts", Key.F11, "The torn ground and the weather of Rifts", () => rifts.Shown, () => rifts.Next())
         ];
     }
 
@@ -1091,6 +1113,7 @@ public partial class Main : Node3D
     public override void _Process(double delta)
     {
         Sky.Drift((float)delta);
+        rifts.Blow((float)delta, focus);
         double elapsed = clock.Elapsed.TotalSeconds;
         clock.Restart();
         Elapse(elapsed);

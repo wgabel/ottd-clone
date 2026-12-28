@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Transport.World;
 
 // How high the mountains of a world are. Chosen once for the whole world.
@@ -68,7 +70,7 @@ public readonly record struct LandPoint(double Height, double Bare, bool Water =
 // A corner of the land that the player has given another height. It stands at (I * Relief.Cell, J * Relief.Cell).
 public readonly record struct MovedCorner(int I, int J, int HeightMm);
 
-// Height of the land. The natural land is a formula of the seed and the place, and nothing of it is saved. The player can move
+// Height of the land. The natural land is a formula of the seed, the place and a few ground works, which are saved. The player can move
 // single corners, see Moved. Nothing here ever changes: moving earth makes a new Relief that shares the formula with the old one.
 //
 // The land consists of triangles between corners that stand every 8 m. Corner heights are whole millimetres. The rules and
@@ -94,6 +96,10 @@ public sealed class Relief
     private readonly Dictionary<(long I, long J), int> moved = [];
     private readonly HashSet<(long A, long B)> touched = [];
     private readonly int top, bottom;
+    // Only a world with ground works has these: the land without them, and the works that each piece notices.
+    private readonly Relief? wild;
+    private readonly Dictionary<(long A, long B), List<Groundwork>> worked = [];
+    private readonly uint key;
 
     // Only the workshop passes a recipe.
     public Relief(uint seed, LandShape shape, LandRecipe? recipe = null)
@@ -102,6 +108,7 @@ public sealed class Relief
         game = recipe == null;
         (this.shape, scale, shapes) = (shape, Recipe.Scale(shape), Recipe.Shapes(seed));
         Water = new(seed, shape);
+        key = Noise.Mix(seed ^ 0x6A09E667);
         craters = shapes as CraterShapes;
         bool mountains = craters == null && scale > 0;
         plain = (x, y) => !mountains || WorldMaps.Mountains.At(seed, x, y) < 0.6;
@@ -123,6 +130,7 @@ public sealed class Relief
         this.natural = natural;
         (Recipe, Water, game, shape, scale) = (natural.Recipe, natural.Water, natural.game, natural.shape, natural.scale);
         (shapes, craters, hills, plain) = (natural.shapes, natural.craters, natural.hills, natural.plain);
+        (wild, worked, key, Works) = (natural.wild, natural.worked, natural.key, natural.Works);
         foreach (var c in corners)
         {
             if (c.HeightMm == natural.CornerMm(c.I, c.J)) continue;
@@ -134,6 +142,40 @@ public sealed class Relief
         }
         pieces = new(1 << 14, Make);
     }
+
+    // The natural land of a world with ground works.
+    private Relief(ImmutableArray<Groundwork> works, Relief wild)
+    {
+        (this.wild, Works) = (wild, works);
+        (Recipe, Water, game, shape, scale, key) = (wild.Recipe, wild.Water, wild.game, wild.shape, wild.scale, wild.key);
+        (shapes, craters, hills, plain) = (wild.shapes, wild.craters, wild.hills, wild.plain);
+        foreach (var work in works)
+        {
+            foreach (var p in work.Line) (top, bottom) = (Math.Max(top, p.HeightMm), Math.Min(bottom, p.HeightMm));
+            for (long b = ((long)Math.Floor(work.Bottom / (double)Cell) - Side - 1) >> 3; b <= ((long)Math.Ceiling(work.Top / (double)Cell) + 1) >> 3; b++)
+            for (long a = ((long)Math.Floor(work.Left / (double)Cell) - Side - 1) >> 3; a <= ((long)Math.Ceiling(work.Right / (double)Cell) + 1) >> 3; a++)
+            {
+                // Squares beside a long pass are far from it.
+                if (work.From((a * Side + Side / 2) * (double)Cell, (b * Side + Side / 2) * (double)Cell).Away > work.Reach + Side * Cell) continue;
+                if (!worked.TryGetValue((a, b), out var here)) worked.Add((a, b), here = []);
+                here.Add(work);
+            }
+        }
+        pieces = new(1 << 14, Make);
+    }
+
+    // Level ground and passes, in the order in which they were made.
+    public ImmutableArray<Groundwork> Works { get; } = [];
+    // The same natural land with these works instead of the present ones. Flat land needs none. Corners that the player moved are gone.
+    public Relief Worked(ImmutableArray<Groundwork> works)
+    {
+        var from = Natural.wild ?? Natural;
+        return works.IsEmpty || from.IsFlat ? from : new(works, from);
+    }
+    // Ground works change nothing where the water map is above -0.04, and less than usual where it is above this.
+    public const double ShoreAt = -0.11;
+    // Whether a corner lies close to a ground work.
+    public bool IsWorked(long i, long j) => worked.ContainsKey((i >> 3, j >> 3));
 
     // The land before anybody moved earth. The same object for as long as nobody did.
     public Relief Natural => natural ?? this;
@@ -242,12 +284,27 @@ public sealed class Relief
     private int Millimetres(long i, long j)
     {
         if (moved.TryGetValue((i, j), out int given)) return given;
-        double x = i * (double)Cell, y = j * (double)Cell, h = craters?.Height(x, y) ?? 0;
+        double x = i * (double)Cell, y = j * (double)Cell;
+        if (wild != null)
+        {
+            int before = wild.Millimetres(i, j);
+            if (!worked.TryGetValue((i >> 3, j >> 3), out var works)) return before;
+            double height = before / 1000d;
+            foreach (var work in works) height = work.Apply(key, x, y, height);
+            // Shores keep their land.
+            double dry = Water.IsDry ? 1 : Math.Clamp((-0.04 - Water.At(x, y)) / (-0.04 - ShoreAt), 0, 1);
+            return (int)Math.Round(before + (height * 1000 - before) * dry);
+        }
+        double h = craters?.Height(x, y) ?? 0;
         // Craters and mountains never share a place. Craters are cut into hills, and at the foot of a mountain the higher one counts.
         double hill = hills?.Height(x, y) ?? 0;
         h = h != 0 || craters == shapes || scale == 0 ? h + hill : Math.Max(hill, shapes.Height(x, y) * scale);
         return (int)Math.Round(h * 1000);
     }
+
+    // Whether a corner is rock, from few heights close to it. For rules that ask about corners far apart.
+    public bool Stony(long i, long j) => !IsFlat && (IsWorked(i, j) || moved.Count > 0 ? Corner(i, j).Rock :
+        Bareness(i * (double)Cell, j * (double)Cell, Alone(i, j), (Alone(i + 1, j) - Alone(i - 1, j)) / (2 * Cell), (Alone(i, j + 1) - Alone(i, j - 1)) / (2 * Cell)) > 1);
 
     // How bare land of a height in metres is that rises by so much on every metre.
     public double Bareness(double x, double y, double height, double dx, double dy)
@@ -268,6 +325,8 @@ public sealed class Relief
     private Piece Make(long a, long b)
     {
         if (natural != null && !touched.Contains((a, b))) return natural.pieces.Get(a, b)!;
+        var works = worked.GetValueOrDefault((a, b));
+        if (natural == null && wild != null && works == null) return wild.pieces.Get(a, b)!;
         long left = a * Side, low = b * Side;
         // One more corner on every side tells how steep the border is.
         const int wide = Row + 2;
@@ -283,10 +342,16 @@ public sealed class Relief
             int at = (j + 1) * wide + i + 1, k = j * Row + i;
             double dx = (all[at + 1] - all[at - 1]) / (2000d * Cell), dy = (all[at + wide] - all[at - wide]) / (2000d * Cell);
             heights[k] = all[at];
-            bare[k] = Bareness((left + i) * (double)Cell, (low + j) * (double)Cell, all[at] / 1000d, dx, dy);
+            // Ground works keep what grew there, also on their slopes, so nothing but the shape of the land tells of them.
+            bool grown = works != null && !Shifted(left + i, low + j);
+            bare[k] = grown ? wild!.Corner(left + i, low + j).Bare : Bareness((left + i) * (double)Cell, (low + j) * (double)Cell, all[at] / 1000d, dx, dy);
+            if (grown) foreach (var work in works!) bare[k] = work.Bare(key, (left + i) * (double)Cell, (low + j) * (double)Cell, bare[k]);
             // Moving earth neither makes rock nor takes it away.
             if (natural != null) bare[k] = natural.Corner(left + i, low + j).Bare is > 1 and var stone ? stone : Math.Min(Loose, bare[k]);
         }
         return new(heights, bare);
     }
+
+    // Whether the player moved a corner or one beside it.
+    private bool Shifted(long i, long j) => natural != null && (moved.ContainsKey((i, j)) || moved.ContainsKey((i + 1, j)) || moved.ContainsKey((i - 1, j)) || moved.ContainsKey((i, j + 1)) || moved.ContainsKey((i, j - 1)));
 }

@@ -137,6 +137,7 @@ public sealed partial class Railway
         if (!Inside(x, y)) return "Outside build area";
         if (Yards.FirstOrDefault(s => s.From(x, y) < Touch) is { } yard) return $"Freight yard {yard.Id} is in the way";
         if (near.Any(p => p.Within(x, y, Touch))) return "Track is in the way";
+        if (Rifts.FirstOrDefault(r => r.Station == null && double.Hypot(r.StationX - x, r.StationY - y) < Industry.Footprint + Touch) is { } rift) return $"The station of {rift.Kind.Title()} {rift.Id} needs this ground";
         return PlaceAt(x, y) is { } actor ? $"The ground of {actor.Kind.Title()} {actor.Id} is protected" : Unbuildable(i, j);
     }
 

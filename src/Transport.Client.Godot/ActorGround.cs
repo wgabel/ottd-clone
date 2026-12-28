@@ -138,6 +138,11 @@ internal static class ActorGround
         ActorKind.Homestead => new Yard().Earth(-20, -13, 19).Earth(10, -11, 20).Earth(28, 1, 11).Dust(-22, -16, 13).Dust(-13, -4, 8).Dust(31, 4, 5)
             .Field(ActorModels.OwnWheat).Field(ActorModels.OwnGreens).Fallow(-40, 32, 24, 18, 0.15f).Fallow(42, 30, 20, 24, -0.1f).Roads(kind),
         ActorKind.ScrapPile => new Yard().Earth(0, 0, 34).Earth(34, 26, 14).Dust(-12, -6, 17).Dust(13, 8, 16).Dust(28, 26, 9).Roads(kind),
+        ActorKind.OilWell => new Yard().Earth(0, 0, 36).Earth(24, 22, 14).Dust(-10, -8, 22).Dust(14, 10, 16).Dust(-22, 20, 10),
+        ActorKind.EngineWorks => new Yard().Earth(0, 0, 40).Earth(38, 18, 14).Dust(12, -10, 14).Paved(-8, 24, 9).Paved(10, 26, 9),
+        ActorKind.SwiftStation or ActorKind.ChangingStation or ActorKind.LeadenStation or ActorKind.PortalStation => new Yard().Earth(0, 0, 30).Earth(18, 16, 12).Dust(-6, -4, 16),
+        ActorKind.TitanWreck => new Yard().Earth(0, 0, 36).Earth(-30, 22, 14).Dust(-10, 0, 24).Dust(20, 8, 14),
+        ActorKind.Wanderer => new Yard().Earth(0, 0, 24).Dust(0, 0, 14),
         _ => new Yard().Earth(-4, 0, 34).Earth(40, 10, 20).Earth(68, 24, 16).Dust(-14, -2, 20).Marks(kind, false).Roads(kind)
     };
 }

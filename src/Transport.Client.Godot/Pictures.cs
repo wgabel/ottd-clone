@@ -18,7 +18,9 @@ internal enum Picture
     // Cards.
     Wagons, Equipment, Faster, Longer, People,
     // Goods.
-    Coal, Iron, Steel, Food, Scrap
+    Coal, Iron, Steel, Food, Scrap, Oil, BlackGlass, ColdLight, Skyiron, Ichor,
+    // Land where the laws of nature are broken.
+    Rift
 }
 
 // How a picture is drawn. Tint is its main color, which also stands for the thing elsewhere, for example in bars. Paint
@@ -319,12 +321,52 @@ internal static class Pictures
         {
             Teeth(p, p.Ink, 10, 4.2f, 6, 5, 9);
             p.Arc(p.Ink, 4, 10, 10, 5, 0, 1.72f);
-        }, 20)
+        }, 20),
+        // A drum.
+        [Picture.Oil] = new("b08a6a", p =>
+        {
+            p.Shape("b08a6a", 4, 2, 16, 2, 16, 18, 4, 18);
+            foreach (float y in new[] { 6f, 13 }) p.Line(p.Color("5a4032"), 1.8f, 4, y, 16, y);
+        }, 20),
+        // Two tall shards.
+        [Picture.BlackGlass] = new("7f86c4", p =>
+        {
+            p.Shape("5a60a0", 2, 18, 5, 5, 10, 18);
+            p.Shape("7f86c4", 8, 18, 12.5f, 1, 18, 18);
+            p.Line(p.Color("d4d8f6"), 1.3f, 12.4f, 5, 11, 15);
+        }, 20),
+        // A lamp with rays.
+        [Picture.ColdLight] = new("a8ecf0", p =>
+        {
+            p.Disc(p.Color("a8ecf0"), 10, 10, 4.4f);
+            foreach (var (x, y) in new[] { (0f, 1f), (1, 0), (0.7f, 0.7f), (0.7f, -0.7f) })
+                foreach (int side in new[] { -1, 1 }) p.Line(p.Color("a8ecf0"), 1.7f, 10 + side * x * 6.2f, 10 + side * y * 6.2f, 10 + side * x * 9.2f, 10 + side * y * 9.2f);
+        }, 20),
+        // A star above an ingot.
+        [Picture.Skyiron] = new("b9a8ea", p =>
+        {
+            p.Shape("b9a8ea", 1, 18, 4, 11.5f, 16, 11.5f, 19, 18);
+            p.Shape("e6dcff", 10, 0.5f, 11.6f, 4, 15, 5.4f, 11.6f, 6.8f, 10, 10, 8.4f, 6.8f, 5, 5.4f, 8.4f, 4);
+        }, 20),
+        // A heavy drop.
+        [Picture.Ichor] = new("e8d47a", p =>
+        {
+            p.Fill(p.Color("e8d47a"), 10, 0.5f, 15.4f, 10.5f, 4.6f, 10.5f);
+            p.Disc(p.Color("e8d47a"), 10, 12.8f, 6);
+            p.Disc(p.Color("fff6cc"), 8, 12, 1.6f);
+        }, 20),
+        // Torn land.
+        [Picture.Rift] = new(Lilac, p =>
+        {
+            p.Fill(p.Ink, 1, 6, 12, 2, 9, 11, 13, 15, 9, 26, 2, 23);
+            p.Fill(p.Ink, 16, 2, 27, 5, 26, 22, 13, 26, 17, 15, 13, 10);
+        })
     };
 
     public static Picture Of(Resource kind) => kind switch
     {
         Resource.Coal => Picture.Coal, Resource.Iron => Picture.Iron, Resource.Steel => Picture.Steel, Resource.Food => Picture.Food, Resource.Scrap => Picture.Scrap,
+        Resource.Oil => Picture.Oil, Resource.BlackGlass => Picture.BlackGlass, Resource.ColdLight => Picture.ColdLight, Resource.Skyiron => Picture.Skyiron, Resource.Ichor => Picture.Ichor,
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 

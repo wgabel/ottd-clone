@@ -138,7 +138,7 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
 - The player chooses none, few, medium or many. About 100, 60, 20 or 5% of the plain then stays level. Medium is the default. With many, about 11% stays level instead of the approved 5%, because hills also run out at shores and mountains.
 - Valley floors and level areas stay at the height of the plain. Lakes and most places are there.
 - Hills run out before shores and at the foot of mountains. Craters are cut into hills.
-- Places stand on the plain or on hills. The ground below their middle may differ by 4 m, and [the buildings around it](#outskirts) follow the hill.
+- Places stand on the plain or on hills. The land below their middle may differ by 9 m, and [is made level](#a-spot-in-every-cell) when the world is created. [The buildings around it](#outskirts) follow the hill.
 - Hills may lie between the first places of a new game. Mountains, which is all land above 40 m, lakes and deep craters may not.
 - Pine Crossing stays flat.
 
@@ -196,6 +196,150 @@ Approved by the owner on 2026-12-26.
 - Sand is a look, like forests and swamps. It does not affect the game, and anything can be built there. Hills have none.
 
 Not included: raised dunes, blowing sand, sand as a cargo and a choice of the amount.
+
+### Rifts
+
+Approved by the owner on 2026-12-28, who asked to build as much as possible at once and to judge it by playing. All of it is in the engine, the command line and the desktop game, and was tested on 2026-12-28 with scripts and pictures. **Nobody has played it yet.** All numbers are starting values. Rules that the owner has not seen are listed under [chosen while building](#chosen-while-building).
+
+**Story.** Titans were far too heavy to walk. Ichor let them ignore the laws of nature. In the last battle they pushed too hard, the laws broke, and the land cracked like a pane of glass. All Titans stopped on that day. A **Rift** is a piece of land where the laws are still broken.
+
+**Shape.** The world is divided into [cells](#cells). In a new world with a medium amount seven of them are Rifts, more often on old battlefields. The first trade never has to cross one.
+
+Every Rift is in one of three states:
+
+1. **Raw.** Nobody controls it, and it only does harm.
+2. **Controlled.** It has a station with supplies and works for the player.
+3. **Out of supplies.** It acts like a raw Rift again. The station stays, and the next delivery restarts it.
+
+| Rift | Raw | Controlled | Supplied with |
+| --- | --- | --- | --- |
+| Swift | Trains go at half speed | Trains go at double speed | Coal |
+| Changing | Coal and iron ore become scrap | They become [strange goods](#strange-goods) | Food |
+| Leaden | Loaded trains crawl | Hills no longer slow trains down | Skyiron |
+| Silent | No track can be built | Track can be built, and the land inside is open | Black glass |
+| Twin | No way through | A portal joins it to a second Rift | Ichor |
+
+#### Rift station
+
+| Field | |
+| --- | --- |
+| Part of | Place |
+| Purpose | Turn a dangerous part of the map into something useful |
+| Is | A post at the edge of a Rift |
+| Begins | When a People card is dropped on a raw Rift |
+| Has | An amount of supplies |
+| Does | Uses supplies every day |
+| Changes | What the Rift does to trains or goods |
+| Player | Drops the card and brings supplies through a freight yard |
+| Takes | Supplies from trains |
+| Gives | Nothing |
+| Ends | Never |
+
+- A station uses 5 t a day and stores 100 t.
+- A portal that closes acts like a red signal. Trains inside leave safely and others wait in front of it. Nothing is destroyed.
+- A train inside a Silent Rift whose supplies run out leaves safely, and others wait at the edge.
+- One card opens both ends of a Twin Rift, and only one end needs supplies.
+- `--rifts` chooses how many a new world has: none, few (six), medium (seven) or many (ten). Each world has at least one of each kind if the land has room. The region of the places grew from 6 by 6 to 8 by 8 km for this.
+
+#### Cells
+
+- Every point belongs to the cell whose middle is closest, so cells have straight sides and sharp corners.
+- **Each place has a cell of its own**, for example a mine or a city. Tracks, freight yards and depots can be built in any cell.
+- Some cells are empty. A Rift is always one of them. In the others the player can [build places](#places-of-the-player).
+- Cells differ in size. Two middles are at least 800 m apart, so none is tiny. Chance moves many farther apart, up to 1500 m.
+- Cells are laid first, and then every cell gets [a spot for a place](#a-spot-in-every-cell). That spot can be anywhere in the cell. The places of a new world are put on such spots.
+- The middles are saved with the world. The sides follow from them.
+
+#### A spot in every cell
+
+Approved by the owner on 2026-12-28. All numbers may be tuned after playtests.
+
+| Field | |
+| --- | --- |
+| Name | A spot in every cell |
+| Part of | Cells |
+| Purpose | Let the player use every cell |
+| Is | Level ground for a place in each cell, with room for a freight yard and a way there for track |
+| Begins | With the world, once |
+| Has | A point in the cell. The world keeps a list of the ground that was moved |
+| Changes | The natural land |
+| Player | Builds a place there, or finds one |
+| Ends | Never |
+
+- **The spot can be anywhere in the cell**, at least 100 m from its sides. The spots of two cells are at least 520 m apart, so the grounds of two places never meet.
+- The world tries random spots and takes the first good one. A good one differs by at most 9 m over the 90 m below the middle of a place and has nearly level land for a freight yard beside it.
+- **A cell without a good spot is repaired.** The land is made level where that moves the least earth, for a place and one yard.
+- **Every spot can be reached from the homestead.** The world checks that on a grid of 40 m for all cells at once. Where no track could climb, it makes a pass: a gentle valley along the easiest way, at most 5% steep, 35 m deep and 3 km long.
+- The ground below every place is level. The hill is cut on its high side and filled on its low side, and eases into the land around it.
+- **Nothing shows that land was moved.** Outlines and slopes are uneven, never a circle or a square. Grass, trees and colors stay as they were. There is no brown earth.
+- It is real land. Track, freight yards and the picture all read it. Spots are ready from the start, so building a place never moves land below track.
+- Each cell is repaired only once, so making a world always ends. If that does not help, the cell is **wild land**: a high mountain or land behind one. It has no "Empty cell" sign and nobody can build a place there. Track can still cross it.
+- A raw Silent Rift or Twin Rift lets nothing through. They are only put where all other cells can still be reached without crossing them.
+- Water stays where it is, and so does its shore. No spot that needs work lies there.
+- The grid is an estimate. Some cells still need a clever track.
+- Chosen while building, for the owner to review: no spot lies more than 70 m above the plain, the limits of a pass, and that the search for an [old road](#old-roads) gives up after a fixed number of steps. A place can stay without an old road because of that.
+
+Not included: bridges, tunnels and moving a place later.
+
+#### Places of the player
+
+- A click on the spot of an empty cell offers a farm (60 t of steel), a coal or iron mine (100 t), an oil well (120 t) or a steelworks (250 t). "Empty cell" is written there.
+- It stands on that spot, which is level from the start. Land that the player shaped there, track or freight yards can be in the way.
+- It works like every other place of its kind. It trades, uses supplies, takes cards and can offer contracts.
+- It cannot be removed.
+
+#### Strange goods
+
+Goods change because of the way a train takes. Each trip through a controlled Changing Rift moves them one step.
+
+| Good | Made from | Used for | Wagon |
+| --- | --- | --- | --- |
+| Black glass | Coal | Silent Rifts, and cities from step 11 on | Open |
+| Cold light | Black glass and raw oil on the same train | Cities from step 14 on, and holding the Wanderer | Open |
+| Skyiron | Iron ore | Leaden Rifts and better locomotives | Open |
+| Raw oil | Oil wells, which need food like mines | Cold light | Tank |
+| Ichor | Titan wrecks in Silent Rifts, and the Wanderer | Twin Rifts and the best locomotive | Tank |
+
+- Cold light needs raw oil, so that a loop of track with nothing but coal cannot make it. The trip uses up 1 t of oil for each tonne of black glass.
+- One trip too many turns cold light and skyiron into scrap. Black glass without enough raw oil becomes scrap too.
+- All other goods pass through unchanged.
+
+#### New places
+
+- A **Titan wreck** is the station of a Silent Rift. It uses black glass and gives 2 t of ichor for each tonne. It never runs out. The wrecks outside Rifts give only scrap.
+- The **engine works** keeps the steel, skyiron and ichor that trains bring and builds a locomotive when the player orders it. The locomotive joins the spare parts.
+
+| Locomotive | Costs | Better at |
+| --- | --- | --- |
+| Skyiron engine | 30 t of steel and 30 t of skyiron | 4 more wagons, and hills slow it half as much |
+| Ichor engine | 30 t of skyiron and 20 t of ichor | One and a half times as fast |
+
+- All of them burn coal. The diesel from steel and petrol is left out, because petrol does not exist yet.
+
+#### The Wanderer
+
+A house on legs that gives ichor for food and changes its place. It appears when a Silent Rift gets its first supplies.
+
+- It only gives. It never damages track or stops trains, and it is never needed to win.
+- It moves to one of the four closest empty cells every 60 days. The map shows the next cell 10 days ahead.
+- Cold light holds it for 30 more days. The first time costs 20 t, the second 40 t and so on. That starts again after it has moved.
+- There is one on a map.
+
+#### Chosen while building
+
+These rules were needed to finish the work. **The owner has not seen them.** Each can be changed.
+
+- An effect counts while any part of a train is inside. Speeds multiply with the slope, and no train is slower than a tenth of its top speed. A loaded train in a raw Leaden Rift goes at a quarter of its speed.
+- Goods change when the front of the train leaves the Rift, so once on each trip. A raw Changing Rift leaves skyiron, black glass and cold light alone.
+- A closed Rift stops a train at the edge or in front of the portal. One that can no longer brake drives in. A waiting train may already occupy the block in front of it.
+- Track goes through a portal if it ends within 10 m of the middle of both Rifts. Both ends then belong to one block. No other track can join there and no depot fits.
+- The station stands about 60 m inside the Rift, at a level place chosen with the world. A Titan wreck stands only 20 m inside with level ground beyond the edge, because its freight yard has to be outside. Trains cannot bring supplies into a closed Silent Rift. Only a People card builds it, and that card counts for the goal. Track there has to be removed first.
+- One card is enough for ever. A station takes no other cards and offers no contracts.
+- The city needs strange goods only after step 10, so the usual goal of ten can be reached without Rifts.
+- The Wanderer can stand on track of the player without harm. The player cannot build a place in the cell where it goes next.
+- Prices of places and locomotives.
+
+Not included: Rifts that grow, move or appear during a game, more than one pair of Twin Rifts, a warning before supplies run out, and removing a station.
 
 ## 3. Map actors and ownership
 
@@ -323,7 +467,7 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 - Around it lie plots of 16 m. A place takes those that are easiest to reach from its middle, where 1 m up or down counts as much as 20 m on the level. It leaves out rock, water and its own roads and slag.
 - On a slope a place is long and narrow and bends with the hill.
 - A place is never a neat circle. Some ground is easier to cross than other ground, which gives it arms and bays. Buildings stand close together near the middle and get rarer farther out, with single ones at the edge. The owner asked for this on 2026-12-27.
-- On slopes buildings stand in rows on steps 3 m high, with walls and stairs between them. The middle stands on level ground with a steep edge. Only the picture shows these steps. The rules read the natural land.
+- On slopes buildings stand in rows on steps 3 m high, with walls and stairs between them. Only the picture shows these steps. The level ground below the middle is [real land](#a-spot-in-every-cell).
 - Track, freight yards, depots and signals may stand on outskirts. The buildings in the way disappear, which costs nothing, and return when the track is removed. Production does not change.
 - The layout is fixed when the world begins and is never saved. A city uses more of it with each step of growth.
 

@@ -34,6 +34,9 @@ internal sealed class ActorModels
         ActorKind.Steelworks => [new(-33, 39.5f, -12), new(-33.5f, 33.5f, -1)],
         ActorKind.Farm => [new(15.6f, 11.8f, -14)],
         ActorKind.Homestead => [new(17.4f, 25.6f, -17.5f)],
+        ActorKind.OilWell => [new(24, 19.5f, -20)],
+        ActorKind.EngineWorks => [new(-27, 31.5f, -20), new(-18, 27.5f, -22)],
+        ActorKind.Wanderer => [new(-7, 25, 2)],
         _ => []
     };
 
@@ -54,6 +57,14 @@ internal sealed class ActorModels
             case ActorKind.Farm: m.Farm(); break;
             case ActorKind.Homestead: m.Homestead(); break;
             case ActorKind.ScrapPile: m.ScrapPile(); break;
+            case ActorKind.OilWell: m.OilWell(); break;
+            case ActorKind.EngineWorks: m.EngineWorks(); break;
+            case ActorKind.SwiftStation: m.SwiftStation(); break;
+            case ActorKind.ChangingStation: m.ChangingStation(); break;
+            case ActorKind.LeadenStation: m.LeadenStation(); break;
+            case ActorKind.TitanWreck: m.TitanWreck(); break;
+            case ActorKind.PortalStation: m.PortalStation(); break;
+            case ActorKind.Wanderer: m.Wanderer(); break;
             default: m.Wreck(); break;
         }
         return m.s.Both(true);
@@ -365,6 +376,177 @@ internal sealed class ActorModels
         }
         Clutter((12, -20, 5), (-14, 30, 4), (0, 8, 4));
         Boulders(5, p.Rock);
+    }
+
+    private void OilWell()
+    {
+        // A wooden tower over the hole, and a beam that nods beside it.
+        Lattice(-10, -8, 6.5f, 1.8f, 30, 6, p.Planks[1], 0.5f);
+        s.Box(-10, 30.4f, -8, 5, 0.8f, 5, p.Planks[0], Stuff.Wood, 0.14f);
+        s.Limb(new(-10, 0, -8), new(-10, 28, -8), 0.35f, 0.35f, Dark, Stuff.Metal, 6, 0.1f);
+        Rings(-10, -8, 21, [(8, -0.2f, p.Earth[1]), (6, 0.7f, Slag), (3, 0.9f, Coal)]);
+        Beam(new(8, 0, 6), new(10, 9, 6), 1, p.Planks[1]);
+        Beam(new(13, 0, 6), new(10, 9, 6), 1, p.Planks[1]);
+        Beam(new(1, 10.8f, 6), new(19, 7.6f, 6), 1.5f, p.Sheets[2]);
+        s.Box(1, 9.4f, 6, 2, 4.4f, 2.2f, p.Sheets[2], Stuff.Rust, 0.18f);
+        s.Limb(new(1, 0, 6), new(1, 8, 6), 0.18f, 0.18f, Dark, Stuff.Metal, 5, 0.08f);
+        Wheel(new(19, 3.6f, 7.6f), 0, 3);
+        // Round tanks and the pipes to them.
+        foreach (var (x, z, h) in new[] { (24f, 22f, 8f), (15f, 27f, 6.5f), (-26f, 18f, 9f) })
+        {
+            s.Tube(Sketch.At(x, h / 2, z), 4.4f, 4.4f, h, p.Sheets[0], Stuff.Rust, 13, 0.19f);
+            s.Tube(Sketch.At(x, h + 0.7f, z), 4.5f, 0.6f, 1.4f, p.Sheets[2], Stuff.Rust, 13, 0.16f);
+        }
+        Pipe(0.5f, p.Sheets[2], new(-10, 1.4f, -8), new(-10, 1.4f, 18), new(-22, 1.4f, 18));
+        Pipe(0.5f, p.Sheets[2], new(-10, 1.4f, 10), new(12, 1.4f, 27));
+        Gable(20, -16, 0.1f, 14, 8, 5, p.Planks[0], Stuff.Wood, 0.6f, 2, 1);
+        Stack(24, -20, 17, 1);
+        Shacks((-28, -20, 0.6f), (-30, -2, 1.3f), (32, 2, -1.2f));
+        Clutter((-18, 28, 5), (4, -24, 4), (30, 12, 4));
+    }
+
+    // A long hall with tall windows, a crane before it and a locomotive half built under the open sky.
+    private void EngineWorks()
+    {
+        Gable(-4, -12, 0, 36, 15, 11, p.Brick, Stuff.Brick, 0.5f, 4, 3);
+        Gable(-24, 10, Mathf.Pi / 2, 16, 10, 7, p.Planks[0], Stuff.Wood, 0.6f, 2);
+        Stack(-27, -20, 29, 1.7f);
+        Stack(-18, -22, 25, 1.4f);
+        // Two rails with a frame, a boiler and wheels.
+        foreach (float z in new[] { 22f, 24 }) s.Box(8, 0.4f, z, 34, 0.35f, 0.4f, Dark, Stuff.Metal, 0.1f);
+        s.Box(8, 1.8f, 23, 15, 0.9f, 3.2f, p.Sheets[2], Stuff.Rust, 0.16f);
+        s.Tube(Sketch.At(10, 4, 23, roll: Mathf.Pi / 2), 1.8f, 1.8f, 9, "8f86b0", Stuff.Metal, 12, 0.17f);
+        for (int i = 0; i < 4; i++) foreach (float z in new[] { 21.2f, 24.8f }) Wheel(new(3 + i * 3.4f, 1.6f, z), 0, 1.5f);
+        foreach (float x in new[] { -4f, 20 })
+        {
+            foreach (float z in new[] { 15f, 31 }) Beam(new(x, 0, z), new(x, 14, z), 0.9f, p.Sheets[2]);
+            Beam(new(x, 14, 14), new(x, 14, 32), 1.1f, p.Sheets[2]);
+        }
+        foreach (float z in new[] { 15f, 31 }) Beam(new(-5, 14.5f, z), new(21, 14.5f, z), 0.9f, p.Sheets[1]);
+        Beam(new(9, 15, 14), new(9, 15, 32), 1.4f, p.Sheets[0]);
+        s.Limb(new(9, 14.4f, 23), new(9, 7, 23), 0.12f, 0.12f, Dark, Stuff.Metal, 4, 0.07f);
+        s.Box(9, 6.6f, 23, 1.6f, 0.9f, 1, Dark, Stuff.Metal, 0.1f);
+        for (int i = 0; i < 5; i++) Wheel(new(28, 1.7f, -8 + i * 2.4f), Mathf.Pi / 2, 1.7f);
+        Hopper(30, 10, p.Sheets[0]);
+        Shacks((-32, 26, 0.5f), (32, -24, -0.6f));
+        Clutter((-12, 30, 5), (26, -18, 5), (-34, -4, 4));
+    }
+
+    // Every station stands on a round slab with a ring of sheets and has a small house. Its machine differs.
+    private void Station(float lit)
+    {
+        Rings(0, 0, 31, [(17, -0.2f, p.Concrete[1]), (15.5f, 1.2f, p.Concrete[2]), (14, 1.3f, p.Concrete[2])], 1);
+        for (int i = 0; i < 10; i++)
+        {
+            float a = i * Mathf.Tau / 10;
+            if (i != 2) s.Box(Sketch.At(MathF.Cos(a) * 14.6f, 2.4f, MathF.Sin(a) * 14.6f, -a + Mathf.Pi / 2), new(5, 2.6f, 0.5f), s.Pick(p.Sheets), Stuff.Rust, 0.14f);
+        }
+        Gable(-24, 8, 0.4f, 9, 6, 4, p.Planks[0], Stuff.Wood, 0.7f, (int)lit);
+        Tall(22, -14, 5, 5, 8, p.Planks[2], Stuff.Wood);
+        Shacks((24, 14, -0.8f));
+        Pipe(0.45f, p.Sheets[2], new(-20, 1.6f, 5), new(-14, 2.4f, 2), new(-4, 2.4f, 0));
+        Clutter((14, 24, 4), (-14, -24, 4));
+        Wires((-20, 6, 6), (0, 0, 14), (22, -14, 10));
+    }
+
+    // Three wheels of sails on a tall mast, for the wind that never stops.
+    private void SwiftStation()
+    {
+        Station(2);
+        Lattice(0, 0, 4, 1.2f, 26, 5, p.Sheets[2], 0.5f);
+        foreach (var (y, r, turn) in new[] { (12f, 5f, 0.3f), (20f, 6.5f, 1.2f), (28f, 5f, 2.1f) }) s.Within(new Transform3D(new Basis(Vector3.Up, turn), new(0, y, 0)), () =>
+        {
+            for (int i = 0; i < 7; i++)
+            {
+                float a = i * Mathf.Tau / 7;
+                s.Box(Sketch.At(MathF.Cos(a) * r * 0.6f, MathF.Sin(a) * r * 0.6f, 2.2f, roll: a), new(r * 0.8f, r * 0.34f, 0.2f), p.Trim, Stuff.Plaster, 0.13f);
+            }
+            s.Tube(new(new Basis(Vector3.Right, Mathf.Pi / 2), new(0, 0, 1.4f)), 0.8f, 0.8f, 3, Dark, Stuff.Metal, 8, 0.12f);
+        });
+    }
+
+    // Two halves that do not fit: a round boiler on one side and a crooked crystal on the other.
+    private void ChangingStation()
+    {
+        Station(1);
+        s.Tube(Sketch.At(-3.4f, 7, 0), 4.4f, 4.4f, 11, p.Sheets[0], Stuff.Rust, 14, 0.2f);
+        s.Tube(Sketch.At(-3.4f, 13.4f, 0), 4.4f, 1.6f, 2.4f, p.Sheets[2], Stuff.Rust, 14, 0.17f);
+        foreach (var (x, h, lean) in new[] { (4f, 18f, -0.18f), (7.4f, 12f, -0.42f), (3f, 9f, 0.16f) }) s.Tube(Sketch.At(x, h / 2, x == 3 ? 5 : -1, roll: lean), 2.2f, 0.2f, h, "7a5f94", Stuff.Glass, 6, 0.18f);
+        foreach (float y in new[] { 5f, 9.5f }) Pipe(0.5f, p.Sheets[1], new(-3, y, 4), new(1, y + 1, 5), new(5, y, 1));
+    }
+
+    // A heavy bell hung low between four legs that lean in.
+    private void LeadenStation()
+    {
+        Station(1);
+        foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 }) Beam(new(a * 10, 1, b * 10), new(a * 2, 21, b * 2), 1.6f, p.Sheets[2]);
+        s.Box(0, 21.6f, 0, 7, 1.6f, 7, p.Sheets[2], Stuff.Rust, 0.2f);
+        s.Tube(Sketch.At(0, 9, 0), 6, 3.6f, 9, "5a5866", Stuff.Metal, 14, 0.24f);
+        s.Tube(Sketch.At(0, 14.4f, 0), 3.6f, 1.2f, 2, "5a5866", Stuff.Metal, 14, 0.18f);
+        foreach (float x in new[] { -1f, 1 }) s.Limb(new(x, 15, 0), new(x, 21, 0), 0.35f, 0.35f, Dark, Stuff.Metal, 5, 0.1f);
+    }
+
+    // Two pillars that carry a tilted ring of dark sheets.
+    private void PortalStation()
+    {
+        Station(3);
+        const int n = 16;
+        s.Within(Sketch.At(0, 15, 0, 0.5f, 0.12f), () =>
+        {
+            Vector3 P(int i, float r) => new(MathF.Cos(i * Mathf.Tau / n) * r, MathF.Sin(i * Mathf.Tau / n) * r, 0);
+            for (int i = 0; i < n; i++) if (i != 3) s.Limb(P(i, 10), P(i + 1, 10), 1.3f, 1.3f, i % 4 == 0 ? p.Sheets[2] : "4c5a80", Stuff.Metal, 6, 0.18f);
+            for (int i = 0; i < n; i += 4) s.Limb(P(i, 10), P(i, 13), 0.7f, 0.2f, p.Sheets[1], Stuff.Rust, 5, 0.12f);
+        });
+        foreach (int side in new[] { -1, 1 }) Beam(new(side * 9.5f, 1, -side * 5), new(side * 7, 9, -side * 3.6f), 1.8f, p.Concrete[2]);
+    }
+
+    // What is left of a giant of bone and iron: ribs, a skull half in the ground and a hand. Scaffolds of the people lean on it.
+    private void TitanWreck()
+    {
+        const string bone = "c9c0b4", bone2 = "aba398";
+        Rings(-4, 0, 41, [(30, -0.2f, p.Earth[1]), (23, 1.6f, p.Earth[0]), (17, 1.8f, p.Earth[0])], 0.6f);
+        s.Limb(new(-24, 2, 0), new(14, 3.4f, 0), 2.2f, 1.6f, bone2, Stuff.Plaster, 8, 0.2f);
+        for (int i = 0; i < 7; i++)
+            foreach (int side in new[] { -1, 1 })
+            {
+                float x = -22 + i * 5, h = 15 + 5 * MathF.Sin(i * 0.52f), z = side * (8.5f + MathF.Sin(i * 0.5f) * 3);
+                if (i == 4 && side > 0) { s.Limb(new(x, 3, 0), new(x, 6, z), 1, 0.8f, bone, Stuff.Plaster, 6, 0.16f); continue; }
+                s.Limb(new(x, 3, 0), new(x + 0.6f, h * 0.55f, z), 1.1f, 0.95f, bone, Stuff.Plaster, 6, 0.17f);
+                s.Limb(new(x + 0.6f, h * 0.55f, z), new(x + 1.6f, h, z * 0.45f), 0.95f, 0.3f, bone, Stuff.Plaster, 6, 0.17f);
+            }
+        // The skull with dark sockets under an iron helmet.
+        s.Tube(Sketch.At(23, 5, 0, roll: 0.25f), 8, 6.4f, 9, bone, Stuff.Plaster, 12, 0.22f);
+        s.Tube(Sketch.At(22, 11, 0, roll: 0.25f), 7.4f, 2.6f, 5, p.Sheets[2], Stuff.Rust, 12, 0.2f);
+        foreach (int side in new[] { -1, 1 }) s.Box(Sketch.At(29.6f, 6.4f, side * 2.9f, roll: 0.25f), new(1.4f, 2.6f, 2.8f), Dark, Stuff.Plain, 0.16f);
+        for (int i = 0; i < 4; i++) s.Limb(new(6 + i * 2.6f, 0, 22), new(5 + i * 3.2f, 7 - MathF.Abs(i - 1.5f), 27), 1, 0.4f, bone, Stuff.Plaster, 5, 0.15f);
+        Lattice(-8, -17, 3, 2.6f, 14, 4, p.Planks[1], 0.4f);
+        Bridge(new(-8, 12, -14), new(-6, 11, -4), 2.4f);
+        s.Tube(Sketch.At(-26, 4, 20), 3.6f, 3.6f, 8, "c9b45c", Stuff.Glass, 12, 0.18f);
+        s.Tube(Sketch.At(-26, 8.4f, 20), 3.8f, 3.8f, 0.8f, Dark, Stuff.Metal, 12, 0.14f);
+        Pipe(0.5f, p.Sheets[2], new(-18, 4, 2), new(-22, 5, 10), new(-26, 6, 17));
+        Shacks((-14, 26, 0.3f), (14, -22, -0.7f));
+        Clutter((-30, -16, 5), (28, 18, 5));
+    }
+
+    // A house on four long legs, with a stove that never goes out.
+    private void Wanderer()
+    {
+        foreach (int a in new[] { -1, 1 })
+            foreach (int b in new[] { -1, 1 })
+            {
+                Vector3 hip = new(a * 6, 13, b * 4), knee = new(a * 13, 17 + a * b, b * 9), foot = new(a * (15 + b), 0.6f, b * 13);
+                s.Limb(hip, knee, 1.2f, 1, p.Sheets[2], Stuff.Rust, 7, 0.18f);
+                s.Limb(knee, foot, 1, 0.6f, p.Sheets[1], Stuff.Rust, 7, 0.17f);
+                s.Tube(Sketch.At(knee.X, knee.Y, knee.Z), 1.5f, 1.5f, 2.2f, Dark, Stuff.Metal, 9, 0.14f);
+                s.Tube(Sketch.At(foot.X, 0.4f, foot.Z), 2.4f, 1.4f, 1.2f, Dark, Stuff.Metal, 9, 0.15f);
+            }
+        s.Box(0, 12.5f, 0, 17, 3, 11, p.Sheets[2], Stuff.Rust, 0.22f);
+        s.Within(Sketch.At(0, 13.8f, 0), () => Gable(0, 0, 0, 14, 8, 5, p.Planks[0], Stuff.Wood, 0.8f, 3, 0, false));
+        s.Tube(Sketch.At(-7, 21, 2), 0.9f, 0.7f, 7, Dark, Stuff.Metal, 9, 0.13f);
+        foreach (float x in new[] { -3f, 2, 6 }) s.Limb(new(x, 11, 5.4f), new(x, 6.5f, 5.4f), 0.1f, 0.1f, Dark, Stuff.Metal, 4, 0.06f);
+        s.Box(-3, 5.8f, 5.4f, 2, 1.6f, 2, p.Planks[1], Stuff.Wood, 0.12f);
+        s.Tube(Sketch.At(2, 5.6f, 5.4f), 0.9f, 0.9f, 1.8f, "c9b45c", Stuff.Glass, 9, 0.1f);
+        s.Box(6, 6, 5.4f, 0.8f, 1, 0.8f, Glow, Stuff.Glow);
     }
 
     // A war machine on tracks that broke in two and sank into the ground. People live below its hull.

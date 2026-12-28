@@ -37,16 +37,18 @@ public partial class BuildOverlay : Node2D
     public void Mark(IEnumerable<(RailPose Pose, double Height)> places) => marks = [.. places.Select(p => Lift(p.Pose, p.Height))];
     // The borders of the ground of actors, in pairs of ends. A yard serves an actor if its middle stands inside, and nobody shapes
     // the land there. Only the height of the lines changes with the land.
-    private (Industry Industry, int Actors, (double X, double Y)[] Ends)? flat;
+    private (Industry Industry, long Actors, (double X, double Y)[] Ends)? flat;
     private (Relief Land, Vector3[] Ends)? borders;
     private bool bordered;
     public void Borders(Railway? railway)
     {
         bordered = railway != null;
         if (railway?.Industry is not { } industry) return;
-        if (flat is not { } known || known.Industry != industry || known.Actors != industry.Actors.Length)
+        // The Wanderer takes its ground with it.
+        long actors = industry.Actors.Sum(a => a.Id * 1_000_003L + a.X * 31L + a.Y);
+        if (flat is not { } known || known.Industry != industry || known.Actors != actors)
         {
-            flat = known = (industry, industry.Actors.Length, [.. industry.Actors.SelectMany(a => industry.GroundOf(a).Border()).SelectMany(l => new[] { l.From, l.To })]);
+            flat = known = (industry, actors, [.. industry.Actors.SelectMany(a => industry.GroundOf(a).Border()).SelectMany(l => new[] { l.From, l.To })]);
             borders = null;
         }
         if (borders?.Land == railway.Land) return;

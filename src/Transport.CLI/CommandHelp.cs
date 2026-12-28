@@ -30,6 +30,7 @@ internal static class CommandHelp
                 "\n--hills none|few|medium|many sets how much of that flat land rises into gentle hills up to 25 m high. About 100, 60, 20 or 11% of it stays level. Default medium. Pine Crossing has none." +
                 "\n--lakes none|few|medium|many sets how much of the flat land is water, about 0, 3, 6 or 12%. Default medium. Nobody can build on water. Pine Crossing has none." +
                 "\n--craters none|few|medium|many sets how many craters the land has outside mountains and lakes. Default medium. Few is half and many is one and a half times as many." +
+                "\n--rifts none|few|medium|many sets how many Rifts a world with --game has. Default medium. Few is six, medium seven and many ten, if the land has room. A goal above 10 needs them." +
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +
                 $"\n--step M ({Defaults.Step}), --step-angle DEGREES ({Defaults.StepAngle}), the steps of straight and curved track. The angle divides 90." +
                 $"\n--beside M ({Defaults.Beside}), the distance between tracks laid with track beside and track double. It is greater than the clearance." +
@@ -46,7 +47,7 @@ internal static class CommandHelp
             new("report show", "FILE", "Show a report in words. Use world load to open the game inside it.", "report show problem.json")
         ]),
         ("Land", [
-            new("land show", "X Y", "Show how high the land is at a place, in metres above the plain, how high it is by nature, whether it is mountain rock or water, how easy the natural land is to build on, and on whose ground it is.", "land show -7600 -8000"),
+            new("land show", "X Y", "Show how high the land is at a place, in metres above the plain, how high it is by nature, whether it was made level when the world was created, whether it is mountain rock or water, how easy the natural land is to build on, and on whose ground it is.", "land show -7600 -8000"),
             new("land higher", "X Y [SIZE]", $"Raise the land by one step of a round brush with its middle at X Y. SIZE is how wide it is, {string.Join(", ", Railway.BrushSizes)} m. Default {Railway.UsualBrush}." +
                 "\nThe land in the middle moves by 0.5 m and less and less towards the edge. Repeat the command to go on." +
                 $"\nNo land gets more than {railway.Rules.MaxDigging} m higher or lower than its natural height, and the brush never makes a slope steeper than half a metre on every metre." +
@@ -102,12 +103,21 @@ internal static class CommandHelp
         ]),
         ("Places, contracts and cards", [
             new("actor list", "", $"List places with what they take and give, what they make a day and their stock.\nA city grows each time everything that it needs has arrived, and each step makes one People card.\nneeds_t shows what has arrived for this step. next_step_adds shows what the city will need as well after it.\nThe homestead is yours. It makes a little food, and all that you build is paid with what lies there. A freight yard on its ground unloads into it and loads from it."),
+            new("rift list", "", $"List the Rifts, cells of the world where the laws of nature are broken. effect tells what each does now and when_controlled what it could do." +
+                $"\nstage is raw without a station, controlled while the station has supplies, and empty when they have run out. An empty Rift acts like a raw one." +
+                $"\nstation_at is where a People card would build the station and supplies what it needs, {Industry.StationUse} t a day. A yard there can bring it. It holds {Industry.StationRoom} t." +
+                "\nTrack that ends in the middle of a Twin Rift goes on in the middle of the other one of the pair." +
+                $"\nThe Wanderer comes when the station of a Silent Rift gets its first supplies. It gives ichor for food and moves every {Industry.WandererDays} days. next is known {Industry.WandererSeen} days before. Bring it cold light and it stays {Industry.HoldDays} days longer."),
+            new("cell list", "", "List all cells of the world with what stands in them. Each place has a cell of its own, and some cells are empty.\nspot is where its place stands or can be built. It is level, has room for a freight yard and can be reached from the homestead.\nuse is place, empty, wild for land where no place can stand, or rim for cells around the region of the places.\nbuild tells which places you can build in an empty one now, and reason why a farm is not possible."),
+            new("place build", "KIND CELL", $"Build a place at the spot of an empty cell. It works like every other place of its kind. KIND and its price in steel: {string.Join(", ", Industry.Plans.Select(p => $"{p.Kind.ToString().ToLowerInvariant()} {p.Steel} t"))}. An oil well needs a world with Rifts.", "place build farm 20"),
+            new("engine list", "", "List the better locomotives with what they cost and why the engine works cannot build them now. Bring it the goods first."),
+            new("engine build", "skyiron|ichor", "Let the engine works turn goods that lie there into a locomotive. It joins your spare parts. Use train attach to give it to a train.", "engine build skyiron"),
             new("debug goods", "", $"For testing only. Put {Railway.TestGoods} t of every resource into your homestead. The final game will not have it."),
             new("contract list", "", "List contracts that are offered, taken and completed. A new one comes about every 10 minutes."),
             new("contract accept", "N", "Take contract N. Only what arrives from now on counts. The place pays as usual, and a completed contract lets you choose one of three cards.", "contract accept 1"),
             new("card list", "", "List the cards in your hand and the three to choose from."),
             new("card take", "N", "Take card N of the three on offer into your hand.", "card take 1"),
-            new("card play", "N depot DEPOT [open|covered|flat] | actor ACTOR", "Play card N of your hand on a depot or a place. Better equipment and People go on a place and all others on a depot.\nWith the card Wagons choose their kind.", "card play 1 depot 1")
+            new("card play", "N depot DEPOT [open|covered|flat|tank] | actor ACTOR | rift RIFT", "Play card N of your hand on a depot, a place or a Rift. Better equipment and People go on a place and all others on a depot. People can also go on a Rift, which gets a station.\nWith the card Wagons choose their kind.", "card play 1 depot 1")
         ]),
         ("Freight yards, depots and trains", [
             new("yard add", "X Y", $"Place a freight yard beside track within {railway.YardReach} m of X Y. It is {Yard.Length} m long, {Yard.Width} m wide and needs nearly level ground. Your goods lie on the side of X Y." +
@@ -120,11 +130,11 @@ internal static class CommandHelp
             new("depot remove", "N", "Remove an empty depot. No train may be using the track there.", "depot remove 1"),
             new("depot list", "", "List depots with their numbers and the trains inside."),
             new("train create", "DEPOT", "Create an empty train in a depot. Trains are numbered from 1.", "train create 1"),
-            new("train attach", "N locomotive|open|covered|flat [COUNT]", $"Add a locomotive or wagons to a train parked in a depot. A train has at most one locomotive." +
-                $"\nOpen wagons carry coal, iron and scrap, covered ones food and flat ones steel. Each holds {Industry.WagonLoad} t." +
+            new("train attach", "N locomotive|skyiron|ichor|open|covered|flat|tank [COUNT]", $"Add a locomotive or wagons to a train parked in a depot. A train has at most one locomotive." +
+                $"\nOpen wagons carry coal, iron, scrap, black glass, cold light and skyiron, covered ones food, flat ones steel and tank wagons oil and ichor. Skyiron and ichor are better locomotives from the engine works. Each wagon holds {Industry.WagonLoad} t." +
                 $"\nIn the complete game a wagon costs {Railway.WagonSteel} t and a locomotive {Railway.LocomotiveSteel} t of steel from your homestead. Spare ones from cards are used first." +
                 $"\nEach vehicle takes up {railway.Rules.VehicleLength} m. COUNT is for wagons and defaults to 1.", "train attach 1 open 4"),
-            new("train detach", "N locomotive|open|covered|flat [COUNT]", "Take a locomotive or wagons off a train parked in a depot. The steel goes to your homestead. Cargo that no longer fits is lost.", "train detach 1 open"),
+            new("train detach", "N locomotive|open|covered|flat|tank [COUNT]", "Take a locomotive of any kind or wagons off a train parked in a depot. A skyiron or ichor engine goes to your spare parts. The steel goes to your homestead. Cargo that no longer fits is lost.", "train detach 1 open"),
             new("train send", "N DEPOT", "Send a train to a depot, where it parks. Its route is on hold until train start. A parked train leaves when the first block is free.", "train send 1 2"),
             new("train route", "N [STOP STOP ...]", "Give a train the yards that it visits again and again. Omit them to clear the route." +
                 "\nA STOP is the number of a yard with what to unload and load there, for example 2-food+coal." +

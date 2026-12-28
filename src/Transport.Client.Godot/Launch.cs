@@ -22,7 +22,7 @@ public partial class Main
         static float Number(string text) => float.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
         uint? seed = After("--seed") is { } given ? uint.Parse(given) : null;
         // What new worlds are like: --mountains flat, low, medium or tall, and none, few, medium or many for the others.
-        (mountains, hills, lakes, craters) = (After("--mountains") ?? mountains, After("--hills") ?? hills, After("--lakes") ?? lakes, After("--craters") ?? craters);
+        (mountains, hills, lakes, craters, riftAmount) = (After("--mountains") ?? mountains, After("--hills") ?? hills, After("--lakes") ?? lakes, After("--craters") ?? craters, After("--rifts") ?? riftAmount);
 
         // Development tools: --mountain-workshop low, medium or tall, and --crater-workshop. --design FILE starts from a saved design.
         string? shop = OS.IsDebugBuild() ? After("--mountain-workshop") : null;
@@ -54,6 +54,15 @@ public partial class Main
         }
         // For pictures of the window of a train: --train N.
         if (After("--train") is { } shown) inspector.Choose(int.Parse(shown), null);
+        // For pictures of other windows: --window actor, rift or cell and its number.
+        int window = Array.IndexOf(args, "--window");
+        if (window >= 0)
+        {
+            int number = int.Parse(args[window + 2]);
+            if (args[window + 1] == "rift") inspector.Choose(null, null, rift: number);
+            else if (args[window + 1] == "cell") inspector.Choose(null, null, cell: number - 1);
+            else inspector.Choose(null, null, number);
+        }
         // For pictures of one place: --view X Z HEIGHT.
         int view = Array.IndexOf(args, "--view");
         if (view >= 0) Look(int.Parse(args[view + 1]), int.Parse(args[view + 2]), Number(args[view + 3]));
