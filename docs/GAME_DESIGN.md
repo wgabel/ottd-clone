@@ -264,6 +264,7 @@ Every Rift is in one of three states:
 - Cells are laid first, and then every cell gets [a spot for a place](#a-spot-in-every-cell). That spot can be anywhere in the cell. The places of a new world are put on such spots.
 - **Places spread out.** Approved by the owner on 2026-12-28. The homestead gets a random cell with good land. Then each kind in turn looks at the half of the free cells that lies farthest from all places so far and takes the one [that suits it best](#why-a-place-is-where-it-is). The first coal mine takes the best of the three cells closest to the homestead. The owner approved this looser rule on 2026-12-28. The economy may have to follow, because first lines are longer.
 - The middles are saved with the world. The sides follow from them.
+- [Lines on the land](VISUAL_STYLE.md#region-lines) show the sides. Approved by the owner on 2026-12-28.
 
 #### A spot in every cell
 
