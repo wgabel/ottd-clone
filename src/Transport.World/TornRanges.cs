@@ -14,11 +14,14 @@ public sealed record TornRecipe : LandRecipe
     // How far the crest sinks between two peaks, as a share of its height.
     public double Passes { get; init; } = 0.25;
 
-    // Domain warping. Bend moves the land to the side by about so many metres at most, in shapes of the given size.
+    // Domain warping. Bend moves the land to the side by about so many metres at most, in shapes of the given size. It bends the whole
+    // range. Folds do the same in smaller shapes, which bends every ridge and ravine.
     public bool Warped { get; init; } = true;
     public double Bend { get; init; } = 1900;
     public double BendSize { get; init; } = 4600;
-    public double Ragged { get; init; } = 130;
+    public double Folds { get; init; } = 420;
+    public double FoldSize { get; init; } = 1500;
+    public double Ragged { get; init; } = 110;
 
     public bool Rough { get; init; } = true;
     public double Roughness { get; init; } = 60;
@@ -28,16 +31,18 @@ public sealed record TornRecipe : LandRecipe
     public bool Tears { get; init; } = true;
     public double Amount { get; init; } = 0.6;
     public double Into { get; init; } = 0.5;
-    public double Beyond { get; init; } = 0.3;
-    public double Forks { get; init; } = 0.35;
+    public double Beyond { get; init; } = 0.5;
+    public double Forks { get; init; } = 0.7;
+    // How far ravines wind from side to side on their own, in metres.
+    public double Winding { get; init; } = 90;
     // How uneven the edges are, in metres.
-    public double Edges { get; init; } = 26;
+    public double Edges { get; init; } = 16;
 
     // All tears are ravines. The owner removed chasms without a visible bottom on 2026-12-28.
     // Sides rise by so many percent on average, and by almost twice as many at the top. Too steep land is rock, where nothing grows.
-    public double RavineDepth { get; init; } = 60;
-    public double RavineFloor { get; init; } = 70;
-    public double RavineSides { get; init; } = 60;
+    public double RavineDepth { get; init; } = 40;
+    public double RavineFloor { get; init; } = 18;
+    public double RavineSides { get; init; } = 110;
     public double Growth { get; init; } = 1;
 
     // Trees end at this height, and land steeper than this many percent is rock, sooner high up.
@@ -147,9 +152,9 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
     {
         if (!recipe.Warped) return (x, y);
         // More than this would fold the land over itself.
-        double bend = Math.Min(recipe.Bend, 0.42 * recipe.BendSize);
-        return (x + bend * Wave(x, y, recipe.BendSize, 1) + recipe.Ragged * Wave(x, y, 640, 2) + 0.4 * recipe.Ragged * Wave(x, y, 270, 3),
-                y + bend * Wave(x, y, recipe.BendSize, 4) + recipe.Ragged * Wave(x, y, 640, 5) + 0.4 * recipe.Ragged * Wave(x, y, 270, 6));
+        double bend = Math.Min(recipe.Bend, 0.42 * recipe.BendSize), fold = Math.Min(recipe.Folds, 0.3 * recipe.FoldSize);
+        return (x + bend * Wave(x, y, recipe.BendSize, 1) + fold * Wave(x, y, recipe.FoldSize, 7) + recipe.Ragged * Wave(x, y, 640, 2) + 0.4 * recipe.Ragged * Wave(x, y, 270, 3),
+                y + bend * Wave(x, y, recipe.BendSize, 4) + fold * Wave(x, y, recipe.FoldSize, 8) + recipe.Ragged * Wave(x, y, 640, 5) + 0.4 * recipe.Ragged * Wave(x, y, 270, 6));
     }
 
     private Range Raise(long i, long j)
@@ -166,7 +171,7 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
             // The highest peaks stand in the middle.
             double at = 2.0 * k / (peaks - 1) - 1, height = recipe.Height * (0.45 + 0.55 * (1 - at * at)) * luck.Between(0.7, 1);
             bool first = k == 0, last = k == peaks - 1;
-            double u = at * length / 2 + (first || last ? 0 : luck.Between(-0.2, 0.2) * recipe.PeakDistance), v = luck.Between(-0.08, 0.08) * recipe.PeakDistance;
+            double u = at * length / 2 + (first || last ? 0 : luck.Between(-0.2, 0.2) * recipe.PeakDistance), v = luck.Between(-0.32, 0.32) * recipe.PeakDistance;
             double px = x + u * ax - v * ay, py = y + u * ay + v * ax;
             if (before is { } b) crests.Add(new(b.X, b.Y, px, py, b.Height, height, false));
             before = (px, py, height);
@@ -184,12 +189,12 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
                     double down = full * luck.Between(0.85, 1.1);
                     crests.Add(new(px, py, px + sx * down, py + sy * down, height, 0, true));
                     // Every number is taken in any case, so that moving a slider never deals new ones to the rest of the range.
-                    double chance = luck.Next(), lean = luck.Between(-0.2, 0.2), far = luck.Between(0.2, 1.8), near = luck.Between(0.6, 1.15), size = luck.Between(0.6, 1.1);
+                    double chance = luck.Next(), lean = luck.Between(-0.2, 0.2), far = luck.Between(0.6, 1.6), near = luck.Between(0.6, 1.15), size = luck.Between(0.6, 1.1);
                     double fork = luck.Next(), where = luck.Between(0.25, 0.5), aside = luck.Between(0.06, 0.11) * (luck.Next() < 0.5 ? -1 : 1), part = luck.Between(0.3, 0.5);
                     if (n == count - 1 || chance >= recipe.Amount) continue;
                     double way = from + (n + 0.5 + lean) * gap;
                     var (tx, ty) = Turned(way);
-                    double outer = full * Math.Min(1.6, 1 + recipe.Beyond * far), inner = full * Math.Min(0.95, Math.Max(0.15, 1 - recipe.Into * near));
+                    double outer = full * Math.Min(1.7, 1 + recipe.Beyond * far), inner = full * Math.Min(0.95, Math.Max(0.15, 1 - recipe.Into * near));
                     tears.Add(new(px + tx * outer, py + ty * outer, px + tx * inner, py + ty * inner, size, false));
                     if (fork >= recipe.Forks) continue;
                     double start = outer + (inner - outer) * where, away = (outer - inner) * part;
@@ -259,22 +264,28 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
     private static bool Within(Range r, (double X, double Y) p) => (p.X - r.X) * (p.X - r.X) + (p.Y - r.Y) * (p.Y - r.Y) < r.Reach * r.Reach;
 
     // How far from its middle a tear changes the land, before the warp.
-    private double Widest => recipe.RavineFloor * 0.55 + Cuts.Reach(recipe.RavineDepth, recipe.RavineSides) + 1.5 * recipe.Edges;
+    private double Widest => recipe.RavineFloor * 0.55 + recipe.RavineFloor * 0.4 + Cuts.Reach(recipe.RavineDepth, recipe.RavineSides) + 1.5 * recipe.Edges + 1.5 * recipe.Winding;
 
     // What the ravines do to a place.
     private Cuts Cut(double x, double y, (double X, double Y) straight)
     {
         var ravines = new Cuts(recipe.RavineSides);
         if (!recipe.Tears) return ravines;
-        double? edge = null;
+        (double Edge, double Wide)? own = null;
         foreach (var t in Near(straight, Widest))
         {
+            if (own == null)
+            {
+                // Several corners of the land long, or the edges would look like teeth.
+                own = (recipe.Edges * (Wave(x, y, 230, 30) + 0.5 * Wave(x, y, 100, 31)), 1 + 0.7 * Wave(x, y, 380, 35));
+                straight = (straight.X + recipe.Winding * Wave(x, y, 520, 33), straight.Y + recipe.Winding * Wave(x, y, 520, 34));
+            }
+            var (edge, wide) = own.Value;
             double d = Lines.Distance(straight.X, straight.Y, t.Ax, t.Ay, t.Bx, t.By, out double along);
-            // Several corners of the land long, or the edges would look like teeth.
-            d += edge ??= recipe.Edges * (Wave(x, y, 230, 30) + 0.5 * Wave(x, y, 100, 31));
-            // Narrow at both ends. A fork has its full size where it leaves the other tear.
-            double size = t.Size * (t.Fork ? Lines.Step(0, 0.7, along) : Lines.Step(0, 0.3, along) * Lines.Step(0, 0.6, 1 - along));
-            ravines.Add(recipe.RavineDepth * Math.Min(1, size), d - recipe.RavineFloor / 2 * size);
+            // A long canyon of about the same width. Only the last bit gets shallow and narrow, or it would look like an almond. A
+            // fork has its full size where it leaves the other tear.
+            double size = t.Size * (t.Fork ? Lines.Step(0, 0.5, along) : Lines.Step(0, 0.25, along) * Lines.Step(0, 0.3, 1 - along));
+            ravines.Add(recipe.RavineDepth * Math.Min(1, size) * (0.4 + 0.6 * Math.Min(1, wide)), d + edge - recipe.RavineFloor / 2 * size * wide);
         }
         return ravines;
     }
@@ -293,8 +304,8 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
         }
     }
 
-    // The warp can stretch what lies around a place to about twice its size.
-    public bool Torn(double x, double y, double radius) => recipe.Tears && Near(Straight(x, y), Widest + 2 * radius).Any();
+    // The warp can stretch what lies around a place to about three times its size.
+    public bool Torn(double x, double y, double radius) => recipe.Tears && Near(Straight(x, y), Widest + 3 * radius).Any();
 
     public double Height(double x, double y)
     {

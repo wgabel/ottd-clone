@@ -450,7 +450,7 @@ The tear workshop is a development tool too. **No game has this land yet.** Star
 | Torn range | A long mountain range. Peaks stand in a row, crests run down from each peak, and tears between them aim at the same peak and end on the way up. All of them are overgrown ravines |
 | Crater ravines | Ravines full of trees that lead from the floor of a large crater up to the plain. Their usual length and width are shares of the width of the crater |
 
-- Switch **Warp** off to see the straight lines behind a range. **Bend** and **Bend size** decide how crooked it is.
+- Switch **Warp** off to see the straight lines behind a range. **Bend** and **Bend size** decide how crooked the whole range is, and **Folds** and **Fold size** do the same for every ridge and ravine. **Winding**, under Ravines, bends only the ravines.
 - **Into** says how far tears climb the mountain, and **Amount** how many there are.
 - Ravines follow the rules of hills: green land yes, rock no. **Sides** is the average rise. The top of a wall is almost twice as steep and usually rock.
 - The floor of a crater ravine never climbs more than 5.5%, so track could follow it. **Level places** gives some of them room for a freight yard.
