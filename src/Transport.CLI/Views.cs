@@ -31,7 +31,7 @@ internal static class Views
             var recipe = Industry.RecipeOf(a.Kind);
             string trade = Listed(Industry.DealsOf(a).Select(d => $"{d.Pay}{d.Takes.Word()}{(d.Get > 0 ? $"->{d.Get}{recipe.Gives!.Value.Word()}" : "")}"));
             string makes = (recipe.Stores ? " stores=True" : "") + (recipe.Grows ? $" size={a.Size} needs_t={Listed(Industry.NeedsOf(a).Select(n => $"{n.Resource.Word()}:{a.Fed[(int)n.Resource] / 100m:0.##}/{n.Tonnes}"))} next_step_adds={Listed(Industry.NextNeedsOf(a).Select(n => n.Resource.Word()))}" : recipe.Keeps > 0 ? $" uses_t={recipe.Keeps} room_t={Industry.StationRoom}{(recipe.Gives is { } made ? $" makes={made.Word()}" : "")}" : recipe.Builds ? " builds=engines" : recipe.Lasts ?
-                $" makes={recipe.Gives!.Value.Word()} per_day_t={recipe.PerDay * Industry.WorkPercent(a) / 100m:0.##}{(recipe.FromSupplies > 0 ? $" from_supplies_t={recipe.FromSupplies * Industry.WorkPercent(a) / 100m:0.##}" : "")}" : " runs_out=True");
+                $" makes={recipe.Gives!.Value.Word()} per_day_t={Industry.AlonePerDay(a):0.##}{(recipe.FromSupplies > 0 ? $" from_supplies_t={Industry.BoostPerDay(a):0.##} boosted={Industry.IsBoosted(a)}" : "")} makes_now_t={Industry.MakesPerDay(a):0.##}{(recipe.FromSupplies > 0 ? $" uses_now_t={Goods(recipe.Supplies.SelectMany(u => u).Select(r => (r, Industry.UsesPerDay(a, r))))}" : "")}" : " runs_out=True");
             var supplies = Industry.SuppliesOf(a);
             string uses = supplies.IsEmpty ? "" : $" supplies={Listed(supplies.Select(u => $"{string.Join('|', u.AnyOf.Select(r => r.Word()))}:{u.Use.ToString().ToLowerInvariant()}"))}" +
                 $" supplies_last_s={Listed(supplies.Select(u => $"{u.Ticks / (decimal)GameTime.TicksPerSecond:0.##}"))}";

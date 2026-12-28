@@ -617,7 +617,7 @@ Approved by the owner on 2026-12-27 and implemented. Before that only the steelw
 - At full output, a mine and a farm use exactly as much as the player pays for that output.
 - A place whose storage is full stops and uses nothing. One that needs two supplies uses neither while one is missing.
 - Cards raise the output and the use of supplies by the same percentage.
-- The panel shows the amount and the time at normal speed. The name on the map shows them in closer views.
+- A place that has all of its supplies is **boosted**. Its panel shows production, consumption, the days of boost that the supplies are enough for, and what the boost needs. The owner approved this panel on 2026-12-28. The name on the map shows the supplies in closer views.
 - Scrap piles and wrecks make nothing, so what they are given is only the price. The city shows [its needs](#people) instead.
 
 #### Contracts

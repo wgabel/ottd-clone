@@ -19,6 +19,8 @@ internal static class Ui
     public static readonly Color Route = new("a83c2c");
     // Numbers that wait for the player.
     public static readonly Color Attention = new("b9472a");
+    // A place that makes more because it has its supplies. Darker than the green that means go.
+    public static readonly Color Boost = new("2f7a3c");
     // Go and stop. Only for what is allowed and what is not.
     public static readonly Color Allowed = new("63f56b"), Refused = new("ff5a4a");
 
@@ -150,6 +152,19 @@ internal static class Ui
 
     // A strip of paper behind what matters most in a window. Gold when something is on hold.
     public static StyleBoxFlat Strip(bool held) => Box(new(held ? Lit : Ink, held ? 0.55f : 0.07f), 12, 6);
+
+    // Behind the boost of a place. Green while it has one.
+    public static StyleBoxFlat BoostStrip(bool boosted) => boosted ? Box(new(Boost, 0.17f), 12, 6) : Strip(false);
+
+    // A word on a colored box.
+    public static Label Tag(string text, Color color)
+    {
+        var tag = Label(Kind, text);
+        tag.AddThemeFontSizeOverride("font_size", 16);
+        tag.AddThemeColorOverride("font_color", Text);
+        tag.AddThemeStyleboxOverride("normal", Box(color, 10, 2));
+        return tag;
+    }
 
     public static Label Label(string text, int size = 0, Color? color = null)
     {

@@ -73,10 +73,10 @@ Mines, farms and steelworks work alone, and make more while they have supplies. 
 | Farm | 20 t | 40 t | 10 t of steel |
 | Steelworks | 4 t | 24 t | 20 t of coal and 20 t of iron or scrap |
 
-- The panel of a place shows how much it has of each supply and how long that lasts at normal speed. In closer views its name on the map shows the same.
+- While a place has all of its supplies it is boosted, and its panel says so in green. The panel shows what the place makes and uses in a day, how many days of boost its supplies are enough for, and what the boost needs. Hold the mouse over a supply to see what you get for it. In closer views the name on the map shows the supplies too.
 - Without supplies a place goes back to what it makes alone. While its storage is full it stops and uses nothing.
 - Equipment and People cards make a place produce more and use more supplies in the same measure.
-- In the terminal, `actors` shows the amounts in `stock_t`, whether each supply is `used`, `missing`, `waiting` for another one or left alone because the storage is `full`, and in `supplies_last_s` the seconds it lasts at work.
+- In the terminal, `actors` shows `boosted`, the tonnes a day that a place makes and uses now in `makes_now_t` and `uses_now_t`, the amounts in `stock_t`, whether each supply is `used`, `missing`, `waiting` for another one or left alone because the storage is `full`, and in `supplies_last_s` the seconds it lasts at work.
 
 ### The city
 

@@ -232,7 +232,7 @@ internal partial class Inspector : PopupWindow
     private void BuildActor(ActorState a, Contract[] contracts)
     {
         var recipe = Industry.RecipeOf(a.Kind);
-        (Title, Subtitle, Image) = (a.Kind.Title(), recipe.Grows ? $"Growth step {a.Size}" : $"Place {a.Id}", recipe.Grows ? "city" : "miner");
+        (Title, Subtitle, Image) = (a.Kind.Title(), recipe.Grows ? $"Growth step {a.Size}" : "", recipe.Grows ? "city" : "miner");
         foreach (var need in Industry.NeedsOf(a))
             Bar(need.Resource.Title(), need.Resource, need.Tonnes, now => now.Fed[(int)need.Resource] / 100.0,
                 $"The city needs {need.Tonnes} t of {need.Resource.Name()} to grow. It grows when every bar is full, and that makes a People card");
@@ -256,9 +256,8 @@ internal partial class Inspector : PopupWindow
         {
             if (recipe.Lasts)
             {
-                Bar($"{gives.Title()} ready", gives, Industry.Storage, now => now.Stock[(int)gives] / Industry.Tonne, "What the place has for you. It stops when it is full");
-                Pair("Production", Production);
-                for (int i = 0; i < Industry.SuppliesOf(a).Length; i++) SupplyLines(a, i);
+                BuildProduction(gives);
+                if (recipe.FromSupplies > 0) BuildConsumption(recipe);
                 if (recipe.Roams) BuildWanderer();
             }
             else Pair($"{gives.Title()} left", now => $"{now.Stock[(int)gives] / Industry.Tonne} t");
@@ -266,8 +265,10 @@ internal partial class Inspector : PopupWindow
         status = new();
         Body.AddChild(status);
 
-        if (recipe.Deals.Any()) Body.AddChild(Ui.Rule());
-        foreach (var deal in recipe.Deals)
+        // A place that can be boosted tells its prices in the hints of its supplies.
+        var deals = recipe.FromSupplies > 0 ? [] : recipe.Deals;
+        if (deals.Any()) Body.AddChild(Ui.Rule());
+        foreach (var deal in deals)
         {
             var row = Row();
             Amount(row, deal.Pay, deal.Takes);
@@ -275,7 +276,7 @@ internal partial class Inspector : PopupWindow
             row.AddChild(new Label { Text = "\u2192" });
             Amount(row, deal.Get, recipe.Gives!.Value);
         }
-        if (recipe.Deals.Any(d => d.Get > 0)) Body.AddChild(Ui.Label(Ui.Note, "Paid into your freight yard"));
+        if (deals.Any(d => d.Get > 0)) Body.AddChild(Ui.Label(Ui.Note, "Paid into your freight yard"));
         if (recipe.Grows)
         {
             var row = Row();
@@ -310,45 +311,110 @@ internal partial class Inspector : PopupWindow
         }
     }
 
-    // What the place makes now, and how much of it comes from supplies.
-    private static string Production(ActorState a)
+    // What the place makes, how much waits there and whether it is boosted.
+    private void BuildProduction(Resource gives)
     {
-        var recipe = Industry.RecipeOf(a.Kind);
-        var supplies = Industry.SuppliesOf(a);
-        double alone = recipe.PerDay * Industry.WorkPercent(a) / 100.0, more = recipe.FromSupplies * Industry.WorkPercent(a) / 100.0;
-        if (a.Stock[(int)recipe.Gives!] >= Industry.Storage * Industry.Tonne) return "Stopped, storage full";
-        if (supplies.IsEmpty || supplies.Any(s => s.Use != SupplyUse.Used)) return $"{alone:0.#} t/day";
-        return $"{alone + more:0.#} t/day ({alone:0.#} + {more:0.#} from {(supplies.Length == 1 ? NameOf(supplies[0]) : "supplies")})";
-    }
-
-    private static string NameOf(Supply supply) => string.Join(" or ", supply.AnyOf.Select(r => r.Name()));
-
-    // How much there is of a supply, and below it how long that lasts or why it is not used.
-    private void SupplyLines(ActorState a, int index)
-    {
-        string name = NameOf(Industry.SuppliesOf(a)[index]);
-        Pair(char.ToUpperInvariant(name[0]) + name[1..], now => $"{string.Join(" + ", Industry.SuppliesOf(now)[index].Parts.Select(p => $"{p / (double)Industry.Tonne:0.#}"))} t");
-        var note = Ui.Label(Ui.Note, "");
-        Body.AddChild(note);
-        (note.MouseFilter, note.TooltipText) = (Control.MouseFilterEnum.Stop, "The time is at normal speed and while the place works");
+        var head = Row();
+        head.CustomMinimumSize = new(0, 28);
+        var title = Ui.Label(Ui.Kind, "");
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var tag = Ui.Tag("Boosted!", Ui.Boost);
+        head.AddChild(title);
+        head.AddChild(tag);
         live.Add(now =>
         {
-            var all = Industry.SuppliesOf(now);
-            var supply = all[index];
-            Write(note, supply.Use switch
-            {
-                SupplyUse.Missing => $"Needed to make {Industry.RecipeOf(now.Kind).FromSupplies * Industry.WorkPercent(now) / 100.0:0.#} t/day more",
-                SupplyUse.Full => "Not used, storage full",
-                SupplyUse.Waiting => $"Waiting for {string.Join(" and ", all.Where(s => s.Use == SupplyUse.Missing).Select(NameOf))}",
-                _ => $"Lasts {supply.Ticks / (double)Industry.TicksPerDay:0.0} days ({Clock(supply.Ticks)})"
-            });
+            Write(title, Industry.IsFull(now) ? "Production (stopped)" : "Production");
+            tag.Visible = Industry.IsBoosted(now);
         });
+        StockLine(gives, now => $"{Industry.Ready(now)} / {Industry.Storage} t", Industry.MakesPerDay, "What the place has for you. It stops when it is full");
+    }
 
-        static string Clock(long ticks)
+    // The supplies of the place, how long they last, and what it needs for the boost.
+    private void BuildConsumption(Recipe recipe)
+    {
+        Body.AddChild(Ui.Rule());
+        Body.AddChild(Ui.Label(Ui.Kind, "Consumption"));
+        foreach (var r in recipe.Supplies.SelectMany(s => s))
         {
-            long seconds = (ticks + GameTime.TicksPerSecond - 1) / GameTime.TicksPerSecond;
-            return seconds < 60 ? $"{seconds} s" : $"{seconds / 60} min {seconds % 60} s";
+            var deal = recipe.Deals.First(d => d.Takes == r);
+            StockLine(r, now => $"{now.Stock[(int)r] / (double)Industry.Tonne:0.#} t", now => Industry.UsesPerDay(now, r),
+                $"Bring {deal.Pay} t of {r.Name()} and get {deal.Get} t of {recipe.Gives!.Value.Name()} in your freight yard");
         }
+        var lasts = Ui.Label(Ui.Note, "");
+        (lasts.MouseFilter, lasts.TooltipText) = (MouseFilterEnum.Stop, "A day lasts a minute at normal speed. Nothing is used while the place is stopped");
+        Body.AddChild(lasts);
+        live.Add(now => Write(lasts, $"Enough for {Industry.SuppliesOf(now).Min(s => s.Ticks) / (double)Industry.TicksPerDay:0.#} days of boost"));
+
+        var box = new PanelContainer();
+        var lines = new VBoxContainer();
+        lines.AddThemeConstantOverride("separation", 2);
+        var first = new HBoxContainer();
+        Label state = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill }, more = new();
+        first.AddChild(state);
+        first.AddChild(more);
+        lines.AddChild(first);
+        var needs = new HBoxContainer();
+        needs.AddThemeConstantOverride("separation", 6);
+        needs.AddChild(Ui.Label("Needs", 14, new(Ui.Ink, 0.65f)));
+        for (int i = 0; i < recipe.Supplies.Length; i++)
+        {
+            int index = i;
+            string name = string.Join(" or ", recipe.Supplies[i].Select(r => r.Name()));
+            PictureView there = new(Picture.Yes, "There is some", 12), missing = new(Picture.No, "Missing", 12);
+            var amount = Ui.Label("", 14);
+            foreach (var part in new Control[] { there, missing, amount }) needs.AddChild(part);
+            live.Add(now =>
+            {
+                missing.Visible = Industry.SuppliesOf(now)[index].Use == SupplyUse.Missing;
+                there.Visible = !missing.Visible;
+                Write(amount, $"{Industry.NeedsPerDay(now):0.#} t {name}/day");
+            });
+        }
+        lines.AddChild(needs);
+        box.AddChild(lines);
+        Body.AddChild(box);
+        bool? shown = null;
+        live.Add(now =>
+        {
+            Write(more, $"+{Industry.BoostPerDay(now):0.#} t {recipe.Gives!.Value.Name()}/day");
+            bool boosted = Industry.IsBoosted(now);
+            if (shown == boosted) return;
+            shown = boosted;
+            state.Text = boosted ? "Boosted" : "Not boosted";
+            box.AddThemeStyleboxOverride("panel", Ui.BoostStrip(boosted));
+        });
+    }
+
+    // A resource with its amount, its change in a day and a bar. Supplies have no limit, so their bars are full at the
+    // same amount as the storage.
+    private void StockLine(Resource r, Func<ActorState, string> amount, Func<ActorState, decimal> perDay, string hint)
+    {
+        var row = Row();
+        row.AddThemeConstantOverride("separation", 10);
+        row.AddChild(new PictureView(Pictures.Of(r), hint, 24));
+        var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = hint };
+        column.AddThemeConstantOverride("separation", 2);
+        var words = new HBoxContainer { TooltipText = hint };
+        words.AddChild(new Label { Text = r.Title(), SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        Label held = new() { HorizontalAlignment = HorizontalAlignment.Right }, rate = new() { HorizontalAlignment = HorizontalAlignment.Right, CustomMinimumSize = new(84, 0) };
+        words.AddChild(held);
+        words.AddChild(rate);
+        column.AddChild(words);
+        row.AddChild(column);
+        Meter(column, r, Industry.Storage, now => now.Stock[(int)r] / (double)Industry.Tonne, hint);
+        live.Add(now =>
+        {
+            Write(held, amount(now));
+            Write(rate, $"{perDay(now):0.#} t/day");
+        });
+    }
+
+    private void Meter(Container parent, Resource r, int most, Func<ActorState, double> value, string hint)
+    {
+        var bar = new ProgressBar { MaxValue = most, Step = 0.01, CustomMinimumSize = new(0, 12), ShowPercentage = false, TooltipText = hint };
+        bar.AddThemeStyleboxOverride("fill", Ui.Box(Pictures.Tint(Pictures.Of(r)), 2, 2, edge: Ui.Ink));
+        parent.AddChild(bar);
+        live.Add(now => bar.Value = value(now));
     }
 
     // A name at the left and a number at the right that follows the game.
@@ -362,10 +428,7 @@ internal partial class Inspector : PopupWindow
     private void Bar(string name, Resource r, int most, Func<ActorState, double> value, string hint)
     {
         Pair(name, now => $"{value(now):0.#} / {most} t");
-        var bar = new ProgressBar { MaxValue = most, Step = 0.01, CustomMinimumSize = new(0, 12), ShowPercentage = false, TooltipText = hint };
-        bar.AddThemeStyleboxOverride("fill", Ui.Box(Pictures.Tint(Pictures.Of(r)), 2, 2, edge: Ui.Ink));
-        Body.AddChild(bar);
-        live.Add(now => bar.Value = value(now));
+        Meter(Body, r, most, value, hint);
     }
 
     private static void Write(Label label, string text) { if (label.Text != text) label.Text = text; }

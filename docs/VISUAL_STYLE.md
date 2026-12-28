@@ -168,6 +168,7 @@ The owner asked for one uniform interface on 2026-12-26, gave mockups for it and
 - The stops of a route hang on a dark red line with their numbers. A small arrow between them shows the way and a dotted line leads from the last one back to the first. The owner asked for this on 2026-12-27 and rejected a schematic map of the line in the train window.
 - A window is light paper that fades into the land until nothing is left. It has a large picture at the left and its words at the right. It does not follow the place it is about.
 - Text in windows has distinct kinds: a large serif name, a spaced narrow line below it, narrow text for facts and serif italics for remarks.
+- The panel of a place that makes goods has little text: a block for production, one for consumption and a box for the boost. Each good has its amount, its change in a day and a bar. Supplies have no limit, so their bars are full at 200 t like the storage. A green tag says "Boosted!". Prices are hints on the supplies. The numbers of places are not shown. The owner asked for this on 2026-12-28.
 - The bar at the top is a light gray strip with small icons and small text. The one at the bottom is dark mist without an edge.
 - The hand is a deck folded at the left edge of which only a strip shows. A click pulls one card out. Cards have a slight light edge and pictures in the same washed out colors.
 - The pictures of windows and cards in `pictures/` are placeholders, cut from the mockups. Animated smoke is paused.
