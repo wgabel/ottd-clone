@@ -68,7 +68,7 @@ internal static class Views
             var c = cells.All[i];
             string holds = s.Railway.Rifts.FirstOrDefault(r => r.Cell == i) is { } rift ? $"rift{rift.Id}" : Listed(s.Railway.Industry.Actors.Where(a => cells.At(a.X, a.Y) == i).Select(a => $"actor{a.Id}"));
             string plans = c.Empty ? $" build={Listed(Industry.Plans.Select(p => $"{p.Kind.ToString().ToLowerInvariant()}:{(s.Railway.WhyNotPlace(p.Kind, i) == null ? "yes" : "no")}"))} reason=\"{s.Railway.WhyNotPlace(ActorKind.Farm, i) ?? "none"}\"" : "";
-            Console.WriteLine($"cell={i + 1} middle={c.X},{c.Y} holds={holds}{plans} corners={string.Join(' ', cells.Outline(i).Select(p => $"{p.X:F0},{p.Y:F0}"))}");
+            Console.WriteLine($"cell={i + 1} use={c.Use.ToString().ToLowerInvariant()} middle={c.X},{c.Y} spot={(c.Use is CellUse.Place or CellUse.Empty ? $"{c.SpotX},{c.SpotY}" : "none")} holds={holds}{plans} corners={string.Join(' ', cells.Outline(i).Select(p => $"{p.X:F0},{p.Y:F0}"))}");
         }
         if (cells.All.IsEmpty) Console.WriteLine("cells=0");
     }
@@ -169,7 +169,7 @@ internal static class Views
     internal static void Land(Railway railway, BuildPoint point)
     {
         var land = railway.Land.At(point.X, point.Y);
-        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} natural_height_m={railway.Natural.At(point.X, point.Y).Height:F3} rock={land.Rock} water={land.Water} buildable_percent={railway.Land.Buildable(point.X, point.Y) * 100:F0} ground_of={railway.Industry.At(point.X, point.Y)?.Id.ToString() ?? "none"} cell={(railway.Cells.At(point.X, point.Y) is >= 0 and var cell ? $"{cell + 1}" : "none")} rift={railway.RiftAt(point.X, point.Y)?.Id.ToString() ?? "none"}");
+        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} natural_height_m={railway.Natural.At(point.X, point.Y).Height:F3} made_level={(railway.Natural.Works.Any(w => w.From(point.X, point.Y).Away < w.Reach) ? "yes" : "no")} rock={land.Rock} water={land.Water} buildable_percent={railway.Land.Buildable(point.X, point.Y) * 100:F0} ground_of={railway.Industry.At(point.X, point.Y)?.Id.ToString() ?? "none"} cell={(railway.Cells.At(point.X, point.Y) is >= 0 and var cell ? $"{cell + 1}" : "none")} rift={railway.RiftAt(point.X, point.Y)?.Id.ToString() ?? "none"}");
     }
 
     internal static void LandPlan(Railway railway, LandPlan plan)

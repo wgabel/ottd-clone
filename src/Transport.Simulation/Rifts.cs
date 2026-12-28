@@ -17,12 +17,9 @@ public sealed record Rift(int Id, RiftKind Kind, int Cell, int StationX, int Sta
 // The cells of the world and the Rifts among them.
 public sealed record RiftState(ImmutableArray<Cell> Cells, ImmutableArray<Rift> Rifts);
 
-// Chooses the cells of a new world and which of them are Rifts. Every loop has a limit, so a crowded world gets fewer.
+// Chooses which empty cells of a new world are Rifts. A crowded world gets fewer.
 internal static class RiftPlan
 {
-    // Metres. The least distance between two middles, how much farther chance can move them apart, and the cells around the region.
-    private const int Least = 800, Spread = 700, Rim = 900, RimStep = 1000;
-    private const int Tries = 6000;
     // How far a station stands inside its Rift, and from other places, so that two grounds never meet.
     // A wreck stands closer to the edge, because its yard has to be outside while the Rift lets no train in.
     private const int Inside = 60, WreckInside = 20, YardAway = 110, Apart = 2 * PlaceGround.Farthest;
@@ -31,30 +28,27 @@ internal static class RiftPlan
     private static readonly RiftKind[] Kinds = [RiftKind.Swift, RiftKind.Leaden, RiftKind.Silent, RiftKind.Changing, RiftKind.Swift, RiftKind.Leaden, RiftKind.Changing, RiftKind.Silent];
     private static int Count(RiftAmount amount) => amount switch { RiftAmount.None => 0, RiftAmount.Few => 4, RiftAmount.Medium => 5, _ => 8 };
 
-    public static RiftState Lay(RailScenario rules, uint seed, Relief land, ImmutableArray<ActorState> places, ImmutableArray<RailTrack> tracks)
+    public static ImmutableArray<Rift> Lay(RailScenario rules, uint seed, Relief land, Cells all, ImmutableArray<ActorState> places, ImmutableArray<RailTrack> tracks, Access access, Func<int, (int X, int Y)> yard)
     {
-        var random = new Dice(seed, 0xCE11, 0);
-        int cx = (places.Min(p => p.X) + places.Max(p => p.X)) / 2, cy = (places.Min(p => p.Y) + places.Max(p => p.Y)) / 2, half = Placement.Region / 2;
-        var cells = places.Select(p => new Cell(p.X, p.Y, false)).ToList();
-        for (int tries = 0; tries < Tries; tries++)
+        if (rules.Rifts == RiftAmount.None) return [];
+        var random = new Dice(seed, 0xCE12, 0);
+        var cells = all.All;
+        // Cells that no track can cross for now. All others have to stay within reach.
+        var closed = new HashSet<int>();
+        var start = yard(all.At(places[0].X, places[0].Y));
+        access.Divide(all);
+        bool Leaves(params int[] more)
         {
-            int x = cx + random.Below(Placement.Region / 10) * 10 - half, y = cy + random.Below(Placement.Region / 10) * 10 - half, apart = Least + random.Below(Spread + 1);
-            // Level middles come first, because the player can only build a place there. Then any middle fills the gaps.
-            if (cells.All(c => double.Hypot(c.X - x, c.Y - y) >= apart) && (tries >= Tries / 2 || Placement.Flat(land, x, y))) cells.Add(new(x, y, true));
+            var found = access.Spread(start.X, start.Y, c => closed.Contains(c) || more.Contains(c));
+            return Enumerable.Range(0, cells.Length).Where(c => cells[c].Use is CellUse.Place or CellUse.Empty && !closed.Contains(c) && !more.Contains(c)).All(c => yard(c) is var (x, y) && access.Reaches(found, x, y));
         }
-        // Cells outside the region, so that those at its edge end there.
-        int rim = half + Rim;
-        for (int at = -rim; at < rim; at += RimStep)
-            foreach (var (x, y) in new[] { (at, -rim), (rim, at), (-at, rim), (-rim, -at) }) cells.Add(new(cx + x, cy + y, false));
-        var all = new Cells([.. cells]);
-        if (rules.Rifts == RiftAmount.None) return new(all.All, []);
 
         // The first trade never has to cross a Rift, and the old track lies in none.
         var first = new HashSet<int>();
-        for (int i = 0; i + 1 < Placement.Chain; i++)
+        for (int i = 0; i + 1 < Placement.First.Length; i++)
             for (double t = 0; t <= 1; t += 0.02) first.Add(all.At(places[i].X + (places[i + 1].X - places[i].X) * t, places[i].Y + (places[i + 1].Y - places[i].Y) * t));
         // Old battlefields have more of them.
-        var free = Enumerable.Range(0, cells.Count).Where(i => cells[i].Empty && !first.Contains(i) && !tracks.Any(t => all.Within(i, t.Path).Any()))
+        var free = Enumerable.Range(0, cells.Length).Where(i => cells[i].Empty && !first.Contains(i) && !tracks.Any(t => all.Within(i, t.Path).Any()))
             .Select(i => (Cell: i, Luck: random.Below(1000) - 600 * WorldMaps.Impacts.At(seed, cells[i].X, cells[i].Y))).OrderBy(c => c.Luck).ThenBy(c => c.Cell).Select(c => c.Cell).ToList();
         var taken = places.Select(p => (p.X, p.Y)).ToList();
         var rifts = ImmutableArray.CreateBuilder<Rift>();
@@ -63,32 +57,37 @@ internal static class RiftPlan
         foreach (int a in free.ToArray())
         {
             if (rifts.Count > 0) break;
-            if (!Placement.Flat(land, cells[a].X, cells[a].Y) || Spot(a) is not { } here) continue;
+            if (!Mouth(a) || Spot(a) is not { } here) continue;
             foreach (int b in free.ToArray())
             {
-                if (double.Hypot(cells[a].X - cells[b].X, cells[a].Y - cells[b].Y) < TwinApart || !Placement.Flat(land, cells[b].X, cells[b].Y) || Spot(b) is not { } there) continue;
+                if (double.Hypot(cells[a].X - cells[b].X, cells[a].Y - cells[b].Y) < TwinApart || !Mouth(b) || Spot(b) is not { } there || !Leaves(a, b)) continue;
                 rifts.Add(new(1, RiftKind.Twin, a, here.X, here.Y, 2, null));
                 rifts.Add(new(2, RiftKind.Twin, b, there.X, there.Y, 1, null));
                 taken.AddRange([here, there]);
                 free.RemoveAll(c => c == a || c == b);
+                closed.UnionWith([a, b]);
                 break;
             }
         }
         foreach (var kind in Kinds.Take(Count(rules.Rifts)))
             foreach (int cell in free)
             {
-                if ((kind == RiftKind.Silent ? Spot(cell, WreckInside, true) : Spot(cell)) is not { } spot) continue;
+                if ((kind == RiftKind.Silent ? Spot(cell, WreckInside, true) : Spot(cell)) is not { } spot || kind == RiftKind.Silent && !Leaves(cell)) continue;
+                if (kind == RiftKind.Silent) closed.Add(cell);
                 rifts.Add(new(rifts.Count + 1, kind, cell, spot.X, spot.Y, null, null));
                 taken.Add(spot);
                 free.Remove(cell);
                 break;
             }
-        return new(all.All, rifts.ToImmutable());
+        return rifts.ToImmutable();
+
+        // Track has to reach the middle of a Twin Rift.
+        bool Mouth(int cell) => Placement.Flat(land, cells[cell].X, cells[cell].Y) && access.Reaches(cells[cell].X, cells[cell].Y);
 
         // Level ground just inside the edge, on the side of the homestead if possible. With a yard there is level ground outside too.
         (int X, int Y)? Spot(int cell, int inside = Inside, bool yard = false)
         {
-            var (mx, my, _) = cells[cell];
+            var (mx, my) = (cells[cell].X, cells[cell].Y);
             double towards = Math.Atan2(places[0].Y - my, places[0].X - mx);
             for (int turn = 0; turn < 36; turn++)
             {
@@ -98,8 +97,9 @@ internal static class RiftPlan
                 far -= inside;
                 var (x, y) = ((int)Math.Round(mx + far * cos), (int)Math.Round(my + far * sin));
                 if (far <= 0 || !all.Holds(cell, x, y) || taken.Any(p => double.Hypot(p.X - x, p.Y - y) < Apart) ||
-                    // The Wanderer can stand in any empty cell.
-                    cells.Where((c, i) => c.Empty && i != cell).Any(c => double.Hypot(c.X - x, c.Y - y) < Apart) || !Placement.Flat(land, x, y) ||
+                    !access.Reaches(x + (inside == WreckInside ? YardAway * cos : 0), y + (inside == WreckInside ? YardAway * sin : 0)) ||
+                    // The Wanderer and places of the player can stand in any empty cell.
+                    cells.Where((c, i) => c.Empty && i != cell && rifts.All(r => r.Cell != i)).Any(c => double.Hypot(c.SpotX - x, c.SpotY - y) < Apart) || !Placement.Flat(land, x, y) ||
                     yard && !Placement.Flat(land, (int)Math.Round(x + YardAway * cos), (int)Math.Round(y + YardAway * sin)) ||
                     rules.Width is { } w && Math.Abs(x) + PlaceGround.Usual > w / 2 || rules.Height is { } h && Math.Abs(y) + PlaceGround.Usual > h / 2) continue;
                 return (x, y);
@@ -132,7 +132,7 @@ public sealed partial class Railway
     private void SetRifts(RiftState state)
     {
         (Cells, Rifts, known) = (new(state.Cells), state.Rifts, []);
-        Industry.Haunts = [.. state.Cells.Where((c, i) => c.Empty && Rifts.All(r => r.Cell != i))];
+        Industry.Haunts = [.. state.Cells.Where((c, i) => c.Empty && Rifts.All(r => r.Cell != i)).Select(c => (c.SpotX, c.SpotY))];
         Mark(Tracks);
     }
 
@@ -308,18 +308,18 @@ public sealed partial class Railway
 
     // Places of the player ----------------------------------------------------------------------------------------------
 
-    // Why a place cannot be built in the middle of a cell, or null. Cells are numbered from 0 here.
+    // Why a place cannot be built at the spot of a cell, or null. Cells are numbered from 0 here.
     public string? WhyNotPlace(ActorKind kind, int cell)
     {
         if (Industry.Plans.FirstOrDefault(p => p.Kind == kind) is not { Steel: > 0 and var steel }) return "Choose farm, coalmine, ironmine, oilwell or steelworks.";
         if (cell < 0 || cell >= Cells.All.Length) return "There is no such cell.";
-        var (x, y, empty) = Cells.All[cell];
+        var (x, y, empty) = (Cells.All[cell].SpotX, Cells.All[cell].SpotY, Cells.All[cell].Empty);
         if (Rifts.Any(r => r.Cell == cell)) return "Nobody can work in a Rift.";
-        if (!empty) return "Only an empty cell has room for a place.";
+        if (!empty) return Cells.All[cell].Use == CellUse.Wild ? "This land is too wild for a place." : "Only an empty cell has room for a place.";
         if (Industry.Actors.FirstOrDefault(a => (a.X, a.Y) == (x, y)) is { } actor) return $"{actor.Kind.Title()} {actor.Id} stands in this cell.";
         if (Industry.Wanderer is { } w && (w.NextX, w.NextY) == (x, y)) return "The Wanderer is on its way to this cell.";
         if (kind == ActorKind.OilWell && Rifts.IsEmpty) return "Without Rifts nobody needs oil.";
-        if (!Inside(x, y) || !Industry.LevelAt(x, y)) return "The land in the middle of this cell is not level enough.";
+        if (!Placement.Level(Land, x, y)) return "The land there was shaped and is no longer level.";
         for (int i = 0; i < Tracks.Length; i++)
             if (Tracks[i].Path.Within(x, y, Industry.Footprint)) return $"Track {i + 1} is in the way.";
         if (Yards.FirstOrDefault(s => s.From(x, y) < Industry.Footprint) is { } yard) return $"Freight yard {yard.Id} is in the way.";
@@ -329,7 +329,7 @@ public sealed partial class Railway
     public string? BuildPlace(ActorKind kind, int cell)
     {
         if (WhyNotPlace(kind, cell) is { } error) return error;
-        Industry.Build(kind, Cells.All[cell].X, Cells.All[cell].Y, Industry.Plans.First(p => p.Kind == kind).Steel);
+        Industry.Build(kind, Cells.All[cell].SpotX, Cells.All[cell].SpotY, Industry.Plans.First(p => p.Kind == kind).Steel);
         return null;
     }
 

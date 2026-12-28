@@ -54,11 +54,12 @@ public sealed partial class Railway
         LayStart(seed);
     }
 
-    private Railway(RailScenario? rules, uint seed, Func<Relief, Industry> industry, Action<WorldStep>? began = null)
+    private Railway(RailScenario? rules, uint seed, Func<Relief, Industry> industry, Action<WorldStep>? began = null, ImmutableArray<Groundwork>? works = null)
     {
         began?.Invoke(WorldStep.Land);
         Rules = (rules ?? new RailScenario()).Validate();
         Land = new(seed, Rules.Land);
+        if (works is { } made) Land = Land.Worked(made);
         Industry = industry(Land);
     }
 

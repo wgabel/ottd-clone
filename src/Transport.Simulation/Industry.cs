@@ -129,7 +129,8 @@ public sealed class Industry
 
     private readonly uint seed;
     private readonly int goal;
-    private readonly Relief land;
+    // The natural land. It changes only while a world is created.
+    private Relief land;
     // Follows from the seed and the land, so it is worked out when somebody asks and never saved.
     private readonly Dictionary<int, PlaceGround> grounds = [];
     private readonly List<ActorState> actors = [];
@@ -159,8 +160,9 @@ public sealed class Industry
     }
 
     // Where the places of a new world stand. The last call counts.
-    internal void Place(IEnumerable<ActorState> places)
+    internal void Place(IEnumerable<ActorState> places, Relief land)
     {
+        this.land = land;
         actors.Clear();
         grounds.Clear();
         actors.AddRange(places);
@@ -349,8 +351,8 @@ public sealed class Industry
     public const int WandererDays = 60, WandererSeen = 10, HoldDays = 30, HoldPrice = 20;
     public WandererState? Wanderer { get; private set; }
     // Empty cells that the Wanderer can visit.
-    internal ImmutableArray<Cell> Haunts { get; set; } = [];
-    internal bool WandererFits => Wanderer is not { } w || Find(w.Actor) is { } a && Haunts.Any(c => (c.X, c.Y) == (a.X, a.Y)) && Haunts.Any(c => (c.X, c.Y) == (w.NextX, w.NextY));
+    internal ImmutableArray<(int X, int Y)> Haunts { get; set; } = [];
+    internal bool WandererFits => Wanderer is not { } w || Find(w.Actor) is { } a && Haunts.Contains((a.X, a.Y)) && Haunts.Contains((w.NextX, w.NextY));
     // Tonnes of cold light for the next time.
     public int HoldCost => HoldPrice * (1 + (Wanderer?.Holds ?? 0));
     // Where the Wanderer goes next, once that can be seen.
@@ -371,14 +373,14 @@ public sealed class Industry
         Keep(Find(w.Actor)! with { X = w.NextX, Y = w.NextY });
         grounds.Remove(w.Actor);
         // With nowhere else to go it stays.
-        var next = Near(w.NextX, w.NextY, w.Moves + 2) ?? new(w.NextX, w.NextY, true);
+        var next = Near(w.NextX, w.NextY, w.Moves + 2) ?? (w.NextX, w.NextY);
         Wanderer = w with { NextX = next.X, NextY = next.Y, MovesAt = w.MovesAt + WandererDays * TicksPerDay, Moves = w.Moves + 1, Holds = 0 };
     }
 
-    // One of the four closest empty cells with level ground in the middle.
-    private Cell? Near(int x, int y, int number)
+    // One of the four closest empty cells that nobody uses.
+    private (int X, int Y)? Near(int x, int y, int number)
     {
-        Cell[] close = [.. Haunts.Where(c => (c.X, c.Y) != (x, y) && actors.All(a => (a.X, a.Y) != (c.X, c.Y)) && Placement.Flat(land, c.X, c.Y)).OrderBy(c => double.Hypot(c.X - x, c.Y - y)).ThenBy(c => c.X).ThenBy(c => c.Y).Take(4)];
+        (int X, int Y)[] close = [.. Haunts.Where(c => c != (x, y) && actors.All(a => (a.X, a.Y) != c)).OrderBy(c => double.Hypot(c.X - x, c.Y - y)).ThenBy(c => c.X).ThenBy(c => c.Y).Take(4)];
         return close.Length == 0 ? null : close[new Dice(seed, 0x3A2D, number).Below(close.Length)];
     }
 
@@ -387,8 +389,6 @@ public sealed class Industry
     // What the player can build in an empty cell, with its price in steel. It works like every other place of its kind.
     public static readonly ImmutableArray<(ActorKind Kind, int Steel)> Plans =
         [(ActorKind.Farm, 60), (ActorKind.CoalMine, 100), (ActorKind.IronMine, 100), (ActorKind.OilWell, 120), (ActorKind.Steelworks, 250)];
-
-    internal bool LevelAt(int x, int y) => Placement.Flat(land, x, y);
 
     internal void Build(ActorKind kind, int x, int y, int steel)
     {

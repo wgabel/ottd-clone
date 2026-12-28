@@ -118,26 +118,42 @@ public sealed partial class Railway
     private void LayStart(uint seed)
     {
         // Runs until something fits or no layout is left, which is an error of its own.
-        foreach (var places in Placement.Layouts(Rules, seed, Land))
+        foreach (var layout in Layout.All(Rules, seed, Land))
         {
-            Industry.Place(places);
-            var (home, next) = (places[0], places[1]);
+            Land = layout.Land;
+            Industry.Place(layout.First, Land);
+            var (home, next) = (layout.First[0], layout.First[1]);
             // The track leads to the first mine. If the land does not allow that, directions close to it come first.
             double towards = Math.Atan2(next.Y - home.Y, next.X - home.X);
             for (int turn = 0; turn < 36; turn++)
             {
                 double angle = towards + (turn % 2 == 0 ? turn : -turn - 1) / 2 * Math.PI / 18;
                 if (!OldTrack(home, angle, TrackBeside) && !OldTrack(home, angle, -TrackBeside)) continue;
+                if (layout.Finish(Tracks) is not var (cells, places, access, yard))
+                {
+                    Forget();
+                    break;
+                }
+                var rifts = RiftPlan.Lay(Rules, seed, layout.Land, cells, places, Tracks, access, yard);
+                // The ground below stations is ready too, so that nobody has to move earth later.
+                Land = layout.Land.Worked([.. layout.Land.Works, .. rifts.Select(r => Layout.LevelAt(layout.Land, r.StationX, r.StationY)).OfType<Groundwork>()]);
+                Industry.Place(places, Land);
                 var stock = new int[Industry.Resources.Length];
                 (stock[(int)Resource.Food], stock[(int)Resource.Coal], stock[(int)Resource.Steel], stock[(int)Resource.Scrap]) = (Rules.StartFood, Rules.StartCoal, Rules.StartSteel, Rules.StartScrap);
                 Industry.Store([.. stock]);
                 CreateTrain(1);
                 trains[0].Engine = EngineKind.Coal;
                 (trains[0].Cars[(int)WagonKind.Open], trains[0].Cars[(int)WagonKind.Covered]) = (2, 1);
-                SetRifts(RiftPlan.Lay(Rules, seed, Land, Industry.Actors, Tracks));
+                SetRifts(new(cells.All, rifts));
                 return;
             }
         }
+    }
+
+    private void Forget()
+    {
+        (Yards, nextYard, Depots, nextDepot) = ([], 1, [], 1);
+        Change([], []);
     }
 
     // A straight line past the homestead with a yard there and a depot at each end, where trains turn round. Changes nothing if
@@ -159,8 +175,7 @@ public sealed partial class Railway
         // The goods lie between the track and the homestead.
         int goods = side - Math.Sign(side) * 10;
         if (Serves(On(0, goods)) && AddDepot(from) == null && AddDepot(to) == null) return true;
-        (Yards, nextYard, Depots, nextDepot) = ([], 1, [], 1);
-        Change([], []);
+        Forget();
         return false;
 
         bool Serves(BuildPoint at) => PreviewYard(at) is { Error: null, Served.IsEmpty: false } plan && plan.Actor?.Id == home.Id && AddYard(at) == null;

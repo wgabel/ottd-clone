@@ -150,7 +150,7 @@ A Rift is a piece of land where the laws of nature are broken. Its ground is tor
 
 ### Build your own places
 
-Some cells are empty. Click the middle of one to build a farm, a mine, an oil well or a steelworks there with steel from your homestead. It works like any other place of its kind.
+Some cells are empty. Look for the words **Empty cell** and click there to build a farm, a mine, an oil well or a steelworks with steel from your homestead. The ground is level, has room for a freight yard, and track from your homestead can reach it. It works like any other place of its kind. A few cells in high mountains are too wild for a place and have no sign.
 
 ## Use the bars
 
@@ -247,7 +247,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `track beside X Y X2 Y2` | Lay track beside existing track, between two places next to it. |
 | `track double straight\|curve ...` | Lay two tracks at once. The points are those of `track straight` and `track curve`. |
 | `track preview [straight\|curve] X Y X2 Y2 [X3 Y3]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs, how fast a full train is there, how deep it lies in a cutting or how high on a bank, and the price. For free track it also lists the mirror images that could start there. |
-| `land show X Y` | Show the height of the land and its natural height, whether it is rock or water, how easy the natural land is to build on, and on whose ground it is. |
+| `land show X Y` | Show the height of the land and its natural height, whether it was made level when the world was created, whether it is rock or water, how easy the natural land is to build on, and on whose ground it is. |
 | `land higher\|lower\|smooth X Y [SIZE]` | [Shape the land](#shape-the-land) with one step of a round brush that is 30, 60 or 120 m wide. Without a size it is 60. |
 | `land check higher\|lower\|smooth X Y [SIZE]` | Show how much earth that would move, the price and why it cannot be done. |
 | `track list`, `track undo` | List track or remove the latest piece. |

@@ -47,7 +47,7 @@ internal static class CommandHelp
             new("report show", "FILE", "Show a report in words. Use world load to open the game inside it.", "report show problem.json")
         ]),
         ("Land", [
-            new("land show", "X Y", "Show how high the land is at a place, in metres above the plain, how high it is by nature, whether it is mountain rock or water, how easy the natural land is to build on, and on whose ground it is.", "land show -7600 -8000"),
+            new("land show", "X Y", "Show how high the land is at a place, in metres above the plain, how high it is by nature, whether it was made level when the world was created, whether it is mountain rock or water, how easy the natural land is to build on, and on whose ground it is.", "land show -7600 -8000"),
             new("land higher", "X Y [SIZE]", $"Raise the land by one step of a round brush with its middle at X Y. SIZE is how wide it is, {string.Join(", ", Railway.BrushSizes)} m. Default {Railway.UsualBrush}." +
                 "\nThe land in the middle moves by 0.5 m and less and less towards the edge. Repeat the command to go on." +
                 $"\nNo land gets more than {railway.Rules.MaxDigging} m higher or lower than its natural height, and the brush never makes a slope steeper than half a metre on every metre." +
@@ -108,8 +108,8 @@ internal static class CommandHelp
                 $"\nstation_at is where a People card would build the station and supplies what it needs, {Industry.StationUse} t a day. A yard there can bring it. It holds {Industry.StationRoom} t." +
                 "\nTrack that ends in the middle of a Twin Rift goes on in the middle of the other one of the pair." +
                 $"\nThe Wanderer comes when the station of a Silent Rift gets its first supplies. It gives ichor for food and moves every {Industry.WandererDays} days. next is known {Industry.WandererSeen} days before. Bring it cold light and it stays {Industry.HoldDays} days longer."),
-            new("cell list", "", "List all cells of the world with what stands in them. Each place has a cell of its own, and some cells are empty.\nbuild tells which places you can build in an empty one now, and reason why a farm is not possible."),
-            new("place build", "KIND CELL", $"Build a place in the middle of an empty cell. It works like every other place of its kind. KIND and its price in steel: {string.Join(", ", Industry.Plans.Select(p => $"{p.Kind.ToString().ToLowerInvariant()} {p.Steel} t"))}. An oil well needs a world with Rifts.", "place build farm 20"),
+            new("cell list", "", "List all cells of the world with what stands in them. Each place has a cell of its own, and some cells are empty.\nspot is where its place stands or can be built. It is level, has room for a freight yard and can be reached from the homestead.\nuse is place, empty, wild for land where no place can stand, or rim for cells around the region of the places.\nbuild tells which places you can build in an empty one now, and reason why a farm is not possible."),
+            new("place build", "KIND CELL", $"Build a place at the spot of an empty cell. It works like every other place of its kind. KIND and its price in steel: {string.Join(", ", Industry.Plans.Select(p => $"{p.Kind.ToString().ToLowerInvariant()} {p.Steel} t"))}. An oil well needs a world with Rifts.", "place build farm 20"),
             new("engine list", "", "List the better locomotives with what they cost and why the engine works cannot build them now. Bring it the goods first."),
             new("engine build", "skyiron|ichor", "Let the engine works turn goods that lie there into a locomotive. It joins your spare parts. Use train attach to give it to a train.", "engine build skyiron"),
             new("debug goods", "", $"For testing only. Put {Railway.TestGoods} t of every resource into your homestead. The final game will not have it."),

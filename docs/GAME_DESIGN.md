@@ -138,7 +138,7 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
 - The player chooses none, few, medium or many. About 100, 60, 20 or 5% of the plain then stays level. Medium is the default. With many, about 11% stays level instead of the approved 5%, because hills also run out at shores and mountains.
 - Valley floors and level areas stay at the height of the plain. Lakes and most places are there.
 - Hills run out before shores and at the foot of mountains. Craters are cut into hills.
-- Places stand on the plain or on hills. The ground below their middle may differ by 4 m, and [the buildings around it](#outskirts) follow the hill.
+- Places stand on the plain or on hills. The land below their middle may differ by 9 m, and [is made level](#a-spot-in-every-cell) when the world is created. [The buildings around it](#outskirts) follow the hill.
 - Hills may lie between the first places of a new game. Mountains, which is all land above 40 m, lakes and deep craters may not.
 - Pine Crossing stays flat.
 
@@ -247,13 +247,44 @@ Every Rift is in one of three states:
 - **Each place has a cell of its own**, for example a mine or a city. Tracks, freight yards and depots can be built in any cell.
 - Some cells are empty. A Rift is always one of them. In the others the player can [build places](#places-of-the-player).
 - Cells differ in size. Two middles are at least 800 m apart, so none is tiny. Chance moves many farther apart, up to 1500 m.
-- Places are never moved around for this. They are put on the map first and empty cells fill the gaps, with a fixed number of tries. So making a world always ends. Level middles come first, because places can only be built there.
+- Cells are laid first, and then every cell gets [a spot for a place](#a-spot-in-every-cell). That spot can be anywhere in the cell. The places of a new world are put on such spots.
 - The middles are saved with the world. The sides follow from them.
+
+#### A spot in every cell
+
+Approved by the owner on 2026-12-28. All numbers may be tuned after playtests.
+
+| Field | |
+| --- | --- |
+| Name | A spot in every cell |
+| Part of | Cells |
+| Purpose | Let the player use every cell |
+| Is | Level ground for a place in each cell, with room for a freight yard and a way there for track |
+| Begins | With the world, once |
+| Has | A point in the cell. The world keeps a list of the ground that was moved |
+| Changes | The natural land |
+| Player | Builds a place there, or finds one |
+| Ends | Never |
+
+- **The spot can be anywhere in the cell**, at least 100 m from its sides. The spots of two cells are at least 520 m apart, so the grounds of two places never meet.
+- The world tries random spots and takes the first good one. A good one differs by at most 9 m over the 90 m below the middle of a place and has nearly level land for a freight yard beside it.
+- **A cell without a good spot is repaired.** The land is made level where that moves the least earth, for a place and one yard.
+- **Every spot can be reached from the homestead.** The world checks that on a grid of 40 m for all cells at once. Where no track could climb, it makes a pass: a gentle valley along the easiest way, at most 5% steep, 35 m deep and 3 km long.
+- The ground below every place is level. The hill is cut on its high side and filled on its low side, and eases into the land around it.
+- **Nothing shows that land was moved.** Outlines and slopes are uneven, never a circle or a square. Grass, trees and colors stay as they were. There is no brown earth.
+- It is real land. Track, freight yards and the picture all read it. Spots are ready from the start, so building a place never moves land below track.
+- Each cell is repaired only once, so making a world always ends. If that does not help, the cell is **wild land**: a high mountain or land behind one. It has no "Empty cell" sign and nobody can build a place there. Track can still cross it.
+- A raw Silent Rift or Twin Rift lets nothing through. They are only put where all other cells can still be reached without crossing them.
+- Water stays where it is, and so does its shore. No spot that needs work lies there.
+- The grid is an estimate. Some cells still need a clever track.
+- Chosen while building, for the owner to review: no spot lies more than 70 m above the plain, the limits of a pass, and that the search for an [old road](#old-roads) gives up after a fixed number of steps. A place can stay without an old road because of that.
+
+Not included: bridges, tunnels and moving a place later.
 
 #### Places of the player
 
-- A click on the middle of an empty cell offers a farm (60 t of steel), a coal or iron mine (100 t), an oil well (120 t) or a steelworks (250 t).
-- It stands in the middle of the cell and needs level ground there without track or freight yards.
+- A click on the spot of an empty cell offers a farm (60 t of steel), a coal or iron mine (100 t), an oil well (120 t) or a steelworks (250 t). "Empty cell" is written there.
+- It stands on that spot, which is level from the start. Land that the player shaped there, track or freight yards can be in the way.
 - It works like every other place of its kind. It trades, uses supplies, takes cards and can offer contracts.
 - It cannot be removed.
 
@@ -436,7 +467,7 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 - Around it lie plots of 16 m. A place takes those that are easiest to reach from its middle, where 1 m up or down counts as much as 20 m on the level. It leaves out rock, water and its own roads and slag.
 - On a slope a place is long and narrow and bends with the hill.
 - A place is never a neat circle. Some ground is easier to cross than other ground, which gives it arms and bays. Buildings stand close together near the middle and get rarer farther out, with single ones at the edge. The owner asked for this on 2026-12-27.
-- On slopes buildings stand in rows on steps 3 m high, with walls and stairs between them. The middle stands on level ground with a steep edge. Only the picture shows these steps. The rules read the natural land.
+- On slopes buildings stand in rows on steps 3 m high, with walls and stairs between them. Only the picture shows these steps. The level ground below the middle is [real land](#a-spot-in-every-cell).
 - Track, freight yards, depots and signals may stand on outskirts. The buildings in the way disappear, which costs nothing, and return when the track is removed. Production does not change.
 - The layout is fixed when the world begins and is never saved. A city uses more of it with each step of growth.
 

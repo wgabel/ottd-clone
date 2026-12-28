@@ -4,10 +4,10 @@ using Transport.World;
 namespace Transport.Simulation;
 
 // Saved records hold only facts that cannot be derived from the others. Adding gameplay state means adding it here.
-// Blocks and connections follow from track and signals. Land has only the corners that the player moved.
+// Blocks and connections follow from track and signals. Works are part of the natural land, and Land has only the corners that the player moved.
 public sealed record RailState(RailScenario Rules, ImmutableArray<RailTrack> Tracks, ImmutableArray<RailSignal> Signals,
     ImmutableArray<Depot> Depots, int NextDepot, ImmutableArray<Yard> Yards, int NextYard, ImmutableArray<TrainState> Trains, int NextTrain,
-    IndustryState Industry, ImmutableArray<MovedCorner> Land, RiftState Rifts);
+    IndustryState Industry, ImmutableArray<Groundwork> Works, ImmutableArray<MovedCorner> Land, RiftState Rifts);
 
 // FrontUm runs along Way. A train inside a depot has no way. WaitSince and LeavesAt are ticks. Next is a position in Route.
 // Cars counts wagons by kind. RangeUm is how far the coal in the locomotive lasts.
@@ -19,7 +19,7 @@ public sealed partial class Railway
 {
     public RailState Capture() => new(Rules, Tracks, Signals, Depots, nextDepot, Yards, nextYard, [.. trains.Select(t => new TrainState(t.Id, t.Engine,
         [.. t.Cars], t.Range, t.Mode, t.Depot, t.Destination, t.Speed, t.Front, t.WaitSince, [.. t.Way.Select(l => l.Part)],
-        t.Route, t.Next, t.LeavesAt, [.. t.Cargo]))], nextTrain, Industry.Capture(), [.. Land.Moved], new(Cells.All, Rifts));
+        t.Route, t.Next, t.LeavesAt, [.. t.Cargo]))], nextTrain, Industry.Capture(), Land.Works, [.. Land.Moved], new(Cells.All, Rifts));
 
     // Rebuilds the exact railway. Placement rules are not applied again, so changing them never invalidates a saved line.
     // Checks only what the simulation relies on and reports the damaged part.
@@ -31,7 +31,11 @@ public sealed partial class Railway
         }
         Require(!state.Tracks.IsDefault && !state.Signals.IsDefault, "track or signal list");
         Require(state.Industry != null, "industry");
-        var railway = new Railway(state.Rules, seed, land => new(state.Rules, seed, land, state.Industry!, tick));
+        Require(!state.Works.IsDefault && state.Works.All(w => w is { Radius: > 0 and <= 1000, Reach: > 0 and <= 1000, Line.IsDefaultOrEmpty: false } &&
+            w.Line.All(p => Math.Abs((long)p.X) <= int.MaxValue / 2 && Math.Abs((long)p.Y) <= int.MaxValue / 2 && Math.Abs((long)p.HeightMm) <= int.MaxValue / 2) &&
+            // A line of any length would need any amount of memory.
+            w.Line.Zip(w.Line.Skip(1)).All(p => double.Hypot(p.First.X - p.Second.X, p.First.Y - p.Second.Y) <= 1000)), "ground works");
+        var railway = new Railway(state.Rules, seed, land => new(state.Rules, seed, land, state.Industry!, tick), works: state.Works);
         Require(!state.Land.IsDefault, "land");
         for (int i = 0; i < state.Land.Length; i++)
         {
@@ -78,7 +82,7 @@ public sealed partial class Railway
         railway.now = tick;
         Require(state.Rifts != null && !state.Rifts.Cells.IsDefault && !state.Rifts.Rifts.IsDefault && (state.Rules.Industry || state.Rifts.Cells.IsEmpty && state.Rifts.Rifts.IsEmpty), "Rift list");
         var cells = state.Rifts!.Cells;
-        Require(cells.Select(c => (c.X, c.Y)).Distinct().Count() == cells.Length && cells.All(c => Math.Abs((long)c.X) <= int.MaxValue / 2 && Math.Abs((long)c.Y) <= int.MaxValue / 2), "cells");
+        Require(cells.Select(c => (c.X, c.Y)).Distinct().Count() == cells.Length && cells.All(c => Enum.IsDefined(c.Use) && Math.Abs((long)c.SpotX) <= int.MaxValue / 2 && Math.Abs((long)c.SpotY) <= int.MaxValue / 2 && Math.Abs((long)c.X) <= int.MaxValue / 2 && Math.Abs((long)c.Y) <= int.MaxValue / 2), "cells");
         foreach (var (rift, i) in state.Rifts.Rifts.Select((r, i) => (r, i)))
             Require(rift != null && rift.Id == i + 1 && Enum.IsDefined(rift.Kind) && rift.Cell >= 0 && rift.Cell < cells.Length && cells[rift.Cell].Empty &&
                 state.Rifts.Rifts.Count(r => r?.Cell == rift.Cell) == 1 && (rift.Twin != null) == (rift.Kind == RiftKind.Twin) &&

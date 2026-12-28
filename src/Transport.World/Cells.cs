@@ -1,9 +1,16 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace Transport.World;
 
-// The middle of a cell. An empty one lies inside the region of the places and has none of its own.
-public readonly record struct Cell(int X, int Y, bool Empty);
+// What a new world does with a cell. Rim cells surround the region of the places. Nobody can build a place in wild ones.
+public enum CellUse { Rim, Place, Empty, Wild }
+
+// The middle of a cell and the spot in it where its place stands or can be built. Rim and wild cells have no spot of their own.
+public readonly record struct Cell(int X, int Y, CellUse Use, int SpotX, int SpotY)
+{
+    [JsonIgnore] public bool Empty => Use == CellUse.Empty;
+}
 
 // Divides the land. Every point belongs to the cell whose middle is closest, so cells have straight sides and sharp corners.
 // Only the middles are saved.
@@ -27,6 +34,16 @@ public sealed class Cells(ImmutableArray<Cell> all)
 
     public bool Holds(int cell, double x, double y) => At(x, y) == cell;
     private double Away(int cell, double x, double y) => (all[cell].X - x) * (all[cell].X - x) + (all[cell].Y - y) * (all[cell].Y - y);
+
+    // Metres from a place to the closest side of its cell.
+    public double Margin(double x, double y)
+    {
+        int cell = At(x, y);
+        double least = double.MaxValue;
+        for (int i = 0; i < all.Length; i++)
+            if (i != cell) least = Math.Min(least, (Away(i, x, y) - Away(cell, x, y)) / (2 * double.Hypot(all[i].X - all[cell].X, all[i].Y - all[cell].Y)));
+        return least;
+    }
 
     // The corners of a cell in order.
     public ImmutableArray<(double X, double Y)> Outline(int cell)

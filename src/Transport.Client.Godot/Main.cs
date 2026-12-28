@@ -264,12 +264,12 @@ public partial class Main : Node3D
 
     private Rift? RiftUnder(Vector2 pixel) => railway.Rifts.IsEmpty ? null : OnLand(pixel) is var p ? railway.RiftAt(p.X, p.Y) : null;
 
-    // An empty cell without a Rift whose middle is close to a point on the screen.
+    // An empty cell without a Rift whose spot is close to a point on the screen.
     private int? EmptyCellUnder(Vector2 pixel)
     {
         var p = OnLand(pixel);
         int cell = railway.Cells.At(p.X, p.Y);
-        return cell >= 0 && railway.Cells.All[cell] is { Empty: true } at && double.Hypot(at.X - p.X, at.Y - p.Y) < 120 && railway.Rifts.All(r => r.Cell != cell) ? cell : null;
+        return cell >= 0 && railway.Cells.All[cell] is { Empty: true } at && double.Hypot(at.SpotX - p.X, at.SpotY - p.Y) < 120 && railway.Rifts.All(r => r.Cell != cell) ? cell : null;
     }
 
     private static string Needs(CardKind card) => card == CardKind.People ? "Drop this card on a place or a Rift" : Industry.GoesOnPlace(card) ? "Drop this card on a place" : "Drop this card on a depot";

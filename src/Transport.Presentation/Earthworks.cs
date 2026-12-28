@@ -28,7 +28,7 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
     // Gullies would tear the low walls of a crater apart, so craters have none.
     private readonly Erosion erosion = new(land, gullies);
     private Erosion? smooth;
-    private readonly Terraces? terraces = places == null || places.Bases.IsEmpty && places.Plots.IsEmpty ? null : new(places);
+    private readonly Terraces? terraces = places == null || places.Plots.IsEmpty ? null : new(places);
     public bool Stepped(double x, double y, double radius) => terraces?.Near(x, y, radius) == true;
 
     public bool Near(double x, double y, double radius)

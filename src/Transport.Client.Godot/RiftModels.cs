@@ -92,7 +92,7 @@ internal partial class RiftModels : Node3D
         // Where the player can build a place.
         for (int i = 0; i < railway.Cells.All.Length && near; i++)
         {
-            var (cx, cy, empty) = railway.Cells.All[i];
+            var (cx, cy, empty) = (railway.Cells.All[i].SpotX, railway.Cells.All[i].SpotY, railway.Cells.All[i].Empty);
             if (!empty || railway.Rifts.Any(r => r.Cell == i) || railway.Industry.Actors.Any(a => (a.X, a.Y) == (cx, cy))) continue;
             Write(shown++, "Empty cell", On(cx, cy) + Vector3.Up * 6, i == cell);
         }
@@ -106,7 +106,7 @@ internal partial class RiftModels : Node3D
         var spots = new List<Vector4>();
         foreach (var rift in rifts)
         {
-            var (mx, my, _) = railway.MiddleOf(rift);
+            var (mx, my) = (railway.MiddleOf(rift).X, railway.MiddleOf(rift).Y);
             var corners = railway.Cells.Outline(rift.Cell);
             spots.Add(new(mx, my, (float)corners.Max(c => double.Hypot(c.X - mx, c.Y - my)), (int)rift.Kind + (railway.StageOf(rift) == RiftStage.Controlled ? 10 : 0)));
             var own = new List<Vector3>();

@@ -124,7 +124,7 @@ internal partial class Inspector : PopupWindow
         }
         else if (Cell is { } empty)
         {
-            if (empty >= railway.Cells.All.Length || railway.Industry.Actors.FirstOrDefault(a => (a.X, a.Y) == (railway.Cells.All[empty].X, railway.Cells.All[empty].Y)) is not null) { Choose(null, null); return; }
+            if (empty >= railway.Cells.All.Length || railway.Industry.Actors.FirstOrDefault(a => (a.X, a.Y) == (railway.Cells.All[empty].SpotX, railway.Cells.All[empty].SpotY)) is not null) { Choose(null, null); return; }
             Rebuild($"cell {empty} {string.Join(',', Industry.Plans.Select(p => railway.WhyNotPlace(p.Kind, empty)))}", () => BuildCell(empty));
         }
         else if (Yard is { } here)
@@ -169,7 +169,7 @@ internal partial class Inspector : PopupWindow
     private void BuildCell(int cell)
     {
         (Title, Subtitle, Image) = ("Empty cell", $"Cell {cell + 1}", "miner");
-        Body.AddChild(Ui.Label(Ui.Note, "Build a place of your own in the middle"));
+        Body.AddChild(Ui.Label(Ui.Note, "Build a place of your own here"));
         foreach (var (kind, steel) in Industry.Plans)
         {
             string? why = railway.WhyNotPlace(kind, cell);

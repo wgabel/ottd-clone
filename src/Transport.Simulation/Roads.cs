@@ -71,6 +71,8 @@ internal sealed class RoadPlan
     // What a metre up or down costs in metres on the level, what a metre on existing road costs, and how many links are added for loops.
     private const double Climb = 10, Reuse = 0.6;
     private const int Loops = 3;
+    // A search that takes more steps than this gives up. Otherwise the search for a way that does not exist would look at the whole world.
+    private const int Patience = 120_000;
     // The widest bend, the least angle between two roads at a junction, and how much more a straight line may cost than the way it replaces.
     private const double WidestRadius = 200, LeastFork = Math.PI / 15, Straighter = 1.02;
 
@@ -322,7 +324,7 @@ internal sealed class RoadPlan
         return [.. best.Select(p => (Cost: p.Value, p.Key.A, p.Key.B)).OrderBy(p => p.Cost).ThenBy(p => p.A).ThenBy(p => p.B)];
     }
 
-    // The easiest way between two places, or null. A road remembers where it came from, because it can only turn so far.
+    // The easiest way between two places, or null if none was found. A road remembers where it came from, because it can only turn so far.
     private List<Spot>? Find(int from, int to)
     {
         var (left, most) = Left(from, to);
@@ -334,9 +336,11 @@ internal sealed class RoadPlan
             if (gates[g].Place == from && Pays(gates[g]) is var cost && !double.IsInfinity(cost))
                 Reach(Facing(gates[g].Out, On(gates[g].Cell)) + gates[g].Cell * Count, cost, -g - 1);
         (double Cost, int State, Gate Gate)? end = null;
+        int steps = 0;
         while (queue.TryDequeue(out var item, out var order))
         {
             if (end is { } found && order.Item1 >= found.Cost) break;
+            if (++steps > Patience) return null;
             var (state, cost) = item;
             if (cost > costs[state]) continue;
             int cell = state / Count;
