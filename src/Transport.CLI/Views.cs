@@ -35,7 +35,7 @@ internal static class Views
             var supplies = Industry.SuppliesOf(a);
             string uses = supplies.IsEmpty ? "" : $" supplies={Listed(supplies.Select(u => $"{string.Join('|', u.AnyOf.Select(r => r.Word()))}:{u.Use.ToString().ToLowerInvariant()}"))}" +
                 $" supplies_last_s={Listed(supplies.Select(u => $"{u.Ticks / (decimal)GameTime.TicksPerSecond:0.##}"))}";
-            Console.WriteLine($"actor={a.Id} kind=\"{a.Kind.Title()}\" at={a.X},{a.Y} trade={trade}{makes}{uses} equipment={a.Equipment} people={a.People}" +
+            Console.WriteLine($"actor={a.Id} kind=\"{a.Kind.Title()}\" at={a.X},{a.Y} trade={trade}{makes}{uses} equipment={a.Equipment} people={a.People} stands_on=\"{s.Railway.Industry.ReasonFor(a) ?? "none"}\"" +
                 $" stock_t={Goods(a.Stock.Select((parts, r) => ((Resource)r, decimal.Floor(parts * 100m / Industry.Tonne) / 100)))}");
         }
         if (s.Railway.Industry.Actors.IsEmpty) Console.WriteLine("actors=0");
@@ -67,7 +67,7 @@ internal static class Views
         {
             var c = cells.All[i];
             string holds = s.Railway.Rifts.FirstOrDefault(r => r.Cell == i) is { } rift ? $"rift{rift.Id}" : Listed(s.Railway.Industry.Actors.Where(a => cells.At(a.X, a.Y) == i).Select(a => $"actor{a.Id}"));
-            string plans = c.Empty ? $" build={Listed(Industry.Plans.Select(p => $"{p.Kind.ToString().ToLowerInvariant()}:{(s.Railway.WhyNotPlace(p.Kind, i) == null ? "yes" : "no")}"))} reason=\"{s.Railway.WhyNotPlace(ActorKind.Farm, i) ?? "none"}\"" : "";
+            string plans = c.Empty ? $" build={Listed(Industry.Plans.Select(p => $"{p.Kind.ToString().ToLowerInvariant()}:{(s.Railway.WhyNotPlace(p.Kind, i) == null ? "yes" : "no")}"))} ground=\"{s.Railway.Industry.GroundAt(c.SpotX, c.SpotY)}\" reason=\"{s.Railway.WhyNotPlace(ActorKind.Farm, i) ?? "none"}\"" : "";
             Console.WriteLine($"cell={i + 1} use={c.Use.ToString().ToLowerInvariant()} middle={c.X},{c.Y} spot={(c.Use is CellUse.Place or CellUse.Empty ? $"{c.SpotX},{c.SpotY}" : "none")} holds={holds}{plans} corners={string.Join(' ', cells.Outline(i).Select(p => $"{p.X:F0},{p.Y:F0}"))}");
         }
         if (cells.All.IsEmpty) Console.WriteLine("cells=0");
@@ -169,7 +169,7 @@ internal static class Views
     internal static void Land(Railway railway, BuildPoint point)
     {
         var land = railway.Land.At(point.X, point.Y);
-        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} natural_height_m={railway.Natural.At(point.X, point.Y).Height:F3} made_level={(railway.Natural.Works.Any(w => w.From(point.X, point.Y).Away < w.Reach) ? "yes" : "no")} rock={land.Rock} water={land.Water} buildable_percent={railway.Land.Buildable(point.X, point.Y) * 100:F0} ground_of={railway.Industry.At(point.X, point.Y)?.Id.ToString() ?? "none"} cell={(railway.Cells.At(point.X, point.Y) is >= 0 and var cell ? $"{cell + 1}" : "none")} rift={railway.RiftAt(point.X, point.Y)?.Id.ToString() ?? "none"}");
+        Console.WriteLine($"at={point.X},{point.Y} height_m={land.Height:F3} natural_height_m={railway.Natural.At(point.X, point.Y).Height:F3} made_level={(railway.Natural.Works.Any(w => w.From(point.X, point.Y).Away < w.Reach) ? "yes" : "no")} rock={land.Rock} water={land.Water} buildable_percent={railway.Land.Buildable(point.X, point.Y) * 100:F0} ground_of={railway.Industry.At(point.X, point.Y)?.Id.ToString() ?? "none"} cell={(railway.Cells.At(point.X, point.Y) is >= 0 and var cell ? $"{cell + 1}" : "none")} rift={railway.RiftAt(point.X, point.Y)?.Id.ToString() ?? "none"} ground=\"{railway.Industry.GroundAt(point.X, point.Y)}\"");
     }
 
     internal static void LandPlan(Railway railway, LandPlan plan)

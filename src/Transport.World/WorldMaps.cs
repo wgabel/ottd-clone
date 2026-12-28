@@ -53,9 +53,15 @@ public static class WorldMaps
         Impacts = new("impacts", 1900),
         // Water.cs turns this one into lakes.
         Water = new("water", 1100),
+        // What the ground holds, see Riches.cs. Mountainous parts of the world have more iron.
+        Coal = new("coal", 1300),
+        Iron = new("iron", 1200, region: HighLand, pull: 0.4),
+        Oil = new("oil", 1200),
         // Wet parts of the world have great forests with few clearings and dry ones are open plains.
         WetLand = new("wet land", 9000, broad: true),
         Moisture = new("moisture", 1500, region: WetLand, pull: 0.9),
+        // Land that was farmed for a long time, more of it in wet parts of the world. Riches.cs keeps it to moist and low land.
+        Fertile = new("fertile land", 1700, region: WetLand, pull: 0.5),
         Swamp = new("swamp", 420, Moisture),
         Sand = new("sand", 440, Moisture),
         // Stretches of shore where plants grow in the water.
@@ -74,7 +80,7 @@ public static class WorldMaps
         Footing = new("footing", 170);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [HighLand, Mountains, MountainPeaks, MountainMass, RollingLand, Rises, Impacts, Water, WetLand, Moisture, Swamp, Sand, Reedbeds, TreeType, Clearings, TreeAge, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble, Footing];
+        [HighLand, Mountains, MountainPeaks, MountainMass, RollingLand, Rises, Impacts, Water, Coal, Iron, Oil, WetLand, Moisture, Fertile, Swamp, Sand, Reedbeds, TreeType, Clearings, TreeAge, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble, Footing];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.

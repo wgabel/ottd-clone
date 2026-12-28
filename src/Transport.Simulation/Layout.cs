@@ -7,7 +7,8 @@ namespace Transport.Simulation;
 //
 // The homestead comes first, on land that needs little work. Then every other cell gets a spot. Where the land has
 // none, the easiest place is made level, and where no track could reach it, a pass is made. Each cell is worked on only once, so
-// this always ends. A cell that cannot be helped becomes wild land. The places then spread out over the spots.
+// this always ends. A cell that cannot be helped becomes wild land. The places then spread out over the spots, and each takes
+// the one that suits it best, see Siting.cs.
 internal sealed class Layout
 {
     // Metres. The least distance between two middles, how much farther chance can move them apart, and the cells around the region.
@@ -73,7 +74,7 @@ internal sealed class Layout
         var random = new Dice(seed, 0xAC70, attempt);
         foreach (int cell in Shuffle(Enumerable.Range(0, cells.All.Length).Where(i => cells.All[i].Use != CellUse.Rim), ref random).Take(12))
         {
-            if (Natural(cell, []) is not { } spot) continue;
+            if (Natural(cell, [], false) is not { } spot) continue;
             spots.Add(cell, spot);
             Level(cell);
             Land = wild.Worked([.. works]);
@@ -89,7 +90,6 @@ internal sealed class Layout
     // order of their kinds.
     public (Cells Cells, ImmutableArray<ActorState> Places, Access Access, Func<int, (int X, int Y)> Yard)? Finish()
     {
-        var random = new Dice(seed, 0xAC71, attempt);
         var access = new Access(Land, cx, cy);
         var start = spots[home];
         access.SpreadFrom(start.YardX, start.YardY);
@@ -99,7 +99,7 @@ internal sealed class Layout
         {
             int before = works.Count;
             var taken = spots.Values.ToArray();
-            if (Natural(cell, taken) is { } good) { spots.Add(cell, good); Level(cell); }
+            if (Natural(cell, taken, true) is { } good) { spots.Add(cell, good); Level(cell); }
             else if (Easiest(cell, taken) is var (spot, work)) { spots.Add(cell, spot); works.Add(work); }
             else continue;
             Renew();
@@ -146,10 +146,7 @@ internal sealed class Layout
 
         var kinds = Kinds;
         if (spots.Count < kinds.Length) return null;
-        var chosen = SpreadOut(kinds.Length);
-        // The coal mine is the closest place to the homestead. Chance deals all other kinds.
-        int mine = chosen.Skip(1).OrderBy(c => Away(c, home)).ThenBy(c => c).First();
-        int[] order = [home, mine, .. Shuffle(chosen.Where(c => c != home && c != mine).Order(), ref random)];
+        var order = Deal(kinds);
         ImmutableArray<ActorState> places = [.. kinds.Select((k, i) => Placement.New(i + 1, k, spots[order[i]].X, spots[order[i]].Y))];
         var used = order.ToHashSet();
         cells = new([.. cells.All.Select((c, i) => !spots.TryGetValue(i, out var s) ? c : new Cell(c.X, c.Y, used.Contains(i) ? CellUse.Place : CellUse.Empty, s.X, s.Y))]);
@@ -160,19 +157,25 @@ internal sealed class Layout
         bool Reached(int cell) => access.Reaches(spots[cell].YardX, spots[cell].YardY);
     }
 
-    // Every place goes to the free spot that lies farthest from all places before it. The lowest cell counts among equals.
-    private List<int> SpreadOut(int count)
+    // Gives each kind in turn the cell that suits it best. Places spread out, so each looks only at the half of the free cells that lies
+    // farthest from all places before it, and takes the farthest among equals. The coal mine that the old track leads to
+    // looks at the cells closest to the homestead instead. The lowest cell counts if everything else is equal.
+    private List<int> Deal(ActorKind[] kinds)
     {
-        var chosen = new List<int> { home };
+        const int close = 3;
+        var order = new List<int> { home };
+        var traits = spots.ToDictionary(s => s.Key, s => Siting.Traits(seed, wild, s.Value.X, s.Value.Y));
         var away = spots.Keys.Where(c => c != home).Order().ToDictionary(c => c, c => Away(c, home));
-        while (chosen.Count < count)
+        foreach (var kind in kinds.Skip(1))
         {
-            int next = away.OrderByDescending(a => a.Value).ThenBy(a => a.Key).First().Key;
+            var free = order.Count == 1 ? away.OrderBy(a => a.Value).ThenBy(a => a.Key).Take(close) : away.OrderByDescending(a => a.Value).ThenBy(a => a.Key).Take((away.Count + 1) / 2);
+            // Sorting keeps the order of equals.
+            int next = free.OrderByDescending(a => Siting.Score(traits[a.Key], kind)).First().Key;
             away.Remove(next);
-            chosen.Add(next);
+            order.Add(next);
             foreach (int cell in away.Keys.ToArray()) away[cell] = Math.Min(away[cell], Away(cell, next));
         }
-        return chosen;
+        return order;
     }
 
     // Square metres, which are exact.
@@ -202,10 +205,13 @@ internal sealed class Layout
         }
     }
 
-    private (int X, int Y, int YardX, int YardY)? Natural(int cell, IReadOnlyList<(int X, int Y, int YardX, int YardY)> taken)
+    // A good spot on the land as it is: the first one, or the best one for what the land offers. The earlier one counts among equals.
+    private (int X, int Y, int YardX, int YardY)? Natural(int cell, IReadOnlyList<(int X, int Y, int YardX, int YardY)> taken, bool best)
     {
-        foreach (var (x, y) in Spots(cell, taken).Take(Tries))
-            if (Placement.Fits(Land, x, y) && Yard(x, y) is { } yard && (!Shore(x, y) || LevelAt(Land, x, y) == null)) return (x, y, yard.X, yard.Y);
+        var fitting = Spots(cell, taken).Take(Tries).Where(s => Placement.Fits(Land, s.X, s.Y));
+        if (best) fitting = fitting.OrderByDescending(s => Siting.Calling(Siting.Traits(seed, wild, s.X, s.Y)));
+        foreach (var (x, y) in fitting)
+            if (Yard(x, y) is { } yard && (!Shore(x, y) || LevelAt(Land, x, y) == null)) return (x, y, yard.X, yard.Y);
         return null;
     }
 

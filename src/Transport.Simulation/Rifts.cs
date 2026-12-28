@@ -318,6 +318,7 @@ public sealed partial class Railway
         if (Industry.Actors.FirstOrDefault(a => (a.X, a.Y) == (x, y)) is { } actor) return $"{actor.Kind.Title()} {actor.Id} stands in this cell.";
         if (Industry.Wanderer is { } w && (w.NextX, w.NextY) == (x, y)) return "The Wanderer is on its way to this cell.";
         if (kind == ActorKind.OilWell && Rifts.IsEmpty) return "Without Rifts nobody needs oil.";
+        if (Industry.Lacks(kind, x, y) is { } lacks) return lacks;
         if (!Placement.Level(Land, x, y)) return "The land there was shaped and is no longer level.";
         for (int i = 0; i < Tracks.Length; i++)
             if (Tracks[i].Path.Within(x, y, Industry.Footprint)) return $"Track {i + 1} is in the way.";

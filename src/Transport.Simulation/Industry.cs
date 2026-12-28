@@ -407,6 +407,11 @@ public sealed class Industry
     public static readonly ImmutableArray<(ActorKind Kind, int Steel)> Plans =
         [(ActorKind.Farm, 60), (ActorKind.CoalMine, 100), (ActorKind.IronMine, 100), (ActorKind.OilWell, 120), (ActorKind.Steelworks, 250)];
 
+    // Why a place stands where it does, or null for kinds that take any land, and what the ground of any place holds.
+    public string? ReasonFor(ActorState actor) => Siting.Reason(seed, land, actor.Kind, actor.X, actor.Y);
+    public string GroundAt(double x, double y) => Siting.Ground(seed, land, x, y);
+    internal string? Lacks(ActorKind kind, int x, int y) => Siting.Lacks(seed, kind, x, y);
+
     internal void Build(ActorKind kind, int x, int y, int steel)
     {
         Store(Resource.Steel, -steel);

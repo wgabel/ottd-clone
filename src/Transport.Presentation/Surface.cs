@@ -23,6 +23,8 @@ public sealed class Surface
     public float[] Wet { get; }
     // Two numbers: how dry and sandy it is without the help of a shore, see Planting.Dryness, and the chance of a small crater.
     public float[] Dryness { get; }
+    // Four bytes: coal, iron, oil and fertile land, see Riches.cs.
+    public byte[] Riches { get; }
     // Splats have a fixed picture, so every world starts at another place in it.
     public (int X, int Y) Shift { get; }
 
@@ -37,6 +39,7 @@ public sealed class Surface
         Flowers = new byte[side * side * 2];
         Wet = new float[side * side * 2];
         Dryness = new float[side * side * 2];
+        Riches = new byte[side * side * 4];
         for (int j = 0; j < side; j++)
         for (int i = 0; i < side; i++)
         {
@@ -53,6 +56,10 @@ public sealed class Surface
             Soil[at * 4 + 3] = Byte(concrete);
             Flowers[at * 2] = Byte(Planting.Flowers.At(seed, x, y) * (1 - 0.8 * forest) * (kind == Planting.Dent || kind == Planting.Hollow ? 1 : 1 - share));
             Flowers[at * 2 + 1] = Byte(WorldMaps.FlowerColor.At(seed, x, y));
+            Riches[at * 4] = Byte(World.Riches.Coal(seed, x, y));
+            Riches[at * 4 + 1] = Byte(World.Riches.Iron(seed, x, y));
+            Riches[at * 4 + 2] = Byte(World.Riches.Oil(seed, x, y));
+            Riches[at * 4 + 3] = Byte(World.Riches.Fertile(seed, Planting.Height(land, x, y), x, y));
             // The finest samples are those of the rules.
             Wet[at * 2] = (float)(pitch == Water.Cell ? land.Water.Sample(left + i, bottom + j) : land.Water.Alone(x, y));
             Wet[at * 2 + 1] = kind == Planting.Marsh ? (float)share : 0;
