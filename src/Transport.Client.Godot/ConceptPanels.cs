@@ -50,6 +50,9 @@ internal partial class ShapePanel : PanelContainer
         Fill(forms, ("Cube", "Give this layer the size and form of a cube", () => Choose("form", l => l.AsCube())), ("Round plane", "Give this layer the size and form of a thin round plate", () => Choose("form", l => l.AsRoundPlane())),
             ("Flowing", "Draw an outline that is spun around the middle, for domes, hats and other soft shapes", () => Choose("form", l => l.AsFlowing())));
         body.AddChild(forms);
+        var more = new HBoxContainer();
+        Fill(more, ("Pitched roof", "A roof with a ridge from left to right", () => Choose("form", l => l.AsRoof())), ("Arch", "A gate, or a window if it is closed", () => Choose("form", l => l.AsArch())));
+        body.AddChild(more);
         foreach (var group in Dial.All.GroupBy(d => d.Group))
         {
             var head = Ui.Label(Ui.Kind, group.Key);
@@ -65,7 +68,7 @@ internal partial class ShapePanel : PanelContainer
                 updates.Add(() =>
                 {
                     outlines.Visible = outline.Visible = layer!.Form == Form.Flowing;
-                    edges.Visible = !outline.Visible;
+                    edges.Visible = layer.Form == Form.Box;
                     outline.Display(layer.Outline);
                 });
             }
@@ -169,6 +172,10 @@ internal partial class ShapePanel : PanelContainer
 internal partial class LayerPanel : PanelContainer
 {
     public event Action<int>? Chosen, LevelsChosen, ModelRequested;
+    // What a random place should be, and the only ingredient to roll again, if not all of them.
+    public event Action<Story, Ingredient?>? PlaceRequested;
+    public event Action<Story>? StoryChanged;
+    public event Action? StoryEnded;
     // How different, whether the whole level changes, and whether to show several versions.
     public event Action<double, bool, bool>? Varied;
     public event Action? LockToggled, DeleteRequested, CopyRequested, UndoRequested, RedoRequested, OpenRequested, SaveRequested, ClearRequested;
@@ -178,6 +185,15 @@ internal partial class LayerPanel : PanelContainer
 
     private readonly VBoxContainer rows = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly HFlowContainer scope = new();
+    // The two halves of the panel. Only one is on screen.
+    private readonly HBoxContainer tabs = new();
+    private readonly VBoxContainer shapes = new() { SizeFlagsVertical = SizeFlags.ExpandFill }, chance = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
+    // What is only for places, and what is only for models without any rules.
+    private readonly VBoxContainer placed = new(), free = new();
+    private readonly Dictionary<string, HSlider> story = [];
+    // Nothing means a model without rules.
+    private Style? founded = Style.Industrial;
+    private Style extended = Style.Organic;
     private readonly HBoxContainer history = new(), chosen = new(), copies = new();
     private readonly Label count = Ui.Label("", Ui.SmallSize, Ui.Quiet);
     private HBoxContainer levelRow = null!;
@@ -203,43 +219,50 @@ internal partial class LayerPanel : PanelContainer
         all.AddChild(file);
         all.AddChild(history);
 
-        all.AddChild(Ui.Label(Ui.Kind, "Layers"));
+        all.AddChild(tabs);
         all.AddChild(count);
+        all.AddChild(shapes);
+        all.AddChild(chance);
+        ShowTab(false);
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         scroll.AddChild(rows);
-        all.AddChild(scroll);
+        shapes.AddChild(scroll);
         ShapePanel.Fill(chosen, ("Lock", "Random changes leave a locked layer as it is", () => LockToggled?.Invoke()), ("Delete", "Delete this layer and everything glued to it (Del)", () => DeleteRequested?.Invoke()));
-        all.AddChild(chosen);
+        shapes.AddChild(chosen);
         ShapePanel.Fill(copies, ("Copy", "Copy this layer with everything glued to it (Ctrl+C)", () => CopyRequested?.Invoke()),
             ("Paste sibling", "Paste on the same level as the chosen layer, or on the ground if none is chosen (Ctrl+V)", () => PasteRequested?.Invoke(false)),
             ("Paste child", "Paste glued to every shape of the chosen layer (Ctrl+Shift+V)", () => PasteRequested?.Invoke(true)));
-        all.AddChild(copies);
+        shapes.AddChild(copies);
         (levelRow, levelSlider, levelNumber) = Ui.Slider("Show levels", "Hides everything below this level", 1, 2, 1);
         levelSlider.ValueChanged += value => LevelsChosen?.Invoke(value >= levelSlider.MaxValue ? int.MaxValue : (int)value);
-        all.AddChild(levelRow);
+        shapes.AddChild(levelRow);
 
-        all.AddChild(Ui.Label(Ui.Kind, "Vary"));
-        all.AddChild(scope);
+        shapes.AddChild(Ui.Label(Ui.Kind, "Vary"));
+        shapes.AddChild(scope);
         ShowScope();
         var (row, slider, number) = Ui.Slider("How different", "0 changes nothing and 100 keeps nothing of the old numbers", 0, 100, 1);
         slider.ValueChanged += value => number.Text = $"{value:0}";
         slider.Value = 25;
         number.Text = "25";
-        all.AddChild(row);
+        shapes.AddChild(row);
         var vary = new HBoxContainer();
         ShapePanel.Fill(vary, ("Vary", "Change it at random, starting from what it is now", () => Varied?.Invoke(slider.Value / 100, wholeLevel, false)),
             ("6 versions", "Show six random changes side by side and click one", () => Varied?.Invoke(slider.Value / 100, wholeLevel, true)));
-        all.AddChild(vary);
+        shapes.AddChild(vary);
 
-        all.AddChild(Ui.Label(Ui.Kind, "Random shapes"));
+        chance.AddChild(Ui.Label(Ui.Kind, "Random place"));
+        MakeStory();
+        chance.AddChild(placed);
+        chance.AddChild(free);
+        free.AddChild(Ui.Label(Ui.Kind, "Allowed shapes"));
         var allowed = new HFlowContainer();
         foreach (var (kind, name) in new[]
         {
             (Kind.Box, "Box"), (Kind.Ball, "Ball"), (Kind.Cone, "Cone"), (Kind.Cylinder, "Cylinder"), (Kind.Pyramid, "Pyramid"), (Kind.Flowing, "Flowing"),
-            (Kind.RoundPlane, "Round plane"), (Kind.RoundedBox, "Rounded box")
+            (Kind.RoundPlane, "Round plane"), (Kind.RoundedBox, "Rounded box"), (Kind.Roof, "Roof"), (Kind.Arch, "Arch")
         })
         {
-            var box = new CheckBox { Text = name, TooltipText = "Whether random shapes, random models and Vary may use it. One always stays on", ButtonPressed = true, FocusMode = FocusModeEnum.None };
+            var box = new CheckBox { Text = name, TooltipText = "Whether Random shape, Vary and the style Free may use it. One always stays on", ButtonPressed = true, FocusMode = FocusModeEnum.None };
             box.Toggled += on =>
             {
                 if (on) kinds.Add(kind);
@@ -248,20 +271,82 @@ internal partial class LayerPanel : PanelContainer
             };
             allowed.AddChild(box);
         }
-        all.AddChild(allowed);
-        var (mostRow, most, mostNumber) = Ui.Slider("Most shapes", "The model gets a random number of shapes, but never more than this", 3, 200, 1);
-        most.ValueChanged += value => mostNumber.Text = $"{value:0}";
-        most.Value = 40;
-        mostNumber.Text = "40";
-        all.AddChild(mostRow);
+        free.AddChild(allowed);
+        AddStory(chance, "Most shapes", "The model never gets more shapes than this. The smallest ones are left out first", 3, 300, 140);
         var fresh = new HBoxContainer();
-        ShapePanel.Fill(fresh, ("New random model", "Replace everything with a random collection of shapes. Undo brings the old model back", () => ModelRequested?.Invoke((int)most.Value)));
-        all.AddChild(fresh);
+        ShapePanel.Fill(fresh, ("New random model", "Replace everything. Undo brings the old model back", () =>
+        {
+            if (founded == null) ModelRequested?.Invoke((int)story["Most shapes"].Value); else PlaceRequested?.Invoke(Told(), null);
+        }));
+        chance.AddChild(fresh);
 
         var guide = new CheckBox { Text = "Show scale", TooltipText = "Three goods wagons, and a ring of 41 m around the ground of a place", ButtonPressed = true, FocusMode = FocusModeEnum.None };
         guide.Toggled += on => GuideShown?.Invoke(on);
         all.AddChild(guide);
     }
+
+    private void ShowTab(bool random)
+    {
+        (shapes.Visible, chance.Visible) = (!random, random);
+        ShapePanel.Clear(tabs);
+        tabs.AddChild(Ui.Choice("Shapes", "The layers of the model", !random, () => ShowTab(false)));
+        tabs.AddChild(Ui.Choice("Random", "Make a whole random place", random, () => ShowTab(true)));
+    }
+
+    // The controls of a random place. Moving them changes the place on screen, as long as nobody edited it.
+    private void MakeStory()
+    {
+        var styles = Enum.GetValues<Style>();
+        static string Name(Style style) => style == Style.ArtDeco ? "Art Deco" : $"{style}";
+        List(chance, "Founded in", "The style of the core and of most other things. Free has no rules at all", [.. styles.Select(Name), "Free"], (int)founded!, i =>
+        {
+            founded = i < styles.Length ? styles[i] : null;
+            (placed.Visible, free.Visible) = (founded != null, founded == null);
+            Tell();
+        });
+        free.Hide();
+        List(placed, "Extended in", "The style of everything that was added later", [.. styles.Select(Name)], (int)extended, i => { extended = styles[i]; Tell(); });
+        AddStory(placed, "Extended", "How much was added later. 0 keeps the first style pure", 0, 100, 30);
+        AddStory(placed, "Order", "100 is strictly symmetrical and 0 is wild", 0, 100, 60);
+        AddStory(placed, "Damage", "0 is intact. More makes things lean, break off and fall over", 0, 100, 15);
+        AddStory(placed, "Detail", "How many small things there are, as far as the limit of shapes allows", 0, 100, 55);
+        placed.AddChild(Ui.Label(Ui.Kind, "Roll one part again"));
+        var rolls = new HFlowContainer();
+        foreach (var (one, hint) in new[]
+        {
+            (Ingredient.Core, "Another core. The rest follows its size"), (Ingredient.Motif, "Another small form that comes back everywhere"), (Ingredient.Layout, "Another arrangement on the ground"),
+            (Ingredient.History, "Other additions and other damage"), (Ingredient.Details, "Other small things on the walls")
+        }) rolls.AddChild(Ui.Button($"{one}", hint + ". Your own changes are lost, but Undo brings them back", 0, () => PlaceRequested?.Invoke(Told(), one)));
+        placed.AddChild(rolls);
+
+        static void List(Container to, string name, string hint, string[] names, int now, Action<int> chosen)
+        {
+            var row = new HBoxContainer();
+            var label = Ui.Label(name);
+            label.CustomMinimumSize = new(110, 0);
+            row.AddChild(label);
+            var list = new OptionButton { TooltipText = hint, FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            foreach (string one in names) list.AddItem(one);
+            list.Selected = now;
+            list.ItemSelected += i => chosen((int)i);
+            row.AddChild(list);
+            to.AddChild(row);
+        }
+    }
+
+    private void AddStory(Container to, string name, string hint, double from, double most, double now)
+    {
+        var (row, slider, number) = Ui.Slider(name, hint, from, most, 1);
+        slider.Value = now;
+        number.Text = $"{now:0}";
+        slider.ValueChanged += value => { number.Text = $"{value:0}"; Tell(); };
+        slider.DragEnded += _ => StoryEnded?.Invoke();
+        story[name] = slider;
+        to.AddChild(row);
+    }
+
+    private Story Told() => new(founded ?? default, extended, story["Extended"].Value, story["Order"].Value, story["Damage"].Value, story["Detail"].Value, (int)story["Most shapes"].Value);
+    private void Tell() { if (founded != null) StoryChanged?.Invoke(Told()); }
 
     private void ShowScope()
     {

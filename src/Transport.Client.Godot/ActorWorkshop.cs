@@ -7,6 +7,7 @@ using System.Linq;
 // Development tool for finding the form of a model out of simple shapes. Its models are concepts to be made again in Blender, and
 // games never read them. It is a scene of its own, so it opens without a world.
 // Concept.cs holds the layers of a model, ConceptMesh.cs turns them into shapes, Flow.cs makes flowing ones and ConceptPanels.cs has the controls.
+// ActorMaker.cs makes random places in the styles of ActorStyles.cs.
 public partial class ActorWorkshop : Node3D
 {
     private const string Extension = "concept.json";
@@ -113,6 +114,9 @@ public partial class ActorWorkshop : Node3D
         list.UndoRequested += Undo;
         list.RedoRequested += Redo;
         list.ModelRequested += MakeModel;
+        list.PlaceRequested += MakePlace;
+        list.StoryChanged += Retell;
+        list.StoryEnded += () => lastEdit = null;
         list.ClearRequested += Clear;
         list.OpenRequested += () => AskForFile(false);
         list.SaveRequested += () => AskForFile(true);
@@ -293,6 +297,33 @@ public partial class ActorWorkshop : Node3D
         Commit(Chance.Model(most, list.Kinds, random));
         Rebuild();
         FrameAll();
+    }
+
+    // Random numbers of the last place, one for each ingredient. Keeping them keeps that part of it.
+    private readonly Dictionary<Ingredient, int> rolls = [];
+    private Concept? place;
+
+    private void MakePlace(Story story, Ingredient? one)
+    {
+        Forget();
+        foreach (var each in Enum.GetValues<Ingredient>()) if (one == null || one == each || !rolls.ContainsKey(each)) rolls[each] = random.Next();
+        (draft, selected, levels) = (null, null, int.MaxValue);
+        place = ActorMaker.Make(story, rolls);
+        Commit(place);
+        Rebuild();
+        // While one part is rolled again the camera stays, so that the difference can be seen.
+        if (one == null) FrameAll();
+    }
+
+    // Changes the place on screen while a slider moves. Once it was edited by hand it stays as it is.
+    private void Retell(Story story)
+    {
+        if (place == null || concept != place) return;
+        Forget();
+        (draft, selected) = (null, null);
+        place = ActorMaker.Make(story, rolls);
+        Commit(place, "story");
+        stale = true;
     }
 
     // One undo brings everything back, so it does not ask.

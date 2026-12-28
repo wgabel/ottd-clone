@@ -451,18 +451,16 @@ The actor workshop is a development tool for finding the form of a model quickly
 
 | Sliders | What they do |
 | --- | --- |
-| Start from | **Cube**, **Round plane**, which is a thin round plate, or **Flowing** for domes, mushroom hats and other soft shapes |
+| Start from | **Cube**, **Round plane**, which is a thin round plate, **Flowing** for domes, mushroom hats and other soft shapes, **Pitched roof** or **Arch** |
 | Size | X, Y and Z from 0.1 to 300 percent of the initial cube. 100 is in the middle. The cube is 10 m wide on the first level, and 40% of the longest side of its parent below it |
-| Form | **Roundness** goes from a cube to a sphere, or to a cylinder with **Upright edges**. **Facets** is how many flat faces a rounded edge has, and 1 makes a bevel. **Taper** makes the top narrower |
+| Form | **Roundness** goes from a cube to a sphere, or to a cylinder with **Upright edges**. **Facets** is how many flat faces a rounded edge has, and 1 makes a bevel. **Taper** makes the top narrower, and slants both ends of a pitched roof. An arch has an **Opening**, where 0 is solid for windows and doors, and can be **Pointed** |
 | Flow | Only for flowing shapes. Drag the points of the outline, which is spun around the middle. Dome, Mushroom, Onion, Bell and Tent are places to start. **Lobes** are waves around the edge with a **Lobe depth** and a **Droop** between them. **Twist**, **Bend** and **Unevenness** make the shape less regular |
 | Offset | From the middle of the parent, where 100 is its surface. A first layer stands on the ground |
 | Rotation | Turns every copy around its own middle. A slanted beam sinks a little into its parent and leaves no gap |
-| Symmetry | None, a line, a circle or a mirror. A **mirror** reflects a shape with everything glued to it to the other side of its parent, left and right, front and back, or both. Lines and circles have a **Count**. **Spacing** in X, Y and Z is how far each copy is from the one before. Several directions at once make steps and overhangs, and Y makes a circle climb like a spiral. **Radius** is the size of a circle. Copies in a circle turn with it. Around the sides of a parent a circle follows its outline |
+| Symmetry | None, a line, a circle, a mirror or scatter. **Scatter** puts copies in random places inside a **Radius** that keep **Room** between them. A **mirror** reflects a shape with everything glued to it to the other side of its parent, left and right, front and back, or both. Lines and circles have a **Count**. **Spacing** in X, Y and Z is how far each copy is from the one before. Several directions at once make steps and overhangs, and Y makes a circle climb like a spiral. **Radius** is the size of a circle. Copies in a circle turn with it. Around the sides of a parent a circle follows its outline |
 | Deviation | How far copies stray from the symmetry |
 
 - **Random shape** adds a layer with random options. **Vary** changes the chosen layer or its whole level, starting from what it is now. **How different** sets how much. **6 versions** shows six changes side by side, and a click takes one. A locked layer is never varied.
-- **New random model** replaces everything with a random collection of shapes, never more than **Most shapes**. Undo brings the old model back.
-- The check marks below **Random shapes** choose which shapes all of these may use. One always stays on. **Vary** can still change the roundness and taper of a shape step by step.
 - **Copy** takes the chosen layer with everything glued to it. **Paste sibling** puts it on the same level as the chosen layer and **Paste child** glues it to every shape of that layer. A copy keeps its size, and moves aside if it would lie exactly on another layer.
 - **Clear** removes everything. Undo brings it back.
 - Give a layer a name at the top of its sliders. The list on the left shows about how many triangles each layer has with all its copies.
@@ -470,6 +468,28 @@ The actor workshop is a development tool for finding the form of a model quickly
 - Drag turns the view, the right button moves it and the wheel zooms. `F` shows everything.
 - `Enter` adds, `Esc` cancels, `Delete` deletes a layer with its children. `Ctrl+Z` and `Ctrl+Y` undo and redo. `Ctrl+C` copies, `Ctrl+V` pastes a sibling and `Ctrl+Shift+V` a child. `Ctrl+S` and `Ctrl+O` save and open a small text file.
 - A model has at most 150,000 triangles. The tool refuses more, because every slider changes the model while you drag it.
+
+#### Random places
+
+The tab **Random** on the left makes a whole place out of five ingredients. The result is made of normal layers with names, so everything can be changed by hand.
+
+| Ingredient | What it is |
+| --- | --- |
+| Core | What is seen from far away |
+| Motif | A small form that comes back in several sizes |
+| Layout | A ring, wings, rows, scattered groups, a crowd or a small city |
+| History | What was added later, and what broke |
+| Details | Small things on the walls and roofs |
+
+- **Founded in** and **Extended in** choose from Industrial, Organic, Gothic, Byzantine, Art Deco and Brutalist. **Extended** is how much was added later, from nothing to a place that is mostly the second style.
+- **Order** goes from wild to strictly symmetrical, **Damage** from intact to ruined and **Detail** from plain to rich. A place never has more than **Most shapes**, and the least visible ones are left out first. It always fits into the ring of 41 m.
+- Moving these sliders changes the place on screen. Once you have edited it by hand they leave it alone until you make a new one.
+- **Roll one part again** changes one ingredient and keeps the choices of the others. Changes made by hand are lost, and Undo brings them back.
+- The style **Free** has no rules and makes a random collection of shapes. Its check marks choose which shapes it, **Random shape** and **Vary** may use. One always stays on.
+
+`ActorStyles.cs` holds the shapes of each style. A new style needs a core, a motif, an annex and a few details there.
+
+#### Pictures of a concept
 
 To look at a concept without the workshop, draw it from six sides into one PNG file. This also prints its layers with their triangles. It needs a screen, on a machine without one a virtual screen as in [the build guide](docs/AGENT_SKILLS.md#build-and-look).
 

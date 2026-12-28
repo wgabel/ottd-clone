@@ -4,15 +4,17 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 
-// The form of one shape around its middle: a box with rounded edges and a narrower top, or a flowing shape.
-internal readonly record struct Body(Vector3 Half, float Radius, float Taper, bool Upright, Flow? Flow = null)
+// The form of one shape around its middle: a box with rounded edges and a narrower top, a flowing shape, a
+// pitched roof with its ridge from left to right, or an arch that opens to the front.
+internal readonly record struct Body(Vector3 Half, float Radius, float Taper, bool Upright, Flow? Flow = null, Form Form = Form.Box, float Opening = 0, float Pointed = 0)
 {
     // Thinner edges are sharp.
     private const float Sharp = 1e-5f;
 
     public static Body Of(Layer layer, Vector3 half, double round, Flow? flow)
     {
-        if (flow != null) return new(half, 0, 0, false, flow);
+        if (flow != null) return new(half, 0, 0, false, flow, Form.Flowing);
+        if (layer.Form != Form.Box) return new(half, 0, layer.Form == Form.Roof ? (float)layer.Taper / 100 : 0, false, null, layer.Form, (float)layer.Opening / 100, (float)layer.Pointed / 100);
         float least = layer.Upright ? Math.Min(half.X, half.Z) : Math.Min(half.X, Math.Min(half.Y, half.Z)), radius = least * (float)Math.Clamp(round / 100, 0, 1);
         return new(half, radius < Sharp ? 0 : radius, (float)layer.Taper / 100, layer.Upright);
     }
@@ -22,6 +24,8 @@ internal readonly record struct Body(Vector3 Half, float Radius, float Taper, bo
     {
         int n = (int)layer.Facets;
         if (layer.Form == Form.Flowing) return Flow.Faces(layer);
+        if (layer.Form == Form.Roof) return 12;
+        if (layer.Form == Form.Arch) return 8 * (2 * n + 2) + 4;
         return layer.Roundness <= 0 && layer.StrayRound <= 0 ? 12 : layer.Upright ? 16 * (n + 1) : 8 * n * n + 24 * n + 12;
     }
 
@@ -29,6 +33,7 @@ internal readonly record struct Body(Vector3 Half, float Radius, float Taper, bo
     public Vector3 Skin(Vector3 p)
     {
         if (Flow != null) return Flow.Skin(p, Half);
+        if (Form == Form.Arch) return p with { X = p.X * Width(p.Y) };
         var flat = new Vector3(Half.X - Radius, Upright ? Half.Y : Half.Y - Radius, Half.Z - Radius);
         var inner = p.Clamp(-flat, flat);
         var d = p - inner;
@@ -38,14 +43,67 @@ internal readonly record struct Body(Vector3 Half, float Radius, float Taper, bo
 
     private Vector3 Narrow(Vector3 p)
     {
-        float s = 1 - Taper * Math.Clamp(p.Y / Half.Y + 1, 0, 2) / 2;
+        float up = Math.Clamp(p.Y / Half.Y + 1, 0, 2) / 2, s = 1 - Taper * up;
+        if (Form == Form.Roof) return new(p.X * s, p.Y, p.Z * (1 - up));
         return new(p.X * s, p.Y, p.Z * s);
+    }
+
+    // The upper part of an arch from one side to the middle, as shares of its half width and its rise.
+    private Vector2 Bow(float share)
+    {
+        float round = share * Mathf.Pi / 2, sharp = share * Mathf.Pi / 3;
+        return new Vector2(MathF.Cos(round), MathF.Sin(round)).Lerp(new(2 * MathF.Cos(sharp) - 1, MathF.Sin(sharp) * 2 / MathF.Sqrt(3)), Pointed);
+    }
+    private float Rise => Math.Min(2 * Half.Y, Half.X * (1 + 0.7f * Pointed));
+
+    // How wide an arch is at a height, compared with its foot.
+    private float Width(float y)
+    {
+        float above = (y - Half.Y + Rise) / Rise;
+        if (above <= 0) return 1;
+        float low = 0, high = 1;
+        for (int i = 0; i < 12; i++) { float middle = (low + high) / 2; if (Bow(middle).Y < above) low = middle; else high = middle; }
+        return Bow(low).X;
+    }
+
+    private List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal)> Arch(int facets)
+    {
+        List<(Vector3, Vector3, Vector3, Vector3)> all = [];
+        // From the right foot over the top to the left foot, and the same around the opening.
+        float start = Half.Y - Rise, foot = -Half.Y, deep = Half.Z;
+        List<Vector2> outer = [new(Half.X, foot)];
+        for (int i = 0; i <= facets; i++) { var b = Bow((float)i / facets); outer.Add(new(b.X * Half.X, start + b.Y * Rise)); }
+        for (int i = outer.Count - 2; i >= 0; i--) outer.Add(new(-outer[i].X, outer[i].Y));
+        float open = Opening;
+        var inner = outer.Select(p => new Vector2(p.X * open, p.Y <= start ? p.Y : start + (p.Y - start) * open)).ToList();
+        for (int i = 0; i + 1 < outer.Count; i++)
+        {
+            Vector2 a = outer[i], b = outer[i + 1], c = inner[i + 1], d = inner[i];
+            foreach (int side in new[] { -1, 1 }) Quad(At(a, side), At(b, side), At(c, side), At(d, side), new(0, 0, side));
+            var away = (a + b) / 2 - new Vector2(0, Math.Min(start, (a.Y + b.Y) / 2));
+            Quad(At(a, -1), At(b, -1), At(b, 1), At(a, 1), new(away.X, away.Y, 0));
+            if (open > 0) Quad(At(d, -1), At(c, -1), At(c, 1), At(d, 1), new(-away.X, -away.Y, 0));
+        }
+        foreach (int i in new[] { 0, outer.Count - 1 }) Quad(At(outer[i], -1), At(outer[i], 1), At(inner[i], 1), At(inner[i], -1), Vector3.Down);
+        return all;
+
+        Vector3 At(Vector2 p, int side) => new(p.X, p.Y, side * deep);
+        void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outside) { Triangle(a, b, c, outside); Triangle(a, c, d, outside); }
+        void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 outside)
+        {
+            var across = (b - a).Cross(c - a);
+            float size = across.Length();
+            if (size < 1e-12f) return;
+            if (across.Dot(outside) < 0) (b, c, across) = (c, b, -across);
+            all.Add((a, c, b, across / size));
+        }
     }
 
     // Three corners and the direction of each triangle. Godot wants corners clockwise when seen from outside.
     public List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal)> Triangles(int facets)
     {
         if (Flow != null) return Flow.Triangles(Half);
+        if (Form == Form.Arch) return Arch(facets);
         List<(Vector3, Vector3, Vector3, Vector3)> all = [];
         var body = this;
         var half = Half;
@@ -181,6 +239,7 @@ internal sealed class ConceptMesh
         {
             if (!meshes.TryGetValue(layer.Id, out var mesh)) meshes[layer.Id] = mesh = new(layer.Id);
             var flow = layer.Form == Form.Flowing ? new Flow(layer) : null;
+            var spots = layer.Pattern == Pattern.Scatter ? Scatter(layer, parent, path) : null;
             for (int i = 0; i < layer.Copies; i++)
             {
                 // Each copy has random numbers of its own, so more copies never change the others.
@@ -189,7 +248,7 @@ internal sealed class ConceptMesh
                 float size = (float)layer.StraySize / 100 * 0.9f, turn = (float)layer.StrayTurn / 100;
                 var body = Body.Of(layer, layer.Half * new Vector3(1 + size * Stray(1), 1 + size * Stray(2), 1 + size * Stray(3)), layer.Roundness + layer.StrayRound * Stray(4), flow);
                 var triangles = Triangles(body, (int)layer.Facets);
-                var place = Place(layer, i, body, triangles, parent, new Vector3(Stray(5), Stray(6), Stray(7)) * (float)layer.StrayPosition / 200);
+                var place = Place(layer, i, body, triangles, parent, new Vector3(Stray(5), Stray(6), Stray(7)) * (float)layer.StrayPosition / 200, spots?[i] ?? Vector3.Zero);
                 if (turn > 0) place.Basis *= Basis.FromEuler(new(Stray(8) * turn * 0.45f, Stray(9) * turn * Mathf.Pi / 2, Stray(10) * turn * 0.45f));
                 // Copies in a mirror are reflections with everything glued to them.
                 var side = Vector3.One;
@@ -240,13 +299,53 @@ internal sealed class ConceptMesh
         }
     }
 
+    private readonly Dictionary<int, float> widths = [];
+
+    // How far a shape reaches from its middle with everything glued to it, in metres.
+    private float WidthOf(Layer layer)
+    {
+        if (widths.TryGetValue(layer.Id, out float known)) return known;
+        var alone = new ConceptMesh(int.MaxValue);
+        alone.Grow([layer with { Pattern = Pattern.None, OffsetX = 0, OffsetY = 0, OffsetZ = 0, StrayPosition = 0 }], 1, Transform3D.Identity, null, 1);
+        return widths[layer.Id] = alone.meshes.Values.SelectMany(m => m.Points).Select(p => new Vector2(p.X, p.Z).Length()).DefaultIfEmpty(0).Max();
+    }
+
+    // Random places that keep room between them. Each is chosen after the ones before it, so more copies never move the others. If there
+    // is no room left, a copy goes where it is least crowded.
+    private Vector3[] Scatter(Layer layer, Body? parent, ulong path)
+    {
+        const int tries = 60;
+        // On the side of a parent they spread over that side, and otherwise over the ground or the top.
+        var offset = layer.Offset;
+        int up = parent == null || Math.Abs(offset.Y) >= 0.99f ? 1 : Math.Abs(offset.X) >= 0.99f ? 0 : Math.Abs(offset.Z) >= 0.99f ? 2 : 1;
+        var metres = parent is { } on ? on.Half + layer.Half : Vector3.One * (float)Layer.Cube;
+        float room = WidthOf(layer) * 2 * (float)layer.Room / 100, spread = (float)layer.Radius / 100;
+        var spots = new Vector3[layer.Copies];
+        for (int i = 0; i < spots.Length; i++)
+        {
+            float widest = -1;
+            for (int t = 0; t < tries && widest < room; t++)
+            {
+                ulong roll = Mix(path ^ Mix((ulong)(uint)layer.Seed << 32 | (uint)(i * tries + t)) ^ 77);
+                float angle = (roll & 0xFFFF) / 65536f * Mathf.Tau, far = MathF.Sqrt(((roll >> 16) & 0xFFFF) / 65536f) * spread;
+                var spot = Vector3.Zero;
+                spot[(up + 1) % 3] = MathF.Cos(angle) * far;
+                spot[(up + 2) % 3] = MathF.Sin(angle) * far;
+                float near = float.MaxValue;
+                for (int j = 0; j < i; j++) near = Math.Min(near, ((spots[j] - spot) * metres).Length());
+                if (near > widest) (widest, spots[i]) = (near, spot);
+            }
+        }
+        return spots;
+    }
+
     // Where a copy stands on its parent, or on the ground.
-    private static Transform3D Place(Layer layer, int index, Body body, List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal)> triangles, Body? parent, Vector3 stray)
+    private static Transform3D Place(Layer layer, int index, Body body, List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal)> triangles, Body? parent, Vector3 stray, Vector3 spot)
     {
         // Copies go up from the offset. To the sides the offset is in their middle.
         float middle = index - (layer.Copies - 1) / 2f;
-        var at = layer.Offset;
-        if (layer.Pattern != Pattern.None) at += layer.Step * new Vector3(middle, index, middle);
+        var at = layer.Offset + spot;
+        if (layer.Pattern is Pattern.Line or Pattern.Circle) at += layer.Step * new Vector3(middle, index, middle);
         var turn = Basis.Identity;
         var own = layer.Turn;
         bool tipped = own != Basis.Identity;
