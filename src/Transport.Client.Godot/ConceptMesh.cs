@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 
 // The form of one shape around its middle: a box with rounded edges and a narrower top, or a flowing shape.
 internal readonly record struct Body(Vector3 Half, float Radius, float Taper, bool Upright, Flow? Flow = null)
@@ -190,7 +191,14 @@ internal sealed class ConceptMesh
                 var triangles = Triangles(body, (int)layer.Facets);
                 var place = Place(layer, i, body, triangles, parent, new Vector3(Stray(5), Stray(6), Stray(7)) * (float)layer.StrayPosition / 200);
                 if (turn > 0) place.Basis *= Basis.FromEuler(new(Stray(8) * turn * 0.45f, Stray(9) * turn * Mathf.Pi / 2, Stray(10) * turn * 0.45f));
-                var pose = frame * place;
+                // Copies in a mirror are reflections with everything glued to them.
+                var side = Vector3.One;
+                if (layer.Pattern == Pattern.Mirror)
+                {
+                    if (layer.Along != Vector3.Axis.Z && i % 2 == 1) side.X = -1;
+                    if (layer.Along == Vector3.Axis.Z && i == 1 || i >= 2) side.Z = -1;
+                }
+                var pose = frame * new Transform3D(Basis.FromScale(side), Vector3.Zero) * place;
                 Draw(mesh, pose, triangles);
                 Grow(layer.Children, level + 1, pose, body, own);
             }
@@ -220,11 +228,13 @@ internal sealed class ConceptMesh
 
     private static void Draw(LayerMesh mesh, Transform3D pose, List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal)> triangles)
     {
+        // A reflection turns the order of corners around.
+        bool reflected = pose.Basis.Determinant() < 0;
         foreach (var (a, b, c, normal) in triangles)
         {
             mesh.Points.Add(pose * a);
-            mesh.Points.Add(pose * b);
-            mesh.Points.Add(pose * c);
+            mesh.Points.Add(pose * (reflected ? c : b));
+            mesh.Points.Add(pose * (reflected ? b : c));
             var up = pose.Basis * normal;
             for (int i = 0; i < 3; i++) mesh.Normals.Add(up);
         }
@@ -238,6 +248,8 @@ internal sealed class ConceptMesh
         var at = layer.Offset;
         if (layer.Pattern != Pattern.None) at += layer.Step * new Vector3(middle, index, middle);
         var turn = Basis.Identity;
+        var own = layer.Turn;
+        bool tipped = own != Basis.Identity;
         int axis = (int)layer.Along;
         bool standing = layer.Along == Vector3.Axis.Y;
         float radius = (float)layer.Radius / 100;
@@ -258,11 +270,12 @@ internal sealed class ConceptMesh
             at += way * (Math.Min(radius, 1) * Mathf.Lerp(1, 1 / longest, hug) + Math.Max(radius - 1, 0));
         }
 
+        turn *= own;
         if (parent is not { } on)
         {
             at += new Vector3(stray.X, 0, stray.Z);
             // The lowest shape of a standing circle touches the ground.
-            float lift = (body.Flow == null ? body.Half.Y : -Lowest(triangles, Vector3.Inf)) + (layer.Pattern == Pattern.Circle && !standing ? radius * (float)Layer.Cube : 0);
+            float lift = (tipped ? -triangles.Min(t => Math.Min((turn * t.A).Y, Math.Min((turn * t.B).Y, (turn * t.C).Y))) : body.Flow == null ? body.Half.Y : -Lowest(triangles, Vector3.Inf)) + (layer.Pattern == Pattern.Circle && !standing ? radius * (float)Layer.Cube : 0);
             return new(turn, at * (float)Layer.Cube + new Vector3(0, lift, 0));
         }
         // Shapes stray along the surface that they touch and never away from it.
@@ -275,10 +288,15 @@ internal sealed class ConceptMesh
         var reach = on.Half;
         if (layer.Pattern != Pattern.Circle) reach += layer.Half; else reach[axis] += layer.Half[axis];
         var point = on.Skin(inside * on.Half) + (at - inside) * reach;
-        var facing = (turn.Inverse() * -inside).Clamp(-Vector3.One, Vector3.One) * body.Half;
-        var touch = body.Flow != null && inside.Y > 0.99f ? new Vector3(facing.X, Lowest(triangles, on.Half), facing.Z) : body.Skin(facing);
+        var facing = turn.Inverse() * -inside;
+        // A tipped shape touches with the place that faces its parent, so a slanted beam sinks in a little and leaves no gap.
+        float most = Largest(facing);
+        facing = (tipped && most > 0 ? facing * (Largest(inside) / most) : facing.Clamp(-Vector3.One, Vector3.One)) * body.Half;
+        var touch = body.Flow != null && !tipped && inside.Y > 0.99f ? new Vector3(facing.X, Lowest(triangles, on.Half), facing.Z) : body.Skin(facing);
         return new(turn, point - turn * touch);
     }
+
+    private static float Largest(Vector3 v) => Math.Max(Math.Abs(v.X), Math.Max(Math.Abs(v.Y), Math.Abs(v.Z)));
 
     private static ulong Mix(ulong x)
     {

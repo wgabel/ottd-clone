@@ -456,7 +456,8 @@ The actor workshop is a development tool for finding the form of a model quickly
 | Form | **Roundness** goes from a cube to a sphere, or to a cylinder with **Upright edges**. **Facets** is how many flat faces a rounded edge has, and 1 makes a bevel. **Taper** makes the top narrower |
 | Flow | Only for flowing shapes. Drag the points of the outline, which is spun around the middle. Dome, Mushroom, Onion, Bell and Tent are places to start. **Lobes** are waves around the edge with a **Lobe depth** and a **Droop** between them. **Twist**, **Bend** and **Unevenness** make the shape less regular |
 | Offset | From the middle of the parent, where 100 is its surface. A first layer stands on the ground |
-| Symmetry | None, a line or a circle, with **Count**. **Spacing** in X, Y and Z is how far each copy is from the one before. Several directions at once make steps and overhangs, and Y makes a circle climb like a spiral. **Radius** is the size of a circle. Copies in a circle turn with it. Around the sides of a parent a circle follows its outline |
+| Rotation | Turns every copy around its own middle. A slanted beam sinks a little into its parent and leaves no gap |
+| Symmetry | None, a line, a circle or a mirror. A **mirror** reflects a shape with everything glued to it to the other side of its parent, left and right, front and back, or both. Lines and circles have a **Count**. **Spacing** in X, Y and Z is how far each copy is from the one before. Several directions at once make steps and overhangs, and Y makes a circle climb like a spiral. **Radius** is the size of a circle. Copies in a circle turn with it. Around the sides of a parent a circle follows its outline |
 | Deviation | How far copies stray from the symmetry |
 
 - **Random shape** adds a layer with random options. **Vary** changes the chosen layer or its whole level, starting from what it is now. **How different** sets how much. **6 versions** shows six changes side by side, and a click takes one. A locked layer is never varied.
@@ -464,10 +465,19 @@ The actor workshop is a development tool for finding the form of a model quickly
 - The check marks below **Random shapes** choose which shapes all of these may use. One always stays on. **Vary** can still change the roundness and taper of a shape step by step.
 - **Copy** takes the chosen layer with everything glued to it. **Paste sibling** puts it on the same level as the chosen layer and **Paste child** glues it to every shape of that layer. A copy keeps its size, and moves aside if it would lie exactly on another layer.
 - **Clear** removes everything. Undo brings it back.
+- Give a layer a name at the top of its sliders. The list on the left shows about how many triangles each layer has with all its copies.
 - **Show levels** hides the details below a level.
 - Drag turns the view, the right button moves it and the wheel zooms. `F` shows everything.
 - `Enter` adds, `Esc` cancels, `Delete` deletes a layer with its children. `Ctrl+Z` and `Ctrl+Y` undo and redo. `Ctrl+C` copies, `Ctrl+V` pastes a sibling and `Ctrl+Shift+V` a child. `Ctrl+S` and `Ctrl+O` save and open a small text file.
 - A model has at most 150,000 triangles. The tool refuses more, because every slider changes the model while you drag it.
+
+To look at a concept without the workshop, draw it from six sides into one PNG file. This also prints its layers with their triangles. It needs a screen, on a machine without one a virtual screen as in [the build guide](docs/AGENT_SKILLS.md#build-and-look).
+
+```sh
+godot --path src/Transport.Client.Godot res://ActorWorkshop.tscn -- --design my.concept.json --pictures my.png
+```
+
+Use full paths for both files. Agents can write such a file by hand. Numbers have the names and ranges of the sliders in `Concept.cs`, everything left out has its usual value, and `Unit` is the side of the initial cube in metres. Each layer needs its own `Id`.
 
 ## Build around craters
 

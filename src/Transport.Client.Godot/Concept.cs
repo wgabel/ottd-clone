@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-public enum Pattern { None, Line, Circle }
+public enum Pattern { None, Line, Circle, Mirror }
 public enum Form { Box, Flowing }
 
 // One or several equal shapes that were added together. All of them carry the layers glued to them.
@@ -16,8 +16,11 @@ public sealed record Layer
 {
     // The side of the first cube in metres.
     public const double Cube = 10;
+    public const int LongestName = 40;
 
     public int Id { get; init; }
+    // What the player calls it, if anything.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Name { get; init; }
     // Decides how copies stray from the symmetry.
     public int Seed { get; init; }
     // Random changes leave a locked layer as it is.
@@ -45,7 +48,11 @@ public sealed record Layer
     public double OffsetY { get; init; }
     public double OffsetZ { get; init; }
     public Pattern Pattern { get; init; }
-    // The axis that a circle goes around.
+    // Turns every copy around its own middle, in degrees.
+    public double TurnX { get; init; }
+    public double TurnY { get; init; }
+    public double TurnZ { get; init; }
+    // The axis that a circle goes around. A mirror has X for left and right, Z for front and back, and Y for both.
     public Vector3.Axis Along { get; init; } = Vector3.Axis.Y;
     public double Count { get; init; } = 6;
     // How far each copy is from the one before, on top of the circle if there is one. Several directions at once make steps and overhangs.
@@ -61,10 +68,12 @@ public sealed record Layer
     public double StrayRound { get; init; }
     public ImmutableArray<Layer> Children { get; init; } = [];
 
-    [JsonIgnore] public int Copies => Pattern == Pattern.None ? 1 : (int)Count;
+    [JsonIgnore] public int Copies => Pattern switch { Pattern.None => 1, Pattern.Mirror => Along == Vector3.Axis.Y ? 4 : 2, _ => (int)Count };
     [JsonIgnore] public Vector3 Half => new Vector3((float)SizeX, (float)SizeY, (float)SizeZ) * (float)(Unit / 200);
     [JsonIgnore] public Vector3 Offset => new Vector3((float)OffsetX, (float)OffsetY, (float)OffsetZ) / 100;
 
+    [JsonIgnore] public Basis Turn => TurnX == 0 && TurnY == 0 && TurnZ == 0 ? Basis.Identity
+        : Basis.FromEuler(new(Mathf.DegToRad((float)TurnX), Mathf.DegToRad((float)TurnY), Mathf.DegToRad((float)TurnZ)));
     [JsonIgnore] public Vector3 Step => new Vector3((float)SpacingX, (float)SpacingY, (float)SpacingZ) / 100;
 
     // A cube on the ground, or one on top of its parent.
@@ -72,9 +81,14 @@ public sealed record Layer
         ? new() { Radius = 150 }
         : new() { Unit = UnitOn(parent), OffsetY = 100, Radius = 70 };
 
-    // A new line runs from left to right, and a new circle lies flat without steps.
+    // A new line runs from left to right, and a new circle lies flat without steps. In the middle of a mirror nothing would change, so
+    // the shape moves aside.
     public Layer Arranged(Pattern pattern, Layer? parent) =>
-        this with { Pattern = pattern, Along = Vector3.Axis.Y, SpacingX = pattern == Pattern.Line ? parent == null ? 120 : 50 : 0, SpacingY = 0, SpacingZ = 0 };
+        this with
+        {
+            Pattern = pattern, Along = pattern == Pattern.Mirror ? Vector3.Axis.X : Vector3.Axis.Y, OffsetX = pattern == Pattern.Mirror && OffsetX == 0 ? parent == null ? 100 : 60 : OffsetX,
+            SpacingX = pattern == Pattern.Line ? parent == null ? 120 : 50 : 0, SpacingY = 0, SpacingZ = 0
+        };
 
     // What a shape can start from.
     public Layer AsCube() => this with { Form = Form.Box, SizeX = 100, SizeY = 100, SizeZ = 100, Roundness = 0, Taper = 0, Upright = false };
@@ -91,8 +105,11 @@ public sealed record Layer
         return !moved ? next : next with { OffsetX = usual.OffsetX, OffsetY = usual.OffsetY, OffsetZ = usual.OffsetZ, SpacingX = usual.SpacingX, SpacingY = usual.SpacingY, SpacingZ = usual.SpacingZ, Radius = usual.Radius };
     }
 
+    [JsonIgnore] public string Title => string.IsNullOrWhiteSpace(Name) ? Shape : Copies == 1 ? Name : $"{Copies} x {Name}";
+
+    // What the shape is, whatever its name.
     [JsonIgnore]
-    public string Title
+    public string Shape
     {
         get
         {
@@ -116,7 +133,7 @@ internal sealed record Dial(string Group, string Name, string Hint, double From,
         return Math.Clamp(Math.Round(value, value < 1 ? 3 : value < 10 ? 2 : value < 100 ? 1 : 0), From, To);
     }
 
-    private static bool Several(Layer l) => l.Pattern != Pattern.None;
+    private static bool Several(Layer l) => l.Pattern is Pattern.Line or Pattern.Circle;
     private static bool Boxed(Layer l) => l.Form == Form.Box;
     private static bool Flowing(Layer l) => l.Form == Form.Flowing;
     private static bool Lobed(Layer l) => Flowing(l) && l.Lobes > 0;
@@ -139,6 +156,9 @@ internal sealed record Dial(string Group, string Name, string Hint, double From,
         new("Offset", "X", "From the centre of the parent in percent. 100 is its surface", -400, 400, l => l.OffsetX, (l, v) => l with { OffsetX = v }),
         new("Offset", "Y", "From the centre of the parent in percent. 100 stands on top of it. On the first level from the ground", -400, 400, l => l.OffsetY, (l, v) => l with { OffsetY = v }),
         new("Offset", "Z", "From the centre of the parent in percent. 100 is its surface", -400, 400, l => l.OffsetZ, (l, v) => l with { OffsetZ = v }),
+        new("Rotation", "X", "Tips each shape forwards or backwards, in degrees", -180, 180, l => l.TurnX, (l, v) => l with { TurnX = v }),
+        new("Rotation", "Y", "Turns each shape around, in degrees", -180, 180, l => l.TurnY, (l, v) => l with { TurnY = v }),
+        new("Rotation", "Z", "Tips each shape to the side, in degrees", -180, 180, l => l.TurnZ, (l, v) => l with { TurnZ = v }),
         new("Symmetry", "Count", "How many shapes", 2, 40, l => l.Count, (l, v) => l with { Count = v }, Several),
         new("Symmetry", "Spacing X", "How far each shape is to the side of the one before, compared with the parent", -400, 400, l => l.SpacingX, (l, v) => l with { SpacingX = v }, Several),
         new("Symmetry", "Spacing Y", "How far each shape is above the one before. Together with X or Z it makes steps and overhangs, and with a circle a spiral", -400, 400, l => l.SpacingY, (l, v) => l with { SpacingY = v }, Several),
@@ -179,6 +199,22 @@ public sealed record Concept
     [JsonIgnore] public int NextId => All().Select(l => l.Layer.Id).DefaultIfEmpty().Max() + 1;
     public Layer? Find(int? id) => id == null ? null : All().Select(l => l.Layer).FirstOrDefault(l => l.Id == id);
     public Layer? ParentOf(int? id) => id == null ? null : All().FirstOrDefault(l => l.Layer.Id == id).Parent;
+
+    // About how many triangles each layer has, with all copies.
+    public Dictionary<int, double> Triangles()
+    {
+        var all = new Dictionary<int, double>();
+        Sum(Layers, 1);
+        return all;
+        void Sum(ImmutableArray<Layer> layers, double times)
+        {
+            foreach (var layer in layers)
+            {
+                all[layer.Id] = times * layer.Copies * Body.Faces(layer);
+                Sum(layer.Children, times * layer.Copies);
+            }
+        }
+    }
 
     public (double Shapes, double Triangles) Cost()
     {
@@ -281,6 +317,7 @@ public sealed record Concept
             {
                 if (layer == null) throw new InvalidDataException("A layer is empty.");
                 if (!Enum.IsDefined(layer.Pattern) || !Enum.IsDefined(layer.Along) || !Enum.IsDefined(layer.Form)) throw new InvalidDataException("A layer has an unknown shape or symmetry.");
+                if (layer.Name?.Length > Layer.LongestName) throw new InvalidDataException($"A name can have {Layer.LongestName} letters.");
                 if (!(layer.Unit is >= 0.001 and <= 1000)) throw new InvalidDataException("The initial cube of a layer has a wrong size.");
                 foreach (var dial in Dial.All)
                     if (!(dial.Get(layer) >= dial.From && dial.Get(layer) <= dial.To)) throw new InvalidDataException($"{dial.Group} {dial.Name} must be between {dial.From} and {dial.To}.");
@@ -397,7 +434,7 @@ internal static class Chance
         var layer = Layer.Usual(parent) with
         {
             Seed = random.Next(), SizeX = Size(small, large), SizeY = Size(small, large), SizeZ = Size(small, large), Facets = random.Next(3, 7), Taper = Half(0.65) ? 0 : Whole(5, 60),
-            Pattern = (Pattern)random.Next(3), Count = random.Next(2, 13), StrayPosition = Stray(), StraySize = Stray(), StrayTurn = Stray()
+            Pattern = (Pattern)random.Next(4), Count = random.Next(2, 13), StrayPosition = Stray(), StraySize = Stray(), StrayTurn = Stray()
         };
         // One of the outlines that a flowing shape can start from, with its points moved. The top stays closed.
         double Moved(double value, double least) => Math.Clamp(Math.Round(value + Between(-14, 14)), least, 100);
@@ -426,11 +463,14 @@ internal static class Chance
         if (parent == null)
         {
             layer = layer with { Radius = Whole(80, 300) };
+            if (layer.Pattern == Pattern.Mirror) return layer with { Along = Vector3.Axis.X, OffsetX = Whole(70, 200) };
             if (layer.Pattern == Pattern.Line) layer = Row(layer, Half() ? 0 : 2, 80, 250);
             return layer.Pattern != Pattern.None || Half() ? layer : layer with { OffsetX = Whole(-150, 150), OffsetZ = Whole(-150, 150) };
         }
         // A ring around the parent.
         if (layer.Pattern == Pattern.Circle && Half()) return layer with { OffsetY = Whole(-90, 90), Radius = 100 };
+        // A slant now and then.
+        if (Half(0.25)) layer = layer with { TurnX = Whole(-40, 40), TurnZ = Whole(-40, 40) };
         // Otherwise on one face, more often on top.
         int face = Half() ? 1 : Half() ? 0 : 2;
         var at = new double[3];
@@ -442,7 +482,8 @@ internal static class Chance
             if (along == 1) at[1] = -80;
             layer = Row(layer, along, 12, 45);
         }
-        return layer with { OffsetX = at[0], OffsetY = at[1], OffsetZ = at[2], Along = (Vector3.Axis)face, Radius = Whole(30, 90) };
+        if (layer.Pattern == Pattern.Mirror && face != 0) at[0] = Whole(25, 95);
+        return layer with { OffsetX = at[0], OffsetY = at[1], OffsetZ = at[2], Along = layer.Pattern == Pattern.Mirror ? Vector3.Axis.X : (Vector3.Axis)face, Radius = Whole(30, 90) };
 
         // A line in one direction, and sometimes with steps in another.
         Layer Row(Layer l, int along, double least, double most)

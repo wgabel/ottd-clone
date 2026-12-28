@@ -15,6 +15,7 @@ internal partial class ShapePanel : PanelContainer
     // The first numbers of the layer, for the buttons that go back to them.
     private Layer usual = Layer.Usual(null);
     private readonly Label title = Ui.Label(Ui.Kind, ""), empty = new() { Text = "Nothing is chosen. Click a shape, or add a new one.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+    private readonly LineEdit name = new() { MaxLength = Layer.LongestName, TooltipText = "A name for this layer, such as chimney" };
     private readonly HBoxContainer forms = new();
     private readonly HFlowContainer outlines = new();
     private readonly OutlineEditor outline = new();
@@ -41,6 +42,10 @@ internal partial class ShapePanel : PanelContainer
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         scroll.AddChild(body);
         all.AddChild(scroll);
+        name.TextChanged += text => Edited?.Invoke("name", l => l with { Name = text == "" ? null : text });
+        name.TextSubmitted += _ => name.ReleaseFocus();
+        name.FocusExited += () => EditEnded?.Invoke();
+        body.AddChild(name);
         body.AddChild(Ui.Label(Ui.Kind, "Start from"));
         Fill(forms, ("Cube", "Give this layer the size and form of a cube", () => Choose("form", l => l.AsCube())), ("Round plane", "Give this layer the size and form of a thin round plate", () => Choose("form", l => l.AsRoundPlane())),
             ("Flowing", "Draw an outline that is spun around the middle, for domes, hats and other soft shapes", () => Choose("form", l => l.AsFlowing())));
@@ -108,7 +113,11 @@ internal partial class ShapePanel : PanelContainer
 
     public void Display(Layer? now, bool isDraft, Layer? parent, bool asChild, bool canBeChild)
     {
+        // A name that is being typed belongs to the layer it was begun for.
+        if (now?.Id != layer?.Id && name.HasFocus()) name.ReleaseFocus();
         (layer, under) = (now, parent);
+        if (name.Text != (now?.Name ?? "")) name.Text = now?.Name ?? "";
+        name.PlaceholderText = now == null ? "" : $"Name of this {now.Shape.ToLowerInvariant()}";
         usual = Layer.Usual(parent).Arranged(now?.Pattern ?? Pattern.None, parent);
         title.Text = isDraft ? "New shape" : now?.Title ?? "Shape";
         (start.Visible, finish.Visible, body.Visible, empty.Visible) = (!isDraft, isDraft, now != null, now == null);
@@ -129,6 +138,8 @@ internal partial class ShapePanel : PanelContainer
                     patterns.AddChild(Ui.Choice(pattern.ToString(), "How copies are placed", pattern == now.Pattern, () => { if (pattern != now.Pattern) Choose("pattern", l => l.Arranged(pattern, under)); }));
                 if (now.Pattern == Pattern.Circle)
                     Ways(("Horizontal", "Lies flat like a ring", Vector3.Axis.Y), ("Vertical X", "Stands like a wheel, seen from the front", Vector3.Axis.Z), ("Vertical Z", "Stands like a wheel, seen from the side", Vector3.Axis.X));
+                if (now.Pattern == Pattern.Mirror)
+                    Ways(("Left and right", "Two copies", Vector3.Axis.X), ("Front and back", "Two copies", Vector3.Axis.Z), ("Both", "Four copies", Vector3.Axis.Y));
                 edges.AddChild(Ui.Choice("All edges", "Leads to a sphere", !now.Upright, () => Choose("edges", l => l with { Upright = false })));
                 edges.AddChild(Ui.Choice("Upright edges", "Leads to a cylinder", now.Upright, () => Choose("edges", l => l with { Upright = true })));
             }
@@ -137,7 +148,12 @@ internal partial class ShapePanel : PanelContainer
 
         void Ways(params (string Text, string Hint, Vector3.Axis Axis)[] ways)
         {
-            foreach (var (text, hint, axis) in ways) along.AddChild(Ui.Choice(text, hint, axis == now!.Along, () => Choose("along", l => l with { Along = axis })));
+            // A mirror needs some distance from its middle, or both copies would be in the same place.
+            foreach (var (text, hint, axis) in ways)
+                along.AddChild(Ui.Choice(text, hint, axis == now!.Along, () => Choose("along", l => l.Pattern != Pattern.Mirror ? l with { Along = axis } : l with
+                {
+                    Along = axis, OffsetX = axis != Vector3.Axis.Z && l.OffsetX == 0 ? 60 : l.OffsetX, OffsetZ = axis != Vector3.Axis.X && l.OffsetZ == 0 ? 60 : l.OffsetZ
+                })));
         }
     }
 
@@ -257,7 +273,8 @@ internal partial class LayerPanel : PanelContainer
     public void Display(Concept concept, int? selected, int levels, int shapes, bool canUndo, bool canRedo, bool canPaste)
     {
         (history.GetChild<Button>(0).Disabled, history.GetChild<Button>(1).Disabled) = (!canUndo, !canRedo);
-        count.Text = $"{shapes} {(shapes == 1 ? "shape" : "shapes")}";
+        var triangles = concept.Triangles();
+        count.Text = $"{shapes} {(shapes == 1 ? "shape" : "shapes")}, about {Short(triangles.Values.Sum())} triangles";
         var layer = concept.Find(selected);
         foreach (var button in chosen.GetChildren().OfType<Button>()) button.Disabled = layer == null;
         (copies.GetChild<Button>(0).Disabled, copies.GetChild<Button>(1).Disabled, copies.GetChild<Button>(2).Disabled) = (layer == null, !canPaste, !canPaste || layer == null);
@@ -279,7 +296,7 @@ internal partial class LayerPanel : PanelContainer
 
         // Made again only when a name changes.
         var all = concept.All().ToArray();
-        string wanted = string.Join('\n', all.Select(l => $"{l.Level} {l.Layer.Id} {l.Layer.Title} {l.Layer.Locked}")) + $"\n{selected}";
+        string wanted = string.Join('\n', all.Select(l => $"{l.Level} {l.Layer.Id} {l.Layer.Title} {l.Layer.Locked} {triangles[l.Layer.Id]}")) + $"\n{selected}";
         if (wanted == listed) return;
         listed = wanted;
         ShapePanel.Clear(rows);
@@ -290,7 +307,12 @@ internal partial class LayerPanel : PanelContainer
             var button = Ui.Choice($"{one.Title}{(one.Locked ? " (locked)" : "")}", $"Level {level}", one.Id == selected, () => Chosen?.Invoke(one.Id));
             (button.Alignment, button.SizeFlagsHorizontal, button.ClipText) = (HorizontalAlignment.Left, SizeFlags.ExpandFill, true);
             row.AddChild(button);
+            var cost = Ui.Label(Short(triangles[one.Id]), Ui.SmallSize, Ui.Quiet);
+            (cost.TooltipText, cost.MouseFilter) = ("Triangles of this layer with all copies", MouseFilterEnum.Stop);
+            row.AddChild(cost);
             rows.AddChild(row);
         }
+
+        static string Short(double number) => number < 1000 ? $"{number:0}" : string.Create(CultureInfo.InvariantCulture, $"{number / 1000:0.#}k");
     }
 }

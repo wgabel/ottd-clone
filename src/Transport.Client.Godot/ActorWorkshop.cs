@@ -123,9 +123,27 @@ public partial class ActorWorkshop : Node3D
 
         Plan();
         PositionCamera();
-        // For starting with a saved concept: --design FILE.
+        // For starting with a saved concept: --design FILE. With --pictures FILE it only draws that concept and stops.
         string[] args = OS.GetCmdlineUserArgs();
-        if (Array.IndexOf(args, "--design") is >= 0 and var at && at + 1 < args.Length) Open(args[at + 1]);
+        string? After(string name) => Array.IndexOf(args, name) is >= 0 and var at && at + 1 < args.Length ? args[at + 1] : null;
+        if (After("--design") is not { } design) return;
+        if (After("--pictures") is { } pictures) Draw(design, pictures); else Open(design);
+    }
+
+    private async void Draw(string design, string file)
+    {
+        int result = 1;
+        try
+        {
+            var read = Concept.Read(File.ReadAllText(design));
+            // Nothing but the pictures needs drawing.
+            GetViewport().Disable3D = true;
+            screen.Hide();
+            await ConceptSheet.Draw(this, read, file);
+            result = 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { GD.PrintErr(e.Message); }
+        GetTree().Quit(result);
     }
 
     // Three wagons of the game and a ring around the ground that a place may use.
@@ -500,7 +518,11 @@ public partial class ActorWorkshop : Node3D
     {
         if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left } left)
         {
-            if (left.Pressed) (pressed, dragged) = (left.Position, false);
+            if (left.Pressed)
+            {
+                (pressed, dragged) = (left.Position, false);
+                GetViewport().GuiReleaseFocus();
+            }
             else
             {
                 if (pressed != null && !dragged) Click(left.Position);
