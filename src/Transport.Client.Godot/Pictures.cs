@@ -13,6 +13,8 @@ internal enum Picture
     Train, Contracts, View, Left, Right, Map, Home,
     // Time and the game.
     Pause, Play, Menu, New, Open, Save, Report, Options, Close, Test,
+    // What is there and what is missing.
+    Yes, No,
     // Six dots on what can be dragged.
     Grip,
     // Cards.
@@ -254,6 +256,8 @@ internal static class Pictures
             }
         }),
         [Picture.Close] = new(Cream, p => { p.Line(p.Ink, 3.4f, 6, 6, 22, 22); p.Line(p.Ink, 3.4f, 22, 6, 6, 22); }),
+        [Picture.Yes] = new(Track, p => p.Line(p.Ink, 4.4f, 4, 15, 11, 22, 24, 6)),
+        [Picture.No] = new(Salmon, p => { p.Line(p.Ink, 4.4f, 6, 6, 22, 22); p.Line(p.Ink, 4.4f, 22, 6, 6, 22); }),
         [Picture.Wagons] = new(Orange, p =>
         {
             p.Fill(p.Ink, 1, 7, 27, 7, 24.5f, 19, 3.5f, 19);
