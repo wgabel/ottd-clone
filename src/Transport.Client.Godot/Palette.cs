@@ -38,9 +38,6 @@ internal sealed record Palette
     // The ground of places, a dark and a light tone for each kind in the order of ActorKind. A Rift has the tones of its station.
     public required string[] Places { get; init; }
 
-    // What the ground holds, a dark and a light tone each: coal, iron, oil and fertile land.
-    public required string[] Veins { get; init; }
-
     // Shade multiplies a color and is mixed with a deep tone. It is always cooler than the sunlit side.
     public required string Shade { get; init; }
     public required string Deep { get; init; }
@@ -95,7 +92,6 @@ internal sealed record Palette
         Water = ["56707c", "41586c", "31425a"], Ripple = "b9c3bd", Mud = ["3f3438", "544640", "6b5b48"], Reeds = ["8c8354", "b39c62", "6b4a3a"], Sand = ["b08f68", "cdae7f", "e2ca9c"],
         Asphalt = ["5a5560", "6e6a72", "85807f"], Marking = "b99f78",
         Places = ["3b353d", "62554f", "6f4436", "91604a", "6a6879", "8b8894", "a48f78", "cbb797", "7c5a3c", "c0a166", "5f6b3d", "939a55", "948a86", "bcb1a6", "4e3d39", "77594b", "38323a", "5f554e", "615a66", "8c8288", "5c7280", "9db0ac", "7a5a78", "b594a2", "524e5a", "7c7680", "76748c", "c0bccb", "50648a", "93a5c0", "6c6046", "a5946c"],
-        Veins = ["433c42", "6a5f5c", "7a4a38", "a06848", "332c34", "5c4c44", "6a6e46", "8f9458"],
         Shade = "7a72a6", Deep = "2b2850", Corner = "a294c4", Haze = "80828f",
         Pines = ["4c5a49", "56634a", "455249"], BrightPine = "7c6a4a", Leaves = ["7c7148", "6f6b4a", "8a6a4c"], Bark = "b3a08e",
         Blades = "6f6b3e", Tips = ["8f9a5e", "a39a68", "5f7678", "b08358"], Fern = ["5d7a62", "8f9f5e"],
@@ -117,7 +113,6 @@ internal sealed record Palette
         Water = ["3f7280", "2c596e", "1d4158"], Ripple = "b4d0cc", Mud = ["2b3432", "3c4538", "545741"], Reeds = ["6f8a55", "a3a566", "5a4634"], Sand = ["848672", "a3a48b", "bbbaa0"],
         Asphalt = ["43525a", "566870", "6f8084"], Marking = "b0a67e",
         Places = ["262f33", "4e5553", "6a473a", "8b6450", "596a78", "7f909c", "9c9a86", "c6c2a6", "66593f", "aca36c", "4a6644", "748f5e", "87908f", "b4bab4", "41403a", "6a6352", "262d30", "4a504c", "50606a", "7f8c90", "3f7480", "8fbab4", "6a5a74", "a392a4", "3f484e", "6a7376", "6a7c8c", "bccbd2", "3f5c84", "84a0bc", "5a5c44", "949468"],
-        Veins = ["2c363a", "525c5c", "6e4c3e", "946a52", "232c32", "48504c", "436644", "6a8a58"],
         Shade = "5a8299", Deep = "0e2c40", Corner = "86acba", Haze = "7b8f96",
         Pines = ["2f5450", "386052", "2b4c4d"], BrightPine = "7f7850", Leaves = ["5f7a50", "4f6e50", "86784e"], Bark = "a3a596",
         Blades = "4a6a48", Tips = ["7f9f68", "98a870", "4f8286", "c08a4e"], Fern = ["3f7a68", "7fa060"],
@@ -139,7 +134,6 @@ internal sealed record Palette
         Water = ["5d7a96", "4a5c86", "3a4170"], Ripple = "d8cfe0", Mud = ["4a3148", "5f4252", "7a5a5c"], Reeds = ["8f9470", "c4aa78", "6e4450"], Sand = ["d3ab95", "ecccac", "fae6c8"],
         Asphalt = ["6a566f", "806b82", "9a8494"], Marking = "d9b796",
         Places = ["433645", "65505f", "7f4438", "a66a52", "75688c", "9c8fae", "b99a92", "e2c9b2", "86583f", "dcae5c", "6b7350", "9aa266", "a3919c", "cdbcc0", "59403f", "84604f", "40303e", "6a525c", "6a5670", "9c869a", "5f708c", "a6b4c0", "8a5480", "c896a8", "564660", "85708a", "7c74a0", "ccc0da", "56609a", "9ea6d0", "78604c", "b89a74"],
-        Veins = ["4a3a4c", "766070", "8c4e44", "b87458", "382a3c", "685064", "7a7a58", "a4a26c"],
         Shade = "8464a8", Deep = "2e1a58", Corner = "ab8ccb", Haze = "968ba6",
         Pines = ["42606e", "4d6d74", "3b5569"], BrightPine = "7c668a", Leaves = ["5f8080", "6f8a80", "86708c"], Bark = "cdb0a4",
         Blades = "7a6a5c", Tips = ["8aa08a", "b09a70", "5f8f98", "a8709a"], Fern = ["4f8488", "88a890"],

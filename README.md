@@ -150,7 +150,7 @@ A Rift is a piece of land where the laws of nature are broken. Its ground is tor
 
 ### Read the land
 
-The ground shows what it holds. **Black streaks** are coal, **rust-red soil** is iron, **dark spots** are oil, and **greener soil with old field lines** is fertile. Mines, wells and farms stand there, cities prefer lakes and ruins, and scrap lies on old battlefields. Click a place to read why it is there. In the terminal, `actor list` shows it in `stands_on`.
+Places stand where the land suits them. Mines and wells stand on coal, iron and oil, and farms on fertile land. Cities prefer lakes and ruins, and scrap lies on old battlefields. Click a place to read why it is there, or an empty cell to read what its ground holds. The ground itself does not show it yet. In the terminal, `actor list` shows it in `stands_on`.
 
 ### Build your own places
 

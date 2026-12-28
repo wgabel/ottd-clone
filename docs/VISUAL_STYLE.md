@@ -10,6 +10,8 @@ Each map has one of three color styles. The [color principles](COLORS.md) descri
 
 The last picture is the map of moisture on `F9`, not the normal look.
 
+**The direction may change.** On 2026-12-28 the owner gave a picture of the game Humankind as the example for the whole look, and said that the comic look may go if needed. The description of the new look is not approved yet. Until then this guide holds.
+
 ## The five principles
 
 1. **Hide the hard edge of 3D.** Models are simple. Pen strokes, brushed borders and uneven shapes make them look organic.
@@ -118,7 +120,6 @@ The owner chose this look on 2026-12-26 with five example pictures: distinct, de
 
 - Each kind has one landmark that no other has, and it reads from far away. A coal mine has a pit and a tall headframe, an iron mine a mill like a staircase, a steelworks two furnaces with slag, your homestead a crooked shack with a room, a telescope and wheels on its roof, a city a water tower with huts on top, a farm fields and a wind pump, a scrap pile a crane, and a wreck a hull with open ribs.
 - Around the landmark stands a crowd of small sheds, awnings, fences, barrels and wires. Never a few large boxes alone.
-- The land shows [what it holds](GAME_DESIGN.md#why-a-place-is-where-it-is), also far from any place: black streaks for coal, rust-brown blots for iron, small dark spots for oil and greener strips of old fields where it is fertile. The colors are `Veins` in `Palette.cs`. Iron leans to brown, because pure red means stop. The numbers and looks have not been judged by the owner yet.
 - An actor changes the land around it. Slag runs out of a steelworks, soot lies around a coal mine, red mud runs from an iron mine, old fields surround a farm, and a wreck lies at the end of the furrow it made. Roads lead away from most of them.
 - The [ground of a place](GAME_DESIGN.md#ground-of-a-place) has the paint and pattern of its kind: paths and gardens around a city, soot drifts at a coal mine, rust-brown mud at an iron mine, grey ash at a steelworks, fields at farms, small fields with rust between them at your homestead, pale grey with rust at a scrap pile and scorched streaks at a wreck. The colors are `Places` in `Palette.cs`. It gets a little stronger in wide views.
 - The ground never ends in a sharp edge or a line. It falls apart into blots and dabs over the outer 80 m, and fields end one by one. The owner asked for this on 2026-12-27. Nothing is painted outside the real border, so a yard on paint always works.
@@ -195,6 +196,7 @@ Do not bring these back without asking the owner.
 
 | Idea | Why it was rejected |
 | --- | --- |
+| Black spots for coal, solid red soil for iron and brick-like lines of old fields all over the land | Messy and far too strong. The owner rejected it on 2026-12-28 and wants something more subtle |
 | Ground of places that ends at a clear border with a thin line | It looked cut off |
 | Brush strokes on the ground that bend and flow | They looked like hills and valleys on flat land |
 | Rays of light below openings in the clouds | Two versions did not look good. The owner paused the idea on 2026-12-25 |
