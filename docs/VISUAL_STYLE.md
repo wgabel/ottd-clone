@@ -212,7 +212,8 @@ How it is built:
 
 - Everything is built from the same parts. If one is missing, extend it instead of making another.
 - `Ui.cs` holds the colors, fonts, themes and kinds of text. `Ui.Mist` makes every background that fades. `Ui.Pin` fixes a control to an edge of the screen.
-- `Pictures.cs` holds every icon, also those of goods and cards. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars. Icons are made for the dark, so on paper they stand on a dark disc.
+- `Pictures.cs` holds every icon, also those of goods and cards. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars. Icons are made for the dark, so on paper they stand on a dark disc, and goods also in the bar at the top.
+- The icons of goods are the owner's line icons, chosen on 2026-12-28. They lie in `pictures/` as white files named `goods-*.webp`, and `Pictures.cs` gives each its tint.
 - `IconButton.cs` is the only button with an icon: round in bars, square in windows and a row in menus and in the bar at the top. What is chosen or open is gold.
 - `PopupWindow` is every window, menu and message. Set `Title`, `Subtitle` and `Image` and fill `Body`. Paper windows open at the same place, one at a time. Menus and messages are dark mist. All of them fit their content and scroll when they are too tall.
 - `RouteList.cs` draws the line of a route and the blocks of its stops. `Ui.Choice` is one of several answers, and `Ui.Strip` the background of what matters most in a window. A window folds its picture away with `ShowsPicture` while the player chooses something on the map.

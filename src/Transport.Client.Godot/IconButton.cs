@@ -16,6 +16,8 @@ internal partial class IconButton : Button
     public bool Explained;
     // What a row lies on. It shows through the gaps of the picture.
     public Color Ground = new(Ui.Panel, 1);
+    // Puts the picture on a dark disc, for goods on a light ground.
+    public bool Disc;
 
     public IconButton(Picture picture, string hint, Action action, Shape shape = Shape.Square, float side = 32, string text = "", string key = "")
     {
@@ -65,6 +67,11 @@ internal partial class IconButton : Button
         Color back = shape == Shape.Row ? Ground : down || lit && !Disabled ? Ui.LitFill : mode == DrawMode.Hover ? Ui.Hover : Under;
         float side = CustomMinimumSize.Y;
         var middle = shape == Shape.Row ? new Vector2(side / 2 + 2, Size.Y / 2) : Size / 2;
+        if (Disc)
+        {
+            back = Ui.Dark;
+            DrawCircle(middle, side * 0.46f, back, true, -1, true);
+        }
         Pictures.Draw(this, picture, middle, side * (shape == Shape.Row ? 0.66f : 0.56f), back, Disabled ? Ui.Dim : null);
         if (key != "") DrawString(Ui.Narrow, new(Size.X - 10 - 8 * key.Length, Size.Y / 2 + 5), key, HorizontalAlignment.Left, -1, 14, Ui.Quiet);
     }
