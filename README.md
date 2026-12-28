@@ -452,7 +452,7 @@ The tear workshop is a development tool too. **No game has this land yet.** Star
 
 - Switch **Warp** off to see the straight lines behind a range. **Bend** and **Bend size** decide how crooked it is.
 - **Into** says how far tears climb the mountain, **Amount** how many there are and **Number** how many of them are chasms.
-- Nothing can be built in a chasm. Ravines follow the rules of hills: green land yes, rock no. Raise **Sides** above about 58% and their sides turn to rock.
+- Nothing can be built in a chasm. Ravines follow the rules of hills: green land yes, rock no. **Sides** is the average rise. The top of a wall is almost twice as steep and usually rock.
 - The floor of a crater ravine never climbs more than 5.5%, so track could follow it. **Level places** gives some of them room for a freight yard.
 - The other controls work as in the mountain workshop. `N` goes to another range or crater. There is nothing to compare with.
 - The view goes up to 8 km from top to bottom. Trees appear below 1.6 km.

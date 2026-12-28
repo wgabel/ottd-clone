@@ -77,7 +77,7 @@ public sealed record TearDesign(TornRecipe Range, CraterRecipe Craters) : IDesig
         Torn("Ravines", "All other tears, full of trees. Off leaves only the chasms.", r => r.Ravines, (r, v) => r with { Ravines = v },
             Mountain("Depth", "In metres. Deeper ones are wider.", 4, 120, 1, r => r.RavineDepth, (r, v) => r with { RavineDepth = v }),
             Mountain("Floor", "Width of the floor in metres", 0, 250, 5, r => r.RavineFloor, (r, v) => r with { RavineFloor = v }),
-            Mountain("Sides", "How many percent the sides rise. Too steep ones are rock without plants.", 25, 100, 1, r => r.RavineSides, (r, v) => r with { RavineSides = v }),
+            Mountain("Sides", "How many percent the sides rise on average. They are steepest at the top, and too steep land is rock without plants.", 25, 100, 1, r => r.RavineSides, (r, v) => r with { RavineSides = v }),
             Mountain("Growth", "How thick plants grow, 0 for no more than around it", 0, 1, 0.02, r => r.Growth, (r, v) => r with { Growth = v })),
 
         Crater("Craters", "The craters of the game. The crater workshop has all their numbers.", d => ((TearDesign)d).Craters.Impacts, (d, v) => (TearDesign)d with { Craters = ((TearDesign)d).Craters with { Impacts = v } },
@@ -96,7 +96,7 @@ public sealed record TearDesign(TornRecipe Range, CraterRecipe Craters) : IDesig
             Ravine("Edges", "How uneven the edges are, in metres", 0, 60, 1, r => r.Edges, (r, v) => r with { Edges = v }),
             Ravine("Floor", "Width of the floor in metres", 4, 200, 2, r => r.Floor, (r, v) => r with { Floor = v }),
             Ravine("Deeper", "How many metres deeper than its crater a ravine gets. This also makes it wider and longer.", 0, 30, 1, r => r.Deeper, (r, v) => r with { Deeper = v }),
-            Ravine("Sides", "How many percent the sides rise. Too steep ones are rock without plants.", 25, 100, 1, r => r.Sides, (r, v) => r with { Sides = v })),
+            Ravine("Sides", "How many percent the sides rise on average. They are steepest at the top, and too steep land is rock without plants.", 25, 100, 1, r => r.Sides, (r, v) => r with { Sides = v })),
         Crater("Level places", "Some ravines have room for a freight yard, 80 by 45 m", d => Of(d).Clearings, (d, v) => With(d, r => r with { Clearings = v }),
             Ravine("Chance", "The share of ravines with a level place", 0, 1, 0.02, r => r.ClearingChance, (r, v) => r with { ClearingChance = v }),
             Ravine("Width", "In metres. It is 100 m long.", 45, 250, 5, r => r.ClearingWidth, (r, v) => r with { ClearingWidth = v })),

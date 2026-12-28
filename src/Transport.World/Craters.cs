@@ -168,7 +168,7 @@ internal sealed class CraterShapes : ILandShapes
     public double Height(double x, double y)
     {
         double h = Land(x, y, null);
-        if (ravines != null) h = Math.Max(recipe.Lowest, h - Lines.Fall(h - ravines.Bed(x, y, Under), Lines.Round));
+        if (ravines != null) h = Math.Max(recipe.Lowest, h - ravines.At(x, y, h, Under).Fall);
         return h == 0 || free == null ? h : h * free(x, y);
     }
 
@@ -181,8 +181,7 @@ internal sealed class CraterShapes : ILandShapes
     public double Wild(double x, double y)
     {
         if (ravines == null || recipe.Ravines!.Growth == 0) return 0;
-        double bed = ravines.Bed(x, y, Under), below = bed == double.MaxValue ? 0 : Lines.Fall(Land(x, y, null) - bed, Lines.Round);
-        return below == 0 ? 0 : recipe.Ravines.Growth * Lines.Overgrown(below, Noise.Smooth(key ^ 0x59f111f1u, x / 45, y / 45)) * (free?.Invoke(x, y) ?? 1);
+        return recipe.Ravines.Growth * ravines.At(x, y, Land(x, y, null), Under).Overgrown(Noise.Smooth(key ^ 0x59f111f1u, x / 45, y / 45)) * (free?.Invoke(x, y) ?? 1);
     }
     public bool Torn(double x, double y, double radius) => ravines?.Torn(x, y, radius) == true;
     public (double X, double Y)? Sight(double x, double y) => ravines?.Sight(x, y);

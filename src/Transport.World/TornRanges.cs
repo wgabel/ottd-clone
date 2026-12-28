@@ -39,11 +39,11 @@ public sealed record TornRecipe : LandRecipe
     public double ChasmWidth { get; init; } = 240;
     public double ChasmDepth { get; init; } = 260;
 
-    // Sides rise by so many percent. Too steep ones are rock, where nothing grows.
+    // Sides rise by so many percent on average, and by almost twice as many at the top. Too steep land is rock, where nothing grows.
     public bool Ravines { get; init; } = true;
-    public double RavineDepth { get; init; } = 45;
-    public double RavineFloor { get; init; } = 60;
-    public double RavineSides { get; init; } = 42;
+    public double RavineDepth { get; init; } = 60;
+    public double RavineFloor { get; init; } = 70;
+    public double RavineSides { get; init; } = 60;
     public double Growth { get; init; } = 1;
 
     // Trees end at this height, and land steeper than this many percent is rock, sooner high up.
@@ -52,7 +52,7 @@ public sealed record TornRecipe : LandRecipe
 
     internal override double Highest => Height * 1.1 + (Rough ? Roughness : 0);
     internal override double Ashen => Height;
-    // Edges are rounded, which takes a few metres more.
+    // The ground sags before it breaks off, which takes a few metres more.
     internal override double Lowest => Tears ? -Math.Max(Bottomless ? ChasmDepth : 0, Ravines ? RavineDepth : 0) - 10 : 0;
     // The workshop shows it at full height in a world without other mountains.
     internal override double Scale(LandShape shape) => 1;
@@ -84,15 +84,6 @@ internal static class Lines
         return t * t * (3 - 2 * t);
     }
 
-    // The edge of a ravine is rounded over about so many metres of height, and the foot of its sides over so many metres.
-    public const double Round = 6, Bend = 7;
-    // How far the land falls where a ravine lies so many metres below it, or above it if less than 0.
-    public static double Fall(double below, double round) => below <= -round ? 0 : below >= round ? below : (below + round) * (below + round) / (4 * round);
-    // How far a place is up the side of a ravine, from the distance to its floor.
-    public static double Side(double away) => away <= 0 ? 0 : away < 2 * Bend ? away * away / (4 * Bend) : away - Bend;
-    // Plants get thicker on the way down, and the border is torn. Uneven is about from -1 to 1.
-    public static double Overgrown(double below, double uneven) => Step(0.5, 9, below + 4 * uneven);
-
     // A direction from a number of turns.
     public static (double X, double Y) Way(double turns)
     {
@@ -106,6 +97,37 @@ internal static class Lines
         double t = turns - Math.Floor(turns + 0.5), s = 8 * t - 16 * t * Math.Abs(t);
         return s + 0.225 * (s * Math.Abs(s) - s);
     }
+}
+
+// What the ravines at one place do to the land. They have the edges of craters: a low raised rim, and walls that are steepest right below it.
+internal struct Cuts(double sides)
+{
+    // The rim is so high compared with the depth, and slopes away over so many times the depth.
+    private const double Rim = 0.1, Away = 1.5;
+    private double inside = double.MinValue, outside = 0, grown = 0;
+
+    // How far from its floor a ravine of a depth changes the land. Sides is the usual rise of the walls in percent.
+    public static double Reach(double deep, double sides) => deep * (100 / sides + Away);
+
+    // Away is the distance to the floor, and deep how far the floor lies below the land here.
+    public void Add(double deep, double away)
+    {
+        if (deep <= 0) return;
+        double wide = deep * 100 / sides, rim = Rim * deep, s = Math.Max(0, away) / wide;
+        if (s < 1)
+        {
+            inside = Math.Max(inside, deep - (deep + rim) * s * (0.3 + 0.7 * s));
+            grown = Math.Max(grown, (1 - s) * Lines.Step(0.5, 5, deep));
+            return;
+        }
+        double left = Math.Max(0, 1 - (away - wide) / (Away * deep));
+        outside = Math.Min(outside, -rim * left * left);
+    }
+
+    // How many metres the land falls, or rises if less than 0. No rim stands in another ravine.
+    public readonly double Fall => inside > double.MinValue ? inside : outside;
+    // How thick plants grow, from 0 to 1. They fill the bottom and leave the upper walls bare. Uneven is about from -1 to 1.
+    public readonly double Overgrown(double uneven) => grown == 0 ? 0 : Lines.Step(0.3, 0.6, grown + 0.15 * uneven);
 }
 
 // Height of the land with ranges. It is a formula of the seed and the place and uses only arithmetic that gives the same result
@@ -248,13 +270,14 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
     private static bool Within(Range r, (double X, double Y) p) => (p.X - r.X) * (p.X - r.X) + (p.Y - r.Y) * (p.Y - r.Y) < r.Reach * r.Reach;
 
     // How far from its middle a tear changes the land, before the warp.
-    private double Widest => Math.Max(recipe.ChasmWidth * 0.55 + Sag, recipe.RavineFloor * 0.55 + (recipe.RavineDepth + Lines.Round) * 100 / recipe.RavineSides + Lines.Bend) + 1.5 * recipe.Edges;
+    private double Widest => Math.Max(recipe.ChasmWidth * 0.55 + Sag, recipe.RavineFloor * 0.55 + Cuts.Reach(recipe.RavineDepth, recipe.RavineSides)) + 1.5 * recipe.Edges;
 
-    // How many metres the land falls into a chasm and into a ravine at a place, and how far inside the edge of a chasm it is.
-    private (double Chasm, double Ravine, double Inside) Fall(double x, double y, (double X, double Y) straight)
+    // How many metres the land falls into a chasm at a place, what ravines do to it, and how far inside the edge of a chasm it is.
+    private (double Chasm, Cuts Ravines, double Inside) Fall(double x, double y, (double X, double Y) straight)
     {
-        double chasm = 0, ravine = 0, within = double.MinValue, side = recipe.RavineSides / 100, widest = Widest;
-        if (!recipe.Tears) return (0, 0, within);
+        double chasm = 0, within = double.MinValue, widest = Widest;
+        var ravines = new Cuts(recipe.RavineSides);
+        if (!recipe.Tears) return (0, ravines, within);
         double? edge = null;
         foreach (var t in Near(straight, widest))
         {
@@ -270,9 +293,9 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
                 chasm = Math.Max(chasm, deep * Lines.Step(0, Wall, inside) + Lip * much * Lines.Step(-Sag, 0, inside));
                 within = Math.Max(within, Math.Min(inside, deep - 10));
             }
-            else ravine = Math.Max(ravine, Lines.Fall(recipe.RavineDepth * Math.Min(1, size) - Lines.Side(d - recipe.RavineFloor / 2 * size) * side, Lines.Round * much));
+            else ravines.Add(recipe.RavineDepth * Math.Min(1, size), d - recipe.RavineFloor / 2 * size);
         }
-        return (chasm, ravine, within);
+        return (chasm, ravines, within);
     }
 
     // The tears that pass within so many metres.
@@ -295,8 +318,10 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
     public double Height(double x, double y)
     {
         var straight = Straight(x, y);
-        var (chasm, ravine, _) = Fall(x, y, straight);
-        return Land(x, y, straight) - Math.Max(chasm, ravine);
+        var (chasm, ravines, _) = Fall(x, y, straight);
+        double ravine = ravines.Fall;
+        // The rim of a ravine ends at a chasm.
+        return Land(x, y, straight) - (ravine > 0 ? Math.Max(chasm, ravine) : chasm + ravine * Math.Max(0, 1 - chasm / 10));
     }
 
     public double Dark(double x, double y) => Lines.Step(14, 75, Fall(x, y, Straight(x, y)).Chasm);
@@ -304,8 +329,8 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
     public double Wild(double x, double y)
     {
         if (recipe.Growth == 0) return 0;
-        var (chasm, ravine, _) = Fall(x, y, Straight(x, y));
-        return chasm > 0 || ravine == 0 ? 0 : recipe.Growth * Lines.Overgrown(ravine, Wave(x, y, 45, 32));
+        var (chasm, ravines, _) = Fall(x, y, Straight(x, y));
+        return chasm > 0 ? 0 : recipe.Growth * ravines.Overgrown(Wave(x, y, 45, 32));
     }
 
     public double TreeLine(LandShape shape, double x, double y) => recipe.GrowthLine * shape.HeightShare;

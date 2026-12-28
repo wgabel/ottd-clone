@@ -16,8 +16,8 @@ public sealed record RavineRecipe
     // So much deeper than the crater a ravine gets on its first quarter, before it climbs to the plain.
     public double Deeper { get; init; } = 10;
     public double Floor { get; init; } = 50;
-    // Sides rise by so many percent. Too steep ones are rock, where nothing grows.
-    public double Sides { get; init; } = 36;
+    // Sides rise by so many percent on average, and by almost twice as many at the top. Too steep land is rock, where nothing grows.
+    public double Sides { get; init; } = 50;
     public double Bend { get; init; } = 100;
     public double Edges { get; init; } = 20;
     public double Forks { get; init; } = 0.4;
@@ -56,7 +56,7 @@ internal sealed class CraterRavines(RavineRecipe recipe, uint seed, (double Wide
 
     // How far from its middle a ravine changes the land. High is that of the rim, where its sides reach farther up.
     private static double Beside(RavineRecipe r, double deep, double high) =>
-        Math.Max(r.Floor, r.Clearings ? r.ClearingWidth : 0) / 2 + (deep + r.Deeper + high + Lines.Round) * 100 / r.Sides + Lines.Bend + r.Bend + 1.5 * r.Edges;
+        Math.Max(r.Floor, r.Clearings ? r.ClearingWidth : 0) / 2 + Cuts.Reach(deep + r.Deeper + high, r.Sides) + r.Bend + 1.5 * r.Edges;
 
     private static Ravine[] Carve(RavineRecipe recipe, uint seed, Func<Crater, double> depth, Crater? c)
     {
@@ -123,12 +123,12 @@ internal sealed class CraterRavines(RavineRecipe recipe, uint seed, (double Wide
     public bool Torn(double x, double y, double radius) => Close(x, y, x, y, reach + radius).Any(r =>
         Lines.Distance(x, y, r.Ax, r.Ay, r.Bx, r.By, out _) < Beside(recipe, r.Deep, highest) + radius);
 
-    // Height of the lowest ravine at a place, with its sides, or the largest number where none is. Under gives the older land in the middle of a crater.
-    public double Bed(double x, double y, Func<Crater, double> under)
+    // What the ravines do to land of a height. Under gives the older land in the middle of a crater.
+    public Cuts At(double x, double y, double height, Func<Crater, double> under)
     {
         var all = (near ??= new(1 << 12, Around)).Get((long)Math.Floor(x / Tile), (long)Math.Floor(y / Tile))!;
-        double least = double.MaxValue;
-        if (all.Length == 0) return least;
+        var cuts = new Cuts(recipe.Sides);
+        if (all.Length == 0) return cuts;
         double Wave(double size, uint k) => Noise.Smooth(unchecked(seed + 0x3956c25bu + k), x / size, y / size);
         double sx = x + recipe.Bend * Wave(480, 0), sy = y + recipe.Bend * Wave(480, 1), edge = recipe.Edges * (Wave(160, 2) + 0.5 * Wave(72, 3));
         foreach (var r in all)
@@ -137,9 +137,9 @@ internal sealed class CraterRavines(RavineRecipe recipe, uint seed, (double Wide
             if (r.Flat >= 0) half += Math.Max(0, recipe.ClearingWidth / 2 - half) * (1 - Lines.Step(Level / 2, Level / 2 + Widen, Math.Abs(at - r.Flat)));
             // The edges are uneven and the floor is not.
             double beside = Math.Max(0, away - half), up = beside + Math.Min(1, beside / 25) * edge;
-            least = Math.Min(least, under(r.Crater) + Bottom(r, at) + Lines.Side(up) * recipe.Sides / 100);
+            cuts.Add(height - under(r.Crater) - Bottom(r, at), up);
         }
-        return least;
+        return cuts;
     }
 
     // The closest crater with ravines within a few kilometres.

@@ -312,7 +312,10 @@ public sealed class Relief
         double h = craters?.Height(x, y) ?? 0;
         // Craters and mountains never share a place. Craters are cut into hills, and at the foot of a mountain the higher one counts.
         double hill = hills?.Height(x, y) ?? 0;
-        h = h != 0 || craters == shapes || scale == 0 ? h + hill : Math.Max(hill, shapes.Height(x, y) * scale);
+        if (h != 0 || craters == shapes || scale == 0) return (int)Math.Round((h + hill) * 1000);
+        double mountain = shapes.Height(x, y) * scale;
+        // Tears cut below the plain, and into a hill as deep as into the plain.
+        h = mountain < 0 && Recipe.Lowest < 0 ? hill + mountain : Math.Max(hill, mountain);
         return (int)Math.Round(h * 1000);
     }
 
