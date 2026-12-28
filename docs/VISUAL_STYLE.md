@@ -87,6 +87,16 @@ Approved by the owner on 2026-12-26.
 - Wide views lose the thin lines first. Thin lines also fade where they would run into each other.
 - They are on at the start. `L` and the options switch them. `contoured` in `ground.gdshader` draws them from the height of the land.
 
+### Region lines
+
+Approved by the owner on 2026-12-28, who gave a picture of Humankind as the example. **The owner has not seen them yet.**
+
+- A line runs along every side between two [cells](GAME_DESIGN.md#cells), also where the outermost ones end. It is plain and unbroken. The owner rejected dashes and a highlight for one region.
+- Sides are straight, exactly as in the rules. The lines follow the relief of the land like contour lines and are always equally wide on the screen.
+- They are pale cream with a thin dark edge, the same in every map style and in light and shade. Unlike contour lines they also cross rock, water, cuttings and banks. Track, trains and signals lie over them.
+- A Rift keeps its dark crack and gets no line. If the ground of Rifts is hidden, the line takes its place.
+- They are on at the start. `F12` and the options switch them. `bordered` in `ground.gdshader` draws them and `RegionLines.cs` tells it where cells are.
+
 ### Lakes and swamps
 
 ![Lakes in the three styles](lakes.jpg)
