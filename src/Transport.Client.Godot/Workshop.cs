@@ -167,17 +167,9 @@ internal partial class Workshop : PanelContainer
 
     private void Add(Container list, Knob knob)
     {
-        var row = new HBoxContainer { TooltipText = knob.Hint };
-        var name = new Label { Text = knob.Name, CustomMinimumSize = new(122, 0), TooltipText = knob.Hint, MouseFilter = MouseFilterEnum.Stop };
-        // The wheel scrolls the list and never moves a slider.
-        var slider = new HSlider
-        {
-            MinValue = knob.From, MaxValue = knob.To, Step = knob.By, Scrollable = false, FocusMode = FocusModeEnum.None,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Pass
-        };
-        var number = new Label { CustomMinimumSize = new(46, 0), HorizontalAlignment = HorizontalAlignment.Right };
+        var (row, slider, number) = Ui.Slider(knob.Name, knob.Hint, knob.From, knob.To, knob.By);
         var reset = Ui.Button("x", "Back to the first number", 26, () => Use(knob.Set(Design, knob.Get(Design.First))));
-        foreach (Control part in new Control[] { name, slider, number, reset }) row.AddChild(part);
+        row.AddChild(reset);
         list.AddChild(row);
         // Land is made again when the slider is released, paint at once.
         bool dragging = false;

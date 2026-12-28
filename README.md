@@ -441,6 +441,28 @@ The crater workshop is another development tool. Games use the same craters, see
 - Switches, sliders, `N`, `Shift+N`, `Ctrl+S` and `Ctrl+O` work as in the mountain workshop. There is nothing to compare with.
 - The view goes up to 3.6 km from top to bottom.
 
+### Design a model
+
+The actor workshop is a development tool for finding the form of a model quickly. Its models are concepts to be made again in Blender. Games never read them. Start it with `Play.cmd --actor-workshop`, or on any system with `godot --path src/Transport.Client.Godot res://ActorWorkshop.tscn`. It opens without a world.
+
+1. Set up a shape with the sliders on the right. It is see-through until you click **Add**.
+2. Shapes that were added together are one **layer**. Click any of them, or its name on the left, to choose the whole layer and change it.
+3. Choose **Same level** or **Child** and click **New shape** again. A child is glued to every shape of the chosen layer and moves with it. It is not stretched with it.
+
+| Sliders | What they do |
+| --- | --- |
+| Size | X, Y and Z from 0.1 to 300 percent of the initial cube. 100 is in the middle. The cube is 10 m wide on the first level, and 40% of the longest side of its parent below it |
+| Form | **Roundness** goes from a cube to a sphere, or to a cylinder with **Upright edges**. **Facets** is how many flat faces a rounded edge has, and 1 makes a bevel. **Taper** makes the top narrower |
+| Offset | From the middle of the parent, where 100 is its surface. A first layer stands on the ground |
+| Symmetry | None, a line or a circle, with **Count** and **Spacing** or **Radius**. Copies in a circle turn with it. Around the sides of a parent a circle follows its outline |
+| Deviation | How far copies stray from the symmetry |
+
+- **Random shape** adds a layer with random options. **Vary** changes the chosen layer or its whole level, starting from what it is now. **How different** sets how much. **6 versions** shows six changes side by side, and a click takes one. A locked layer is never varied.
+- **Show levels** hides the details below a level.
+- Drag turns the view, the right button moves it and the wheel zooms. `F` shows everything.
+- `Enter` adds, `Esc` cancels, `Delete` deletes a layer with its children. `Ctrl+Z` and `Ctrl+Y` undo and redo. `Ctrl+S` and `Ctrl+O` save and open a small text file.
+- A model has at most 150,000 triangles. The tool refuses more, because every slider changes the model while you drag it.
+
 ## Build around craters
 
 Every new world has the craters of the workshop, close together on old battlefields. Large ones are real hollows with a raised rim. **Track can cross a shallow crater but not a deep one**, because it may lie at most 6 m above the land. Steep walls are rock. Small craters are only painted. The small map shows hollows dark and the terminal shows them as `,`.

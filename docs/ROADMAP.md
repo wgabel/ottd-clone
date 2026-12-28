@@ -152,10 +152,11 @@ These things came up while building and wait for the owner's opinion:
 
 ## Workshops
 
-Development tools for trying land before games use it. Each needs a separate decision by the owner before it changes a game.
+Development tools for trying land and models. Each needs a separate decision by the owner before it changes a game.
 
 - **Mountains.** A new way to make them with one main shape. The owner sent a design on 2026-12-27 and asked for much larger peaks beside the usual ones, so the workshop can add giants. Green land with trees climbs its mountains up to a tree line, which the owner asked to try the same day. The owner also approved six kinds of mountains for the workshop: alpine, old, tables, towers, domes and volcanoes. All read the same maps, and each part of a world has one kind. There is no lava, ice or sea. The owner tried them and removed domes and the steps ridges, crags, ledges and table land, and asked for smaller and more divided tables. Games use the design the owner chose since 2026-12-27, with all kinds and 60% flat land, and what is green can be built on. [Shaping land](GAME_DESIGN.md#shaping-land) is implemented headlessly, in the CLI and in the Godot client, and saves changed to format 22. A place for all goods of the player changed them to format 23 and the homestead to format 25. **Before the final game**, remove the button and command that add goods for testing, see `Testing.cs`. They are the highest parts of the same mountains, by a decision of the owner. See the [README](../README.md#try-other-mountains).
 - **Craters.** Approved on 2026-12-26. The owner chose the numbers in the workshop, and all new games have them. See the [README](../README.md#build-around-craters). Open: whether water or wrecks lie inside.
+- **Actors.** Approved on 2026-12-28 and built, but not run yet. A [separate scene](../README.md#design-a-model) for concepts of models made of simple shapes. The owner makes the final models in Blender, so games never read these. Export was left out for now by the owner.
 
 One rough measurement of craters on 2026-12-26 (one core of a cloud machine, Release, .NET 11, 16 tiles of 256 m, median of four runs) took 12 ms to prepare the land and trees of one tile on a battlefield. The empty plain took 3 ms and the mountains the game had then 19 ms. The present ones have not been measured. A battlefield tile had 2,500 triangles on average and one with mountains 14,100. The frame rate on a real graphics card has not been measured.
 

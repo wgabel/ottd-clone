@@ -1,0 +1,239 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+// The panel on the right of the actor workshop: adds shapes and holds the sliders of the one in hand.
+internal partial class ShapePanel : PanelContainer
+{
+    public event Action<string, Func<Layer, Layer>>? Edited;
+    public event Action? EditEnded, NewRequested, AddRequested, CancelRequested, RandomRequested;
+    public event Action<bool>? PlaceChosen;
+
+    private Layer? layer;
+    // The first numbers of the layer, for the buttons that go back to them.
+    private Layer usual = Layer.Usual(null);
+    private readonly Label title = Ui.Label(Ui.Kind, ""), empty = new() { Text = "Nothing is chosen. Click a shape, or add a new one.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+    private readonly HFlowContainer places = new(), patterns = new(), along = new(), edges = new();
+    private readonly HBoxContainer start = new(), finish = new();
+    private readonly VBoxContainer body = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly List<Action> updates = [];
+    private string? choices;
+
+    public override void _Ready()
+    {
+        AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 12, 10));
+        SetAnchorsAndOffsetsPreset(LayoutPreset.RightWide, LayoutPresetMode.Minsize, Ui.Margin);
+        GrowHorizontal = GrowDirection.Begin;
+        var all = new VBoxContainer { CustomMinimumSize = new(330, 0) };
+        AddChild(all);
+        all.AddChild(title);
+        all.AddChild(places);
+        Fill(start, ("New shape", "Set up a cube and then add it", () => NewRequested?.Invoke()), ("Random shape", "Add a random shape with random options", () => RandomRequested?.Invoke()));
+        Fill(finish, ("Add", "Add this shape to the model (Enter)", () => AddRequested?.Invoke()), ("Cancel", "Put it away (Esc)", () => CancelRequested?.Invoke()));
+        all.AddChild(start);
+        all.AddChild(finish);
+        all.AddChild(empty);
+        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        scroll.AddChild(body);
+        all.AddChild(scroll);
+        foreach (var group in Dial.All.GroupBy(d => d.Group))
+        {
+            body.AddChild(Ui.Label(Ui.Kind, group.Key));
+            if (group.Key == "Symmetry") { body.AddChild(patterns); body.AddChild(along); }
+            foreach (var dial in group) Add(dial);
+            if (group.Key == "Form") body.AddChild(edges);
+        }
+    }
+
+    public static void Fill(Container row, params (string Text, string Hint, Action Action)[] buttons)
+    {
+        foreach (var (text, hint, action) in buttons)
+        {
+            var button = Ui.Button(text, hint, 60, action);
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(button);
+        }
+    }
+
+    public static void Clear(Container list) { foreach (var old in list.GetChildren()) { list.RemoveChild(old); old.QueueFree(); } }
+
+    private void Add(Dial dial)
+    {
+        // Fine enough for every range. The dial rounds the number.
+        var (row, slider, number) = Ui.Slider(dial.Name, dial.Hint, 0, 1, 0.0005);
+        var reset = Ui.Button("x", "Back to the first number", 26, () => { Set(dial.Get(usual)); EditEnded?.Invoke(); });
+        row.AddChild(reset);
+        body.AddChild(row);
+        void Set(double value) => Edited?.Invoke($"{dial.Group} {dial.Name}", l => dial.Set(l, value));
+        // The model follows while the slider moves.
+        bool dragging = false;
+        slider.DragStarted += () => dragging = true;
+        slider.DragEnded += _ => { dragging = false; EditEnded?.Invoke(); };
+        slider.ValueChanged += place => Set(dial.At(place));
+        updates.Add(() =>
+        {
+            row.Visible = dial.Applies?.Invoke(layer!) ?? true;
+            double value = dial.Get(layer!);
+            // While it is dragged, the handle stays under the mouse and does not jump to rounded numbers.
+            if (!dragging || dial.At(slider.Value) != value) slider.SetValueNoSignal(dial.Place(value));
+            number.Text = value.ToString("0.###", CultureInfo.InvariantCulture);
+            reset.Disabled = value == dial.Get(usual);
+        });
+    }
+
+    public void Display(Layer? now, bool isDraft, Layer? parent, bool asChild, bool canBeChild)
+    {
+        layer = now;
+        usual = Layer.Usual(parent);
+        title.Text = isDraft ? "New shape" : now?.Title ?? "Shape";
+        (start.Visible, finish.Visible, body.Visible, empty.Visible) = (!isDraft, isDraft, now != null, now == null);
+
+        // Buttons are made again only when an answer changes, so that a slider in the hand is never disturbed.
+        string wanted = $"{asChild} {canBeChild} {now?.Pattern} {now?.Along} {now?.Upright}";
+        if (wanted != choices)
+        {
+            choices = wanted;
+            foreach (var list in new[] { places, patterns, along, edges }) Clear(list);
+            places.AddChild(Ui.Choice("Same level", "New shapes go beside the chosen one", !asChild || !canBeChild, () => PlaceChosen?.Invoke(false)));
+            var child = Ui.Choice("Child", "New shapes are glued to the chosen one, once to each of its copies", asChild && canBeChild, () => PlaceChosen?.Invoke(true));
+            child.Disabled = !canBeChild;
+            places.AddChild(child);
+            if (now != null)
+            {
+                foreach (var pattern in Enum.GetValues<Pattern>())
+                    patterns.AddChild(Ui.Choice(pattern.ToString(), "How copies are placed", pattern == now.Pattern, () => Choose("pattern", l => l with { Pattern = pattern, Along = Usually(pattern) })));
+                if (now.Pattern == Pattern.Line)
+                    Ways(("Horizontal X", "A row from left to right", Vector3.Axis.X), ("Horizontal Z", "A row from front to back", Vector3.Axis.Z), ("Vertical", "A stack that grows upwards", Vector3.Axis.Y));
+                if (now.Pattern == Pattern.Circle)
+                    Ways(("Horizontal", "Lies flat like a ring", Vector3.Axis.Y), ("Vertical X", "Stands like a wheel, seen from the front", Vector3.Axis.Z), ("Vertical Z", "Stands like a wheel, seen from the side", Vector3.Axis.X));
+                edges.AddChild(Ui.Choice("All edges", "Leads to a sphere", !now.Upright, () => Choose("edges", l => l with { Upright = false })));
+                edges.AddChild(Ui.Choice("Upright edges", "Leads to a cylinder", now.Upright, () => Choose("edges", l => l with { Upright = true })));
+            }
+        }
+        if (now != null) foreach (var update in updates) update();
+
+        void Ways(params (string Text, string Hint, Vector3.Axis Axis)[] ways)
+        {
+            foreach (var (text, hint, axis) in ways) along.AddChild(Ui.Choice(text, hint, axis == now!.Along, () => Choose("along", l => l with { Along = axis })));
+        }
+    }
+
+    // Circles lie flat and lines run from left to right until something else is chosen.
+    private static Vector3.Axis Usually(Pattern pattern) => pattern == Pattern.Circle ? Vector3.Axis.Y : Vector3.Axis.X;
+
+    private void Choose(string name, Func<Layer, Layer> change)
+    {
+        EditEnded?.Invoke();
+        Edited?.Invoke(name, change);
+        EditEnded?.Invoke();
+    }
+}
+
+// The panel on the left: all layers of the model, random changes, files and what is shown.
+internal partial class LayerPanel : PanelContainer
+{
+    public event Action<int>? Chosen, LevelsChosen;
+    // How different, whether the whole level changes, and whether to show several versions.
+    public event Action<double, bool, bool>? Varied;
+    public event Action? LockToggled, DeleteRequested, UndoRequested, RedoRequested, OpenRequested, SaveRequested;
+    public event Action<bool>? GuideShown;
+
+    private readonly VBoxContainer rows = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly HFlowContainer scope = new();
+    private readonly HBoxContainer history = new(), chosen = new();
+    private readonly Label count = Ui.Label("", Ui.SmallSize, Ui.Quiet);
+    private HBoxContainer levelRow = null!;
+    private HSlider levelSlider = null!;
+    private Label levelNumber = null!;
+    private bool wholeLevel;
+    private string? listed;
+
+    public override void _Ready()
+    {
+        AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 12, 10));
+        SetAnchorsAndOffsetsPreset(LayoutPreset.LeftWide, LayoutPresetMode.Minsize, Ui.Margin);
+        var all = new VBoxContainer { CustomMinimumSize = new(290, 0) };
+        AddChild(all);
+        all.AddChild(Ui.Label(Ui.Kind, "Actor workshop"));
+        var file = new HBoxContainer();
+        ShapePanel.Fill(file, ("Open", "Open a concept (Ctrl+O)", () => OpenRequested?.Invoke()), ("Save", "Save this concept to a file (Ctrl+S)", () => SaveRequested?.Invoke()));
+        ShapePanel.Fill(history, ("Undo", "Ctrl+Z", () => UndoRequested?.Invoke()), ("Redo", "Ctrl+Y", () => RedoRequested?.Invoke()));
+        all.AddChild(file);
+        all.AddChild(history);
+
+        all.AddChild(Ui.Label(Ui.Kind, "Layers"));
+        all.AddChild(count);
+        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        scroll.AddChild(rows);
+        all.AddChild(scroll);
+        ShapePanel.Fill(chosen, ("Lock", "Random changes leave a locked layer as it is", () => LockToggled?.Invoke()), ("Delete", "Delete this layer and everything glued to it (Del)", () => DeleteRequested?.Invoke()));
+        all.AddChild(chosen);
+        (levelRow, levelSlider, levelNumber) = Ui.Slider("Show levels", "Hides everything below this level", 1, 2, 1);
+        levelSlider.ValueChanged += value => LevelsChosen?.Invoke(value >= levelSlider.MaxValue ? int.MaxValue : (int)value);
+        all.AddChild(levelRow);
+
+        all.AddChild(Ui.Label(Ui.Kind, "Vary"));
+        all.AddChild(scope);
+        ShowScope();
+        var (row, slider, number) = Ui.Slider("How different", "0 changes nothing and 100 keeps nothing of the old numbers", 0, 100, 1);
+        slider.ValueChanged += value => number.Text = $"{value:0}";
+        slider.Value = 25;
+        all.AddChild(row);
+        var vary = new HBoxContainer();
+        ShapePanel.Fill(vary, ("Vary", "Change it at random, starting from what it is now", () => Varied?.Invoke(slider.Value / 100, wholeLevel, false)),
+            ("6 versions", "Show six random changes side by side and click one", () => Varied?.Invoke(slider.Value / 100, wholeLevel, true)));
+        all.AddChild(vary);
+
+        var guide = new CheckBox { Text = "Show scale", TooltipText = "Three goods wagons, and a ring of 41 m around the ground of a place", ButtonPressed = true, FocusMode = FocusModeEnum.None };
+        guide.Toggled += on => GuideShown?.Invoke(on);
+        all.AddChild(guide);
+    }
+
+    private void ShowScope()
+    {
+        ShapePanel.Clear(scope);
+        scope.AddChild(Ui.Choice("This layer", "Change only the chosen layer", !wholeLevel, () => { wholeLevel = false; ShowScope(); }));
+        scope.AddChild(Ui.Choice("Its whole level", "Change every layer as deep as the chosen one", wholeLevel, () => { wholeLevel = true; ShowScope(); }));
+    }
+
+    public void Display(Concept concept, int? selected, int levels, int shapes, bool canUndo, bool canRedo)
+    {
+        (history.GetChild<Button>(0).Disabled, history.GetChild<Button>(1).Disabled) = (!canUndo, !canRedo);
+        count.Text = $"{shapes} {(shapes == 1 ? "shape" : "shapes")}";
+        var layer = concept.Find(selected);
+        foreach (var button in chosen.GetChildren().OfType<Button>()) button.Disabled = layer == null;
+        chosen.GetChild<Button>(0).Text = layer?.Locked == true ? "UNLOCK" : "LOCK";
+
+        int depth = concept.Depth;
+        levelRow.Visible = depth > 1;
+        if (depth > 1)
+        {
+            int show = Math.Min(levels, depth);
+            // Changing the range could move the handle and tell others about it.
+            levelSlider.SetBlockSignals(true);
+            levelSlider.MaxValue = depth;
+            levelSlider.Value = show;
+            levelSlider.SetBlockSignals(false);
+            levelSlider.QueueRedraw();
+            levelNumber.Text = show == depth ? "all" : $"{show}";
+        }
+
+        // Made again only when a name changes.
+        var all = concept.All().ToArray();
+        string wanted = string.Join('\n', all.Select(l => $"{l.Level} {l.Layer.Id} {l.Layer.Title} {l.Layer.Locked}")) + $"\n{selected}";
+        if (wanted == listed) return;
+        listed = wanted;
+        ShapePanel.Clear(rows);
+        foreach (var (one, level, _) in all)
+        {
+            var row = new HBoxContainer();
+            row.AddChild(new Control { CustomMinimumSize = new(Math.Min(level - 1, 8) * 14, 0) });
+            var button = Ui.Choice($"{one.Title}{(one.Locked ? " (locked)" : "")}", $"Level {level}", one.Id == selected, () => Chosen?.Invoke(one.Id));
+            (button.Alignment, button.SizeFlagsHorizontal, button.ClipText) = (HorizontalAlignment.Left, SizeFlags.ExpandFill, true);
+            row.AddChild(button);
+            rows.AddChild(row);
+        }
+    }
+}
