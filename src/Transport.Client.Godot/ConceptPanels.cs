@@ -11,10 +11,11 @@ internal partial class ShapePanel : PanelContainer
     public event Action? EditEnded, NewRequested, AddRequested, CancelRequested, RandomRequested;
     public event Action<bool>? PlaceChosen;
 
-    private Layer? layer;
+    private Layer? layer, under;
     // The first numbers of the layer, for the buttons that go back to them.
     private Layer usual = Layer.Usual(null);
     private readonly Label title = Ui.Label(Ui.Kind, ""), empty = new() { Text = "Nothing is chosen. Click a shape, or add a new one.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+    private readonly HBoxContainer forms = new();
     private readonly HFlowContainer places = new(), patterns = new(), along = new(), edges = new();
     private readonly HBoxContainer start = new(), finish = new();
     private readonly VBoxContainer body = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -38,6 +39,9 @@ internal partial class ShapePanel : PanelContainer
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         scroll.AddChild(body);
         all.AddChild(scroll);
+        body.AddChild(Ui.Label(Ui.Kind, "Start from"));
+        Fill(forms, ("Cube", "Give this layer the size and form of a cube", () => Choose("form", l => l.AsCube())), ("Round plane", "Give this layer the size and form of a thin round plate", () => Choose("form", l => l.AsRoundPlane())));
+        body.AddChild(forms);
         foreach (var group in Dial.All.GroupBy(d => d.Group))
         {
             body.AddChild(Ui.Label(Ui.Kind, group.Key));
@@ -85,8 +89,8 @@ internal partial class ShapePanel : PanelContainer
 
     public void Display(Layer? now, bool isDraft, Layer? parent, bool asChild, bool canBeChild)
     {
-        layer = now;
-        usual = Layer.Usual(parent);
+        (layer, under) = (now, parent);
+        usual = Layer.Usual(parent).Arranged(now?.Pattern ?? Pattern.None, parent);
         title.Text = isDraft ? "New shape" : now?.Title ?? "Shape";
         (start.Visible, finish.Visible, body.Visible, empty.Visible) = (!isDraft, isDraft, now != null, now == null);
 
@@ -103,9 +107,7 @@ internal partial class ShapePanel : PanelContainer
             if (now != null)
             {
                 foreach (var pattern in Enum.GetValues<Pattern>())
-                    patterns.AddChild(Ui.Choice(pattern.ToString(), "How copies are placed", pattern == now.Pattern, () => Choose("pattern", l => l with { Pattern = pattern, Along = Usually(pattern) })));
-                if (now.Pattern == Pattern.Line)
-                    Ways(("Horizontal X", "A row from left to right", Vector3.Axis.X), ("Horizontal Z", "A row from front to back", Vector3.Axis.Z), ("Vertical", "A stack that grows upwards", Vector3.Axis.Y));
+                    patterns.AddChild(Ui.Choice(pattern.ToString(), "How copies are placed", pattern == now.Pattern, () => { if (pattern != now.Pattern) Choose("pattern", l => l.Arranged(pattern, under)); }));
                 if (now.Pattern == Pattern.Circle)
                     Ways(("Horizontal", "Lies flat like a ring", Vector3.Axis.Y), ("Vertical X", "Stands like a wheel, seen from the front", Vector3.Axis.Z), ("Vertical Z", "Stands like a wheel, seen from the side", Vector3.Axis.X));
                 edges.AddChild(Ui.Choice("All edges", "Leads to a sphere", !now.Upright, () => Choose("edges", l => l with { Upright = false })));
@@ -119,9 +121,6 @@ internal partial class ShapePanel : PanelContainer
             foreach (var (text, hint, axis) in ways) along.AddChild(Ui.Choice(text, hint, axis == now!.Along, () => Choose("along", l => l with { Along = axis })));
         }
     }
-
-    // Circles lie flat and lines run from left to right until something else is chosen.
-    private static Vector3.Axis Usually(Pattern pattern) => pattern == Pattern.Circle ? Vector3.Axis.Y : Vector3.Axis.X;
 
     private void Choose(string name, Func<Layer, Layer> change)
     {
@@ -137,7 +136,7 @@ internal partial class LayerPanel : PanelContainer
     public event Action<int>? Chosen, LevelsChosen;
     // How different, whether the whole level changes, and whether to show several versions.
     public event Action<double, bool, bool>? Varied;
-    public event Action? LockToggled, DeleteRequested, UndoRequested, RedoRequested, OpenRequested, SaveRequested;
+    public event Action? LockToggled, DeleteRequested, UndoRequested, RedoRequested, OpenRequested, SaveRequested, ClearRequested;
     public event Action<bool>? GuideShown;
 
     private readonly VBoxContainer rows = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -158,7 +157,8 @@ internal partial class LayerPanel : PanelContainer
         AddChild(all);
         all.AddChild(Ui.Label(Ui.Kind, "Actor workshop"));
         var file = new HBoxContainer();
-        ShapePanel.Fill(file, ("Open", "Open a concept (Ctrl+O)", () => OpenRequested?.Invoke()), ("Save", "Save this concept to a file (Ctrl+S)", () => SaveRequested?.Invoke()));
+        ShapePanel.Fill(file, ("Open", "Open a concept (Ctrl+O)", () => OpenRequested?.Invoke()), ("Save", "Save this concept to a file (Ctrl+S)", () => SaveRequested?.Invoke()),
+            ("Clear", "Remove everything and start with an empty scene. Undo brings it back", () => ClearRequested?.Invoke()));
         ShapePanel.Fill(history, ("Undo", "Ctrl+Z", () => UndoRequested?.Invoke()), ("Redo", "Ctrl+Y", () => RedoRequested?.Invoke()));
         all.AddChild(file);
         all.AddChild(history);

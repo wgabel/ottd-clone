@@ -451,13 +451,15 @@ The actor workshop is a development tool for finding the form of a model quickly
 
 | Sliders | What they do |
 | --- | --- |
+| Start from | **Cube** or **Round plane**, a thin round plate. All other sliders work on both |
 | Size | X, Y and Z from 0.1 to 300 percent of the initial cube. 100 is in the middle. The cube is 10 m wide on the first level, and 40% of the longest side of its parent below it |
 | Form | **Roundness** goes from a cube to a sphere, or to a cylinder with **Upright edges**. **Facets** is how many flat faces a rounded edge has, and 1 makes a bevel. **Taper** makes the top narrower |
 | Offset | From the middle of the parent, where 100 is its surface. A first layer stands on the ground |
-| Symmetry | None, a line or a circle, with **Count** and **Spacing** or **Radius**. Copies in a circle turn with it. Around the sides of a parent a circle follows its outline |
+| Symmetry | None, a line or a circle, with **Count**. **Spacing** in X, Y and Z is how far each copy is from the one before. Several directions at once make steps and overhangs, and Y makes a circle climb like a spiral. **Radius** is the size of a circle. Copies in a circle turn with it. Around the sides of a parent a circle follows its outline |
 | Deviation | How far copies stray from the symmetry |
 
 - **Random shape** adds a layer with random options. **Vary** changes the chosen layer or its whole level, starting from what it is now. **How different** sets how much. **6 versions** shows six changes side by side, and a click takes one. A locked layer is never varied.
+- **Clear** removes everything. Undo brings it back.
 - **Show levels** hides the details below a level.
 - Drag turns the view, the right button moves it and the wheel zooms. `F` shows everything.
 - `Enter` adds, `Esc` cancels, `Delete` deletes a layer with its children. `Ctrl+Z` and `Ctrl+Y` undo and redo. `Ctrl+S` and `Ctrl+O` save and open a small text file.

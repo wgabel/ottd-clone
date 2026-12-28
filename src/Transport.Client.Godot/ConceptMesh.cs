@@ -207,15 +207,15 @@ internal sealed class ConceptMesh
     // Where a copy stands on its parent, or on the ground.
     private static Transform3D Place(Layer layer, int index, Body body, Body? parent, Vector3 stray)
     {
+        // Copies go up from the offset. To the sides the offset is in their middle.
+        float middle = index - (layer.Copies - 1) / 2f;
         var at = layer.Offset;
+        if (layer.Pattern != Pattern.None) at += layer.Step * new Vector3(middle, index, middle);
         var turn = Basis.Identity;
         int axis = (int)layer.Along;
         bool standing = layer.Along == Vector3.Axis.Y;
         float radius = (float)layer.Radius / 100;
-        if (layer.Pattern == Pattern.Line)
-            // Stacks grow upwards. Other lines have the offset in their middle.
-            at[axis] += (float)layer.Spacing / 100 * (standing ? index : index - (layer.Copies - 1) / 2f);
-        else if (layer.Pattern == Pattern.Circle)
+        if (layer.Pattern == Pattern.Circle)
         {
             float angle = Mathf.Tau * index / layer.Copies, c = MathF.Cos(angle), s = MathF.Sin(angle);
             // Copies turn with the circle, so that it looks the same from each of them.
@@ -244,7 +244,11 @@ internal sealed class ConceptMesh
             if (Math.Abs(at[i]) < 0.99f) at[i] = Math.Clamp(at[i] + stray[i], -0.99f, 0.99f);
         var inside = at.Clamp(-Vector3.One, Vector3.One);
         // The point of the parent, and the point of this shape that touches it. In the middle both are the middle.
-        var point = on.Skin(inside * on.Half) + (at - inside) * on.Half;
+        // Beyond the surface, distances go on as they were on it, so that steps stay even where they hang over an edge. Copies in a
+        // circle are turned, so for them this holds only along its axis.
+        var reach = on.Half;
+        if (layer.Pattern != Pattern.Circle) reach += layer.Half; else reach[axis] += layer.Half[axis];
+        var point = on.Skin(inside * on.Half) + (at - inside) * reach;
         var touch = body.Skin((turn.Inverse() * -inside).Clamp(-Vector3.One, Vector3.One) * body.Half);
         return new(turn, point - turn * touch);
     }

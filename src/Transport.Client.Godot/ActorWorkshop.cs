@@ -108,6 +108,7 @@ public partial class ActorWorkshop : Node3D
         list.DeleteRequested += Delete;
         list.UndoRequested += Undo;
         list.RedoRequested += Redo;
+        list.ClearRequested += Clear;
         list.OpenRequested += () => AskForFile(false);
         list.SaveRequested += () => AskForFile(true);
 
@@ -260,6 +261,19 @@ public partial class ActorWorkshop : Node3D
         int? parent = concept.ParentOf(layer.Id)?.Id;
         Commit(concept.Remove(layer.Id));
         Select(parent);
+    }
+
+    // One undo brings everything back, so it does not ask.
+    private void Clear()
+    {
+        Forget();
+        (draft, selected, levels) = (null, null, int.MaxValue);
+        // The next model does not go into the file of this one by accident.
+        files.CurrentFile = "";
+        stale = true;
+        if (concept.Layers.IsEmpty) return;
+        Commit(new());
+        Tell("The scene is empty. Undo brings everything back");
     }
 
     private void Select(int? id)

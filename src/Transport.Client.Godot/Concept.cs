@@ -35,10 +35,15 @@ public sealed record Layer
     public double OffsetY { get; init; }
     public double OffsetZ { get; init; }
     public Pattern Pattern { get; init; }
-    // The direction of a line, or the axis that a circle goes around.
+    // The axis that a circle goes around.
     public Vector3.Axis Along { get; init; }
     public double Count { get; init; } = 6;
-    public double Spacing { get; init; }
+    // How far each copy is from the one before, on top of the circle if there is one. Several directions at once make steps and overhangs.
+    public double SpacingX { get; init; }
+    public double SpacingY { get; init; }
+    public double SpacingZ { get; init; }
+    // Only in files from before there were three directions. Reading a file turns it into those.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? Spacing { get; init; }
     public double Radius { get; init; }
     public double StrayPosition { get; init; }
     public double StraySize { get; init; }
@@ -50,19 +55,29 @@ public sealed record Layer
     [JsonIgnore] public Vector3 Half => new Vector3((float)SizeX, (float)SizeY, (float)SizeZ) * (float)(Unit / 200);
     [JsonIgnore] public Vector3 Offset => new Vector3((float)OffsetX, (float)OffsetY, (float)OffsetZ) / 100;
 
+    [JsonIgnore] public Vector3 Step => new Vector3((float)SpacingX, (float)SpacingY, (float)SpacingZ) / 100;
+
     // A cube on the ground, or one on top of its parent.
     public static Layer Usual(Layer? parent) => parent == null
-        ? new() { Spacing = 120, Radius = 150 }
-        : new() { Unit = UnitOn(parent), OffsetY = 100, Spacing = 50, Radius = 70 };
+        ? new() { Radius = 150 }
+        : new() { Unit = UnitOn(parent), OffsetY = 100, Radius = 70 };
+
+    // A new line runs from left to right, and a new circle lies flat without steps.
+    public Layer Arranged(Pattern pattern, Layer? parent) =>
+        this with { Pattern = pattern, Along = Vector3.Axis.Y, SpacingX = pattern == Pattern.Line ? parent == null ? 120 : 50 : 0, SpacingY = 0, SpacingZ = 0 };
+
+    // What a shape can start from. All sliders work on both.
+    public Layer AsCube() => this with { SizeX = 100, SizeY = 100, SizeZ = 100, Roundness = 0, Taper = 0, Upright = false };
+    public Layer AsRoundPlane() => this with { SizeX = 100, SizeY = 1, SizeZ = 100, Roundness = 100, Facets = 8, Taper = 0, Upright = true };
 
     private static double UnitOn(Layer parent) => Math.Clamp(parent.Unit * Math.Max(parent.SizeX, Math.Max(parent.SizeY, parent.SizeZ)) / 100 * 0.4, 0.001, 1000);
 
     // The same shape under another parent. Its place starts anew if it moves between the ground and a parent.
     public Layer Under(Layer? parent, bool moved)
     {
-        var usual = Usual(parent);
+        var usual = Usual(parent).Arranged(Pattern, parent);
         var next = this with { Unit = usual.Unit };
-        return !moved ? next : next with { OffsetX = usual.OffsetX, OffsetY = usual.OffsetY, OffsetZ = usual.OffsetZ, Spacing = usual.Spacing, Radius = usual.Radius };
+        return !moved ? next : next with { OffsetX = usual.OffsetX, OffsetY = usual.OffsetY, OffsetZ = usual.OffsetZ, SpacingX = usual.SpacingX, SpacingY = usual.SpacingY, SpacingZ = usual.SpacingZ, Radius = usual.Radius };
     }
 
     [JsonIgnore]
@@ -70,7 +85,7 @@ public sealed record Layer
     {
         get
         {
-            string shape = Roundness < 1 ? Taper >= 95 ? "Pyramid" : "Box" : Upright ? Taper >= 95 ? "Cone" : Roundness >= 90 ? "Cylinder" : "Rounded box" : Roundness >= 90 ? "Ball" : "Rounded box";
+            string shape = Roundness < 1 ? Taper >= 95 ? "Pyramid" : "Box" : Upright ? Taper >= 95 ? "Cone" : Roundness >= 90 ? SizeY * 10 <= Math.Min(SizeX, SizeZ) ? "Round plane" : "Cylinder" : "Rounded box" : Roundness >= 90 ? "Ball" : "Rounded box";
             return Pattern == Pattern.None ? shape : $"{Copies} x {shape.ToLowerInvariant()}, {Pattern.ToString().ToLowerInvariant()}";
         }
     }
@@ -105,7 +120,9 @@ internal sealed record Dial(string Group, string Name, string Hint, double From,
         new("Offset", "Y", "From the centre of the parent in percent. 100 stands on top of it. On the first level from the ground", -400, 400, l => l.OffsetY, (l, v) => l with { OffsetY = v }),
         new("Offset", "Z", "From the centre of the parent in percent. 100 is its surface", -400, 400, l => l.OffsetZ, (l, v) => l with { OffsetZ = v }),
         new("Symmetry", "Count", "How many shapes", 2, 40, l => l.Count, (l, v) => l with { Count = v }, Several),
-        new("Symmetry", "Spacing", "Between the middles of two shapes, compared with the parent", 0, 400, l => l.Spacing, (l, v) => l with { Spacing = v }, l => l.Pattern == Pattern.Line),
+        new("Symmetry", "Spacing X", "How far each shape is to the side of the one before, compared with the parent", -400, 400, l => l.SpacingX, (l, v) => l with { SpacingX = v }, Several),
+        new("Symmetry", "Spacing Y", "How far each shape is above the one before. Together with X or Z it makes steps and overhangs, and with a circle a spiral", -400, 400, l => l.SpacingY, (l, v) => l with { SpacingY = v }, Several),
+        new("Symmetry", "Spacing Z", "How far each shape is in front of the one before, compared with the parent", -400, 400, l => l.SpacingZ, (l, v) => l with { SpacingZ = v }, Several),
         new("Symmetry", "Radius", "Compared with the parent. 100 is its surface", 0, 400, l => l.Radius, (l, v) => l with { Radius = v }, l => l.Pattern == Pattern.Circle),
         new("Deviation", "Position", "How far shapes stray from their place", 0, 100, l => l.StrayPosition, (l, v) => l with { StrayPosition = v }),
         new("Deviation", "Size", "How much sizes differ", 0, 100, l => l.StraySize, (l, v) => l with { StraySize = v }),
@@ -190,9 +207,16 @@ public sealed record Concept
         catch (JsonException e) { throw new InvalidDataException($"This is not a concept. {e.Message}"); }
         if (concept == null) throw new InvalidDataException("This is not a concept.");
         Check(concept.Layers);
+        concept = concept with { Layers = Mend(concept.Layers) };
         if (concept.All().Select(l => l.Layer.Id).Distinct().Count() != concept.All().Count()) throw new InvalidDataException("Two layers have the same number.");
         if (!concept.Fits) throw new InvalidDataException("This concept has too many shapes.");
         return concept;
+
+        static ImmutableArray<Layer> Mend(ImmutableArray<Layer> layers) =>
+        [
+            .. layers.Select(l => l with { Children = Mend(l.Children), Spacing = null }).Zip(layers, (l, old) => old.Spacing is not { } by || l.Pattern != Pattern.Line ? l
+                : l.Along switch { Vector3.Axis.X => l with { SpacingX = by }, Vector3.Axis.Y => l with { SpacingY = by }, _ => l with { SpacingZ = by } })
+        ];
 
         static void Check(ImmutableArray<Layer> layers)
         {
@@ -204,6 +228,7 @@ public sealed record Concept
                 if (!(layer.Unit is >= 0.001 and <= 1000)) throw new InvalidDataException("The initial cube of a layer has a wrong size.");
                 foreach (var dial in Dial.All)
                     if (!(dial.Get(layer) >= dial.From && dial.Get(layer) <= dial.To)) throw new InvalidDataException($"{dial.Group} {dial.Name} must be between {dial.From} and {dial.To}.");
+                if (layer.Spacing is { } spacing && !(spacing is >= 0 and <= 400)) throw new InvalidDataException("Spacing must be between 0 and 400.");
                 if (layer.Count % 1 != 0 || layer.Facets % 1 != 0) throw new InvalidDataException("Count and facets must be whole numbers.");
                 Check(layer.Children);
             }
@@ -250,15 +275,19 @@ internal static class Chance
         // Small changes rarely replace a whole choice.
         bool Jump() => random.NextDouble() < much * much;
         if (Jump()) next = next with { Upright = to.Upright };
-        if (Jump()) next = next with { Pattern = to.Pattern, Along = to.Along, OffsetX = to.OffsetX, OffsetY = to.OffsetY, OffsetZ = to.OffsetZ };
+        if (Jump()) next = next with { Pattern = to.Pattern, Along = to.Along, SpacingX = to.SpacingX, SpacingY = to.SpacingY, SpacingZ = to.SpacingZ, OffsetX = to.OffsetX, OffsetY = to.OffsetY, OffsetZ = to.OffsetZ };
         if (random.NextDouble() < much) next = next with { Seed = to.Seed };
         foreach (var dial in Dial.All)
         {
+            // Numbers without a meaning for this shape stay ready for later.
+            if (dial.Applies?.Invoke(next) == false) continue;
             double from = dial.Get(now), goal = dial.Get(to);
+            // What was just replaced stays.
+            if (dial.Get(next) != from) continue;
             if (dial.Group == "Offset")
             {
-                // What was just replaced stays, and so does what touches the surface of its parent or the ground.
-                if (dial.Get(next) != from || Math.Abs(from) >= 100 && parent != null || dial.Name == "Y" && parent == null) continue;
+                // So does what touches the surface of its parent or the ground.
+                if (Math.Abs(from) >= 100 && parent != null || dial.Name == "Y" && parent == null) continue;
                 if (parent != null) goal = Math.Clamp(goal, -95, 95);
             }
             double place = dial.Place(from) + (dial.Place(goal) - dial.Place(from)) * much;
@@ -286,24 +315,38 @@ internal static class Chance
             Roundness = Half(0.4) ? 0 : Whole(5, 100), Facets = random.Next(1, 6), Taper = Half(0.65) ? 0 : Whole(5, 100), Upright = Half(),
             Pattern = (Pattern)random.Next(3), Count = random.Next(2, 13), StrayPosition = Stray(), StraySize = Stray(), StrayTurn = Stray(), StrayRound = Stray()
         };
+        if (Half(0.15)) layer = layer.AsRoundPlane() with { SizeX = layer.SizeX, SizeY = Size(0.5, 6), SizeZ = layer.SizeZ };
+        layer = layer with { Along = Vector3.Axis.Y };
+        // Some circles climb like a spiral.
+        if (layer.Pattern == Pattern.Circle && Half(0.25)) layer = layer with { SpacingY = Whole(5, 30) };
         if (parent == null)
         {
-            layer = layer with { Spacing = Whole(80, 250), Radius = Whole(80, 300), Along = layer.Pattern == Pattern.Circle ? Vector3.Axis.Y : Half() ? Vector3.Axis.X : Vector3.Axis.Z };
+            layer = layer with { Radius = Whole(80, 300) };
+            if (layer.Pattern == Pattern.Line) layer = Row(layer, Half() ? 0 : 2, 80, 250);
             return layer.Pattern != Pattern.None || Half() ? layer : layer with { OffsetX = Whole(-150, 150), OffsetZ = Whole(-150, 150) };
         }
         // A ring around the parent.
-        if (layer.Pattern == Pattern.Circle && Half()) return layer with { Along = Vector3.Axis.Y, OffsetY = Whole(-90, 90), Radius = 100 };
+        if (layer.Pattern == Pattern.Circle && Half()) return layer with { OffsetY = Whole(-90, 90), Radius = 100 };
         // Otherwise on one face, more often on top.
         int face = Half() ? 1 : Half() ? 0 : 2;
         var at = new double[3];
         for (int i = 0; i < 3; i++) at[i] = i == face ? face == 1 || Half() ? 100 : -100 : layer.Pattern == Pattern.None && Half() ? Whole(-70, 70) : 0;
-        var along = (Vector3.Axis)face;
         if (layer.Pattern == Pattern.Line)
         {
-            along = (Vector3.Axis)((face + (Half() ? 1 : 2)) % 3);
+            int along = (face + (Half() ? 1 : 2)) % 3;
             // Stacks grow upwards from their first shape.
-            if (along == Vector3.Axis.Y) at[1] = -80;
+            if (along == 1) at[1] = -80;
+            layer = Row(layer, along, 12, 45);
         }
-        return layer with { OffsetX = at[0], OffsetY = at[1], OffsetZ = at[2], Along = along, Spacing = Whole(12, 45), Radius = Whole(30, 90) };
+        return layer with { OffsetX = at[0], OffsetY = at[1], OffsetZ = at[2], Along = (Vector3.Axis)face, Radius = Whole(30, 90) };
+
+        // A line in one direction, and sometimes with steps in another.
+        Layer Row(Layer l, int along, double least, double most)
+        {
+            var by = new double[3];
+            by[along] = Whole(least, most);
+            if (Half(0.35)) by[(along + (Half() ? 1 : 2)) % 3] = Whole(least / 3, most / 2);
+            return l with { SpacingX = by[0], SpacingY = by[1], SpacingZ = by[2] };
+        }
     }
 }
