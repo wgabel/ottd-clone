@@ -108,7 +108,8 @@ internal static class CommandHelp
                 $"\nstation_at is where a People card would build the station and supplies what it needs, {Industry.StationUse} t a day. A yard there can bring it. It holds {Industry.StationRoom} t." +
                 "\nTrack that ends in the middle of a Twin Rift goes on in the middle of the other one of the pair." +
                 $"\nThe Wanderer comes when the station of a Silent Rift gets its first supplies. It gives ichor for food and moves every {Industry.WandererDays} days. next is known {Industry.WandererSeen} days before. Bring it cold light and it stays {Industry.HoldDays} days longer."),
-            new("cell list", "", "List all cells of the world with what stands in them. Each place has a cell of its own, and some cells are empty."),
+            new("cell list", "", "List all cells of the world with what stands in them. Each place has a cell of its own, and some cells are empty.\nbuild tells which places you can build in an empty one now, and reason why a farm is not possible."),
+            new("place build", "KIND CELL", $"Build a place in the middle of an empty cell. It works like every other place of its kind. KIND and its price in steel: {string.Join(", ", Industry.Plans.Select(p => $"{p.Kind.ToString().ToLowerInvariant()} {p.Steel} t"))}. An oil well needs a world with Rifts.", "place build farm 20"),
             new("engine list", "", "List the better locomotives with what they cost and why the engine works cannot build them now. Bring it the goods first."),
             new("engine build", "skyiron|ichor", "Let the engine works turn goods that lie there into a locomotive. It joins your spare parts. Use train attach to give it to a train.", "engine build skyiron"),
             new("debug goods", "", $"For testing only. Put {Railway.TestGoods} t of every resource into your homestead. The final game will not have it."),
@@ -130,7 +131,7 @@ internal static class CommandHelp
             new("depot list", "", "List depots with their numbers and the trains inside."),
             new("train create", "DEPOT", "Create an empty train in a depot. Trains are numbered from 1.", "train create 1"),
             new("train attach", "N locomotive|skyiron|ichor|open|covered|flat|tank [COUNT]", $"Add a locomotive or wagons to a train parked in a depot. A train has at most one locomotive." +
-                $"\nOpen wagons carry coal, iron and scrap, covered ones food and flat ones steel. Each holds {Industry.WagonLoad} t." +
+                $"\nOpen wagons carry coal, iron, scrap, black glass, cold light and skyiron, covered ones food, flat ones steel and tank wagons oil and ichor. Skyiron and ichor are better locomotives from the engine works. Each wagon holds {Industry.WagonLoad} t." +
                 $"\nIn the complete game a wagon costs {Railway.WagonSteel} t and a locomotive {Railway.LocomotiveSteel} t of steel from your homestead. Spare ones from cards are used first." +
                 $"\nEach vehicle takes up {railway.Rules.VehicleLength} m. COUNT is for wagons and defaults to 1.", "train attach 1 open 4"),
             new("train detach", "N locomotive|open|covered|flat|tank [COUNT]", "Take a locomotive of any kind or wagons off a train parked in a depot. A skyiron or ichor engine goes to your spare parts. The steel goes to your homestead. Cargo that no longer fits is lost.", "train detach 1 open"),

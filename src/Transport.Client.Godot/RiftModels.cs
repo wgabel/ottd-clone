@@ -68,7 +68,7 @@ internal partial class RiftModels : Node3D
 
     private Vector3 On(double x, double y) => new((float)x, (float)railway!.Land.At(x, y).Height, (float)y);
 
-    public void Display(Railway railway, int? chosen)
+    public void Display(Railway railway, int? chosen, int? cell)
     {
         this.railway = railway;
         // Only what the ground shows.
@@ -89,6 +89,13 @@ internal partial class RiftModels : Node3D
             if (near && rift.Station == null) Write(shown++, "Place for a station", On(rift.StationX, rift.StationY) + Vector3.Up * 6, rift.Id == chosen);
         }
         if (railway.Industry.WandererNext is var (x, y)) Write(shown++, $"The Wanderer comes in {railway.Industry.WandererLeavesIn / (double)Industry.TicksPerDay:0.0} days", On(x, y) + Vector3.Up * 12, false);
+        // Where the player can build a place.
+        for (int i = 0; i < railway.Cells.All.Length && near; i++)
+        {
+            var (cx, cy, empty) = railway.Cells.All[i];
+            if (!empty || railway.Rifts.Any(r => r.Cell == i) || railway.Industry.Actors.Any(a => (a.X, a.Y) == (cx, cy))) continue;
+            Write(shown++, "Empty cell", On(cx, cy) + Vector3.Up * 6, i == cell);
+        }
         for (int i = shown; i < names.Count; i++) names[i].Hide();
     }
 

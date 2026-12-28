@@ -12,7 +12,7 @@ See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved ru
 
 On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once and starts a [new game](#rebuild-the-land) on a random map. **New game** in the menu at the top right starts another one, and `Play.cmd --seed 12345` opens a certain map. While a map is prepared, a loading screen lists each step and how long it took.
 
-Choose what the land is like with one option, for example `Play.cmd --hills many`. `--hills`, `--lakes` and `--craters` take `none`, `few`, `medium` or `many`, and `--mountains` takes `flat`, `low`, `medium` or `tall`. `Play.cmd --pine` opens a line in a forest, without a goal or cargo.
+Choose what the land is like with one option, for example `Play.cmd --hills many`. `--hills`, `--lakes`, `--craters` and `--rifts` take `none`, `few`, `medium` or `many`, and `--mountains` takes `flat`, `low`, `medium` or `tall`. `Play.cmd --pine` opens a line in a forest, without a goal or cargo.
 
 ## Rebuild the land
 
@@ -22,7 +22,7 @@ You are a scrapper who lives beside an old railway. You repaired a locomotive an
 
 **Everything you build is paid from your homestead**, anywhere on the map. Goods in freight yards or on trains do not count until a train unloads them at your homestead.
 
-1. The small map shows your homestead (Y), coal mines (C), iron mines (I), steelworks (W), farms (F), the city (T), scrap piles (P) and a wreck (K). Click it to look at a place.
+1. The small map shows your homestead (Y), coal mines (C), iron mines (I), steelworks (W), farms (F), the city (T), scrap piles (P), a wreck (K), an oil well (O) and the engine works (E). Thin lines divide the land into cells, and filled ones are [Rifts](#control-rifts). Click it to look at a place.
 2. Take the **track** tool in the bar at the bottom and lay track from the old line across the ground of a coal mine and a steelworks. Each kind of place has ground of its own color. The price stands beside the pointer.
 3. Click **Buildings** and take the **freight yard** tool. Yellow lines show how far the ground of each place reaches. Point beside the track inside such a line, on the side where the goods should lie, and click. The preview shows the tracks where trains will stop. Track and freight yards may stand on the outer buildings of a place, which make room for free, but not on its middle.
 4. Take the **depot** tool from the same list and place a depot at the far end of the line. Trains turn round there.
@@ -88,6 +88,8 @@ The city grows in steps. When everything for a step has arrived it grows, gives 
 | 4 to 6 | 60 t | 60 t | |
 | 7 and later | 60 t | 60 t | 20 t |
 
+From step 11 on it also needs 20 t of black glass and from step 14 on 20 t of cold light. They come from [Rifts](#control-rifts).
+
 - Its panel shows a bar for each need and what the next step adds. Each step brings another house and more lit windows, and later more smoke.
 - The city does not trade goods that it does not need yet. They stay in your freight yard beside it. More than a step needs counts for the next one.
 - The city never shrinks. It keeps growing after you have reached the goal.
@@ -97,9 +99,10 @@ The city grows in steps. When everything for a step has arrived it grows, gives 
 
 | Wagon | Carries |
 | --- | --- |
-| Open | Coal, iron and scrap |
+| Open | Coal, iron, scrap, black glass, cold light and skyiron |
 | Covered | Food |
 | Flat | Steel |
+| Tank | Raw oil and ichor |
 
 - A wagon holds 20 t. A train has at most 8 wagons.
 - 100 m of track cost 1 t of steel, and more where it [cuts into a hill or lies on a bank](#build-in-hills-and-mountains). A wagon costs 5 t and a locomotive 20 t. To get another train, click a depot, add a train and give it a locomotive and wagons. The steel comes from your homestead. Whatever you remove gives it back.
@@ -114,13 +117,40 @@ A completed contract lets you choose one of three cards. Click a card at the lef
 
 | Card | Drag it onto | Effect |
 | --- | --- | --- |
-| People | A place | It works 50% better for good. In a city, all deliveries count 50% more. |
+| People | A place or a Rift | A place works 50% better for good. In a city, all deliveries count 50% more. A Rift gets a [station](#control-rifts). |
 | Track | A depot | 1 km of track without steel |
 | Wagons | A depot | Two wagons of a kind you choose |
 | Locomotive | A depot | One locomotive without steel |
 | Better equipment | A place | It works 30% better for good |
 | Faster trains | A depot | All trains are 15% faster |
 | Longer trains | A depot | Every train can have one more wagon |
+
+## Control Rifts
+
+> Rifts are new and **nobody has played with them yet**. All numbers are first guesses.
+
+A Rift is a piece of land where the laws of nature are broken. Its ground is torn at the edges and it has weather of its own. While nobody controls it, it only does harm.
+
+| Rift | While nobody controls it | While you control it | Supplies |
+| --- | --- | --- | --- |
+| Swift | Trains go at half speed | Trains go at double speed | Coal |
+| Changing | Coal and iron on trains become scrap | Coal becomes black glass, iron becomes skyiron, and black glass with oil on the same train becomes cold light | Food |
+| Leaden | Loaded trains go at a quarter of their speed | Hills do not slow trains | Skyiron |
+| Silent | Nothing can enter | Track can be built, and its wreck gives ichor | Black glass |
+| Twin | The way through is closed | Track that ends in the middle goes on in the middle of the other Twin Rift | Ichor |
+
+1. Drag a People card onto a Rift. A station appears at the marked place, just inside the edge.
+2. Place a freight yard on its ground and bring supplies. It uses 5 t a day and holds 100 t.
+3. When the supplies run out, the Rift does harm again until more arrive. Trains wait in front of a closed Silent or Twin Rift and go on by themselves.
+
+- Goods change once on each trip through a Changing Rift. One trip too many turns cold light and skyiron into scrap. Black glass without enough oil becomes scrap too.
+- The **engine works** turns steel, skyiron and ichor into better locomotives. Bring the goods, click it and press **Build**. Then add the new locomotive to a train in a depot.
+- The **Wanderer** comes when a Silent Rift gets its first supplies. It gives ichor for food and moves on every 60 days. Cold light holds it for longer.
+- `F11` hides the weather or the ground of Rifts. The game stays the same.
+
+### Build your own places
+
+Some cells are empty. Click the middle of one to build a farm, a mine, an oil well or a steelworks there with steel from your homestead. It works like any other place of its kind.
 
 ## Use the bars
 
@@ -179,7 +209,7 @@ The keys are shortcuts and never needed.
 | `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
-| `R`, `L`, `F1` to `F10` | The options from top to bottom |
+| `R`, `L`, `F1` to `F11` | The options from top to bottom |
 
 The meter in the lower left corner shows frames per second, the time for one frame and the time the graphics card needs for it.
 
@@ -208,7 +238,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 
 | Command | Behavior |
 | --- | --- |
-| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--hills`, `--lakes` and `--craters` are `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
+| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--hills`, `--lakes`, `--craters` and `--rifts` are `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
 | `report write FILE`, `report show FILE` | Write a report about a problem or read one. `world load` opens the game inside a report. |
 | `track build X Y X2 Y2` | Lay track in whole metres. From a junction it can [mirror the tracks](#lay-track) that join there. |
@@ -233,12 +263,15 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `yard list` | List all freight yards with the goods there and their tracks, and why trains cannot stop on some. |
 | `road list` | List the [old roads](docs/GAME_DESIGN.md#old-roads) with their ends, length and condition. |
 | `debug goods` | Only for testing: put 100 t of every resource into your homestead. The **Test** button in the bar at the top does the same. |
+| `rift list`, `cell list` | Show the [Rifts](#control-rifts) with what they do and need, or all cells of the world. |
+| `place build KIND CELL` | [Build a place](#build-your-own-places) in an empty cell. |
+| `engine list`, `engine build skyiron\|ichor` | Show what the engine works can build, or order it. |
 | `actor list` | Show what every place takes, gives, makes and stores. |
 | `contract list`, `contract accept N` | Show the contracts or take one. |
 | `card list`, `card take N` | Show the cards or choose one of the three on offer. |
-| `card play N depot D [open\|covered\|flat]`, `card play N actor A` | Play a card on its target. The card Wagons needs their kind. |
+| `card play N depot D [open\|covered\|flat\|tank]`, `card play N actor A`, `card play N rift R` | Play a card on its target. The card Wagons needs their kind. |
 | `train create DEPOT` | Create an empty train in a depot. |
-| `train attach N locomotive\|open\|covered\|flat [COUNT]`, `train detach ...` | Change a train parked in a depot. |
+| `train attach N locomotive\|skyiron\|ichor\|open\|covered\|flat\|tank [COUNT]`, `train detach ...` | Change a train parked in a depot. |
 | `train route N [STOP STOP ...]` | Give a train the stops it visits again and again. `2-food+coal` unloads food and loads coal at yard 2, and `2` alone means its usual orders. `@full` at the end waits for a full load and `@30` for 30 seconds. The train starts at once. Without stops the route is deleted. |
 | `train send N DEPOT` | Send a train to a depot. Its route is on hold. |
 | `train stop N`, `train start N` | Brake to a stop, or start and continue. A train that was sent to a depot goes back to its route. |
@@ -250,7 +283,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `map render [X Y WIDTH]` | Draw the map. Old roads are drawn with `-`, also where they have faded. |
 | `map buildable [X Y WIDTH]` | Draw [how easy the land is to build on](#see-where-you-can-build), from 0 for rock and water to 9 for level land. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 26. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 27. Older formats are rejected while the game is in early development.
 
 ## Freight yards
 

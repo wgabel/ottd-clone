@@ -67,7 +67,8 @@ internal static class Views
         {
             var c = cells.All[i];
             string holds = s.Railway.Rifts.FirstOrDefault(r => r.Cell == i) is { } rift ? $"rift{rift.Id}" : Listed(s.Railway.Industry.Actors.Where(a => cells.At(a.X, a.Y) == i).Select(a => $"actor{a.Id}"));
-            Console.WriteLine($"cell={i + 1} middle={c.X},{c.Y} holds={holds} corners={string.Join(' ', cells.Outline(i).Select(p => $"{p.X:F0},{p.Y:F0}"))}");
+            string plans = c.Empty ? $" build={Listed(Industry.Plans.Select(p => $"{p.Kind.ToString().ToLowerInvariant()}:{(s.Railway.WhyNotPlace(p.Kind, i) == null ? "yes" : "no")}"))} reason=\"{s.Railway.WhyNotPlace(ActorKind.Farm, i) ?? "none"}\"" : "";
+            Console.WriteLine($"cell={i + 1} middle={c.X},{c.Y} holds={holds}{plans} corners={string.Join(' ', cells.Outline(i).Select(p => $"{p.X:F0},{p.Y:F0}"))}");
         }
         if (cells.All.IsEmpty) Console.WriteLine("cells=0");
     }

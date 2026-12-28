@@ -378,8 +378,22 @@ public sealed class Industry
     // One of the four closest empty cells with level ground in the middle.
     private Cell? Near(int x, int y, int number)
     {
-        Cell[] close = [.. Haunts.Where(c => (c.X, c.Y) != (x, y) && Placement.Flat(land, c.X, c.Y)).OrderBy(c => double.Hypot(c.X - x, c.Y - y)).ThenBy(c => c.X).ThenBy(c => c.Y).Take(4)];
+        Cell[] close = [.. Haunts.Where(c => (c.X, c.Y) != (x, y) && actors.All(a => (a.X, a.Y) != (c.X, c.Y)) && Placement.Flat(land, c.X, c.Y)).OrderBy(c => double.Hypot(c.X - x, c.Y - y)).ThenBy(c => c.X).ThenBy(c => c.Y).Take(4)];
         return close.Length == 0 ? null : close[new Dice(seed, 0x3A2D, number).Below(close.Length)];
+    }
+
+    // Places of the player ----------------------------------------------------------------------------------------------
+
+    // What the player can build in an empty cell, with its price in steel. It works like every other place of its kind.
+    public static readonly ImmutableArray<(ActorKind Kind, int Steel)> Plans =
+        [(ActorKind.Farm, 60), (ActorKind.CoalMine, 100), (ActorKind.IronMine, 100), (ActorKind.OilWell, 120), (ActorKind.Steelworks, 250)];
+
+    internal bool LevelAt(int x, int y) => Placement.Flat(land, x, y);
+
+    internal void Build(ActorKind kind, int x, int y, int steel)
+    {
+        Store(Resource.Steel, -steel);
+        actors.Add(Placement.New(nextActor++, kind, x, y));
     }
 
     // Locomotives -----------------------------------------------------------------------------------------------------

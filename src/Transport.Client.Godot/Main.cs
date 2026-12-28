@@ -259,10 +259,18 @@ public partial class Main : Node3D
         bool other = train == null && depot == null;
         int? yard = other ? places.PickYard(camera, pixel) : null;
         int? actor = other && yard == null ? places.Pick(camera, pixel) : null;
-        inspector.Choose(train, depot, actor, yard, other && yard == null && actor == null ? RiftUnder(pixel)?.Id : null);
+        inspector.Choose(train, depot, actor, yard, other && yard == null && actor == null ? RiftUnder(pixel)?.Id : null, other && yard == null && actor == null ? EmptyCellUnder(pixel) : null);
     }
 
     private Rift? RiftUnder(Vector2 pixel) => railway.Rifts.IsEmpty ? null : OnLand(pixel) is var p ? railway.RiftAt(p.X, p.Y) : null;
+
+    // An empty cell without a Rift whose middle is close to a point on the screen.
+    private int? EmptyCellUnder(Vector2 pixel)
+    {
+        var p = OnLand(pixel);
+        int cell = railway.Cells.At(p.X, p.Y);
+        return cell >= 0 && railway.Cells.All[cell] is { Empty: true } at && double.Hypot(at.X - p.X, at.Y - p.Y) < 120 && railway.Rifts.All(r => r.Cell != cell) ? cell : null;
+    }
 
     private static string Needs(CardKind card) => card == CardKind.People ? "Drop this card on a place or a Rift" : Industry.GoesOnPlace(card) ? "Drop this card on a place" : "Drop this card on a depot";
 
@@ -337,7 +345,7 @@ public partial class Main : Node3D
         models.Display(railway, trains, fraction, inspector.Train, inspector.Depot);
         posts.Visible = models.Visible = showRails;
         places.Display(railway, inspector.Actor, inspector.Yard);
-        rifts.Display(railway, inspector.Rift);
+        rifts.Display(railway, inspector.Rift, inspector.Cell);
         contracts.Display(railway.Industry);
         TellGrowth();
         inspector.Display(railway, trains, paused);
@@ -1026,9 +1034,9 @@ public partial class Main : Node3D
             new("Soft light", Key.F6, "Haze, shadows of clouds and the glow around lamps", () => Is(Lens.Soft), () => Lens.ToggleLight(picture, posts)),
             new("Anti-aliasing", Key.F7, "Smooth edges", () => Lens.Edges, () => Lens.NextSmoothing(GetViewport())),
             Layer("Highlights", Key.F8, 3, "Glints on metal and glass"),
-            new("Rifts", Key.F11, "The torn ground and the weather of Rifts", () => rifts.Shown, () => rifts.Next()),
             new("Map of the land", Key.F9, "Paints the ground by one map, for example where the land can be built on", () => scenery.Ground.MapName, () => scenery.Ground.NextMap()),
-            new("Map style", Key.F10, "Only a preview. The map keeps its own style", () => $"{Palette.Of(shown).Title}{(shown == game.Style ? "" : ", a preview")}", () => Wear((MapStyle)(((int)shown + 1) % MapStyles.Count)))
+            new("Map style", Key.F10, "Only a preview. The map keeps its own style", () => $"{Palette.Of(shown).Title}{(shown == game.Style ? "" : ", a preview")}", () => Wear((MapStyle)(((int)shown + 1) % MapStyles.Count))),
+            new("Rifts", Key.F11, "The torn ground and the weather of Rifts", () => rifts.Shown, () => rifts.Next())
         ];
     }
 

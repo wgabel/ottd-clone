@@ -195,6 +195,7 @@ public sealed class Session
         {
             "open" => WagonKind.Open, "covered" => WagonKind.Covered, "flat" => WagonKind.Flat, "tank" => WagonKind.Tank, _ => throw new InvalidDataException($"Unknown vehicle {text}. Choose locomotive, skyiron, ichor, open, covered, flat or tank.")
         };
+        static ActorKind Place(string text) => Industry.Plans.Select(p => p.Kind).FirstOrDefault(k => k.ToString().Equals(text, StringComparison.OrdinalIgnoreCase), ActorKind.City);
         static EngineKind Engine(string text) => text switch
         {
             "skyiron" => EngineKind.Skyiron, "ichor" => EngineKind.Ichor, _ => throw new InvalidDataException($"Unknown engine {text}. Choose skyiron or ichor.")
@@ -226,6 +227,7 @@ public sealed class Session
             ["card", "play", var card, "depot", var depot] => Railway.PlayCardOnDepot(int.Parse(card), int.Parse(depot)),
             ["card", "play", var card, "actor", var actor] => Railway.PlayCardOnActor(int.Parse(card), int.Parse(actor)),
             ["card", "play", var card, "rift", var rift] => Railway.PlayCardOnRift(int.Parse(card), int.Parse(rift)),
+            ["place", "build", var kind, var cell] => Railway.BuildPlace(Place(kind), int.Parse(cell) - 1),
             ["engine", "build", var kind] => Railway.BuildEngine(Engine(kind)),
             ["depot", "add", var x, var y] => Railway.AddDepot(Point(x, y)),
             ["depot", "remove", var id] => Railway.RemoveDepot(int.Parse(id)),

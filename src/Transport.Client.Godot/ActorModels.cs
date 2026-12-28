@@ -378,7 +378,6 @@ internal sealed class ActorModels
         Boulders(5, p.Rock);
     }
 
-    // A war machine on tracks that broke in two and sank into the ground. People live below its hull.
     private void OilWell()
     {
         // A wooden tower over the hole, and a beam that nods beside it.
@@ -550,6 +549,7 @@ internal sealed class ActorModels
         s.Box(6, 6, 5.4f, 0.8f, 1, 0.8f, Glow, Stuff.Glow);
     }
 
+    // A war machine on tracks that broke in two and sank into the ground. People live below its hull.
     private void Wreck()
     {
         Rings(-14, -2, 7, [(24, -0.2f, p.Earth[1]), (19, 2.4f, p.Earth[0]), (13, 2.8f, p.Earth[0])], 0.72f);

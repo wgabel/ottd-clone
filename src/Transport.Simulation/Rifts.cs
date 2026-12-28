@@ -303,6 +303,33 @@ public sealed partial class Railway
         return null;
     }
 
+    // Places of the player ----------------------------------------------------------------------------------------------
+
+    // Why a place cannot be built in the middle of a cell, or null. Cells are numbered from 0 here.
+    public string? WhyNotPlace(ActorKind kind, int cell)
+    {
+        if (Industry.Plans.FirstOrDefault(p => p.Kind == kind) is not { Steel: > 0 and var steel }) return "Choose farm, coalmine, ironmine, oilwell or steelworks.";
+        if (cell < 0 || cell >= Cells.All.Length) return "There is no such cell.";
+        var (x, y, empty) = Cells.All[cell];
+        if (Rifts.Any(r => r.Cell == cell)) return "Nobody can work in a Rift.";
+        if (!empty) return "Only an empty cell has room for a place.";
+        if (Industry.Actors.FirstOrDefault(a => (a.X, a.Y) == (x, y)) is { } actor) return $"{actor.Kind.Title()} {actor.Id} stands in this cell.";
+        if (Industry.Wanderer is { } w && (w.NextX, w.NextY) == (x, y)) return "The Wanderer is on its way to this cell.";
+        if (kind == ActorKind.OilWell && Rifts.IsEmpty) return "Without Rifts nobody needs oil.";
+        if (!Inside(x, y) || !Industry.LevelAt(x, y)) return "The land in the middle of this cell is not level enough.";
+        for (int i = 0; i < Tracks.Length; i++)
+            if (Tracks[i].Path.Within(x, y, Industry.Footprint)) return $"Track {i + 1} is in the way.";
+        if (Yards.FirstOrDefault(s => s.From(x, y) < Industry.Footprint) is { } yard) return $"Freight yard {yard.Id} is in the way.";
+        return SteelAtHand < steel ? $"This costs {steel} t of steel and your homestead has {SteelAtHand} t." : null;
+    }
+
+    public string? BuildPlace(ActorKind kind, int cell)
+    {
+        if (WhyNotPlace(kind, cell) is { } error) return error;
+        Industry.Build(kind, Cells.All[cell].X, Cells.All[cell].Y, Industry.Plans.First(p => p.Kind == kind).Steel);
+        return null;
+    }
+
     // Engine works ---------------------------------------------------------------------------------------------------
 
     public string? BuildEngine(EngineKind kind) => Industry.BuildEngine(kind);

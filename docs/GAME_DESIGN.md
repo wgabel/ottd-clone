@@ -199,11 +199,11 @@ Not included: raised dunes, blowing sand, sand as a cargo and a choice of the am
 
 ### Rifts
 
-Approved by the owner on 2026-12-28 as the basis for a detailed design. Nothing here is implemented. All numbers are starting values and untested.
+Approved by the owner on 2026-12-28, who asked to build as much as possible at once and to judge it by playing. All of it is in the engine, the command line and the desktop game, but **nothing has been tested or played yet**. All numbers are starting values. Rules that the owner has not seen are listed under [chosen while building](#chosen-while-building).
 
 **Story.** Titans were far too heavy to walk. Ichor let them ignore the laws of nature. In the last battle they pushed too hard, the laws broke, and the land cracked like a pane of glass. All Titans stopped on that day. A **Rift** is a piece of land where the laws are still broken.
 
-**Shape.** The world is divided into Voronoi cells with straight, sharp edges, about 1.2 km wide. About one cell in six is a Rift, more often near old battlefields. The cells are a formula of the seed and the place, like the [maps of the land](../AGENTS.md#maps-of-the-land), so nothing about their shape is saved.
+**Shape.** The world is divided into [cells](#cells). In a new world with a medium amount seven of them are Rifts, more often on old battlefields. The first trade never has to cross one.
 
 Every Rift is in one of three states:
 
@@ -239,7 +239,23 @@ Every Rift is in one of three states:
 - A portal that closes acts like a red signal. Trains inside leave safely and others wait in front of it. Nothing is destroyed.
 - A train inside a Silent Rift whose supplies run out leaves safely, and others wait at the edge.
 - One card opens both ends of a Twin Rift, and only one end needs supplies.
-- Every new world has at least one Rift of each kind. Five kinds need at least six Rifts, so the region of 6 by 6 km has to grow. About 8 by 8 km would hold around seven.
+- `--rifts` chooses how many a new world has: none, few (six), medium (seven) or many (ten). Each world has at least one of each kind if the land has room. The region of the places grew from 6 by 6 to 8 by 8 km for this.
+
+#### Cells
+
+- Every point belongs to the cell whose middle is closest, so cells have straight sides and sharp corners.
+- **Each place has a cell of its own**, for example a mine or a city. Tracks, freight yards and depots can be built in any cell.
+- Some cells are empty. A Rift is always one of them. In the others the player can [build places](#places-of-the-player).
+- Cells differ in size. Two middles are at least 800 m apart, so none is tiny. Chance moves many farther apart, up to 1500 m.
+- Places are never moved around for this. They are put on the map first and empty cells fill the gaps, with a fixed number of tries. So making a world always ends.
+- The middles are saved with the world. The sides follow from them.
+
+#### Places of the player
+
+- A click on the middle of an empty cell offers a farm (60 t of steel), a coal or iron mine (100 t), an oil well (120 t) or a steelworks (250 t).
+- It stands in the middle of the cell and needs level ground there without track or freight yards.
+- It works like every other place of its kind. It trades, uses supplies, takes cards and can offer contracts.
+- It cannot be removed.
 
 #### Strange goods
 
@@ -247,9 +263,10 @@ Goods change because of the way a train takes. Each trip through a controlled Ch
 
 | Good | Made from | Used for | Wagon |
 | --- | --- | --- | --- |
-| Black glass | Coal | Silent Rifts and cities of level 4 | Open |
-| Cold light | Black glass and raw oil on the same train | Cities of level 5 and holding the Wanderer | Open |
+| Black glass | Coal | Silent Rifts, and cities from step 11 on | Open |
+| Cold light | Black glass and raw oil on the same train | Cities from step 14 on, and holding the Wanderer | Open |
 | Skyiron | Iron ore | Leaden Rifts and better locomotives | Open |
+| Raw oil | Oil wells, which need food like mines | Cold light | Tank |
 | Ichor | Titan wrecks in Silent Rifts, and the Wanderer | Twin Rifts and the best locomotive | Tank |
 
 - Cold light needs raw oil, so that a loop of track with nothing but coal cannot make it. The trip uses up 1 t of oil for each tonne of black glass.
@@ -258,31 +275,40 @@ Goods change because of the way a train takes. Each trip through a controlled Ch
 
 #### New places
 
-- A **Titan wreck** lies in some Silent Rifts and gives ichor. The wrecks of today give only scrap.
-- The **engine works** builds better locomotives from goods: a diesel from steel and petrol, a skyiron engine for heavy loads from steel and skyiron, and an ichor engine for speed from skyiron and ichor.
+- A **Titan wreck** is the station of a Silent Rift. It uses black glass and gives 2 t of ichor for each tonne. It never runs out. The wrecks outside Rifts give only scrap.
+- The **engine works** keeps the steel, skyiron and ichor that trains bring and builds a locomotive when the player orders it. The locomotive joins the spare parts.
+
+| Locomotive | Costs | Better at |
+| --- | --- | --- |
+| Skyiron engine | 30 t of steel and 30 t of skyiron | 4 more wagons, and hills slow it half as much |
+| Ichor engine | 30 t of skyiron and 20 t of ichor | One and a half times as fast |
+
+- All of them burn coal. The diesel from steel and petrol is left out, because petrol does not exist yet.
 
 #### The Wanderer
 
-A spot where ichor can be collected and that changes its place. It comes after the Rifts and only late in a game.
+A house on legs that gives ichor for food and changes its place. It appears when a Silent Rift gets its first supplies.
 
 - It only gives. It never damages track or stops trains, and it is never needed to win.
-- It moves to a neighbouring cell every 60 days. The map shows the next cell 10 days ahead.
-- Supplies of cold light hold it in place. Each extension costs more than the last.
-- There are one or two on a map.
+- It moves to one of the four closest empty cells every 60 days. The map shows the next cell 10 days ahead.
+- Cold light holds it for 30 more days. The first time costs 20 t, the second 40 t and so on. That starts again after it has moved.
+- There is one on a map.
 
-#### Order of work
+#### Chosen while building
 
-Each step needs its own [approved description](../AGENTS.md#approval-before-implementation).
+These rules were needed to finish the work. **The owner has not seen them.** Each can be changed.
 
-1. Cells on the map with raw Rifts.
-2. The station, with Swift as the simplest kind.
-3. Changing, with one new good.
-4. Twin, which is the hardest because a long train is in two places at once.
-5. The Wanderer.
+- An effect counts while any part of a train is inside. Speeds multiply with the slope, and no train is slower than a tenth of its top speed. A loaded train in a raw Leaden Rift goes at a quarter of its speed.
+- Goods change when the front of the train leaves the Rift, so once on each trip. A raw Changing Rift leaves skyiron, black glass and cold light alone.
+- A closed Rift stops a train at the edge or in front of the portal. One that can no longer brake drives in. A waiting train may already occupy the block in front of it.
+- Track goes through a portal if it ends within 10 m of the middle of both Rifts. Both ends then belong to one block. No other track can join there and no depot fits.
+- The station stands about 60 m inside the Rift, at a level place chosen with the world. Only a People card builds it, and that card counts for the goal. Track there has to be removed first.
+- One card is enough for ever. A station takes no other cards and offers no contracts.
+- The city needs strange goods only after step 10, so the usual goal of ten can be reached without Rifts.
+- The Wanderer can stand on track of the player without harm. The player cannot build a place in the cell where it goes next.
+- Prices of places and locomotives.
 
-Not decided:
-
-- Whether a Titan wreck runs out of ichor.
+Not included: Rifts that grow, move or appear during a game, more than one pair of Twin Rifts, a warning before supplies run out, and removing a station.
 
 ## 3. Map actors and ownership
 

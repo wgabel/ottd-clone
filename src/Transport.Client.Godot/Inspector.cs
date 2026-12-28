@@ -16,6 +16,8 @@ internal partial class Inspector : PopupWindow
     public int? Actor { get; private set; }
     public int? Yard { get; private set; }
     public int? Rift { get; private set; }
+    // The position of an empty cell.
+    public int? Cell { get; private set; }
     // The route that the player edits, until the train gets it. One of its stops is open and shows its cargo, and one can
     // be held by the mouse.
     private readonly List<Stop> plan = [];
@@ -44,12 +46,12 @@ internal partial class Inspector : PopupWindow
     public override void _Ready() => Closed += () => Choose(null, null);
     public override void _ExitTree() { if (!vehicles.IsInsideTree()) vehicles.Free(); }
 
-    public void Choose(int? train, int? depot, int? actor = null, int? yard = null, int? rift = null)
+    public void Choose(int? train, int? depot, int? actor = null, int? yard = null, int? rift = null, int? cell = null)
     {
-        (Train, Depot, Actor, Yard, Rift, sure, built, scrolled) = (train, depot, actor, yard, rift, false, "", 0);
+        (Train, Depot, Actor, Yard, Rift, Cell, sure, built, scrolled) = (train, depot, actor, yard, rift, cell, false, "", 0);
         vehicles.Reset();
         StopPicking();
-        if (train == null && depot == null && actor == null && yard == null && rift == null) Close();
+        if (train == null && depot == null && actor == null && yard == null && rift == null && cell == null) Close();
     }
 
     // Goes back from editing the route or choosing a depot, without an order. Returns whether there was anything to leave.
@@ -120,6 +122,11 @@ internal partial class Inspector : PopupWindow
             var stage = railway.StageOf(rift);
             Rebuild($"rift {rift} {stage}", () => BuildRift(rift, stage));
         }
+        else if (Cell is { } empty)
+        {
+            if (empty >= railway.Cells.All.Length || railway.Industry.Actors.FirstOrDefault(a => (a.X, a.Y) == (railway.Cells.All[empty].X, railway.Cells.All[empty].Y)) is not null) { Choose(null, null); return; }
+            Rebuild($"cell {empty} {string.Join(',', Industry.Plans.Select(p => railway.WhyNotPlace(p.Kind, empty)))}", () => BuildCell(empty));
+        }
         else if (Yard is { } here)
         {
             if (railway.YardWith(here) is not { } yard) { Choose(null, null); return; }
@@ -154,6 +161,21 @@ internal partial class Inspector : PopupWindow
         if (rift.Kind == RiftKind.Twin && stage != RiftStage.Raw) Body.AddChild(Text("Let track end below the ring in the middle of both Rifts. It goes on from one to the other."));
 
         static Label Text(string words) => new() { Text = words, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new(300, 0) };
+    }
+
+    // What the player can build in an empty cell.
+    private void BuildCell(int cell)
+    {
+        (Title, Subtitle, Image) = ("Empty cell", $"Cell {cell + 1}", "miner");
+        Body.AddChild(Ui.Label(Ui.Note, "Build a place of your own in the middle"));
+        foreach (var (kind, steel) in Industry.Plans)
+        {
+            string? why = railway.WhyNotPlace(kind, cell);
+            var row = Line(kind.Title());
+            row.AddChild(new PictureView(Resource.Steel));
+            row.AddChild(new Label { Text = $"{steel} t" });
+            Button(row, "Build", why ?? "It works like every other place of its kind", () => Order(["place", "build", kind.ToString().ToLowerInvariant(), $"{cell + 1}"])).Disabled = why != null;
+        }
     }
 
     // A station shows how much it has and what the Rift does.

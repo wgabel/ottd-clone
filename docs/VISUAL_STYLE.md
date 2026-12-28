@@ -126,6 +126,17 @@ The owner chose this look on 2026-12-26 with five example pictures: distinct, de
 - Actors show their front to where the camera stands when a game begins.
 - Molten slag glows orange, never red. It is the only strong glow besides lamps and lit windows.
 
+### Rifts
+
+Built on 2026-12-28 from the wish of the owner that Rifts have their own weather and look. **The owner has not seen it yet.**
+
+- A Rift has the two tones of its station, from `Places` in `Palette.cs`. While it is controlled they are weaker.
+- Its border is a dark crack that runs exactly along the sides of the cell. Everything else stays readable below track.
+- Each kind has one pattern: scratches of wind, blots of two grounds, hollows of ash, long cracks, or broken rings around the middle. Patterns lie still.
+- Each kind has one kind of weather made of a few plain bits: streaks, sparks that rise, falling ash, flakes that hang still, or slow circles. It disappears in wide views.
+- A ring of torn plates hangs over the mouth of a portal, high enough for trains.
+- One option hides the weather, and then the ground too.
+
 ### Old roads
 
 [Old roads](GAME_DESIGN.md#old-roads) are paint on the ground and never add an object.
