@@ -751,6 +751,8 @@ uniform vec3 region_frame = vec3(0.0);
 uniform sampler2D region_tiles : repeat_disable, filter_nearest;
 uniform sampler2D region_cells : repeat_disable, filter_nearest;
 const vec3 REGION_LINE = vec3(0.965, 0.925, 0.815);
+// Half of the width in pixels on a screen 1080 pixels high, and how much of the land the line covers. The same for its dark edge.
+const float REGION_HALF = 2.6, REGION_COVER = 0.38, REGION_EDGE = 1.0, REGION_EDGE_COVER = 0.16;
 
 // Pixels on the screen from here to the closest line. The line lies on the land and is equally wide everywhere, like a contour line.
 float bordered() {
@@ -872,9 +874,10 @@ void fragment() {
 		shade = mix(shade, pen, line);
 	}
 	if (regions) {
-		// A pale line with a thin dark edge, so that it shows on pale ground too. It crosses rock and water as well.
+		// A wide pale line that the land shows through, with a faint dark edge for pale ground. It crosses rock and water as well.
 		float sharp = max(1.0, VIEWPORT_SIZE.y / 1080.0), away = bordered();
-		float edge = clamp(2.2 * sharp - away + 0.5, 0.0, 1.0) * 0.6, line = clamp(1.3 * sharp - away + 0.5, 0.0, 1.0);
+		float line = clamp(REGION_HALF * sharp - away + 0.5, 0.0, 1.0), edge = (clamp((REGION_HALF + REGION_EDGE) * sharp - away + 0.5, 0.0, 1.0) - line) * REGION_EDGE_COVER;
+		line *= REGION_COVER;
 		vec3 pen = linear(tone_deep * 0.3), pale = linear(REGION_LINE);
 		lit = mix(mix(lit, pen, edge), pale, line);
 		shade = mix(mix(shade, pen, edge), pale, line);
