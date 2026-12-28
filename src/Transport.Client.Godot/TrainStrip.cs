@@ -167,12 +167,7 @@ internal partial class TrainStrip : VBoxContainer
             DrawTextureRect(owner.view.GetTexture(), new(left, 0, wide, High), false);
         }
 
-        private void Icon(float x, Picture picture)
-        {
-            var at = new Vector2(x, High + 13);
-            DrawCircle(at, 11, Ui.Dark, true, -1, true);
-            Pictures.Draw(this, picture, at, 15, Ui.Dark);
-        }
+        private void Icon(float x, Picture picture) => Pictures.Draw(this, picture, new(x, High + 13), 18, Ui.Paper);
 
         private void Gauge(float x, (Transport.Simulation.Resource Resource, float Tonnes)[] goods, float most)
         {

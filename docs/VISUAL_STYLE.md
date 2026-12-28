@@ -171,13 +171,14 @@ The owner asked for one uniform interface on 2026-12-26, gave mockups for it and
 - The panel of a place that makes goods has little text: a block for production, one for consumption and a box for the boost. Each good has its amount, its change in a day and a bar. Supplies have no limit, so their bars are full at 200 t like the storage. A green tag says "Boosted!". Prices are hints on the supplies. The numbers of places are not shown. The owner asked for this on 2026-12-28.
 - The bar at the top is a light gray strip with small icons and small text. The one at the bottom is dark mist without an edge.
 - The hand is a deck folded at the left edge of which only a strip shows. A click pulls one card out. Cards have a slight light edge and pictures in the same washed out colors.
-- The pictures of windows and cards in `pictures/` are placeholders, cut from the mockups. Animated smoke is paused.
+- The pictures of windows and cards directly in `pictures/` are placeholders, cut from the mockups. Animated smoke is paused.
 
 How it is built:
 
 - Everything is built from the same parts. If one is missing, extend it instead of making another.
 - `Ui.cs` holds the colors, fonts, themes and kinds of text. `Ui.Mist` makes every background that fades. `Ui.Pin` fixes a control to an edge of the screen.
-- `Pictures.cs` holds every icon, also those of goods and cards. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars. Icons are made for the dark, so on paper they stand on a dark disc.
+- `Pictures.cs` holds every icon, also those of goods and cards. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars. Drawn icons are made for the dark, so on paper they stand on a dark disc.
+- Icons of goods are painted pictures that the owner supplied on 2026-12-28. They are files of 128 by 128 pixels in `pictures/goods/`, have an edge of their own and need no disc. The folder also holds pictures for goods that the game does not have yet: concrete, electricity, fuel, machine parts, plastic, relic parts, stone, timber, tools, track parts and water. Nothing reads those until their goods exist.
 - `IconButton.cs` is the only button with an icon: round in bars, square in windows and a row in menus and in the bar at the top. What is chosen or open is gold.
 - `PopupWindow` is every window, menu and message. Set `Title`, `Subtitle` and `Image` and fill `Body`. Paper windows open at the same place, one at a time. Menus and messages are dark mist. All of them fit their content and scroll when they are too tall.
 - `RouteList.cs` draws the line of a route and the blocks of its stops. `Ui.Choice` is one of several answers, and `Ui.Strip` the background of what matters most in a window. A window folds its picture away with `ShowsPicture` while the player chooses something on the map.

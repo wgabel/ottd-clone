@@ -26,10 +26,10 @@ internal enum Picture
 }
 
 // How a picture is drawn. Tint is its main color, which also stands for the thing elsewhere, for example in bars. Paint
-// works in a square of Side by Side.
-internal sealed record Art(string Tint, Action<Pen> Paint, float Side = 28);
+// works in a square of Side by Side. Whole pictures have an edge of their own and can stand on any background.
+internal sealed record Art(string Tint, Action<Pen> Paint, float Side = 28, bool Whole = false);
 
-// All pictures of the interface. To add one, name it in Picture and draw it here. Then every button, menu, window and
+// All pictures of the interface. To add one, name it in Picture and draw it here. Goods come from files in pictures/goods. Then every button, menu, window and
 // card can show it. Shapes differ, so that color is never needed to tell two apart.
 internal static class Pictures
 {
@@ -289,76 +289,16 @@ internal static class Pictures
                 p.Fill(p.Ink, x - r * 1.5f, 26, x - r * 1.2f, y + r + 1.4f, x + r * 1.2f, y + r + 1.4f, x + r * 1.5f, 26);
             }
         }),
-        [Picture.Coal] = new("86cfe8", p =>
-        {
-            p.Shape("4f8fae", 3, 17, 1, 11, 6, 7, 11, 10, 12, 17);
-            p.Shape("6fb9d8", 9, 17, 8, 9, 12, 2, 18, 7, 19, 15, 15, 18);
-            p.Line(p.Color("d5f0fb"), 1.5f, 11, 9, 13, 5, 16, 8);
-        }, 20),
-        [Picture.Iron] = new("d9794a", p =>
-        {
-            foreach (var (x, y) in new[] { (6f, 13f), (14, 13), (10, 6.5f) })
-            {
-                p.Disc(Ui.Dark, x, y, 5.8f);
-                p.Disc(p.Ink, x, y, 5);
-                p.Disc(p.Color("f4b48c"), x - 1.4f, y - 1.6f, 1.4f);
-            }
-        }, 20),
-        [Picture.Steel] = new("a9d6d6", p =>
-        {
-            p.Shape("a9d6d6", 2, 3, 18, 3, 18, 7, 12.5f, 7, 12.5f, 13, 18, 13, 18, 17, 2, 17, 2, 13, 7.5f, 13, 7.5f, 7, 2, 7);
-            p.Line(p.Color("e8f8f8"), 1.4f, 3.5f, 4.4f, 16.5f, 4.4f);
-        }, 20),
-        // An ear of wheat.
-        [Picture.Food] = new(Yellow, p =>
-        {
-            p.Line(p.Color("d9a441"), 2, 10, 19, 10, 5);
-            p.Shape(Yellow, 10, 0.5f, 12.5f, 4, 10, 7.5f, 7.5f, 4);
-            foreach (float y in new[] { 5f, 9, 13 })
-            {
-                p.Shape(Yellow, 10, y + 4, 11.5f, y + 0.5f, 17, y - 1, 15.5f, y + 3.5f);
-                p.Shape(Yellow, 10, y + 4, 8.5f, y + 0.5f, 3, y - 1, 4.5f, y + 3.5f);
-            }
-        }, 20),
-        // A broken cog.
-        [Picture.Scrap] = new("e58f7c", p =>
-        {
-            Teeth(p, p.Ink, 10, 4.2f, 6, 5, 9);
-            p.Arc(p.Ink, 4, 10, 10, 5, 0, 1.72f);
-        }, 20),
-        // A drum.
-        [Picture.Oil] = new("b08a6a", p =>
-        {
-            p.Shape("b08a6a", 4, 2, 16, 2, 16, 18, 4, 18);
-            foreach (float y in new[] { 6f, 13 }) p.Line(p.Color("5a4032"), 1.8f, 4, y, 16, y);
-        }, 20),
-        // Two tall shards.
-        [Picture.BlackGlass] = new("7f86c4", p =>
-        {
-            p.Shape("5a60a0", 2, 18, 5, 5, 10, 18);
-            p.Shape("7f86c4", 8, 18, 12.5f, 1, 18, 18);
-            p.Line(p.Color("d4d8f6"), 1.3f, 12.4f, 5, 11, 15);
-        }, 20),
-        // A lamp with rays.
-        [Picture.ColdLight] = new("a8ecf0", p =>
-        {
-            p.Disc(p.Color("a8ecf0"), 10, 10, 4.4f);
-            foreach (var (x, y) in new[] { (0f, 1f), (1, 0), (0.7f, 0.7f), (0.7f, -0.7f) })
-                foreach (int side in new[] { -1, 1 }) p.Line(p.Color("a8ecf0"), 1.7f, 10 + side * x * 6.2f, 10 + side * y * 6.2f, 10 + side * x * 9.2f, 10 + side * y * 9.2f);
-        }, 20),
-        // A star above an ingot.
-        [Picture.Skyiron] = new("b9a8ea", p =>
-        {
-            p.Shape("b9a8ea", 1, 18, 4, 11.5f, 16, 11.5f, 19, 18);
-            p.Shape("e6dcff", 10, 0.5f, 11.6f, 4, 15, 5.4f, 11.6f, 6.8f, 10, 10, 8.4f, 6.8f, 5, 5.4f, 8.4f, 4);
-        }, 20),
-        // A heavy drop.
-        [Picture.Ichor] = new("e8d47a", p =>
-        {
-            p.Fill(p.Color("e8d47a"), 10, 0.5f, 15.4f, 10.5f, 4.6f, 10.5f);
-            p.Disc(p.Color("e8d47a"), 10, 12.8f, 6);
-            p.Disc(p.Color("fff6cc"), 8, 12, 1.6f);
-        }, 20),
+        [Picture.Coal] = Good("coal", "5a5e63"),
+        [Picture.Iron] = Good("iron-ore", "b5502c"),
+        [Picture.Steel] = Good("steel", "b9bdc1"),
+        [Picture.Food] = Good("food", "e0a63a"),
+        [Picture.Scrap] = Good("scrap", "8f5f48"),
+        [Picture.Oil] = Good("raw-oil", "1d2a38"),
+        [Picture.BlackGlass] = Good("black-glass", "7d4bb8"),
+        [Picture.ColdLight] = Good("cold-light", "38c3e4"),
+        [Picture.Skyiron] = Good("skyiron", "5059c8"),
+        [Picture.Ichor] = Good("ichor", "1fae8a"),
         // Torn land.
         [Picture.Rift] = new(Lilac, p =>
         {
@@ -379,6 +319,15 @@ internal static class Pictures
         CardKind.Track => Picture.Track, CardKind.Locomotive => Picture.Train, CardKind.Wagons => Picture.Wagons, CardKind.Equipment => Picture.Equipment,
         CardKind.Faster => Picture.Faster, CardKind.Longer => Picture.Longer, CardKind.People => Picture.People, _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
+
+    // A picture from a file. It is a little larger than the drawn ones, because it has more detail.
+    private static Art Good(string file, string tint)
+    {
+        var texture = new Lazy<Texture2D>(() => Ui.Image($"goods/{file}", true));
+        return new(tint, p => p.Image(texture.Value, 1.2f), Whole: true);
+    }
+
+    public static bool IsWhole(Picture picture) => all[picture].Whole;
 
     public static Color Tint(Picture picture) => new(all[picture].Tint);
 
@@ -435,6 +384,12 @@ internal sealed class Pen(CanvasItem on, Vector2 middle, float unit, float half,
     private Vector2 At(float x, float y) => middle + new Vector2(x - half, y - half) * unit;
     private Vector2[] Points(float[] at) => [.. at.Chunk(2).Select(p => At(p[0], p[1]))];
 
+    // Fills the square, times the scale. What cannot be used is faded.
+    public void Image(Texture2D texture, float scale)
+    {
+        var size = Vector2.One * 2 * half * unit * scale;
+        on.DrawTextureRect(texture, new(middle - size / 2, size), false, flat == null ? Colors.White : new(1, 1, 1, 0.4f));
+    }
     public void Line(Color color, float width, params float[] at) => on.DrawPolyline(Points(at), color, width * unit, true);
     public void Fill(Color color, params float[] at) => on.DrawColoredPolygon(Points(at), color);
     public void Box(Color color, float x, float y, float wide, float high) => on.DrawRect(new(At(x, y), new Vector2(wide, high) * unit), color);
@@ -442,13 +397,6 @@ internal sealed class Pen(CanvasItem on, Vector2 middle, float unit, float half,
     // From and to are in half turns.
     public void Arc(Color color, float width, float x, float y, float radius, float from, float to) =>
         on.DrawArc(At(x, y), radius * unit, from * Mathf.Pi, to * Mathf.Pi, 24, color, width * unit, true);
-    // With a dark edge.
-    public void Shape(string color, params float[] at)
-    {
-        var points = Points(at);
-        on.DrawColoredPolygon(points, Color(color));
-        on.DrawPolyline([.. points, points[0]], Ui.Dark, 1.4f * unit, true);
-    }
 }
 
 // Shows a picture. It does nothing when it is clicked.
@@ -471,7 +419,7 @@ internal partial class PictureView : Control
     public override void _Draw()
     {
         var disc = GetThemeColor("disc", nameof(PictureView));
-        if (disc.A == 0) { Pictures.Draw(this, picture, Size / 2, side, back, flat); return; }
+        if (disc.A == 0 || Pictures.IsWhole(picture)) { Pictures.Draw(this, picture, Size / 2, side, back, flat); return; }
         DrawCircle(Size / 2, side / 2 + 2, disc, true, -1, true);
         Pictures.Draw(this, picture, Size / 2, side * 0.72f, disc, flat);
     }

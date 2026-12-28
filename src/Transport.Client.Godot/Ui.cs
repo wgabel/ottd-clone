@@ -33,10 +33,16 @@ internal static class Ui
     private static Font Font(string name, int spacing) =>
         new FontVariation { BaseFont = new FontFile { Data = FileAccess.GetFileAsBytes($"res://fonts/{name}.ttf") }, SpacingGlyph = spacing };
 
-    public static Texture2D Image(string name)
+    // Small pictures are drawn much smaller than their file, which needs mipmaps to look smooth.
+    public static Texture2D Image(string name, bool small = false)
     {
         var image = new Image();
         image.LoadWebpFromBuffer(FileAccess.GetFileAsBytes($"res://pictures/{name}.webp"));
+        if (small)
+        {
+            image.FixAlphaEdges();
+            image.GenerateMipmaps();
+        }
         return ImageTexture.CreateFromImage(image);
     }
 
