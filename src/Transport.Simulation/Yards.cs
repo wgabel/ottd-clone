@@ -135,7 +135,7 @@ public sealed partial class Railway
         bool left = (point.Y - pose.Y) * Math.Cos(pose.Angle) - (point.X - pose.X) * Math.Sin(pose.Angle) >= 0;
         if (left) pose = pose.Reversed;
         var yard = new Yard(nextYard, pose.X, pose.Y, pose.Angle, HeightMm(at), [.. Industry.Resources.Select(_ => 0)]);
-        var map = new RailMap(Tracks, Signals, [.. Yards, yard]);
+        var map = MapOf(Tracks, Signals, [.. Yards, yard]);
         return new(yard, Industry.At(yard.X, yard.Y), [.. map.YardTracks.Where(t => t.Yard == yard.Id)], [.. map.UnservedTracks.Where(t => t.Yard == yard.Id)], WhyNot(yard));
     }
 
@@ -144,6 +144,7 @@ public sealed partial class Railway
         if (yard.Corners.Any(c => !Inside(c.X, c.Y))) return "Outside build area.";
         if (Yards.FirstOrDefault(yard.Overlaps) is { } other) return $"Freight yard {other.Id} is in the way.";
         if (Industry.Actors.FirstOrDefault(a => yard.From(a.X, a.Y) < Industry.Footprint) is { } actor) return $"{actor.Kind.Title()} {actor.Id} is in the way.";
+        if (yard.Corners.Select(c => RiftAt(c.X, c.Y)).OfType<Rift>().FirstOrDefault(Sealed) is { } rift) return LetsNothingIn(rift) + ".";
         var goods = yard.PlaceAt(0, (Yard.GoodsFrom + Yard.GoodsTo) / 2.0);
         RailTrack[] near = [.. Tracks.Where(t => t.Path.Within(goods.X, goods.Y, Yard.Length / 2 + Yard.GoodsTo - Yard.GoodsFrom))];
         for (int along = -Yard.Length / 2; along <= Yard.Length / 2; along++)
@@ -201,7 +202,7 @@ public sealed partial class Railway
         double reach = double.Hypot(Yard.Length, Yard.Width) / 2;
         Yard[] near = [.. Yards.Where(y => y.PlaceAt(0, (Yard.GoodsFrom + Yard.Edge) / 2.0) is var m && added.Any(t => t.Path.Within(m.X, m.Y, reach)))];
         if (near.Length == 0) return ([], null, Map);
-        var map = new RailMap([.. Tracks, .. added], Signals, near);
+        var map = MapOf([.. Tracks, .. added], Signals, near);
         var known = Map.YardTracks.Concat(Map.UnservedTracks).Select(Facts).ToHashSet();
         // Of a track with a problem at both ends the first one is enough.
         string? hint = map.UnservedTracks.FirstOrDefault(t => !known.Contains(Facts(t)))?.Problem;

@@ -11,7 +11,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 26;
+    public const int SaveVersion = 27;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -53,6 +53,7 @@ public sealed class Session
         Lakes? lakes = null;
         CraterAmount? craters = null;
         HillAmount? hills = null;
+        RiftAmount? rifts = null;
         // Applied before the other options, which can change what the player starts with.
         bool full = options.Contains("--game");
         if (full) rules = RailScenario.Reconstruction;
@@ -102,6 +103,16 @@ public sealed class Session
                 };
                 continue;
             }
+            if (key == "--rifts")
+            {
+                if (!full) throw new InvalidDataException("--rifts needs --game.");
+                rifts = options[i] switch
+                {
+                    "none" => RiftAmount.None, "few" => RiftAmount.Few, "medium" => RiftAmount.Medium, "many" => RiftAmount.Many,
+                    var name => throw new InvalidDataException($"Unknown Rifts {name}. Choose none, few, medium, many.")
+                };
+                continue;
+            }
             int value = int.Parse(options[i]);
             rules = key switch
             {
@@ -139,7 +150,8 @@ public sealed class Session
         }
         // New worlds have mountains, hills, lakes and craters. Pine Crossing has only craters.
         rules = rules with { Mountains = mountains ?? (rules.PineForest ? Mountains.Flat : Mountains.Medium), Lakes = lakes ?? (rules.PineForest ? Lakes.None : Lakes.Medium),
-            Craters = craters ?? CraterAmount.Medium, Hills = hills ?? (rules.PineForest ? HillAmount.None : HillAmount.Medium) };
+            Craters = craters ?? CraterAmount.Medium, Hills = hills ?? (rules.PineForest ? HillAmount.None : HillAmount.Medium),
+            Rifts = rifts ?? (rules.Industry ? RiftAmount.Medium : RiftAmount.None) };
         return rules.PineForest ? PineCrossing(worldSeed, rules, style, began) : new Session(worldSeed, rules, style, began);
     }
 
@@ -181,7 +193,11 @@ public sealed class Session
         static int Count(string text) => int.Parse(text) is > 0 and var count ? count : throw new InvalidDataException("Give a positive number of wagons.");
         static WagonKind Kind(string text) => text switch
         {
-            "open" => WagonKind.Open, "covered" => WagonKind.Covered, "flat" => WagonKind.Flat, _ => throw new InvalidDataException($"Unknown vehicle {text}. Choose locomotive, open, covered or flat.")
+            "open" => WagonKind.Open, "covered" => WagonKind.Covered, "flat" => WagonKind.Flat, "tank" => WagonKind.Tank, _ => throw new InvalidDataException($"Unknown vehicle {text}. Choose locomotive, skyiron, ichor, open, covered, flat or tank.")
+        };
+        static EngineKind Engine(string text) => text switch
+        {
+            "skyiron" => EngineKind.Skyiron, "ichor" => EngineKind.Ichor, _ => throw new InvalidDataException($"Unknown engine {text}. Choose skyiron or ichor.")
         };
         string? error = args switch
         {
@@ -209,10 +225,13 @@ public sealed class Session
             ["card", "take", var card] => Railway.TakeCard(int.Parse(card)),
             ["card", "play", var card, "depot", var depot] => Railway.PlayCardOnDepot(int.Parse(card), int.Parse(depot)),
             ["card", "play", var card, "actor", var actor] => Railway.PlayCardOnActor(int.Parse(card), int.Parse(actor)),
+            ["card", "play", var card, "rift", var rift] => Railway.PlayCardOnRift(int.Parse(card), int.Parse(rift)),
+            ["engine", "build", var kind] => Railway.BuildEngine(Engine(kind)),
             ["depot", "add", var x, var y] => Railway.AddDepot(Point(x, y)),
             ["depot", "remove", var id] => Railway.RemoveDepot(int.Parse(id)),
             ["train", "create", var depot] => Railway.CreateTrain(int.Parse(depot)),
             ["train", "attach", var id, "locomotive"] => Railway.ChangeTrain(int.Parse(id), 1),
+            ["train", "attach", var id, "skyiron" or "ichor"] => Railway.ChangeTrain(int.Parse(id), 1, engine: Engine(args[3])),
             ["train", "attach", var id, var kind] => Railway.ChangeTrain(int.Parse(id), 0, Kind(kind), 1),
             ["train", "attach", var id, var kind, var count] => Railway.ChangeTrain(int.Parse(id), 0, Kind(kind), Count(count)),
             ["train", "detach", var id, "locomotive"] => Railway.ChangeTrain(int.Parse(id), -1),
@@ -254,9 +273,9 @@ public sealed class Session
         {
             next = text.IndexOfAny(['+', '-'], end + 1) is > 0 and var found ? found : text.Length;
             string name = text[(end + 1)..next];
-            int at = Industry.Resources.Select(r => r.Name()).ToList().IndexOf(name);
+            int at = Industry.Resources.Select(r => r.Word()).ToList().IndexOf(name);
             var list = text[end] == '-' ? unload : load;
-            if (at < 0) throw new InvalidDataException($"Unknown goods '{name}'. Choose {string.Join(", ", Industry.Resources.Select(r => r.Name()))}.");
+            if (at < 0) throw new InvalidDataException($"Unknown goods '{name}'. Choose {string.Join(", ", Industry.Resources.Select(r => r.Word()))}.");
             if (list.Contains(Industry.Resources[at])) throw new InvalidDataException($"The stop {text} names {name} twice.");
             list.Add(Industry.Resources[at]);
         }
@@ -265,7 +284,7 @@ public sealed class Session
 
     // The same text for a stop, which every client can send back.
     public static string TextOf(Stop stop) => (stop.Unload.IsEmpty && stop.Load.IsEmpty ? $"{stop.Yard}+" :
-        stop.Yard + string.Concat(stop.Unload.Select(r => $"-{r.Name()}")) + string.Concat(stop.Load.Select(r => $"+{r.Name()}"))) +
+        stop.Yard + string.Concat(stop.Unload.Select(r => $"-{r.Word()}")) + string.Concat(stop.Load.Select(r => $"+{r.Word()}"))) +
         stop.Leave switch { Departure.Full => "@full", Departure.Timed => $"@{stop.Seconds}", _ => "" };
 
     public void Write(string file) => WriteFile(file, ToJson());

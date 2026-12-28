@@ -39,6 +39,8 @@ public sealed record RailScenario
     public CraterAmount Craters { get; init; }
     // How much of the plain rises into gentle hills.
     public HillAmount Hills { get; init; }
+    // How many Rifts the complete game has. A new world chooses it.
+    public RiftAmount Rifts { get; init; }
     [JsonIgnore] public LandShape Land => new(Mountains, RockHeight, RockSlope, Lakes, Craters, Hills);
     // Steepest climb of track in percent, and how many metres track may lie below or above the land.
     public int MaxSlope { get; init; } = 7;
@@ -46,7 +48,7 @@ public sealed record RailScenario
 
     // Every locomotive and wagon takes up this much track.
     public int VehicleLength { get; init; } = 13;
-    // The one kind of locomotive so far. Metres per second and centimetres per second squared.
+    // The usual locomotive. Metres per second and centimetres per second squared.
     public int Speed { get; init; } = 10;
     public int Acceleration { get; init; } = 50;
     public int Braking { get; init; } = 100;
@@ -95,6 +97,9 @@ public sealed record RailScenario
             throw new ArgumentException("Expected positive train parameters.");
         if (PeopleGoal <= 0 || StopTime <= 0 || WagonLimit <= 0 || new[] { StartFood, StartCoal, StartSteel, StartScrap, StartTrack, StartLocomotives, StartWagons }.Any(n => n is < 0 or > 1_000_000))
             throw new ArgumentException("Expected a positive goal, stop time and wagon limit and nonnegative supplies of at most 1000000.");
+        if (!Enum.IsDefined(Rifts)) throw new ArgumentException("Expected a known amount of Rifts.");
+        if (Industry && Rifts == RiftAmount.None && PeopleGoal > 10) throw new ArgumentException("A city needs strange goods after 10 steps. Choose Rifts or a goal of at most 10.");
+        if (Rifts != RiftAmount.None && !Industry) throw new ArgumentException("Only the complete game has Rifts.");
         if (PineForest && Industry) throw new ArgumentException("Pine Crossing has no actors.");
         // Two trains must not pass through each other within one tick.
         if (2 * SpeedUm >= VehicleLength * 1_000_000L)

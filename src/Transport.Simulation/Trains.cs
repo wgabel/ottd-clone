@@ -32,9 +32,13 @@ public sealed record WagonView(WagonKind Kind, ImmutableArray<(Resource Resource
 }
 
 // What anyone may see of a train. WaitingBlock is the occupied block that keeps a standing train from moving.
-public sealed record TrainView(int Id, bool Locomotive, ImmutableArray<int> Cars, long LengthMm, TrainMode Mode, int? Depot, int? Destination,
+public sealed record TrainView(int Id, EngineKind? Engine, ImmutableArray<int> Cars, long LengthMm, TrainMode Mode, int? Depot, int? Destination,
     long SpeedUm, ImmutableArray<int> Blocks, int? WaitingBlock, long WaitTicks)
 {
+    public bool Locomotive => Engine != null;
+    // The Rift without supplies that keeps a standing train from moving, and all Rifts that hold a part of the train.
+    public int? WaitingRift { get; init; }
+    public ImmutableArray<int> Rifts { get; init; } = [];
     // Yards in the order of travel, again and again. A destination comes first.
     public ImmutableArray<Stop> Route { get; init; } = [];
     // The yard it is heading for or standing at.
@@ -111,7 +115,8 @@ public sealed partial class Railway
     private sealed class Train
     {
         public required int Id { get; init; }
-        public bool Locomotive;
+        public EngineKind? Engine;
+        public bool Locomotive => Engine != null;
         // By kind.
         public readonly int[] Cars = new int[Enum.GetValues<WagonKind>().Length];
         public int Wagons => Cars.Sum();
@@ -167,12 +172,13 @@ public sealed partial class Railway
 
     private TrainView View(Train t)
     {
-        int? block = null;
-        if (t.Mode == TrainMode.Running && t.WaitSince != null)
+        int? block = null, rift = t.Mode == TrainMode.Running && t.WaitSince != null && EdgeAhead(t) is var (edge, closed) && edge == t.Front ? closed : null;
+        if (rift == null && t.Mode == TrainMode.Running && t.WaitSince != null)
             block = t.RefusedAt == revision ? t.RefusedBlock : Decide(t) is { Verdict: Verdict.Wait } d ? d.Block : null;
-        return new(t.Id, t.Locomotive, [.. t.Cars], LengthOf(t) / Um, t.Mode, t.Depot, t.Destination, t.Speed, [.. t.Blocks],
-            block, block != null ? now - t.WaitSince!.Value : 0)
+        return new(t.Id, t.Engine, [.. t.Cars], LengthOf(t) / Um, t.Mode, t.Depot, t.Destination, t.Speed, [.. t.Blocks],
+            block, block != null || rift != null ? now - t.WaitSince!.Value : 0)
         {
+            WaitingRift = rift, Rifts = [.. RiftsAround(t).Select(r => r.Id)],
             Route = t.Route, NextYard = t.Route.IsEmpty ? null : t.Route[t.Next].Yard, Next = t.Next, AtYard = t.LeavesAt != null,
             LeavesIn = t.LeavesAt is { } leaves ? Math.Max(0, leaves - now) : 0, Cargo = [.. t.Cargo],
             Coal = t.Range / (double)TonneRange, Slope = LengthOf(t) == 0 ? 0 : RiseMm(t) * 100.0 / (LengthOf(t) / Um)
@@ -189,6 +195,7 @@ public sealed partial class Railway
             { Mode: TrainMode.Crashed } => "crashed",
             { Mode: TrainMode.Lost } => $"found no way to {goal}",
             { WaitingBlock: { } b } => $"waits {t.WaitTicks / GameTime.TicksPerSecond} s for block {b + 1}, occupied by {(others == "" ? "itself" : $"train {others}")}",
+            { WaitingRift: { } closed } => $"waits {t.WaitTicks / GameTime.TicksPerSecond} s in front of {RiftWith(closed)!.Kind.Title()} {closed}, which has no supplies",
             { Mode: TrainMode.Running, AtYard: true } => $"loads at yard {t.NextYard}{t.Route[t.Next].Leave switch
             {
                 Departure.Full => $" and waits for a full load, {t.Load.Filled} of {t.Load.Most} t",
@@ -196,7 +203,7 @@ public sealed partial class Railway
                 _ => ""
             }}",
             { Mode: TrainMode.Running, Depot: { } d } => $"leaves depot {d} for {goal}{(paused ? " when time runs" : "")}",
-            { Mode: TrainMode.Running } => $"{(t.Coal > 0 ? "runs" : "crawls without coal")} to {goal}{(paused ? ", time is paused" : "")}",
+            { Mode: TrainMode.Running } => $"{(t.Coal > 0 ? "runs" : "crawls without coal")} to {goal}{string.Concat(t.Rifts.Select(id => RiftWith(id)!).Select(r => $", {(Controlled(r) ? "through" : "held back by")} {r.Kind.Title()} {r.Id}"))}{(paused ? ", time is paused" : "")}",
             { Depot: { } d } => $"is parked in depot {d}{(t.Locomotive ? "" : " without a locomotive")}",
             _ => "was stopped by the player"
         };
@@ -260,7 +267,7 @@ public sealed partial class Railway
             (found, limit) = (at, distance);
         }
         if (found is not { } place) return (null, $"No open end of track within {Rules.Snap} m.");
-        return (place, Depots.Any(d => d.At == place) ? "There is already a depot here." : null);
+        return (place, Depots.Any(d => d.At == place) ? "There is already a depot here." : Mouth(PoseAt(place)) != null ? "The portal opens here." : null);
     }
 
     public string? AddDepot(BuildPoint point)
@@ -346,17 +353,18 @@ public sealed partial class Railway
     }
 
     // Adds or, with negative numbers, takes away vehicles.
-    public string? ChangeTrain(int id, int locomotives, WagonKind kind = WagonKind.Open, int wagons = 0)
+    public string? ChangeTrain(int id, int locomotives, WagonKind kind = WagonKind.Open, int wagons = 0, EngineKind engine = EngineKind.Coal)
     {
         if (Find(id) is not { } t) return NoTrain(id);
         if (t.Depot == null || t.Mode == TrainMode.Running) return "A train can be changed only while parked in a depot.";
         long engines = (t.Locomotive ? 1 : 0) + (long)locomotives, cars = t.Cars[(int)kind] + (long)wagons, all = t.Wagons + (long)wagons;
         if (engines is < 0 or > 1) return engines < 0 ? "The train has no locomotive." : "A train can have one locomotive.";
         if (cars < 0) return "The train does not have so many wagons of this kind.";
-        if (wagons > 0 && all > WagonLimit) return $"A train can have at most {WagonLimit} wagons.";
-        if (PayVehicles(Math.Max(0, locomotives), kind, Math.Max(0, wagons)) is { } error) return error;
-        ReturnVehicles(Math.Max(0, -locomotives), Math.Max(0, -wagons));
-        (t.Locomotive, t.Cars[(int)kind]) = (engines == 1, (int)cars);
+        var next = engines == 0 ? null : locomotives > 0 ? engine : t.Engine;
+        if ((wagons > 0 || locomotives > 0) && all > WagonLimitOf(next)) return $"A train can have at most {WagonLimitOf(next)} wagons{(next == null ? "" : $" with this {next.Value.Title().ToLowerInvariant()}")}.";
+        if (PayVehicles(Math.Max(0, locomotives), kind, Math.Max(0, wagons), engine) is { } error) return error;
+        ReturnVehicles(locomotives < 0 ? t.Engine : null, Math.Max(0, -wagons));
+        (t.Engine, t.Cars[(int)kind]) = (next, (int)cars);
         // What no longer fits is lost.
         foreach (var r in Industry.Resources)
             if (Industry.WagonFor(r) == kind && t.Room(kind) < 0) t.Cargo[(int)r] = Math.Max(0, t.Cargo[(int)r] + t.Room(kind));
@@ -455,7 +463,7 @@ public sealed partial class Railway
     public string? RemoveTrain(int id)
     {
         if (Find(id) is not { } t) return NoTrain(id);
-        ReturnVehicles(t.Locomotive ? 1 : 0, t.Wagons);
+        ReturnVehicles(t.Engine, t.Wagons);
         t.Way.Clear();
         Hold(t);
         trains.Remove(t);
@@ -536,7 +544,9 @@ public sealed partial class Railway
 
     // Places where the parts of a way meet, and both of its ends.
     private IEnumerable<TrackPoint> Nodes(List<Leg> way) =>
-        way.Select(l => Place(l.Part.Track, l.Part.FromMm)).Append(Place(way[^1].Part.Track, way[^1].Part.ToMm));
+        way.Select(l => Spot(l.Part.Track, l.Part.FromMm)).Append(Spot(way[^1].Part.Track, way[^1].Part.ToMm));
+    // Both ends of a portal are one place for trains that could collide there.
+    private TrackPoint Spot(int track, long mm) => Place(track, mm) is var at && Map.Portal is var (a, b) && at == b ? a : at;
     private TrackPoint Place(int track, long mm) => RailMap.Resolve(Tracks, new(track, mm));
 
     // Claimed track never changes, so every way keeps its shape. Only the numbers of pieces and blocks may differ.
@@ -571,33 +581,46 @@ public sealed partial class Railway
     // How much higher the front of a train is than its rear. What is still in a depot counts as standing at its gate.
     private long RiseMm(Train t)
     {
-        return t.Way.Count == 0 ? 0 : HeightUnder(t.Front) - HeightUnder(t.Front - LengthOf(t));
-
-        long HeightUnder(long at)
+        // Each part of the way counts for itself, because a portal joins places at different heights.
+        long rise = 0, start = 0, tail = Math.Max(0, t.Front - LengthOf(t));
+        foreach (var leg in t.Way)
         {
-            at = Math.Max(0, at);
-            foreach (var leg in t.Way)
-            {
-                var (track, from, to) = leg.Part;
-                if (at <= leg.Length) return Tracks[track].HeightMm(from < to ? from + at / Um : from - at / Um);
-                at -= leg.Length;
-            }
-            return Tracks[t.Way[^1].Part.Track].HeightMm(t.Way[^1].Part.ToMm);
+            var (track, from, to) = leg.Part;
+            long first = Math.Max(0, tail - start) / Um, last = Math.Min(leg.Length, t.Front - start) / Um;
+            start += leg.Length;
+            if (first >= last) continue;
+            rise += Tracks[track].HeightMm(from < to ? from + last : from - last) - Tracks[track].HeightMm(from < to ? from + first : from - first);
         }
+        return rise;
     }
 
     // A full train loses this share of its top speed for every percent that it climbs, and an empty one half of it. Every train
     // keeps at least the last share. All in percent.
     private const int ClimbLoss = 10, LeastClimb = 10;
 
-    // Top speed of a train on the way up. Rise and length give the slope, and load and capacity are in tonnes. Rounds down.
-    private long Climbing(long riseMm, long lengthMm, long load, long capacity)
+    // Top speed of a train where it is now, with its engine, the slope and Rifts that hold any part of it. Several effects multiply.
+    private long TopOf(Train t)
     {
-        long top = TopSpeedUm;
+        long full = TopSpeedOf(t.Engine), percent = 100, rise = RiseMm(t);
+        foreach (var rift in RiftsAround(t))
+        {
+            bool controlled = Controlled(rift);
+            if (rift.Kind == RiftKind.Swift) percent = percent * (controlled ? SwiftControlled : SwiftRaw) / 100;
+            if (rift.Kind == RiftKind.Leaden && controlled) rise = 0;
+            if (rift.Kind == RiftKind.Leaden && !controlled && t.Cargo.Sum() > 0) percent = percent * LeadenRaw / 100;
+        }
+        long top = Climbing(rise, LengthOf(t) / Um, t.Cargo.Sum(), t.Wagons * (long)Industry.WagonLoad, full, t.Engine == EngineKind.Skyiron ? ClimbLoss / 2 : ClimbLoss);
+        return Math.Clamp(top * percent / 100, full * LeastClimb / 100, FastestUm);
+    }
+
+    // Top speed of a train on the way up. Rise and length give the slope, and load and capacity are in tonnes. Rounds down.
+    private long Climbing(long riseMm, long lengthMm, long load, long capacity) => Climbing(riseMm, lengthMm, load, capacity, TopSpeedUm, ClimbLoss);
+    private static long Climbing(long riseMm, long lengthMm, long load, long capacity, long top, int loss)
+    {
         if (riseMm <= 0) return top;
         if (capacity == 0) (load, capacity) = (0, 1);
         // Half of the loss for the train and half for its load.
-        var lost = (Int128)top * riseMm * ClimbLoss * (capacity + load) / ((Int128)lengthMm * 2 * capacity);
+        var lost = (Int128)top * riseMm * loss * (capacity + load) / ((Int128)lengthMm * 2 * capacity);
         return (long)Int128.Max(top * LeastClimb / 100, top - lost);
     }
 
@@ -644,7 +667,7 @@ public sealed partial class Railway
         }
 
         long room = 0, least = Math.Max(0, t.Speed - Rules.BrakingUm);
-        long top = Climbing(RiseMm(t), LengthOf(t) / Um, t.Cargo.Sum(), t.Wagons * (long)Industry.WagonLoad);
+        long top = TopOf(t);
         if (t.Range <= 0) top = Math.Min(top, TopSpeedUm / 4);
         // A slope slows a train as gently as it speeds up.
         long wish = Math.Max(least, Math.Min(t.Speed + Rules.AccelerationUm, Math.Max(top, t.Speed - Rules.AccelerationUm)));
@@ -652,6 +675,13 @@ public sealed partial class Railway
         var mode = t.Mode;
         while (true)
         {
+            // A Rift without supplies stops trains in front of it. One that can no longer brake drives through.
+            if (EdgeAhead(t) is var (edge, _))
+            {
+                room = edge - t.Front;
+                limited = wish + Braking(wish) > room;
+                break;
+            }
             // A train looks no further than the next signal, even if it already occupies the block behind it.
             // Trains drive into a depot without braking.
             bool stops = StopsAhead(t);
@@ -672,6 +702,7 @@ public sealed partial class Railway
             return t.Mode != mode;
         }
         t.WaitSince = next == 0 && t.Mode == TrainMode.Running ? now : null;
+        long before = t.Front;
         t.Speed = next;
         t.Front += next;
         if (Rules.Industry) t.Range = Math.Max(0, t.Range - next);
@@ -685,6 +716,7 @@ public sealed partial class Railway
             (t.Front, t.Speed, t.Mode) = (t.WayLength, 0, TrainMode.Lost);
         }
 
+        Transform(t, before);
         int passed = 0;
         for (long tail = t.Front - LengthOf(t); passed < t.Way.Count && t.Way[passed].Length <= tail; passed++)
         {
@@ -726,9 +758,9 @@ public sealed partial class Railway
     private void Trade(Train t, Stop stop)
     {
         var yard = YardWith(stop.Yard)!;
+        // The Wanderer may have come or gone since the last trade.
+        Industry.Settle(now);
         bool stores = ActorAt(yard) is { } owner && Industry.RecipeOf(owner.Kind).Stores;
-        // Food that has grown until now is there too.
-        if (stores) Industry.Settle(now);
         var stock = (stores ? Industry.Stored : yard.Stock).ToBuilder();
         foreach (var r in stop.Unload)
         {
@@ -816,11 +848,11 @@ public sealed partial class Railway
         {
             long first = Math.Max(0, tail - start), last = Math.Min(leg.Length, t.Front - start);
             var (track, from, to) = leg.Part;
-            if (tail <= start && start <= t.Front) places.Add(Place(track, from));
+            if (tail <= start && start <= t.Front) places.Add(Spot(track, from));
             if (first <= last) parts.Add(from < to ? (track, from * Um + first, from * Um + last) : (track, from * Um - last, from * Um - first));
             start += leg.Length;
         }
-        if (tail <= start && start <= t.Front) places.Add(Place(t.Way[^1].Part.Track, t.Way[^1].Part.ToMm));
+        if (tail <= start && start <= t.Front) places.Add(Spot(t.Way[^1].Part.Track, t.Way[^1].Part.ToMm));
         return (parts, places);
     }
 }

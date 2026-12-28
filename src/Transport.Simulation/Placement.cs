@@ -22,7 +22,10 @@ internal struct Dice(uint seed, int purpose, int number)
 internal static class Placement
 {
     // Side of the square that holds all actors, and the least distance between two of them.
-    private const int Region = 6000, Spacing = 800;
+    public const int Region = 8000;
+    private const int Spacing = 800;
+    // So many places form the first trade.
+    public const int Chain = 5;
     // How much the ground below the middle of a place may differ in height, how deep it may lie, and how far around it the land is asked, in metres.
     private const int Uneven = 4, Deepest = -6, Around = 120;
     // Higher land is a mountain, also where it is green. No place stands there and none lies between the first ones.
@@ -34,41 +37,44 @@ internal static class Placement
         (ActorKind.Homestead, 0), (ActorKind.CoalMine, 1200), (ActorKind.Steelworks, 1300), (ActorKind.Farm, 1600), (ActorKind.City, 1800),
         (ActorKind.IronMine, 0), (ActorKind.Steelworks, 0), (ActorKind.CoalMine, 0), (ActorKind.IronMine, 0), (ActorKind.Farm, 0), (ActorKind.ScrapPile, 0), (ActorKind.ScrapPile, 0), (ActorKind.Wreck, 0)
     ];
+    // Only worlds with Rifts have a use for these.
+    private static readonly (ActorKind Kind, int Within)[] Strange = [(ActorKind.OilWell, 0), (ActorKind.EngineWorks, 0)];
 
     // All layouts with flat dry ground everywhere and a first chain in reach. The first one with room for the old
     // track beside the homestead counts.
     // The square moves away from the origin if mountains, lakes or craters cover the land there.
     public static IEnumerable<List<ActorState>> Layouts(RailScenario rules, uint seed, Relief land)
     {
+        var kinds = rules.Rifts == RiftAmount.None ? Kinds : [.. Kinds, .. Strange];
         for (int attempt = 0; attempt < 4000; attempt++)
         {
             var random = new Dice(seed, 0xAC70, attempt);
             int away = attempt / 40 * 250, half = Region / 2;
             int cx = away == 0 ? 0 : random.Below(2 * away) - away, cy = away == 0 ? 0 : random.Below(2 * away) - away;
             var places = new List<(int X, int Y)>();
-            for (int tries = 0; tries < 3000 && places.Count < Kinds.Length; tries++)
+            for (int tries = 0; tries < 3000 && places.Count < kinds.Length; tries++)
             {
-                int within = Kinds[places.Count].Within, side = within > 0 ? 2 * within : Region;
+                int within = kinds[places.Count].Within, side = within > 0 ? 2 * within : Region;
                 var (mx, my) = within > 0 ? places[^1] : (cx, cy);
                 var (x, y) = (mx + random.Below(side / 10) * 10 - side / 2, my + random.Below(side / 10) * 10 - side / 2);
                 bool inside = Math.Abs(x - cx) <= half && Math.Abs(y - cy) <= half &&
                     (rules.Width is not { } w || Math.Abs(x) + PlaceGround.Usual <= w / 2) && (rules.Height is not { } h || Math.Abs(y) + PlaceGround.Usual <= h / 2);
                 if (inside && places.All(p => double.Hypot(p.X - x, p.Y - y) >= Spacing) && Flat(land, x, y) && (within == 0 || Open(land, places[^1], (x, y), within))) places.Add((x, y));
             }
-            if (places.Count < Kinds.Length) continue;
-            yield return [.. places.Select((p, i) => New(i + 1, Kinds[i].Kind, p.X, p.Y))];
+            if (places.Count < kinds.Length) continue;
+            yield return [.. places.Select((p, i) => New(i + 1, kinds[i].Kind, p.X, p.Y))];
         }
         throw new ArgumentException("There is no room for the actors on this map. Choose another seed or a larger map.");
     }
 
-    private static ActorState New(int id, ActorKind kind, int x, int y)
+    public static ActorState New(int id, ActorKind kind, int x, int y)
     {
         var recipe = Industry.RecipeOf(kind);
         return new(id, kind, x, y, [.. Industry.Resources.Select(r => recipe.Gives == r ? recipe.Start * Industry.Tonne : 0)], 0, 0, 0, [.. Industry.Resources.Select(_ => 0L)]);
     }
 
     // Whether a place can stand here, on the plain or on a hill. Its own ground is nearly level, and yards and track can be built around it.
-    private static bool Flat(Relief land, int x, int y)
+    public static bool Flat(Relief land, int x, int y)
     {
         if (land.IsEmpty) return true;
         // Most places fail here. Single corners of the land are quick to ask, and the exact answer follows below.

@@ -18,7 +18,9 @@ public sealed partial class Railway
     private const long FullTank = TankTonnes * TonneRange;
 
     // Two trains must not pass through each other within one tick, however many cards make them faster.
-    public long TopSpeedUm => Math.Min(Rules.SpeedUm * (100 + (long)Industry.FasterPercent * Industry.Faster) / 100, (Rules.VehicleLength * 1_000_000L - 1) / 2);
+    public long TopSpeedUm => Math.Min(Rules.SpeedUm * (100 + (long)Industry.FasterPercent * Industry.Faster) / 100, FastestUm);
+    // No engine and no Rift makes a train faster than this.
+    private long FastestUm => (Rules.VehicleLength * 1_000_000L - 1) / 2;
     public int WagonLimit => Rules.WagonLimit is { } most ? (int)Math.Min(MaxWagons, (long)most + Industry.Longer) : MaxWagons;
 
     // The actor that trades at a yard. Deposits disappear, so this can change.
@@ -80,22 +82,31 @@ public sealed partial class Railway
 
     // Vehicles --------------------------------------------------------------------------------------------------------
 
+    // The usual locomotive costs steel. The better ones come from the engine works and return to the spare parts.
+    public const int SkyironWagons = 4, IchorPercent = 150;
+    public int WagonLimitOf(EngineKind? engine) => (int)Math.Min(MaxWagons, (long)WagonLimit + (engine == EngineKind.Skyiron ? SkyironWagons : 0));
+    // Speed of an engine on level land outside Rifts.
+    public long TopSpeedOf(EngineKind? engine) => engine == EngineKind.Ichor ? Math.Min(TopSpeedUm * IchorPercent / 100, FastestUm) : TopSpeedUm;
+
     // Spare vehicles are used first and the others cost steel. Changes nothing if there is too little.
-    private string? PayVehicles(int locomotives, WagonKind kind, int wagons)
+    private string? PayVehicles(int locomotives, WagonKind kind, int wagons, EngineKind engine)
     {
         if (!Rules.Industry || locomotives + wagons == 0) return null;
-        int spareEngines = Math.Min(locomotives, Industry.SpareLocomotives), spareCars = Math.Min(wagons, Industry.SpareWagons[(int)kind]);
+        int spareEngines = Math.Min(locomotives, Industry.SpareEngines[(int)engine]), spareCars = Math.Min(wagons, Industry.SpareWagons[(int)kind]);
+        if (engine != EngineKind.Coal && spareEngines < locomotives) return $"You have no {engine.Title().ToLowerInvariant()}. Order one at the engine works first.";
         int steel = (locomotives - spareEngines) * LocomotiveSteel + (wagons - spareCars) * WagonSteel;
         if (steel > SteelAtHand) return TooDear(steel, SteelAtHand) + ".";
         Industry.Store(Resource.Steel, -steel);
-        Industry.SpareLocomotives -= spareEngines;
+        Industry.SpareEngines = Industry.SpareEngines.SetItem((int)engine, Industry.SpareEngines[(int)engine] - spareEngines);
         Industry.SpareWagons = Industry.SpareWagons.SetItem((int)kind, Industry.SpareWagons[(int)kind] - spareCars);
         return null;
     }
 
-    private void ReturnVehicles(int locomotives, int wagons)
+    private void ReturnVehicles(EngineKind? engine, int wagons)
     {
-        if (Rules.Industry) Industry.Store(Resource.Steel, locomotives * LocomotiveSteel + wagons * WagonSteel);
+        if (!Rules.Industry) return;
+        Industry.Store(Resource.Steel, (engine == EngineKind.Coal ? LocomotiveSteel : 0) + wagons * WagonSteel);
+        if (engine is { } kind && kind != EngineKind.Coal) Industry.SpareEngines = Industry.SpareEngines.SetItem((int)kind, Industry.SpareEngines[(int)kind] + 1);
     }
 
     // Start -----------------------------------------------------------------------------------------------------------
@@ -121,8 +132,9 @@ public sealed partial class Railway
                 (stock[(int)Resource.Food], stock[(int)Resource.Coal], stock[(int)Resource.Steel], stock[(int)Resource.Scrap]) = (Rules.StartFood, Rules.StartCoal, Rules.StartSteel, Rules.StartScrap);
                 Industry.Store([.. stock]);
                 CreateTrain(1);
-                trains[0].Locomotive = true;
+                trains[0].Engine = EngineKind.Coal;
                 (trains[0].Cars[(int)WagonKind.Open], trains[0].Cars[(int)WagonKind.Covered]) = (2, 1);
+                SetRifts(RiftPlan.Lay(Rules, seed, Land, Industry.Actors, Tracks));
                 return;
             }
         }

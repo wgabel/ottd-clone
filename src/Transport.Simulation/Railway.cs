@@ -64,7 +64,8 @@ public sealed partial class Railway
 
     private void Change(ImmutableArray<RailTrack> tracks, ImmutableArray<RailSignal> signals)
     {
-        Map = new(tracks, signals, Yards);
+        Map = MapOf(tracks, signals, Yards);
+        Mark(tracks);
         (Tracks, Signals) = (tracks, signals);
         Renumber();
     }
@@ -231,6 +232,7 @@ public sealed partial class Railway
 
     // Why new track cannot join a place on existing track, or null. Open ground bars nothing.
     private string? Barred(TrackPoint? joint) => joint is not { } j ? null :
+        Map.Portal is var (a, b) && (a == j || b == j) ? "Track leads into the portal here" :
         Signals.Any(s => s.At == j) ? "Remove the signal at this point first" :
         Depots.Any(d => d.At == j) ? "A depot stands at this end of track" :
         Claimed(j, true);
@@ -301,6 +303,7 @@ public sealed partial class Railway
                     return "Too close to another junction";
         }
 
+        if (Strange(path, start, end) is { } strange) return strange;
         if (Industry.Actors.FirstOrDefault(a => path.Within(a.X, a.Y, Industry.Footprint)) is { } actor) return $"{actor.Kind.Title()} {actor.Id} is in the way";
 
         // Arc length bounds displacement. Skip a whole interval only if every point is safe.
