@@ -74,6 +74,7 @@ public partial class Main : Node3D
     private readonly ErrorLog errors = new();
     private TrainModels models = null!;
     private readonly FrameMeter meter = new();
+    private readonly ScaleBar scale = new();
     private readonly Inspector inspector = new();
     private Places places = null!;
     private RiftModels rifts = null!;
@@ -142,6 +143,7 @@ public partial class Main : Node3D
         var told = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         corner.AddChild(told);
         (caption.AutowrapMode, caption.CustomMinimumSize) = (TextServer.AutowrapMode.WordSmart, new(300, 0));
+        told.AddChild(scale);
         told.AddChild(caption);
         told.AddChild(pausePanel);
         Ui.Pin(corner, Control.LayoutPreset.BottomLeft, Ui.Margin, -26);
@@ -354,6 +356,7 @@ public partial class Main : Node3D
         var size = GetViewport().GetVisibleRect().Size;
         minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(Ground).Select(p => new Vector2(p.X, p.Z))]);
         minimap.Avoid(bar);
+        scale.Display(zoom / size.Y);
         bar.Display(tool, laying, twice, brush, Full, railway.Industry.Contracts.Count(c => c.Stage == ContractStage.Offered), contracts.Open, railway.Tracks.Length > 0, trains);
         upper.Display(railway, game.Tick, paused, speed);
         optionPanel.Display();

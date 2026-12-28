@@ -28,21 +28,21 @@ public sealed record TornRecipe : LandRecipe
     public bool Tears { get; init; } = true;
     public double Amount { get; init; } = 0.6;
     public double Into { get; init; } = 0.5;
-    public double Beyond { get; init; } = 0.2;
+    public double Beyond { get; init; } = 0.3;
     public double Forks { get; init; } = 0.35;
     // How uneven the edges are, in metres.
-    public double Edges { get; init; } = 14;
+    public double Edges { get; init; } = 26;
 
     // The first so many tears of a range have no visible bottom. All others are ravines.
     public bool Bottomless { get; init; } = true;
     public int Chasms { get; init; } = 2;
-    public double ChasmWidth { get; init; } = 85;
-    public double ChasmDepth { get; init; } = 130;
+    public double ChasmWidth { get; init; } = 240;
+    public double ChasmDepth { get; init; } = 260;
 
     // Sides rise by so many percent. Too steep ones are rock, where nothing grows.
     public bool Ravines { get; init; } = true;
-    public double RavineDepth { get; init; } = 18;
-    public double RavineFloor { get; init; } = 14;
+    public double RavineDepth { get; init; } = 45;
+    public double RavineFloor { get; init; } = 60;
     public double RavineSides { get; init; } = 42;
     public double Growth { get; init; } = 1;
 
@@ -52,7 +52,8 @@ public sealed record TornRecipe : LandRecipe
 
     internal override double Highest => Height * 1.1 + (Rough ? Roughness : 0);
     internal override double Ashen => Height;
-    internal override double Lowest => Tears ? -Math.Max(Bottomless ? ChasmDepth : 0, Ravines ? RavineDepth : 0) : 0;
+    // Edges are rounded, which takes a few metres more.
+    internal override double Lowest => Tears ? -Math.Max(Bottomless ? ChasmDepth : 0, Ravines ? RavineDepth : 0) - 10 : 0;
     // The workshop shows it at full height in a world without other mountains.
     internal override double Scale(LandShape shape) => 1;
     internal override ILandShapes Shapes(uint seed) => new TornShapes(seed, this);
@@ -83,6 +84,15 @@ internal static class Lines
         return t * t * (3 - 2 * t);
     }
 
+    // The edge of a ravine is rounded over about so many metres of height, and the foot of its sides over so many metres.
+    public const double Round = 6, Bend = 7;
+    // How far the land falls where a ravine lies so many metres below it, or above it if less than 0.
+    public static double Fall(double below, double round) => below <= -round ? 0 : below >= round ? below : (below + round) * (below + round) / (4 * round);
+    // How far a place is up the side of a ravine, from the distance to its floor.
+    public static double Side(double away) => away <= 0 ? 0 : away < 2 * Bend ? away * away / (4 * Bend) : away - Bend;
+    // Plants get thicker on the way down, and the border is torn. Uneven is about from -1 to 1.
+    public static double Overgrown(double below, double uneven) => Step(0.5, 9, below + 4 * uneven);
+
     // A direction from a number of turns.
     public static (double X, double Y) Way(double turns)
     {
@@ -104,8 +114,8 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
 {
     // One range stands in every square of this size. The limits of the sliders keep a range within the squares around its own.
     private const double Square = 12000;
-    // Walls of a chasm fall within so many metres, which is little more than one square of the land.
-    private const double Wall = 14;
+    // Walls of a chasm fall within so many metres, a few squares of the land. Before them the ground sags by Lip over Sag metres.
+    private const double Wall = 30, Sag = 36, Lip = 6;
 
     // From the peak at A down to the foot at B, or between two peaks.
     private readonly record struct Crest(double Ax, double Ay, double Bx, double By, double HeightA, double HeightB, bool Spur);
@@ -188,7 +198,7 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
         foreach (var c in crests) reach = Math.Max(reach, Math.Max(Away(c.Ax, c.Ay), Away(c.Bx, c.By)));
         foreach (var (t, _) in tears) reach = Math.Max(reach, Away(t.Ax, t.Ay));
         // The side of the highest crest and the widest tear need room as well.
-        reach += recipe.Height * 100 / recipe.Slope + 200;
+        reach += Math.Max(recipe.Height * 100 / recipe.Slope + 200, Widest);
         return new(x, y, reach, [.. crests], [.. tears.Select(t => t.Tear with { Chasm = ranks.Contains(t.Rank) }).Where(t => t.Chasm || recipe.Ravines)]);
 
         double Away(double px, double py) => Math.Sqrt((px - x) * (px - x) + (py - y) * (py - y));
@@ -237,12 +247,37 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
 
     private static bool Within(Range r, (double X, double Y) p) => (p.X - r.X) * (p.X - r.X) + (p.Y - r.Y) * (p.Y - r.Y) < r.Reach * r.Reach;
 
-    // How many metres the land falls into a chasm and into a ravine at a place.
-    private (double Chasm, double Ravine) Fall(double x, double y, (double X, double Y) straight)
+    // How far from its middle a tear changes the land, before the warp.
+    private double Widest => Math.Max(recipe.ChasmWidth * 0.55 + Sag, recipe.RavineFloor * 0.55 + (recipe.RavineDepth + Lines.Round) * 100 / recipe.RavineSides + Lines.Bend) + 1.5 * recipe.Edges;
+
+    // How many metres the land falls into a chasm and into a ravine at a place, and how far inside the edge of a chasm it is.
+    private (double Chasm, double Ravine, double Inside) Fall(double x, double y, (double X, double Y) straight)
     {
-        if (!recipe.Tears) return default;
-        double chasm = 0, ravine = 0, side = recipe.RavineSides / 100, widest = Math.Max(recipe.ChasmWidth * 0.6, recipe.RavineFloor / 2 + recipe.RavineDepth / side * 1.2) + recipe.Edges;
+        double chasm = 0, ravine = 0, within = double.MinValue, side = recipe.RavineSides / 100, widest = Widest;
+        if (!recipe.Tears) return (0, 0, within);
         double? edge = null;
+        foreach (var t in Near(straight, widest))
+        {
+            double d = Lines.Distance(straight.X, straight.Y, t.Ax, t.Ay, t.Bx, t.By, out double along);
+            // Several corners of the land long, or the edges would look like teeth.
+            d += edge ??= recipe.Edges * (Wave(x, y, 230, 30) + 0.5 * Wave(x, y, 100, 31));
+            // Narrow at both ends. A fork has its full size where it leaves the other tear.
+            double size = t.Size * (t.Fork ? Lines.Step(0, 0.7, along) : Lines.Step(0, 0.3, along) * Lines.Step(0, 0.6, 1 - along)), much = Math.Min(1, 2 * size);
+            if (t.Chasm)
+            {
+                // The ground sags before it breaks off.
+                double inside = recipe.ChasmWidth / 2 * size - d, deep = recipe.ChasmDepth * much;
+                chasm = Math.Max(chasm, deep * Lines.Step(0, Wall, inside) + Lip * much * Lines.Step(-Sag, 0, inside));
+                within = Math.Max(within, Math.Min(inside, deep - 10));
+            }
+            else ravine = Math.Max(ravine, Lines.Fall(recipe.RavineDepth * Math.Min(1, size) - Lines.Side(d - recipe.RavineFloor / 2 * size) * side, Lines.Round * much));
+        }
+        return (chasm, ravine, within);
+    }
+
+    // The tears that pass within so many metres.
+    private IEnumerable<Tear> Near((double X, double Y) straight, double radius)
+    {
         long i = (long)Math.Floor(straight.X / Square), j = (long)Math.Floor(straight.Y / Square);
         for (long b = j - 1; b <= j + 1; b++)
         for (long a = i - 1; a <= i + 1; a++)
@@ -250,33 +285,27 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
             var range = Known.Get(a, b)!;
             if (!Within(range, straight)) continue;
             foreach (var t in range.Tears)
-            {
-                double d = Lines.Distance(straight.X, straight.Y, t.Ax, t.Ay, t.Bx, t.By, out double along);
-                if (d > widest) continue;
-                d += edge ??= recipe.Edges * (Wave(x, y, 95, 30) + 0.5 * Wave(x, y, 42, 31));
-                // Narrow at both ends. A fork has its full size where it leaves the other tear.
-                double size = t.Size * (t.Fork ? Lines.Step(0, 0.7, along) : Lines.Step(0, 0.3, along) * Lines.Step(0, 0.6, 1 - along));
-                if (t.Chasm) chasm = Math.Max(chasm, recipe.ChasmDepth * Math.Min(1, 2 * size) * Math.Min(1, Math.Max(0, (recipe.ChasmWidth / 2 * size - d) / Wall)));
-                else ravine = Math.Max(ravine, Math.Min(recipe.RavineDepth, recipe.RavineDepth * size) - Math.Max(0, d - recipe.RavineFloor / 2 * size) * side);
-            }
+                if (Lines.Distance(straight.X, straight.Y, t.Ax, t.Ay, t.Bx, t.By, out _) < radius) yield return t;
         }
-        return (chasm, ravine);
     }
+
+    // The warp can stretch what lies around a place to about twice its size.
+    public bool Torn(double x, double y, double radius) => recipe.Tears && Near(Straight(x, y), Widest + 2 * radius).Any();
 
     public double Height(double x, double y)
     {
         var straight = Straight(x, y);
-        var (chasm, ravine) = Fall(x, y, straight);
+        var (chasm, ravine, _) = Fall(x, y, straight);
         return Land(x, y, straight) - Math.Max(chasm, ravine);
     }
 
-    public double Dark(double x, double y) => Lines.Step(10, 48, Fall(x, y, Straight(x, y)).Chasm);
+    public double Dark(double x, double y) => Lines.Step(14, 75, Fall(x, y, Straight(x, y)).Chasm);
 
     public double Wild(double x, double y)
     {
         if (recipe.Growth == 0) return 0;
-        var (chasm, ravine) = Fall(x, y, Straight(x, y));
-        return chasm > 0 ? 0 : recipe.Growth * Math.Min(1, ravine / 3);
+        var (chasm, ravine, _) = Fall(x, y, Straight(x, y));
+        return chasm > 0 || ravine == 0 ? 0 : recipe.Growth * Lines.Overgrown(ravine, Wave(x, y, 45, 32));
     }
 
     public double TreeLine(LandShape shape, double x, double y) => recipe.GrowthLine * shape.HeightShare;
@@ -285,8 +314,9 @@ internal sealed class TornShapes(uint seed, TornRecipe recipe) : ILandShapes
     public double Bareness(LandShape shape, double x, double y, double height, double slope)
     {
         double share = Math.Max(0, height) / recipe.GrowthLine / shape.HeightShare, bare = slope / (recipe.GrowthSlope * shape.SlopeShare) + share * share;
-        double chasm = Fall(x, y, Straight(x, y)).Chasm;
-        return chasm > 1 ? Math.Max(bare, 1.4) : bare;
+        // Rock begins gradually at the edge, so that the border is a brushed line and does not follow the corners of the land.
+        double inside = Fall(x, y, Straight(x, y)).Inside;
+        return inside <= -8 || bare >= 1.4 ? bare : bare + (1.4 - bare) * Math.Min(1, (inside + 8) / 16);
     }
 
     // The middle of the closest range. The warp hardly changes over a short way, so a few steps find where it moved the middle to.

@@ -61,6 +61,8 @@ internal interface ILandShapes
     // How far down a chasm a place is that nobody sees the bottom of, and how thick plants grow in a ravine, both from 0 to 1.
     double Dark(double x, double y) => 0;
     double Wild(double x, double y) => 0;
+    // Whether a chasm or ravine may lie within so many metres.
+    bool Torn(double x, double y, double radius) => false;
     // The closest thing that a workshop wants to show, if it looks for one.
     (double X, double Y)? Sight(double x, double y) => null;
 }
@@ -231,6 +233,7 @@ public sealed class Relief
     // Chasms and ravines, only in the tear workshop. See ILandShapes.
     public double Dark(double x, double y) => shapes.Dark(x, y);
     public double Wild(double x, double y) => shapes.Wild(x, y);
+    public bool Torn(double x, double y, double radius) => shapes.Torn(x, y, radius);
     public (double X, double Y)? Sight(double x, double y) => shapes.Sight(x, y);
     // Whether what rises or falls here is a crater and no mountain or hill.
     public bool Cratered(double x, double y) => craters != null && plain(x, y) && (hills == null || craters.Height(x, y) != 0);

@@ -66,7 +66,7 @@ public sealed record CraterRecipe : LandRecipe
 
     private double Top => 0.055 * Largest + (Rims ? 2.2 * RimHeight * Largest : 0);
     internal override double Highest => 2 * Top;
-    internal override double Lowest => -1.5 * Depth * Largest;
+    internal override double Lowest => -1.5 * Depth * Largest - (Ravines is { Carved: true } r ? r.Deeper : 0);
     // They do not depend on the mountains of a world.
     internal override double Scale(LandShape shape) => 1;
     internal override ILandShapes Shapes(uint seed) => new CraterShapes(seed, this);
@@ -115,7 +115,7 @@ internal sealed class CraterShapes : ILandShapes
         }
         levels = [.. all];
         near = new(1 << 12, Around);
-        if (recipe.Impacts && recipe.Ravines is { Carved: true } cut) ravines = new(cut, key, [.. levels.Select(l => (l.To, l.Square, l.Known))], Deep, recipe.Depth * recipe.Largest);
+        if (recipe.Impacts && recipe.Ravines is { Carved: true } cut) ravines = new(cut, key, [.. levels.Select(l => (l.To, l.Square, l.Known))], Deep, recipe.Depth * Math.Max(0.5 * recipe.Largest, 130), recipe.Highest / 2);
     }
 
     private static double Step(double from, double to, double v)
@@ -168,7 +168,7 @@ internal sealed class CraterShapes : ILandShapes
     public double Height(double x, double y)
     {
         double h = Land(x, y, null);
-        if (ravines != null) h = Math.Max(recipe.Lowest, Math.Min(h, ravines.Bed(x, y, Under)));
+        if (ravines != null) h = Math.Max(recipe.Lowest, h - Lines.Fall(h - ravines.Bed(x, y, Under), Lines.Round));
         return h == 0 || free == null ? h : h * free(x, y);
     }
 
@@ -181,9 +181,10 @@ internal sealed class CraterShapes : ILandShapes
     public double Wild(double x, double y)
     {
         if (ravines == null || recipe.Ravines!.Growth == 0) return 0;
-        double bed = ravines.Bed(x, y, Under);
-        return bed == double.MaxValue ? 0 : recipe.Ravines.Growth * Math.Min(1, Math.Max(0, Land(x, y, null) - bed) / 3) * (free?.Invoke(x, y) ?? 1);
+        double bed = ravines.Bed(x, y, Under), below = bed == double.MaxValue ? 0 : Lines.Fall(Land(x, y, null) - bed, Lines.Round);
+        return below == 0 ? 0 : recipe.Ravines.Growth * Lines.Overgrown(below, Noise.Smooth(key ^ 0x59f111f1u, x / 45, y / 45)) * (free?.Invoke(x, y) ?? 1);
     }
+    public bool Torn(double x, double y, double radius) => ravines?.Torn(x, y, radius) == true;
     public (double X, double Y)? Sight(double x, double y) => ravines?.Sight(x, y);
 
     // The land before a crater was there, or as it is now.
