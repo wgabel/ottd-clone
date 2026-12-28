@@ -198,14 +198,14 @@ Around craters:
 - They end before lakes, mountains and the ground of places.
 - They belong to the amount of craters, so there is no option of their own.
 
-In mountains, by an idea of the owner, who saw a sketch and approved it for the workshop on 2026-12-28:
+In mountains, by an idea of the owner, only in the workshop:
 
-- One grayscale map decides where mountains and ravines are, and one warp bends all of it together.
+- They are cut into the mountains of the game, which stay as they are. The owner asked for this on 2026-12-28, after finding mountains made for the ravines too much like blobs.
 - Water ravines are made by water that ran down. They begin sharp and narrow on the mountain, get wider downwards, take in side ravines and end in a dry delta without any edge to the plain.
 - Cracks are another kind. They are long winding cuts of about the same width through the plain, with edges like craters, that reach into the foot of a mountain.
 - Each part of the world has one kind or the other. More kinds may follow.
 
-Proposals that the owner has not decided: such ranges and either kind of ravine in games. The owner rejected black chasms without a visible bottom on 2026-12-28 after seeing them, so do not bring them back. The owner may later want an actor that lives in a ravine.
+Proposals that the owner has not decided: either kind of ravine in games. The owner rejected black chasms without a visible bottom on 2026-12-28 after seeing them, so do not bring them back. The owner may later want an actor that lives in a ravine.
 
 ### Beaches and dunes
 
@@ -270,6 +270,7 @@ Every Rift is in one of three states:
 - Cells are laid first, and then every cell gets [a spot for a place](#a-spot-in-every-cell). That spot can be anywhere in the cell. The places of a new world are put on such spots.
 - **Places spread out.** Approved by the owner on 2026-12-28. The homestead gets a random cell with good land. Then each kind in turn looks at the half of the free cells that lies farthest from all places so far and takes the one [that suits it best](#why-a-place-is-where-it-is). The first coal mine takes the best of the three cells closest to the homestead. The owner approved this looser rule on 2026-12-28. The economy may have to follow, because first lines are longer.
 - The middles are saved with the world. The sides follow from them.
+- [Lines on the land](VISUAL_STYLE.md#region-lines) show the sides. Approved by the owner on 2026-12-28.
 
 #### A spot in every cell
 

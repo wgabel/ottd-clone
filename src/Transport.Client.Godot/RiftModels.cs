@@ -123,6 +123,7 @@ internal partial class RiftModels : Node3D
             sides.AddRange(own.OrderBy(s => s.Z).Take(Ink.RiftSides).Concat(Enumerable.Repeat(new Vector3(0, 0, 1e5f), Math.Max(0, Ink.RiftSides - own.Count))));
         }
         Ink.Rifts([.. spots], [.. sides]);
+        RegionLines.Display(railway.Cells, rifts.Select(r => r.Cell).ToHashSet());
     }
 
     private void Write(int index, string text, Vector3 at, bool chosen)

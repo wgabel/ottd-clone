@@ -213,7 +213,7 @@ The keys are shortcuts and never needed.
 | `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
-| `R`, `L`, `F1` to `F11` | The options from top to bottom |
+| `R`, `L`, `F1` to `F12` | The options from top to bottom |
 
 The meter in the lower left corner shows frames per second, the time for one frame and the time the graphics card needs for it.
 
@@ -371,6 +371,8 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 
 **Contour lines** show the height of the land you can build on. A thin line stands for every 2 m and a bold one for every 10 m. The closer they are, the steeper the land. Where thin lines are less than about 29 m apart, the land is steeper than the 7% that track may climb, so cross it at an angle or let the track cut into it. Dashed lines lie below the plain, in craters. The plain, rock, cuttings and banks have none. Wide views show only the bold lines. Switch them with `L` or in the options. `land show X Y` tells the exact height of one place in the terminal.
 
+**Region lines** are pale and divide the land into its regions, which the terminal calls cells. Each place has a region of its own, and others are empty or a Rift. The sides are straight and the lines follow the hills. A Rift has a dark crack instead. Switch the lines with `F12` or in the options. `cell list` tells the corners in the terminal.
+
 ![A train on a line over a hill, with cuttings and banks](docs/hills.jpg)
 
 - Track climbs at most 7%, which is 7 m on 100 m. It climbs evenly from one end of a piece to the other.
@@ -451,13 +453,14 @@ The tear workshop is a development tool too. **No game has this land yet.** Star
 
 | Idea | What it shows |
 | --- | --- |
-| Torn range | Long mountain ranges made from one grayscale map, with two kinds of ravine. **Water ravines** begin sharp and narrow high up, get wider downwards and end in a dry delta level with the plain. **Cracks** are long winding cuts through the plain that reach into the foot of a mountain |
+| Mountain ravines | The mountains of the game with two kinds of ravine. **Water ravines** begin sharp and narrow high up, follow the valleys down, get wider and end in a dry delta level with the plain. **Cracks** are long winding cuts through the plain that reach into the foot of a mountain |
+| Alpine only | The same where every mountain is alpine, with sharp peaks and spurs |
 | Crater ravines | Ravines full of trees that lead from the floor of a large crater up to the plain. Their usual length and width are shares of the width of the crater |
 
 - F9 paints the ground by a map. The second one, **height of the land**, is the grayscale map: gray for the plain, white for peaks and black for ravines.
-- Switch **Warp** off to see the map before it is bent. **Ridges** and **Roughness** can be switched off too.
+- The mountain workshop has the numbers of the mountains themselves.
 - Each part of the world has one kind of ravine. **Region** says how large these parts are. Switch **Water ravines** or **Cracks** off to have only the other kind.
-- Designs saved before 2026-12-28 still open, but most of their numbers for the torn range are gone.
+- Designs saved before 2026-12-28 still open, but their numbers for mountains are gone.
 - Ravines follow the rules of hills: green land yes, rock no. **Sides** is the average rise. The top of a wall is almost twice as steep and usually rock.
 - The floor of a crater ravine never climbs more than 5.5%, so track could follow it. **Level places** gives some of them room for a freight yard.
 - The other controls work as in the mountain workshop. `N` goes to another range or crater. There is nothing to compare with.

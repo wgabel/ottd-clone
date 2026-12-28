@@ -7,30 +7,34 @@ using Transport.World;
 
 public enum TearPlace { Range, Craters }
 
-// Everything that decides how ravines look, in long mountain ranges and around large craters. The workshop reads and
+// Everything that decides how ravines look, in the mountains of the game and around large craters. The workshop reads and
 // writes it as a file.
-public sealed record TearDesign(TornRecipe Range, CraterRecipe Craters) : IDesign
+public sealed record TearDesign(MountainRavineRecipe Range, CraterRecipe Craters) : IDesign
 {
     public TearPlace Shown { get; init; }
-    public static readonly TearDesign Usual = new(new TornRecipe(), CraterRecipe.Usual with { Ravines = new() });
-    IDesign IDesign.First => Usual with { Shown = Shown };
+    public static readonly TearDesign Usual = new(new MountainRavineRecipe(), CraterRecipe.Usual with { Ravines = new() });
+    IDesign IDesign.First => Usual with { Shown = Shown, Range = Usual.Range with { Shown = Range.Shown } };
     IEnumerable<IDesign> IDesign.Views => Choices.Select(c => c.Pick(this));
     [JsonIgnore] public LandRecipe Land => Shown == TearPlace.Range ? Range : Craters;
     [JsonIgnore] public GullyRecipe Gullies => GullyRecipe.Game;
     [JsonIgnore] public RockPaint Paint => RockPaint.Game;
-    // Battlefields have most craters. The land itself tells where the closest range or crater with ravines is.
-    public double Region(uint seed, double x, double y) => Shown == TearPlace.Range ? 0 : WorldMaps.Impacts.At(seed, x, y);
-    [JsonIgnore] public float View => Shown == TearPlace.Range ? 7000 : 1500;
+    // Giants are the most to look at, and battlefields have most craters. The land itself tells where the closest ravine is.
+    public double Region(uint seed, double x, double y) => Shown == TearPlace.Range ? WorldMaps.Mountains.At(seed, x, y) * WorldMaps.MountainMass.At(seed, x, y, MassifRecipe.Usual.ShapeSize) : WorldMaps.Impacts.At(seed, x, y);
+    [JsonIgnore] public float View => Shown == TearPlace.Range ? 5000 : 1500;
 
     internal static readonly Choice[] Choices =
     [
-        new("Torn range", "A long mountain range with ravines", d => (TearDesign)d with { Shown = TearPlace.Range }, d => ((TearDesign)d).Shown == TearPlace.Range),
+        Kind("Mountain ravines", "Ravines in the mountains of the game, with all their kinds", null),
+        Kind("Alpine only", "The same where every mountain is alpine", MountainKind.Alpine),
         new("Crater ravines", "Overgrown ravines that lead out of large craters", d => (TearDesign)d with { Shown = TearPlace.Craters }, d => ((TearDesign)d).Shown == TearPlace.Craters)
     ];
 
-    private static Knob Mountain(string name, string hint, double from, double to, double by, Func<TornRecipe, double> get, Func<TornRecipe, double, TornRecipe> set) =>
+    private static Choice Kind(string name, string hint, MountainKind? kind) => new(name, hint,
+        d => (TearDesign)d with { Shown = TearPlace.Range, Range = ((TearDesign)d).Range with { Shown = kind } },
+        d => d is TearDesign { Shown: TearPlace.Range } design && design.Range.Shown == kind);
+    private static Knob Mountain(string name, string hint, double from, double to, double by, Func<MountainRavineRecipe, double> get, Func<MountainRavineRecipe, double, MountainRavineRecipe> set) =>
         new(name, hint, from, to, by, d => get(((TearDesign)d).Range), (d, v) => (TearDesign)d with { Range = set(((TearDesign)d).Range, v) });
-    private static DesignStep Torn(string name, string hint, Func<TornRecipe, bool> get, Func<TornRecipe, bool, TornRecipe> set, params Knob[] knobs) =>
+    private static DesignStep Torn(string name, string hint, Func<MountainRavineRecipe, bool> get, Func<MountainRavineRecipe, bool, MountainRavineRecipe> set, params Knob[] knobs) =>
         new(name, hint, d => get(((TearDesign)d).Range), (d, v) => (TearDesign)d with { Range = set(((TearDesign)d).Range, v) }, knobs, d => ((TearDesign)d).Shown == TearPlace.Range);
     private static TearDesign With(IDesign d, Func<RavineRecipe, RavineRecipe> change)
     {
@@ -45,30 +49,9 @@ public sealed record TearDesign(TornRecipe Range, CraterRecipe Craters) : IDesig
     private static Knob Bowl(string name, string hint, double from, double to, double by, Func<CraterRecipe, double> get, Func<CraterRecipe, double, CraterRecipe> set) =>
         new(name, hint, from, to, by, d => get(((TearDesign)d).Craters), (d, v) => (TearDesign)d with { Craters = set(((TearDesign)d).Craters, v) });
 
-    // In the order in which the land is made. Limits keep every ravine within reach, see TornShapes.
+    // In the order in which the land is made. Limits keep every ravine within reach, see MountainRavineShapes.
     internal static readonly DesignStep[] Steps =
     [
-        new("Ranges", "A very large noise says where mountains stand", _ => true, (d, _) => d,
-        [
-            Mountain("Spacing", "Size of the map of ranges in metres. Larger sets them further apart.", 6000, 20000, 250, r => r.Spacing, (r, v) => r with { Spacing = v }),
-            Mountain("Share", "How much of the world's lines of mountains are really there", 0.1, 1, 0.02, r => r.Share, (r, v) => r with { Share = v }),
-            Mountain("Width", "From the crest to the foot, in metres", 1200, 5000, 50, r => r.Width, (r, v) => r with { Width = v }),
-            Mountain("Height", "Of the highest peaks, in metres", 200, 1200, 10, r => r.Height, (r, v) => r with { Height = v }),
-            Mountain("Tree line", "Height in metres where the last trees end", 100, 900, 10, r => r.GrowthLine, (r, v) => r with { GrowthLine = v }),
-            Mountain("Green slope", "Steeper land than this many percent is rock", 40, 130, 1, r => r.GrowthSlope, (r, v) => r with { GrowthSlope = v })
-        ], d => ((TearDesign)d).Shown == TearPlace.Range),
-        Torn("Ridges", "Lines that run down the slopes. Off leaves smooth mountains.", r => r.Ridged, (r, v) => r with { Ridged = v },
-            Mountain("Size", "Usual distance between two large ridges in metres", 1200, 4000, 50, r => r.RidgeSize, (r, v) => r with { RidgeSize = v }),
-            Mountain("Strength", "How far they stand out", 0, 1.6, 0.05, r => r.Ridges, (r, v) => r with { Ridges = v }),
-            Mountain("Branches", "Smaller ridges that branch off the large ones", 0, 2, 0.05, r => r.Branches, (r, v) => r with { Branches = v })),
-        Torn("Warp", "Bends ranges, ridges and ravines at once. Off shows the map before it.", r => r.Warped, (r, v) => r with { Warped = v },
-            Mountain("Bend", "How far the land moves to the side, in metres", 0, 2500, 50, r => r.Bend, (r, v) => r with { Bend = v }),
-            Mountain("Bend size", "Usual size of a bend in metres. Small ones also limit how far the land moves.", 2500, 9000, 100, r => r.BendSize, (r, v) => r with { BendSize = v }),
-            Mountain("Folds", "Bends every ridge and ravine to the side, in metres", 0, 600, 10, r => r.Folds, (r, v) => r with { Folds = v }),
-            Mountain("Fold size", "Usual size of these bends in metres. Small ones also limit how far they go.", 700, 3000, 50, r => r.FoldSize, (r, v) => r with { FoldSize = v }),
-            Mountain("Ragged", "Small bends on top of the large ones, in metres", 0, 170, 5, r => r.Ragged, (r, v) => r with { Ragged = v })),
-        Torn("Roughness", "Uneven slopes. Off leaves them smooth.", r => r.Rough, (r, v) => r with { Rough = v },
-            Mountain("Strength", "In metres", 0, 150, 5, r => r.Roughness, (r, v) => r with { Roughness = v })),
         new("Ravines", "What both kinds of ravine share. Parts of the world have one kind or the other. Switch one off to have only the other.", _ => true, (d, _) => d,
         [
             Mountain("Distance", "Usual distance between two ravines in metres", 900, 4000, 50, r => r.Between, (r, v) => r with { Between = v }),
@@ -78,7 +61,7 @@ public sealed record TearDesign(TornRecipe Range, CraterRecipe Craters) : IDesig
             Mountain("Growth", "How thick plants grow in them, 0 for no more than around them", 0, 1, 0.02, r => r.Growth, (r, v) => r with { Growth = v })
         ], d => ((TearDesign)d).Shown == TearPlace.Range),
         Torn("Water ravines", "Cut by water. Sharp and narrow high up, wider downwards, with a dry delta on the plain.", r => r.Watered, (r, v) => r with { Watered = v },
-            Mountain("Climb", "How far up the mountain they begin, 1 for the crest", 0.2, 0.9, 0.02, r => r.Climb, (r, v) => r with { Climb = v }),
+            Mountain("Climb", "How far up they begin, 1 for the summit above them", 0.2, 1, 0.02, r => r.Climb, (r, v) => r with { Climb = v }),
             Mountain("Depth", "Below the slope beside them, in metres", 10, 120, 1, r => r.WaterDepth, (r, v) => r with { WaterDepth = v }),
             Mountain("Floor", "Width of the floor where they leave the mountain, in metres", 10, 200, 5, r => r.WaterFloor, (r, v) => r with { WaterFloor = v }),
             Mountain("Sides", "How many percent the sides rise on average. Too steep land is rock without plants.", 50, 150, 1, r => r.WaterSides, (r, v) => r with { WaterSides = v }),
