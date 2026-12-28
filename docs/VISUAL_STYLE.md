@@ -93,8 +93,8 @@ Approved by the owner on 2026-12-28, who gave a picture of Humankind as the exam
 
 - A line runs along every side between two [cells](GAME_DESIGN.md#cells), also where the outermost ones end. It is plain and unbroken. The owner rejected dashes and a highlight for one region.
 - Sides are straight, exactly as in the rules. The lines follow the relief of the land like contour lines and are always equally wide on the screen.
-- They are wide and quiet: about 5 pixels on a screen 1080 pixels high, and the land shows through. The owner found the first ones, thin and opaque, too strong.
-- They are pale cream with a faint dark edge, the same in every map style and in light and shade. Unlike contour lines they also cross rock, water, cuttings and banks. Track, trains and signals lie over them.
+- They are wide and quiet: about 5 pixels on a screen 1080 pixels high, and the land shows through. The owner found the first ones, thin and opaque, too strong. The owner also rejected a dark edge along them.
+- They are pale cream, the same in every map style and in light and shade. Unlike contour lines they also cross rock, water, cuttings and banks. Track, trains and signals lie over them.
 - A Rift keeps its dark crack and gets no line. If the ground of Rifts is hidden, the line takes its place.
 - They are on at the start. `F12` and the options switch them. `bordered` in `ground.gdshader` draws them and `RegionLines.cs` tells it where cells are.
 
