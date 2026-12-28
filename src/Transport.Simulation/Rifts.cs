@@ -43,10 +43,9 @@ internal static class RiftPlan
             return Enumerable.Range(0, cells.Length).Where(c => cells[c].Use is CellUse.Place or CellUse.Empty && !closed.Contains(c) && !more.Contains(c)).All(c => yard(c) is var (x, y) && access.Reaches(found, x, y));
         }
 
-        // The first trade never has to cross a Rift, and the old track lies in none.
+        // The straight way from the homestead to its coal mine never crosses a Rift, and the old track lies in none.
         var first = new HashSet<int>();
-        for (int i = 0; i + 1 < Placement.First.Length; i++)
-            for (double t = 0; t <= 1; t += 0.02) first.Add(all.At(places[i].X + (places[i + 1].X - places[i].X) * t, places[i].Y + (places[i + 1].Y - places[i].Y) * t));
+        for (double t = 0; t <= 1; t += 0.01) first.Add(all.At(places[0].X + (places[1].X - places[0].X) * t, places[0].Y + (places[1].Y - places[0].Y) * t));
         // Old battlefields have more of them.
         var free = Enumerable.Range(0, cells.Length).Where(i => cells[i].Empty && !first.Contains(i) && !tracks.Any(t => all.Within(i, t.Path).Any()))
             .Select(i => (Cell: i, Luck: random.Below(1000) - 600 * WorldMaps.Impacts.At(seed, cells[i].X, cells[i].Y))).OrderBy(c => c.Luck).ThenBy(c => c.Cell).Select(c => c.Cell).ToList();

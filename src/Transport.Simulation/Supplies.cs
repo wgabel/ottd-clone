@@ -120,20 +120,16 @@ public sealed partial class Railway
         // Runs until something fits or no layout is left, which is an error of its own.
         foreach (var layout in Layout.All(Rules, seed, Land))
         {
+            if (layout.Finish() is not var (cells, places, access, yard)) continue;
             Land = layout.Land;
-            Industry.Place(layout.First, Land);
-            var (home, next) = (layout.First[0], layout.First[1]);
-            // The track leads to the first mine. If the land does not allow that, directions close to it come first.
+            Industry.Place(places, Land);
+            var (home, next) = (places[0], places[1]);
+            // The track leads to the closest coal mine. If the land does not allow that, directions close to it come first.
             double towards = Math.Atan2(next.Y - home.Y, next.X - home.X);
             for (int turn = 0; turn < 36; turn++)
             {
                 double angle = towards + (turn % 2 == 0 ? turn : -turn - 1) / 2 * Math.PI / 18;
                 if (!OldTrack(home, angle, TrackBeside) && !OldTrack(home, angle, -TrackBeside)) continue;
-                if (layout.Finish(Tracks) is not var (cells, places, access, yard))
-                {
-                    Forget();
-                    break;
-                }
                 var rifts = RiftPlan.Lay(Rules, seed, layout.Land, cells, places, Tracks, access, yard);
                 // The ground below stations is ready too, so that nobody has to move earth later.
                 Land = layout.Land.Worked([.. layout.Land.Works, .. rifts.Select(r => Layout.LevelAt(layout.Land, r.StationX, r.StationY)).OfType<Groundwork>()]);

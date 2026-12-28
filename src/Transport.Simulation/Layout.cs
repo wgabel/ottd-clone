@@ -5,9 +5,9 @@ namespace Transport.Simulation;
 
 // Divides a new world into cells and finds a spot in each where a place can stand, with room for a freight yard and a way there.
 //
-// The cells of the first trade come first, on land that needs little work. Then every other cell gets a spot. Where the land has
+// The homestead comes first, on land that needs little work. Then every other cell gets a spot. Where the land has
 // none, the easiest place is made level, and where no track could reach it, a pass is made. Each cell is worked on only once, so
-// this always ends. A cell that cannot be helped becomes wild land.
+// this always ends. A cell that cannot be helped becomes wild land. The places then spread out over the spots.
 internal sealed class Layout
 {
     // Metres. The least distance between two middles, how much farther chance can move them apart, and the cells around the region.
@@ -31,9 +31,8 @@ internal sealed class Layout
     private readonly Dictionary<int, (int X, int Y, int YardX, int YardY)> spots = [];
     private readonly List<Groundwork> works = [];
     public Relief Land { get; private set; }
-    // The first places in the order of their trade.
-    public ImmutableArray<ActorState> First { get; private set; } = [];
-    private readonly List<int> chain = [];
+    // The cell of the homestead.
+    private int home = -1;
 
     private Layout(RailScenario rules, uint seed, Relief wild, int attempt)
     {
@@ -56,67 +55,52 @@ internal sealed class Layout
         cells = new([.. all]);
     }
 
-    // All layouts whose first places have good land. The first one with room for the old track beside the homestead counts.
+    // All layouts with good land for the homestead. The first one with room for the old track beside it counts.
     public static IEnumerable<Layout> All(RailScenario rules, uint seed, Relief wild)
     {
         for (int attempt = 0; attempt < 1000; attempt++)
-            foreach (var found in new Layout(rules, seed, wild, attempt).Chains()) yield return found;
+        {
+            var layout = new Layout(rules, seed, wild, attempt);
+            // A small map has no layout with enough cells, which should not take long to find out.
+            if (layout.cells.All.Count(c => c.Use != CellUse.Rim) >= layout.Kinds.Length && layout.Settle()) yield return layout;
+        }
         throw new ArgumentException("There is no room for the actors on this map. Choose another seed or a larger map.");
     }
 
-    private IEnumerable<Layout> Chains()
+    // Chooses a random cell with good land for the homestead.
+    private bool Settle()
     {
         var random = new Dice(seed, 0xAC70, attempt);
-        int[] inner = Shuffle(Enumerable.Range(0, cells.All.Length).Where(i => cells.All[i].Use != CellUse.Rim), ref random);
-        // A small map has no layout with enough cells, which should not take long to find out.
-        if (inner.Length < Placement.First.Length + Kinds.Length) yield break;
-        var known = new Dictionary<int, (int X, int Y, int YardX, int YardY)?>();
-        foreach (int home in inner.Take(12))
+        foreach (int cell in Shuffle(Enumerable.Range(0, cells.All.Length).Where(i => cells.All[i].Use != CellUse.Rim), ref random).Take(12))
         {
-            chain.Clear();
+            if (Natural(cell, []) is not { } spot) continue;
+            spots.Add(cell, spot);
+            Level(cell);
+            Land = wild.Worked([.. works]);
+            if (Room(cell)) { home = cell; return true; }
             spots.Clear();
             works.Clear();
-            if (!Follow(home, inner, known)) continue;
-            foreach (int cell in chain) Level(cell);
-            Land = wild.Worked([.. works]);
-            if (!chain.All(Room)) continue;
-            First = [.. chain.Select((cell, i) => Placement.New(i + 1, Placement.First[i].Kind, spots[cell].X, spots[cell].Y))];
-            yield return this;
+            Land = wild;
         }
-    }
-
-    // Adds a cell to the first trade and then those after it, each within reach of a short line from the one before.
-    private bool Follow(int cell, int[] inner, Dictionary<int, (int X, int Y, int YardX, int YardY)?> known)
-    {
-        if (!known.TryGetValue(cell, out var spot)) known.Add(cell, spot = Natural(cell, []));
-        if (spot is not { } here || spots.Values.Any(s => double.Hypot(s.X - here.X, s.Y - here.Y) < Apart)) return false;
-        if (chain.Count > 0 && !Placement.Open(wild, (spots[chain[^1]].X, spots[chain[^1]].Y), (here.X, here.Y), Placement.First[chain.Count].Within)) return false;
-        chain.Add(cell);
-        spots.Add(cell, here);
-        if (chain.Count == Placement.First.Length) return true;
-        foreach (int next in inner)
-            if (!chain.Contains(next) && double.Hypot(cells.All[next].X - here.X, cells.All[next].Y - here.Y) < Placement.First[chain.Count].Within + 600 && Follow(next, inner, known)) return true;
-        chain.RemoveAt(chain.Count - 1);
-        spots.Remove(cell);
         return false;
     }
 
-    // Finds and repairs the spots of all other cells and chooses who stands where. Null if the first places cannot reach each other.
-    public (Cells Cells, ImmutableArray<ActorState> Places, Access Access, Func<int, (int X, int Y)> Yard)? Finish(ImmutableArray<RailTrack> tracks)
+    // Finds and repairs the spots of all other cells and chooses who stands where. Null if too few cells have one. Places are in the
+    // order of their kinds.
+    public (Cells Cells, ImmutableArray<ActorState> Places, Access Access, Func<int, (int X, int Y)> Yard)? Finish()
     {
         var random = new Dice(seed, 0xAC71, attempt);
         var access = new Access(Land, cx, cy);
-        var home = spots[chain[0]];
-        access.SpreadFrom(home.YardX, home.YardY);
-        if (!AllReached()) return null;
+        var start = spots[home];
+        access.SpreadFrom(start.YardX, start.YardY);
 
         // Those close to the homestead come first, so that passes lead from cell to cell.
-        foreach (int cell in Enumerable.Range(0, cells.All.Length).Where(i => cells.All[i].Use != CellUse.Rim && !chain.Contains(i)).OrderBy(i => double.Hypot(cells.All[i].X - home.X, cells.All[i].Y - home.Y)))
+        foreach (int cell in Enumerable.Range(0, cells.All.Length).Where(i => cells.All[i].Use != CellUse.Rim && i != home).OrderBy(i => double.Hypot(cells.All[i].X - start.X, cells.All[i].Y - start.Y)))
         {
             int before = works.Count;
             var taken = spots.Values.ToArray();
             if (Natural(cell, taken) is { } good) { spots.Add(cell, good); Level(cell); }
-            else if (Easiest(cell, taken, tracks) is var (spot, work)) { spots.Add(cell, spot); works.Add(work); }
+            else if (Easiest(cell, taken) is var (spot, work)) { spots.Add(cell, spot); works.Add(work); }
             else continue;
             Renew();
             // The slopes around the place can take the room of its yard. Then both share level ground.
@@ -130,7 +114,7 @@ internal sealed class Layout
             if (AllReached()) continue;
             var (_, _, x, y) = spots[cell];
             var ground = works.Skip(before).FirstOrDefault(w => w.Line.Length == 2) ?? Both(cell);
-            if (access.Pass(x, y, ground, (px, py) => taken.Any(s => double.Hypot(s.X - px, s.Y - py) < Apart) || tracks.Any(t => t.Path.Within(px, py, Apart))) is { } pass)
+            if (access.Pass(x, y, ground, (px, py) => taken.Any(s => double.Hypot(s.X - px, s.Y - py) < Apart)) is { } pass)
             {
                 // The ground of the cell comes last, so that its own pass leaves it level.
                 works.Insert(before, pass);
@@ -142,7 +126,7 @@ internal sealed class Layout
             // Nothing helped, so its land stays as it was.
             spots.Remove(cell);
             Undo();
-            access.SpreadFrom(home.YardX, home.YardY);
+            access.SpreadFrom(start.YardX, start.YardY);
 
             void Undo()
             {
@@ -156,15 +140,18 @@ internal sealed class Layout
             {
                 Land = wild.Worked([.. works]);
                 foreach (var work in works[before..]) access.Notice(Land, work);
-                access.SpreadFrom(home.YardX, home.YardY);
+                access.SpreadFrom(start.YardX, start.YardY);
             }
         }
 
-        var free = Shuffle(spots.Keys.Where(c => !chain.Contains(c)).Order(), ref random);
         var kinds = Kinds;
-        if (free.Length < kinds.Length) return null;
-        ImmutableArray<ActorState> places = [.. First, .. kinds.Select((k, i) => Placement.New(First.Length + i + 1, k, spots[free[i]].X, spots[free[i]].Y))];
-        var used = chain.Concat(free.Take(kinds.Length)).ToHashSet();
+        if (spots.Count < kinds.Length) return null;
+        var chosen = SpreadOut(kinds.Length);
+        // The coal mine is the closest place to the homestead. Chance deals all other kinds.
+        int mine = chosen.Skip(1).OrderBy(c => Away(c, home)).ThenBy(c => c).First();
+        int[] order = [home, mine, .. Shuffle(chosen.Where(c => c != home && c != mine).Order(), ref random)];
+        ImmutableArray<ActorState> places = [.. kinds.Select((k, i) => Placement.New(i + 1, k, spots[order[i]].X, spots[order[i]].Y))];
+        var used = order.ToHashSet();
         cells = new([.. cells.All.Select((c, i) => !spots.TryGetValue(i, out var s) ? c : new Cell(c.X, c.Y, used.Contains(i) ? CellUse.Place : CellUse.Empty, s.X, s.Y))]);
         return (cells, places, access, cell => (spots[cell].YardX, spots[cell].YardY));
 
@@ -173,8 +160,25 @@ internal sealed class Layout
         bool Reached(int cell) => access.Reaches(spots[cell].YardX, spots[cell].YardY);
     }
 
-    // The places besides the first ones.
-    private ActorKind[] Kinds => rules.Rifts == RiftAmount.None ? Placement.Others : [.. Placement.Others, .. Placement.Strange];
+    // Every place goes to the free spot that lies farthest from all places before it. The lowest cell counts among equals.
+    private List<int> SpreadOut(int count)
+    {
+        var chosen = new List<int> { home };
+        var away = spots.Keys.Where(c => c != home).Order().ToDictionary(c => c, c => Away(c, home));
+        while (chosen.Count < count)
+        {
+            int next = away.OrderByDescending(a => a.Value).ThenBy(a => a.Key).First().Key;
+            away.Remove(next);
+            chosen.Add(next);
+            foreach (int cell in away.Keys.ToArray()) away[cell] = Math.Min(away[cell], Away(cell, next));
+        }
+        return chosen;
+    }
+
+    // Square metres, which are exact.
+    private long Away(int a, int b) => (long)(spots[a].X - spots[b].X) * (spots[a].X - spots[b].X) + (long)(spots[a].Y - spots[b].Y) * (spots[a].Y - spots[b].Y);
+
+    private ActorKind[] Kinds => rules.Rifts == RiftAmount.None ? Placement.Usual : [.. Placement.Usual, .. Placement.Strange];
 
     private static int[] Shuffle(IEnumerable<int> all, ref Dice random)
     {
@@ -245,7 +249,7 @@ internal sealed class Layout
     }
 
     // The spot for a place and its yard that needs the least work, with that work.
-    private ((int X, int Y, int YardX, int YardY) Spot, Groundwork Work)? Easiest(int cell, IReadOnlyList<(int X, int Y, int YardX, int YardY)> taken, ImmutableArray<RailTrack> tracks)
+    private ((int X, int Y, int YardX, int YardY) Spot, Groundwork Work)? Easiest(int cell, IReadOnlyList<(int X, int Y, int YardX, int YardY)> taken)
     {
         ((int, int, int, int) Spot, Groundwork Work)? best = null;
         double least = double.MaxValue;
@@ -272,7 +276,7 @@ internal sealed class Layout
                 double level = sum / 18, most = Math.Max(high - level, level - low), cost = most + 2 * Math.Max(0, level - High) + 2 * Math.Max(0, -5 - level);
                 if (bad || most > Deepest || level > Highest || cost >= least) continue;
                 int reach = Groundwork.ReachFor(WideRadius, most);
-                if (tracks.Any(t => t.Path.Within(x, y, reach + 10) || t.Path.Within(yx, yy, reach + 10)) || taken.Any(s => double.Hypot(s.X - x, s.Y - y) < reach + 100 || double.Hypot(s.X - yx, s.Y - yy) < reach + 100)) continue;
+                if (taken.Any(s => double.Hypot(s.X - x, s.Y - y) < reach + 100 || double.Hypot(s.X - yx, s.Y - yy) < reach + 100)) continue;
                 int mm = (int)Math.Round(level * 1000);
                 (least, best) = (cost, ((x, y, yx, yy), new([new(x, y, mm), new(yx, yy, mm)], WideRadius, reach)));
             }

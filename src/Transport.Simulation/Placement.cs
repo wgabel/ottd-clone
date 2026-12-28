@@ -26,13 +26,12 @@ internal static class Placement
     // How much the land below the middle of a place may differ in height, and how much less it may below a station. Then how deep it may
     // lie, and how far around it the land is asked, in metres. The ground below places is made level when the world is created.
     private const int Uneven = 9, StationUneven = 4, Deepest = -6, Around = 120;
-    // Higher land is a mountain, also where it is green. Only ground works bring places there, and none lies between the first ones.
+    // Higher land is a mountain, also where it is green. Only ground works bring places there.
     private const int Highest = 40;
     private static bool Low(LandPoint at) => at is { Usable: true, Height: >= Deepest and <= Highest };
-    // The first trade in its order. Each place stands within reach of a short line from the one before it.
-    public static readonly (ActorKind Kind, int Within)[] First =
-        [(ActorKind.Homestead, 0), (ActorKind.CoalMine, 1200), (ActorKind.Steelworks, 1300), (ActorKind.Farm, 1600), (ActorKind.City, 1800)];
-    public static readonly ActorKind[] Others = [ActorKind.IronMine, ActorKind.Steelworks, ActorKind.CoalMine, ActorKind.IronMine, ActorKind.Farm, ActorKind.ScrapPile, ActorKind.ScrapPile, ActorKind.Wreck];
+    // The homestead comes first and the coal mine that the old track leads to second.
+    public static readonly ActorKind[] Usual = [ActorKind.Homestead, ActorKind.CoalMine, ActorKind.Steelworks, ActorKind.Farm, ActorKind.City,
+        ActorKind.IronMine, ActorKind.Steelworks, ActorKind.CoalMine, ActorKind.IronMine, ActorKind.Farm, ActorKind.ScrapPile, ActorKind.ScrapPile, ActorKind.Wreck];
     // Only worlds with Rifts have a use for these.
     public static readonly ActorKind[] Strange = [ActorKind.OilWell, ActorKind.EngineWorks];
 
@@ -82,15 +81,5 @@ internal static class Placement
             (low, high) = (Math.Min(low, height), Math.Max(high, height));
             return low >= Deepest - more && high - low <= uneven + more;
         }
-    }
-
-    // Close enough, and no mountain, deep crater or lake lies between them. Hills may.
-    public static bool Open(Relief land, (int X, int Y) p, (int X, int Y) q, int limit)
-    {
-        double length = double.Hypot(p.X - q.X, p.Y - q.Y);
-        if (length > limit) return false;
-        for (double at = 0; !land.IsEmpty && at < length; at += 25)
-            if (!Low(land.At(p.X + (q.X - p.X) * at / length, p.Y + (q.Y - p.Y) * at / length))) return false;
-        return true;
     }
 }
