@@ -60,6 +60,8 @@ public sealed class RailMap
         public SignalKind Kind;
         // Number of a junction, or -1.
         public int Junction = -1;
+        // The same place on tracks that cross here. Trains cannot change between them.
+        public readonly List<Node> Across = [];
         // After is the side from which a train arrives, so from there it runs backward.
         public bool Faces(bool after) => Signal is { } way && way != (after ? SignalWay.Forward : SignalWay.Backward);
         public bool Bars(bool after) => Signal != null && Kind != SignalKind.Path && !Faces(after);
@@ -71,6 +73,10 @@ public sealed class RailMap
     // Node and side at both ends of each piece.
     private readonly List<(Node Node, bool After)> starts = [], ends = [];
     private readonly int[] firstPiece;
+    // Places on tracks that cross others, each with the same place on an earlier track.
+    private readonly Dictionary<TrackPoint, TrackPoint> earlier = [];
+    // Where tracks cross.
+    public ImmutableArray<(TrackPoint First, TrackPoint Second)> Crossings { get; }
     // Blocks beside a path signal, where trains can hold paths.
     private readonly bool[] shared;
 
@@ -103,6 +109,26 @@ public sealed class RailMap
         foreach (var (_, first, last) in crossed)
             foreach (var at in first.Concat(last)) cuts[at.Track].Add(at.AtMm);
 
+        // A piece also ends where another track crosses. The block goes on, over both tracks.
+        // No point of a track is farther from its middle than half of its length, so most pairs need no closer look.
+        var middles = tracks.Select(t => (At: t.Path.PointAt(t.Path.LengthMm / 2), Reach: t.Path.LengthMm / 2000d + 0.01)).ToArray();
+        bool Apart(int i, int j) => middles[i] is var a && middles[j] is var b && double.Hypot(a.At.X - b.At.X, a.At.Y - b.At.Y) > a.Reach + b.Reach;
+        var crossings = ImmutableArray.CreateBuilder<(TrackPoint, TrackPoint)>();
+        for (int i = 0; i < tracks.Length; i++)
+            for (int j = i + 1; j < tracks.Length; j++)
+                if (!Apart(i, j)) foreach (var (a, b, _) in RailCrossing.Between(tracks[i].Path, tracks[j].Path))
+                {
+                    if (!Inside(a, tracks[i].Path) || !Inside(b, tracks[j].Path)) continue;
+                    cuts[i].Add(a);
+                    cuts[j].Add(b);
+                    TrackPoint first = new(i, a), second = new(j, b);
+                    crossings.Add((first, second));
+                    earlier.TryAdd(second, first);
+                    NodeAt(first).Across.Add(NodeAt(second));
+                    NodeAt(second).Across.Add(NodeAt(first));
+                }
+        Crossings = crossings.ToImmutable();
+
         var pieces = new List<(int Track, long From, long To)>();
         firstPiece = new int[tracks.Length + 1];
         for (int t = 0; t < tracks.Length; t++)
@@ -129,7 +155,7 @@ public sealed class RailMap
             while (open.TryPop(out int piece))
                 foreach (var (node, _) in new[] { starts[piece], ends[piece] })
                     if (node.Signal == null)
-                        foreach (var next in node.Before.Concat(node.After))
+                        foreach (var next in node.Before.Concat(node.After).Concat(node.Across.SelectMany(n => n.Before.Concat(n.After))))
                             if (blocks[next.Piece] < 0)
                             {
                                 blocks[next.Piece] = BlockCount;
@@ -145,6 +171,14 @@ public sealed class RailMap
             if (node.Before.Count + node.After.Count > 2) node.Junction = junctions++;
             if (node.Signal == null || node.Kind == SignalKind.Block) continue;
             foreach (var contact in node.Before.Concat(node.After)) shared[blocks[contact.Piece]] = true;
+        }
+        // For paths a crossing is a junction. All places that belong to it have one number.
+        foreach (var (first, second) in Crossings)
+        {
+            var (a, b) = (nodes[first], nodes[second]);
+            int number = a.Junction >= 0 ? a.Junction : b.Junction >= 0 ? b.Junction : junctions++, old = b.Junction;
+            if (old >= 0 && old != number) foreach (var node in nodes.Values) if (node.Junction == old) node.Junction = number;
+            (a.Junction, b.Junction) = (number, number);
         }
 
         var served = ImmutableArray.CreateBuilder<YardTrack>();
@@ -197,6 +231,7 @@ public sealed class RailMap
             if (from.Contains(node) && piece.LengthMm < 10) return null;
             if (node.Side(!after).Count == 0) return (way, "Track must leave the yard at the other end");
             if (node.Before.Count + node.After.Count > 2) return (way, "Junctions must be outside the yard");
+            if (node.Across.Count > 0) return (way, "Crossings must be outside the yard");
             state = Enter(node.Side(!after))[0];
         }
     }
@@ -223,6 +258,16 @@ public sealed class RailMap
     }
 
     private RouteLeg LegOf(int state) => Pieces[state / 2] is var p && state % 2 == 0 ? new(p.Track, p.FromMm, p.ToMm, p.Block) : new(p.Track, p.ToMm, p.FromMm, p.Block);
+
+    // Whether a place on a line is not one of its ends.
+    internal static bool Inside(long mm, RailPath path) => mm > 0 && mm < path.LengthMm;
+
+    // One name for the place where tracks cross, whichever track it is on. Any other place keeps its own.
+    internal TrackPoint Common(TrackPoint at)
+    {
+        while (earlier.TryGetValue(at, out var first)) at = first;
+        return at;
+    }
 
     private Node NodeAt(TrackPoint point)
     {
@@ -375,6 +420,20 @@ public sealed class RailMap
             long off = Math.Abs(Pieces[i].FromMm - Math.Min(leg.FromMm, leg.ToMm)) + Math.Abs(Pieces[i].ToMm - Math.Max(leg.FromMm, leg.ToMm));
             if (off < least) (found, least) = (2 * i + (leg.FromMm < leg.ToMm ? 0 : 1), off);
         }
+        return found;
+    }
+
+    // The pieces that a stretch of track consists of now, in the direction of travel, or null. An older save can have
+    // fewer pieces, because it knew nothing of crossings.
+    internal List<int>? StatesOf(TrainLeg leg)
+    {
+        if (leg.Track < 0 || leg.Track >= tracks.Length) return null;
+        long from = Math.Min(leg.FromMm, leg.ToMm), to = Math.Max(leg.FromMm, leg.ToMm);
+        var found = new List<int>();
+        for (int i = firstPiece[leg.Track]; i < firstPiece[leg.Track + 1]; i++)
+            if (Pieces[i].FromMm > from - 5 && Pieces[i].ToMm < to + 5) found.Add(2 * i + (leg.FromMm < leg.ToMm ? 0 : 1));
+        if (found.Count == 0 || Pieces[found[0] / 2].FromMm >= from + 5 || Pieces[found[^1] / 2].ToMm <= to - 5) return null;
+        if (leg.FromMm > leg.ToMm) found.Reverse();
         return found;
     }
 

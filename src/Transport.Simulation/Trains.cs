@@ -324,9 +324,6 @@ public sealed partial class Railway
         return null;
     }
 
-    // Blocks that new track between two places would join.
-    private int[] BlocksJoined(TrackPoint? start, TrackPoint? end) => [.. new[] { start, end }.OfType<TrackPoint>().SelectMany(Map.BlocksAt).Distinct()];
-
     // Player orders --------------------------------------------------------------------------------------------------
 
     public string? CreateTrain(int depot)
@@ -580,7 +577,9 @@ public sealed partial class Railway
 
     // Places where the parts of a way meet, and both of its ends.
     private IEnumerable<TrackPoint> Nodes(List<Leg> way) =>
-        way.Select(l => Place(l.Part.Track, l.Part.FromMm)).Append(Place(way[^1].Part.Track, way[^1].Part.ToMm));
+        way.Select(l => Spot(l.Part.Track, l.Part.FromMm)).Append(Spot(way[^1].Part.Track, way[^1].Part.ToMm));
+    // A place, which is the same one on all tracks that cross there.
+    private TrackPoint Spot(int track, long mm) => Map.Common(Place(track, mm));
     private TrackPoint Place(int track, long mm) => RailMap.Resolve(Tracks, new(track, mm));
 
     // Claimed track never changes, so every way keeps its shape. Only the numbers of pieces and blocks may differ.
@@ -803,7 +802,7 @@ public sealed partial class Railway
 
     private static void Crash(Train t) => (t.Mode, t.Speed, t.WaitSince) = (TrainMode.Crashed, 0, null);
 
-    // Track under a train in micrometres, and the ends and junctions it covers. Leaves out what is inside a depot.
+    // Track under a train in micrometres, and the ends, junctions and crossings it covers. Leaves out what is inside a depot.
     private (List<(int Track, long From, long To)> Parts, List<TrackPoint> Places) Body(Train t)
     {
         var parts = new List<(int, long, long)>();
@@ -813,11 +812,11 @@ public sealed partial class Railway
         {
             long first = Math.Max(0, tail - start), last = Math.Min(leg.Length, t.Front - start);
             var (track, from, to) = leg.Part;
-            if (tail <= start && start <= t.Front) places.Add(Place(track, from));
+            if (tail <= start && start <= t.Front) places.Add(Spot(track, from));
             if (first <= last) parts.Add(from < to ? (track, from * Um + first, from * Um + last) : (track, from * Um - last, from * Um - first));
             start += leg.Length;
         }
-        if (tail <= start && start <= t.Front) places.Add(Place(t.Way[^1].Part.Track, t.Way[^1].Part.ToMm));
+        if (tail <= start && start <= t.Front) places.Add(Spot(t.Way[^1].Part.Track, t.Way[^1].Part.ToMm));
         return (parts, places);
     }
 }

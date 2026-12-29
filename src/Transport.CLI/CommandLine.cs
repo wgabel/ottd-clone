@@ -134,6 +134,17 @@ internal sealed class CommandLine
             case ["land", "check", var brush, var x, var y]: Views.LandPlan(game.Railway, game.Railway.PreviewBrush(Session.BrushFrom(brush), Point(x, y))); return;
             case ["land", "check", var brush, var x, var y, var size]: Views.LandPlan(game.Railway, game.Railway.PreviewBrush(Session.BrushFrom(brush), Point(x, y), int.Parse(size))); return;
             case ["land", "show", var x, var y]: Views.Land(game.Railway, Point(x, y)); return;
+            case ["track", "preview", "loop", var ax, var ay, var bx, var by]:
+                Views.Proposal(game.Railway, game.Railway.PreviewLoop(Point(ax, ay), Point(bx, by)));
+                return;
+            case ["track", "preview", "loop", var ax, var ay, var bx, var by, var width]:
+                Views.Proposal(game.Railway, game.Railway.PreviewLoop(Point(ax, ay), Point(bx, by), int.Parse(width)));
+                return;
+            case ["track", "preview", "circle", var ax, var ay, var bx, var by]:
+                Views.Plan(game.Railway, game.Railway.PlanCircle(Point(ax, ay), Point(bx, by)));
+                return;
+            case ["track", "mirrors", var x, var y]: Views.MirrorsNear(game.Railway, Point(x, y)); return;
+            case ["track", "crossings"]: Views.Crossings(game.Railway); return;
             case ["track", "list"]: Views.Tracks(game); return;
             case ["signal", "list"]: Views.Signals(game); return;
             case ["depot", "list"]: Views.Depots(game); return;

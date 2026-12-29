@@ -163,6 +163,20 @@ internal static class Views
         foreach (var p in railway.Mirrored(from)) Console.WriteLine($"mirrored_track length_m={Metres(p.Path!.LengthMm)} joins_end={Joint(p.End)}{Shape(p)}");
     }
 
+    internal static void MirrorsNear(Railway railway, BuildPoint point)
+    {
+        var all = railway.MirrorsNear(point);
+        foreach (var p in all) Console.WriteLine($"mirrored_track completes_x={p.CompletesX} valid={p.Valid} length_m={Metres(p.Path?.LengthMm ?? 0)} joins_start={Joint(p.Start)} joins_end={Joint(p.End)}{Shape(p)} reason=\"{p.Error ?? "none"}\"");
+        if (all.Count == 0) Console.WriteLine("mirrored_tracks=0");
+    }
+
+    internal static void Crossings(Railway railway)
+    {
+        foreach (var (first, second) in railway.Map.Crossings)
+            Console.WriteLine($"crossing at={Point(railway.PoseAt(first))} tracks={first.Track + 1},{second.Track + 1} block={railway.Map.Pieces.First(p => p.Track == first.Track && p.FromMm <= first.AtMm && first.AtMm <= p.ToMm).Block + 1}");
+        if (railway.Map.Crossings.IsEmpty) Console.WriteLine("crossings=0");
+    }
+
     // The whole plan in one line, then each of its tracks.
     internal static void Plan(Railway railway, Plan plan)
     {

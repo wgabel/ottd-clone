@@ -17,7 +17,12 @@ public readonly record struct RailSpan(RailPose Start, long LengthMm, double Cur
     public RailPose At(long mm)
     {
         if (mm < 0 || mm > LengthMm) throw new ArgumentOutOfRangeException(nameof(mm));
-        double length = mm / 1000d;
+        return AtMetres(mm / 1000d);
+    }
+
+    // Goes on in the same way beyond both ends.
+    public RailPose AtMetres(double length)
+    {
         double half = length * Curvature / 2;
         double chord = half == 0 ? length : length * Math.Sin(half) / half;
         return new(Start.X + chord * Math.Cos(Start.Angle + half),

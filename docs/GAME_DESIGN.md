@@ -784,7 +784,7 @@ Approved by the owner on 2026-12-29. They follow OpenTTD.
 
 1. A train takes the shortest way to its destination whose path is free. If there is none, it waits.
 2. A path leads to the next signal that faces the train, its stop in a yard or a depot. The train claims all of it or nothing.
-3. Two paths conflict if they share a piece of track or a junction, in any direction. Pieces end at junctions, signals and ends of yards.
+3. Two paths conflict if they share a piece of track or a junction, in any direction. Pieces end at junctions, crossings, signals and ends of yards.
 4. Each piece becomes free once the last wagon has left it.
 5. A train that goes on from a stop inside such a block claims the rest of its path in the same way.
 
@@ -793,8 +793,32 @@ Approved by the owner on 2026-12-29. They follow OpenTTD.
 - A path signal is green only while a train has a path through it, until its last wagon has passed. Its board has a different shape.
 - A train that cannot brake in time passes it at red, as at any signal.
 - A train waits where its path ends, even across a junction. Where to place signals is up to the player.
-- Every path through a junction conflicts with every other one there. Path signals help where tracks have separate junctions.
+- Every path through a junction or over a [crossing](#crossings) conflicts with every other one there. Path signals help where tracks have separate junctions.
 - Entry, exit and combined signals, priorities and automatic placement are not part of this.
+
+### Crossings
+
+Approved by the owner on 2026-12-29.
+
+| Field | |
+| --- | --- |
+| Part of | Track |
+| Purpose | Let two tracks cross, for example in an X between parallel tracks |
+| Is | A place where one track runs over another at the same height |
+| Begins | When the player lays track across other track |
+| Player | Lays and removes the tracks |
+| Ends | When one of the tracks is removed |
+
+1. Trains go straight over and cannot change to the other track there.
+2. Both tracks belong to one block.
+3. Two paths over the same crossing conflict. A train waits at its path signal and goes once the last wagon of the other has passed everything they share.
+4. Trains that meet on a crossing crash.
+5. Tracks cross at 30 degrees or more and at the same height, but not in a freight yard, on a junction or at a signal.
+
+- The rule holds everywhere, not only in an X. The game finds crossings from the shapes of the tracks, also in older worlds.
+- Track that trains have claimed cannot be crossed, and track that crosses it cannot be removed, because this divides or joins its pieces.
+- On a junction or at a signal means closer than 1 m to it, or to the end of a track.
+- Bridges are not part of this.
 
 ### Building while trains run
 

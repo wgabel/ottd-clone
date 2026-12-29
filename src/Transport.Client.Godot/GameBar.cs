@@ -6,7 +6,7 @@ using Transport.Simulation;
 
 internal enum Tool { Track, Signals, Yards, Depots, Remove, Higher, Lower, Smooth }
 // How the track tool lays track.
-internal enum Laying { Straight, Curved, Free, Beside }
+internal enum Laying { Straight, Curved, Free, Beside, Loop, Circle }
 
 // The bar at the bottom: tools, trains and the view. Holds no game state.
 internal partial class GameBar : SlideBar
@@ -29,8 +29,10 @@ internal partial class GameBar : SlideBar
     [
         (Laying.Straight, Picture.Straight, "Straight", "Straight track in steps\nClick where it starts, then where it ends"),
         (Laying.Curved, Picture.Curved, "Bend", "Bend of 90 degrees in steps\nClick the start, the corner and the end. Equal lines give a circle"),
-        (Laying.Free, Picture.Free, "Free", "Free track\nClick where it starts and ends. The shortest smooth shape is chosen.\nFrom a junction, dotted lines show the other tracks there mirrored"),
-        (Laying.Beside, Picture.Beside, "Beside", "Track beside other track\nClick next to a track, then farther along it. The new track follows every bend")
+        (Laying.Free, Picture.Free, "Free", "Free track\nClick where it starts and ends. The shortest smooth shape is chosen.\nNear a connection, dotted lines show it mirrored. Start at a ring to repeat it or to complete an X"),
+        (Laying.Beside, Picture.Beside, "Beside", "Track beside other track\nClick next to a track, then farther along it. The new track follows every bend"),
+        (Laying.Loop, Picture.Loop, "Loop", "Turning loop at the end of two parallel tracks\nClick both open ends. Then move away to make it larger and click again"),
+        (Laying.Circle, Picture.Circle, "Circle", "Circle, for example for a roundabout\nClick where it starts, then its opposite side. On track it touches that track")
     ];
     private static readonly (int Size, Picture Icon, string Name)[] Brushes = [.. Railway.BrushSizes.Zip([Picture.SmallBrush, Picture.MiddleBrush, Picture.LargeBrush], ["Small", "Medium", "Large"])];
     public static bool Shapes(Tool? tool) => tool is Tool.Higher or Tool.Lower or Tool.Smooth;
