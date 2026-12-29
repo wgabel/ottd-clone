@@ -24,12 +24,15 @@ void vertex() {
 	mat3 m = mat3(MODELVIEW_MATRIX);
 	vec3 size = vec3(dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz), dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz), dot(MODEL_MATRIX[2].xyz, MODEL_MATRIX[2].xyz));
 	vec3 a = (MODELVIEW_MATRIX * vec4(blown(VERTEX, MODEL_MATRIX, TIME), 1.0)).xyz, b = (MODELVIEW_MATRIX * vec4(blown(CUSTOM0.xyz, MODEL_MATRIX, TIME), 1.0)).xyz;
-	float s1 = (m * (CUSTOM1.xyz / size)).z, s2 = (m * (CUSTOM2.xyz / size)).z;
+	// Without perspective every line of sight is the same.
+	bool deep = PROJECTION_MATRIX[3][3] == 0.0;
+	vec3 between = (a + b) * 0.5, eye = deep ? normalize(-between) : vec3(0.0, 0.0, 1.0);
+	float s1 = dot(m * (CUSTOM1.xyz / size), eye), s2 = dot(m * (CUSTOM2.xyz / size), eye);
 	float kind = CUSTOM1.w, w = CUSTOM2.w, bow = UV2.x, taper = UV2.y, t = UV.x;
 	seed = CUSTOM0.w;
 	if (standing) seed = fract(seed + h(fract(MODEL_MATRIX[3].x * 0.137) + fract(MODEL_MATRIX[3].z * 0.311) * 3.0));
-	float pixels = abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5;
-	bool on = ink.y > 0.0, outline = false;
+	float pixels = abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 / (deep ? max(-between.z, 0.1) : 1.0);
+	bool on = ink.y > 0.0 && (!deep || max(a.z, b.z) < -0.1), outline = false;
 	opacity = 1.0;
 	if (kind > 0.5) { w *= ink.x; opacity = ink.y; }
 	if (kind > 2.5) on = on && (s1 > 0.0 || dot(CUSTOM1.xyz, CUSTOM1.xyz) == 0.0);
@@ -46,7 +49,7 @@ void vertex() {
 	w = max(w, 0.95 / pixels);
 	width = w * pixels;
 	along = vec2(t, UV.y);
-	vec2 d = b.xy - a.xy;
+	vec2 d = deep && on ? (b.xy / b.z - a.xy / a.z) * between.z : b.xy - a.xy;
 	float l = max(length(d), 1e-4);
 	d /= l;
 	vec2 across = vec2(-d.y, d.x);
@@ -56,7 +59,7 @@ void vertex() {
 	vec3 p = mix(a, b, u);
 	if (taper < 2.5) p.xy += across * (bow * l * sin(PI * t) + sin(t * 7.0 + seed * 40.0) * min(l * 0.008, w * 0.35));
 	p.xy += across * UV.y * w * 0.5 * max(press, 0.12);
-	p.z += 0.14;
+	p += eye * 0.14;
 	VERTEX = on ? p : vec3(0.0, 0.0, 1e6);
 }
 

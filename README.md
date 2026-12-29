@@ -187,7 +187,7 @@ Click a tool again or right click the land to put it down. Each block has its ow
 | Undo | Removes the latest track, or the last piece of it that is left. Remove the signals and depots on it first. |
 | New, open, save | A new game asks for a second click. The terminal uses the same files. |
 | Report a problem | Writes a file with your game, why each train stands, your last 200 actions and errors of the program, and opens its folder. Nothing is sent. Folder names are left out. Send the file to whoever looks into the problem. |
-| Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. A map style is only a preview. |
+| Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. A map style is only a preview. **Perspective** is a trial that makes far things look smaller. |
 
 | Mouse | Action |
 | --- | --- |
@@ -196,9 +196,11 @@ Click a tool again or right click the land to put it down. Each block has its ow
 | Left click with the remove tool | Remove the part of track up to the nearest junction or end on each side. |
 | Drag along track with the remove tool | Remove only that stretch. Right click while you hold the button to let go of it. |
 | Left click with freight yards or depots | Place one, or remove the one that is there. |
-| Right click | Cancel the piece, then put the tool down. |
+| Right click | Cancel the piece, then put the tool down. It counts when you let go of the button. |
 | Left click without a tool | Open a place, a freight yard, a depot or a train. |
-| Drag, wheel | Pan and zoom. Drag with the middle button while you hold a tool. The scale at the lower left shows how long 10 m, 200 m or 1 km is at this zoom. It is exact from left to right. The view is tilted, so distances up and down the screen look a quarter shorter. |
+| Right drag | Move the view, with or without a tool. Dragging with the left button does the same without a tool. |
+| Middle drag | Sideways rotates the view. Up lowers the camera and down raises it, by at most 10° from the angle that belongs to the zoom. Home and whole map undo that. |
+| Wheel | Zoom towards the pointer. The camera sinks as it gets closer, from 48° above the land in wide views to 30° in the closest. The scale at the lower left shows how long 10 m, 200 m or 1 km is at this zoom. It is exact from left to right. The view is tilted, so distances up and down the screen look a quarter shorter in wide views and half as long in the closest. |
 | Click a card at the left edge | Pull it out of the deck to read it. A click elsewhere folds it back. |
 | Drag a card | Play it on what lies under it. Its edge turns green over something that accepts it and red over something that does not. Equal cards lie on one another with their number. |
 | Click on the small map | Look at that part of the land. |
@@ -211,6 +213,7 @@ The keys are shortcuts and never needed.
 | `Esc` | Right click |
 | `C` | Contracts |
 | `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
+| `P` | Perspective |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
 | `R`, `L`, `F1` to `F12`, `V` | The options from top to bottom. `V` switches between textured land and the comic book |

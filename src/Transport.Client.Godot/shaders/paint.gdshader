@@ -72,7 +72,7 @@ void fragment() {
 	if (shine && gloss > 0.0 && open > 0.25 && dot(n, day) > 0.02) {
 		// Dry brush marks. Where they lie belongs to the surface. The angle to the sun only decides how many of them show.
 		vec2 px = fwidth(p) / 0.7;
-		float angle = caught((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz, across, SUN, INV_VIEW_MATRIX[2].xyz);
+		float angle = caught((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz, across, SUN, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 		float amount = gloss * smoothstep(0.25, 0.6, open) * smoothstep(0.15, 1.0, angle) * near(max(px.x, px.y));
 		vec2 q = kind == 9 ? vec2(p.x + p.y, p.x - p.y) * vec2(2.4, 0.3) : vec2(p.x + p.y * 0.35, p.y - p.x * 0.12) * vec2(0.5, 4.4);
 		float mark = noise(q + 23.0) * 0.7 + noise(q * vec2(2.3, 3.1) + 61.0) * 0.3;

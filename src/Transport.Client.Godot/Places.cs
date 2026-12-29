@@ -164,7 +164,7 @@ internal partial class Places : Node3D
     public int? PickYard(Camera3D camera, Vector2 pixel)
     {
         float metre = GetViewport().GetVisibleRect().Size.Y / camera.Size;
-        return yards.Select(s => (s.Id, Away: camera.UnprojectPosition(s.At + Vector3.Up * 3).DistanceTo(pixel)))
+        return yards.Where(s => !camera.IsPositionBehind(s.At)).Select(s => (s.Id, Away: camera.UnprojectPosition(s.At + Vector3.Up * 3).DistanceTo(pixel)))
             .Where(s => s.Away < Math.Max(16, 24 * metre)).OrderBy(s => s.Away).Select(s => (int?)s.Id).FirstOrDefault();
     }
 
@@ -172,7 +172,7 @@ internal partial class Places : Node3D
     public int? Pick(Camera3D camera, Vector2 pixel)
     {
         float metre = GetViewport().GetVisibleRect().Size.Y / camera.Size;
-        return actors.Select(a => (a.Id, a.Radius, Away: camera.UnprojectPosition(a.At + Vector3.Up * 8).DistanceTo(pixel)))
+        return actors.Where(a => !camera.IsPositionBehind(a.At)).Select(a => (a.Id, a.Radius, Away: camera.UnprojectPosition(a.At + Vector3.Up * 8).DistanceTo(pixel)))
             .Where(a => a.Away < Math.Max(26, a.Radius * 0.8f * metre)).OrderBy(a => a.Away).Select(a => (int?)a.Id).FirstOrDefault();
     }
 
@@ -181,7 +181,7 @@ internal partial class Places : Node3D
     // A name that stands over the map and always faces the player.
     internal static Label3D Sign() => new()
     {
-        Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0011f, FontSize = 34, LineSpacing = -6,
+        Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = TrainModels.Fine(0.0011f), FontSize = 34, LineSpacing = -6,
         OutlineSize = 12, NoDepthTest = true, OutlineModulate = Ui.Dark, Font = Ui.Narrow, Uppercase = true
     };
 

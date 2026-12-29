@@ -193,11 +193,16 @@ internal partial class TrainModels : Node3D
         var best = (0, float.PositiveInfinity);
         foreach (var (id, middle, along) in items)
         {
+            if (camera.IsPositionBehind(middle - along) || camera.IsPositionBehind(middle + along)) continue;
             var near = Geometry2D.GetClosestPointToSegment(pixel, camera.UnprojectPosition(middle - along), camera.UnprojectPosition(middle + along));
             if (near.DistanceTo(pixel) is var distance && distance < best.Item2) best = (id, distance);
         }
         return best;
     }
+
+    // Godot draws labels of a fixed size larger with a narrow perspective.
+    internal static bool Flat { get; set; } = true;
+    internal static float Fine(float size) => Flat ? size : size * MathF.Tan(MathF.PI / 12);
 
     // Labels keep one size on the screen, so numbers stay readable at any zoom.
     private void Tag(List<Label3D> labels, int index, string text, Vector3 at, Color color, bool chosen)
@@ -206,7 +211,7 @@ internal partial class TrainModels : Node3D
         {
             labels.Add(new()
             {
-                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0012f, FontSize = 40,
+                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = Fine(0.0012f), FontSize = 40,
                 OutlineSize = 14, NoDepthTest = true, OutlineModulate = Ui.Dark, Font = Ui.Narrow, Uppercase = true
             });
             AddChild(labels[index]);

@@ -183,15 +183,34 @@ public partial class BuildOverlay : Node2D
         return [.. points];
     }
 
+    // A line as it is on the screen. With perspective the part behind the camera is cut off, and nothing may be left.
+    private Vector2[] Flat(IReadOnlyList<Vector3> line)
+    {
+        if (camera.Projection == Camera3D.ProjectionType.Orthogonal) return [.. line.Select(p => camera.UnprojectPosition(p))];
+        var (at, way, close) = (camera.GlobalPosition, -camera.GlobalBasis.Z, camera.Near * 1.01f);
+        float Depth(Vector3 p) => (p - at).Dot(way) - close;
+        var points = new List<Vector2>();
+        for (int i = 0; i < line.Count; i++)
+        {
+            float here = Depth(line[i]), before = i == 0 ? here : Depth(line[i - 1]);
+            if (here < 0 != before < 0) points.Add(camera.UnprojectPosition(line[i - 1].Lerp(line[i], before / (before - here))));
+            if (here >= 0) points.Add(camera.UnprojectPosition(line[i]));
+        }
+        return points.Count < 2 ? [] : [.. points];
+    }
+
+    private bool Behind(Vector3 place) => camera.Projection != Camera3D.ProjectionType.Orthogonal && camera.IsPositionBehind(place);
+
     public override void _Draw()
     {
         if (camera == null) return;
-        var drawn = lines.Select(l => (Points: l.Line.Select(p => camera.UnprojectPosition(p)).ToArray(), l.Color)).ToArray();
+        var drawn = lines.Select(l => (Points: Flat(l.Line), l.Color)).Where(l => l.Points.Length > 1).ToArray();
         // All outlines first, so that none covers the color of a joined track.
         foreach (var (points, _) in drawn) DrawPolyline(points, Ink, 7, true);
         foreach (var (points, color) in drawn) DrawPolyline(points, BlockColors[color], 4, true);
         foreach (var (at, ahead, signal) in signals)
         {
+            if (Behind(at) || Behind(ahead)) continue;
             var centre = camera.UnprojectPosition(at);
             DrawCircle(centre, 9, Ink);
             var along = (camera.UnprojectPosition(ahead) - centre).Normalized();
@@ -212,38 +231,45 @@ public partial class BuildOverlay : Node2D
 
         if (bordered && borders is { Ends.Length: > 0 } around)
         {
-            Vector2[] ends = [.. around.Ends.Select(p => camera.UnprojectPosition(p))];
-            DrawMultiline(ends, Ink, 5, true);
-            DrawMultiline(ends, Joined, 2, true);
+            Vector2[] ends = [.. around.Ends.Chunk(2).SelectMany(Flat)];
+            if (ends.Length > 0)
+            {
+                DrawMultiline(ends, Ink, 5, true);
+                DrawMultiline(ends, Joined, 2, true);
+            }
         }
         foreach (var place in marks)
         {
+            if (Behind(place)) continue;
             var centre = camera.UnprojectPosition(place);
             DrawArc(centre, 13, 0, Mathf.Tau, 32, Ink, 6, true);
             DrawArc(centre, 13, 0, Mathf.Tau, 32, Joined, 3, true);
         }
-        if (yard is var (corners, allowed))
+        if (yard is var (corners, allowed) && Flat([.. corners, corners[0]]) is { Length: > 1 } fence)
         {
-            Vector2[] points = [.. corners.Append(corners[0]).Select(p => camera.UnprojectPosition(p))];
-            DrawPolyline(points, Ink, 6, true);
-            DrawPolyline(points, allowed ? Joined : Ui.Refused, 3, true);
+            DrawPolyline(fence, Ink, 6, true);
+            DrawPolyline(fence, allowed ? Joined : Ui.Refused, 3, true);
         }
         if (brush is var (edge, half, fine))
         {
             var tint = fine ? Ui.Allowed : Ui.Refused;
-            Vector2[] outer = [.. edge.Select(p => camera.UnprojectPosition(p))], inner = [.. half.Select(p => camera.UnprojectPosition(p))];
-            DrawPolyline(inner, new(tint, 0.6f), 2, true);
-            DrawPolyline(outer, Ink, 6, true);
-            DrawPolyline(outer, tint, 3, true);
+            Vector2[] outer = Flat(edge), inner = Flat(half);
+            if (inner.Length > 1) DrawPolyline(inner, new(tint, 0.6f), 2, true);
+            if (outer.Length > 1)
+            {
+                DrawPolyline(outer, Ink, 6, true);
+                DrawPolyline(outer, tint, 3, true);
+            }
             DrawPrice();
         }
         // The loading floor with a bar where the front of a train stops at either end.
         foreach (var floor in floors)
         {
-            Vector2[] points = [.. floor.Select(p => camera.UnprojectPosition(p))];
-            DrawPolyline(points, Ink, 15, true);
-            DrawPolyline(points, Floor, 11, true);
-            foreach (var (tip, next) in new[] { (points[0], points[1]), (points[^1], points[^2]) })
+            var along = Flat(floor);
+            if (along.Length < 2) continue;
+            DrawPolyline(along, Ink, 15, true);
+            DrawPolyline(along, Floor, 11, true);
+            foreach (var (tip, next) in new[] { (along[0], along[1]), (along[^1], along[^2]) })
             {
                 var across = (tip - next).Normalized().Orthogonal() * 12;
                 DrawLine(tip - across * 1.15f, tip + across * 1.15f, Ink, 9, true);
@@ -252,32 +278,38 @@ public partial class BuildOverlay : Node2D
         }
         foreach (var guide in guides)
         {
-            var points = guide.Select(p => camera.UnprojectPosition(p)).ToArray();
+            var steps = Flat(guide);
+            if (steps.Length < 2) continue;
             // Steps too close to tell apart are left out.
-            int every = Mathf.Max(1, Mathf.CeilToInt(9 * (points.Length - 1) / Mathf.Max(1, points[0].DistanceTo(points[^1]))));
-            for (int i = 0; i < points.Length; i++)
+            int every = Mathf.Max(1, Mathf.CeilToInt(9 * (steps.Length - 1) / Mathf.Max(1, steps[0].DistanceTo(steps[^1]))));
+            for (int i = 0; i < steps.Length; i++)
             {
-                if (i % every != 0 && i != points.Length - 1) continue;
-                float size = i == points.Length - 1 ? 6 : 3;
-                DrawCircle(points[i], size + 2, Ink, true, -1, true);
-                DrawCircle(points[i], size, Joined, true, -1, true);
+                if (i % every != 0 && i != steps.Length - 1) continue;
+                float size = i == steps.Length - 1 ? 6 : 3;
+                DrawCircle(steps[i], size + 2, Ink, true, -1, true);
+                DrawCircle(steps[i], size, Joined, true, -1, true);
             }
         }
         if (start is not { } anchor) return;
         var line = valid ? Ui.Allowed : Ui.Refused;
+        bool gone = Behind(Lift(anchor.Pose, anchor.Height));
         var origin = camera.UnprojectPosition(Lift(anchor.Pose, anchor.Height));
         var end = cursor;
         foreach (var candidate in paths)
         {
-            var points = Line(candidate, 0, candidate.Path.LengthMm).Select(p => camera.UnprojectPosition(p)).ToArray();
-            DrawPolyline(points, Ink, 9, true);
-            DrawPolyline(points, line, 5, true);
-            end = points[^1];
+            var laid = Flat(Line(candidate, 0, candidate.Path.LengthMm));
+            if (laid.Length < 2) continue;
+            DrawPolyline(laid, Ink, 9, true);
+            DrawPolyline(laid, line, 5, true);
+            end = laid[^1];
         }
-        if (paths.IsEmpty && !valid) DrawDashedLine(origin, end, line, 3, 7);
-        DrawCircle(origin, 9, Ink);
-        DrawCircle(origin, 6, snapped ? Joined : line);
-        if (snapped) DrawArc(origin, 12, 0, Mathf.Tau, 32, Ink, 2, true);
+        if (paths.IsEmpty && !valid && !gone) DrawDashedLine(origin, end, line, 3, 7);
+        if (!gone)
+        {
+            DrawCircle(origin, 9, Ink);
+            DrawCircle(origin, 6, snapped ? Joined : line);
+        }
+        if (snapped && !gone) DrawArc(origin, 12, 0, Mathf.Tau, 32, Ink, 2, true);
         if (!paths.IsEmpty || !valid)
         {
             DrawCircle(end, 8, Ink);

@@ -19,7 +19,7 @@ void vertex() {
 	UV += vec2(hash(cell), hash(cell + 7001.0));
 }
 void fragment() {
-	float metres = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+	float metres = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) * (PROJECTION_MATRIX[3][3] == 0.0 ? -VERTEX.z : 1.0);
 	vec3 c = COLOR.rgb * dye, n = normalize(own);
 	if (worn) {
 		c *= texture(rock, UV).rgb / 0.8;

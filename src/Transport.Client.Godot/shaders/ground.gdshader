@@ -15,6 +15,10 @@ uniform float relief;
 // looks the same there. 0 in worlds without land below the plain.
 global uniform float behind;
 varying flat float moved;
+// With perspective the plain is so many times as far away instead. Lens is how far away the middle of the picture is then, or 0.
+global uniform float apart;
+global uniform float lens;
+varying flat float times;
 uniform sampler2D dabs : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float span;
 uniform float reach;
@@ -744,8 +748,11 @@ void vertex() {
 	bare = UV;
 	// Only the plain is marked with -1.
 	foot = max(UV2.x, 0.0);
-	moved = UV2.x < 0.0 ? behind : 0.0;
+	bool deep = PROJECTION_MATRIX[3][3] == 0.0;
+	moved = UV2.x < 0.0 && !deep && lens == 0.0 ? behind : 0.0;
+	times = UV2.x < 0.0 && deep ? apart : 1.0;
 	VERTEX -= INV_VIEW_MATRIX[2].xyz * moved;
+	VERTEX += (at - INV_VIEW_MATRIX[3].xyz) * (times - 1.0);
 	// Mountains have 0. Craters have 1 and more, and 2 is burnt.
 	burnt = max(UV2.y - 1.0, 0.0);
 	crater = UV2.y;
@@ -756,7 +763,9 @@ void vertex() {
 
 void fragment() {
 	// Calm from high above, where only the network matters.
-	float metres = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y), calm = smoothstep(0.12, 0.7, metres);
+	bool deep = PROJECTION_MATRIX[3][3] == 0.0;
+	vec3 real = VERTEX / times + vec3(0.0, 0.0, moved);
+	float metres = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) * (deep ? -real.z : 1.0), high = 2.0 / abs(PROJECTION_MATRIX[1][1]) * (deep ? lens : 1.0), calm = smoothstep(0.12, 0.7, metres);
 	vec2 p = at.xz + shift;
 	vec4 d = texture(dabs, p / span);
 	// Textures have no dabs. Fine noise tears the edges of everything that is painted on them.
@@ -784,10 +793,10 @@ void fragment() {
 	if (tiled) {
 		if (!dug) cliffs = smoothstep(0.93, 1.07, bare.x + (d.b - 0.5) * 0.12);
 		float banks = face.y < 0.8 ? float(dug) : smoothstep(0.2, 0.8, bare.y);
-		c = cliffs < 1.0 ? textured_ground(at.xz, p, metres, 2.0 / abs(PROJECTION_MATRIX[1][1]), max(much, smoothstep(-14.0, -1.0, inside)), max(smoothstep(0.70, 1.0, bare.x), smoothstep(0.3, 0.8, foot)), banks, smoothstep(0.990, 0.999, normalize(up).y), tilt) : vec3(0.0);
+		c = cliffs < 1.0 ? textured_ground(at.xz, p, metres, high, max(much, smoothstep(-14.0, -1.0, inside)), max(smoothstep(0.70, 1.0, bare.x), smoothstep(0.3, 0.8, foot)), banks, smoothstep(0.990, 0.999, normalize(up).y), tilt) : vec3(0.0);
 	}
 	else if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
-	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
+	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, high, much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
 	if (layer_paint && !tiled && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
 	if (dents != 0 && !rock && !dug && layer_paint) c = dented(c, at.xz, p, d, metres);
 	if (!rock && !dug && layer_paint) c = old_road(worn(rifted(c, at.xz, d, metres), at.xz, p, d, plain, metres), at.xz, p, d, plain, metres);
@@ -858,12 +867,12 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	EMISSION = shade;
-	if (moved > 0.0) LIGHT_VERTEX = VERTEX + vec3(0.0, 0.0, moved);
+	LIGHT_VERTEX = real;
 	if (layer_paint) {
 		// Brushed borders of shadows. On a slope the point moves along the surface and never into it, or it would shade itself.
 		vec3 off = vec3(b * 1.6, 0.0, (noise(at.xz * 2.1) - 0.5) * 1.6), flatly = normalize(up);
 		if (at.y != 0.0) off += flatly * (0.25 + 1.2 * (1.0 - flatly.y) - dot(off, flatly));
-		LIGHT_VERTEX = VERTEX + vec3(0.0, 0.0, moved) + (VIEW_MATRIX * vec4(off, 0.0)).xyz;
+		LIGHT_VERTEX = real + (VIEW_MATRIX * vec4(off, 0.0)).xyz;
 	}
 }
 

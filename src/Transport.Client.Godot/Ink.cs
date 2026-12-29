@@ -83,7 +83,14 @@ internal static class Ink
     public static void RegionCells(Texture2D cells) => land.SetShaderParameter("region_cells", cells);
 
     // Draws the plain so many metres farther away, behind land that lies below it.
-    public static void MovePlain(float metres) => RenderingServer.GlobalShaderParameterSet("behind", metres);
+    // With perspective it is as many times as far away instead, metres is where the haze closes, and middle is how far away the
+    // middle of the picture is.
+    public static void MovePlain(float metres, float times = 1, float middle = 0)
+    {
+        RenderingServer.GlobalShaderParameterSet("behind", metres);
+        RenderingServer.GlobalShaderParameterSet("apart", times);
+        RenderingServer.GlobalShaderParameterSet("lens", middle);
+    }
 
     // Changes whenever the colors of the map do, so that pictures of models in windows are drawn again.
     public static int Worn { get; private set; }
@@ -131,6 +138,8 @@ internal static class Ink
         RenderingServer.GlobalShaderParameterAdd("wind", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("glow", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("behind", RenderingServer.GlobalShaderParameterType.Float, 0f);
+        RenderingServer.GlobalShaderParameterAdd("apart", RenderingServer.GlobalShaderParameterType.Float, 1f);
+        RenderingServer.GlobalShaderParameterAdd("lens", RenderingServer.GlobalShaderParameterType.Float, 0f);
     }
 
     public static string NextOutline()
