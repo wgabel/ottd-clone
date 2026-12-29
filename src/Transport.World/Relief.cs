@@ -236,7 +236,9 @@ public sealed class Relief
     public bool Torn(double x, double y, double radius) => ravines?.Torn(x, y, radius) == true;
     public (double X, double Y)? Sight(double x, double y) => shapes.Sight(x, y);
     // Whether what rises or falls here is a crater or ravine and no mountain or hill.
-    public bool Cratered(double x, double y) => craters == shapes || IsPlain(x, y) && (craters?.Height(x, y) is not (null or 0) || ravines?.Fall(x, y) is not (null or 0));
+    public bool Cratered(double x, double y) => craters == shapes || IsPlain(x, y) && (craters?.Height(x, y) is not (null or 0) || InRavine(x, y));
+    public double Nick(double x, double y) => ravines?.Nick(x, y) ?? 0;
+    public bool InRavine(double x, double y) => ravines?.Fall(x, y) is not (null or 0);
     // Where a game has no mountain.
     private bool IsPlain(double x, double y) => ranges?.Plain(x, y) > 0;
     // What craters did to a place, from 0 to 1. Only a look. Dents are small craters that are painted and not a part of the land.

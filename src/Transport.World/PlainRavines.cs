@@ -12,6 +12,9 @@ internal sealed class PlainRavines(uint seed, RavineAmount amount, RangeShapes r
 {
     // Metres. Usual depth, width of the floor, unevenness of the edges, and length. Sides is their usual rise in percent.
     private const double Depth = 45, Floor = 50, Edges = 14, Length = 3000, Sides = 110;
+    // Grooves run down the walls and notch the rim. They reach this far back in metres, large ones and small ones between them. The land
+    // has a corner every 8 m, so anything smaller belongs to the picture, see Earthworks.cs.
+    private const double Large = 55, Small = 14;
     // A ravine differs from the usual one by this much at most.
     private const double Largest = 1.2, Longest = 3600;
     public const double Lowest = -Depth * Largest;
@@ -21,7 +24,7 @@ internal sealed class PlainRavines(uint seed, RavineAmount amount, RangeShapes r
     // Ravines are drawn in straight pieces of this length and listed by squares, so that a place only looks at those around it.
     private const double Pace = 70, Square = 400;
     // How far from its middle a piece changes the land, and how far it keeps craters away.
-    private const double Walls = Depth * Largest * 100 / Sides, Beside = 1.6 * (Floor / 2 * Largest + Edges) + Walls + 10 * 1.5 * Cuts.Rim * Depth, Room = Beside + 80;
+    private const double Walls = Depth * Largest * 100 / Sides, Beside = 1.6 * (Floor / 2 * Largest + Edges) + Walls + Large + Small + 10 * 1.5 * Cuts.Rim * Depth, Room = Beside + 80;
     // The mountain begins at this height in metres, see RangeShapes.Rise.
     private const double Foot = 1.5;
 
@@ -181,13 +184,40 @@ internal sealed class PlainRavines(uint seed, RavineAmount amount, RangeShapes r
             if (uneven == 0) (edge, uneven) = (Edges * (Wave(x, y, 230, 50) + 0.5 * Wave(x, y, 100, 51)), 1 + 0.5 * Wave(x, y, 420, 52));
             double wide = p.WideA + (p.WideB - p.WideA) * t, deep = -p.FloorA - (p.FloorB - p.FloorA) * t;
             // Narrow parts have quiet edges, or they would break into pieces.
-            cuts.Add(deep, d - wide * uneven + edge * Math.Min(1, wide / 12), Sides);
+            double away = d - wide * uneven + edge * Math.Min(1, wide / 12), wall = deep * 100 / Sides;
+            // Grooves begin at the floor and are deepest at the rim.
+            if (away > 0 && deep > 0) away -= Lines.Step(0, 1, away / wall) * Math.Min(1, deep / Depth) * Groove(x, y, p.Ax + (p.Bx - p.Ax) * t, p.Ay + (p.By - p.Ay) * t, d);
+            cuts.Add(deep, away, Sides);
         }
         return cuts;
     }
 
+    // How far a groove cuts back the wall at a place, in metres. All places straight out from one point of the middle ask the noise at the same
+    // spot beside it, so grooves run down the wall whichever way the ravine turns. A little bend keeps them from being straight.
+    private double Groove(double x, double y, double mx, double my, double d)
+    {
+        double bend = 9 * Wave(x, y, 60, 54), nx = (x - mx) / d, ny = (y - my) / d, px = mx + 60 * nx - bend * ny, py = my + 60 * ny + bend * nx;
+        double strong = Math.Clamp(0.7 + 0.8 * Wave(mx, my, 210, 55), 0.25, 1);
+        return strong * (Large * Notch(Wave(px, py, 80, 56), 0.6) + Small * Notch(Wave(px, py, 36, 57), 0.6));
+
+        // Sharp in the bed of a groove and round between two.
+        static double Notch(double wave, double wide)
+        {
+            double t = Math.Max(0, 1 - Math.Abs(wave) / wide);
+            return t * (0.3 + 0.7 * t);
+        }
+    }
+
     // How many metres the land falls. Less than 0 is the raised rim.
     public double Fall(double x, double y) => Around(x, y).Length == 0 || Cut(x, y).Fall is var fall && fall == 0 ? 0 : fall * Free(x, y);
+
+    // Small random nicks along the edge where the drop begins, from 0 to 1. Only a look. Some stretches have many and others few.
+    public double Nick(double x, double y)
+    {
+        if (Around(x, y).Length == 0) return 0;
+        double edge = Cut(x, y).Edge;
+        return edge == 0 ? 0 : edge * Lines.Step(-0.7, 0, Wave(x, y, 90, 58)) * Lines.Step(-0.1, 0.35, Wave(x, y, 25, 59)) * Free(x, y);
+    }
 
     // How thick plants grow, from 0 to 1.
     public double Wild(double x, double y) => Around(x, y).Length == 0 || Cut(x, y).Overgrown(Wave(x, y, 45, 53)) is var grown && grown == 0 ? 0 : grown * Free(x, y);
@@ -215,13 +245,14 @@ internal sealed class PlainRavines(uint seed, RavineAmount amount, RangeShapes r
     {
         // The rim is so high compared with the depth.
         public const double Rim = 0.1;
-        private double inside = double.MinValue, outside = 0, grown = 0;
+        private double inside = double.MinValue, outside = 0, grown = 0, beyond = double.MaxValue, depth = 0;
 
         // Away is the distance to the floor, and deep how far the floor lies below the land.
         public void Add(double deep, double away, double sides)
         {
             if (deep <= 0) return;
             double wide = deep * 100 / sides, rim = Rim * Math.Min(deep, Depth), s = Math.Max(0, away) / wide;
+            if (away - wide < beyond) (beyond, depth) = (away - wide, deep);
             if (s < 1)
             {
                 inside = Math.Max(inside, deep - (deep + rim) * s * (0.3 + 0.7 * s));
@@ -235,6 +266,8 @@ internal sealed class PlainRavines(uint seed, RavineAmount amount, RangeShapes r
 
         // No rim stands in another ravine.
         public readonly double Fall => inside > double.MinValue ? inside : outside;
+        // How close the edge is where the drop begins, from 0 to 1. It counts for 16 m of the plain and 22 m of the wall.
+        public readonly double Edge => Math.Min(1, depth / 20) * Math.Max(0, 1 - (beyond > 0 ? beyond / 16 : -beyond / 22));
         // Plants fill the bottom and leave the upper walls bare. Uneven is about from -1 to 1.
         public readonly double Overgrown(double uneven) => grown <= 0 ? 0 : Lines.Step(0.3, 0.6, grown + 0.15 * uneven);
     }

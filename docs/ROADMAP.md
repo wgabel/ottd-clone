@@ -173,9 +173,9 @@ Development tools for trying land before games use it. Each needs a separate dec
   | --- | --- | --- |
   | Cells that nobody can use | 37 | 39 |
   | Passes dug | 17 | 8 |
-  | Spots made level | 643 | 636 |
+  | Spots made level | 643 | 637 |
   | Rock, share of the inner 8 by 8 km | 9.7% | 1.7% |
-  | Time to create a world | 6.4 s | 7.7 s |
+  | Time to create a world | 6.4 s | 7.4 s |
 
   The frame rate has not been measured, and nobody has laid track there.
 - **Craters.** Approved on 2026-12-26. The owner chose the numbers in the workshop, and all new games have them. See the [README](../README.md#build-around-craters). Open: whether water or wrecks lie inside.
