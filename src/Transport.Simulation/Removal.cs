@@ -10,6 +10,8 @@ public readonly record struct TrackPart(int Track, long FromMm, long ToMm);
 public sealed record Removal(ImmutableArray<TrackPart> Parts, string? Error)
 {
     public long LengthMm => Parts.Sum(p => p.ToMm - p.FromMm);
+    // Signals on the track, with those at its ends. They go with it.
+    public ImmutableArray<RailSignal> Signals { get; init; } = [];
 }
 
 public static class Names
@@ -46,9 +48,8 @@ public sealed partial class Railway
     {
         var (parts, error) = to is { } end ? StretchBetween(point, end) : PartAt(point);
         bool On(TrackPoint at) => parts.Any(p => p.Track == at.Track && p.FromMm <= at.AtMm && at.AtMm <= p.ToMm);
-        return new(parts, error ?? (Signals.Any(s => On(s.At)) ? "Remove the signals on this track first." :
-            Depots.Any(d => On(d.At)) ? "Remove the depot on this track first." :
-            parts.Select(p => Claimed(p) ?? ClaimedAcross(p)).FirstOrDefault(c => c != null)));
+        return new(parts, error ?? (Depots.Any(d => On(d.At)) ? "Remove the depot on this track first." :
+            parts.Select(p => Claimed(p) ?? ClaimedAcross(p)).FirstOrDefault(c => c != null))) { Signals = [.. Signals.Where(s => On(s.At))] };
     }
 
     private Removal PartAt(BuildPoint point)
@@ -70,9 +71,8 @@ public sealed partial class Railway
     private Removal StretchBetween(BuildPoint from, BuildPoint to)
     {
         if (Locate(from) is not { } a || Locate(to) is not { } b) return new([], $"No track within {Rules.Snap} m.");
-        // A one-way signal must not send the stretch on a detour.
-        var way = new[] { Map.FindRoute(a, b), Map.FindRoute(b, a) }.OfType<RailRoute>().MinBy(r => r.LengthMm);
-        if (way == null) return new([], "Drag along one line of track.");
+        // Signals must neither stop the stretch nor send it on a detour.
+        if (Map.FindRoute(a, b, signals: false) is not { } way) return new([], "Drag along one line of track.");
         if (way.Legs.IsEmpty) return new([], "Choose two places on the track.");
         var parts = new List<TrackPart>();
         foreach (var (track, start, end) in way.Legs.Select(l => (l.Track, Math.Min(l.FromMm, l.ToMm), Math.Max(l.FromMm, l.ToMm))).Order())
@@ -101,11 +101,12 @@ public sealed partial class Railway
     // What remains of a cut track stays in its place in the list, so joints still name earlier track.
     public string? RemoveTrack(BuildPoint point, BuildPoint? to = null)
     {
-        var (parts, error) = PreviewRemoval(point, to);
-        if (error != null) return error;
-        var (tracks, signals) = (Tracks, Signals);
+        var gone = PreviewRemoval(point, to);
+        if (gone.Error != null) return gone.Error;
+        // The track goes too, so taking its signals away never joins the blocks beside them.
+        var (tracks, signals) = (Tracks, Signals.RemoveRange(gone.Signals));
         // The last part goes first. The numbers and distances of the others stay valid.
-        foreach (var part in parts.Reverse()) (tracks, signals) = Cut(tracks, signals, part);
+        foreach (var part in gone.Parts.Reverse()) (tracks, signals) = Cut(tracks, signals, part);
         Change(tracks, signals);
         return null;
     }

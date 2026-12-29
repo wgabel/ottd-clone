@@ -404,15 +404,14 @@ public sealed partial class Railway
         return null;
     }
 
-    // Removes the latest track. Earlier track never depends on it.
+    // Removes the latest track with its signals. Earlier track never depends on it.
     public string? Undo()
     {
         if (Tracks.IsEmpty) return "Nothing to undo.";
-        if (Signals.Any(s => s.At.Track == Tracks.Length - 1)) return "Remove the signals on the latest track first.";
         if (Depots.Any(d => d.At.Track == Tracks.Length - 1)) return "Remove the depot on the latest track first.";
         var latest = new TrackPart(Tracks.Length - 1, 0, Tracks[^1].Path.LengthMm);
         if ((Claimed(latest) ?? ClaimedAcross(latest)) is { } claimed) return claimed;
-        Change(Tracks.RemoveAt(Tracks.Length - 1), Signals);
+        Change(Tracks.RemoveAt(Tracks.Length - 1), Signals.RemoveAll(s => s.At.Track == Tracks.Length - 1));
         return null;
     }
 

@@ -90,10 +90,10 @@ internal static class CommandHelp
                 "\nThose that complete an X are listed even if they are not allowed, with the reason.", "track mirrors 100 5"),
             new("track crossings", "", $"List the places where tracks cross. They may cross at {Railway.CrossingDegrees} degrees or more and at the same height, but not in a freight yard. Trains cannot turn there."),
             new("track list", "", "List tracks with their ends, heights, length and the tracks they join."),
-            new("track undo", "", "Remove the latest track, or the last piece of it that is left. Remove the signals and depots on it first."),
+            new("track undo", "", "Remove the latest track, or the last piece of it that is left, with the signals on it. Remove a depot on it first."),
             new("track remove", "X Y [X2 Y2]", $"Remove the part of track within {railway.Rules.Snap} m of X Y, up to the nearest junction or end on each side." +
                 $"\nWith X2 Y2, remove only the stretch between both points. It and what remains beside it are at least {railway.Rules.MinTrack} m long." +
-                "\nTrack that joined it stays. No train may be using it. Remove signals and depots on it first.", "track remove 0 200 60 200"),
+                "\nTrack that joined it stays. Signals on the removed track go with it. No train may be using it. Remove a depot on it first.", "track remove 0 200 60 200"),
             new("track check", "X Y [X2 Y2]", "Show what track remove would take and why it cannot, without removing it.", "track check 0 200")
         ]),
         ("Signals, blocks and ways", [

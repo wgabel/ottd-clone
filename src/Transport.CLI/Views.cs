@@ -122,7 +122,7 @@ internal static class Views
         if (hint != null) Console.WriteLine($"yard_hint=\"{hint}\"");
     }
 
-    internal static void Removal(Session s, Removal r) => Console.WriteLine($"valid={r.Error == null} length_m={Metres(r.LengthMm)}" +
+    internal static void Removal(Session s, Removal r) => Console.WriteLine($"valid={r.Error == null} length_m={Metres(r.LengthMm)} signals={r.Signals.Length}" +
         $" parts={(r.Parts.IsEmpty ? "none" : string.Join(' ', r.Parts.Select(p => $"track{p.Track + 1}:{Metres(p.FromMm)}-{Metres(p.ToMm)}")))} reason=\"{r.Error ?? "none"}\"");
 
     internal static void Rules(Session s)
