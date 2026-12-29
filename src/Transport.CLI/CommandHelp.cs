@@ -83,10 +83,10 @@ internal static class CommandHelp
                 "\nBoth are placed or none. Signals are yours to place. In a bend the inner track needs the minimum radius too.", "track double straight 0 0 200 0"),
             new("track preview", "[beside|[double] straight|curve] X Y X2 Y2 [X3 Y3]", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs, how fast a full train goes up, how deep it cuts into the land, how much energy it would use every day and its tightest and widest radius.\nWithout a word before the points it also lists the mirror images that track build could lay from X Y.", "track preview -180 200 180 200"),
             new("track list", "", "List tracks with their ends, heights, length and the tracks they join."),
-            new("track undo", "", "Remove the latest track, or the last piece of it that is left. Remove the signals and depots on it first."),
+            new("track undo", "", "Remove the latest track, or the last piece of it that is left, with the signals on it. Remove a depot on it first."),
             new("track remove", "X Y [X2 Y2]", $"Remove the part of track within {railway.Rules.Snap} m of X Y, up to the nearest junction or end on each side." +
                 $"\nWith X2 Y2, remove only the stretch between both points. It and what remains beside it are at least {railway.Rules.MinTrack} m long." +
-                "\nTrack that joined it stays. No train may be using it. Remove signals and depots on it first.", "track remove 0 200 60 200"),
+                "\nTrack that joined it stays. Signals on the removed track go with it. No train may be using it. Remove a depot on it first.", "track remove 0 200 60 200"),
             new("track check", "X Y [X2 Y2]", "Show what track remove would take and why it cannot, without removing it.", "track check 0 200")
         ]),
         ("Signals, blocks and ways", [
