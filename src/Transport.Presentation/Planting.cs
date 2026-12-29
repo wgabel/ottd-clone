@@ -30,11 +30,14 @@ public static class Planting
 {
     private static readonly WorldMap Wet = WorldMaps.Moisture, Ruin = WorldMaps.Ruin;
 
+    // Fertile land was cleared for fields long ago, so forests end there. Riches.cs reads the same map.
+    private static readonly Need Uncleared = new(WorldMaps.Fertile, 0.8, 0.68);
+
     // One tree at most in every square of 6 m.
     public static readonly Rule[] Trees =
     [
-        new(Thing.Conifer, 0.62, new(Wet, 0.62, 0.8), new(WorldMaps.TreeType, 0.38, 0.6), new(WorldMaps.Clearings, 0.18, 0.34), new(Ruin, 0.85, 0.65)),
-        new(Thing.Leafy, 0.5, new(Wet, 0.52, 0.76), new(WorldMaps.TreeType, 0.62, 0.4), new(WorldMaps.Clearings, 0.18, 0.34), new(Ruin, 0.9, 0.7)),
+        new(Thing.Conifer, 0.62, new(Wet, 0.62, 0.8), new(WorldMaps.TreeType, 0.38, 0.6), new(WorldMaps.Clearings, 0.18, 0.34), new(Ruin, 0.85, 0.65), Uncleared),
+        new(Thing.Leafy, 0.5, new(Wet, 0.52, 0.76), new(WorldMaps.TreeType, 0.62, 0.4), new(WorldMaps.Clearings, 0.18, 0.34), new(Ruin, 0.9, 0.7), Uncleared),
         // Lone trees between the forest and the dry land.
         new(Thing.Leafy, 0.02, new Need(Wet, 0.3, 0.55)),
         new(Thing.DeadTree, 0.03, new Need(Wet, 0.5, 0.15)),
@@ -74,12 +77,16 @@ public static class Planting
     public static readonly Habitat Hollow = new(0.08, [new(Thing.Leafy, 0.02)], [new(Thing.Grass, 0.5), new(Thing.Fern, 0.28)]);
     public static readonly Habitat Dent = new(0, [], [new(Thing.Grass, 0.2), new(Thing.Fern, 0.06)]);
 
-    // Mountains below the tree line, only in the mountain workshop. Conifers stand between everything that grows there anyway.
+    // Mountains below the tree line. Conifers stand between everything that grows there anyway.
     public static readonly Habitat Slopes = new(1, [new(Thing.Conifer, 0.3)], [], 0.7);
 
-    // Burnt land is nothing else, and neither is a small crater. Hollows come after swamps, which are wetter. A place is never a swamp and sand. Swamps need wet land and sand needs dry land.
+    // Ravines. Trees and ferns fill them from side to side.
+    public static readonly Habitat Gorge = new(0.1, [new(Thing.Leafy, 0.6), new(Thing.Conifer, 0.18), new(Thing.DeadTree, 0.02)], [new(Thing.Fern, 0.5), new(Thing.Grass, 0.25)], 1);
+
+    // Ravines come first. Burnt land is nothing else, and neither is a small crater. Hollows come after swamps, which are wetter. A place is never a swamp and sand. Swamps need wet land and sand needs dry land.
     public static (Habitat Kind, double Share) At(uint seed, Relief land, double x, double y) => At(seed, land, x, y, Dryness(seed, land, x, y));
     public static (Habitat Kind, double Share) At(uint seed, Relief land, double x, double y, double dryness) =>
+        land.Wild(x, y) is > 0 and var wild ? (Gorge, wild) :
         land.Cover(x, y) is var (burnt, grown) && burnt > 0.1 ? (Burnt, burnt) :
         land.Dent(x, y) > 0 ? (Dent, 1) :
         Swamp(seed, land, x, y) is > 0 and var swamp ? (Marsh, swamp) :
@@ -102,7 +109,8 @@ public static class Planting
         double line = land.TreeLine(x, y);
         if (line <= 0) return true;
         size = 1 - 0.65 * Math.Clamp(at.Height / line, 0, 1);
-        return chance < 1.6 * (1 - at.Bare);
+        // The sides of a ravine are steep and overgrown all the same.
+        return chance < 1.6 * (1 - at.Bare) || chance < land.Wild(x, y);
     }
 
     // How swampy a place is, from 0 to 1. Swamps lie on low land where it is very wet, and more often beside lakes.

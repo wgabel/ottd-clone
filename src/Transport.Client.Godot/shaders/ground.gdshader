@@ -9,6 +9,8 @@ render_mode ambient_light_disabled, specular_disabled;
 uniform sampler2D shown : repeat_disable, filter_linear;
 // 0 shows the land, 1 a map in color and 2 one in gray.
 uniform int show_map;
+// Above 0 the land is a gray relief, and mountains of this height are the brightest.
+uniform float relief;
 // The plain is drawn this far behind everything else, so that hollows show in front of it. The camera has no perspective, so it
 // looks the same there. 0 in worlds without land below the plain.
 global uniform float behind;
@@ -29,6 +31,8 @@ varying float crater;
 varying vec4 gully;
 // How much of the rock belongs to tables, towers and volcanoes.
 varying vec3 kinds;
+// How far down a chasm the place lies.
+varying float abyss;
 varying vec3 shade;
 varying vec3 lit;
 
@@ -58,7 +62,6 @@ uniform vec3 sand[3];
 uniform float ash_from = 140.0;
 // Width and strength of the ink and the contrast between light and shade, see RockPaint in Workshop.cs.
 uniform vec3 rock_look = vec3(1.0);
-uniform vec3 sun;
 
 // A soft wash with only a few flat strokes left crisp on top. V is the smooth tone and w that of the dab.
 vec3 wash(vec3 a, vec3 b, vec3 c, vec3 d, float v, float w, float own) {
@@ -687,6 +690,51 @@ float contoured(float metres, float screen) {
 	return clamp((bold ? 0.9 : 0.6) * sharp - abs(at.y - height) / rise + 0.5, 0.0, 1.0) * seen;
 }
 
+// Lines between regions, see RegionLines.cs. The frame holds the corner of the tiles and their pitch, and a pitch of 0 means no
+// regions. A tile holds the numbers of up to four cells close to it, or -1. A cell holds its middle, whether it lies outside the
+// region of the places, and whether it is a Rift with cracks along its sides.
+uniform bool regions = true;
+uniform vec3 region_frame = vec3(0.0);
+uniform sampler2D region_tiles : repeat_disable, filter_nearest;
+uniform sampler2D region_cells : repeat_disable, filter_nearest;
+const vec3 REGION_LINE = vec3(0.965, 0.925, 0.815);
+// Half of the width in pixels on a screen 1080 pixels high, and how much of the land the line covers.
+const float REGION_HALF = 2.6, REGION_COVER = 0.38;
+
+// Pixels on the screen from here to the closest line. The line lies on the land and is equally wide everywhere, like a contour line.
+float bordered() {
+	vec2 spot = at.xz, right = dFdx(spot), down = dFdy(spot);
+	const float far = 1000.0;
+	if (region_frame.z <= 0.0) return far;
+	ivec2 tile = ivec2(floor((spot - region_frame.xy) / region_frame.z));
+	if (any(lessThan(tile, ivec2(0))) || any(greaterThanEqual(tile, textureSize(region_tiles, 0)))) return far;
+	vec4 close = texelFetch(region_tiles, tile, 0);
+	if (close.y < 0.0) return far;
+	vec4 cells[4];
+	int count = 0, own = 0;
+	float least = 0.0;
+	for (int i = 0; i < 4; i++) {
+		if (close[i] < 0.0) break;
+		cells[i] = texelFetch(region_cells, ivec2(int(close[i] + 0.5), 0), 0);
+		float away = distance(cells[i].xy, spot);
+		if (i == 0 || away < least) {
+			least = away;
+			own = i;
+		}
+		count++;
+	}
+	float pixels = far;
+	for (int i = 0; i < count; i++) {
+		if (i == own || cells[i].z * cells[own].z > 0.5 || cells[i].w + cells[own].w > 0.5) continue;
+		vec2 way = normalize(cells[i].xy - cells[own].xy);
+		float away = dot((cells[i].xy + cells[own].xy) * 0.5 - spot, way);
+		pixels = min(pixels, away / max(length(vec2(dot(right, way), dot(down, way))), 0.00001));
+	}
+	return pixels;
+}
+
+#include "terrain.gdshaderinc"
+
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	up = NORMAL;
@@ -700,6 +748,7 @@ void vertex() {
 	crater = UV2.y;
 	gully = CUSTOM0;
 	kinds = CUSTOM1.xyz;
+	abyss = CUSTOM1.w;
 }
 
 void fragment() {
@@ -707,6 +756,9 @@ void fragment() {
 	float metres = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y), calm = smoothstep(0.12, 0.7, metres);
 	vec2 p = at.xz + shift;
 	vec4 d = texture(dabs, p / span);
+	// Textures have no dabs. Fine noise tears the edges of everything that is painted on them.
+	bool tiled = textured && layer_paint;
+	if (tiled) d = vec4(0.5, 0.5, 0.5 + ((noise(p * 0.9 + 211.0) - 0.5) * 0.9 + (noise(p * 2.6 + 231.0) - 0.5) * 0.7) * (1.0 - smoothstep(0.4, 1.6, metres)), 0.5);
 	float plain = noise(p * vec2(0.017, 0.022) + 5.0) * 0.6 + noise(p * vec2(0.05, 0.065) + 31.0) * 0.4;
 	// Faces of rock and of earthworks are flat. Grass is round.
 	vec3 face = normalize(cross(dFdy(at), dFdx(at)));
@@ -723,13 +775,21 @@ void fragment() {
 	}
 	float much = sandy(at.xz, inside);
 	vec3 c;
-	if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
+	vec2 tilt = vec2(0.0);
+	// Part of the rock at a border between rock and grass. It is a narrow one, because it shows where nobody can build.
+	float cliffs = 0.0;
+	if (tiled) {
+		if (!dug) cliffs = smoothstep(0.93, 1.07, bare.x + (d.b - 0.5) * 0.12);
+		float banks = face.y < 0.8 ? float(dug) : smoothstep(0.2, 0.8, bare.y);
+		c = cliffs < 1.0 ? textured_ground(at.xz, p, metres, 2.0 / abs(PROJECTION_MATRIX[1][1]), max(much, smoothstep(-14.0, -1.0, inside)), max(smoothstep(0.70, 1.0, bare.x), smoothstep(0.3, 0.8, foot)), banks, tilt) : vec3(0.0);
+	}
+	else if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
 	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
-	if (layer_paint && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
+	if (layer_paint && !tiled && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
 	if (dents != 0 && !rock && !dug && layer_paint) c = dented(c, at.xz, p, d, metres);
 	if (!rock && !dug && layer_paint) c = old_road(worn(rifted(c, at.xz, d, metres), at.xz, p, d, plain, metres), at.xz, p, d, plain, metres);
 	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);
-	if (!rock && !dug && level > -0.24) c = layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
+	if (!rock && !dug && level > -0.24) c = tiled ? clear_lake(c, p, inside, metres, TIME) : layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
 	if (show_map == 1) {
 		// Ten steps from sand to deep blue. Red and green belong to signals.
 		float share = floor(textureLod(shown, on_sheet(at.xz), 0.0).r * 9.99) / 9.0;
@@ -737,7 +797,17 @@ void fragment() {
 	}
 	float b = noise(at.xz * vec2(0.8, 3.1)) - 0.5;
 	vec3 bright = c * vec3(1.12, 1.05, 0.98), dark = mix(c * tone_shade, tone_deep, 0.4);
-	if (rock && show_map == 0) {
+	if (tiled && show_map == 0) {
+		// Bumps are too small to see from afar. Water is flat.
+		float strong = 1.0 - smoothstep(0.5, 1.6, metres);
+		bright = dark = vec3(0.0);
+		if (cliffs < 1.0) bright = lighted(c, inside > 0.0 ? vec3(0.0, 1.0, 0.0) : normalize(n + vec3(tilt.x, 0.0, -tilt.y) * 1.8 * strong), dark);
+		if (cliffs > 0.0) {
+			vec3 turn, night, face_of = normalize(up), stone_of = textured_rock(p, face_of, metres, textureLod(soil, on_sheet(at.xz), 0.0).r, turn);
+			bright = mix(bright, lighted(stone_of, normalize(face_of + turn * 2.4 * strong), night), cliffs);
+			dark = mix(dark, night, cliffs);
+		}
+	} else if (rock && show_map == 0) {
 		float rough;
 		n = normalize(up);
 		bright = rocky(p, n, d, calm, metres, textureLod(soil, on_sheet(at.xz), 0.0).r, dark, rough);
@@ -749,17 +819,37 @@ void fragment() {
 		else if (turned < 0.54) bright *= mix(tone_shade, vec3(1.0), 0.45);
 		else if (turned > 0.84) bright = mix(bright, grass[4] * 1.1, 0.35);
 	}
+	if (abyss > 0.0 && at.y != 0.0 && show_map == 0) {
+		// Walls sink into the dark in steps with torn edges. A few pale strokes at the bottom are mist.
+		float down = abyss + (d.b - 0.5) * 0.24 + (noise(at.xz * 0.11 + 19.0) - 0.5) * 0.3, sunk = down > 0.8 ? 1.0 : down > 0.5 ? 0.82 : down > 0.22 ? 0.5 : 0.0;
+		vec3 night = tone_deep * 0.16;
+		if (down > 0.8 && noise(p * vec2(0.018, 0.05) + 53.0) + (d.b - 0.5) * 0.2 > 0.70) night = tone_deep * 0.42;
+		bright = mix(bright, night, sunk);
+		dark = mix(dark, night, sunk);
+	}
 	vec3 day = daylight(open_sky(at.xz - sun.xz / sun.y * at.y));
 	lit = linear(grained(day * bright, at.xz * 0.7));
 	shade = linear(grained(day * dark, at.xz * 0.7));
 	// Plain gray without light and shade, so that the same number looks the same everywhere.
 	if (show_map == 2) lit = shade = linear(vec3(textureLod(shown, on_sheet(at.xz), 0.0).r));
-	if (contours && !rock && !dug) {
+	if (relief > 0.0) {
+		// The light always comes from the upper left of the map, whatever the sun does.
+		float facing = max(dot(normalize(up), normalize(vec3(-1.0, 1.25, -1.0))), 0.0);
+		lit = shade = linear(vec3(0.44 * pow(facing / 0.662, 1.35) + 0.35 * pow(clamp(at.y / relief, 0.0, 1.0), 1.5) * facing));
+	}
+	if (relief == 0.0 && contours && !rock && !dug) {
 		// The same color in light and shade.
 		float line = contoured(metres, VIEWPORT_SIZE.y);
 		vec3 pen = linear(tone_deep * 0.3);
 		lit = mix(lit, pen, line);
 		shade = mix(shade, pen, line);
+	}
+	if (regions) {
+		// A wide pale line that the land shows through. It crosses rock and water as well.
+		float line = clamp(REGION_HALF * max(1.0, VIEWPORT_SIZE.y / 1080.0) - bordered() + 0.5, 0.0, 1.0) * REGION_COVER;
+		vec3 pale = linear(REGION_LINE);
+		lit = mix(lit, pale, line);
+		shade = mix(shade, pale, line);
 	}
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;

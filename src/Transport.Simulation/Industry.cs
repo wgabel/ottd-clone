@@ -225,7 +225,8 @@ public sealed class Industry
     // Whole tonnes that are ready to be handed over.
     public static int Ready(ActorState actor) => RecipeOf(actor.Kind).Gives is { } r ? (int)(actor.Stock[(int)r] / Tonne) : 0;
 
-    private static bool IsFull(ActorState actor) => RecipeOf(actor.Kind) is { Stores: false, Keeps: 0, Gives: { } r } && actor.Stock[(int)r] >= Storage * Tonne;
+    // A place that is full makes and uses nothing.
+    public static bool IsFull(ActorState actor) => RecipeOf(actor.Kind) is { Stores: false, Keeps: 0, Gives: { } r } && actor.Stock[(int)r] >= Storage * Tonne;
     private static long Held(ActorState actor, ImmutableArray<Resource> supply) => supply.Sum(r => actor.Stock[(int)r]);
     // Parts of each supply that a place uses on a tick. Yield divides FromSupplies in every recipe.
     private static long UsedPerTick(ActorState actor) => RecipeOf(actor.Kind) is { Keeps: > 0 and var keeps } ? keeps * 100L : RecipeOf(actor.Kind).FromSupplies / RecipeOf(actor.Kind).Yield * WorkPercent(actor);
@@ -244,6 +245,22 @@ public sealed class Industry
             return new Supply(s, [.. s.Select(r => actor.Stock[(int)r])], use, (held + rate - 1) / rate);
         })];
     }
+
+    // Whether a place makes more now because it has all of its supplies.
+    public static bool IsBoosted(ActorState actor) =>
+        RecipeOf(actor.Kind).FromSupplies > 0 && SuppliesOf(actor).All(s => s.Use == SupplyUse.Used);
+
+    // Tonnes a day that a place makes alone, and how many more while it is boosted.
+    public static decimal AlonePerDay(ActorState actor) => RecipeOf(actor.Kind).PerDay * WorkPercent(actor) / 100m;
+    public static decimal BoostPerDay(ActorState actor) => RecipeOf(actor.Kind).FromSupplies * WorkPercent(actor) / 100m;
+    // Tonnes a day that a place makes now.
+    public static decimal MakesPerDay(ActorState actor) => IsFull(actor) ? 0 : AlonePerDay(actor) + (IsBoosted(actor) ? BoostPerDay(actor) : 0);
+
+    // Tonnes a day of each supply that a place uses while it is boosted.
+    public static decimal NeedsPerDay(ActorState actor) => UsedPerTick(actor) * TicksPerDay / (decimal)Tonne;
+    // Tonnes a day of one resource that a place uses now. Of several that will do, it uses up the first one first.
+    public static decimal UsesPerDay(ActorState actor, Resource resource) =>
+        SuppliesOf(actor).Any(s => s.Use == SupplyUse.Used && s.AnyOf.First(r => actor.Stock[(int)r] > 0 || r == s.AnyOf[^1]) == resource) ? NeedsPerDay(actor) : 0;
 
     // The land that belongs to an actor. It changes only when the Wanderer moves.
     public PlaceGround GroundOf(ActorState actor)
@@ -389,6 +406,11 @@ public sealed class Industry
     // What the player can build in an empty cell, with its price in steel. It works like every other place of its kind.
     public static readonly ImmutableArray<(ActorKind Kind, int Steel)> Plans =
         [(ActorKind.Farm, 60), (ActorKind.CoalMine, 100), (ActorKind.IronMine, 100), (ActorKind.OilWell, 120), (ActorKind.Steelworks, 250)];
+
+    // Why a place stands where it does, or null for kinds that take any land, and what the ground of any place holds.
+    public string? ReasonFor(ActorState actor) => Siting.Reason(seed, land, actor.Kind, actor.X, actor.Y);
+    public string GroundAt(double x, double y) => Siting.Ground(seed, land, x, y);
+    internal string? Lacks(ActorKind kind, int x, int y) => Siting.Lacks(seed, kind, x, y);
 
     internal void Build(ActorKind kind, int x, int y, int steel)
     {

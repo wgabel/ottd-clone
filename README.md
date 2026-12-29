@@ -12,7 +12,7 @@ See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved ru
 
 On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once and starts a [new game](#rebuild-the-land) on a random map. **New game** in the menu at the top right starts another one, and `Play.cmd --seed 12345` opens a certain map. While a map is prepared, a loading screen lists each step and how long it took.
 
-Choose what the land is like with one option, for example `Play.cmd --hills many`. `--hills`, `--lakes`, `--craters` and `--rifts` take `none`, `few`, `medium` or `many`, and `--mountains` takes `flat`, `low`, `medium` or `tall`. `Play.cmd --pine` opens a line in a forest, without a goal or cargo.
+Choose what the land is like with one option, for example `Play.cmd --hills many`. `--hills`, `--ravines`, `--lakes`, `--craters` and `--rifts` take `none`, `few`, `medium` or `many`, and `--mountains` takes `flat`, `low`, `medium` or `tall`. `Play.cmd --pine` opens a line in a forest, without a goal or cargo.
 
 ## Rebuild the land
 
@@ -73,10 +73,10 @@ Mines, farms and steelworks work alone, and make more while they have supplies. 
 | Farm | 20 t | 40 t | 10 t of steel |
 | Steelworks | 4 t | 24 t | 20 t of coal and 20 t of iron or scrap |
 
-- The panel of a place shows how much it has of each supply and how long that lasts at normal speed. In closer views its name on the map shows the same.
+- While a place has all of its supplies it is boosted, and its panel says so in green. The panel shows what the place makes and uses in a day, how many days of boost its supplies are enough for, and what the boost needs. Hold the mouse over a supply to see what you get for it. In closer views the name on the map shows the supplies too.
 - Without supplies a place goes back to what it makes alone. While its storage is full it stops and uses nothing.
 - Equipment and People cards make a place produce more and use more supplies in the same measure.
-- In the terminal, `actors` shows the amounts in `stock_t`, whether each supply is `used`, `missing`, `waiting` for another one or left alone because the storage is `full`, and in `supplies_last_s` the seconds it lasts at work.
+- In the terminal, `actors` shows `boosted`, the tonnes a day that a place makes and uses now in `makes_now_t` and `uses_now_t`, the amounts in `stock_t`, whether each supply is `used`, `missing`, `waiting` for another one or left alone because the storage is `full`, and in `supplies_last_s` the seconds it lasts at work.
 
 ### The city
 
@@ -148,9 +148,13 @@ A Rift is a piece of land where the laws of nature are broken. Its ground is tor
 - The **Wanderer** comes when a Silent Rift gets its first supplies. It gives ichor for food and moves on every 60 days. Cold light holds it for longer.
 - `F11` hides the weather or the ground of Rifts. The game stays the same.
 
+### Read the land
+
+Places stand where the land suits them. Mines and wells stand on coal, iron and oil, and farms on fertile land. Cities prefer lakes and ruins, and scrap lies on old battlefields. Click a place to read why it is there, or an empty cell to read what its ground holds. The ground itself does not show it yet. In the terminal, `actor list` shows it in `stands_on`.
+
 ### Build your own places
 
-Some cells are empty. Look for the words **Empty cell** and click there to build a farm, a mine, an oil well or a steelworks with steel from your homestead. The ground is level, has room for a freight yard, and track from your homestead can reach it. It works like any other place of its kind. A few cells in high mountains are too wild for a place and have no sign.
+Some cells are empty. Look for the words **Empty cell** and click there to build a farm, a mine, an oil well or a steelworks with steel from your homestead. The ground is level, has room for a freight yard, and track from your homestead can reach it. A mine needs coal or iron in the ground and an oil well needs oil. The panel shows what is there. In the terminal, `cell list` and `land show` tell it in `ground`. It works like any other place of its kind. A few cells in high mountains are too wild for a place and have no sign.
 
 ## Use the bars
 
@@ -194,7 +198,7 @@ Click a tool again or right click the land to put it down. Each block has its ow
 | Left click with freight yards or depots | Place one, or remove the one that is there. |
 | Right click | Cancel the piece, then put the tool down. |
 | Left click without a tool | Open a place, a freight yard, a depot or a train. |
-| Drag, wheel | Pan and zoom. Drag with the middle button while you hold a tool. |
+| Drag, wheel | Pan and zoom. Drag with the middle button while you hold a tool. The scale at the lower left shows how long 10 m, 200 m or 1 km is at this zoom. It is exact from left to right. The view is tilted, so distances up and down the screen look a quarter shorter. |
 | Click a card at the left edge | Pull it out of the deck to read it. A click elsewhere folds it back. |
 | Drag a card | Play it on what lies under it. Its edge turns green over something that accepts it and red over something that does not. Equal cards lie on one another with their number. |
 | Click on the small map | Look at that part of the land. |
@@ -209,7 +213,7 @@ The keys are shortcuts and never needed.
 | `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
-| `R`, `L`, `F1` to `F11` | The options from top to bottom |
+| `R`, `L`, `F1` to `F12`, `V` | The options from top to bottom. `V` switches between textured land and the comic book |
 
 The meter in the lower left corner shows frames per second, the time for one frame and the time the graphics card needs for it.
 
@@ -238,7 +242,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 
 | Command | Behavior |
 | --- | --- |
-| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--hills`, `--lakes`, `--craters` and `--rifts` are `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
+| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--hills`, `--ravines`, `--lakes`, `--craters` and `--rifts` are `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
 | `report write FILE`, `report show FILE` | Write a report about a problem or read one. `world load` opens the game inside a report. |
 | `track build X Y X2 Y2` | Lay track in whole metres. From a junction it can [mirror the tracks](#lay-track) that join there. |
@@ -357,15 +361,21 @@ The limits are options of `world create`.
 
 The shape of the land is the puzzle of every line. **A short steep line is cheap but slow. A level one costs steel or a detour.**
 
-Gentle hills of 10 to 25 m cover most of the plain, and the valleys between them are natural routes. Choose how many a new world has with `world create --hills none`, `few`, `medium` or `many`. About 100, 60, 20 or 11% of the plain stays level. Without the option a new world has a medium amount. Lakes and places lie in the valleys.
+Gentle hills up to 30 m high lie on the plain, and the level land between them makes natural routes. Choose how many a new world has with `world create --hills none`, `few`, `medium` or `many`. About 100, 65, 40 or 12% of the plain stays level. Without the option a new world has a medium amount. Lakes lie on the level land.
 
-Large regions make some parts of the world mountainous. Each area has one of five kinds of mountains: sharp alpine peaks, low old mountains, groups of tables, steep towers or extinct volcanoes. In the middle of the largest regions stand giants. Choose the height with `world create --mountains flat`, `low`, `medium` or `tall`. The highest summits reach about 540, 990 or 1,580 m. Without the option a new world has medium mountains. Forests vary in the same way, from open plains to great forests. Pine Crossing is always flat.
+Mountains stand in long ranges with crooked crests, side ridges and single extinct volcanoes. Gaps and passes lead through them, and green foothills lie around them. About 40% of the land has neither. Choose the height with `world create --mountains flat`, `low`, `medium` or `tall`. The highest summits reach about 340, 610 or 970 m. Without the option a new world has medium mountains. Tall ones make track much harder. Pine Crossing is always flat.
 
-You can see where you can build. **Grass can be built on and bare rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. Grass and trees climb many mountains, so a line can wind up a green valley. Old mountains are green almost everywhere, while towers and high summits are bare.
+![A ravine between two lakes](docs/ravine.jpg)
+
+**Ravines** lead from the foot of the mountains out into the plain, up to 3.6 km long and about 45 m deep. Grooves notch their rocky walls and trees fill the floor. **Track goes around their ends**, like around a lake. They never cut into a mountain, and lakes, craters and places keep clear of them. Choose how many a new world has with `world create --ravines none`, `few`, `medium` or `many`. Without the option a new world has a medium amount. Flat worlds have none.
+
+You can see where you can build. **Grass can be built on and bare rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. Most slopes are green, so a line can climb them where they are gentle enough. Steep crests and high summits are bare.
 
 ![Contour lines on hills beside a railway](docs/contours.jpg)
 
-**Contour lines** show the height of the land you can build on. A thin line stands for every 2 m and a bold one for every 10 m. The closer they are, the steeper the land. Where thin lines are less than about 29 m apart, the land is steeper than the 7% that track may climb, so cross it at an angle or let the track cut into it. Dashed lines lie below the plain, in craters. The plain, rock, cuttings and banks have none. Wide views show only the bold lines. Switch them with `L` or in the options. `land show X Y` tells the exact height of one place in the terminal.
+**Contour lines** show the height of the land you can build on. A thin line stands for every 2 m and a bold one for every 10 m. The closer they are, the steeper the land. Where thin lines are less than about 29 m apart, the land is steeper than the 7% that track may climb, so cross it at an angle or let the track cut into it. Dashed lines lie below the plain, in craters and ravines. The plain, rock, cuttings and banks have none. Wide views show only the bold lines. They show while you hold a tool. `L` or the options keep them on or off. `land show X Y` tells the exact height of one place in the terminal.
+
+**Region lines** are pale and divide the land into its regions, which the terminal calls cells. Each place has a region of its own, and others are empty or a Rift. The sides are straight and the lines follow the hills. A Rift has a dark crack instead. Switch the lines with `F12` or in the options. `cell list` tells the corners in the terminal.
 
 ![A train on a line over a hill, with cuttings and banks](docs/hills.jpg)
 
@@ -379,7 +389,7 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 - A depot stands level and costs nothing.
 - Track cannot cross other track, also not at another height. There are no tunnels or bridges yet.
 
-Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--rock-slope`. The last two are the height above which alpine mountains are bare and the steepest green slope at their foot. Other land changes by the same share.
+Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--rock-slope`. The last two are the height above which mountains of medium height are bare and the steepest green slope at their foot.
 
 ### See where you can build
 
@@ -411,9 +421,11 @@ In the terminal each `land higher`, `land lower` or `land smooth` is one step, a
 
 ### Try other mountains
 
-The mountain workshop is a development tool, not a part of the finished game. Start it with `Play.cmd --mountain-workshop`, followed by `low` or `tall` for another height than medium. It opens an empty world with the design that the owner chose. The game has the same mountains in all their kinds, but 60% of its world is flat instead of 9%, and regions are 3,800 m wide instead of 3,700. One main shape decides where every mountain, its summit and the valleys around it are. Spurs run down its slopes from the main crest, with smaller ones on their sides. All other steps add detail in proportion to it.
+The mountain workshop is a development tool, not a part of the finished game. Start it with `Play.cmd --mountain-workshop`, followed by `low` or `tall` for another height than medium. It opens an empty world with **New ranges**, the mountains of the game. The other choices at the top are the older kinds that games had before 2026-12-29. One main shape decides where every mountain of theirs, its summit and the valleys around it are. Spurs run down its slopes from the main crest, with smaller ones on their sides. All other steps add detail in proportion to it.
 
-- Choose one of five kinds of mountains at the top, or all of them mixed. Kinds differ in how the main shape becomes height, in their numbers and in the color of their rock. The sliders change only the chosen kind, except for **Regions** and **Main shape**, which all have in common.
+- **New ranges** stand in long strips with crooked crests, side ridges, passes, foothills and single volcanoes. They are made only from layered noise. Their own steps are **Ranges**, **Foothills**, **Ravines**, **Volcanoes** and **Green**. Lower **Height** or raise **Distance** or **Gaps** for more room to build, and **Knots** to bunch mountains up.
+- `G` or **Gray relief** shows only light and shade on gray land, to judge its shape. Trees keep their color, so it is clearest above 1.6 km.
+- Choose one of five older kinds of mountains at the top, or all of them mixed. Kinds differ in how the main shape becomes height, in their numbers and in the color of their rock. The sliders change only the chosen kind, except for **Regions** and **Main shape**, which all have in common.
 
   | Kind | Shape |
   | --- | --- |
@@ -440,6 +452,22 @@ The crater workshop is another development tool. Games use the same craters, see
 
 - Switches, sliders, `N`, `Shift+N`, `Ctrl+S` and `Ctrl+O` work as in the mountain workshop. There is nothing to compare with.
 - The view goes up to 3.6 km from top to bottom.
+
+### Try chasms and ravines
+
+The tear workshop is a development tool too. **No game has this land yet.** Start it with `Play.cmd --tear-workshop`. It opens an empty world and shows one of two ideas, which you pick at the top.
+
+| Idea | What it shows |
+| --- | --- |
+| Torn range | A long mountain range. Peaks stand in a row, crests run down from each peak, and tears between them aim at the same peak and end on the way up. Two tears of a range are chasms without a visible bottom, and the others are overgrown ravines |
+| Crater ravines | Ravines full of trees that lead from the floor of a large crater up to the plain |
+
+- Switch **Warp** off to see the straight lines behind a range. **Bend** and **Bend size** decide how crooked it is.
+- **Into** says how far tears climb the mountain, **Amount** how many there are and **Number** how many of them are chasms.
+- Nothing can be built in a chasm. Ravines follow the rules of hills: green land yes, rock no. Raise **Sides** above about 58% and their sides turn to rock.
+- The floor of a crater ravine never climbs more than 5.5%, so track could follow it. **Level places** gives some of them room for a freight yard.
+- The other controls work as in the mountain workshop. `N` goes to another range or crater. There is nothing to compare with.
+- The view goes up to 8 km from top to bottom. Trees appear below 1.6 km.
 
 ### Design a model
 
@@ -505,7 +533,7 @@ Use full paths for both files. Agents build whole models this way with [the skil
 
 Every new world has the craters of the workshop, close together on old battlefields. Large ones are real hollows with a raised rim. **Track can cross a shallow crater but not a deep one**, because it may lie at most 6 m above the land. Steep walls are rock. Small craters are only painted. The small map shows hollows dark and the terminal shows them as `,`.
 
-Choose how many a new world has with `world create --craters none`, `few`, `medium` or `many`, or start with `Play.cmd --craters many`. Without the option a new world has a medium amount. Mountains and lakes have none.
+Choose how many a new world has with `world create --craters none`, `few`, `medium` or `many`, or start with `Play.cmd --craters many`. Without the option a new world has a medium amount. Mountains, ravines and lakes have none.
 
 ## Build around lakes
 
@@ -513,7 +541,7 @@ Choose how many a new world has with `world create --craters none`, `few`, `medi
 
 Lakes lie in gentle hollows of the plain, away from the mountains. **Nothing can be built on water.** Lay track around it, right up to the shore. There are no bridges yet. The small map shows lakes in blue and the terminal shows them as `~`. The water is clear near the shore, and waves roll to it. The wind option stops them. Reeds, irises and water lilies grow along some shores and disappear when you zoom out. All of this only changes the look.
 
-Choose how much water a new world has with `world create --lakes none`, `few`, `medium` or `many`. That is about 0, 3, 6 or 12% of the plain. Without the option a new world has a medium amount. Pine Crossing has none. A lake never lies straight between the places of your first trade.
+Choose how much water a new world has with `world create --lakes none`, `few`, `medium` or `many`. That is about 0, 2, 5 or 10% of the plain. Without the option a new world has a medium amount. Pine Crossing has none.
 
 Swamps are a kind of forest on low, wet land and often lie beside lakes. They have mud, reeds, dead trees and small brown puddles. They only change the look, so you can build there as anywhere else.
 

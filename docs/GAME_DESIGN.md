@@ -69,10 +69,10 @@ Discovery, survey knowledge, territorial permission, physical accessibility, sec
 
 Approved by the project owner on 2026-12-25 and implemented.
 
-- About 60% of the world has no mountains on average. [Gentle hills](#gentle-hills) cover most of that plain. Regions of about 11 km make some parts of the world mountainous and others almost free of mountains. One map says where whole mountain regions are and how strong they are. A second one gives every mountain its place, summit and valleys.
-- Since 2026-12-27 the owner's design from the mountain workshop is used, with five kinds of mountains, each in areas of about 8 km: alpine, old, tables, towers and volcanoes. In the middle of the largest regions stand giants. The highest summits reach about 540, 990 and 1,580 m with low, medium and tall mountains. Volcanoes are extinct.
-- The player chooses the height of the mountains when creating a world: flat, low, medium or tall. Medium is the default.
-- **Green land can be built on and rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. On alpine mountains of medium height that is about 48° at the foot, 39° at 225 m and everything above 450 m. Other kinds have limits of their own, and old mountains are green almost everywhere. The walls of craters and hills are rock from 30° on. The two always look different.
+- Mountains stand in long ranges with crooked crests, side ridges, gaps and passes. Some meet, but they leave whole regions open. Green foothills lie around them. About 40% of the land has neither. The owner approved this on 2026-12-29 in place of the five kinds of mountains that games had before.
+- They come only from layered noise. One map, `ranges`, says how close the nearest range is, and everything else that needs to know where mountains are asks for it. The numbers are the owner's from [the mountain workshop](../README.md#try-other-mountains). The highest summits reach about 340, 610 and 970 m with low, medium and tall mountains. Single volcanoes stand among them and are extinct.
+- The player chooses the height of the mountains when creating a world: flat, low, medium or tall. Medium is the default. Ranges stand at the same places in every height, and tall ones are meant to be hard.
+- **Green land can be built on and rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. On mountains of medium height that is about 63° at the foot and everything above 290 m. The walls of craters and ravines and the sides of hills on the plain are rock from 30° on. The two always look different.
 - Track may climb. The limit is 7% and is an option of the world. It may be tuned after playtests.
 - Track lies at most 6 m below or above the natural land. A cutting or bank appears by itself. Removing the track restores the land.
 - An end in open ground lies on the land and a joined end takes the height of the other track. Each piece climbs evenly.
@@ -134,12 +134,12 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
 | Player | Reads contour lines, then goes around, over or through |
 | Ends | Never |
 
-- Hills are 10 to 25 m high and 400 to 900 m across. Most slopes are 3 to 8%, so some are too steep for track to go straight up.
-- The player chooses none, few, medium or many. About 100, 60, 20 or 5% of the plain then stays level. Medium is the default. With many, about 11% stays level instead of the approved 5%, because hills also run out at shores and mountains.
-- Valley floors and level areas stay at the height of the plain. Lakes and most places are there.
-- Hills run out before shores and at the foot of mountains. Craters are cut into hills.
+- Hills are up to 30 m high, whatever the height of the mountains. The owner approved these hills from the workshop on 2026-12-29 in place of the ones before, which reached 25 m.
+- The player chooses none, few, medium or many. About 100, 65, 40 or 12% of the plain then stays level. Medium is the default.
+- Level areas stay at the height of the plain. Lakes and most places are there.
+- Hills run out before shores and go over into the foothills of the ranges. Craters and ravines are cut into them.
 - Places stand on the plain or on hills. The land below their middle may differ by 9 m, and [is made level](#a-spot-in-every-cell) when the world is created. [The buildings around it](#outskirts) follow the hill.
-- Hills may lie between the first places of a new game. Mountains, which is all land above 40 m, lakes and deep craters may not.
+- Hills, mountains, ravines, lakes and craters may all lie between the first places of a new game. The owner approved this on 2026-12-28, and ravines on 2026-12-29.
 - Pine Crossing stays flat.
 
 ### Buildable land
@@ -166,10 +166,9 @@ Approved by the owner on 2026-12-27.
 
 Approved by the owner on 2026-12-26.
 
-- A map of water lowers the plain into gentle hollows. Land below the water is a lake. All lakes have one level, and they fade out towards mountains.
+- A map of water lowers the plain into gentle hollows. Land below the water is a lake. All lakes have one level. They end where a mountain begins and may lie between foothills.
 - Nothing can be built on water: no track, depots, signals, freight yards or places. Track may reach the shore. There are no banks through shallow water.
-- The player chooses the amount when creating a world: none, few, medium or many, about 0, 3, 6 or 12% of the plain. Medium is the default.
-- The first places of a new game never have a lake straight between them, the same rule as for mountains.
+- The player chooses the amount when creating a world: none, few, medium or many, about 0, 2, 5 or 10% of the plain. Medium is the default.
 - Swamps are a look, like forests. They grow on low land where moisture is highest, often beside lakes. They do not affect the game, and anything can be built there.
 - Open water always means that nobody can build there, and mud always means that everybody can.
 
@@ -180,12 +179,51 @@ Not included: rivers, bridges, ships, fishing, water as a cargo and lakes in mou
 Approved by the owner on 2026-12-26, with the numbers the owner chose in the workshop.
 
 - Every new world has craters 65 to 400 m wide, close together on old battlefields and rare elsewhere. The player chooses none, few, medium or many. Medium is the default, few is half and many is one and a half times as many.
-- They lie where the workshop has them, but mountains and lakes take precedence. A crater runs out at the foot of a mountain and at a shore. Pine Crossing has them too, and its railway crosses them on banks and in cuttings.
+- They lie where the workshop has them, but mountains, ravines and lakes take precedence. A crater runs out at the foot of a mountain, at a ravine and at a shore. It may lie between foothills. Pine Crossing has craters too, and its railway crosses them on banks and in cuttings.
 - They are real land, and building follows the same rules as on hills. Steep walls are rock, track climbs at most 7% and lies at most 6 m below or above the land.
-- Places stand on level ground, and no deep crater lies straight between the first places of a new game.
+- Places stand on level ground.
 - Small craters of 4 to 36 m are painted on the ground and never affect the game.
 
 Not included: water or wrecks in craters and new impacts during a game.
+
+### Ravines
+
+Approved by the owner on 2026-12-29. The numbers may be tuned after playtests.
+
+| Field | |
+| --- | --- |
+| Part of | World |
+| Purpose | Make a way across the plain a choice between two ends |
+| Is | A deep cut that leads from the foot of the mountains into the plain |
+| Begins | With the world, from its seed |
+| Has | The amount, chosen when creating a world |
+| Changes | The height of land, which Track reads |
+| Player | Lays track around its ends |
+| Ends | Never |
+
+- **Ravines never change a mountain.** They begin at its foot, where it is about 1.5 m high, and lead away from it. They end before the next one.
+- They wind for up to 3.6 km and are mostly 30 to 50 m deep. About half of them fork.
+- Grooves run down the walls and notch the rim, up to about 70 m back into the plain. The owner found the first edges too smooth on 2026-12-29. Small random nicks along the edge are only a look, because the land of the rules has a corner every 8 m.
+- They are real land with the usual rules. Their walls are mostly rock, and track lies at most 6 m from the land, so it goes around the ends. Trees and ferns on the floor are only a look.
+- The player chooses none, few, medium or many. Medium is the default. A world with fewer has some of the same ravines and no others. Flat worlds and Pine Crossing have none.
+- They end before lakes. Craters and places keep clear of them. The check that every place [can be reached](#cells) sees them like any other land.
+
+Not included: bridges, water in ravines and a level way along the floor.
+
+### Chasms and ravines
+
+**No game has these yet**, apart from the ravines [of the plain](#ravines). The owner approved the rules for craters on 2026-12-28 as a starting point, together with a [workshop](../README.md#try-chasms-and-ravines) to choose the numbers.
+
+Around craters:
+
+- Only craters wider than about 250 m can have ravines, and only some of them do. Each has 2 to 5.
+- Ravines are real land with the usual rules for building. Their thick vegetation is only a look, like forests.
+- They end before lakes, mountains and the ground of places.
+- They belong to the amount of craters, so there is no option of their own.
+
+In mountains, by an idea of the owner whose sketch the owner found good: a long range bent by one warp, with crests that meet at its peaks. Chasms and ravines follow the same lines and end about half way up.
+
+Proposals that the owner has not decided: such a range as a sixth kind of mountain, how many of its tears are chasms, and that nothing can be built in a chasm. The owner may later want an actor that lives in a ravine.
 
 ### Beaches and dunes
 
@@ -203,7 +241,7 @@ Approved by the owner on 2026-12-28, who asked to build as much as possible at o
 
 **Story.** Titans were far too heavy to walk. Ichor let them ignore the laws of nature. In the last battle they pushed too hard, the laws broke, and the land cracked like a pane of glass. All Titans stopped on that day. A **Rift** is a piece of land where the laws are still broken.
 
-**Shape.** The world is divided into [cells](#cells). In a new world with a medium amount seven of them are Rifts, more often on old battlefields. The first trade never has to cross one.
+**Shape.** The world is divided into [cells](#cells). In a new world with a medium amount seven of them are Rifts, more often on old battlefields. The straight way from the homestead to its closest coal mine never crosses one.
 
 Every Rift is in one of three states:
 
@@ -248,7 +286,9 @@ Every Rift is in one of three states:
 - Some cells are empty. A Rift is always one of them. In the others the player can [build places](#places-of-the-player).
 - Cells differ in size. Two middles are at least 800 m apart, so none is tiny. Chance moves many farther apart, up to 1500 m.
 - Cells are laid first, and then every cell gets [a spot for a place](#a-spot-in-every-cell). That spot can be anywhere in the cell. The places of a new world are put on such spots.
+- **Places spread out.** Approved by the owner on 2026-12-28. The homestead gets a random cell with good land. Then each kind in turn looks at the half of the free cells that lies farthest from all places so far and takes the one [that suits it best](#why-a-place-is-where-it-is). The first coal mine takes the best of the three cells closest to the homestead. The owner approved this looser rule on 2026-12-28. The economy may have to follow, because first lines are longer.
 - The middles are saved with the world. The sides follow from them.
+- [Lines on the land](VISUAL_STYLE.md#region-lines) show the sides. Approved by the owner on 2026-12-28.
 
 #### A spot in every cell
 
@@ -267,7 +307,7 @@ Approved by the owner on 2026-12-28. All numbers may be tuned after playtests.
 | Ends | Never |
 
 - **The spot can be anywhere in the cell**, at least 100 m from its sides. The spots of two cells are at least 520 m apart, so the grounds of two places never meet.
-- The world tries random spots and takes the first good one. A good one differs by at most 9 m over the 90 m below the middle of a place and has nearly level land for a freight yard beside it.
+- The world tries random spots. The homestead takes the first good one and every other cell the one [that the land suits best](#why-a-place-is-where-it-is). A good one differs by at most 9 m over the 90 m below the middle of a place and has nearly level land for a freight yard beside it.
 - **A cell without a good spot is repaired.** The land is made level where that moves the least earth, for a place and one yard.
 - **Every spot can be reached from the homestead.** The world checks that on a grid of 40 m for all cells at once. Where no track could climb, it makes a pass: a gentle valley along the easiest way, at most 5% steep, 35 m deep and 3 km long.
 - The ground below every place is level. The hill is cut on its high side and filled on its low side, and eases into the land around it.
@@ -284,6 +324,7 @@ Not included: bridges, tunnels and moving a place later.
 #### Places of the player
 
 - A click on the spot of an empty cell offers a farm (60 t of steel), a coal or iron mine (100 t), an oil well (120 t) or a steelworks (250 t). "Empty cell" is written there.
+- **Mines need coal or iron in the ground below them, and wells need oil.** Farms and steelworks can stand in any empty cell. The panel shows what the ground holds. Approved by the owner on 2026-12-28.
 - It stands on that spot, which is level from the start. Land that the player shaped there, track or freight yards can be in the way.
 - It works like every other place of its kind. It trades, uses supplies, takes cards and can offer contracts.
 - It cannot be removed.
@@ -443,7 +484,54 @@ A city starts with 200 people who feed themselves. Every 100 further people use 
 
 An amenity stays once built. Without supplies it stands idle and the additional people slowly leave, down to the first 200.
 
+### Why a place is where it is
+
+Approved by the owner on 2026-12-28 as the first of three stages. All numbers may be tuned after playtests.
+
+| Field | |
+| --- | --- |
+| Name | Riches |
+| Part of | World |
+| Purpose | Give every place a reason to be where it is |
+| Is | Coal, iron, oil and fertile land in the ground |
+| Begins | With the world, from its seed |
+| Has | Nothing that is saved |
+| Changes | Where places stand, and where the player can build mines and wells |
+| Player | Reads in the panel of a cell what its ground holds, and builds mines there |
+| Ends | Never |
+
+The land comes first and places follow. Riches cover larger areas than the places, so there is also iron without a mine.
+
+**The ground does not show riches yet.** The owner rejected the first paint on 2026-12-28: fields looked like bricks, black spots for coal were messy, and all of it was too strong. A subtler way needs its own approval.
+
+| Place | Looks for |
+| --- | --- |
+| Coal mine | Coal, and a slope |
+| Iron mine | Iron, and a slope |
+| Farm | Fertile land, and level land |
+| City | A lake shore, and ruined land |
+| Steelworks, engine works | Ruined land, and level land |
+| Scrap pile, wreck | An old battlefield, and ruined land |
+| Oil well | Oil, and dry land |
+
+- Every kind gives a piece of land a score from 0 to 1 by the same formula. Only the weights differ.
+- If nothing suits well, the best of what is there counts. Every world still gets all its places.
+- Iron is more common near ranges of mountains. Fertile land is moist and low, never on rich coal or iron, and forests end there.
+- The panel of a place shows its reason, such as "Iron vein at the foot of a hill".
+- Every panel tells what the ground holds from the start. Hidden deposits for prospecting cards may follow.
+
+Chosen while building, for the owner to review:
+
+- Each kind of riches covers about a fifth of the land.
+- Every cell has only one spot. Coal, iron, oil and fertile land decide where it is, and ruins, shores and battlefields only where there are none of them. A city can therefore stand farther from a lake than its cell would allow.
+- A cell whose land has to be repaired still takes the spot that needs the least work.
+- Without craters nobody sees old battlefields, so scrap piles and wrecks look only for ruins.
+
+Next stages, which the owner has seen but which each need their own approval: small rocky hills where iron is rich, then wider fields around farms and mines that face away from their hill. Not included: deposits that run out, output that depends on the land, and new kinds of places.
+
 ### How actors are generated
+
+**[Why a place is where it is](#why-a-place-is-where-it-is) replaces the rules for placing below.**
 
 Actors are placed once from the world seed and then saved. The first scenario was planned with about 5 cities and 25 other sites in 10 by 10 km, which a scenario can change. The new chains need about 50 other sites, so the size of the region has to be decided again. Cities are at least 2.5 km apart and prefer ruined land. Every other site tries several random places and takes the best one: farms on moist open land, sawmills by forest, steelworks in ruins. Only a minimum distance between actors is kept. Names and starting stats are drawn within a range for each kind. Empty worlds without actors stay available.
 
@@ -552,7 +640,7 @@ Approved by the project owner on 2026-12-26 and implemented as [sprint 2](ROADMA
 The main loop is to fetch a resource from a producer and decide what to do with it: trade it, build with it or store it for later.
 
 - **Nothing is free.** A producer hands over goods only for goods that it needs, at a fixed price and on the spot. A place keeps what it was given and uses it as [supplies](#supplies). What it cannot pay for stays on the train.
-- **Start.** The player has a depot, a piece of track, a train and a [homestead](#homestead) with some food, coal, steel and scrap. About 300 m of old track pass it towards the first coal mine, with a freight yard at the homestead and a depot at each end. The homestead grows a little food for nothing, so a mistake costs time and never the game.
+- **Start.** The player has a depot, a piece of track, a train and a [homestead](#homestead) with some food, coal, steel and scrap. About 300 m of old track pass it towards the closest coal mine, with a freight yard at the homestead and a depot at each end. The homestead grows a little food for nothing, so a mistake costs time and never the game.
 - **Freight yards** store the player's goods. Payment without a suitable wagon waits there. Nothing is built with these goods until they are at the homestead.
 - **Producers.** Mines produce without end. Scrap piles and wrecks run out and disappear.
 - **Wagons.** Each kind carries only its own goods.
@@ -586,7 +674,7 @@ Approved by the owner on 2026-12-27 and implemented. It joins the player's farm 
 - Several freight yards on its ground share its goods.
 - It asks for no contracts.
 - The scrap yard starts with 30 t of scrap and makes no more.
-- The old track leads to the first coal mine. If the land does not allow it, the track takes the closest direction that works.
+- The old track leads to the coal mine, which is the closest place. If the land does not allow it, the track takes the closest direction that works.
 - For testing, a button adds 100 t of everything. It must be removed before the final game.
 
 This detail came up while building it. The owner has not confirmed it yet:
@@ -617,7 +705,7 @@ Approved by the owner on 2026-12-27 and implemented. Before that only the steelw
 - At full output, a mine and a farm use exactly as much as the player pays for that output.
 - A place whose storage is full stops and uses nothing. One that needs two supplies uses neither while one is missing.
 - Cards raise the output and the use of supplies by the same percentage.
-- The panel shows the amount and the time at normal speed. The name on the map shows them in closer views.
+- A place that has all of its supplies is **boosted**. Its panel shows production, consumption, the days of boost that the supplies are enough for, and what the boost needs. The owner approved this panel on 2026-12-28. The name on the map shows the supplies in closer views.
 - Scrap piles and wrecks make nothing, so what they are given is only the price. The city shows [its needs](#people) instead.
 
 #### Contracts

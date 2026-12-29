@@ -22,10 +22,13 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
 {
     // The ground is level this far from the middle of track. Then it leans until it meets the land, and after Steep metres
     // it becomes a wall, so that it always meets the land within Reach.
+    // How deep a nick in the edge of a ravine is, in metres.
+    private const double Nicked = 13;
     private const double Shoulder = 4, Lean = 0.8, Steep = 10, Wall = 20;
     public const double Reach = Shoulder + Steep + 4;
     public Relief Land { get; } = land;
-    // Gullies would tear the low walls of a crater apart, so craters have none.
+    // Gullies would tear the low walls of a crater and the edges of a chasm apart, so both have none.
+    // The high walls of ravines have them, which gives their edge small nicks.
     private readonly Erosion erosion = new(land, gullies);
     private Erosion? smooth;
     private readonly Terraces? terraces = places == null || places.Plots.IsEmpty ? null : new(places);
@@ -46,11 +49,15 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
         if (natural.Rock)
         {
             double t = Math.Min(1, (natural.Bare - 1) / 0.3), share = t * t * (3 - 2 * t);
-            double shape = (Land.Cratered(x, y) ? smooth ??= new(Land, GullyRecipe.Game with { Gullies = false }) : erosion).Height(x, y, out large, out small);
+            double shape = (Land.Cratered(x, y) && !Land.InRavine(x, y) || Land.Dark(x, y) > 0 ? smooth ??= new(Land, GullyRecipe.Game with { Gullies = false }) : erosion).Height(x, y, out large, out small);
             natural = natural with { Height = natural.Height + (Math.Max(Math.Min(0, natural.Height), shape) - natural.Height) * share };
             large = new(large.Across * share, large.Down * share);
             small = new(small.Across * share, small.Down * share);
         }
+        // Nicks in the edge of a ravine are too small for the land of the rules, which has a corner every 8 m. LandMesh divides the squares
+        // that have any. The border of rock moves only where the land is almost too steep anyway.
+        double nick = natural.Water ? 0 : Land.Nick(x, y);
+        if (nick > 0) natural = natural with { Height = natural.Height - Nicked * nick, Bare = natural.Bare is > 0.4 and <= 1 ? natural.Bare + 0.7 * nick : natural.Bare };
         if (Land.IsFlat) return new(natural.Height, natural.Bare, false);
         var (wall, stepped) = (false, false);
         if (terraces != null && !natural.Rock && !natural.Water)
@@ -101,7 +108,8 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
 
 // A corner of the drawn land. The normal is that of the smooth land. Foot is how deep the place lies below its
 // surroundings and Scorch how burnt it is, both from 0 to 1. Crater tells that the place is no mountain.
-public readonly record struct LandCorner(double X, double Y, double Height, double NormalX, double NormalY, double Bare, bool Dug, double Foot, Gully Large, Gully Small, double Scorch, bool Crater, RockMix Rocks);
+// Dark is how far down a chasm it lies, from 0 to 1.
+public readonly record struct LandCorner(double X, double Y, double Height, double NormalX, double NormalY, double Bare, bool Dug, double Foot, Gully Large, Gully Small, double Scorch, bool Crater, RockMix Rocks, double Dark);
 
 // Triangles of one square window of raised land. Flat land has none, because clients draw it as one plane.
 public sealed class LandMesh
@@ -147,7 +155,7 @@ public sealed class LandMesh
             LandPoint a = Corner(x, y), b = Corner(x + Cell, y), c = Corner(x, y + Cell), d = Corner(x + Cell, y + Cell);
             bool stone = a.Rock || b.Rock || c.Rock || d.Rock;
             // Squares near track are divided, so that cuttings and banks have their shape.
-            int part = ground.Near(x + Cell / 2, y + Cell / 2, Earthworks.Reach + Cell * 0.7072) ? 1 : stone || ground.Stepped(x + Cell / 2, y + Cell / 2, Cell * 0.7072) ? rock : Cell;
+            int part = ground.Near(x + Cell / 2, y + Cell / 2, Earthworks.Reach + Cell * 0.7072) ? 1 : stone || Notched(x, y) || ground.Stepped(x + Cell / 2, y + Cell / 2, Cell * 0.7072) ? rock : Cell;
             bool level = part == Cell && a.Height == 0 && b.Height == 0 && c.Height == 0 && d.Height == 0;
             // Level squares in a row are one.
             int end = level ? x + Cell : x;
@@ -169,6 +177,13 @@ public sealed class LandMesh
             }
         }
 
+        // Whether one of the small squares would have a nick. A neighbour asks the same corners, so no gap opens between two squares.
+        bool Notched(int x, int y)
+        {
+            if (!land.Torn(x + Cell / 2, y + Cell / 2, Cell)) return false;
+            for (int v = 0; v <= Cell; v += rock) for (int u = 0; u <= Cell; u += rock) if (land.Nick(x + u, y + v) > 0) return true;
+            return false;
+        }
         LandPoint Corner(int x, int y) => land.Corner(x >> 3, y >> 3);
         int Put(int x, int y)
         {
@@ -179,18 +194,19 @@ public sealed class LandMesh
             double height = here.Height;
             // Meets squares with longer edges without a gap.
             int dx = x & (rock - 1), dy = y & (rock - 1);
-            bool fine = here.Bare > 1 || here.Stepped;
+            double nick = land.Nick(x, y);
+            bool fine = here.Bare > 1 || here.Stepped || nick > 0;
             if (fine && x % Cell == 0 && dy != 0) height = High(x, y - dy) + (High(x, y - dy + rock) - High(x, y - dy)) * dy / rock;
             if (fine && y % Cell == 0 && dx != 0) height = High(x - dx, y) + (High(x - dx + rock, y) - High(x - dx, y)) * dx / rock;
             var (sx, sy, foot) = Facts(x, y);
             if (fine)
             {
-                double share = here.Stepped ? 1 : Math.Min(1, (here.Bare - 1) / 0.25);
+                double share = here.Stepped ? 1 : Math.Min(1, Math.Max((here.Bare - 1) / 0.25, 3 * nick));
                 var (fx, fy) = Lean(x, y, rock);
                 (sx, sy) = (sx + (fx - sx) * share, sy + (fy - sy) * share);
             }
             (Top, Low) = (Math.Max(Top, height), Math.Min(Low, height));
-            Corners.Add(new(x, y, height, -sx, -sy, here.Bare, here.Dug, foot, large, small, land.Scorch(x, y), land.Cratered(x, y), land.Rocks(x, y)));
+            Corners.Add(new(x, y, height, -sx, -sy, here.Bare, here.Dug, foot, large, small, land.Scorch(x, y), land.Cratered(x, y), land.Rocks(x, y), land.Dark(x, y)));
             if (usual) known[slot] = Corners.Count; else close[(x, y)] = Corners.Count;
             return Corners.Count - 1;
         }

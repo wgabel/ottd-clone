@@ -4,7 +4,6 @@ shader_type spatial;
 render_mode cull_disabled, depth_draw_never, ambient_light_disabled, specular_disabled, skip_vertex_transform, fog_disabled;
 #include "brush.gdshaderinc"
 #include "shine.gdshaderinc"
-uniform vec3 sun;
 varying vec2 along;
 varying flat float width;
 varying flat float seed;

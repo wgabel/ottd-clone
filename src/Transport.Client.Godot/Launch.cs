@@ -22,16 +22,18 @@ public partial class Main
         static float Number(string text) => float.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
         uint? seed = After("--seed") is { } given ? uint.Parse(given) : null;
         // What new worlds are like: --mountains flat, low, medium or tall, and none, few, medium or many for the others.
-        (mountains, hills, lakes, craters, riftAmount) = (After("--mountains") ?? mountains, After("--hills") ?? hills, After("--lakes") ?? lakes, After("--craters") ?? craters, After("--rifts") ?? riftAmount);
+        (mountains, hills, ravines, lakes, craters, riftAmount) = (After("--mountains") ?? mountains, After("--hills") ?? hills, After("--ravines") ?? ravines, After("--lakes") ?? lakes, After("--craters") ?? craters, After("--rifts") ?? riftAmount);
 
-        // Development tools: --mountain-workshop low, medium or tall, and --crater-workshop. --design FILE starts from a saved design.
+        // Development tools: --mountain-workshop low, medium or tall, --crater-workshop and --tear-workshop. --design FILE starts from a saved design.
         string? shop = OS.IsDebugBuild() ? After("--mountain-workshop") : null;
         bool shells = OS.IsDebugBuild() && args.Contains("--crater-workshop");
-        if (shop != null || shells)
+        bool tears = OS.IsDebugBuild() && args.Contains("--tear-workshop");
+        if (shop != null || shells || tears)
         {
             await Dress(this.shown);
-            OpenWorkshop(shells ? WorkshopKind.Craters : WorkshopKind.Mountains, shells ? Mountains.Flat : Enum.Parse<Mountains>(shop!, true), seed ?? Seed);
+            OpenWorkshop(tears ? WorkshopKind.Tears : shells ? WorkshopKind.Craters : WorkshopKind.Mountains, shells || tears ? Mountains.Flat : Enum.Parse<Mountains>(shop!, true), seed ?? Seed);
             if (After("--design") is { } design) OpenDesign(design);
+            if (args.Contains("--gray")) ToggleGray();
         }
         else if (After("--open") is { } file) await ReadGame(file);
         // The forest line as a world to play in.
@@ -40,6 +42,8 @@ public partial class Main
 
         // Nothing has colors yet if the file could not be opened.
         await Dress(this.shown);
+        // For pictures of the old look: --look comic.
+        if (After("--look") == "comic") { textured = false; Tint(); }
         if (After("--style") is { } style) Wear(Enum.Parse<MapStyle>(style, true));
         if (args.Contains("--overview")) ShowAll();
         // For pictures of a later moment: --ticks N.

@@ -10,6 +10,15 @@ Each map has one of three color styles. The [color principles](COLORS.md) descri
 
 The last picture is the map of moisture on `F9`, not the normal look.
 
+**The look is changing.** On 2026-12-28 the owner gave pictures of Humankind and Age of Wonders: Planetfall as the example and said that the comic look may go. The new look comes in steps, and each needs its own approval:
+
+1. Land, rock, light and water. Approved and built for Autumn steppe with textures, see [Textured land](#textured-land). A first version as an oil painting was rejected.
+2. Shapes of cliffs, and dense forests.
+3. Fields with hedges, places, and subtle signs of coal and iron.
+4. Trains and buildings without ink. After this the comic look is removed.
+
+Until then the rules for the comic look hold for everything that a step has not reached, and for the other two styles.
+
 ## The five principles
 
 1. **Hide the hard edge of 3D.** Models are simple. Pen strokes, brushed borders and uneven shapes make them look organic.
@@ -63,6 +72,28 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Trees differ in size, which the owner asked for on 2026-12-27. Forests have old parts with tall trees and young parts with low ones, about 110 m across, and neighbors differ too. Edges and clearings are mostly saplings with a few tall trees between them. On green mountains they get smaller and rarer towards the tree line.
 - The floor of a forest gets dark as the view gets wider, because the shadows between trees are lost there. It follows the same map as the trees, so forests stay dark masses with light clearings. Close views do not change.
 
+### Textured land
+
+![The edge of two countries, a farm, a meadow at a forest and table mountains of the workshop](textures.jpg)
+
+Approved by the owner on 2026-12-29, who also made the textures. It replaces the oil painting of 2026-12-28, which the owner rejected.
+
+- The land is made of painted textures with bumps, like in large games. Only Autumn steppe has them so far. `V` switches to the comic look, and `--look comic` starts with it.
+- The maps of the world decide what kind of ground a place has: dry meadow, green meadow, parched land, bare earth, forest, swamp, shore or stones.
+- Each kind is a **family** of textures: a main one, a companion in patches of some 30 m, and small accents. Accents fade out in wide views, so that the network stays readable.
+- **Countries** are large parts of the world whose open land has families of its own: golden steppe and green plains with turquoise patches. One country stretches over several regions. The map `country` decides where they lie. Forests, shores and rock are the same in both. Only the picture knows about countries.
+- **Textures never meet in a hard line.** Every border is wide and torn by noise of several sizes, and what stands higher in a texture shows first, so grass reaches between stones. From afar textures only fade into each other. The owner asked for this. Never blend with a cut-off.
+- Only the border of bare rock stays narrow, because nothing can be built there. The water line is exact.
+- Trees never stand on salt or bare earth. Swamps are patches of mud between wet meadows.
+- Most mountains are slate or limestone, each over a large area. Tables, which only the mountain workshop still has, have level layers of red rock. Volcanoes are basalt, and alpine summits have pale ash.
+- All textures lie in the same light. Red ones are toned down, because red means stop. Bumps on flat land stay small and never look like hills.
+- The sun is low and warm, and shade is blue. Blue haze lies over the far side of wide views. Water is turquoise at the shore and blue-green in the deep.
+- Ground of places, Rifts and old roads keep their old patterns for now, with softer edges.
+
+`terrain.gdshaderinc` chooses and mixes the textures for each pixel, so nothing is stored and every random world gets its own mix. `Terrain.cs` lists them with their size and tint and prepares them on a worker while the first world loads. The files are in `terrain/`. Bare earth follows the chance of earth in the soil sheet softly instead of the splats, so it is the one place where the picture does not show exactly what `Surface.cs` says.
+
+To add a texture, put `name.webp` and `name-tilt.webp` with 512 by 512 pixels in `terrain/`. The first holds the color and in alpha the height, with a middle of one half and a spread of 0.16. The second holds the normal map in red and green, with green up. Then add it at the same place in `Terrain.cs` and `terrain.gdshaderinc`. Large drawn shapes repeat visibly, so avoid them. `snow`, `ice`, `mineral-plain` and `anthracite` are not used yet.
+
 ### Hills and mountains
 
 ![Mountains in the three styles](mountains.jpg)
@@ -70,7 +101,7 @@ The last picture is the map of moisture on `F9`, not the normal look.
 - Bare rock means that nothing can be built there, and grass means that it can. Never draw one as the other. The border follows the rules of the game and only its edge is brushed.
 - Rock looks carved by water. Gullies run down the slope, small ones join large ones, and rounded ridges stand between them. The owner chose the mountains of the game Songs of Silence as the example. Grass hills are round, with pen strokes down the shaded side and light ones towards the sun.
 - Ink lies in the bottom of the gullies, in lines that swell and thin out on the way down. Never draw ink along the edges of triangles, and never show the triangles themselves. Brush strokes run down the slope too.
-- Tables, towers and volcanoes have rock of their own color, from `Palette.cs`. That of tables lies in level stripes. Where two kinds meet, their colors lie beside each other in dabs. Only alpine summits have ash.
+- Tables, towers and volcanoes have rock of their own color, from `Palette.cs`. In games only volcanoes are left of these. The rock of tables lies in level stripes. Where two kinds meet, their colors lie beside each other in dabs. Mountains in games have no ash on their summits, no drawn gullies and only a little ink, like the ranges the owner chose in the workshop.
 - Rock is warm where the land is dry and cool where it is wet. The foot of a cliff is darker. The highest summits are covered with pale ash, which reaches farther down on ridges than in gullies.
 - Cuttings and banks show bare earth. A steep wall divides neighbouring tracks at different heights.
 - Land that the player shaped with the brush looks like the natural ground around it, with the same paint, light and contour lines. Never paint it as bare earth, because large brown patches hid its shape. The owner decided this on 2026-12-27.
@@ -85,7 +116,18 @@ Approved by the owner on 2026-12-26.
 - The plain, bare rock, water, cuttings and banks have none.
 - They have one dark color in light and shade, made from the deep tone of the map style. Track, trains and signals lie over them.
 - Wide views lose the thin lines first. Thin lines also fade where they would run into each other.
-- They are on at the start. `L` and the options switch them. `contoured` in `ground.gdshader` draws them from the height of the land.
+- They show only while the player holds a tool, and in workshops. The owner approved this on 2026-12-28. `L` and the options also keep them on or off. `contoured` in `ground.gdshader` draws them from the height of the land.
+
+### Region lines
+
+Approved by the owner on 2026-12-28, who gave a picture of Humankind as the example.
+
+- A line runs along every side between two [cells](GAME_DESIGN.md#cells), also where the outermost ones end. It is plain and unbroken. The owner rejected dashes and a highlight for one region.
+- Sides are straight, exactly as in the rules. The lines follow the relief of the land like contour lines and are always equally wide on the screen.
+- They are wide and quiet: about 5 pixels on a screen 1080 pixels high, and the land shows through. The owner found the first ones, thin and opaque, too strong. The owner also rejected a dark edge along them.
+- They are pale cream, the same in every map style and in light and shade. Unlike contour lines they also cross rock, water, cuttings and banks. Track, trains and signals lie over them.
+- A Rift keeps its dark crack and gets no line. If the ground of Rifts is hidden, the line takes its place.
+- They are on at the start. `F12` and the options switch them. `bordered` in `ground.gdshader` draws them and `RegionLines.cs` tells it where cells are.
 
 ### Lakes and swamps
 
@@ -168,6 +210,7 @@ The owner asked for one uniform interface on 2026-12-26, gave mockups for it and
 - The stops of a route hang on a dark red line with their numbers. A small arrow between them shows the way and a dotted line leads from the last one back to the first. The owner asked for this on 2026-12-27 and rejected a schematic map of the line in the train window.
 - A window is light paper that fades into the land until nothing is left. It has a large picture at the left and its words at the right. It does not follow the place it is about.
 - Text in windows has distinct kinds: a large serif name, a spaced narrow line below it, narrow text for facts and serif italics for remarks.
+- The panel of a place that makes goods has little text: a block for production, one for consumption and a box for the boost. Each good has its amount, its change in a day and a bar. Supplies have no limit, so their bars are full at 200 t like the storage. A green tag says "Boosted!". Prices are hints on the supplies. The numbers of places are not shown. The owner asked for this on 2026-12-28.
 - The bar at the top is a light gray strip with small icons and small text. The one at the bottom is dark mist without an edge.
 - The hand is a deck folded at the left edge of which only a strip shows. A click pulls one card out. Cards have a slight light edge and pictures in the same washed out colors.
 - The pictures of windows and cards in `pictures/` are placeholders, cut from the mockups. Animated smoke is paused.
@@ -176,11 +219,13 @@ How it is built:
 
 - Everything is built from the same parts. If one is missing, extend it instead of making another.
 - `Ui.cs` holds the colors, fonts, themes and kinds of text. `Ui.Mist` makes every background that fades. `Ui.Pin` fixes a control to an edge of the screen.
-- `Pictures.cs` holds every icon, also those of goods and cards. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars. Icons are made for the dark, so on paper they stand on a dark disc.
+- `Pictures.cs` holds every icon, also those of goods and cards. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars. Icons are made for the dark, so on paper they stand on a dark disc, and goods also in the bar at the top.
+- The icons of goods are the owner's line icons, chosen on 2026-12-28. They lie in `pictures/` as white files named `goods-*.webp`, and `Pictures.cs` gives each its tint.
 - `IconButton.cs` is the only button with an icon: round in bars, square in windows and a row in menus and in the bar at the top. What is chosen or open is gold.
 - `PopupWindow` is every window, menu and message. Set `Title`, `Subtitle` and `Image` and fill `Body`. Paper windows open at the same place, one at a time. Menus and messages are dark mist. All of them fit their content and scroll when they are too tall.
 - `RouteList.cs` draws the line of a route and the blocks of its stops. `Ui.Choice` is one of several answers, and `Ui.Strip` the background of what matters most in a window. A window folds its picture away with `ShowsPicture` while the player chooses something on the map.
 - `TrainStrip.cs` draws a train from the side in its window. It uses the models of the map in a small world with a sun of its own, and draws them again only when something changes. It shows only what is not scrolled away, because a train can be very long.
+- `ScaleBar.cs` shows a round distance in metres or kilometres at the lower left. It follows the zoom. The owner asked for it on 2026-12-28.
 - `SlideMenu` is a vertical list of small buttons. A menu with tools stays open while the player holds one of them.
 - `SlideBar` is a bar whose buttons slide out menus. It shows one hint where it covers no button.
 - `LoadingScreen.cs` covers everything while a world is prepared, at the start, for a new game and for a save. Each step has a line with the time it took and a total stands below them. It closes by itself and writes the times to the log of the game. The owner approved this on 2026-12-27. Pictures made with `--write-movie` skip it.
@@ -193,6 +238,8 @@ Do not bring these back without asking the owner.
 
 | Idea | Why it was rejected |
 | --- | --- |
+| Land as an oil painting with visible brush strokes | The owner rejected it on 2026-12-29 and chose textures instead |
+| Black spots for coal, solid red soil for iron and brick-like lines of old fields all over the land | Messy and far too strong. The owner rejected it on 2026-12-28 and wants something more subtle |
 | Ground of places that ends at a clear border with a thin line | It looked cut off |
 | Brush strokes on the ground that bend and flow | They looked like hills and valleys on flat land |
 | Rays of light below openings in the clouds | Two versions did not look good. The owner paused the idea on 2026-12-25 |
@@ -214,7 +261,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `YardModels.cs` | Freight yards with their goods, loading floors and stop boards |
 | `ActorModels.cs` | The drawings of actors and of the buildings around them |
 | `ActorGround.cs` | The worn ground around actors, as one small picture for each kind that `ground.gdshader` reads |
-| `Workshop.cs` | The panel of both workshops for land. `MountainDesign.cs` and `CraterDesign.cs` hold their steps and sliders |
+| `Workshop.cs` | The panel of all workshops for land. `MountainDesign.cs`, `CraterDesign.cs` and `TearDesign.cs` hold their steps and sliders |
 | `ModelsConceptTool.cs`, `ConceptPanels.cs`, `Concept.cs`, `ConceptMesh.cs`, `Flow.cs`, `ConceptSheet.cs`, `ActorMaker.cs`, `ActorStyles.cs`, `ConceptPaint.cs` | [The models concept tool](../README.md#design-a-model), a scene of its own for concepts of models. It shows plain colors, or clay without one, and none of the comic look |
 | `Ui.cs`, `Pictures.cs`, `IconButton.cs`, `PopupWindow.cs`, `SlideBar.cs`, `RouteList.cs`, `TrainStrip.cs` | The shared parts of the [interface](#interface) |
 | `GameBar.cs`, `TopBar.cs`, `CardTable.cs` | The two bars and the cards of the player |
@@ -227,6 +274,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `shaders/paint.gdshader` | Two tones, materials and painted highlights |
 | `shaders/ink.gdshader`, `glint.gdshader` | Pen strokes and light strokes on metal |
 | `shaders/ground.gdshader`, `land.gdshaderinc` | The painted ground |
+| `shaders/terrain.gdshaderinc`, `Terrain.cs`, `terrain/` | The land from textures |
 | `shaders/contact.gdshader`, `carried.gdshader` | Ambient occlusion of the map and of vehicles |
 | `shaders/brush.gdshaderinc` | Noise, paper grain and the light below clouds |
 | `shaders/haze.gdshader`, `wind.gdshaderinc` | Haze and wind |
@@ -240,13 +288,15 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 ### Draw the land
 
 - `Relief.cs` in Transport.World gives the height and how bare a place is. `Earthworks.cs` in Transport.Presentation adds cuttings and banks and makes the triangles of a tile. Land that can be built on has the same triangles as in the rules. Rock has smaller ones, every 2 m in close views and every 4 m in views wider than 500 m.
-- The numbers behind the mountains of the game are in `Massifs.cs` and `MountainKinds.cs` for the land, `GullyRecipe` in `Erosion.cs` and `RockPaint` in `Workshop.cs`. They are the design that the owner chose in [the mountain workshop](../README.md#try-other-mountains). Spurs follow the slope in the way of `Erosion.cs`, but belong to the land. The owner found details that ignore the slope unnatural, so ridges, crags, grooves and ledges are gone. New land moves the mountains of every world, so raise the save version.
+- The numbers behind the mountains of the game are in `Ranges.cs` for the land and `RockPaint` in `Workshop.cs`. They are the design that the owner chose in [the mountain workshop](../README.md#try-other-mountains). The older kinds there use `Massifs.cs`, `MountainKinds.cs` and `GullyRecipe` in `Erosion.cs`. Spurs follow the slope in the way of `Erosion.cs`, but belong to the land. The owner found details that ignore the slope unnatural, so ridges, crags, grooves and ledges are gone. New land moves the mountains of every world, so raise the save version.
 - `Erosion.cs` in Transport.Presentation carves the gullies. It is a formula of the place, only for pictures, and the rules never read it. Small gullies fade where larger ones have their ridge or bed. The idea is explained in [an article about the erosion filter](https://blog.runevision.com/2026/03/fast-and-gorgeous-erosion-filter.html).
 - `LandTiles.cs` turns them into meshes. The shader `ground.gdshader` paints both the flat plane and raised land, and draws rock where the land is barer than 1.
 - Craters lie below the plain. The plain is one sheet and must not hide them, so `ground.gdshader` draws it farther away than everything else while a hollow is in view. `LandMesh.Level` draws level ground at its true depth, so that buried parts of buildings stay hidden. The camera has no perspective, so it looks the same. A shader that reads the depth of the picture must use `place` in `contact.gdshaderinc`, which takes this back. In games nothing is moved.
 - Scorched earth is painted in dabs of the dark earth of the palette with soot in the shade color. Hardly any plant grows there, by the rules in `Planting.cs`. Crater walls have no gullies.
 - Craters follow pictures of the moon, but overgrown. The owner found the first ones too even and too rocky. Rims are high in some places and gone in others. Rock is the exception. The wall towards the sun lies in the shade, also where it is not steep, because the shade shows the shape.
+- The walls of chasms sink into a very dark shade of the ink in steps made of dabs, with a few pale strokes of mist at the bottom. `Dark` in `Relief.cs` says how far down a place is. Ravines are full of trees and ferns, by `Gorge` in `Planting.cs`. Games have [ravines](GAME_DESIGN.md#ravines) in the plain. Their walls have the gullies of mountains, and the owner asked for small random nicks where the drop begins. `Nick` in `PlainRavines.cs` says where they are, and `LandMesh` draws the squares that have any with a corner every 2 or 4 m. Never put a shape smaller than about 30 m into the land of the rules, because too few corners make it jagged. Chasms are only in the tear workshop, and the owner has not seen them yet.
 - Craters under 40 m are painted flat, by an idea of the owner. `Dent` in `Craters.cs` and `dented` in `ground.gdshader` must find them with the same whole numbers, so that no living tree stands in one.
+- `G` in a workshop shows the land as a gray relief. `relief` in `ground.gdshader` lights it from the upper left of the map and `Ink.Relief` hides the haze.
 - The mountain workshop has wider views than the game. Above 1600 m `WideTiles.cs` shows only land, with a corner every 16 or 32 m, exactly on the land of the rules. Forests are dark dabs in the shader. The game stays at 1600 m, because track and trains are too small to see from higher up. The owner has not decided on wider views for it.
 - The camera and the loaded tiles take the height of the mountains into account. `Skyline.cs` looks for summits that reach into the view, so views without any load no more land than on the plain. A click finds the first land in the line of sight.
 - The large shape of rock is a smooth surface through the corners that the rules already have, every 8 m. Never ask the maps for every point of a mesh, because that made mountains appear late.

@@ -13,7 +13,7 @@ using Transport.World;
 // 2026-12-27.
 public sealed record RockPaint
 {
-    public static readonly RockPaint Game = new();
+    public static readonly RockPaint Game = new() { Details = false, InkWidth = 0.25 };
     public bool Details { get; init; } = true;
     public double InkWidth { get; init; } = 0.95;
     public double InkStrength { get; init; } = 0.55;
@@ -40,7 +40,7 @@ public interface IDesign
 public sealed record GameDesign : IDesign
 {
     public IDesign First => this;
-    public LandRecipe Land => MixedRecipe.Game;
+    public LandRecipe Land { get; } = new RangeRecipe();
     public GullyRecipe Gullies => GullyRecipe.Game;
     public RockPaint Paint => RockPaint.Game;
     public double Region(uint seed, double x, double y) => 0;
@@ -59,6 +59,8 @@ internal sealed record WorkshopKind(string Title, string Extension, IDesign Usua
     public static readonly WorkshopKind Mountains = new("Mountain", "mountains.json", MountainDesign.Usual, new GameDesign(), 8000, MountainDesign.Steps, MountainDesign.Choices);
     // From higher above most craters are too small to see.
     public static readonly WorkshopKind Craters = new("Crater", "craters.json", CraterDesign.Usual, null, 3600, CraterDesign.Steps);
+    // Wide enough for a whole range.
+    public static readonly WorkshopKind Tears = new("Tear", "tears.json", TearDesign.Usual, null, 8000, TearDesign.Steps, TearDesign.Choices);
     // Older files may name steps that are gone. They are skipped.
     private static readonly JsonSerializerOptions format = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
@@ -70,7 +72,7 @@ internal sealed record WorkshopKind(string Title, string Extension, IDesign Usua
         IDesign? design;
         try { design = (IDesign?)JsonSerializer.Deserialize(text, Usual.GetType(), format); }
         catch (JsonException e) { throw new InvalidDataException($"This is not a {name} design. {e.Message}"); }
-        if (design is not { Land: not null, Gullies: not null, Paint: not null }) throw new InvalidDataException($"This is not a {name} design.");
+        if (design is MountainDesign { Ranges: null } or MountainDesign { Mix: null } or TearDesign { Range: null } or TearDesign { Craters: null } || design is not { Land: not null, Gullies: not null, Paint: not null }) throw new InvalidDataException($"This is not a {name} design.");
         // Numbers outside the sliders could take forever or divide by zero.
         foreach (var view in design.Views)
         foreach (var knob in Steps.SelectMany(s => s.Knobs))
@@ -87,7 +89,7 @@ internal partial class Workshop : PanelContainer
     public WorkshopKind Kind { get; }
     public Workshop(WorkshopKind kind) => (Kind, Design) = (kind, kind.Usual);
 
-    public event Action? Changed, PlaceRequested, SeedRequested, OpenRequested, SaveRequested;
+    public event Action? Changed, GrayRequested, PlaceRequested, SeedRequested, OpenRequested, SaveRequested;
     // The design of the player, and what is in the picture: that design or the old one.
     public IDesign Design { get; private set; }
     private IDesign Seen => comparing ? Kind.Old! : Design;
@@ -97,7 +99,7 @@ internal partial class Workshop : PanelContainer
     private bool comparing;
     private readonly Label title = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly List<Action> updates = [];
-    private Button compare = null!;
+    private Button compare = null!, gray = null!;
 
     public override void _Ready()
     {
@@ -111,6 +113,7 @@ internal partial class Workshop : PanelContainer
         compare.Visible = Kind.Old != null;
         Row(("Another place", "Go to another part of this world (N)", () => PlaceRequested?.Invoke()), ("Another seed", "Try the design in another world (Shift+N)", () => SeedRequested?.Invoke()));
         Row(("Open", "Open a design (Ctrl+O)", () => OpenRequested?.Invoke()), ("Save", "Save this design to a file (Ctrl+S)", () => SaveRequested?.Invoke()));
+        gray = Row(("Gray relief", "Only light and shade on gray land, to judge its shape (G)", () => GrayRequested?.Invoke()));
         if (Kind.Choices.Length > 0)
         {
             var choices = new HFlowContainer();
@@ -205,6 +208,8 @@ internal partial class Workshop : PanelContainer
         Update();
         Changed?.Invoke();
     }
+
+    public void ShowGray(bool on) => gray.Text = on ? "Back to color" : "Gray relief";
 
     public void Head(uint seed, Mountains height) => title.Text = $"{Kind.Title.ToUpperInvariant()} WORKSHOP   /   seed {seed}{(height == Mountains.Flat ? "" : $", {height.ToString().ToLowerInvariant()}")}";
 

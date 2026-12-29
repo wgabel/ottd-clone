@@ -61,7 +61,7 @@ internal partial class TopBar : SlideBar
             lines[r] = line;
             line.Visible = r != Industry.Resources[0];
             goods.AddChild(line);
-            Add(new IconButton(Pictures.Of(r), $"The {r.Name()} at your homestead, which you can build with\nClick to see what lies in your freight yards", () => Show(r), Shape.Row, 24, " "), into: goods);
+            Add(new IconButton(Pictures.Of(r), $"The {r.Name()} at your homestead, which you can build with\nClick to see what lies in your freight yards", () => Show(r), Shape.Row, 24, " ") { Disc = true }, into: goods);
         }
         // TODO: remove before the final game, see Testing.cs.
         Add(new IconButton(Picture.Test, $"Only for testing: adds {Railway.TestGoods} t of everything to your homestead", () => TestGoodsWanted?.Invoke(), Shape.Row, 24, "TEST"), into: goods);

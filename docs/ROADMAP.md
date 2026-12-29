@@ -120,7 +120,7 @@ These choices were made while building and wait for the owner's opinion:
 - At most three contracts wait to be accepted. The first comes after 3 to 7 minutes and the others about 10 minutes apart. They ask for 60 to 120 t, and only for goods that never run out.
 - Trains reach 72 km/h instead of 36, because the first test games took five hours. 1 t of coal lasts 3 km, because trains ran out at 2.
 - Your homestead makes 4 t of food a day. A train has at most 8 wagons.
-- A new world has 13 places. The first ones form a chain from your homestead to the city.
+- A new world has 13 places. The first ones formed a chain from your homestead to the city. Since 2026-12-28 all places [spread out](GAME_DESIGN.md#cells).
 
 The numbers should let a game last 30 to 60 minutes and are not tuned. A simple automatic player with one train needed 126, 126 and 128 minutes of game clock at normal speed on three flat maps and completed one to three contracts. A person with several trains should be faster, but nobody has tried. [Sprint 3](#sprint-3) replaced its city and the way to get locomotives.
 
@@ -154,8 +154,32 @@ These things came up while building and wait for the owner's opinion:
 
 Development tools for trying land and models. Each needs a separate decision by the owner before it changes a game.
 
-- **Mountains.** A new way to make them with one main shape. The owner sent a design on 2026-12-27 and asked for much larger peaks beside the usual ones, so the workshop can add giants. Green land with trees climbs its mountains up to a tree line, which the owner asked to try the same day. The owner also approved six kinds of mountains for the workshop: alpine, old, tables, towers, domes and volcanoes. All read the same maps, and each part of a world has one kind. There is no lava, ice or sea. The owner tried them and removed domes and the steps ridges, crags, ledges and table land, and asked for smaller and more divided tables. Games use the design the owner chose since 2026-12-27, with all kinds and 60% flat land, and what is green can be built on. [Shaping land](GAME_DESIGN.md#shaping-land) is implemented headlessly, in the CLI and in the Godot client, and saves changed to format 22. A place for all goods of the player changed them to format 23 and the homestead to format 25. **Before the final game**, remove the button and command that add goods for testing, see `Testing.cs`. They are the highest parts of the same mountains, by a decision of the owner. See the [README](../README.md#try-other-mountains).
+- **Mountains.** A new way to make them with one main shape. The owner sent a design on 2026-12-27 and asked for much larger peaks beside the usual ones, so the workshop can add giants. Green land with trees climbs its mountains up to a tree line, which the owner asked to try the same day. The owner also approved six kinds of mountains for the workshop: alpine, old, tables, towers, domes and volcanoes. All read the same maps, and each part of a world has one kind. There is no lava, ice or sea. The owner tried them and removed domes and the steps ridges, crags, ledges and table land, and asked for smaller and more divided tables. Games used the design the owner chose from 2026-12-27 until the new ranges replaced it on 2026-12-29. What is green can be built on. [Shaping land](GAME_DESIGN.md#shaping-land) is implemented headlessly, in the CLI and in the Godot client, and saves changed to format 22. A place for all goods of the player changed them to format 23 and the homestead to format 25. **Before the final game**, remove the button and command that add goods for testing, see `Testing.cs`. They are the highest parts of the same mountains, by a decision of the owner. See the [README](../README.md#try-other-mountains).
+- **New ranges.** On 2026-12-28 and 2026-12-29 the owner found the high peaks of the game bad and old mountains good, gave shaded relief maps as the example, and rejected simulated erosion as too heavy. The land should come from layered noise worked out on grayscale maps. Mountains should stand in strips with some bunching, continue into the plain as hills, and leave regions usable. No crest may be one even line. The owner approved building this into the mountain workshop on 2026-12-29. `Ranges.cs` makes it. The owner chose the numbers on 2026-12-29: a design of their own from the workshop, made lower, with more gaps and smaller hills, because track could hardly get through the first one. The owner approved it for games the same day, together with [ravines](GAME_DESIGN.md#ravines) in the plain. Games use both from save format 29 on. The kinds above are now only in the workshop.
+
+  Measured on 2026-12-29 in 8 worlds, 14 by 14 km each, medium height, one point every 40 m, with the rules by which `Access.cs` finds where track can go: at most 6% climb, at most 5 m of digging and no rock. "Game" is the land that games had before, with medium hills. There are no lakes, craters or ravines. Detours are compared with a direct way over the same grid, between places more than 4 km apart.
+
+  | Average, with the lowest and highest world | Game | The owner's first design | New ranges |
+  | --- | --- | --- | --- |
+  | Land that rises less than 6% | 59% (50 to 66) | 38% (33 to 47) | 65% (55 to 74) |
+  | Land that one network can reach | 83% (74 to 92) | 53% (38 to 75) | 87% (73 to 93) |
+  | Detour | 10% (2 to 25) | 31% (6 to 67) | 16% (1 to 41) |
+
+  Lower ranges helped most. Smaller hills alone gave more gentle land, but one network still reached only 54%. Flat valleys between hills and passes cut through ranges were tried outside the repository and are not needed with these numbers.
+
+  Twelve complete games with seeds 1 to 12 and all usual options, on 2026-12-29 (4 cores of a cloud machine, Release, .NET 11, one run). Every world got all its 15 actors.
+
+  | Together in 12 worlds | Before | Ranges and ravines |
+  | --- | --- | --- |
+  | Cells that nobody can use | 37 | 39 |
+  | Passes dug | 17 | 8 |
+  | Spots made level | 643 | 637 |
+  | Rock, share of the inner 8 by 8 km | 9.7% | 1.7% |
+  | Time to create a world | 6.4 s | 7.4 s |
+
+  The frame rate has not been measured, and nobody has laid track there.
 - **Craters.** Approved on 2026-12-26. The owner chose the numbers in the workshop, and all new games have them. See the [README](../README.md#build-around-craters). Open: whether water or wrecks lie inside.
+- **Chasms and ravines.** The owner approved [the rules](GAME_DESIGN.md#chasms-and-ravines) and this workshop on 2026-12-28. It shows long mountain ranges with tears and ravines around large craters, see the [README](../README.md#try-chasms-and-ravines). It was built without being run, so nobody has seen its pictures yet. Before games use this land, the owner has to choose the numbers. Lakes, hills, craters and the check that every cell can be reached must learn about it.
 - **Models concept tool.** Approved on 2026-12-28 and built. The owner named it and wants it for all kinds of models, not only actors. A [separate scene](../README.md#design-a-model) for concepts made of simple shapes, with [a skill](../.agents/skills/transport-models-concept-tool/SKILL.md) for agents. The owner makes the final models in Blender, so games never read these. It makes random places, which are actors, in six styles and colors layers by hand. More styles can follow. Export was left out for now by the owner.
 
 One rough measurement of craters on 2026-12-26 (one core of a cloud machine, Release, .NET 11, 16 tiles of 256 m, median of four runs) took 12 ms to prepare the land and trees of one tile on a battlefield. The empty plain took 3 ms and the mountains the game had then 19 ms. The present ones have not been measured. A battlefield tile had 2,500 triangles on average and one with mountains 14,100. The frame rate on a real graphics card has not been measured.

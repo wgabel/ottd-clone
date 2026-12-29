@@ -44,6 +44,8 @@ internal sealed record Palette
     // The first step of ambient occlusion.
     public required string Corner { get; init; }
     public required string Haze { get; init; }
+    // Only for land with textures: shade below a surface, shade that the sky reaches, and the light of the sun.
+    public string[] Daytime { get; init; } = ["000000", "000000", "000000"];
 
     // Plants. Few trees are bright. Blades is the color grass ink is made from.
     public required string[] Pines { get; init; }
@@ -75,6 +77,9 @@ internal sealed record Palette
         _ => AutumnSteppe
     };
 
+    // The same map with textures. Only the ground and the light have colors for it, and models keep theirs.
+    public static Palette? Textured(MapStyle style) => style == MapStyle.AutumnSteppe ? AutumnSteppeTextured : null;
+
     // Shaders work in display space, so colors go to them as they are written.
     public static Vector3 Paint(string color) => new Color(color) is var c ? new(c.R, c.G, c.B) : default;
     public static Vector3[] Paint(string[] colors) => [.. colors.Select(Paint)];
@@ -98,6 +103,19 @@ internal sealed record Palette
         Petals = ["e3d6b8", "cf8450", "9a80b0"], Stems = ["6f7048", "7f8250"], Tuft = ["99905c", "a89a66", "8a8255", "b5a670"],
         Rock = "b5aa9e", Rubble = ["a39a94", "938b8c", "b0a598"], Bed = "453c46",
         Planks = ["97795f", "7a6153", "8a6c58"], Sheets = ["a59a90", "8b8788", "a8583c"], Trim = "dcc8a0", Footing = "bfae98", Brick = "a85c4c"
+    };
+
+    // Olive, ochre and cream in a low warm sun, with blue-green shade.
+    private static readonly Palette AutumnSteppeTextured = AutumnSteppe with
+    {
+        Grass = ["566a35", "76863a", "9d9a3f", "c4ad4e", "e0c882"],
+        Earth = ["6a4a3c", "946a48", "b88d5c", "d6b27e"],
+        Concrete = ["7b7068", "9c8d7b", "bba98e", "d6c4a2"],
+        Litter = ["46502f", "6f6a38"],
+        Mesa = ["94543c", "b9744e", "d9a47a"], Pillar = ["94795c", "ccb088"], Basalt = ["544a52", "86767a"],
+        Cliff = ["7d5a4a", "c69a74"], Slate = ["6b7084", "b3aba6"], Ash = ["cfc6c0", "f0e6d4"],
+        Water = ["4c9f9a", "28697a", "183f58"], Ripple = "e6ecdc", Mud = ["453f38", "5f5740", "7a6c4a"], Sand = ["c49a5c", "dfba76", "f0d79c"],
+        Shade = "6c8a96", Deep = "1f3a4c", Corner = "93a8b4", Haze = "93a9cc", Daytime = ["5c6b8f", "8091ad", "9e8052"]
     };
 
     // Moss and deep teal, with a little orange.
