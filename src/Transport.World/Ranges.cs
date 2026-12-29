@@ -1,41 +1,41 @@
 namespace Transport.World;
 
-// Mountains in long ranges, only in the mountain workshop so far. Lengths are in metres, heights for medium height.
+// Mountains in long ranges, only in the mountain workshop so far. The owner chose the numbers there on 2026-12-29. Lengths are in metres, heights for medium height.
 // Large maps give a base without details: ranges, foothills, gentle hills and volcanoes. Six layers of ravines are then cut into
 // all of it. Each layer is half as large as the one before and runs down the slope that is left. Nothing simulates water.
 public sealed record RangeRecipe : LandRecipe
 {
-    public double Height { get; init; } = 620;
+    public double Height { get; init; } = 450;
     // From the crest to where the mountain has become its foot.
-    public double Width { get; init; } = 1450;
+    public double Width { get; init; } = 600;
     // Larger numbers leave more room between ranges.
-    public double Distance { get; init; } = 14000;
+    public double Distance { get; init; } = 12750;
     // How much of the length of a range is missing, from 0 to 1. Gaps are passes.
-    public double Gaps { get; init; } = 0.6;
+    public double Gaps { get; init; } = 0.3;
     // How crooked the line of a range is, 0 for an even one.
-    public double Jagged { get; init; } = 1;
+    public double Jagged { get; init; } = 0.85;
     // Strength of a second, narrower set of ranges. It crosses the first one, which bunches mountains up.
-    public double Knots { get; init; } = 0.7;
+    public double Knots { get; init; } = 0.3;
     // Share of the world with old mountains, which are lower and have shallow ravines.
-    public double Old { get; init; } = 0.45;
+    public double Old { get; init; } = 0.76;
 
     // Hills beside the mountains, fewer and lower farther out.
     public bool Foothills { get; init; } = true;
-    public double FoothillHeight { get; init; } = 100;
+    public double FoothillHeight { get; init; } = 45;
     // How far they reach beyond the foot of a mountain.
-    public double FoothillReach { get; init; } = 1000;
+    public double FoothillReach { get; init; } = 1500;
     // On the plain, far from mountains.
-    public double PlainHeight { get; init; } = 26;
+    public double PlainHeight { get; init; } = 30;
 
     public bool Ravines { get; init; } = true;
     // Distance between the largest ravines.
     public double RavineSize { get; init; } = 1250;
     // Of the largest ones, as a share of their distance.
-    public double RavineDepth { get; init; } = 0.055;
+    public double RavineDepth { get; init; } = 0.041;
     // Depth of each layer compared with the one before. Each is half as large.
-    public double RavineDetail { get; init; } = 0.44;
+    public double RavineDetail { get; init; } = 0.41;
     // 0 lets small ravines run beside large ones. Higher turns them to the side.
-    public double RavineBranching { get; init; } = 1.3;
+    public double RavineBranching { get; init; } = 3;
 
     public bool Volcanoes { get; init; } = true;
     // The chance that a square of 9.5 km has one.
@@ -44,8 +44,8 @@ public sealed record RangeRecipe : LandRecipe
     public double CraterShare { get; init; } = 0.4;
 
     // As in MassifRecipe.
-    public double GrowthLine { get; init; } = 520;
-    public double GrowthSlope { get; init; } = 100;
+    public double GrowthLine { get; init; } = 290;
+    public double GrowthSlope { get; init; } = 200;
 
     // The sum of all layers when each is highest.
     private double Carved => Ravines ? RavineSize * RavineDepth / (1 - RavineDetail) : 0;
