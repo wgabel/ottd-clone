@@ -152,6 +152,21 @@ internal static class Ui
         return button;
     }
 
+    // A name, a slider and its number in one row. The wheel scrolls the list around it and never moves the slider.
+    public static (HBoxContainer Row, HSlider Slider, Label Number) Slider(string name, string hint, double from, double to, double by)
+    {
+        var row = new HBoxContainer { TooltipText = hint };
+        var title = new Label { Text = name, CustomMinimumSize = new(122, 0), TooltipText = hint, MouseFilter = Control.MouseFilterEnum.Stop };
+        var slider = new HSlider
+        {
+            MinValue = from, MaxValue = to, Step = by, Scrollable = false, FocusMode = Control.FocusModeEnum.None,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Pass
+        };
+        var number = new Label { CustomMinimumSize = new(46, 0), HorizontalAlignment = HorizontalAlignment.Right };
+        foreach (var part in new Control[] { title, slider, number }) row.AddChild(part);
+        return (row, slider, number);
+    }
+
     // A strip of paper behind what matters most in a window. Gold when something is on hold.
     public static StyleBoxFlat Strip(bool held) => Box(new(held ? Lit : Ink, held ? 0.55f : 0.07f), 12, 6);
 

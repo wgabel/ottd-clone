@@ -469,6 +469,66 @@ The tear workshop is a development tool too. **No game has this land yet.** Star
 - The other controls work as in the mountain workshop. `N` goes to another range or crater. There is nothing to compare with.
 - The view goes up to 8 km from top to bottom. Trees appear below 1.6 km.
 
+### Design a model
+
+The models concept tool is a development tool for finding the form of a model quickly. Its models are concepts to be made again in Blender. Games never read them. Start it with `Play.cmd --models-concept-tool`, or on any system with `godot --path src/Transport.Client.Godot res://ModelsConceptTool.tscn`. It opens without a world.
+
+1. Set up a shape with the sliders on the right. It is see-through until you click **Add**.
+2. Shapes that were added together are one **layer**. Click any of them, or its name on the left, to choose the whole layer and change it.
+3. Choose **Same level** or **Child** and click **New shape** again. A child is glued to every shape of the chosen layer and moves with it. It is not stretched with it.
+
+| Sliders | What they do |
+| --- | --- |
+| Start from | **Cube**, **Round plane**, which is a thin round plate, **Flowing** for domes, mushroom hats and other soft shapes, **Pitched roof** or **Arch** |
+| Color | Swatches, or any color from the picker. All copies of a layer share it. A layer without a color has that of its parent, and the x takes its color away. **Light source** makes a shape shine in its color with a halo of a chosen **Strength**. It lights nothing around it, and the layers glued to it do not shine |
+| Size | X, Y and Z from 0.1 to 300 percent of the initial cube. 100 is in the middle. The cube is 10 m wide on the first level, and 40% of the longest side of its parent below it |
+| Form | **Roundness** goes from a cube to a sphere, or to a cylinder with **Upright edges**. **Facets** is how many flat faces a rounded edge has, and 1 makes a bevel. **Taper** makes the top narrower, and slants both ends of a pitched roof. An arch has an **Opening**, where 0 is solid for windows and doors, and can be **Pointed** |
+| Flow | Only for flowing shapes. Drag the points of the outline, which is spun around the middle. Dome, Mushroom, Onion, Bell and Tent are places to start. **Lobes** are waves around the edge with a **Lobe depth** and a **Droop** between them. **Twist**, **Bend** and **Unevenness** make the shape less regular |
+| Offset | From the middle of the parent, where 100 is its surface. A first layer stands on the ground |
+| Rotation | Turns every copy around its own middle. A slanted beam sinks a little into its parent and leaves no gap |
+| Symmetry | None, a line, a circle, a mirror or scatter. **Scatter** puts copies in random places inside a **Radius** that keep **Room** between them. A **mirror** reflects a shape with everything glued to it to the other side of its parent, left and right, front and back, or both. Lines and circles have a **Count**. **Spacing** in X, Y and Z is how far each copy is from the one before. Several directions at once make steps and overhangs, and Y makes a circle climb like a spiral. **Radius** is the size of a circle. Copies in a circle turn with it. Around the sides of a parent a circle follows its outline |
+| Deviation | How far copies stray from the symmetry |
+
+- **Random shape** adds a layer with random options. **Vary** changes the chosen layer or its whole level, starting from what it is now. **How different** sets how much. **6 versions** shows six changes side by side, and a click takes one. A locked layer is never varied.
+- The chosen layer has a yellow line around it. **Vary** and random models never change colors or light sources.
+- **Copy** takes the chosen layer with everything glued to it. **Paste sibling** puts it on the same level as the chosen layer and **Paste child** glues it to every shape of that layer. A copy keeps its size, and moves aside if it would lie exactly on another layer.
+- **Clear** removes everything. Undo brings it back.
+- Give a layer a name at the top of its sliders. The list on the left shows about how many triangles each layer has with all its copies.
+- **Show levels** hides the details below a level.
+- Drag turns the view, the right button moves it and the wheel zooms. `F` shows everything.
+- `Enter` adds, `Esc` cancels, `Delete` deletes a layer with its children. `Ctrl+Z` and `Ctrl+Y` undo and redo. `Ctrl+C` copies, `Ctrl+V` pastes a sibling and `Ctrl+Shift+V` a child. `Ctrl+S` and `Ctrl+O` save and open a small text file.
+- A model has at most 150,000 triangles. The tool refuses more, because every slider changes the model while you drag it.
+
+#### Random places
+
+The tab **Random** on the left makes a whole place out of five ingredients. The result is made of normal layers with names, so everything can be changed by hand.
+
+| Ingredient | What it is |
+| --- | --- |
+| Core | What is seen from far away |
+| Motif | A small form that comes back in several sizes |
+| Layout | A ring, wings, rows, scattered groups, a crowd or a small city |
+| History | What was added later, and what broke |
+| Details | Small things on the walls and roofs |
+
+- **Founded in** and **Extended in** choose from Industrial, Organic, Gothic, Byzantine, Art Deco and Brutalist. **Extended** is how much was added later, from nothing to a place that is mostly the second style.
+- **Order** goes from wild to strictly symmetrical, **Damage** from intact to ruined and **Detail** from plain to rich. A place never has more than **Most shapes**, and the least visible ones are left out first. It always fits into the ring of 41 m.
+- Moving these sliders changes the place on screen. Once you have edited it by hand they leave it alone until you make a new one.
+- **Roll one part again** changes one ingredient and keeps the choices of the others. Changes made by hand are lost, and Undo brings them back.
+- The style **Free** has no rules and makes a random collection of shapes. Its check marks choose which shapes it, **Random shape** and **Vary** may use. One always stays on.
+
+`ActorStyles.cs` holds the shapes of each style. A new style needs a core, a motif, an annex and a few details there.
+
+#### Pictures of a concept
+
+To look at a concept without opening the tool, draw it from six sides into one PNG file. This also prints its layers with their triangles. It needs a screen, on a machine without one a virtual screen as in [the build guide](docs/AGENT_SKILLS.md#build-and-look).
+
+```sh
+godot --path src/Transport.Client.Godot res://ModelsConceptTool.tscn -- --design my.concept.json --pictures my.png
+```
+
+Use full paths for both files. Agents build whole models this way with [the skill for the models concept tool](.agents/skills/transport-models-concept-tool/SKILL.md). Numbers have the names and ranges of the sliders in `Concept.cs`, everything left out has its usual value, and `Unit` is the side of the initial cube in metres. Each layer needs its own `Id`.
+
 ## Build around craters
 
 Every new world has the craters of the workshop, close together on old battlefields. Large ones are real hollows with a raised rim. **Track can cross a shallow crater but not a deep one**, because it may lie at most 6 m above the land. Steep walls are rock. Small craters are only painted. The small map shows hollows dark and the terminal shows them as `,`.

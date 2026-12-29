@@ -261,7 +261,8 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `YardModels.cs` | Freight yards with their goods, loading floors and stop boards |
 | `ActorModels.cs` | The drawings of actors and of the buildings around them |
 | `ActorGround.cs` | The worn ground around actors, as one small picture for each kind that `ground.gdshader` reads |
-| `Workshop.cs` | The panel of all workshops. `MountainDesign.cs`, `CraterDesign.cs` and `TearDesign.cs` hold their steps and sliders |
+| `Workshop.cs` | The panel of all workshops for land. `MountainDesign.cs`, `CraterDesign.cs` and `TearDesign.cs` hold their steps and sliders |
+| `ModelsConceptTool.cs`, `ConceptPanels.cs`, `Concept.cs`, `ConceptMesh.cs`, `Flow.cs`, `ConceptSheet.cs`, `ActorMaker.cs`, `ActorStyles.cs`, `ConceptPaint.cs` | [The models concept tool](../README.md#design-a-model), a scene of its own for concepts of models. It shows plain colors, or clay without one, and none of the comic look |
 | `Ui.cs`, `Pictures.cs`, `IconButton.cs`, `PopupWindow.cs`, `SlideBar.cs`, `RouteList.cs`, `TrainStrip.cs` | The shared parts of the [interface](#interface) |
 | `GameBar.cs`, `TopBar.cs`, `CardTable.cs` | The two bars and the cards of the player |
 | `Palette.cs` | Every color that a map style changes, by role |

@@ -4,3 +4,4 @@ obj/
 .godot/
 
 *.rail.json
+__pycache__/
