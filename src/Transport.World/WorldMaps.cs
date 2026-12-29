@@ -61,22 +61,21 @@ public static class WorldMaps
         Coal = new("coal", 1300),
         Iron = new("iron", 1200, region: Ranges, pull: 0.4),
         Oil = new("oil", 1200),
-        // Wet parts of the world have great forests with few clearings and dry ones are open plains.
-        WetLand = new("wet land", 9000, broad: true),
-        Moisture = new("moisture", 1500, region: WetLand, pull: 0.9),
-        // Land that was farmed for a long time, more of it in wet parts of the world. Riches.cs keeps it to moist and low land.
-        Fertile = new("fertile land", 1700, region: WetLand, pull: 0.5),
-        Swamp = new("swamp", 420, Moisture),
-        Sand = new("sand", 440, Moisture),
+        // Land that was farmed for a long time. Riches.cs keeps it to moist and low land.
+        Fertile = new("fertile land", 1700),
+        Swamp = new("swamp", 420, Lowland),
+        Sand = new("sand", 440, Lowland),
         // Stretches of shore where plants grow in the water.
-        Reedbeds = new("reedbeds", 90, Moisture),
-        TreeType = new("tree type", 600, Moisture),
-        Clearings = new("clearings", 170, Moisture, WetLand, 0.5),
+        Reedbeds = new("reedbeds", 90, Lowland),
+        TreeType = new("tree type", 600, Lowland),
+        Clearings = new("clearings", 170, Lowland),
         // Old and young parts of forests.
-        TreeAge = new("tree age", 110, Moisture),
-        Meadow = new("meadow", 45, Moisture),
-        Flowers = new("flowers", 70, Moisture),
-        FlowerColor = new("flower color", 160, Moisture),
+        TreeAge = new("tree age", 110, Lowland),
+        // Trees in groups at the edges of forests, and the uneven borders of all plants.
+        Groups = new("groups", 38, Lowland),
+        Meadow = new("meadow", 45, Lowland),
+        Flowers = new("flowers", 70, Lowland),
+        FlowerColor = new("flower color", 160, Lowland),
         Ruin = new("ruin", 2100),
         Concrete = new("concrete", 190, Ruin),
         Rubble = new("rubble", 60, Ruin),
@@ -86,7 +85,7 @@ public static class WorldMaps
         Footing = new("footing", 170);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [Ranges, Impacts, Lowland, Coal, Iron, Oil, WetLand, Moisture, Fertile, Swamp, Sand, Reedbeds, TreeType, Clearings, TreeAge, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble, Country, Footing];
+        [Ranges, Impacts, Lowland, Coal, Iron, Oil, Fertile, Swamp, Sand, Reedbeds, TreeType, Clearings, TreeAge, Groups, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble, Country, Footing];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.

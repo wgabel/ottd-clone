@@ -130,13 +130,14 @@ public sealed class Relief
             if (free > 0 && ravines != null) free *= ravines.Clear(x, y);
             return free == 0 || Water.IsDry ? free : Math.Min(free, Math.Clamp((-0.04 - Water.At(x, y)) / 0.07, 0, 1));
         }
+        Growth = new(seed, Uncratered);
         pieces = new(IsFlat ? 1 : 1 << 14, Make);
     }
 
     private Relief(Relief natural, IEnumerable<MovedCorner> corners)
     {
         this.natural = natural;
-        (Recipe, Water, shape, scale) = (natural.Recipe, natural.Water, natural.shape, natural.scale);
+        (Recipe, Water, Growth, shape, scale) = (natural.Recipe, natural.Water, natural.Growth, natural.shape, natural.scale);
         (shapes, craters, ranges, ravines) = (natural.shapes, natural.craters, natural.ranges, natural.ravines);
         (wild, worked, key, Works) = (natural.wild, natural.worked, natural.key, natural.Works);
         foreach (var c in corners)
@@ -155,7 +156,7 @@ public sealed class Relief
     private Relief(ImmutableArray<Groundwork> works, Relief wild)
     {
         (this.wild, Works) = (wild, works);
-        (Recipe, Water, shape, scale, key) = (wild.Recipe, wild.Water, wild.shape, wild.scale, wild.key);
+        (Recipe, Water, Growth, shape, scale, key) = (wild.Recipe, wild.Water, wild.Growth, wild.shape, wild.scale, wild.key);
         (shapes, craters, ranges, ravines) = (wild.shapes, wild.craters, wild.ranges, wild.ravines);
         foreach (var work in works)
         {
@@ -221,6 +222,8 @@ public sealed class Relief
     // Height in metres that ash is measured by.
     public int Ashen => (int)Math.Ceiling(Recipe.Ashen * scale);
     public Water Water { get; }
+    // How wet the natural land is and how much grows there.
+    public Growth Growth { get; }
     // Whether no place is higher than another. There can still be lakes.
     public bool IsFlat => scale == 0 && craters == null && moved.Count == 0;
     // Whether every place is the same open plain.
@@ -313,11 +316,15 @@ public sealed class Relief
             double dry = Water.IsDry ? 1 : Math.Clamp((-0.04 - Water.At(x, y)) / (-0.04 - ShoreAt), 0, 1);
             return (int)Math.Round(before + (height * 1000 - before) * dry);
         }
+        return (int)Math.Round((Uncratered(x, y) + (craters?.Height(x, y) ?? 0)) * 1000);
+    }
+
+    // Height of the land of the seed without its craters. Ravines and craters are cut into hills and end where a mountain begins.
+    private double Uncratered(double x, double y)
+    {
         double h = scale == 0 || craters == shapes ? 0 : shapes.Height(x, y) * scale;
         if (h != 0 && ranges != null && !Water.IsDry) h *= Keep(x, y);
-        // Both are cut into hills and end where a mountain begins.
-        h += (craters?.Height(x, y) ?? 0) - (ravines?.Fall(x, y) ?? 0);
-        return (int)Math.Round(h * 1000);
+        return h - (ravines?.Fall(x, y) ?? 0);
     }
 
     // How much of the land is left beside a lake, from 0 on the shore to 1. Hills run out before it, and mountains stay as they are.

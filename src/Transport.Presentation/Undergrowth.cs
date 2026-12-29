@@ -36,8 +36,9 @@ public static class Undergrowth
             uint key = At(seed, i, j);
             double x = (i + Unit(key ^ 1)) * Step, y = (j + Unit(key ^ 2)) * Step;
             if (x < w.Left || y < w.Bottom || x >= w.Right || y >= w.Top) continue;
-            var (land, share) = Planting.At(world.Seed, relief, x, y);
-            if (Planting.Pick(Planting.Undergrowth, land.Plants, land.Kept, share, world.Seed, x, y, Unit(key ^ 3)) is not { } kind) continue;
+            var here = Planting.Look(world.Seed, relief, x, y);
+            var (land, share) = Planting.At(relief, here);
+            if (Planting.Pick(Planting.Undergrowth, land.Plants, land.Kept, share, here, Unit(key ^ 3)) is not { } kind) continue;
             // Only stones lie on bare earth and concrete.
             if (kind != Thing.Stone && ground.At(x, y).Kind != Ground.Grass || world.Places.Cleared(x, y, Mix(key ^ 6)) || world.Places.OnRoad(x, y, OldRoads.Plants)) continue;
             if (!relief.At(x, y).Usable || relief.Shift(x, y) != 0) continue;
@@ -61,9 +62,10 @@ public static class Undergrowth
             if (x < w.Left || y < w.Bottom || x >= w.Right || y >= w.Top || water.At(x, y) <= 0) continue;
             double inside = water.Inside(x, y), chance = Unit(key ^ 3);
             Thing? kind = null;
+            var here = Planting.Look(world.Seed, relief, x, y);
             foreach (var belt in Planting.InWater)
             {
-                if (inside < belt.From || inside > belt.To || (chance -= belt.Rule.At(world.Seed, x, y)) >= 0) continue;
+                if (inside < belt.From || inside > belt.To || (chance -= belt.Rule.At(here)) >= 0) continue;
                 kind = belt.Rule.Thing;
                 break;
             }

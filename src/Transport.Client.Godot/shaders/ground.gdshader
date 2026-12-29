@@ -803,14 +803,14 @@ void fragment() {
 		bright = dark = vec3(0.0);
 		if (cliffs < 1.0) bright = lighted(c, inside > 0.0 ? vec3(0.0, 1.0, 0.0) : normalize(n + vec3(tilt.x, 0.0, -tilt.y) * 1.8 * strong), dark);
 		if (cliffs > 0.0) {
-			vec3 turn, night, face_of = normalize(up), stone_of = textured_rock(p, face_of, metres, textureLod(soil, on_sheet(at.xz), 0.0).r, turn);
+			vec3 turn, night, face_of = normalize(up), stone_of = textured_rock(p, face_of, metres, textureLod(country, on_sheet(at.xz), 0.0).g, turn);
 			bright = mix(bright, lighted(stone_of, normalize(face_of + turn * 2.4 * strong), night), cliffs);
 			dark = mix(dark, night, cliffs);
 		}
 	} else if (rock && show_map == 0) {
 		float rough;
 		n = normalize(up);
-		bright = rocky(p, n, d, calm, metres, textureLod(soil, on_sheet(at.xz), 0.0).r, dark, rough);
+		bright = rocky(p, n, d, calm, metres, textureLod(country, on_sheet(at.xz), 0.0).g, dark, rough);
 	} else if (k < 0.05) bright = dark;
 	else if (crater > 0.5 && at.y != 0.0) {
 		// The walls of craters are not steep enough to lie in the shade of the sun, but without shade nobody sees the bowl.
