@@ -95,9 +95,10 @@ public static class ForestGenerator
             }
             if (species == null)
             {
-                var (land, share) = Planting.At(world.Seed, relief, x, y);
-                species = Planting.Pick(Planting.Trees, land.Trees, land.Kept, share, world.Seed, x, y, Mix(key ^ 6) / 4294967296.0);
-                if (species != null) deep = Planting.Forest(world.Seed, x, y, land, share);
+                var here = Planting.Look(world.Seed, relief, x, y);
+                var (land, share) = Planting.At(relief, here);
+                species = Planting.Pick(Planting.Trees, land.Trees, land.Kept, share, here, Mix(key ^ 6) / 4294967296.0);
+                if (species != null) deep = Planting.Forest(here, land, share);
             }
             if (species is not { } kind || relief.At(x, y) is var spot && (!spot.Usable || relief.Shift(x, y) != 0 || !Planting.Holds(relief, x, y, spot, Mix(key ^ 8) / 4294967296.0, out double size))) continue;
             var tree = new Tree((int)x, (int)y, Math.Max(2, (int)Math.Round(size * Planting.TreeHeight(world.Seed, x, y, deep, Mix(variant ^ 3) / 4294967296.0))), (int)(Mix(variant ^ 4) % 360), kind, (byte)Mix(variant ^ 5));

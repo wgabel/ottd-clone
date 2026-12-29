@@ -1,0 +1,9 @@
+using Transport.World;
+// name seed centre-x centre-y size N
+string name=args[0];uint s=uint.Parse(args[1]);double cx=double.Parse(args[2]),cy=double.Parse(args[3]),size=double.Parse(args[4]);int N=int.Parse(args[5]);
+Relief L(CraterAmount c)=>new(s,new LandShape(Mountains.Medium,Lakes:Lakes.None,Craters:c,Hills:HillAmount.Medium,Ravines:RavineAmount.Medium));
+var a=L(CraterAmount.None);var b=L(CraterAmount.Medium);RangeShapes.Low(s,0,0);
+string[] n=["low","near","plain","height","burnt","grown","rock"];var v=n.Select(_=>new float[N*N]).ToArray();
+Parallel.For(0,N,j=>{for(int i=0;i<N;i++){double x=cx+(i+.5)/N*size-size/2,y=cy+size/2-(j+.5)/N*size;int k=j*N+i;var p=b.At(x,y);var c=b.Cover(x,y);
+ v[0][k]=(float)RangeShapes.Low(s,x,y);v[1][k]=(float)RangeShapes.Near(s,x,y);v[2][k]=(float)a.At(x,y).Height;v[3][k]=(float)p.Height;v[4][k]=(float)c.Burnt;v[5][k]=(float)c.Grown;v[6][k]=(float)p.Bare;}});
+for(int q=0;q<n.Length;q++){var o=new byte[N*N*4];Buffer.BlockCopy(v[q],0,o,0,o.Length);File.WriteAllBytes($"{name}-{n[q]}.f",o);}

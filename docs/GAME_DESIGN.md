@@ -142,6 +142,15 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
 - Hills, mountains, ravines, lakes and craters may all lie between the first places of a new game. The owner approved this on 2026-12-28, and ravines on 2026-12-29.
 - Pine Crossing stays flat.
 
+### Gentle ground
+
+Approved by the owner on 2026-12-29.
+
+- The plain rises from the lakes towards the mountains, by up to 50 m. Lakes and their shores stay at 0 m.
+- It climbs about 1% on average and about 4% at most, so track can follow it. A full train loses 10% of its speed for each 1%, so many lines are slower uphill than on level land.
+- Hills, mountains, craters and ravines keep their shape and stand on this ground. Rules that ask how high a hill or mountain is count from it.
+- Worlds without mountains and Pine Crossing have none.
+
 ### Buildable land
 
 Approved by the owner on 2026-12-27.
@@ -166,13 +175,36 @@ Approved by the owner on 2026-12-27.
 
 Approved by the owner on 2026-12-26.
 
-- A map of water lowers the plain into gentle hollows. Land below the water is a lake. All lakes have one level. They end where a mountain begins and may lie between foothills.
+- **Water lies in the lowest places.** The land falls from the lines of the mountain ranges into basins between them. Every world is measured once from its seed, and its lowest places become lakes, so each one has the chosen amount. All lakes have one level. Basins above it stay dry. Lakes end where a mountain begins and may lie between foothills. Approved by the owner on 2026-12-29 in place of a separate map of water.
 - Nothing can be built on water: no track, depots, signals, freight yards or places. Track may reach the shore. There are no banks through shallow water.
 - The player chooses the amount when creating a world: none, few, medium or many, about 0, 2, 5 or 10% of the plain. Medium is the default.
-- Swamps are a look, like forests. They grow on low land where moisture is highest, often beside lakes. They do not affect the game, and anything can be built there.
+- Swamps are a look, like forests. They lie on the lowest and [wettest](#vegetation) land, often beside lakes. They do not affect the game, and anything can be built there.
 - Open water always means that nobody can build there, and mud always means that everybody can.
 
 Not included: rivers, bridges, ships, fishing, water as a cargo and lakes in mountains.
+
+### Vegetation
+
+Approved by the owner on 2026-12-29. It replaces the old map of moisture, which was noise. [The research and the sketches](land/README.md) are kept.
+
+| Field | |
+| --- | --- |
+| Part of | World |
+| Purpose | Give every plant and every patch of ground a cause that the player can see in the land |
+| Is | Two maps that follow from the land: how wet a place is and how much grows there |
+| Begins | With the world, from the natural land |
+| Has | Nothing that is saved |
+| Changes | Nothing during a game |
+| Player | Sees green around lakes and in hollows, and bare high ground |
+| Ends | Never |
+
+- The world is barren. About 40% of the land is bare soil, 35% dry grass, 15% meadow and 10% forest.
+- Four causes decide how much grows. It is more near water and on low land, more in hollows than on tops, more on slopes in the shade than on sunny ones, and less where it is steep.
+- Noise only makes borders uneven. Forests thin out over a wide edge, first to groups and then to single trees.
+- Low land and hollows are wet and high land is dry. Swamps, reeds, sand, fertile land and oil wells ask how wet it is. Everything else asks how much grows.
+- On mountains, forests stand in hollows and on the shaded side.
+- Craters do not count as hollows, because they are too many. About a quarter of the old ones are green, and only where the land around them is.
+- Plants are a look and never affect the game. Farms and oil wells are placed by how wet the land is.
 
 ### Craters
 

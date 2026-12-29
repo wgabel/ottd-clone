@@ -15,11 +15,12 @@ public sealed class Surface
     public double Bottom { get; }
     public double Pitch { get; }
     public int Side { get; }
-    // Four bytes for each sample: moisture, forest, the chance of a splat and whether it is concrete.
+    // Four bytes for each sample: how much grows, forest, the chance of a splat and whether it is concrete.
     public byte[] Soil { get; }
     // Two bytes: how thick flowers grow and the choice of their color.
     public byte[] Flowers { get; }
-    // One byte: which country the open land belongs to, see terrain.gdshaderinc. Only the picture reads it.
+    // Four bytes: which country the open land belongs to, how wet it is, and the way downhill in both directions with one half for none.
+    // Only the picture reads the country and the way.
     public byte[] Country { get; }
     // Two numbers: how far the place is above or below the shore, see Water.cs, and how swampy it is.
     public float[] Wet { get; }
@@ -37,30 +38,41 @@ public sealed class Surface
         (Left, Bottom, Side, Pitch, Shift) = (left * pitch, bottom * pitch, side, pitch, ShiftOf(seed));
         Soil = new byte[side * side * 4];
         Flowers = new byte[side * side * 2];
-        Country = new byte[side * side];
+        Country = new byte[side * side * 4];
         Wet = new float[side * side * 2];
         Dryness = new float[side * side * 2];
-        for (int j = 0; j < side; j++)
-        for (int i = 0; i < side; i++)
+        // Samples do not depend on each other. Wide sheets ask for land from far apart, so several threads share the work.
+        if (pitch > Step) Parallel.For(0, side, Fill); else for (int j = 0; j < side; j++) Fill(j);
+
+        void Fill(int j)
         {
-            double x = Left + (i + 0.5) * pitch, y = Bottom + (j + 0.5) * pitch, dryness = Planting.Dryness(seed, land, x, y);
-            var (kind, share) = Planting.At(seed, land, x, y, dryness);
-            double forest = Planting.Forest(seed, x, y, kind, share), concrete = Planting.Concrete.At(seed, x, y);
-            int at = j * side + i;
-            // Hollows and ravines are as green as wet land.
-            Soil[at * 4] = Byte(WorldMaps.Moisture.At(seed, x, y) is var wet && (kind == Planting.Hollow || kind == Planting.Gorge) ? wet + (Math.Max(wet, 0.72) - wet) * share : wet);
-            Soil[at * 4 + 1] = Byte(forest);
-            Soil[at * 4 + 2] = Byte(Planting.Patches.Sum(r => r.At(seed, x, y)) * (1 - 0.6 * forest) *
-                // Old concrete shows through sand. Bare earth does not.
-                (kind == Planting.Dent || kind == Planting.Dunes && concrete > 0.5 ? 1 : 1 - share));
-            Soil[at * 4 + 3] = Byte(concrete);
-            Flowers[at * 2] = Byte(Planting.Flowers.At(seed, x, y) * (1 - 0.8 * forest) * (kind == Planting.Dent || kind == Planting.Hollow ? 1 : 1 - share));
-            Flowers[at * 2 + 1] = Byte(WorldMaps.FlowerColor.At(seed, x, y));
-            Country[at] = Byte(WorldMaps.Country.At(seed, x, y));
-            // The finest samples are those of the rules.
-            Wet[at * 2] = (float)(pitch == Water.Cell ? land.Water.Sample(left + i, bottom + j) : land.Water.Alone(x, y));
-            Wet[at * 2 + 1] = kind == Planting.Marsh ? (float)share : 0;
-            (Dryness[at * 2], Dryness[at * 2 + 1]) = (kind == Planting.Hollow || kind == Planting.Gorge ? -3 : (float)dryness, (float)land.DentChance(x, y));
+            for (int i = 0; i < side; i++)
+            {
+                double x = Left + (i + 0.5) * pitch, y = Bottom + (j + 0.5) * pitch;
+                var here = Planting.Look(seed, land, x, y);
+                double dryness = Planting.Dryness(land, here);
+                var (kind, share) = Planting.At(land, here, dryness);
+                double forest = Planting.Forest(here, kind, share), concrete = Planting.Concrete.At(here);
+                int at = j * side + i;
+                // Overgrown craters and ravines are as green as a meadow.
+                Soil[at * 4] = Byte(kind == Planting.Hollow || kind == Planting.Gorge ? here.Much + (Math.Max(here.Much, 0.82) - here.Much) * share : here.Much);
+                Soil[at * 4 + 1] = Byte(forest);
+                Soil[at * 4 + 2] = Byte(Planting.Patches.Sum(r => r.At(here)) * (1 - 0.6 * forest) *
+                    // Old concrete shows through sand. Bare earth does not.
+                    (kind == Planting.Dent || kind == Planting.Dunes && concrete > 0.5 ? 1 : 1 - share));
+                Soil[at * 4 + 3] = Byte(concrete);
+                Flowers[at * 2] = Byte(Planting.Flowers.At(here) * (1 - 0.8 * forest) * (kind == Planting.Dent || kind == Planting.Hollow ? 1 : 1 - share));
+                Flowers[at * 2 + 1] = Byte(WorldMaps.FlowerColor.At(seed, x, y));
+                var down = land.Growth.Down(x, y);
+                Country[at * 4] = Byte(WorldMaps.Country.At(seed, x, y));
+                Country[at * 4 + 1] = Byte(here.Wet);
+                Country[at * 4 + 2] = Byte(0.5 + 0.5 * down.X);
+                Country[at * 4 + 3] = Byte(0.5 + 0.5 * down.Y);
+                // The finest samples are those of the rules.
+                Wet[at * 2] = (float)(pitch == Water.Cell ? land.Water.Sample(left + i, bottom + j) : land.Water.Alone(x, y));
+                Wet[at * 2 + 1] = kind == Planting.Marsh ? (float)share : 0;
+                (Dryness[at * 2], Dryness[at * 2 + 1]) = (kind == Planting.Hollow || kind == Planting.Gorge ? -3 : (float)dryness, (float)land.DentChance(x, y));
+            }
         }
         static byte Byte(double v) => (byte)Math.Clamp(v * 255 + 0.5, 0, 255);
     }

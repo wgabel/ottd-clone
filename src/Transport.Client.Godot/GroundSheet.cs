@@ -18,11 +18,13 @@ internal partial class GroundSheet : MeshInstance3D
         public Rect2 Area => new((float)Land.Left, (float)Land.Bottom, (float)(Side * Land.Pitch), (float)(Side * Land.Pitch));
     }
 
-    // A map to look at. Buildable land comes from the finished land and all others from the seed alone.
+    // A map to look at. The first ones come from the land and all others from the seed alone.
     private sealed record Chart(string Name, Func<uint, Relief, double, double, double> At, bool Gray = false);
     private static readonly Chart[] charts =
     [
         new("buildable land", (_, land, x, y) => land.Buildable(x, y), true),
+        new("growth", (_, land, x, y) => land.Growth.At(x, y)),
+        new("wet land", (_, land, x, y) => land.Growth.Wet(x, y)),
         .. WorldMaps.All.Select(map => new Chart(map.Main is { } main ? $"{map.Name}, part of {main.Name}" : map.Name, (seed, _, x, y) => map.At(seed, x, y)))
     ];
 
@@ -108,7 +110,7 @@ internal partial class GroundSheet : MeshInstance3D
         void Set(string name, Image.Format format, byte[] data, int side = Side) =>
             paint.SetShaderParameter(name, ImageTexture.CreateFromImage(Image.CreateFromData(side, side, false, format, data)));
         Set("soil", Image.Format.Rgba8, sheet.Land.Soil);
-        Set("country", Image.Format.R8, sheet.Land.Country);
+        Set("country", Image.Format.Rgba8, sheet.Land.Country);
         Set("flowers", Image.Format.Rg8, sheet.Land.Flowers);
         static byte[] Bytes(float[] from)
         {

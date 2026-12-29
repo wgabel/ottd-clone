@@ -8,7 +8,7 @@ Each map has one of three color styles. The [color principles](COLORS.md) descri
 
 ![Mixed forest, a clearing, ruined land, dry land, a large forest and the map of moisture](visual-style.jpg)
 
-The last picture is the map of moisture on `F9`, not the normal look.
+The last picture is a map on `F9`, not the normal look. This map of moisture no longer exists.
 
 **The look is changing.** On 2026-12-28 the owner gave pictures of Humankind and Age of Wonders: Planetfall as the example and said that the comic look may go. The new look comes in steps, and each needs its own approval:
 
@@ -79,9 +79,13 @@ Until then the rules for the comic look hold for everything that a step has not 
 Approved by the owner on 2026-12-29, who also made the textures. It replaces the oil painting of 2026-12-28, which the owner rejected.
 
 - The land is made of painted textures with bumps, like in large games. Only Autumn steppe has them so far. `V` switches to the comic look, and `--look comic` starts with it.
-- The maps of the world decide what kind of ground a place has: dry meadow, green meadow, parched land, bare earth, forest, swamp, shore or stones.
+- [How much grows](GAME_DESIGN.md#vegetation) decides what kind of ground a place has. Bare soil, dry grass, meadow and forest follow each other on one scale, and only neighbours on it ever touch. Approved by the owner on 2026-12-29, because textures placed by noise looked random.
+- Most land is bare or dry in both countries. Green lies at water and in hollows.
+- **Streaks run downhill**, long faint ones in all views and thin ones in close views. They follow the wide shape of the land and fade out on tops and in hollows. They carry each kind of ground a little into the next.
+- Ash lies only in small patches at ruins. Salt lies only on level ground in the driest parts.
+- Swamps, shores and stones keep textures of their own.
 - Each kind is a **family** of textures: a main one, a companion in patches of some 30 m, and small accents. Accents fade out in wide views, so that the network stays readable.
-- **Countries** are large parts of the world whose open land has families of its own: golden steppe and green plains with turquoise patches. One country stretches over several regions. The map `country` decides where they lie. Forests, shores and rock are the same in both. Only the picture knows about countries.
+- **Countries** are large parts of the world whose open land has families of its own: golden steppe, and plains with yellow-green grass and turquoise patches. Bare soil in both is pale earth. One country stretches over several regions. The map `country` decides where they lie. Forests, shores and rock are the same in both. Only the picture knows about countries.
 - **Textures never meet in a hard line.** Every border is wide and torn by noise of several sizes, and what stands higher in a texture shows first, so grass reaches between stones. From afar textures only fade into each other. The owner asked for this. Never blend with a cut-off.
 - Only the border of bare rock stays narrow, because nothing can be built there. The water line is exact.
 - Trees never stand on salt or bare earth. Swamps are patches of mud between wet meadows.

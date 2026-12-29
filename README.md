@@ -363,7 +363,7 @@ The shape of the land is the puzzle of every line. **A short steep line is cheap
 
 Gentle hills up to 30 m high lie on the plain, and the level land between them makes natural routes. Choose how many a new world has with `world create --hills none`, `few`, `medium` or `many`. About 100, 65, 40 or 12% of the plain stays level. Without the option a new world has a medium amount. Lakes lie on the level land.
 
-Mountains stand in long ranges with crooked crests, side ridges and single extinct volcanoes. Gaps and passes lead through them, and green foothills lie around them. About 40% of the land has neither. Choose the height with `world create --mountains flat`, `low`, `medium` or `tall`. The highest summits reach about 340, 610 or 970 m. Without the option a new world has medium mountains. Tall ones make track much harder. Pine Crossing is always flat.
+Mountains stand in long ranges with crooked crests, side ridges and single extinct volcanoes. Gaps and passes lead through them, and green foothills lie around them. About 40% of the land has neither. Choose the height with `world create --mountains flat`, `low`, `medium` or `tall`. The highest summits reach about 340, 610 or 970 m. Without the option a new world has medium mountains. Tall ones make track much harder. The plain rises gently from the lakes towards the mountains, by up to 50 m. A world without mountains and Pine Crossing have level plains.
 
 ![A ravine with rocks along its walls and trees on its floor](docs/ravine.jpg)
 

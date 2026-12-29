@@ -771,7 +771,7 @@ void fragment() {
 	float level = textureLod(shores, on_sheet(at.xz), 0.0).r, inside = -1000.0;
 	if (level > -0.24) {
 		vec2 s = on_sheet(at.xz), e = vec2(8.0 / extent, 0.0);
-		inside = level / max(length(vec2(textureLod(shores, s + e.xy, 0.0).r - textureLod(shores, s - e.xy, 0.0).r, textureLod(shores, s + e.yx, 0.0).r - textureLod(shores, s - e.yx, 0.0).r)) / 16.0, 0.0004);
+		inside = level / max(length(vec2(textureLod(shores, s + e.xy, 0.0).r - textureLod(shores, s - e.xy, 0.0).r, textureLod(shores, s + e.yx, 0.0).r - textureLod(shores, s - e.yx, 0.0).r)) / 16.0, 0.0002);
 	}
 	float much = sandy(at.xz, inside);
 	vec3 c;
@@ -781,7 +781,7 @@ void fragment() {
 	if (tiled) {
 		if (!dug) cliffs = smoothstep(0.93, 1.07, bare.x + (d.b - 0.5) * 0.12);
 		float banks = face.y < 0.8 ? float(dug) : smoothstep(0.2, 0.8, bare.y);
-		c = cliffs < 1.0 ? textured_ground(at.xz, p, metres, 2.0 / abs(PROJECTION_MATRIX[1][1]), max(much, smoothstep(-14.0, -1.0, inside)), max(smoothstep(0.70, 1.0, bare.x), smoothstep(0.3, 0.8, foot)), banks, tilt) : vec3(0.0);
+		c = cliffs < 1.0 ? textured_ground(at.xz, p, metres, 2.0 / abs(PROJECTION_MATRIX[1][1]), max(much, smoothstep(-14.0, -1.0, inside)), max(smoothstep(0.70, 1.0, bare.x), smoothstep(0.3, 0.8, foot)), banks, smoothstep(0.990, 0.999, normalize(up).y), tilt) : vec3(0.0);
 	}
 	else if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
 	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
@@ -803,14 +803,14 @@ void fragment() {
 		bright = dark = vec3(0.0);
 		if (cliffs < 1.0) bright = lighted(c, inside > 0.0 ? vec3(0.0, 1.0, 0.0) : normalize(n + vec3(tilt.x, 0.0, -tilt.y) * 1.8 * strong), dark);
 		if (cliffs > 0.0) {
-			vec3 turn, night, face_of = normalize(up), stone_of = textured_rock(p, face_of, metres, textureLod(soil, on_sheet(at.xz), 0.0).r, turn);
+			vec3 turn, night, face_of = normalize(up), stone_of = textured_rock(p, face_of, metres, textureLod(country, on_sheet(at.xz), 0.0).g, turn);
 			bright = mix(bright, lighted(stone_of, normalize(face_of + turn * 2.4 * strong), night), cliffs);
 			dark = mix(dark, night, cliffs);
 		}
 	} else if (rock && show_map == 0) {
 		float rough;
 		n = normalize(up);
-		bright = rocky(p, n, d, calm, metres, textureLod(soil, on_sheet(at.xz), 0.0).r, dark, rough);
+		bright = rocky(p, n, d, calm, metres, textureLod(country, on_sheet(at.xz), 0.0).g, dark, rough);
 	} else if (k < 0.05) bright = dark;
 	else if (crater > 0.5 && at.y != 0.0) {
 		// The walls of craters are not steep enough to lie in the shade of the sun, but without shade nobody sees the bowl.

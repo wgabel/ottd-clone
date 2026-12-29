@@ -14,10 +14,10 @@ public static class Riches
     private static double Seam(double share) => Math.Clamp((share - 0.78) / 0.12, 0, 1);
 
     // Fertile land is moist and low, and nothing much grows on coal and iron. Height is that of the land there, in metres.
-    public static double Fertile(uint seed, double height, double x, double y)
+    public static double Fertile(uint seed, Relief land, double height, double x, double y)
     {
         double much = Math.Clamp((WorldMaps.Fertile.At(seed, x, y) - 0.66) / 0.14, 0, 1) * Math.Clamp((40 - height) / 20, 0, 1) * Math.Clamp((height + 6) / 3, 0, 1);
-        if (much > 0) much *= Math.Clamp((WorldMaps.Moisture.At(seed, x, y) - 0.3) / 0.2, 0, 1);
+        if (much > 0) much *= Math.Clamp((land.Growth.Wet(x, y) - 0.3) / 0.2, 0, 1);
         return much == 0 ? 0 : much * (1 - Math.Max(Coal(seed, x, y), Iron(seed, x, y)));
     }
 }

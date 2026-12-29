@@ -1,0 +1,28 @@
+--- src/Transport.World/Ranges.cs	2026-12-29 09:35:42.662045741 +0000
++++ sketch/Ranges.cs	2026-12-29 10:28:53.308364507 +0000
+@@ -181,6 +181,25 @@
+         return (here * crest, here * f * f * Math.Sqrt(f), Step(0, 0.8, here) * Math.Max(0, 1 - far / (3.4 * w + Math.Max(1, recipe.FoothillReach))));
+     }
+     private static double Square(double v) => v * v;
++    private static RangeShapes Game(uint seed) { Near(seed, 0, 0); return Volatile.Read(ref games[seed % (uint)games.Length])!; }
++    public static double Low(uint seed, double x, double y) => Game(seed).Flowing(x, y, 1);
++    public static double Wet(uint seed, double x, double y) { var g = Game(seed); return 1 - 0.65 * (g.Flowing(x, y, 1) - 0.25) / 0.65 - 0.35 * g.Near(x, y); }
++    // SKETCH. The lines of the ranges without gaps, without small bends and without an end to their reach.
++    public static double Flow(RangeShapes r, double x, double y, int way) => r.Flowing(x, y, way);
++    private double Flowing(double x, double y, int way)
++    {
++        double a = x + 1100 * Wave(1, x, y, 5000) + 330 * Wave(3, x, y, 1700), b = y + 1100 * Wave(2, x, y, 5000) + 330 * Wave(4, x, y, 1700);
++        double u = (a * alongX + b * alongY) * 0.55, v = b * alongX - a * alongY, size = recipe.Distance;
++        double One(uint k)
++        {
++            double n = Wave(k, u, v, size);
++            if (way == 1) return 1 / (1 + Math.Sqrt(n * n + 0.0025) * 3);
++            const double e = 40;
++            double dx = (Wave(k, u + e, v, size) - n) / e, dy = (Wave(k, u, v + e, size) - n) / e;
++            return Math.Exp(-Math.Sqrt(n * n + 0.0025) / Math.Sqrt(dx * dx + dy * dy + 0.5625 / (size * size)) / 4000);
++        }
++        return Closer(One(100), One(200));
++    }
+ 
+     // The two sets of ranges at a place.
+     private ((double Crest, double Foot, double Near) First, (double Crest, double Foot, double Near) Second) Both(double x, double y)

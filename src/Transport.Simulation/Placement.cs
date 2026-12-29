@@ -23,12 +23,12 @@ internal static class Placement
 {
     // Side of the square that holds all actors, in metres.
     public const int Region = 8000;
-    // How much the land below the middle of a place may differ in height, and how much less it may below a station. Then how deep it may
-    // lie, and how far around it the land is asked, in metres. The ground below places is made level when the world is created.
+    // How much the land below the middle of a place may differ in height, and how much less it may below a station. Then how deep below
+    // the plain it may lie, and how far around it the land is asked, in metres. The ground below places is made level when the world is created.
     private const int Uneven = 9, StationUneven = 4, Deepest = -6, Around = 120;
-    // Higher land is a mountain, also where it is green. Only ground works bring places there.
+    // Land that rises higher above the plain is a mountain, also where it is green. Only ground works bring places there.
     private const int Highest = 40;
-    private static bool Low(LandPoint at) => at is { Usable: true, Height: >= Deepest and <= Highest };
+    private static bool Low(LandPoint at, double plain) => at.Usable && at.Height - plain is >= Deepest and <= Highest;
     // The homestead comes first and the coal mine that the old track leads to second.
     public static readonly ActorKind[] Usual = [ActorKind.Homestead, ActorKind.CoalMine, ActorKind.Steelworks, ActorKind.Farm, ActorKind.City,
         ActorKind.IronMine, ActorKind.Steelworks, ActorKind.CoalMine, ActorKind.IronMine, ActorKind.Farm, ActorKind.ScrapPile, ActorKind.ScrapPile, ActorKind.Wreck];
@@ -59,7 +59,7 @@ internal static class Placement
     {
         if (land.IsEmpty) return true;
         // Most places fail here. Single corners of the land are quick to ask, and the exact answer follows below.
-        double low = double.MaxValue, high = double.MinValue;
+        double low = double.MaxValue, high = double.MinValue, plain = land.Plain(x, y);
         for (int i = -1; i < 8; i++)
         {
             double angle = i * Math.PI / 4, far = i < 0 ? 0 : Industry.Footprint;
@@ -68,18 +68,18 @@ internal static class Placement
             if (!Near(height, 1)) return false;
         }
         for (int i = 0; i < 8; i++)
-            if (!Low(land.At(x + Math.Cos(i * Math.PI / 4) * Around, y + Math.Sin(i * Math.PI / 4) * Around))) return false;
+            if (!Low(land.At(x + Math.Cos(i * Math.PI / 4) * Around, y + Math.Sin(i * Math.PI / 4) * Around), plain)) return false;
         (low, high) = (double.MaxValue, double.MinValue);
         // Lakes and craters can be smaller than the gaps between the places above.
         for (int dy = -Industry.Footprint; dy <= Industry.Footprint; dy += 15)
             for (int dx = -Industry.Footprint; dx <= Industry.Footprint; dx += 15)
-                if (land.At(x + dx, y + dy) is var at && (!Low(at) || !Near(at.Height, 0))) return false;
+                if (land.At(x + dx, y + dy) is var at && (!Low(at, plain) || !Near(at.Height, 0))) return false;
         return true;
 
         bool Near(double height, double more)
         {
             (low, high) = (Math.Min(low, height), Math.Max(high, height));
-            return low >= Deepest - more && high - low <= uneven + more;
+            return low - plain >= Deepest - more && high - low <= uneven + more;
         }
     }
 }

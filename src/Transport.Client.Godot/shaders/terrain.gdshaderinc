@@ -10,7 +10,7 @@ const int STEPPE = 0, PASTURE = 1, LOESS = 2, SAGE = 3, MOOR = 4, HARDPAN = 5, S
 uniform float tile_metres[ALL];
 // Shade below a surface, shade that the sky reaches, and the light of the sun.
 uniform vec3 daytime[3];
-// Which country a place belongs to.
+// Which country a place belongs to, how wet it is, and the way downhill in both directions with one half for none.
 uniform sampler2D country : repeat_disable, filter_linear;
 
 // Color, and in alpha from -0.5 to 0.5 how high a spot stands. Tilt goes to the right and up in the picture. Tiles grow in wide
@@ -33,14 +33,38 @@ vec4 tile(int k, vec2 q, float metres, out vec2 tilt) {
 // ends suddenly, or a border would look cut out. From afar single stones are too small and textures only fade into each other.
 float share_of(float weight, float height, float metres) { return weight * weight * exp2(height * mix(9.0, 2.0, smoothstep(0.15, 0.9, metres))); }
 
+// Long streaks that run downhill, like soil and seeds that rain has washed. Way is the way downhill. Noise is stretched along one of
+// twelve fixed ways, and the two nearest ones blend, so that streaks bend with the land without a search for their path. Around one half.
+float streaked(vec2 p, vec2 way, vec2 size, float key) {
+	float turn = atan(way.y, way.x) * 12.0 / PI, first = floor(turn), sum = 0.0, next = smoothstep(0.2, 0.8, turn - first);
+	for (int i = 0; i < 2; i++) {
+		// The same streaks lie along a way and against it.
+		float number = mod(first + float(i), 12.0), a = number * PI / 12.0;
+		vec2 along = vec2(cos(a), sin(a));
+		sum += noise(vec2(dot(p, along) / size.y, dot(p, vec2(-along.y, along.x)) / size.x) + key + number * 17.0) * (i == 0 ? 1.0 - next : next);
+	}
+	return sum;
+}
+
 // Spot is the place in the world and p the same place shifted, so that every world has its own patches. High is how many metres the
-// view shows from top to bottom. Much is how sandy a place is, stony how close it is to rock and dug how much of it is earthworks.
-vec3 textured_ground(vec2 spot, vec2 p, float metres, float high, float much, float stony, float dug, out vec2 tilt) {
+// view shows from top to bottom. Much is how sandy a place is, stony how close it is to rock, dug how much of it is
+// earthworks and level_land how level it is.
+vec3 textured_ground(vec2 spot, vec2 p, float metres, float high, float much, float stony, float dug, float level_land, out vec2 tilt) {
 	vec4 here = textureLod(soil, on_sheet(spot), 0.0);
 	// Uneven land of several sizes tears every border.
 	float large = noise(p * 0.0055 + 5.0), middle = noise(p * 0.021 + 31.0), small = noise(p * 0.09 + 77.0), torn = noise(p * 0.37 + 101.0);
 	float ragged = (middle - 0.5) * 0.45 + (small - 0.5) * 0.35 + (torn - 0.5) * 0.2;
-	float wet = here.r + (large - 0.5) * 0.5 + ragged * 0.6;
+	vec4 lie = textureLod(country, on_sheet(spot), 0.0);
+	// How much grows here, see Growth.cs: bare soil, then dry grass, meadow and forest. Only neighbours on this scale ever meet. Streaks
+	// carry one a little into the next. They fade out on tops and in hollows, and thin ones in wide views.
+	vec2 way = lie.ba * 2.0 - 1.0;
+	float runs = smoothstep(0.12, 0.6, length(way)), near = 1.0 - smoothstep(0.7, 2.2, metres), broad = 0.0, thin = 0.0;
+	if (runs > 0.0) {
+		vec2 q = p + (vec2(middle, noise(p * 0.021 + 63.0)) - 0.5) * 34.0;
+		broad = (streaked(q, way, vec2(24.0, 170.0), 601.0) - 0.5) * runs;
+		if (near > 0.0) thin = (streaked(q, way, vec2(6.0, 60.0), 701.0) - 0.5) * runs * near;
+	}
+	float grows = here.r + ragged * 0.14 + broad * 0.20 + thin * 0.13;
 
 	// First the kind of ground. Together all kinds are 1.
 	float left = 1.0 - dug;
@@ -53,49 +77,52 @@ vec3 textured_ground(vec2 spot, vec2 p, float metres, float high, float much, fl
 	float forest = left * smoothstep(0.15, 0.85, here.g + ragged * 0.9); left -= forest;
 	// Trees never stand on salt or bare earth. Meadow lies around every forest.
 	float treeless = 1.0 - smoothstep(0.02, 0.25, here.g);
-	float bald = left * treeless * smoothstep(0.35, 1.05, here.b * 0.75 + ragged * 1.3), ruined = smoothstep(0.35, 0.8, here.a + ragged * 0.3); left -= bald;
-	float parched = left * treeless * smoothstep(0.38, 0.06, wet); left -= parched;
-	float green = left * max(smoothstep(0.34, 0.70, wet), smoothstep(0.0, 0.3, here.g)); left -= green;
+	float ruined = smoothstep(0.35, 0.8, here.a + ragged * 0.3), barren = smoothstep(0.54, 0.28, grows);
+	// Ash lies in small patches at ruins, and open earth only where hardly anything grows.
+	float bald = left * treeless * max(ruined * smoothstep(0.70, 0.84, noise(p * 0.028 + 251.0) * 0.75 + small * 0.25), barren * smoothstep(0.45, 1.05, here.b * 0.75 + ragged + thin * 0.8)); left -= bald;
+	float parched = left * treeless * barren; left -= parched;
+	float green = left * max(smoothstep(0.64, 0.86, grows), smoothstep(0.0, 0.3, here.g)); left -= green;
 	float dry = left;
 	green += mire - bog;
 
 	// Two countries. Each stretches over several regions and has families of its own for open land.
-	float plains = smoothstep(0.50, 0.62, textureLod(country, on_sheet(spot), 0.0).r + ragged * 0.14), steppe = 1.0 - plains;
+	float plains = smoothstep(0.50, 0.62, lie.r + ragged * 0.14), steppe = 1.0 - plains;
 
 	// Then the family: a main texture, a companion in patches of some 30 m, and small accents that only close views show.
 	float close = 1.0 - smoothstep(0.30, 0.95, metres);
 	vec2 bent = p + (vec2(noise(p * 0.07 + 401.0), noise(p * 0.07 + 431.0)) - 0.5) * 22.0 + (vec2(torn, noise(p * 0.33 + 491.0)) - 0.5) * 7.0;
 	float frayed = (noise(p * 0.6 + 521.0) - 0.5) * 0.22 + (noise(p * 1.7 + 551.0) - 0.5) * 0.14;
-	float b = mix(0.35, smoothstep(0.30, 0.72, noise(bent * 0.034 + 301.0) * 0.7 + noise(bent * 0.11 + 311.0) * 0.3 + frayed * 0.5), close), a = 1.0 - b;
+	float b = mix(0.35, smoothstep(0.30, 0.72, noise(bent * 0.034 + 301.0) * 0.7 + noise(bent * 0.11 + 311.0) * 0.3 + frayed * 0.5 + thin * 0.5 + broad * 0.3), close), a = 1.0 - b;
 	float spots = smoothstep(0.50, 0.86, noise(bent * 0.055 + 331.0) * 0.65 + noise(bent * 0.19 + 341.0) * 0.35 + frayed) * close;
 	float specks = smoothstep(0.54, 0.92, noise(bent * 0.13 + 361.0) * 0.6 + noise(bent * 0.31 + 371.0) * 0.4 + frayed) * close;
 	float rest = 1.0 - max(spots, specks), either = max(spots, specks);
-	float lush = 0.6 * max(smoothstep(0.52, 0.86, wet), mire), autumn = smoothstep(0.38, 0.68, noise(p * 0.013 + 141.0) + ragged * 0.25), crust = smoothstep(0.42, 0.80, noise(p * 0.009 + 201.0) + ragged * 0.3);
+	float lush = 0.6 * max(smoothstep(0.80, 0.96, grows), mire), autumn = smoothstep(0.38, 0.68, noise(p * 0.013 + 141.0) + ragged * 0.25), crust = smoothstep(0.42, 0.80, noise(p * 0.009 + 201.0) + ragged * 0.3) * smoothstep(0.30, 0.18, lie.g) * level_land;
+	// Salt lies only on level ground in the driest parts.
 
 	float w[ALL];
 	w[STEPPE] = steppe * dry * rest * a;
 	w[PASTURE] = steppe * (dry * rest * b + green * spots * 0.5);
-	w[LOESS] = steppe * (dry * spots * 0.7 + parched * rest * b);
+	w[LOESS] = steppe * (dry * spots * 0.7 + parched * rest * b) + plains * parched * rest * a;
 	w[SAGE] = steppe * (green * rest * a * (1.0 - lush) + dry * spots * 0.3);
 	w[MOOR] = steppe * green * rest * b * (1.0 - lush);
-	w[HARDPAN] = steppe * parched * (rest * a * (1.0 - crust) + spots * 0.6);
-	w[SALT] = steppe * parched * rest * a * crust;
-	w[PALE] = plains * dry * rest * a;
-	w[RIDGES] = plains * (dry * rest * b + green * spots);
-	w[SUNWASH] = plains * (parched * rest * a + dry * spots);
-	w[MINT] = plains * green * rest * a;
-	w[OLIVE] = plains * (green * rest * b + parched * spots);
-	w[ROSE] = plains * (parched * rest * b + bald * rest * (1.0 - ruined));
-	w[BLOOM] = plains * (dry + green + parched) * specks;
+	w[HARDPAN] = steppe * parched * (rest * a * (1.0 - crust) + spots * 0.6) + plains * parched * rest * b * (1.0 - crust);
+	w[SALT] = parched * rest * (steppe * a + plains * b) * crust;
+	w[PALE] = plains * green * rest * a * (1.0 - lush);
+	w[RIDGES] = plains * (green * rest * b * (1.0 - lush) + dry * spots * 0.5);
+	w[SUNWASH] = plains * (dry * rest * a + parched * spots * 0.5);
+	w[MINT] = plains * green * rest * a * lush * 1.6;
+	w[OLIVE] = plains * green * (rest * b * lush * 1.6 + spots);
+	w[ROSE] = plains * (dry * rest * b + parched * spots * 0.5 + bald * rest * (1.0 - ruined) * a);
+	w[BLOOM] = plains * (dry * 0.5 + green) * specks;
 	w[MOSS] = forest * rest * (1.0 - autumn) + steppe * green * (specks + rest * lush);
 	w[LICHEN] = forest * rest * autumn;
-	w[SILT] = forest * either + bog * b + dug * 0.5;
+	w[SILT] = forest * either + bog * b + dug * 0.5 + plains * bald * rest * (1.0 - ruined) * b;
 	w[MUD] = bog * a;
 	w[CLAY] = steppe * bald * rest * (1.0 - ruined) * a * 0.6;
 	w[MARL] = steppe * bald * rest * (1.0 - ruined) * mix(0.5, 1.0, b);
 	w[ASH] = bald * rest * ruined;
 	w[SAND] = sands;
-	w[GRAVEL] = steppe * (dry + parched) * specks * 0.9 + bald * either + stones * b + dug * 0.5;
+	w[GRAVEL] = (steppe * dry + parched) * specks * 0.9 + bald * either + stones * b + dug * 0.5;
 	w[SCREE] = stones * a;
 	w[SLATE] = w[LIMESTONE] = w[OXIDE] = w[BASALT] = 0.0;
 

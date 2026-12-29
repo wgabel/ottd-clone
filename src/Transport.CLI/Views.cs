@@ -358,7 +358,8 @@ internal static class Views
         {
             var land = s.Railway.Land.At(x + ((col + 0.5) / cols - 0.5) * width, y + (row + 0.5 - rows / 2d) * width * 2 / cols);
             if (s.Railway.RiftAt(x + ((col + 0.5) / cols - 0.5) * width, y + (row + 0.5 - rows / 2d) * width * 2 / cols) is { } rift && (row + col) % 2 == 0) { grid[row, col] = "scltp"[(int)rift.Kind]; continue; }
-            if (land.Rock) grid[row, col] = '#'; else if (land.Water) grid[row, col] = '~'; else if (land.Height > 10) grid[row, col] = ':'; else if (land.Height > 2) grid[row, col] = '.'; else if (land.Height < -2) grid[row, col] = ',';
+            double above = land.Height - s.Railway.Land.Plain(x + ((col + 0.5) / cols - 0.5) * width, y + (row + 0.5 - rows / 2d) * width * 2 / cols);
+            if (land.Rock) grid[row, col] = '#'; else if (land.Water) grid[row, col] = '~'; else if (above > 10) grid[row, col] = ':'; else if (above > 2) grid[row, col] = '.'; else if (above < -2) grid[row, col] = ',';
             if (land.Usable && s.Railway.Industry.At(x + ((col + 0.5) / cols - 0.5) * width, y + (row + 0.5 - rows / 2d) * width * 2 / cols) != null) grid[row, col] = '"';
         }
         // Detail is a view choice. Never enumerate the entire world to draw a terminal map.

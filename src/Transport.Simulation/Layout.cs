@@ -262,7 +262,8 @@ internal sealed class Layout
         foreach (var (x, y) in Spots(cell, taken).Take(Tries))
         {
             // Far too high for any work, whatever lies around it.
-            if (Land.Alone(x / Relief.Cell, y / Relief.Cell) > Highest + Deepest) continue;
+            double plain = Land.Plain(x, y);
+            if (Land.Alone(x / Relief.Cell, y / Relief.Cell) - plain > Highest + Deepest) continue;
             for (int turn = 0; turn < 8; turn++)
             {
                 var (sin, cos) = Math.SinCos(turn * Math.PI / 4);
@@ -279,8 +280,8 @@ internal sealed class Layout
                         // Half of the difference has to be moved at least.
                         bad |= high - low > 2 * Deepest;
                     }
-                double level = sum / 18, most = Math.Max(high - level, level - low), cost = most + 2 * Math.Max(0, level - High) + 2 * Math.Max(0, -5 - level);
-                if (bad || most > Deepest || level > Highest || cost >= least) continue;
+                double level = sum / 18, most = Math.Max(high - level, level - low), above = level - plain, cost = most + 2 * Math.Max(0, above - High) + 2 * Math.Max(0, -5 - above);
+                if (bad || most > Deepest || above > Highest || cost >= least) continue;
                 int reach = Groundwork.ReachFor(WideRadius, most);
                 if (taken.Any(s => double.Hypot(s.X - x, s.Y - y) < reach + 100 || double.Hypot(s.X - yx, s.Y - yy) < reach + 100)) continue;
                 int mm = (int)Math.Round(level * 1000);

@@ -46,7 +46,7 @@ public static class Siting
         all[(int)Trait.Coal] = Riches.Coal(seed, x, y);
         all[(int)Trait.Iron] = Riches.Iron(seed, x, y);
         all[(int)Trait.Oil] = Riches.Oil(seed, x, y);
-        all[(int)Trait.Fertile] = Riches.Fertile(seed, here, x, y);
+        all[(int)Trait.Fertile] = Riches.Fertile(seed, land, here, x, y);
         // A hill that rises at least 3 m within 260 m. From 15 m on it is high enough.
         all[(int)Trait.Slope] = Math.Clamp((top - here - 3) / 12, 0, 1);
         all[(int)Trait.Level] = Math.Clamp(1 - (high - low - 1) / 8, 0, 1);
@@ -55,10 +55,10 @@ public static class Siting
         all[(int)Trait.Ruin] = Map(WorldMaps.Ruin, 0.4, 0.8);
         // Without craters nobody can see where the fighting was.
         all[(int)Trait.Battle] = land.DentKey == 0 ? 0 : Map(WorldMaps.Impacts, 0.4, 0.8);
-        all[(int)Trait.Dry] = Map(WorldMaps.Moisture, 0.5, 0.25);
+        all[(int)Trait.Dry] = Math.Clamp((0.5 - land.Growth.Wet(x, y)) / 0.25, 0, 1);
         return all;
 
-        double Height(double px, double py) => land.Alone((long)Math.Round(px / Relief.Cell), (long)Math.Round(py / Relief.Cell));
+        double Height(double px, double py) => land.IsFlat ? 0 : land.Above(px, py);
     }
 
     // How well land with these traits suits a kind of place, from 0 to 1.

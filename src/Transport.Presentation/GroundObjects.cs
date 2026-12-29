@@ -38,7 +38,7 @@ public static class GroundObjects
                     turn = -Math.Atan2(ground.At(x, y + 0.6).Depth - ground.At(x, y - 0.6).Depth, ground.At(x + 0.6, y).Depth - ground.At(x - 0.6, y).Depth);
                     thing = GroundKind.Tuft;
                 }
-                else if (kind == Ground.Concrete && depth > 1.6 && chance < Planting.Rubble.At(world.Seed, x, y)) thing = GroundKind.Rubble;
+                else if (kind == Ground.Concrete && depth > 1.6 && chance < Planting.Rubble.At(Planting.Look(world.Seed, relief, x, y))) thing = GroundKind.Rubble;
                 else continue;
                 if (x < w.Left || y < w.Bottom || x >= w.Right || y >= w.Top) break;
                 if (!relief.At(x, y).Usable || relief.Shift(x, y) != 0) break;

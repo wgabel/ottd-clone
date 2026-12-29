@@ -201,12 +201,29 @@ internal sealed class RangeShapes : ILandShapes
     private static readonly RangeShapes?[] games = new RangeShapes?[8];
     private readonly uint seed;
     // The same in the game with a seed. Ranges stand at the same places whatever the player chooses.
-    public static double Near(uint seed, double x, double y)
+    public static double Near(uint seed, double x, double y) => Game(seed).Near(x, y);
+    private static RangeShapes Game(uint seed)
     {
         ref var slot = ref games[seed % (uint)games.Length];
         var shapes = Volatile.Read(ref slot);
         if (shapes?.seed != seed) Volatile.Write(ref slot, shapes = new(seed, new()));
-        return shapes!.Near(x, y);
+        return shapes!;
+    }
+
+    // The same lines without gaps, without small bends and without an end to their reach: 1 on a line and lower the farther away, down to
+    // the middle between two lines. Lowland.cs makes basins from it.
+    public static double Flow(uint seed, double x, double y) => Game(seed).Flow(x, y);
+    private double Flow(double x, double y)
+    {
+        double a = x + 1100 * Wave(1, x, y, 5000) + 330 * Wave(3, x, y, 1700), b = y + 1100 * Wave(2, x, y, 5000) + 330 * Wave(4, x, y, 1700);
+        double u = (a * alongX + b * alongY) * 0.55, v = b * alongX - a * alongY;
+        return Closer(From(100), From(200));
+
+        double From(uint k)
+        {
+            double n = Wave(k, u, v, recipe.Distance);
+            return 1 / (1 + 3 * Math.Sqrt(n * n + 0.0025));
+        }
     }
 
     // Height of the mountain at a place without hills and ravines, in metres for medium height. Lakes, craters and the ravines of the plain
