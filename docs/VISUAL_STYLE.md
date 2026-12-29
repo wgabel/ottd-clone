@@ -4,7 +4,7 @@ Read this before you change how anything looks in the desktop client. It says wh
 
 The world is grimdark: ruined, rusty and overgrown, seen through **an inked comic book**. It should look drawn by hand with a pen and a brush, not rendered. Grimdark comes from the subject and the muted colors, not from a dark picture or a dirty filter.
 
-Each map has one of three color styles. The [color principles](COLORS.md) describe them and say how to choose colors. The pictures below are older than the styles and show the land, not the current colors.
+All maps share the same colors. The [color principles](COLORS.md) say how to choose them. Many pictures here are older. They show the comic look, and some have colors of map styles that were removed on 2026-12-29.
 
 ![Mixed forest, a clearing, ruined land, dry land, a large forest and the map of moisture](visual-style.jpg)
 
@@ -12,12 +12,14 @@ The last picture is a map on `F9`, not the normal look. This map of moisture no 
 
 **The look is changing.** On 2026-12-28 the owner gave pictures of Humankind and Age of Wonders: Planetfall as the example and said that the comic look may go. The new look comes in steps, and each needs its own approval:
 
-1. Land, rock, light and water. Approved and built for Autumn steppe with textures, see [Textured land](#textured-land). A first version as an oil painting was rejected.
+1. Land, rock, light and water. Approved and built with textures, see [Textured land](#textured-land). A first version as an oil painting was rejected.
 2. Shapes of cliffs, and dense forests. All ravines have [cliffs from stitched rocks](superpowers/plans/2026-12-29-stitched-cliffs.md). The owner is still changing them.
 3. Fields with hedges, places, and subtle signs of coal and iron.
-4. Trains and buildings without ink. After this the comic look is removed.
+4. Trains and buildings without ink. Built on 2026-12-29 with smooth light and simple patterns, but without textures of their own.
 
-Until then the rules for the comic look hold for everything that a step has not reached, and for the other two styles.
+**One switch.** On 2026-12-29 the owner decided that textures are the default on every map and that everything of the comic look sits behind one switch: `F1`, or **Look** in the options. The comic look means ink outlines, brush marks, torn edges of shadows, two hard tones, paper grain, drawn highlights and painted land. In shaders the switch is `textured`. Never add a separate switch for a part of it. The owner also removed the map styles Cold valley and Violet desert.
+
+The rules below about ink, paint, grain and highlights hold only for the comic look. The ground of places, Rifts, old roads, burnt earth and small craters is still painted in both looks, because it has no textures yet.
 
 ## The five principles
 
@@ -78,7 +80,7 @@ Until then the rules for the comic look hold for everything that a step has not 
 
 Approved by the owner on 2026-12-29, who also made the textures. It replaces the oil painting of 2026-12-28, which the owner rejected.
 
-- The land is made of painted textures with bumps, like in large games. Only Autumn steppe has them so far. `V` switches to the comic look, and `--look comic` starts with it.
+- The land is made of painted textures with bumps, like in large games. `F1` switches to the comic look, and `--look comic` starts with it.
 - [How much grows](GAME_DESIGN.md#vegetation) decides what kind of ground a place has. Bare soil, dry grass, meadow and forest follow each other on one scale, and only neighbours on it ever touch. Approved by the owner on 2026-12-29, because textures placed by noise looked random.
 - Most land is bare or dry in both countries. Green lies at water and in hollows.
 - **Streaks run downhill**, long faint ones in all views and thin ones in close views. They follow the wide shape of the land and fade out on tops and in hollows. They carry each kind of ground a little into the next.
@@ -100,7 +102,7 @@ To add a texture, put `name.webp` and `name-tilt.webp` with 512 by 512 pixels in
 
 ### Hills and mountains
 
-![Mountains in the three styles](mountains.jpg)
+![Mountains in the comic look](mountains.jpg)
 
 - Bare rock means that nothing can be built there, and grass means that it can. Never draw one as the other. The border follows the rules of the game and only its edge is brushed.
 - Rock looks carved by water. Gullies run down the slope, small ones join large ones, and rounded ridges stand between them. The owner chose the mountains of the game Songs of Silence as the example. Grass hills are round, with pen strokes down the shaded side and light ones towards the sun.
@@ -118,7 +120,7 @@ Approved by the owner on 2026-12-26.
 - They are information and not decoration: thin, evenly wide on the screen and never painterly. They are the one exception to the rules for ink, so they have no gaps, no bends and no brushed edges. They bend only where the triangles of the rules do.
 - A thin line stands for every 2 m of height and a bold one for every 10 m. Dashed lines lie below the plain. The edge of a hollow has a line 10 cm below the plain.
 - The plain, bare rock, water, cuttings and banks have none.
-- They are neutral gray, the same in every map style and in light and shade, and the land shows through. The owner found the first ones, almost black and opaque, too strong on 2026-12-29. Track, trains and signals lie over them.
+- They are neutral gray, the same in light and shade, and the land shows through. The owner found the first ones, almost black and opaque, too strong on 2026-12-29. Track, trains and signals lie over them.
 - Wide views lose the thin lines first. Thin lines also fade where they would run into each other.
 - They show only while the player holds a tool, and in workshops. The owner approved this on 2026-12-28. `L` and the options also keep them on or off. `contoured` in `ground.gdshader` draws them from the height of the land.
 
@@ -129,13 +131,13 @@ Approved by the owner on 2026-12-28, who gave a picture of Humankind as the exam
 - A line runs along every side between two [cells](GAME_DESIGN.md#cells), also where the outermost ones end. It is plain and unbroken. The owner rejected dashes and a highlight for one region.
 - Sides are straight, exactly as in the rules. The lines follow the relief of the land like contour lines and are always equally wide on the screen.
 - They are wide and quiet: about 5 pixels on a screen 1080 pixels high, and the land shows through. The owner found the first ones, thin and opaque, too strong. The owner also rejected a dark edge along them.
-- They are pale cream, the same in every map style and in light and shade. Unlike contour lines they also cross rock, water, cuttings and banks. Track, trains and signals lie over them.
+- They are pale cream, the same in light and shade. Unlike contour lines they also cross rock, water, cuttings and banks. Track, trains and signals lie over them.
 - A Rift keeps its dark crack and gets no line. If the ground of Rifts is hidden, the line takes its place.
 - They are on at the start. `F12` and the options switch them. `bordered` in `ground.gdshader` draws them and `RegionLines.cs` tells it where cells are.
 
 ### Lakes and swamps
 
-![Lakes in the three styles](lakes.jpg)
+![Lakes in the comic look](lakes.jpg)
 
 - Open water means that nothing can be built there, and mud means that it can. Never draw one as the other. Puddles in a swamp stay small and brown.
 - Water is clear. The bed is painted on the flat plain below it: sand off a beach, dark earth elsewhere, with stones and weeds. It is clear at the shore, fades in steps made of dabs and is gone after about 30 m. The deep is dark paint. The owner approved this and the waves on 2026-12-26, instead of still, opaque water.
@@ -149,10 +151,10 @@ Approved by the owner on 2026-12-28, who gave a picture of Humankind as the exam
 
 ### Beaches and dunes
 
-![Sand in the three styles](sand.jpg)
+![Sand in the comic look](sand.jpg)
 
 - Beaches and dunes are the same sand: flat and pale, in three quiet tones, with groups of short straight strokes for ripples. Never bend the ripples, because they would look like hills.
-- Sand is clearly paler than the ground of its map style, also in Violet desert.
+- Sand is clearly paler than the ground around it.
 - The edge is torn by dabs and a beach gets wider, narrower and stops. Beside the water the sand is wet and dark.
 - Only dry tufts, stones and a few dead trees stand on it. Old concrete shows through.
 
@@ -269,7 +271,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `ModelsConceptTool.cs`, `ConceptPanels.cs`, `Concept.cs`, `ConceptMesh.cs`, `Flow.cs`, `ConceptSheet.cs`, `ActorMaker.cs`, `ActorStyles.cs`, `ConceptPaint.cs`, `ConceptExport.cs` | [The models concept tool](../README.md#design-a-model), a scene of its own for concepts of models. It shows plain colors, or clay without one, and none of the comic look |
 | `Ui.cs`, `Pictures.cs`, `IconButton.cs`, `PopupWindow.cs`, `SlideBar.cs`, `RouteList.cs`, `TrainStrip.cs` | The shared parts of the [interface](#interface) |
 | `GameBar.cs`, `TopBar.cs`, `CardTable.cs` | The two bars and the cards of the player |
-| `Palette.cs` | Every color that a map style changes, by role |
+| `Palette.cs` | The colors of the world by role, for both looks |
 | `Ink.cs` | Materials, switches of the layers and the texture of brush dabs |
 | `Lens.cs` | Soft light, glow and anti-aliasing |
 | `Sky.cs` | The drift of clouds |
@@ -330,10 +332,10 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 
 - Compare pictures from the same place before and after: close to a train, a normal view, a forest, a ruined place and the whole map.
 - Look at a moving train with the camera still. Nothing on it may slide or flicker.
-- Switch every layer off and on.
+- Switch every option off and on.
 - Look at actors with `--actor KIND HEIGHT`, for example `--actor Steelworks 150`. It finds the first one on any map, so it needs no exact place.
-- Look at mountains, at a line over a hill and at two tracks at different heights. `--view X Z HEIGHT` opens a place, which you have to find on that map first, and `--style` a palette.
-- Look for signals at every zoom, and at all three styles with `F10`.
+- Look at mountains, at a line over a hill and at two tracks at different heights. `--view X Z HEIGHT` opens a place, which you have to find on that map first. `--look comic` starts with the comic look.
+- Look for signals at every zoom, and in both looks with `F1`.
 - Software rendering in a container shows how things look but not how fast they are. Say so, and ask the owner for the numbers of the FPS meter.
 - Offer several versions on a key when the owner should choose. Remove the ones not chosen afterwards.
 

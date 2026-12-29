@@ -633,7 +633,7 @@ vec3 rocky(vec2 p, vec3 n, vec4 d, float calm, float metres, float wet, out vec3
 	// Seen from the side that a face turns to. Never from its exact direction, or the pattern would jump where it bends.
 	vec2 s = n.y > 0.86 ? p * vec2(0.5, 0.8) : abs(n.x) > abs(n.z) ? vec2(p.y, at.y * 1.15) : vec2(p.x, at.y * 1.15);
 	float own = noise(p * 0.03 + 12.0), line = 0.0;
-	if (layer_paint) {
+	{
 		float swell = 0.3 + 1.3 * noise(p * 0.07 + 80.0);
 		line = max(gullied(gully.xy, 1.5 * rock_look.x, metres, swell), gullied(gully.zw, 0.75 * rock_look.x, metres, swell) * (1.0 - smoothstep(0.7, 1.4, metres))) * ink.y * rock_look.y;
 	}
@@ -769,14 +769,14 @@ void fragment() {
 	vec2 p = at.xz + shift;
 	vec4 d = texture(dabs, p / span);
 	// Textures have no dabs. Fine noise tears the edges of everything that is painted on them.
-	bool tiled = textured && layer_paint;
+	bool tiled = textured;
 	if (tiled) d = vec4(0.5, 0.5, 0.5 + ((noise(p * 0.9 + 211.0) - 0.5) * 0.9 + (noise(p * 2.6 + 231.0) - 0.5) * 0.7) * (1.0 - smoothstep(0.4, 1.6, metres)), 0.5);
 	float plain = noise(p * vec2(0.017, 0.022) + 5.0) * 0.6 + noise(p * vec2(0.05, 0.065) + 31.0) * 0.4;
 	// Faces of rock and of earthworks are flat. Grass is round.
 	vec3 face = normalize(cross(dFdy(at), dFdx(at)));
 	if (face.y < 0.0) face = -face;
 	// A steep wall is earth down to its foot.
-	bool dug = bare.y > (face.y < 0.8 ? 0.02 : 0.5), rock = bare.x + (layer_paint ? (d.b - 0.5) * 0.10 + (noise(at.xz * 0.55) - 0.5) * 0.10 : 0.0) > 1.0 && !dug;
+	bool dug = bare.y > (face.y < 0.8 ? 0.02 : 0.5), rock = bare.x + (d.b - 0.5) * 0.10 + (noise(at.xz * 0.55) - 0.5) * 0.10 > 1.0 && !dug;
 	vec3 n = dug ? face : normalize(up);
 	float k = dot(n, sun), lean = at.y != 0.0 ? (k - sun.y) * 3.6 + min(at.y, 60.0) * 0.003 : 0.0;
 	// How many metres away the nearest shore is, see Water.Inside. Far from any lake every sample is the same.
@@ -795,13 +795,13 @@ void fragment() {
 		float banks = face.y < 0.8 ? float(dug) : smoothstep(0.2, 0.8, bare.y);
 		c = cliffs < 1.0 ? textured_ground(at.xz, p, metres, high, max(much, smoothstep(-14.0, -1.0, inside)), max(smoothstep(0.70, 1.0, bare.x), smoothstep(0.3, 0.8, foot)), banks, smoothstep(0.990, 0.999, normalize(up).y), tilt) : vec3(0.0);
 	}
-	else if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
-	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, high, much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
-	if (layer_paint && !tiled && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
-	if (dents != 0 && !rock && !dug && layer_paint) c = dented(c, at.xz, p, d, metres);
-	if (!rock && !dug && layer_paint) c = old_road(worn(rifted(c, at.xz, d, metres), at.xz, p, d, plain, metres), at.xz, p, d, plain, metres);
-	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);
-	if (!rock && !dug && level > -0.24) c = tiled ? clear_lake(c, p, inside, metres, TIME) : layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
+	else if (dug) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
+	else c = patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, high, much);
+	if (!tiled && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
+	if (dents != 0 && !rock && !dug) c = dented(c, at.xz, p, d, metres);
+	if (!rock && !dug) c = old_road(worn(rifted(c, at.xz, d, metres), at.xz, p, d, plain, metres), at.xz, p, d, plain, metres);
+	if (burnt > 0.0 && !rock && !dug) c = scorched(c, p, d, plain, metres);
+	if (!rock && !dug && level > -0.24) c = tiled ? clear_lake(c, p, inside, metres, TIME) : lake(c, p, d, inside, metres, much, TIME);
 	if (show_map == 1) {
 		// Ten steps from sand to deep blue. Red and green belong to signals.
 		float share = floor(textureLod(shown, on_sheet(at.xz), 0.0).r * 9.99) / 9.0;
@@ -868,9 +868,9 @@ void fragment() {
 	SPECULAR = 0.0;
 	EMISSION = shade;
 	LIGHT_VERTEX = real;
-	if (layer_paint) {
-		// Brushed borders of shadows. On a slope the point moves along the surface and never into it, or it would shade itself.
-		vec3 off = vec3(b * 1.6, 0.0, (noise(at.xz * 2.1) - 0.5) * 1.6), flatly = normalize(up);
+	{
+		// Brushed borders of shadows, only in the comic book. On a slope the point moves along the surface and never into it, or it would shade itself.
+		vec3 off = textured ? vec3(0.0) : vec3(b * 1.6, 0.0, (noise(at.xz * 2.1) - 0.5) * 1.6), flatly = normalize(up);
 		if (at.y != 0.0) off += flatly * (0.25 + 1.2 * (1.0 - flatly.y) - dot(off, flatly));
 		LIGHT_VERTEX = real + (VIEW_MATRIX * vec4(off, 0.0)).xyz;
 	}

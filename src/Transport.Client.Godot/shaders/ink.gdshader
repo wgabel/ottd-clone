@@ -2,7 +2,7 @@
 // It is transparent only to be drawn after the contact shade.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform, fog_disabled;
-// Width and opacity of the lines along edges. Grass, twigs and rails keep their own. Zero opacity hides everything.
+// Width and opacity of the lines along edges. Zero opacity hides them. Grass, twigs, ropes and rails are things of their own and stay.
 global uniform vec2 ink;
 #include "wind.gdshaderinc"
 // Copies that stand still each get their own gaps. Moving ones would flicker.
@@ -32,7 +32,7 @@ void vertex() {
 	seed = CUSTOM0.w;
 	if (standing) seed = fract(seed + h(fract(MODEL_MATRIX[3].x * 0.137) + fract(MODEL_MATRIX[3].z * 0.311) * 3.0));
 	float pixels = abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 / (deep ? max(-between.z, 0.1) : 1.0);
-	bool on = ink.y > 0.0 && (!deep || max(a.z, b.z) < -0.1), outline = false;
+	bool on = (kind < 0.5 || ink.y > 0.0) && (!deep || max(a.z, b.z) < -0.1), outline = false;
 	opacity = 1.0;
 	if (kind > 0.5) { w *= ink.x; opacity = ink.y; }
 	if (kind > 2.5) on = on && (s1 > 0.0 || dot(CUSTOM1.xyz, CUSTOM1.xyz) == 0.0);

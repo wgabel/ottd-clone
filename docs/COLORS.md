@@ -2,7 +2,7 @@
 
 These rules add to the [visual style](VISUAL_STYLE.md).
 
-The project owner approved these principles and the three map styles on 2026-12-25. Parts marked *planned* are agreed as a direction but not built. They need a described and approved feature first.
+The project owner approved these principles on 2026-12-25. Parts marked *planned* are agreed as a direction but not built. They need a described and approved feature first.
 
 Color is a budget and the player's attention is what it buys. Every strong color says "look here".
 
@@ -26,22 +26,12 @@ Color is a budget and the player's attention is what it buys. Every strong color
 | Mid, about 130 to 500 m | How does this area work? | Track, signals, trains as clear shapes, forests as dark masses | Flowers, small texture, most inner ink |
 | Far, above about 500 m | How is my network doing? | A map drawn in the same palette with symbols of a minimum size | Single trees, shadows, grain. *The drawn map is planned.* |
 
-## One style per map
+## One palette
 
-![The same place in Autumn steppe, Cold valley and Violet desert](map-styles.jpg)
+All maps have the same colors: olive and straw land, cool blue shade and rust as the accent. The owner removed the other map styles on 2026-12-29. New ones need textures and an approval.
 
-| Style | Land | Shade | Accent |
-| --- | --- | --- | --- |
-| Autumn steppe | Olive and straw | Blue-violet | Rust |
-| Cold valley | Moss and gray-green | Deep teal | Dull orange |
-| Violet desert | Peach and sand | Purple | Violet, with blue-green trees |
-
-The seed picks the style with equal chances. `world create --style` overrides it. The style is saved with the map and never changes the game.
-
-- A style changes the ground, earth, water, mud, sand, concrete, asphalt, plants, trees, stones, track bed, depots, haze and shade.
-- A style never changes signals, colors of waiting and problems, tools, rails, sleepers, trains or the interface.
-- `Palette.cs` holds one list of colors per style, named by role. Never write a color that a style changes anywhere else. Shaders receive theirs from it.
+`Palette.cs` holds the colors by role. `Textured` is for land with textures. `Comic` is for the comic look, and for models in both looks. Never write such a color anywhere else. Shaders receive theirs from it.
 
 ## Check a change of color
 
-Look at near, mid and far views of all three styles in color, in grayscale and in a simulation of color blindness. Track, trains and signals must stand out in each. `F10` switches between the styles in the desktop game.
+Look at near, mid and far views of both looks in color, in grayscale and in a simulation of color blindness. Track, trains and signals must stand out in each. `F1` switches between the looks in the desktop game.

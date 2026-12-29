@@ -1,13 +1,9 @@
 using Godot;
 using System.Linq;
-using Transport.Persistence;
 
-// The colors of the world by role, one set for each style of map. Signals, trains, rails, labels and tools are not here,
-// because they look the same on every map.
+// The colors of the world by role. Signals, trains, rails, labels and tools are not here.
 internal sealed record Palette
 {
-    public required string Title { get; init; }
-
     // Kinds of ground from darkest to lightest. Litter lies under trees.
     public required string[] Grass { get; init; }
     public required string[] Earth { get; init; }
@@ -70,24 +66,13 @@ internal sealed record Palette
     public required string Footing { get; init; }
     public required string Brick { get; init; }
 
-    public static Palette Of(MapStyle style) => style switch
-    {
-        MapStyle.ColdValley => ColdValley,
-        MapStyle.VioletDesert => VioletDesert,
-        _ => AutumnSteppe
-    };
-
-    // The same map with textures. Only the ground and the light have colors for it, and models keep theirs.
-    public static Palette? Textured(MapStyle style) => style == MapStyle.AutumnSteppe ? AutumnSteppeTextured : null;
-
     // Shaders work in display space, so colors go to them as they are written.
     public static Vector3 Paint(string color) => new Color(color) is var c ? new(c.R, c.G, c.B) : default;
     public static Vector3[] Paint(string[] colors) => [.. colors.Select(Paint)];
 
-    // Straw and olive under blue-violet shade, with rust.
-    private static readonly Palette AutumnSteppe = new()
+    // Straw and olive under blue-violet shade, with rust. Models always have these colors, and the land of the comic book too.
+    public static readonly Palette Comic = new()
     {
-        Title = "Autumn steppe",
         Grass = ["565156", "716a55", "8d8459", "a59a66", "bdae78"],
         Earth = ["5a4248", "77524b", "8a6954", "a28263"],
         Concrete = ["67616f", "857f86", "a19a97", "b8aea2"],
@@ -105,8 +90,8 @@ internal sealed record Palette
         Planks = ["97795f", "7a6153", "8a6c58"], Sheets = ["a59a90", "8b8788", "a8583c"], Trim = "dcc8a0", Footing = "bfae98", Brick = "a85c4c"
     };
 
-    // Olive, ochre and cream in a low warm sun, with blue-green shade.
-    private static readonly Palette AutumnSteppeTextured = AutumnSteppe with
+    // The land with textures. Olive, ochre and cream in a low warm sun, with blue-green shade.
+    public static readonly Palette Textured = Comic with
     {
         Grass = ["566a35", "76863a", "9d9a3f", "c4ad4e", "e0c882"],
         Earth = ["6a4a3c", "946a48", "b88d5c", "d6b27e"],
@@ -116,47 +101,5 @@ internal sealed record Palette
         Cliff = ["7d5a4a", "c69a74"], Slate = ["6b7084", "b3aba6"], Ash = ["cfc6c0", "f0e6d4"],
         Water = ["4c9f9a", "28697a", "183f58"], Ripple = "e6ecdc", Mud = ["453f38", "5f5740", "7a6c4a"], Sand = ["c49a5c", "dfba76", "f0d79c"],
         Shade = "6c8a96", Deep = "1f3a4c", Corner = "93a8b4", Haze = "93a9cc", Daytime = ["5c6b8f", "8091ad", "9e8052"]
-    };
-
-    // Moss and deep teal, with a little orange.
-    private static readonly Palette ColdValley = new()
-    {
-        Title = "Cold valley",
-        Grass = ["38534f", "4b6a57", "62805e", "7f976b", "a0b07e"],
-        Earth = ["3f484a", "56594f", "706d5a", "8d846a"],
-        Concrete = ["55656c", "71828a", "8d9b9d", "a7b1ac"],
-        Litter = ["33474a", "5c6a52"],
-        Mesa = ["7a5248", "a37662", "c2a085"], Pillar = ["6f7468", "9da08c"], Basalt = ["37464e", "586a70"],
-        Cliff = ["6a6458", "94897a"], Slate = ["5c7078", "8c9c9e"], Ash = ["bccbcc", "e2e8dc"], Crease = "14262e",
-        Water = ["3f7280", "2c596e", "1d4158"], Ripple = "b4d0cc", Mud = ["2b3432", "3c4538", "545741"], Reeds = ["6f8a55", "a3a566", "5a4634"], Sand = ["848672", "a3a48b", "bbbaa0"],
-        Asphalt = ["43525a", "566870", "6f8084"], Marking = "b0a67e",
-        Places = ["262f33", "4e5553", "6a473a", "8b6450", "596a78", "7f909c", "9c9a86", "c6c2a6", "66593f", "aca36c", "4a6644", "748f5e", "87908f", "b4bab4", "41403a", "6a6352", "262d30", "4a504c", "50606a", "7f8c90", "3f7480", "8fbab4", "6a5a74", "a392a4", "3f484e", "6a7376", "6a7c8c", "bccbd2", "3f5c84", "84a0bc", "5a5c44", "949468"],
-        Shade = "5a8299", Deep = "0e2c40", Corner = "86acba", Haze = "7b8f96",
-        Pines = ["2f5450", "386052", "2b4c4d"], BrightPine = "7f7850", Leaves = ["5f7a50", "4f6e50", "86784e"], Bark = "a3a596",
-        Blades = "4a6a48", Tips = ["7f9f68", "98a870", "4f8286", "c08a4e"], Fern = ["3f7a68", "7fa060"],
-        Petals = ["e9e6cf", "dc8c42", "8fa6c4"], Stems = ["52704c", "658254"], Tuft = ["7d9260", "8f9f68", "6e8458", "a3ad78"],
-        Rock = "a3aeac", Rubble = ["8f9c9e", "7f8c90", "a0aaa6"], Bed = "303e42",
-        Planks = ["82796a", "68655c", "766b5e"], Sheets = ["8d9ba0", "72848c", "9a6a48"], Trim = "d3d2ba", Footing = "a5aea8", Brick = "8a6458"
-    };
-
-    // Pale peach land and purple shade, with blue-green trees. The land leans to orange to stay away from the stop light.
-    private static readonly Palette VioletDesert = new()
-    {
-        Title = "Violet desert",
-        Grass = ["8a627a", "a57974", "b08c7b", "bfa289", "d0ba9f"],
-        Earth = ["74506a", "886272", "9a7470", "ad8876"],
-        Concrete = ["83708f", "a08ba0", "bba4aa", "d0bab0"],
-        Litter = ["6b4d6c", "94756c"],
-        Mesa = ["9c4c56", "cc7a68", "e6ae8c"], Pillar = ["a07c6c", "d0a98c"], Basalt = ["4c3a56", "74607c"],
-        Cliff = ["8f5c70", "bf8c7e"], Slate = ["7a628e", "ac94ac"], Ash = ["dcc6c8", "f6e6d4"], Crease = "331a3c",
-        Water = ["5d7a96", "4a5c86", "3a4170"], Ripple = "d8cfe0", Mud = ["4a3148", "5f4252", "7a5a5c"], Reeds = ["8f9470", "c4aa78", "6e4450"], Sand = ["d3ab95", "ecccac", "fae6c8"],
-        Asphalt = ["6a566f", "806b82", "9a8494"], Marking = "d9b796",
-        Places = ["433645", "65505f", "7f4438", "a66a52", "75688c", "9c8fae", "b99a92", "e2c9b2", "86583f", "dcae5c", "6b7350", "9aa266", "a3919c", "cdbcc0", "59403f", "84604f", "40303e", "6a525c", "6a5670", "9c869a", "5f708c", "a6b4c0", "8a5480", "c896a8", "564660", "85708a", "7c74a0", "ccc0da", "56609a", "9ea6d0", "78604c", "b89a74"],
-        Shade = "8464a8", Deep = "2e1a58", Corner = "ab8ccb", Haze = "968ba6",
-        Pines = ["42606e", "4d6d74", "3b5569"], BrightPine = "7c668a", Leaves = ["5f8080", "6f8a80", "86708c"], Bark = "cdb0a4",
-        Blades = "7a6a5c", Tips = ["8aa08a", "b09a70", "5f8f98", "a8709a"], Fern = ["4f8488", "88a890"],
-        Petals = ["fbeed2", "f0c060", "a878c8"], Stems = ["7a7a5c", "8f8c68"], Tuft = ["b0a070", "c0ac78", "a09268", "ccb888"],
-        Rock = "cfb0a8", Rubble = ["b39ca6", "a08a9c", "c0aaac"], Bed = "54405a",
-        Planks = ["a07868", "845f5c", "926a62"], Sheets = ["a898ac", "8c80a0", "a86a5c"], Trim = "f0dcb4", Footing = "ccb0a8", Brick = "a0607a"
     };
 }

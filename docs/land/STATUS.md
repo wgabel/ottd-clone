@@ -29,4 +29,4 @@ No automated tests were run, as the owner decided. It was built, the numbers abo
 
 ## For pictures
 
-Only Autumn steppe has textures, so pass `--style AutumnSteppe`. Other styles show the comic look, which does not use `terrain.gdshaderinc`.
+The comic look does not use `terrain.gdshaderinc`.

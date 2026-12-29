@@ -1,7 +1,5 @@
 // Shared by everything that is painted. Colors stay in display space until the last step.
-global uniform bool layer_paint;
-global uniform bool layer_grain;
-// The land has textures instead of the paint of a comic book, see terrain.gdshaderinc.
+// Land with textures and smooth light, see terrain.gdshaderinc. Otherwise everything is painted like a comic book.
 global uniform bool textured;
 // Direction towards the sun. It stands lower over textured land.
 global uniform vec3 sun;
@@ -13,6 +11,10 @@ global uniform sampler2D clouds : repeat_enable, filter_linear;
 // Shade multiplies a color and is mixed with a deep tone. Both belong to the style of the map.
 global uniform vec3 tone_shade;
 global uniform vec3 tone_deep;
+// The light on textured land: shade below a surface, shade that the sky reaches, and the light of the sun.
+global uniform vec3 day_shade;
+global uniform vec3 day_sky;
+global uniform vec3 day_sun;
 
 // Random numbers from 0 to 1 for whole numbers. The arithmetic is exact on purpose. Fractions are rounded differently from one
 // line of a shader to the next on some graphics cards, and then squares of noise disagree about a corner and the ground shows cuts.
@@ -32,7 +34,7 @@ float noise(vec2 p) {
 // Paper grain fixed to the surface. Its cells double in size as the view moves away, so it always covers about a pixel.
 vec3 grained(vec3 c, vec2 p) {
 	// Paper belongs to the comic book.
-	if (!layer_grain || textured) return c;
+	if (textured) return c;
 	vec2 w = fwidth(p);
 	float s = log2(max(max(w.x, w.y), 1e-5) * 1.5), a = exp2(-floor(s));
 	float g = mix(hash(floor(p * a)), hash(floor(p * a * 0.5)), fract(s)) - 0.5;

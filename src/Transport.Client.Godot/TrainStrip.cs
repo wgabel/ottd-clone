@@ -70,7 +70,7 @@ internal partial class TrainStrip : VBoxContainer
         if (!IsVisibleInTree() || train == null || Models == null || Count == 0 || scroll.Size.X < 1) return;
         int left = scroll.ScrollHorizontal, wide = (int)scroll.Size.X;
         int first = left / Step, last = Math.Min(Count - 1, (left + wide) / Step);
-        string wanted = $"{left} {wide} {train.Id} {picked} {train.Coal:F1} {string.Join(';', Enumerable.Range(first, last - first + 1).Select(i => WagonAt(i) is { } w ? $"{w.Kind} {string.Join(',', w.Goods)}" : "engine"))} {Ink.Outline} {string.Join(',', Ink.Layers.Select((_, i) => Ink.Shows(i)))} {Ink.Worn}";
+        string wanted = $"{left} {wide} {train.Id} {picked} {train.Coal:F1} {string.Join(';', Enumerable.Range(first, last - first + 1).Select(i => WagonAt(i) is { } w ? $"{w.Kind} {string.Join(',', w.Goods)}" : "engine"))} {Ink.Corners} {Ink.Worn}";
         if (drawn == wanted) return;
         drawn = wanted;
         Pose(first, last);

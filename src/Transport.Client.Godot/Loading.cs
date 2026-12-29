@@ -62,7 +62,7 @@ public partial class Main
             }
             // The message is shown from the end of loading on, however long that takes.
             told = notice;
-            await Dress(shown);
+            await Dress();
             await FinishScenery();
             loading.Begin("Drawing the first picture");
             await Frame();
@@ -95,7 +95,7 @@ public partial class Main
     // Draws what the new world needs and then changes to it.
     private async Task Enter(Session next)
     {
-        await Dress(next.Style);
+        await Dress();
         if (!next.Railway.Industry.Actors.IsEmpty)
         {
             loading.Begin("Building cities and industries");
@@ -104,11 +104,11 @@ public partial class Main
         Start(next);
     }
 
-    private async Task Dress(MapStyle style)
+    private async Task Dress()
     {
-        if (!bare && shown == style) return;
+        if (!bare) return;
         loading.Begin("Drawing plants and colors");
-        await Spread(Coloring(style));
+        await Spread(Coloring());
     }
 
     // Waits for the ground and all trees in view without stopping the screen.
@@ -144,7 +144,7 @@ public partial class Main
     {
         loading.Begin("Preparing models and paint");
         await Work(() => { Parallel.Invoke(ActorGround.Prepare, Ink.Prepare, Terrain.Prepare); return Splats.Data; });
-        var palette = Palette.Of(shown);
+        var palette = Palette.Comic;
         posts = new();
         scenery = new();
         await Frame();
