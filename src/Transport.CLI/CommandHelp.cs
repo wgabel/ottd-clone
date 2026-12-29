@@ -81,7 +81,14 @@ internal static class CommandHelp
             new("track double", "straight|curve X Y X2 Y2 [X3 Y3]", $"Lay two tracks {railway.Rules.Beside} m apart. The points work as in track straight and track curve and describe the first track." +
                 "\nThe second runs on its left, seen in the direction of building. It runs on the right if only there it continues track, so that a pair goes on from either end." +
                 "\nBoth are placed or none. Signals are yours to place. In a bend the inner track needs the minimum radius too.", "track double straight 0 0 200 0"),
-            new("track preview", "[beside|[double] straight|curve] X Y X2 Y2 [X3 Y3]", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs, how fast a full train goes up, how deep it cuts into the land, how much energy it would use every day and its tightest and widest radius.\nWithout a word before the points it also lists the mirror images that track build could lay from X Y.", "track preview -180 200 180 200"),
+            new("track preview", "[beside|loop|circle|[double] straight|curve] X Y X2 Y2 [X3 Y3|WIDTH]", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs, how fast a full train goes up, how deep it cuts into the land, how much energy it would use every day and its tightest and widest radius.\nWithout a word before the points it also lists the mirror images that track build could lay from X Y.", "track preview -180 200 180 200"),
+            new("track loop", "X Y X2 Y2 [WIDTH]", $"Lay an even turning loop between the open ends of two parallel tracks. Both ends lie within {railway.Rules.Snap} m of the points." +
+                $"\nThe width is in metres, in steps of {railway.Rules.Step}. Without it the loop is as small as possible.", "track loop 200 0 200 10"),
+            new("track circle", "X Y X2 Y2", $"Lay a circle through X Y with its opposite side near X2 Y2, in steps of {railway.Rules.Step} m. The smallest is {2 * railway.Rules.MinRadius} m across." +
+                "\nOn existing track it touches that track and lies on the side of X2 Y2. It consists of two halves, so track undo takes two steps.", "track circle 0 0 0 100"),
+            new("track mirrors", "X Y", $"List the mirror images of the connections within {Railway.MirrorReach} m of X Y, with their ends. track build between both ends lays one." +
+                "\nThose that complete an X are listed even if they are not allowed, with the reason.", "track mirrors 100 5"),
+            new("track crossings", "", $"List the places where tracks cross. They may cross at {Railway.CrossingDegrees} degrees or more and at the same height, but not in a freight yard. Trains cannot turn there."),
             new("track list", "", "List tracks with their ends, heights, length and the tracks they join."),
             new("track undo", "", "Remove the latest track, or the last piece of it that is left, with the signals on it. Remove a depot on it first."),
             new("track remove", "X Y [X2 Y2]", $"Remove the part of track within {railway.Rules.Snap} m of X Y, up to the nearest junction or end on each side." +

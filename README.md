@@ -191,7 +191,11 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `track curve X Y X2 Y2 X3 Y3` | Lay a bend of 90 degrees along two guiding lines, from the start to the corner and from there to the end. |
 | `track beside X Y X2 Y2` | Lay track beside existing track, between two places next to it. |
 | `track double straight\|curve ...` | Lay two tracks at once. The points are those of `track straight` and `track curve`. |
-| `track preview [straight\|curve] X Y X2 Y2 [X3 Y3]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs, how fast a full train is there, how deep it lies in a cutting or how high on a bank, and the energy it uses in a day. For free track it also lists the mirror images that could start there. |
+| `track loop X Y X2 Y2 [WIDTH]` | Lay an even turning loop between the open ends of two parallel tracks. Without a width it is as small as possible. |
+| `track circle X Y X2 Y2` | Lay a circle through one place with its opposite side near the other. |
+| `track mirrors X Y` | List the mirror images of connections within 50 m, with the reason if one that completes an X is not allowed. |
+| `track crossings` | List the places where tracks cross. |
+| `track preview [straight\|curve\|beside\|loop\|circle] X Y X2 Y2 [X3 Y3\|WIDTH]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs, how fast a full train is there, how deep it lies in a cutting or how high on a bank, and the energy it uses in a day. For free track it also lists the mirror images that could start there. |
 | `land show X Y` | Show the height of the land and its natural height, whether it was made level when the world was created, whether it is rock or water, how easy the natural land is to build on, and on whose ground it is. |
 | `land higher\|lower\|smooth X Y [SIZE]` | [Shape the land](#shape-the-land) with one step of a round brush that is 30, 60 or 120 m wide. Without a size it is 60. |
 | `land check higher\|lower\|smooth X Y [SIZE]` | Show how much earth that would move, the energy it uses in a day and why it cannot be done. |
@@ -227,7 +231,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `map render [X Y WIDTH]` | Draw the map. Old roads are drawn with `-`, also where they have faded. |
 | `map buildable [X Y WIDTH]` | Draw [how easy the land is to build on](#see-where-you-can-build), from 0 for rock and water to 9 for level land. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 32. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 33. Older formats are rejected while the game is in early development.
 
 ## Freight yards
 
@@ -254,6 +258,8 @@ The list above the **Track** button chooses how the track tool works:
 | Curved | Start, corner, end | A bend of 90 degrees. The track leaves along the first dotted line and arrives along the second. |
 | Free | Start, end | The shortest smooth shape between two places, without steps |
 | Beside | Next to a track, then farther along it | Track that follows other track through every bend, 10 m away |
+| Loop | The open ends of two parallel tracks, then how large | An even turning loop |
+| Circle | A place on the circle, then its opposite side | A full circle |
 
 **Double** is a switch for straight and curved track. It lays a second track 10 m to the left of the one you draw. Start at the end of a pair and both go on.
 
@@ -264,11 +270,19 @@ The list above the **Track** button chooses how the track tool works:
 
 Mirrored track, for example to connect three tracks beside each other:
 
-- Lay the first connection with **Free**. Then start the next one at the same junction. Dotted lines show the tracks that join there, mirrored to the other side of the line, to its other direction and both.
-- Point within 4 m of the end of a dotted line. The new track gets exactly that shape. Anywhere else free track works as always.
+- Lay the first connection with **Free**. Within 50 m of it, dotted lines show the tracks that join there, mirrored to the other side of the line, to its other direction and both. Rings mark where they start and end.
+- Click within 4 m of one ring and then of the other. The new track gets exactly that shape. Anywhere else free track works as always.
+- Between two parallel tracks a dotted line also runs exactly opposite the connection. It completes an **X**. If it is not allowed, the text at its ring says why. An X between tracks 10 m apart can be up to about 70 m long, because longer ones cross at too small an angle.
 - A dotted line appears only where it ends on other track in the same direction and the new track is allowed.
 - After each piece, right click and start at the junction again. With three tracks, four connections in one junction lead from every track to every other. See the [example](examples/three-tracks.rail).
 - Such a junction is one block up to the nearest signals, so one train at a time can use it.
+
+Loops and circles:
+
+- **Loop** needs the open ends of two tracks that run beside each other in the same direction. After both clicks move away to make the loop larger, in steps of 10 m, and click again. Between tracks 10 m apart the smallest is 60 m wide and about 80 m long. If one track ends sooner, it goes on straight first.
+- **Circle** comes in steps of 10 m, from 60 m to 1 km across. If it starts on a track, it touches that track and lies on the side where you point.
+- For a roundabout connect each line to the circle with **Free**: one branch in, then its mirror image out. [One-way signals](#divide-track-into-blocks) set the direction.
+- A circle consists of two halves, so undo takes two steps. See the [example](examples/crossing-loop-circle.rail).
 
 Track beside other track:
 
@@ -282,7 +296,8 @@ Track beside other track:
 These rules hold for all track:
 
 - Curves need a radius of at least 30 m and track needs a length of at least 8 m.
-- Track keeps 6.25 m from other track. Joined tracks may run close together from their junction until they have separated. Then they keep apart. Track that never separates is refused.
+- Track can [cross](docs/GAME_DESIGN.md#crossings) other track at 30 degrees or more and at the same height, but not in a freight yard, on a junction or at a signal. Trains cannot turn there. Both tracks are one block.
+- Track keeps 6.25 m from other track that it does not cross. Joined tracks may run close together from their junction until they have separated. Then they keep apart. Track that never separates is refused.
 - Junctions and ends divide track into parts, and a part can be removed on its own. Track in a freight yard can be removed like any other. The yard, its goods and the routes of trains stay.
 - You can also remove only a stretch. It and what remains beside it, up to the next junction or end, must each be at least 8 m long.
 - Signals on the removed track go with it, also those exactly at its ends. A depot protects the part or stretch it stands on. Remove it first.
@@ -327,7 +342,7 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 - **Climbing slows trains**, and heavy trains with a weak locomotive most of all. It never drops below 1 m/s. Downhill a train is up to one and a half times as fast as on level land and needs longer to brake. The slope is measured from the front to the rear of the train, so a long train hardly notices a short bump.
 - While you build, the text at the lower left shows the climb, how fast a full train is there and how much track the earthworks count as. The panel of a train shows its speed and slope.
 - A depot stands level and costs nothing.
-- Track cannot cross other track, also not at another height. There are no tunnels or bridges yet.
+- Track can cross other track only at the same height. There are no tunnels or bridges yet.
 
 Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--rock-slope`. The last two are the height above which mountains of medium height are bare and the steepest green slope at their foot.
 
@@ -516,7 +531,7 @@ A passing loop needs a signal at both ends of both tracks, as in the [example](e
 
 A path signal lets a train in as soon as a path through the block is free, even if other trains are in it. Use them in front of yards and between double tracks, where one block has several junctions. The [example](examples/path-signals.rail) has two trains in one block.
 
-- The path leads to the next signal that faces the train, its stop or a depot. It must not share a piece of track or a junction with the path of another train.
+- The path leads to the next signal that faces the train, its stop or a depot. It must not share a piece of track, a junction or a crossing with the path of another train.
 - A train waits where its path ends. Do not place a signal where a waiting train would stand across a junction.
 - Trains from behind pass a path signal as if it were not there, unless it is one-way.
 - Trains that enter by an ordinary signal or leave a depot need the whole block empty. Use path signals at all entrances of a block, also just outside a depot.

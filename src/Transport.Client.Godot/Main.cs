@@ -608,7 +608,8 @@ public partial class Main : Node3D
 
     private string PreviewTrack(BuildPoint point, Vector2 pixel) => laying switch
     {
-        Laying.Free => PreviewFree(point, pixel), Laying.Beside => PreviewBeside(point, pixel), _ => PreviewGuided(point, pixel)
+        Laying.Free => PreviewFree(point, pixel), Laying.Beside => PreviewBeside(point, pixel),
+        Laying.Loop => PreviewLoop(point, pixel), Laying.Circle => PreviewCircle(point, pixel), _ => PreviewGuided(point, pixel)
     };
 
     private Proposal Guided(BuildPoint from, BuildPoint to) =>
@@ -699,6 +700,17 @@ public partial class Main : Node3D
             if (Apply("track", "beside", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}")) anchor = null;
             return;
         }
+        if (laying == Laying.Loop)
+        {
+            if (corner is not { } other) { corner = point; return; }
+            if (Apply("track", "loop", $"{from.X}", $"{from.Y}", $"{other.X}", $"{other.Y}", $"{railway.LoopWidth(from, other, point)}")) (anchor, corner) = (null, null);
+            return;
+        }
+        if (laying == Laying.Circle)
+        {
+            if (Apply("track", "circle", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}")) anchor = null;
+            return;
+        }
         if (laying == Laying.Curved && corner == null) { corner = point; return; }
         var end = Guided(from, point).Path is { } path ? path.PointAt(path.LengthMm) : new(0, 0, 0);
         string[] order = corner is { } c ? ["curve", $"{from.X}", $"{from.Y}", $"{c.X}", $"{c.Y}", $"{point.X}", $"{point.Y}"] :
@@ -712,17 +724,57 @@ public partial class Main : Node3D
     // A piece that was begun goes on, except between track beside other track and the other ways, whose start means another place.
     private void Lay(Laying way, BuildPoint? kept)
     {
-        if (way != laying && (way == Laying.Beside || laying == Laying.Beside)) anchor = null;
+        if (way != laying && (Alone(way) || Alone(laying))) anchor = null;
         if (tool != Tool.Track) Take(Tool.Track);
         (laying, corner, lastCursor, notice) = (way, kept, null, null);
         Refresh();
         PreviewBuild(GetViewport().GetMousePosition());
+
+        static bool Alone(Laying way) => way is Laying.Beside or Laying.Loop or Laying.Circle;
+    }
+
+    private string PreviewLoop(BuildPoint point, Vector2 pixel)
+    {
+        overlay.Mark(railway.OpenEnds.Where(e => railway.Depots.All(d => d.At != e)).Select(On));
+        var place = railway.Locate(anchor ?? point);
+        (RailPose, double)? start = place is { } p ? On(p) : null;
+        if (anchor is not { } from || corner is not { } other && from == point)
+        {
+            overlay.ShowProposal(camera, railway, start, null, pixel, true, place != null);
+            return "Click the open end of a track";
+        }
+        var second = corner ?? point;
+        int width = corner == null ? 0 : railway.LoopWidth(from, second, point);
+        var plan = corner == null ? railway.PreviewLoop(from, second) : railway.PreviewLoop(from, second, width);
+        Tag(plan);
+        overlay.ShowProposal(camera, railway, start, Track(plan), pixel, plan.Valid, true);
+        return plan.Error ?? (corner == null ? "Click to choose this end" : $"Loop {width} m wide{Climb(plan)}{InYards(plan)}   /   Move away to make it larger   /   Click to place");
+    }
+
+    private string PreviewCircle(BuildPoint point, Vector2 pixel)
+    {
+        var guide = railway.Aim(anchor ?? point, point);
+        var start = guide.At is { } place ? On(place) : (guide.Start, railway.Land.At(guide.Start.X, guide.Start.Y).Height);
+        if (anchor is not { } from || from == point)
+        {
+            overlay.ShowProposal(camera, railway, start, null, pixel, true, guide.At != null);
+            return anchor != null ? "Move to the opposite side" : guide.At != null ? "Click to touch this track" : "Click to start";
+        }
+        var plan = railway.PlanCircle(from, point);
+        Show(plan, start, pixel, guide.At != null);
+        return plan.Error ?? $"Circle {2 * plan.Parts[0].Radii!.Value.Most:F0} m across{Climb(plan)}{InYards([.. plan.Parts])}   /   Click to place";
     }
 
     private string PreviewFree(BuildPoint point, Vector2 pixel)
     {
-        // Mirror images of the tracks that join where this piece begins, dotted every 2 m.
-        if (anchor is { } joint) overlay.Guide(railway.Mirrored(joint).Select(p =>
+        // Mirror images of the connections nearby, dotted every 2 m with a ring at both ends. Once a piece has begun, only those that start there.
+        static double Off(BuildPoint at, RailPose p) => double.Hypot(p.X - at.X, p.Y - at.Y);
+        RailPose[] Ends(Proposal p) => [p.Path!.PointAt(0), p.Path.PointAt(p.Path.LengthMm)];
+        var from0 = anchor ?? point;
+        var mirrors = railway.MirrorsNear(from0).Where(p => p.Path != null && (anchor == null || Ends(p).Any(e => Off(from0, e) <= railway.Rules.Snap))).ToArray();
+        var allowed = mirrors.Where(p => p.Valid).ToArray();
+        overlay.Mark(allowed.SelectMany(p => new[] { p.Start, p.End }).OfType<TrackPoint>().Distinct().Select(On));
+        overlay.Guide(allowed.Select(p =>
         {
             var track = Track(p)!.Value;
             long steps = Math.Clamp(track.Path.LengthMm / 2000, 1, 400);
@@ -733,11 +785,16 @@ public partial class Main : Node3D
             var proposal = railway.Preview(from, point);
             Tag(proposal);
             overlay.ShowProposal(camera, railway, Pose(proposal.Start, from), Track(proposal), pixel, proposal.Valid, proposal.Start != null);
-            string joins = proposal.Mirrored ? "   /   Mirrors the other track" : proposal.End != null ? "   /   Joins track" : "";
+            string joins = proposal.CompletesX ? "   /   Completes the X" : proposal.Mirrored ? "   /   Mirrors the other track" : proposal.End != null ? "   /   Joins track" : "";
             return proposal.Error ?? $"{proposal.Path!.LengthMm / 1000.0:F1} m{Climb(proposal)}{InYards(proposal)}{joins}   /   Click to place";
         }
         var place = railway.Locate(anchor ?? point);
         overlay.ShowProposal(camera, railway, Pose(place, anchor ?? point), null, pixel, true, place != null);
+        // The image whose ring is at the pointer.
+        var here = mirrors.Where(p => Ends(p).Min(e => Off(from0, e)) <= railway.Rules.Snap).OrderBy(p => p.Valid ? 0 : 1).ThenBy(p => Ends(p).Min(e => Off(from0, e))).Select(p => (Proposal?)p).FirstOrDefault();
+        if (here is { Valid: false, Error: { } reason }) return $"No X can start here   /   {reason}";
+        if (here is { } image) return anchor != null ? "Move to the other ring" : image.CompletesX ? "Click here, then at the other ring, to complete the X" : "Click here, then at the other ring, to mirror this track";
+        if (anchor == null && allowed.Length > 0) return $"{(place != null ? "Click to join this track" : "Click to start")}   /   Dotted lines mirror the connection here. Start at a ring to repeat it";
         return anchor != null ? "Move to extend" : place != null ? "Click to join this track" : "Click to start";
 
         (RailPose, double) Pose(TrackPoint? at, BuildPoint open) => at is { } p ? On(p) : (new(open.X, open.Y, 0), railway.Land.At(open.X, open.Y).Height);

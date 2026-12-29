@@ -22,7 +22,7 @@ The [approved rules](GAME_DESIGN.md#4-railway-traffic) replace the former model,
 
 1. **Track, signals and blocks.** Implemented headlessly, in the CLI and in the Godot client. `Railway` holds two lists, track and signals. A track keeps its shape and the places where its ends join earlier track, so a junction never splits stored geometry. `RailMap` is an immutable view derived from both lists. It holds connections and blocks and finds the shortest way for a train that never reverses. It is rebuilt after each edit and never saved.
 2. **Trains and depots (2a).** Approved on 2026-12-24. Implemented headlessly, in the CLI and in the Godot client. A train stores the pieces of track from its last wagon to its next decision. Its blocks and signal lights are derived from them. Every moving train is visited on every tick, in order of its number, which is the simple reference model of the first milestone. Nothing runs while no train moves or can change its mind.
-3. **Path signals.** [Approved](GAME_DESIGN.md#path-signals) on 2026-12-29. Implemented headlessly, in the CLI and in the Godot client, but never run yet: neither the example nor the picture has been looked at, and the cost with many trains in shared blocks is not measured. A path is the way that a train already stored, now up to the next signal that faces it. Saved ways tell which pieces hold their block whole.
+3. **Path signals.** [Approved](GAME_DESIGN.md#path-signals) on 2026-12-29. Implemented headlessly, in the CLI and in the Godot client, but never run yet: neither the example nor the picture has been looked at, and the cost with many trains in shared blocks is not measured. A path is the way that a train already stored, now up to the next signal that faces it. Saved ways tell which pieces hold their block whole. Until 2026-12-29 removing track anywhere made trains forget this.
 4. **Wreckage and damage (2b).** Not described or approved yet. Until then crashed trains hold the track until the player removes them.
 
 New track is a straight, an arc or two arcs that meet smoothly.
@@ -53,11 +53,19 @@ Approved on 2026-12-26 and implemented headlessly, in the CLI and in the Godot c
 
 Approved on 2026-12-26 and implemented headlessly, in the CLI and in the Godot client. **Beside** follows existing track at a distance of 10 m, and **double** lays two straight or curved tracks at once. The distance is a rule of the world. Both make [ordinary track](../README.md#lay-track). The owner also decided that freight yards connected to the followed track pay for the new one, because it often begins in open ground.
 
-Ideas for later, each of which needs its own approval: a tool that places signals at even distances, stamps for turning loops and one-way roundabouts, and tracks that cross.
+Ideas for later, each of which needs its own approval: a tool that places signals at even distances, and stamps for one-way roundabouts with their exits.
 
 ### Mirrored track
 
-Approved on 2026-12-27 and implemented headlessly, in the CLI and in the Godot client, but the dotted lines in the client have not been looked at yet. Free track that starts at a junction can repeat the [shape of the tracks that join there](../README.md#lay-track), mirrored across the line, along it or both. The guides start only at a shared junction, so that all connections meet in one point and trains can go from every track to every other. The result is ordinary track. A stamp for the whole junction, signals placed with it and guides that start from an outer track are not included.
+Approved on 2026-12-27 and implemented headlessly, in the CLI and in the Godot client, but the dotted lines in the client have not been looked at yet. Free track that starts at a junction can repeat the [shape of the tracks that join there](../README.md#lay-track), mirrored across the line, along it or both. The guides start only at a shared junction, so that all connections meet in one point and trains can go from every track to every other. The result is ordinary track. A stamp for the whole junction and signals placed with it are not included.
+
+### Crossings, loops and circles
+
+Approved on 2026-12-29 and implemented headlessly, in the CLI and in the Godot client, but never run yet: neither the [example](../examples/crossing-loop-circle.rail) nor the picture has been looked at.
+
+- Mirror images appear before the first click, near every connection, with rings where they start and end. A connection between parallel tracks can be repeated [exactly opposite](../README.md#lay-track), which completes an X.
+- Tracks can [cross](GAME_DESIGN.md#crossings). `RailMap` finds crossings from the shapes, so saves did not change. For paths and collisions a crossing counts as a junction.
+- **Loop** lays an even turning loop between two parallel open ends, and **Circle** a circle, also touching other track. Both are ordinary track. Exits of a roundabout and its signals are left to the player.
 
 ### Freight yards
 

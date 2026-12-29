@@ -49,7 +49,7 @@ public sealed partial class Railway
         var (parts, error) = to is { } end ? StretchBetween(point, end) : PartAt(point);
         bool On(TrackPoint at) => parts.Any(p => p.Track == at.Track && p.FromMm <= at.AtMm && at.AtMm <= p.ToMm);
         return new(parts, error ?? (Depots.Any(d => On(d.At)) ? "Remove the depot on this track first." :
-            parts.Select(p => Claimed(p)).FirstOrDefault(c => c != null))) { Signals = [.. Signals.Where(s => On(s.At))] };
+            parts.Select(p => Claimed(p) ?? ClaimedAcross(p)).FirstOrDefault(c => c != null))) { Signals = [.. Signals.Where(s => On(s.At))] };
     }
 
     private Removal PartAt(BuildPoint point)
@@ -153,7 +153,7 @@ public sealed partial class Railway
             foreach (ref var leg in CollectionsMarshal.AsSpan(t.Way))
             {
                 var (track, start, end) = leg.Part;
-                leg = leg with { Part = new(Kept(new(track, start)).Track, Kept(new(track, start)).AtMm, Kept(new(track, end)).AtMm) };
+                leg = leg with { Part = new(Kept(new(track, start)).Track, Kept(new(track, start)).AtMm, Kept(new(track, end)).AtMm) { Whole = leg.Part.Whole } };
             }
         return (tracks.ToImmutable(), [.. signals.Select(s => s with { At = Kept(s.At) })]);
     }

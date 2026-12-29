@@ -80,7 +80,7 @@ public sealed partial class Railway
         var second = Settle([(path, drawn.StartHeightMm, drawn.EndHeightMm)], offset);
         // Together both tracks can join blocks that neither of them joins alone.
         string? error = drawn.Error ?? second.Error ?? (second.Parts.IsEmpty ? null :
-            Meet(BlocksJoined(drawn.Start, drawn.End), BlocksJoined(second.Parts[0].Start, second.Parts[^1].End)));
+            Meet(BlocksReached([path], drawn.Start, drawn.End), BlocksReached(second.Parts.Select(p => p.Path!), second.Parts[0].Start, second.Parts[^1].End)));
         return Weigh(new Plan([drawn with { Error = null }, .. second.Parts], error, true));
     }
 
@@ -133,7 +133,7 @@ public sealed partial class Railway
         var (first, last) = (paths[0]!.PointAt(0), paths[^1]!.PointAt(paths[^1]!.LengthMm));
         var (start, startError) = Meeting(first);
         var (end, endError) = Meeting(last.Reversed);
-        error ??= startError ?? endError ?? Barred(start) ?? Barred(end) ?? Meet(BlocksJoined(start, end)) ?? (Inside(first.X, first.Y) && Inside(last.X, last.Y) ? null : "Outside build area");
+        error ??= startError ?? endError ?? Barred(start) ?? Barred(end) ?? Meet(BlocksReached(paths.Select(p => p!), start, end)) ?? (Inside(first.X, first.Y) && Inside(last.X, last.Y) ? null : "Outside build area");
         var parts = ImmutableArray.CreateBuilder<Proposal>();
         for (int i = 0; i < paths.Length; i++)
         {
@@ -144,7 +144,7 @@ public sealed partial class Railway
             long cut = 0, fill = 0;
             if (path.LengthMm < Rules.MinTrack * 1000L) error ??= $"Minimum length {Rules.MinTrack} m";
             if (!begins && !RailCurve.Meets(paths[i - 1]!.PointAt(paths[i - 1]!.LengthMm), path.PointAt(0))) error ??= "No smooth curve fits here";
-            error ??= Obstacle(path, begins ? start : null, ends ? end : null) ?? Terrain(new(path, null, null, low, high), out cut, out fill);
+            error ??= Obstacle(path, begins ? start : null, ends ? end : null, low, high) ?? Terrain(new(path, null, null, low, high), out cut, out fill);
             // Each piece joins the one before it, which will be the latest track by then.
             parts.Add(new(path, begins ? start : new(Tracks.Length + i - 1, paths[i - 1]!.LengthMm), ends ? end : null, null, low, high, cut, fill));
         }

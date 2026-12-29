@@ -148,17 +148,27 @@ public sealed partial class Railway
                 // Whole pieces that follow each other. The last one usually ends at a decision, unless new track has joined it there.
                 foreach (var part in saved.Way)
                 {
-                    int? piece = map.StateOf(part);
-                    Require(piece != null && (train.Way.Count == 0 || map.Exits(train.Way[^1].State).Contains(piece.Value)), name);
-                    train.Way.Add(railway.LegOf(piece!.Value, part.Whole));
+                    var states = map.StatesOf(part);
+                    Require(states != null, name);
+                    foreach (int piece in states!)
+                    {
+                        Require(train.Way.Count == 0 || map.Exits(train.Way[^1].State).Contains(piece), name);
+                        train.Way.Add(railway.LegOf(piece, part.Whole));
+                    }
+                }
+                // A crossing can divide the first stretch, so that the last wagon has already left its beginning.
+                long tail = train.Front - railway.LengthOf(train);
+                while (train.Way.Count > 1 && train.Way[0].Length <= tail)
+                {
+                    (tail, train.Front) = (tail - train.Way[0].Length, train.Front - train.Way[0].Length);
+                    train.Way.RemoveAt(0);
                 }
                 railway.Hold(train);
-                long tail = train.Front - railway.LengthOf(train);
                 Require(tail < train.Way[0].Length && (train.Front <= train.WayLength || train.EndsInDepot), name);
                 Require(saved.LeavesAt is not { } leaves || saved.SpeedUm == 0 && train.Front == train.WayLength && !saved.Route.IsEmpty &&
                     leaves > 0 && leaves <= tick + StandsFor(saved.Route[saved.Next], state.Rules), name);
                 // Only a depot can hide the end of a train.
-                var origin = railway.Place(saved.Way[0].Track, saved.Way[0].FromMm);
+                var origin = railway.Place(train.Way[0].Part.Track, train.Way[0].Part.FromMm);
                 Require(tail >= 0 || railway.Depots.Any(d => d.At == origin), name);
             }
             railway.trains.Add(train);
