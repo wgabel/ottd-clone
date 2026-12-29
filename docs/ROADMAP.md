@@ -67,6 +67,10 @@ Approved on 2026-12-29 and implemented headlessly, in the CLI and in the Godot c
 - Tracks can [cross](GAME_DESIGN.md#crossings). `RailMap` finds crossings from the shapes, so saves did not change. For paths and collisions a crossing counts as a junction.
 - **Loop** lays an even turning loop between two parallel open ends, and **Circle** a circle, also touching other track. Both are ordinary track. Exits of a roundabout and its signals are left to the player.
 
+### Chevrons on track
+
+Approved on 2026-12-29 and implemented in the CLI and in the Godot client, but never run yet. The colored lines of blocks became [chevrons](VISUAL_STYLE.md#chevrons-on-track) that show where one-way signals let trains go.
+
 ### Freight yards
 
 Approved on 2026-12-27 and implemented headlessly, in the CLI and in the Godot client. [Freight yards](GAME_DESIGN.md#freight-yards) replaced the stations of sprint 1. Several tracks and separate lines can use one yard, and saves changed to format 20.

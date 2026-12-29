@@ -82,7 +82,7 @@ public partial class BuildOverlay : Node2D
     }
 
     private Railway railway = null!;
-    private ImmutableArray<(Vector3[] Line, int Color)> lines = [];
+    private ImmutableArray<(Vector3[] Line, int Color, bool Forward, bool Backward)> lines = [];
     private ImmutableArray<(Vector3 At, Vector3 Ahead, RailSignal Signal)> signals = [];
     public int ColorsShown => lines.Select(l => l.Color).Distinct().Count();
 
@@ -134,7 +134,15 @@ public partial class BuildOverlay : Node2D
     {
         map = railway.Map;
         int[] colors = Colors(railway);
-        lines = [.. map.Pieces.Select(p => (Line(Scenery.Of(railway.Tracks[p.Track]), p.FromMm, p.ToMm), colors[p.Block]))];
+        // Pieces of one track that look the same are one line, so that chevrons run on evenly.
+        var runs = new List<(TrackPiece Piece, (bool Forward, bool Backward) Way)>();
+        foreach (var (piece, way) in map.Pieces.Zip(map.Ways))
+        {
+            if (runs.Count > 0 && runs[^1] is var last && last.Piece.Track == piece.Track && last.Piece.Block == piece.Block && last.Way == way)
+                runs[^1] = (last.Piece with { ToMm = piece.ToMm }, way);
+            else runs.Add((piece, way));
+        }
+        lines = [.. runs.Select(r => (Line(Scenery.Of(railway.Tracks[r.Piece.Track]), r.Piece.FromMm, r.Piece.ToMm), colors[r.Piece.Block], r.Way.Forward, r.Way.Backward))];
         signals = [.. railway.Signals.Select(s =>
         {
             var pose = railway.PoseAt(s.At);
@@ -214,10 +222,20 @@ public partial class BuildOverlay : Node2D
     public override void _Draw()
     {
         if (camera == null) return;
-        var drawn = lines.Select(l => (Points: Flat(l.Line), l.Color)).Where(l => l.Points.Length > 1).ToArray();
+        // Chevrons point where trains may go. Track that no train can pass has a thin line, and one without room for chevrons a wider one.
+        var chevrons = new Chevrons();
+        var plain = new List<(Vector2[] Points, Color Color, float Width)>();
+        foreach (var (track, color, forward, backward) in lines)
+        {
+            var points = Flat(track);
+            if (points.Length < 2) continue;
+            bool passable = forward || backward;
+            if (!passable || !chevrons.Add(points, forward, backward, GetViewportRect(), Ink, BlockColors[color])) plain.Add((points, BlockColors[color], passable ? 4 : 2));
+        }
         // All outlines first, so that none covers the color of a joined track.
-        foreach (var (points, _) in drawn) DrawPolyline(points, Ink, 7, true);
-        foreach (var (points, color) in drawn) DrawPolyline(points, BlockColors[color], 4, true);
+        foreach (var (points, _, width) in plain) DrawPolyline(points, Ink, width + 3, true);
+        foreach (var (points, color, width) in plain) DrawPolyline(points, color, width, true);
+        chevrons.Draw(this);
         foreach (var (at, ahead, signal) in signals)
         {
             if (Behind(at) || Behind(ahead)) continue;
