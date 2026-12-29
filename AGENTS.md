@@ -1,6 +1,6 @@
 # Agent guide for the transport simulation
 
-Build an original transport management game inspired by OpenTTD. Start with a data-oriented, headless simulation that can handle large maps. Make the cost of advancing time depend primarily on what changes in the world. The same saved world, seed and command stream must produce identical outcomes in a terminal, a 2D map, a comic book 3D view and a run with no display.
+Build an original transport management game. Start with a data-oriented, headless simulation that can handle large maps. Make the cost of advancing time depend primarily on what changes in the world. The same saved world, seed and command stream must produce identical outcomes in a terminal, a 2D map, a comic book 3D view and a run with no display.
 
 This document describes the intended architecture. The commands, project layout and performance targets below are proposals. Check the repository for actual implementations before claiming that anything works. Keep this guide current as decisions are tested.
 

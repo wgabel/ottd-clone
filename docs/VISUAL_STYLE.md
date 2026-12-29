@@ -10,7 +10,7 @@ Each map has one of three color styles. The [color principles](COLORS.md) descri
 
 The last picture is the map of moisture on `F9`, not the normal look.
 
-**The look is changing to an oil painting.** On 2026-12-28 the owner gave pictures of Humankind and Age of Wonders: Planetfall as the example and said that the comic look may go. The new look comes in steps, and each needs its own approval:
+**The look is changing to an oil painting.** On 2026-12-28 the owner chose this direction and said that the comic look may go. The new look comes in steps, and each needs its own approval:
 
 1. Land, rock, light and water. Approved and built for Autumn steppe, see [Oil painting](#oil-painting). The owner has not judged the result yet.
 2. Shapes of cliffs, and dense forests.
@@ -92,7 +92,7 @@ Until then the rules for the comic look hold for everything that a step has not 
 ![Mountains in the three styles](mountains.jpg)
 
 - Bare rock means that nothing can be built there, and grass means that it can. Never draw one as the other. The border follows the rules of the game and only its edge is brushed.
-- Rock looks carved by water. Gullies run down the slope, small ones join large ones, and rounded ridges stand between them. The owner chose the mountains of the game Songs of Silence as the example. Grass hills are round, with pen strokes down the shaded side and light ones towards the sun.
+- Rock looks carved by water. Gullies run down the slope, small ones join large ones, and rounded ridges stand between them. The owner chose this look. Grass hills are round, with pen strokes down the shaded side and light ones towards the sun.
 - Ink lies in the bottom of the gullies, in lines that swell and thin out on the way down. Never draw ink along the edges of triangles, and never show the triangles themselves. Brush strokes run down the slope too.
 - Tables, towers and volcanoes have rock of their own color, from `Palette.cs`. That of tables lies in level stripes. Where two kinds meet, their colors lie beside each other in dabs. Only alpine summits have ash.
 - Rock is warm where the land is dry and cool where it is wet. The foot of a cliff is darker. The highest summits are covered with pale ash, which reaches farther down on ridges than in gullies.
@@ -113,7 +113,7 @@ Approved by the owner on 2026-12-26.
 
 ### Region lines
 
-Approved by the owner on 2026-12-28, who gave a picture of Humankind as the example.
+Approved by the owner on 2026-12-28.
 
 - A line runs along every side between two [cells](GAME_DESIGN.md#cells), also where the outermost ones end. It is plain and unbroken. The owner rejected dashes and a highlight for one region.
 - Sides are straight, exactly as in the rules. The lines follow the relief of the land like contour lines and are always equally wide on the screen.
