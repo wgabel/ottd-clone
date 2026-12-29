@@ -1101,7 +1101,7 @@ public partial class Main : Node3D
             speed = TopBar.Speeds[key.Keycode - Key.Key1];
             paused = false;
         }
-        else if (options.FirstOrDefault(o => o.Key == key.Keycode) is { } option) Step(option);
+        else if (options.FirstOrDefault(o => o.Key != Key.None && o.Key == key.Keycode) is { } option) Step(option);
         else return false;
         Refresh();
         return true;
@@ -1114,7 +1114,8 @@ public partial class Main : Node3D
         return
         [
             new("Railway", Key.R, "Hide the railway to see the land", () => showRails ? "shown" : "hidden", () => { Take(null); showRails = !showRails; }),
-            new("Contour lines", Key.L, "Lines of equal height, thin every 2 m and bold every 10 m. Dashed ones lie below the plain", () => Ink.Contours, Ink.NextContours),
+            new("Contour lines", Key.None, "Lines of equal height, thin every 2 m and bold every 10 m. Dashed ones lie below the plain", () => Ink.Contours, Ink.NextContours),
+            new("Contour look", Key.L, "Versions of the lines to compare. Shows the lines if they are hidden", () => Ink.ContourLook, Ink.NextContourLook),
             new("Look", Key.F1, "Textures and smooth light, or a comic book with ink outlines, brush marks, paper grain and drawn highlights", () => textured ? "textures" : "comic book", () => { textured = !textured; Tint(); }),
             new("Ambient occlusion", Key.F2, "Dark corners. Turn it off first if the game runs slowly", () => Is(Ink.Corners), Ink.ToggleCorners),
             new("Wind", Key.F5, "Plants sway and lakes have waves", () => Is(Ink.Windy), () => Ink.ToggleWind()),

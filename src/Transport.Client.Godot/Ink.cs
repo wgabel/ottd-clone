@@ -146,6 +146,24 @@ internal static class Ink
     private static bool? drawn;
     public static string Contours => LineTimes[lines];
     public static void NextContours() => lines = (lines + 1) % LineTimes.Length;
+    // Versions for the owner to compare. See contour_look in ground.gdshader for the numbers.
+    private static readonly (string Name, Vector4 Look)[] LineLooks =
+    [
+        ("light", new(0.32f, 0.6f, 0.9f, 0.6f)),
+        ("medium", new(0.28f, 0.75f, 1.15f, 0.8f)),
+        ("medium, wide", new(0.28f, 0.75f, 1.5f, 1.05f)),
+        ("strong", new(0.22f, 0.88f, 1.15f, 0.8f)),
+        ("strong, wide", new(0.22f, 0.88f, 1.5f, 1.05f))
+    ];
+    private static int lineLook = 1;
+    public static string ContourLook => $"{lineLook + 1} {LineLooks[lineLook].Name}";
+    // Nobody can compare lines that are hidden, so this also shows them.
+    public static void NextContourLook()
+    {
+        if (drawn != true) lines = 1;
+        lineLook = (lineLook + 1) % LineLooks.Length;
+        land.SetShaderParameter("contour_look", LineLooks[lineLook].Look);
+    }
     public static void Contour(bool building)
     {
         bool wanted = lines == 1 || lines == 0 && building;
