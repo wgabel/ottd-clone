@@ -665,6 +665,9 @@ vec3 rocky(vec2 p, vec3 n, vec4 d, float calm, float metres, float wet, out vec3
 }
 
 uniform bool contours = true;
+// Neutral gray, and how much of the land a line covers.
+const vec3 CONTOUR_LINE = vec3(0.32);
+const float CONTOUR_COVER = 0.6;
 
 // Lines of equal height, from 0 to 1. A thin one every 2 m and a bold one every 10 m, always equally wide on the screen. They
 // show numbers, so nothing here is brushed. Land in a triangle is flat, so the distance to a line is exact.
@@ -839,8 +842,8 @@ void fragment() {
 	}
 	if (relief == 0.0 && contours && !rock && !dug) {
 		// The same color in light and shade.
-		float line = contoured(metres, VIEWPORT_SIZE.y);
-		vec3 pen = linear(tone_deep * 0.3);
+		float line = contoured(metres, VIEWPORT_SIZE.y) * CONTOUR_COVER;
+		vec3 pen = linear(CONTOUR_LINE);
 		lit = mix(lit, pen, line);
 		shade = mix(shade, pen, line);
 	}
