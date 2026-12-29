@@ -107,7 +107,8 @@ internal static class CommandHelp
                 "\nA path signal faces the other way, then becomes one-way, then one-way for the other direction, then faces the first way again.", "signal turn 0 200"),
             new("signal remove", "X Y", $"Remove the signal nearest to X Y, within {railway.Rules.Snap} m.", "signal remove 0 200"),
             new("signal list", "", "List signals with their position, track and permitted direction and lights.\nA two-way signal shows the light along the track as it was built, then the one against it.\nA path signal is green only while a train has a path through it."),
-            new("block list", "", "List blocks. A block is all connected track up to the nearest signals.\nNumbers can change when you build. Shows which trains occupy each block."),
+            new("block list", "", "List blocks. A block is all connected track up to the nearest signals.\nNumbers can change when you build. Shows which trains occupy each block." +
+                "\nEach part ends with the way that one-way signals leave open: both, forward or backward along the track, or none."),
             new("route find", "X Y X2 Y2 [--towards X3 Y3]", "Show the shortest way for a train that only moves forward." +
                 "\nThe train may start to either side, or only to the side of X3 Y3 with --towards.", "route find -100 200 100 200")
         ]),

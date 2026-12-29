@@ -116,7 +116,7 @@ The whole game can be played with the mouse. Point at a button to see what it do
 | Trains | All your trains and what they do. Click one to go there and open it. |
 | View | Rotate left and right, whole map and home. Hold a button to keep rotating. |
 
-Click a tool again or right click the land to put it down. Each block has its own color while you hold a tool.
+Click a tool again or right click the land to put it down. While you hold a tool, chevrons on the track show [where trains may go](#divide-track-into-blocks), in a color for each block.
 
 | In the bar at the top | What it does |
 | --- | --- |
@@ -206,7 +206,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `signal add X Y --path --towards X2 Y2 [--one-way]` | Place a [path signal](#path-signals) for trains heading to the side of X2 Y2. |
 | `signal turn X Y` | Change the nearest signal from two-way to one-way, then to the other direction, then back. A path signal turns round, becomes one-way, turns round again and starts over. |
 | `signal remove X Y`, `signal list` | Remove the nearest signal or list all of them with their lights. |
-| `block list` | List the blocks and the trains that occupy them. |
+| `block list` | List the blocks, the trains that occupy them and the ways that are open on each part. |
 | `depot add X Y`, `depot remove N`, `depot list` | Place a depot at an open end of track, remove an empty one or list all. |
 | `yard add X Y`, `yard remove N` | Place a [freight yard](#freight-yards) beside track, with the goods on the side of the point, or remove one. |
 | `yard check X Y` | Show what `yard add` would build and on which tracks trains could stop, without building it. |
@@ -523,7 +523,15 @@ Sand is the opposite. Dune patches of 100 to 300 m lie on the driest land and co
 
 A block is all connected track, including junctions, up to the nearest signals. A signal in the middle of a line makes two blocks. The game sets no minimum distance between signals. A signal cannot stand exactly on a junction or at an end of track.
 
-![A passing loop with four signals. Each color is one block](docs/passing-loop.png)
+![A passing loop with four signals. Each color is one block. The picture is older than the chevrons](docs/passing-loop.png)
+
+While you hold a tool, chevrons in the color of the block show where one-way signals let trains go:
+
+- All point one way: trains may go only that way.
+- They point both ways in turn: trains may go both ways.
+- A thin line without chevrons: no train can pass, because one-way signals are against each other.
+
+A one-way signal counts for the whole line, up to a junction that gives trains another choice. A stretch too short for chevrons has a plain line until you zoom in.
 
 A passing loop needs a signal at both ends of both tracks, as in the [example](examples/passing-loop.rail). Without them the junctions join both tracks into one block.
 

@@ -92,6 +92,7 @@ public sealed class RailMap
     public RailMap(ImmutableArray<RailTrack> tracks, IEnumerable<RailSignal> signals, IReadOnlyList<Yard>? yards = null)
     {
         this.tracks = tracks;
+        ways = new(FindWays);
         var cuts = tracks.Select(t => new SortedSet<long> { 0, t.Path.LengthMm }).ToArray();
         foreach (var track in tracks)
         {
@@ -392,6 +393,43 @@ public sealed class RailMap
         found.Reverse();
         return new([.. found.Where(f => f.From != f.To).Select(f => (Piece: Pieces[f.State / 2], f.From, f.To))
             .Select(f => new RouteLeg(f.Piece.Track, f.Piece.FromMm + f.From, f.Piece.FromMm + f.To, f.Piece.Block))], best);
+    }
+
+    // Which ways trains can take each piece, seen along its track. Only one-way signals close a way. It is closed if every way on,
+    // or every way in, leads through the back of one. Open ends and depots close nothing.
+    public ImmutableArray<(bool Forward, bool Backward)> Ways => ways.Value;
+    private readonly Lazy<ImmutableArray<(bool Forward, bool Backward)>> ways;
+
+    private ImmutableArray<(bool Forward, bool Backward)> FindWays()
+    {
+        bool[] ahead = Closed(false), behind = Closed(true);
+        // Where a train comes from is the way that it would take in the other direction.
+        bool Free(int state) => !ahead[state] && !behind[state ^ 1];
+        return [.. Pieces.Select((_, i) => (Free(2 * i), Free(2 * i + 1)))];
+    }
+
+    // States from which every way on ends at a one-way signal. Backward the signals count for trains that come toward the piece.
+    private bool[] Closed(bool backward)
+    {
+        var closed = new bool[2 * Pieces.Length];
+        var open = new Stack<int>();
+        void Close(int state)
+        {
+            if (closed[state]) return;
+            closed[state] = true;
+            open.Push(state);
+        }
+        bool Barred(Node node, bool after) => node.Bars(after != backward) && node.Side(!after).Count > 0;
+        for (int state = 0; state < closed.Length; state++)
+            if (FarEnd(state) is var (node, after) && Barred(node, after)) Close(state);
+        while (open.TryPop(out int state))
+        {
+            // Everything that leads into this piece.
+            var (node, after) = FarEnd(state ^ 1);
+            if (!Enter(node.Side(after)).All(s => closed[s])) continue;
+            foreach (int before in Enter(node.Side(!after))) Close(before ^ 1);
+        }
+        return closed;
     }
 
     // The rest serves trains. A state is twice the number of a piece, plus one for travel against its track.

@@ -124,6 +124,15 @@ Approved by the owner on 2026-12-26.
 - Wide views lose the thin lines first. Thin lines also fade where they would run into each other.
 - They show only while the player holds a tool, and in workshops. The owner approved this on 2026-12-28. The options also keep them on or off. `contoured` in `ground.gdshader` draws them from the height of the land.
 
+### Chevrons on track
+
+Approved by the owner on 2026-12-29, who gave a picture of the shape.
+
+- While the player holds a tool, thick chevrons with pointed tips and narrow gaps run along the track. They have the color of the block and a thin dark edge, and never pure red or green.
+- They point where trains may go. On track that is open both ways they point each way in turn, with wider gaps. A thin plain line means that no train can pass.
+- They have the same size on the screen at every zoom, turn with the track and do not move. A stretch without room for them has a plain line.
+- `Chevrons.cs` draws them. `RailMap.Ways` says which ways are open, also for the CLI.
+
 ### Region lines
 
 Approved by the owner on 2026-12-28, who gave a picture of Humankind as the example.

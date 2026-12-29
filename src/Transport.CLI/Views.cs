@@ -287,8 +287,10 @@ internal static class Views
     internal static void Blocks(Session s)
     {
         var trains = s.Railway.Trains;
-        foreach (var block in s.Railway.Map.Pieces.GroupBy(p => p.Block).OrderBy(g => g.Key))
-            Console.WriteLine($"block={block.Key + 1} length_m={Metres(block.Sum(p => p.LengthMm))} parts={string.Join(' ', block.Select(p => $"track{p.Track + 1}:{Metres(p.FromMm)}-{Metres(p.ToMm)}"))} occupied_by={(Holders(trains, block.Key) is { Length: > 0 } held ? $"train{held}" : "none")}");
+        var ways = s.Railway.Map.Ways;
+        string Way(int piece) => ways[piece] switch { (true, true) => "both", (true, false) => "forward", (false, true) => "backward", _ => "none" };
+        foreach (var block in s.Railway.Map.Pieces.Select((p, i) => (Piece: p, Way: Way(i))).GroupBy(p => p.Piece.Block).OrderBy(g => g.Key))
+            Console.WriteLine($"block={block.Key + 1} length_m={Metres(block.Sum(p => p.Piece.LengthMm))} parts={string.Join(' ', block.Select(p => $"track{p.Piece.Track + 1}:{Metres(p.Piece.FromMm)}-{Metres(p.Piece.ToMm)}:{p.Way}"))} occupied_by={(Holders(trains, block.Key) is { Length: > 0 } held ? $"train{held}" : "none")}");
         if (s.Railway.Map.BlockCount == 0) Console.WriteLine("blocks=0");
     }
 
