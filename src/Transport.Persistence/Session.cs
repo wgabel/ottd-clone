@@ -11,16 +11,13 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 30;
+    public const int SaveVersion = 31;
     public uint Seed { get; }
-    public MapStyle Style { get; }
     public Railway Railway { get; }
     // Roads of the old world. They are laid once and are no part of the railway.
     public ImmutableArray<Road> Roads { get; }
     public long Tick { get; private set; }
-    // Looks stand apart from the state of the game. Without them the seed decides again.
-    private sealed record Save(int Version, uint Seed, long Tick, RailState Railway, ImmutableArray<Road> Roads, Looks? Looks = null);
-    private sealed record Looks(MapStyle Style);
+    private sealed record Save(int Version, uint Seed, long Tick, RailState Railway, ImmutableArray<Road> Roads);
     internal static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
@@ -35,19 +32,18 @@ public sealed class Session
     private readonly Queue<PastAction> actions = [];
     public IReadOnlyCollection<PastAction> Actions => actions;
 
-    public Session(uint seed, RailScenario? scenario = null, MapStyle? style = null, Action<WorldStep>? began = null) : this(seed, new Railway(scenario, seed, began), null, 0, style, began) { }
+    public Session(uint seed, RailScenario? scenario = null, Action<WorldStep>? began = null) : this(seed, new Railway(scenario, seed, began), null, 0, began) { }
 
-    private Session(uint seed, Railway railway, ImmutableArray<Road>? roads, long tick, MapStyle? style, Action<WorldStep>? began = null)
+    private Session(uint seed, Railway railway, ImmutableArray<Road>? roads, long tick, Action<WorldStep>? began = null)
     {
         if (roads == null && !railway.Industry.Actors.IsEmpty) began?.Invoke(WorldStep.Roads);
-        (Seed, Railway, Roads, Tick, Style) = (seed, railway, roads ?? Simulation.Roads.Lay(seed, railway.Land, railway.Rules, railway.Industry.Actors), tick, style ?? MapStyles.Of(seed));
+        (Seed, Railway, Roads, Tick) = (seed, railway, roads ?? Simulation.Roads.Lay(seed, railway.Land, railway.Rules, railway.Industry.Actors), tick);
     }
 
     // Began hears about each part of the work when it starts, on the thread that calls this.
     public static Session Create(string[] options, Action<WorldStep>? began = null)
     {
         uint worldSeed = 12345;
-        MapStyle? style = null;
         var rules = new RailScenario();
         Mountains? mountains = null;
         Lakes? lakes = null;
@@ -67,7 +63,6 @@ public sealed class Session
             if (key == "--pine-crossing") { rules = rules with { PineForest = true }; continue; }
             if (++i == options.Length) throw new InvalidDataException($"Missing value for {key}.");
             if (key == "--seed") { worldSeed = uint.Parse(options[i]); continue; }
-            if (key == "--style") { style = MapStyles.Parse(options[i]); continue; }
             if (key == "--mountains")
             {
                 mountains = options[i] switch
@@ -164,13 +159,13 @@ public sealed class Session
             // They begin at the foot of mountains, so flat worlds have none.
             Ravines = mountains == Mountains.Flat || rules.PineForest ? RavineAmount.None : ravines ?? RavineAmount.Medium,
             Rifts = rifts ?? (rules.Industry ? RiftAmount.Medium : RiftAmount.None) };
-        return rules.PineForest ? PineCrossing(worldSeed, rules, style, began) : new Session(worldSeed, rules, style, began);
+        return rules.PineForest ? PineCrossing(worldSeed, rules, began) : new Session(worldSeed, rules, began);
     }
 
     // The starting world of the desktop client. Its railway is ordinary track that players can change.
-    public static Session PineCrossing(uint seed = 12345, RailScenario? rules = null, MapStyle? style = null, Action<WorldStep>? began = null)
+    public static Session PineCrossing(uint seed = 12345, RailScenario? rules = null, Action<WorldStep>? began = null)
     {
-        var session = new Session(seed, (rules ?? new()) with { PineForest = true }, style, began);
+        var session = new Session(seed, (rules ?? new()) with { PineForest = true }, began);
         session.Railway.LayPineCrossing();
         return session;
     }
@@ -320,7 +315,7 @@ public sealed class Session
 
     public string ToJson()
     {
-        return JsonSerializer.Serialize(new Save(SaveVersion, Seed, Tick, Railway.Capture(), Roads, new(Style)), Options);
+        return JsonSerializer.Serialize(new Save(SaveVersion, Seed, Tick, Railway.Capture(), Roads), Options);
     }
 
     public static Session FromJson(string text)
@@ -341,7 +336,7 @@ public sealed class Session
             for (int i = 0; i < save.Roads.Length; i++)
                 if (save.Roads[i] is not { Path: { } path, Condition: { IsDefault: false } condition } || condition.Length != Road.SectionsOf(path) || condition.Any(c => c is < 0 or > 100))
                     throw new InvalidDataException($"The save is damaged. Invalid road {i + 1}.");
-            return new(save.Seed, Railway.Restore(save.Railway, save.Tick, save.Seed), save.Roads, save.Tick, save.Looks?.Style);
+            return new(save.Seed, Railway.Restore(save.Railway, save.Tick, save.Seed), save.Roads, save.Tick);
         }
         catch (Exception e) when (e is JsonException or ArgumentException or OverflowException)
         {

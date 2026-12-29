@@ -26,7 +26,7 @@ vec3 contact(vec3 p, vec3 n, vec2 uv, vec2 px, vec2 q, mat4 project, mat4 back) 
 	// Too small to see from high above.
 	if (wide <= 5.0) return vec3(1.0);
 	// Every dab looks around in its own direction, so the shade gets brushed edges instead of screen noise.
-	float turn = layer_paint ? texture(dabs, q * 2.0 / span).b * TAU : 0.0, sum = 0.0;
+	float turn = !textured ? texture(dabs, q * 2.0 / span).b * TAU : 0.0, sum = 0.0;
 	for (int i = 0; i < COUNT; i++) {
 		float a = turn + float(i) * 2.39996;
 		vec2 o = uv + vec2(cos(a), sin(a)) * max(wide * (float(i) + 0.5) / float(COUNT), 1.5) * px;
@@ -36,7 +36,9 @@ vec3 contact(vec3 p, vec3 n, vec2 uv, vec2 px, vec2 q, mat4 project, mat4 back) 
 		sum += f * f * max(dot(v, n) - 0.08, 0.0) / sqrt(vv + 0.03);
 	}
 	float o = clamp(pow(sum / float(COUNT) * 6.8, 0.85), 0.0, 1.0) * smoothstep(5.0, 14.0, wide);
-	if (layer_paint) o += (noise(q * vec2(0.9, 3.4)) - 0.5) * 0.28;
+	// Soft under smooth light, and in painted steps in the comic book.
+	if (textured) return pow(mix(vec3(1.0), tone_corner * 0.75, smoothstep(0.06, 0.62, o)), vec3(2.2));
+	o += (noise(q * vec2(0.9, 3.4)) - 0.5) * 0.28;
 	vec3 c = mix(vec3(1.0), tone_corner, smoothstep(0.20, 0.26, o));
 	c *= mix(vec3(1.0), tone_corner * 0.91, smoothstep(0.38, 0.44, o));
 	c *= mix(vec3(1.0), vec3(0.36, 0.32, 0.36), smoothstep(0.60, 0.66, o));

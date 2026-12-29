@@ -25,11 +25,8 @@ public partial class Main : Node3D
     };
     private readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal };
     private readonly Label caption = new();
-    // The first map always shows the main style of the game.
-    private Session game = Session.PineCrossing(Seed, style: MapStyle.AutumnSteppe);
-    // What is on screen. F10 changes only this, never the map.
-    private MapStyle shown;
-    // The land with textures instead of a comic book. So far only one map style has them.
+    private Session game = Session.PineCrossing(Seed);
+    // Land with textures and smooth light. Otherwise everything is a comic book with ink, brush marks and paper.
     private bool textured = true;
     private Railway railway => game.Railway;
     // The land in the picture. Only the workshop shows another one than that of the rules.
@@ -122,7 +119,6 @@ public partial class Main : Node3D
     public Main()
     {
         Ink.Register();
-        shown = game.Style;
         options = Options();
         optionPanel = new(options, Step);
         upper = new(optionPanel);
@@ -213,25 +209,20 @@ public partial class Main : Node3D
         AddChild(files);
     }
 
-    private void Wear(MapStyle style)
-    {
-        if (bare || shown != style) foreach (var _ in Coloring(style)) { }
-    }
-
     // Gives the ground and the light their colors. The lamp must follow the sun of the shaders.
     private void Tint()
     {
-        var worn = textured ? Palette.Textured(shown) : null;
-        Ink.Wear(worn ?? Palette.Of(shown), worn != null);
-        Cliffs.Wear(worn ?? Palette.Of(shown), worn != null);
+        var palette = textured ? Palette.Textured : Palette.Comic;
+        Ink.Wear(palette, textured);
+        Cliffs.Wear(palette, textured);
         sun.LookAtFromPosition(Vector3.Zero, -Ink.Sun);
     }
 
-    // Gives everything the colors of a style, one part for each step of the result.
-    private IEnumerable<object?> Coloring(MapStyle style)
+    // Gives everything its colors, one part for each step of the result.
+    private IEnumerable<object?> Coloring()
     {
-        (shown, bare) = (style, false);
-        var palette = Palette.Of(style);
+        bare = false;
+        var palette = Palette.Comic;
         Tint();
         foreach (var part in scenery.Wear(palette)) yield return part;
         models.Wear(palette);
@@ -418,7 +409,7 @@ public partial class Main : Node3D
         else if (notice == null) noticeUntil = 0;
         if (Time.GetTicksMsec() < captionDue) return;
         captionDue = Time.GetTicksMsec() + 100;
-        if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    G gray    Middle drag rotate    Drag pan    Wheel zoom    F10 style"; return; }
+        if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    G gray    Middle drag rotate    Drag pan    Wheel zoom    F1 look"; return; }
         caption.Text = notice ?? Hint();
     }
 
@@ -524,7 +515,7 @@ public partial class Main : Node3D
         game = next;
         contracts.Forget();
         opening = Full ? FirstView() : Crossing;
-        Wear(game.Style);
+        if (bare) foreach (var _ in Coloring()) { }
         Ink.Rock(RockPaint.Game, railway.Land);
         inspector.Choose(null, null);
         stale = true;
@@ -1116,30 +1107,23 @@ public partial class Main : Node3D
         return true;
     }
 
-    // What R, L, F1 to F12, V and the panel of options change.
+    // What R, L, P, some of F1 to F12 and the panel of options change.
     private Option[] Options()
     {
         static string Is(bool on) => on ? "on" : "off";
-        Option Layer(string name, Key key, int layer, string hint) => new(name, key, hint, () => Is(Ink.Shows(layer)), () => Ink.Toggle(layer));
         return
         [
             new("Railway", Key.R, "Hide the railway to see the land", () => showRails ? "shown" : "hidden", () => { Take(null); showRails = !showRails; }),
             new("Contour lines", Key.None, "Lines of equal height, thin every 2 m and bold every 10 m. Dashed ones lie below the plain", () => Ink.Contours, Ink.NextContours),
             new("Contour look", Key.L, "Versions of the lines to compare. Shows the lines if they are hidden", () => Ink.ContourLook, Ink.NextContourLook),
-            new("Paint", Key.F1, "Brush marks, patches, flowers, rubble and water plants", () => Is(Ink.Shows(0)), () => { Ink.Toggle(0); scenery.Sharpen(); }),
-            Layer("Ambient occlusion", Key.F2, 1, "Dark corners. Turn it off first if the game runs slowly"),
-            new("Ink outlines", Key.F3, "Strength of the pen strokes", () => Ink.Outline, () => Ink.NextOutline()),
-            Layer("Grain", Key.F4, 2, "The grain of paper"),
+            new("Look", Key.F1, "Textures and smooth light, or a comic book with ink outlines, brush marks, paper grain and drawn highlights", () => textured ? "textures" : "comic book", () => { textured = !textured; Tint(); }),
+            new("Ambient occlusion", Key.F2, "Dark corners. Turn it off first if the game runs slowly", () => Is(Ink.Corners), Ink.ToggleCorners),
             new("Wind", Key.F5, "Plants sway and lakes have waves", () => Is(Ink.Windy), () => Ink.ToggleWind()),
             new("Soft light", Key.F6, "Haze, shadows of clouds and the glow around lamps", () => Is(Lens.Soft), () => Lens.ToggleLight(picture, posts)),
             new("Anti-aliasing", Key.F7, "Smooth edges", () => Lens.Edges, () => Lens.NextSmoothing(GetViewport())),
-            Layer("Highlights", Key.F8, 3, "Glints on metal and glass"),
             new("Map of the land", Key.F9, "Paints the ground by one map, for example where the land can be built on", () => scenery.Ground.MapName, () => scenery.Ground.NextMap()),
-            new("Map style", Key.F10, "Only a preview. The map keeps its own style", () => $"{Palette.Of(shown).Title}{(shown == game.Style ? "" : ", a preview")}", () => Wear((MapStyle)(((int)shown + 1) % MapStyles.Count))),
             new("Rifts", Key.F11, "The torn ground and the weather of Rifts", () => rifts.Shown, () => rifts.Next()),
             new("Regions", Key.F12, "Lines between the regions of the land. Each place has a region of its own", () => Is(Ink.Regions), Ink.ToggleRegions),
-            new("Look", Key.V, "The land with painted textures or as a comic book. Only Autumn steppe has textures so far",
-                () => Ink.Textured ? "textures" : textured ? "comic book, no textures yet" : "comic book", () => { textured = !textured; Tint(); }),
             new("Perspective", Key.P, "A trial. Far things look smaller. The scale is then right only across the middle of the picture", () => Is(perspective), TogglePerspective)
         ];
     }

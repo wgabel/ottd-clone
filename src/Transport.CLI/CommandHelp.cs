@@ -23,7 +23,6 @@ internal static class CommandHelp
         ("World and saves", [
             new("world create", "[--seed SEED] [OPTIONS]", "Reset the world and clock. " + Seed +
                 "\n--width M, --height M set centered extents independently. Omit for open axes." +
-                "\n--style autumn-steppe|cold-valley|violet-desert sets the colors of the map. Omit to let the seed choose. It never affects the game." +
                 $"\n--game starts the complete game with places that trade, contracts, cards, a homestead of your own and a train. Its options are\n--people-goal N ({Game.PeopleGoal}), --start-food T ({Game.StartFood}), --start-coal T ({Game.StartCoal}), --start-steel T ({Game.StartSteel}), --start-scrap T ({Game.StartScrap}), --wagon-limit N ({Game.WagonLimit}), --stop-time S ({Game.StopTime}),\nand spare parts with --start-track M (0), --start-locomotives N (0) and --start-wagons N (0) of each kind." +
                 "\n--pine-crossing starts with a railway through a forest. Default is an empty world." +
                 "\n--mountains flat|low|medium|tall sets how high ranges of mountains rise. Default medium. They stand in long strips at the same places in every height, with foothills around them. About 40% of the land has neither. Pine Crossing is flat." +
@@ -39,7 +38,7 @@ internal static class CommandHelp
                 $"\n--rock-height M ({Defaults.RockHeight}), --rock-slope PERCENT ({Defaults.RockSlope}). Nobody can build on rock. Land turns to rock where it is too steep, and sooner the higher it is. On mountains of medium height that is this slope low down, and from this height on everything is rock. Low and tall mountains turn to rock lower down and higher up, by their height." +
                 $"\n--vehicle-length M ({Defaults.VehicleLength}), --speed M/S ({Defaults.Speed}), --acceleration CM/S2 ({Defaults.Acceleration}), --braking CM/S2 ({Defaults.Braking})." +
                 "\nPositive integers. Snap, slope and digging may be zero.", "world create --seed 12345"),
-            new("world status", "", "Show seed, style, elapsed ticks, the number of tracks, signals, blocks, depots and trains and the active scenario rules."),
+            new("world status", "", "Show seed, elapsed ticks, the number of tracks, signals, blocks, depots and trains and the active scenario rules."),
             new("world save", "FILE", "Write the session to a JSON path, replacing an existing file.", "world save \"my railway.json\""),
             new("world load", "FILE", "Replace the session with the saved world and clock from FILE. Also opens the game inside a report.", "world load \"my railway.json\"")
         ]),

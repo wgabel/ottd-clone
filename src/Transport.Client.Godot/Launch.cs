@@ -33,23 +33,22 @@ public partial class Main
         bool tears = OS.IsDebugBuild() && args.Contains("--tear-workshop");
         if (shop != null || shells || tears)
         {
-            await Dress(this.shown);
+            await Dress();
             OpenWorkshop(tears ? WorkshopKind.Tears : shells ? WorkshopKind.Craters : WorkshopKind.Mountains, shells || tears ? Mountains.Flat : Enum.Parse<Mountains>(shop!, true), seed ?? Seed);
             if (After("--design") is { } design) OpenDesign(design);
             if (args.Contains("--gray")) ToggleGray();
         }
         else if (After("--open") is { } file) await ReadGame(file);
         // The forest line as a world to play in.
-        else if (args.Contains("--pine")) await Enter(await Create("--pine-crossing", "--seed", $"{seed ?? Seed}", "--craters", craters, "--style", "autumn-steppe"));
+        else if (args.Contains("--pine")) await Enter(await Create("--pine-crossing", "--seed", $"{seed ?? Seed}", "--craters", craters));
         else await MakeGame(seed ?? (uint)Random.Shared.Next(1, 1_000_000));
 
         if (args.Contains("--cliffs") && Cliffs.Find(railway.Land) is var (cliffX, cliffY)) Look(cliffX, cliffY, 300);
 
         // Nothing has colors yet if the file could not be opened.
-        await Dress(this.shown);
+        await Dress();
         // For pictures of the old look: --look comic.
         if (After("--look") == "comic") { textured = false; Tint(); }
-        if (After("--style") is { } style) Wear(Enum.Parse<MapStyle>(style, true));
         if (args.Contains("--overview")) ShowAll();
         // For pictures of a later moment: --ticks N.
         if (After("--ticks") is { } later) Advance(int.Parse(later));

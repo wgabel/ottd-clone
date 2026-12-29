@@ -187,7 +187,7 @@ Click a tool again or right click the land to put it down. Each block has its ow
 | Undo | Removes the latest track, or the last piece of it that is left. Remove the signals and depots on it first. |
 | New, open, save | A new game asks for a second click. The terminal uses the same files. |
 | Report a problem | Writes a file with your game, why each train stands, your last 200 actions and errors of the program, and opens its folder. Nothing is sent. Folder names are left out. Send the file to whoever looks into the problem. |
-| Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. A map style is only a preview. **Perspective** is a trial that makes far things look smaller. |
+| Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. **Look** switches between textures, which are the default, and the comic book with ink, brush marks, paper grain and drawn highlights. **Perspective** is a trial that makes far things look smaller. |
 
 | Mouse | Action |
 | --- | --- |
@@ -216,17 +216,12 @@ The keys are shortcuts and never needed.
 | `P` | Perspective |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
-| `R`, `L`, `F1` to `F12`, `V` | The options from top to bottom, except when contour lines show. `L` steps through versions of their look. `V` switches between textured land and the comic book |
+| `F1` | The look: textures or comic book |
+| `R`, `L`, `F2`, `F5` to `F7`, `F9`, `F11`, `F12` | The other options from top to bottom, except when contour lines show. `L` steps through versions of their look |
 
 The meter in the lower left corner shows frames per second, the time for one frame and the time the graphics card needs for it.
 
 Each lamp on a signal hangs on the side of the block it describes. Green means free. The number above a train turns orange while it waits and red after a crash or when it has no way.
-
-## Map styles
-
-![The same place in Autumn steppe, Cold valley and Violet desert](docs/map-styles.jpg)
-
-Every map has one of three styles: `autumn-steppe`, `cold-valley` or `violet-desert`. The seed picks it, and the same seed always gives the same style. Choose one yourself with `world create --style cold-valley`. `world status` shows it. A style changes only colors, never the game. See the [color principles](docs/COLORS.md).
 
 ## Play from the terminal
 
@@ -245,7 +240,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 
 | Command | Behavior |
 | --- | --- |
-| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--style` chooses the look of the map, otherwise the seed does. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--hills`, `--ravines`, `--lakes`, `--craters` and `--rifts` are `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
+| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--hills`, `--ravines`, `--lakes`, `--craters` and `--rifts` are `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
 | `report write FILE`, `report show FILE` | Write a report about a problem or read one. `world load` opens the game inside a report. |
 | `track build X Y X2 Y2` | Lay track in whole metres. From a junction it can [mirror the tracks](#lay-track) that join there. |
@@ -360,7 +355,7 @@ The limits are options of `world create`.
 
 ## Build in hills and mountains
 
-![Mountains in Autumn steppe, Cold valley and Violet desert](docs/mountains.jpg)
+![Mountains in the comic look, with colors of older versions](docs/mountains.jpg)
 
 The shape of the land is the puzzle of every line. **A short steep line is cheap but slow. A level one costs steel or a detour.**
 
@@ -449,7 +444,7 @@ The mountain workshop is a development tool, not a part of the finished game. St
 
 ### Try craters
 
-![Craters in Autumn steppe, Cold valley and Violet desert](docs/craters.jpg)
+![Craters in the comic look, with colors of older versions](docs/craters.jpg)
 
 The crater workshop is another development tool. Games use the same craters, see [Build around craters](#build-around-craters). Start it with `Play.cmd --crater-workshop`. It opens an empty flat world with the craters of an old war, 65 to 400 m wide. They lie close together on battlefields and are rare elsewhere. Newer ones cut into older ones. Rims are broken and bent, and earth slid down the walls. Older ones are shallow and full of grass and ferns. Only the steepest places are rock, by the same rule as in the mountains. Many small craters of 4 to 36 m lie between them. They are only painted on the ground.
 
@@ -555,7 +550,7 @@ Choose how many a new world has with `world create --craters none`, `few`, `medi
 
 ## Build around lakes
 
-![A lake with reeds and water lilies in Autumn steppe, Cold valley and Violet desert](docs/lakes.jpg)
+![A lake with reeds and water lilies in the comic look, with colors of older versions](docs/lakes.jpg)
 
 Lakes lie in gentle hollows of the plain, away from the mountains. **Nothing can be built on water.** Lay track around it, right up to the shore. There are no bridges yet. The small map shows lakes in blue and the terminal shows them as `~`. The water is clear near the shore, and waves roll to it. The wind option stops them. Reeds, irises and water lilies grow along some shores and disappear when you zoom out. All of this only changes the look.
 
@@ -565,7 +560,7 @@ Swamps are a kind of forest on low, wet land and often lie beside lakes. They ha
 
 Sand is the opposite. Dune patches of 100 to 300 m lie on the driest land and cover about 8% of the plain. The same sand forms beaches along about a third of the shores, where the land around the lake is fairly dry. It only changes the look too.
 
-![A dune patch between two lakes and a beach, in Autumn steppe, Cold valley and Violet desert](docs/sand.jpg)
+![A dune patch between two lakes and a beach in the comic look, with colors of older versions](docs/sand.jpg)
 
 ## Divide track into blocks
 

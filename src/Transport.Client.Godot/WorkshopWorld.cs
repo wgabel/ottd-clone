@@ -18,7 +18,7 @@ public partial class Main
     private bool gray;
 
     private Session Empty(Mountains height, uint seed) =>
-        Session.Create(["--seed", $"{seed}", "--mountains", height.ToString().ToLowerInvariant(), "--hills", "none", "--lakes", "none", "--craters", "none", "--style", shown.Name()]);
+        Session.Create(["--seed", $"{seed}", "--mountains", height.ToString().ToLowerInvariant(), "--hills", "none", "--lakes", "none", "--craters", "none"]);
 
     private void OpenWorkshop(WorkshopKind kind, Mountains height, uint seed)
     {

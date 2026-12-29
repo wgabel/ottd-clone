@@ -182,7 +182,7 @@ internal partial class SceneryTiles : Node3D
     private void Sharpen(Node3D node)
     {
         foreach (var child in node.GetChildren().OfType<GeometryInstance3D>())
-            if (child.HasMeta("far")) child.Visible = width <= (float)child.GetMeta("far") && (!child.HasMeta("near") || width > (float)child.GetMeta("near")) && (Ink.Objects || !child.HasMeta("patch") || !(bool)child.GetMeta("patch"));
+            if (child.HasMeta("far")) child.Visible = width <= (float)child.GetMeta("far") && (!child.HasMeta("near") || width > (float)child.GetMeta("near"));
     }
 
     // Says what should be visible, and what of it is in the picture and not only throws shadows into it. Keeps every tile whose content is still right.
@@ -344,11 +344,7 @@ internal partial class SceneryTiles : Node3D
             {
                 node.SetMeta("piece", i);
                 node.SetMeta("ink", ink);
-                if (fades)
-                {
-                    node.SetMeta("far", piece.Far);
-                    node.SetMeta("patch", piece.Patch);
-                }
+                if (fades) node.SetMeta("far", piece.Far);
                 tile.Node.AddChild(node);
             }
         }

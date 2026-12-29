@@ -6,15 +6,11 @@ using Transport.World;
 
 public enum Stuff { Plain, Rust, Wood, Brick, Plaster, Leaf, Bed, Glow, Metal, Glass }
 
-// Materials and layer switches of the comic look. Everything here is presentation and holds no game state.
+// Materials and the switches of the picture. Everything here is presentation and holds no game state.
 internal static class Ink
 {
-    public static readonly string[] Layers = ["layer_paint", "layer_contact", "layer_grain", "shine"];
-    private static readonly bool[] on = [true, true, true, true];
-    private static readonly (string Name, Vector2 Look)[] Outlines = [("full", new(0.9f, 0.9f)), ("medium", new(0.6f, 0.75f)), ("off", new(0, 0))];
-    private static int outline;
-    // Flower clumps, edge tufts and rubble belong to the painted ground.
-    public static bool Objects => on[0];
+    // Width and opacity of outlines in the comic book. Textured land has none.
+    private static readonly Vector2 Pen = new(0.9f, 0.9f);
     private static bool windy = true;
     private static float metres;
     // Direction towards the sun. It stands lower over textured land, for long shadows.
@@ -26,7 +22,7 @@ internal static class Ink
     private static ImageTexture? dabs;
     private static readonly ShaderMaterial land = new();
     // Colors of light and shade that all shaders share.
-    private static readonly string[] Tones = ["tone_shade", "tone_deep", "tone_corner", "tone_haze"];
+    private static readonly string[] Tones = ["tone_shade", "tone_deep", "tone_corner", "tone_haze", "day_shade", "day_sky", "day_sun"];
 
     public static ShaderMaterial Paint(bool standing, Vector3 sway = default) => Material("paint", 0, ("standing", standing), ("sway", sway));
     // Paint for things that move. It carries its own ambient occlusion, drawn just before that of the map.
@@ -101,8 +97,9 @@ internal static class Ink
         Worn++;
         Textured = textured;
         RenderingServer.GlobalShaderParameterSet("textured", textured);
+        RenderingServer.GlobalShaderParameterSet("ink", textured ? Vector2.Zero : Pen);
         RenderingServer.GlobalShaderParameterSet("sun", Sun);
-        foreach (var (tone, color) in Tones.Zip([p.Shade, p.Deep, p.Corner, p.Haze])) RenderingServer.GlobalShaderParameterSet(tone, Palette.Paint(color));
+        foreach (var (tone, color) in Tones.Zip([p.Shade, p.Deep, p.Corner, p.Haze, .. p.Daytime])) RenderingServer.GlobalShaderParameterSet(tone, Palette.Paint(color));
         foreach (var (name, colors) in new[] { ("grass", p.Grass), ("earth", p.Earth), ("stone", p.Concrete), ("petals", p.Petals), ("litter", p.Litter), ("cliff", p.Cliff), ("slate", p.Slate), ("ash", p.Ash), ("mesa", p.Mesa), ("pillar", p.Pillar), ("basalt", p.Basalt), ("water", p.Water), ("mud", p.Mud), ("sand", p.Sand), ("asphalt", p.Asphalt), ("places", p.Places), ("daytime", p.Daytime) })
             land.SetShaderParameter(name, Palette.Paint(colors));
         land.SetShaderParameter("crease", Palette.Paint(p.Crease));
@@ -127,13 +124,13 @@ internal static class Ink
     // Must run before the first material is made.
     public static void Register()
     {
-        foreach (string layer in Layers) RenderingServer.GlobalShaderParameterAdd(layer, RenderingServer.GlobalShaderParameterType.Bool, true);
+        RenderingServer.GlobalShaderParameterAdd("layer_contact", RenderingServer.GlobalShaderParameterType.Bool, true);
         RenderingServer.GlobalShaderParameterAdd("textured", RenderingServer.GlobalShaderParameterType.Bool, false);
         RenderingServer.GlobalShaderParameterAdd("sun", RenderingServer.GlobalShaderParameterType.Vec3, Sun);
         RenderingServer.GlobalShaderParameterAdd("distant", RenderingServer.GlobalShaderParameterType.Float, 0f);
         Sky.Register();
         foreach (string tone in Tones) RenderingServer.GlobalShaderParameterAdd(tone, RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Zero);
-        RenderingServer.GlobalShaderParameterAdd("ink", RenderingServer.GlobalShaderParameterType.Vec2, Outlines[outline].Look);
+        RenderingServer.GlobalShaderParameterAdd("ink", RenderingServer.GlobalShaderParameterType.Vec2, Vector2.Zero);
         RenderingServer.GlobalShaderParameterAdd("soft", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("wind", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("glow", RenderingServer.GlobalShaderParameterType.Float, 1f);
@@ -142,14 +139,6 @@ internal static class Ink
         RenderingServer.GlobalShaderParameterAdd("lens", RenderingServer.GlobalShaderParameterType.Float, 0f);
     }
 
-    public static string NextOutline()
-    {
-        outline = (outline + 1) % Outlines.Length;
-        RenderingServer.GlobalShaderParameterSet("ink", Outlines[outline].Look);
-        return Outlines[outline].Name;
-    }
-
-    public static string Outline => Outlines[outline].Name;
     public static bool Windy => windy;
     // Lines of equal height show while the player builds or shapes land, always or never.
     private static readonly string[] LineTimes = ["while building", "always", "off"];
@@ -182,7 +171,6 @@ internal static class Ink
     }
     public static bool Regions { get; private set; } = true;
     public static void ToggleRegions() => land.SetShaderParameter("regions", Regions = !Regions);
-    public static bool Shows(int layer) => on[layer];
 
     public static bool ToggleWind()
     {
@@ -199,12 +187,9 @@ internal static class Ink
         RenderingServer.GlobalShaderParameterSet("wind", windy ? 1 - Mathf.SmoothStep(180, 300, metres) : 0f);
     }
 
-    public static bool Toggle(int layer)
-    {
-        on[layer] = !on[layer];
-        RenderingServer.GlobalShaderParameterSet(Layers[layer], on[layer]);
-        return on[layer];
-    }
+    // Dark corners where surfaces meet.
+    public static bool Corners { get; private set; } = true;
+    public static void ToggleCorners() => RenderingServer.GlobalShaderParameterSet("layer_contact", Corners = !Corners);
 
     private static ShaderMaterial Material(string shader, int order, params (string Name, Variant Value)[] values) => Material(new(), shader, order, values);
 
