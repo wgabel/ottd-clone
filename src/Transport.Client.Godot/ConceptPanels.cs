@@ -219,12 +219,15 @@ internal partial class LayerPanel : PanelContainer
     // How different, whether the whole level changes, and whether to show several versions.
     public event Action<double, bool, bool>? Varied;
     public event Action? LockToggled, DeleteRequested, CopyRequested, UndoRequested, RedoRequested, OpenRequested, SaveRequested, ClearRequested;
+    // How many metres small details may have to be smoothed away, and whether to leave out the underside.
+    public event Action<double, bool>? ExportRequested;
     // Whether to paste as a child.
     public event Action<bool>? PasteRequested;
     public event Action<bool>? GuideShown;
 
     private readonly VBoxContainer rows = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly HFlowContainer scope = new();
+    private readonly VBoxContainer exporting = new() { Visible = false };
     // The two halves of the panel. Only one is on screen.
     private readonly HBoxContainer tabs = new();
     private readonly VBoxContainer shapes = new() { SizeFlagsVertical = SizeFlags.ExpandFill }, chance = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -254,9 +257,12 @@ internal partial class LayerPanel : PanelContainer
         all.AddChild(Ui.Label(Ui.Kind, "Models concept tool"));
         var file = new HBoxContainer();
         ShapePanel.Fill(file, ("Open", "Open a concept (Ctrl+O)", () => OpenRequested?.Invoke()), ("Save", "Save this concept to a file (Ctrl+S)", () => SaveRequested?.Invoke()),
+            ("Export", "Make a combined model for Blender (Ctrl+E)", ToggleExport),
             ("Clear", "Remove everything and start with an empty scene. Undo brings it back", () => ClearRequested?.Invoke()));
+        var export = MakeExport();
         ShapePanel.Fill(history, ("Undo", "Ctrl+Z", () => UndoRequested?.Invoke()), ("Redo", "Ctrl+Y", () => RedoRequested?.Invoke()));
         all.AddChild(file);
+        all.AddChild(export);
         all.AddChild(history);
 
         all.AddChild(tabs);
@@ -387,6 +393,33 @@ internal partial class LayerPanel : PanelContainer
 
     private Story Told() => new(founded ?? default, extended, story["Extended"].Value, story["Order"].Value, story["Damage"].Value, story["Detail"].Value, (int)story["Most shapes"].Value);
     private void Tell() { if (founded != null) StoryChanged?.Invoke(Told()); }
+
+    public void ToggleExport() => exporting.Visible = !exporting.Visible;
+
+    // What to choose before a model is exported.
+    private VBoxContainer MakeExport()
+    {
+        exporting.AddChild(Ui.Label(Ui.Kind, "Export for Blender"));
+        var (row, slider, number) = Ui.Slider("Smoothing", "Details smaller than this disappear. 0 keeps all of them, and more makes fewer triangles", 0, 100, 1);
+        slider.ValueChanged += value => number.Text = $"{value:0} cm";
+        slider.Value = ConceptExport.Smoothing * 100;
+        number.Text = $"{slider.Value:0} cm";
+        exporting.AddChild(row);
+        var under = new HFlowContainer();
+        exporting.AddChild(under);
+        bool open = true;
+        ShowUnder();
+        var save = new HBoxContainer();
+        ShapePanel.Fill(save, ("Save as .glb", "Choose a file. Shapes become one model without overlaps, and the concept stays as it is", () => ExportRequested?.Invoke(slider.Value / 100, open)));
+        exporting.AddChild(save);
+        return exporting;
+
+        void ShowUnder()
+        {
+            ShapePanel.Clear(under);
+            under.AddChild(Ui.Choice("Leave out the underside", "Faces that lie on the ground are never seen", open, () => { open = !open; ShowUnder(); }));
+        }
+    }
 
     private void ShowScope()
     {

@@ -1,13 +1,15 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 
-// Development tool for finding the form of a model out of simple shapes. Its models are concepts to be made again in Blender, and
+// Development tool for finding the form of a model out of simple shapes. Its models are concepts to be finished in Blender, and
 // games never read them. It is a scene of its own, so it opens without a world.
 // Concept.cs holds the layers of a model, ConceptMesh.cs turns them into shapes, Flow.cs makes flowing ones and ConceptPanels.cs has the controls.
 // ActorMaker.cs makes random places in the styles of ActorStyles.cs. ConceptPaint.cs has the colors.
+// ConceptExport.cs writes models for Blender.
 public partial class ModelsConceptTool : Node3D
 {
     private const string Extension = "concept.json";
@@ -47,7 +49,10 @@ public partial class ModelsConceptTool : Node3D
     private ulong noticeUntil;
     private ShapePanel shape = null!;
     private LayerPanel list = null!;
-    private FileDialog files = null!;
+    private FileDialog files = null!, exports = null!;
+    // What the next export should be like.
+    private (double Smoothing, bool OpenBelow) wanted;
+    private bool busy;
     private string? told;
 
     // Kept while they are in use, because every step of a slider asks for them again.
@@ -124,18 +129,24 @@ public partial class ModelsConceptTool : Node3D
         list.ClearRequested += Clear;
         list.OpenRequested += () => AskForFile(false);
         list.SaveRequested += () => AskForFile(true);
+        list.ExportRequested += AskForExport;
 
         files = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, Filters = [$"*.{Extension};Concepts"], UseNativeDialog = true };
         files.FileSelected += file => { if (files.FileMode == FileDialog.FileModeEnum.SaveFile) Save(file); else Open(file); };
         AddChild(files);
+        exports = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, Filters = ["*.glb;Models"], UseNativeDialog = true, FileMode = FileDialog.FileModeEnum.SaveFile, Title = "Export model" };
+        exports.FileSelected += Export;
+        AddChild(exports);
 
         Plan();
         PositionCamera();
-        // For starting with a saved concept: --design FILE. With --pictures FILE it only draws that concept and stops.
+        // For starting with a saved concept: --design FILE. With --pictures FILE it only draws that concept and stops,
+        // and with --export FILE it only exports it. --smoothing METRES and --underside belong to that.
         string[] args = OS.GetCmdlineUserArgs();
         string? After(string name) => Array.IndexOf(args, name) is >= 0 and var at && at + 1 < args.Length ? args[at + 1] : null;
         if (After("--design") is not { } design) return;
-        if (After("--pictures") is { } pictures) Draw(design, pictures); else Open(design);
+        if (After("--export") is { } made) Export(design, made, After("--smoothing"), args.Contains("--underside"));
+        else if (After("--pictures") is { } pictures) Draw(design, pictures); else Open(design);
     }
 
     private async void Draw(string design, string file)
@@ -148,6 +159,24 @@ public partial class ModelsConceptTool : Node3D
             GetViewport().Disable3D = true;
             screen.Hide();
             await ConceptSheet.Draw(this, read, file);
+            result = 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { GD.PrintErr(e.Message); }
+        GetTree().Quit(result);
+    }
+
+    private async void Export(string design, string file, string? smoothing, bool underside)
+    {
+        int result = 1;
+        try
+        {
+            double small = ConceptExport.Smoothing;
+            if (smoothing != null && !(double.TryParse(smoothing, NumberStyles.Float, CultureInfo.InvariantCulture, out small) && small is >= 0 and <= ConceptExport.Most))
+                throw new InvalidDataException($"Smoothing is a number of metres from 0 to {ConceptExport.Most}.");
+            var read = Concept.Read(File.ReadAllText(design));
+            GetViewport().Disable3D = true;
+            screen.Hide();
+            GD.Print(await ConceptExport.Write(this, read, file, small, !underside));
             result = 0;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { GD.PrintErr(e.Message); }
@@ -434,6 +463,26 @@ public partial class ModelsConceptTool : Node3D
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Tell($"Could not save. {e.Message}"); }
     }
 
+    private void AskForExport(double smoothing, bool openBelow)
+    {
+        if (busy) return;
+        if (concept.Layers.IsEmpty) { Tell("There is nothing to export. Add a shape first"); return; }
+        wanted = (smoothing, openBelow);
+        if (string.IsNullOrEmpty(exports.CurrentFile)) exports.CurrentFile = "my.glb";
+        exports.PopupCentered(new Vector2I(820, 520));
+    }
+
+    private async void Export(string file)
+    {
+        if (busy) return;
+        busy = true;
+        Tell("Joining the shapes", 600);
+        bool unfinished = draft != null;
+        try { Tell($"{await ConceptExport.Write(this, concept, file, wanted.Smoothing, wanted.OpenBelow)}{(unfinished ? ". The shape that you have not added yet is not in it" : "")}", 12); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { Tell($"Could not export. {e.Message}", 12); }
+        finally { busy = false; }
+    }
+
     private void Open(string file)
     {
         try
@@ -622,6 +671,7 @@ public partial class ModelsConceptTool : Node3D
             else if (key.Keycode == Key.C) Copy();
             else if (key.Keycode == Key.V) Paste(key.ShiftPressed);
             else if (key.Keycode is Key.S or Key.O) AskForFile(key.Keycode == Key.S);
+            else if (key.Keycode == Key.E) list.ToggleExport();
         }
         else if (key.Keycode is Key.Enter or Key.KpEnter) AddDraft();
         else if (key.Keycode == Key.Delete) Delete();

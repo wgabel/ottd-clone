@@ -471,7 +471,7 @@ The tear workshop is a development tool too. **No game has this land yet.** Star
 
 ### Design a model
 
-The models concept tool is a development tool for finding the form of a model quickly. Its models are concepts to be made again in Blender. Games never read them. Start it with `Play.cmd --models-concept-tool`, or on any system with `godot --path src/Transport.Client.Godot res://ModelsConceptTool.tscn`. It opens without a world.
+The models concept tool is a development tool for finding the form of a model quickly. Its models are concepts to be finished in Blender. Games never read them. Start it with `Play.cmd --models-concept-tool`, or on any system with `godot --path src/Transport.Client.Godot res://ModelsConceptTool.tscn`. It opens without a world.
 
 1. Set up a shape with the sliders on the right. It is see-through until you click **Add**.
 2. Shapes that were added together are one **layer**. Click any of them, or its name on the left, to choose the whole layer and change it.
@@ -496,8 +496,23 @@ The models concept tool is a development tool for finding the form of a model qu
 - Give a layer a name at the top of its sliders. The list on the left shows about how many triangles each layer has with all its copies.
 - **Show levels** hides the details below a level.
 - Drag turns the view, the right button moves it and the wheel zooms. `F` shows everything.
-- `Enter` adds, `Esc` cancels, `Delete` deletes a layer with its children. `Ctrl+Z` and `Ctrl+Y` undo and redo. `Ctrl+C` copies, `Ctrl+V` pastes a sibling and `Ctrl+Shift+V` a child. `Ctrl+S` and `Ctrl+O` save and open a small text file.
+- `Enter` adds, `Esc` cancels, `Delete` deletes a layer with its children. `Ctrl+Z` and `Ctrl+Y` undo and redo. `Ctrl+C` copies, `Ctrl+V` pastes a sibling and `Ctrl+Shift+V` a child. `Ctrl+S` and `Ctrl+O` save and open a small text file. `Ctrl+E` shows the export.
 - A model has at most 150,000 triangles. The tool refuses more, because every slider changes the model while you drag it.
+
+#### Export a model to Blender
+
+Click **Export** or press `Ctrl+E`, choose the two settings and click **Save as .glb**. In Blender, open the file with **File > Import > glTF 2.0**.
+
+| Setting | What it does |
+| --- | --- |
+| Smoothing | Details smaller than this disappear, from 0 to 100 cm. It starts at 2 cm |
+| Leave out the underside | Removes faces that lie on the ground, because nobody sees them. It is on at the start |
+
+- The whole concept becomes one model at its real size in metres, with the middle of the ground as its origin. Shapes that cross are joined into one skin and nothing is left inside.
+- Every color becomes a material with its name. Light sources become glowing materials.
+- Joining cuts faces along the lines where shapes meet. A building with many small parts on its walls can therefore get more triangles than before, until you raise **Smoothing**. The tool tells both numbers. Buildings often need about 10 to 20 cm, and large rocks 45 cm.
+- The concept stays as it is. The tool cannot open a .glb file, so save the concept too. A shape that has not been added yet is left out.
+- Without the window: `godot --headless --path src/Transport.Client.Godot res://ModelsConceptTool.tscn -- --design my.concept.json --export my.glb`. Use full paths. `--smoothing 0.1` sets the smoothing in metres and `--underside` keeps the underside.
 
 #### Random places
 

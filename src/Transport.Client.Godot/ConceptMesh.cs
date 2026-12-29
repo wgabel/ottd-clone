@@ -195,6 +195,8 @@ internal sealed class LayerMesh(int id)
     public int Id { get; } = id;
     public List<Vector3> Points { get; } = [];
     public List<Vector3> Normals { get; } = [];
+    // Where the points of each copy begin.
+    public List<int> Copies { get; } = [];
 
     // How far along the ray the first triangle lies.
     public float? Hit(Vector3 from, Vector3 along)
@@ -289,6 +291,7 @@ internal sealed class ConceptMesh
     {
         // A reflection turns the order of corners around.
         bool reflected = pose.Basis.Determinant() < 0;
+        mesh.Copies.Add(mesh.Points.Count);
         foreach (var (a, b, c, normal) in triangles)
         {
             mesh.Points.Add(pose * a);
