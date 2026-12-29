@@ -17,7 +17,7 @@ internal partial class GameBar : SlideBar
     private static readonly (Tool Tool, Picture Icon, string Name, string Key, string Hint)[] Tools =
     [
         (Tool.Track, Picture.Track, "Track", "B", "Lay track (B)\nThe list above chooses how it runs"),
-        (Tool.Signals, Picture.Signal, "Signals", "S", "Signals (S)\nThey divide track into blocks, one train in each"),
+        (Tool.Signals, Picture.Signal, "Signals", "S", "Signals (S)\nThey divide track into blocks.\nThe list above chooses the kind"),
         (Tool.Yards, Picture.Yard, "Freight yards", "T", "Freight yards (T)\nOn the ground of a place trains load and unload there. Anywhere else it is a storage for your goods"),
         (Tool.Depots, Picture.Depot, "Depots", "D", "Depots (D)\nYou create trains there, and trains turn round"),
         (Tool.Remove, Picture.Remove, "Remove track", "X", "Remove track (X)\nClick a part, or drag along the track to take a stretch"),
@@ -40,10 +40,12 @@ internal partial class GameBar : SlideBar
     public event Action? UndoRequested, MapRequested, HomeRequested, DoubleToggled;
     // How wide the brush for land is, in metres.
     public event Action<int>? BrushChosen;
+    // Whether the next signal is a path signal.
+    public event Action<bool>? PathsChosen;
     public event Action<Tool>? ToolChosen;
     public event Action<Laying>? LayingChosen;
     public event Action<int>? TrainChosen;
-    private SlideMenu track = null!, land = null!, buildings = null!, trains = null!, view = null!;
+    private SlideMenu track = null!, signals = null!, land = null!, buildings = null!, trains = null!, view = null!;
     // The trains in their menu. The rows stay in place while only their words change, so that a click never misses.
     private readonly List<(int Id, IconButton Row)> listed = [];
     private Tool? held;
@@ -58,7 +60,7 @@ internal partial class GameBar : SlideBar
         base._Ready();
         Row.AddThemeConstantOverride("separation", 26);
         AddThemeStyleboxOverride("panel", Ui.Mist(new(Ui.Panel, 0.92f), 90, 20, 2, 150));
-        (track, land, buildings, trains, view) = (Menu(), Menu(), Menu(), Menu(), Menu());
+        (track, signals, land, buildings, trains, view) = (Menu(), Menu(), Menu(), Menu(), Menu(), Menu());
 
         Large(Picture.Track, "Track", Of(Tool.Track).Hint, () => ToolChosen?.Invoke(Tool.Track));
         foreach (var (way, icon, name, hint) in Ways) Add(track, icon, name, "", hint, () => LayingChosen?.Invoke(way), true);
@@ -67,6 +69,8 @@ internal partial class GameBar : SlideBar
         Add(track, Picture.Undo, "Undo", "Z", "Undo (Z)\nRemoves the latest track", () => UndoRequested?.Invoke(), true);
 
         Large(Picture.Signal, "Signals", Of(Tool.Signals).Hint, () => ToolChosen?.Invoke(Tool.Signals));
+        Add(signals, Picture.BlockSignal, "Block", "", "Block signals\nOne train at a time in the block behind them", () => PathsChosen?.Invoke(false), true);
+        Add(signals, Picture.PathSignal, "Path", "", "Path signals\nTrains share the block behind them as long as their paths do not touch.\nA train waits where its path ends, so place none where it would block a junction", () => PathsChosen?.Invoke(true), true);
 
         Large(Picture.Land, "Land", "Shape the land", () => Slide(land, this[Picture.Land]));
         foreach (var tool in new[] { Tool.Higher, Tool.Lower, Tool.Smooth }) AddTool(land, tool);
@@ -105,18 +109,21 @@ internal partial class GameBar : SlideBar
         }
     }
 
-    public void Display(Tool? tool, Laying laying, bool twice, int brush, bool full, bool undo, IReadOnlyList<TrainView> all)
+    public void Display(Tool? tool, Laying laying, bool twice, bool paths, int brush, bool full, bool undo, IReadOnlyList<TrainView> all)
     {
         if (tool != held)
         {
             held = tool;
             // The menu of a tool follows it, also when a key was pressed.
             if (tool is Tool.Track or Tool.Remove) track.OpenAt(this[Picture.Track], true); else track.Close();
+            if (tool == Tool.Signals) signals.OpenAt(this[Picture.Signal], true); else signals.Close();
             if (Shapes(tool)) land.OpenAt(this[Picture.Land], true); else land.Close();
             if (tool is Tool.Yards or Tool.Depots) buildings.OpenAt(this[Picture.Buildings], true); else buildings.Close();
         }
         foreach (var (each, icon, _, _, _) in Tools) this[icon].Lit = each == tool || each == Tool.Track && track.Visible;
         foreach (var (way, icon, _, _) in Ways) this[icon].Lit = way == laying && tool == Tool.Track;
+        this[Picture.BlockSignal].Lit = !paths;
+        this[Picture.PathSignal].Lit = paths;
         // Only straight and curved track can be double.
         bool pairs = laying is Laying.Straight or Laying.Curved;
         this[Picture.Double].Lit = twice && pairs && tool == Tool.Track;

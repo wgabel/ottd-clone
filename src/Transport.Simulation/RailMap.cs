@@ -15,7 +15,14 @@ public sealed record RailTrack(RailPath Path, TrackPoint? Start, TrackPoint? End
 
 // Which way trains may pass, relative to the direction in which the track was built.
 public enum SignalWay { Both, Forward, Backward }
-public sealed record RailSignal(TrackPoint At, SignalWay Way);
+
+// A block signal lets a train in when the whole block behind it is empty. A path signal needs only a free path through it.
+// Way is the side that a path signal faces, never both. Trains from behind pass it as if it were not there, unless it is one-way.
+public enum SignalKind { Block, Path, OneWayPath }
+public sealed record RailSignal(TrackPoint At, SignalWay Way, SignalKind Kind = SignalKind.Block)
+{
+    public bool IsPath => Kind != SignalKind.Block;
+}
 
 // Part of a track between two neighbouring joints, signals or ends.
 public readonly record struct TrackPiece(int Track, long FromMm, long ToMm, int Block)
@@ -32,7 +39,12 @@ public sealed record RailRoute(ImmutableArray<RouteLeg> Legs, long LengthMm);
 public sealed record YardTrack(int Yard, ImmutableArray<RouteLeg> Legs, string? Problem);
 
 // What a train meets at the far end of a piece. Through means that there is exactly one way on and no signal.
+// The back of a path signal does not count as a signal.
 internal enum Ahead { Through, Junction, Signal, End }
+
+// How a train takes the pieces of a way when it goes on. Near is the rest of a block that it holds whole, Next the first
+// stretch of another one and Path a path that it shares a block with. None is beyond what it takes now.
+internal enum Claim { Near, Next, Path, None }
 
 // Connections and blocks derived from track and signals. Immutable, so any reader may keep it. Never saved.
 //
@@ -45,6 +57,12 @@ public sealed class RailMap
     {
         public readonly List<Contact> Before = [], After = [];
         public SignalWay? Signal;
+        public SignalKind Kind;
+        // Number of a junction, or -1.
+        public int Junction = -1;
+        // After is the side from which a train arrives, so from there it runs backward.
+        public bool Faces(bool after) => Signal is { } way && way != (after ? SignalWay.Forward : SignalWay.Backward);
+        public bool Bars(bool after) => Signal != null && Kind != SignalKind.Path && !Faces(after);
         public List<Contact> Side(bool after) => after ? After : Before;
     }
 
@@ -53,6 +71,8 @@ public sealed class RailMap
     // Node and side at both ends of each piece.
     private readonly List<(Node Node, bool After)> starts = [], ends = [];
     private readonly int[] firstPiece;
+    // Blocks beside a path signal, where trains can hold paths.
+    private readonly bool[] shared;
 
     public ImmutableArray<TrackPiece> Pieces { get; }
     // Where trains can stop in yards, and the track in yards where they cannot.
@@ -75,7 +95,7 @@ public sealed class RailMap
         foreach (var signal in signals)
         {
             cuts[signal.At.Track].Add(signal.At.AtMm);
-            NodeAt(signal.At).Signal = signal.Way;
+            (NodeAt(signal.At).Signal, NodeAt(signal.At).Kind) = (signal.Way, signal.Kind);
         }
         // A piece ends wherever it crosses the short end of a yard, whether or not trains can stop there. So the pieces of a
         // track depend only on the track itself and the yards. The block goes on.
@@ -118,6 +138,14 @@ public sealed class RailMap
             BlockCount++;
         }
         Pieces = [.. pieces.Select((p, i) => new TrackPiece(p.Track, p.From, p.To, blocks[i]))];
+        shared = new bool[BlockCount];
+        int junctions = 0;
+        foreach (var node in nodes.Values)
+        {
+            if (node.Before.Count + node.After.Count > 2) node.Junction = junctions++;
+            if (node.Signal == null || node.Kind == SignalKind.Block) continue;
+            foreach (var contact in node.Before.Concat(node.After)) shared[blocks[contact.Piece]] = true;
+        }
 
         var served = ImmutableArray.CreateBuilder<YardTrack>();
         var unserved = ImmutableArray.CreateBuilder<YardTrack>();
@@ -269,8 +297,7 @@ public sealed class RailMap
         void Leave(int state, long spent, int origin)
         {
             var (node, after) = state % 2 == 0 ? ends[state / 2] : starts[state / 2];
-            // A train that arrives from the After side travels backward past a signal.
-            if (signals && node.Signal is { } way && way != SignalWay.Both && way == (after ? SignalWay.Forward : SignalWay.Backward)) return;
+            if (signals && node.Bars(after)) return;
             foreach (var next in node.Side(!after))
             {
                 int entered = 2 * next.Piece + (next.AtEnd ? 1 : 0);
@@ -328,7 +355,12 @@ public sealed class RailMap
     private static List<int> Enter(List<Contact> contacts) => [.. contacts.Select(c => 2 * c.Piece + (c.AtEnd ? 1 : 0))];
 
     internal int BlockOf(int state) => Pieces[state / 2].Block;
-    internal bool StartsAtSignal(int state) => FarEnd(state ^ 1).Node.Signal != null;
+    internal bool Shared(int block) => shared[block];
+    internal bool HasSignal(TrackPoint at) => nodes.TryGetValue(at, out var node) && node.Signal != null;
+    // The signal that a train passes from its front when it enters a piece, or null.
+    internal SignalKind? SignalBefore(int state) => FarEnd(state ^ 1) is var (node, after) && node.Faces(!after) ? node.Kind : null;
+    // Numbers of the junctions where a train enters and leaves a piece, or -1.
+    internal (int From, int To) Junctions(int state) => (FarEnd(state ^ 1).Node.Junction, FarEnd(state).Node.Junction);
     internal IEnumerable<int> BlocksAt(TrackPoint point) => At(point).Select(p => Pieces[p.Piece].Block).Distinct();
     internal int BlockBeside(TrackPoint signal, bool after) => Pieces[nodes[signal].Side(after)[0].Piece].Block;
 
@@ -349,14 +381,14 @@ public sealed class RailMap
     internal Ahead AheadOf(int state)
     {
         var (node, after) = FarEnd(state);
-        return node.Signal != null ? Ahead.Signal : node.Side(!after).Count switch { 0 => Ahead.End, 1 => Ahead.Through, _ => Ahead.Junction };
+        return node.Faces(after) || node.Bars(after) ? Ahead.Signal : node.Side(!after).Count switch { 0 => Ahead.End, 1 => Ahead.Through, _ => Ahead.Junction };
     }
 
     // States a train may enter after this one, or on leaving an open end of track.
     internal List<int> Exits(int state)
     {
         var (node, after) = FarEnd(state);
-        return node.Signal is { } way && way == (after ? SignalWay.Forward : SignalWay.Backward) ? [] : Enter(node.Side(!after));
+        return node.Bars(after) ? [] : Enter(node.Side(!after));
     }
     internal List<int> Exits(TrackPoint end) => Enter([.. nodes[end].Before, .. nodes[end].After]);
 
@@ -364,45 +396,60 @@ public sealed class RailMap
     internal IReadOnlySet<int> Arriving(TrackPoint end) => Exits(end).Select(s => s ^ 1).ToHashSet();
     internal IReadOnlySet<int> StopsIn(int yard) => stops.TryGetValue(yard, out var states) ? states : new HashSet<int>();
 
-    // Shortest way from one of the given states to one of the goals. With free, the first signal on the way must lead
-    // into a block for which it returns true. Ties resolve by the order of pieces.
+    // Shortest way from one of the given states to one of the goals, with how the train takes each piece. Ties resolve by
+    // the order of pieces. Start says how it takes the first one. Free decides about each piece of a path and about the
+    // first piece behind a block signal that ends the rest of its own block. Without free everything is.
     // A train that enters a depot can come out again the other way round. Such a way is returned only up to the depot.
-    internal List<int>? FindWay(List<int> from, IReadOnlySet<int> goals, IEnumerable<TrackPoint> depots, Func<int, bool>? free = null)
+    internal List<(int State, Claim Claim)>? FindWay(List<int> from, IReadOnlySet<int> goals, IEnumerable<TrackPoint> depots,
+        Claim start = Claim.None, Func<int, Claim, bool>? free = null)
     {
         var turns = depots.Select(d => nodes[d]).ToHashSet();
-        // Each state counts twice, before and after the first signal.
+        // Each state counts once for every claim.
         var cost = new Dictionary<int, long>();
         var previous = new Dictionary<int, int>();
         var queue = new PriorityQueue<int, (long, int)>();
-        void Visit(int state, bool behindSignal, long spent, int origin)
+        void Visit(int state, Claim claim, bool ask, long spent, int origin)
         {
-            int key = 2 * state + (behindSignal ? 1 : 0);
+            int key = 4 * state + (int)claim;
             spent += Pieces[state / 2].LengthMm;
             if (cost.TryGetValue(key, out long known) && known <= spent) return;
+            if (ask && free != null && !free(state, claim)) return;
             (cost[key], previous[key]) = (spent, origin);
             queue.Enqueue(key, (spent, key));
         }
-        foreach (int state in from) Visit(state, free == null, 0, -1);
+        foreach (int state in from) Visit(state, start, start == Claim.Path, 0, -1);
         while (queue.TryDequeue(out int key, out var order))
         {
             if (order.Item1 != cost[key]) continue;
-            int state = key / 2;
+            int state = key / 4;
+            var claim = (Claim)(key % 4);
             if (goals.Contains(state))
             {
-                var way = new List<int>();
-                for (; key >= 0; key = previous[key]) way.Add(key / 2);
+                var way = new List<(int State, Claim Claim)>();
+                for (; key >= 0; key = previous[key]) way.Add((key / 4, (Claim)(key % 4)));
                 way.Reverse();
-                int turn = Enumerable.Range(1, way.Count - 1).FirstOrDefault(i => way[i] == (way[i - 1] ^ 1));
+                int turn = Enumerable.Range(1, way.Count - 1).FirstOrDefault(i => way[i].State == (way[i - 1].State ^ 1));
                 return turn == 0 ? way : way[..turn];
             }
-            if (turns.Contains(FarEnd(state).Node)) Visit(state ^ 1, true, order.Item1, key);
-            bool behind = key % 2 == 1, signal = AheadOf(state) == Ahead.Signal;
+            var (node, _) = FarEnd(state);
+            if (turns.Contains(node)) Visit(state ^ 1, Claim.None, false, order.Item1, key);
+            var ahead = AheadOf(state);
             foreach (int next in Exits(state))
-                if (behind || !signal || free!(BlockOf(next))) Visit(next, behind || signal, order.Item1, key);
+            {
+                var then = claim switch
+                {
+                    Claim.None => Claim.None,
+                    // A signal ends what a train takes, except that it takes the next block together with the choice at a junction.
+                    // Otherwise another train could take that block first and leave this one on the wrong track.
+                    _ when ahead == Ahead.Signal => claim == Claim.Near && node.Kind == SignalKind.Block ? Claim.Next : Claim.None,
+                    // From behind, a path signal does not stop the train, so its path has to be free up to where it can stop.
+                    _ when node.Signal != null => Claim.Path,
+                    Claim.Next when ahead != Ahead.Through => Claim.None,
+                    _ => claim
+                };
+                Visit(next, then, then == Claim.Path || then == Claim.Next && claim == Claim.Near, order.Item1, key);
+            }
         }
         return null;
     }
-
-    // Block behind the first signal on a way.
-    internal int NextBlock(List<int> way) => BlockOf(way.Skip(1).FirstOrDefault(StartsAtSignal, way[^1]));
 }

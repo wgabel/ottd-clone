@@ -416,10 +416,12 @@ public sealed partial class Railway
     }
 
     // Places a signal at the nearest point of track. Towards makes it one-way, for trains heading to that side.
-    public string? AddSignal(BuildPoint point, BuildPoint? towards = null)
+    // A path signal always faces the trains that head there.
+    public string? AddSignal(BuildPoint point, BuildPoint? towards = null, SignalKind kind = SignalKind.Block)
     {
         var (place, error) = PreviewSignal(point);
         if (error != null || place is not { } at) return error;
+        if (kind != SignalKind.Block && towards == null) return "Choose which way trains head that this path signal faces.";
         var way = SignalWay.Both;
         if (towards is { } goal)
         {
@@ -428,24 +430,26 @@ public sealed partial class Railway
             if (Math.Abs(ahead) < 0.001) return "Choose a point ahead or behind along the track to set the direction.";
             way = ahead > 0 ? SignalWay.Forward : SignalWay.Backward;
         }
-        Change(Tracks, Signals.Add(new(at, way)));
+        Change(Tracks, Signals.Add(new(at, way, kind)));
         return null;
     }
 
     // Changes the permitted direction of the nearest signal in place. Two-way, then along the track as it was built,
-    // then against it, then two-way again.
+    // then against it, then two-way again. A path signal turns round, then becomes one-way, turns round again and starts over.
     public string? TurnSignal(BuildPoint point)
     {
         int found = SignalNear(point);
         if (found < 0) return $"No signal within {Rules.Snap} m.";
         if (Claimed(Signals[found].At) is { } claimed) return claimed;
-        var way = Signals[found].Way switch
+        var (way, kind) = (Signals[found].Way, Signals[found].Kind) switch
         {
-            SignalWay.Both => SignalWay.Forward,
-            SignalWay.Forward => SignalWay.Backward,
-            _ => SignalWay.Both
+            (SignalWay.Forward, var same) => (SignalWay.Backward, same),
+            (SignalWay.Both, _) => (SignalWay.Forward, SignalKind.Block),
+            (_, SignalKind.Block) => (SignalWay.Both, SignalKind.Block),
+            (_, SignalKind.Path) => (SignalWay.Forward, SignalKind.OneWayPath),
+            _ => (SignalWay.Forward, SignalKind.Path)
         };
-        Change(Tracks, Signals.SetItem(found, Signals[found] with { Way = way }));
+        Change(Tracks, Signals.SetItem(found, Signals[found] with { Way = way, Kind = kind }));
         return null;
     }
 

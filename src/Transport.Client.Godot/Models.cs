@@ -270,6 +270,23 @@ internal static class Models
         return s.Both(true).Near;
     }
 
+    // The board of a path signal: a square plate on its corner in place of the arrow. The second plate means one-way.
+    public static ArrayMesh PathBoard(bool oneWay)
+    {
+        var s = new Sketch(6) { Wobble = 0.03f };
+        s.Box(1.4f, 4.2f, 0, 2, 0.8f, 0.8f, Cream, Stuff.Metal, width: 0.12f);
+        Plate(3.2f);
+        if (oneWay) Plate(5.6f);
+        return s.Both(true).Near;
+
+        void Plate(float x)
+        {
+            Vector3 a = new(x - 1.2f, 4.2f, 0.4f), b = new(x, 3, 0.4f), c = new(x + 1.2f, 4.2f, 0.4f), d = new(x, 5.4f, 0.4f), z = new(0, 0, -0.8f);
+            s.Faces([a, b, c, a, c, d, a + z, c + z, b + z, a + z, d + z, c + z,
+                a, a + z, b + z, a, b + z, b, b, b + z, c + z, b, c + z, c, c, c + z, d + z, c, d + z, d, d, d + z, a + z, d, a + z, a], Cream, Stuff.Metal, width: 0.13f);
+        }
+    }
+
     // Unit pieces that scenery scales. Strokes keep their width when a piece is stretched.
     public static Sketch Sleeper()
     {

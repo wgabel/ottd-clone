@@ -137,7 +137,7 @@ Click a tool again or right click the land to put it down. Each block has its ow
 | Mouse | Action |
 | --- | --- |
 | Left click with the track tool | Choose where track starts, then where it ends. The next piece continues from there. Green can be built and red shows why not. |
-| Left click with signals | Place a two-way signal. Click it again to make it one-way, to turn it round and to remove it. |
+| Left click with signals | Place a two-way signal. Click it again to make it one-way, to turn it round and to remove it. With **Path** in the list above the tool, place a [path signal](#path-signals). Click it again to turn it, to make it one-way, to turn that round and to remove it. |
 | Left click with the remove tool | Remove the part of track up to the nearest junction or end on each side. |
 | Drag along track with the remove tool | Remove only that stretch. Right click while you hold the button to let go of it. |
 | Left click with freight yards or depots | Place one, or remove the one that is there. |
@@ -199,7 +199,8 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `track remove X Y [X2 Y2]` | Remove the part of track at a place, or only the stretch between two places. |
 | `track check X Y [X2 Y2]` | Show what would be removed and why it cannot be. |
 | `signal add X Y [--towards X2 Y2]` | Place a two-way signal, or a one-way signal for trains heading to the side of X2 Y2. |
-| `signal turn X Y` | Change the nearest signal from two-way to one-way, then to the other direction, then back. |
+| `signal add X Y --path --towards X2 Y2 [--one-way]` | Place a [path signal](#path-signals) for trains heading to the side of X2 Y2. |
+| `signal turn X Y` | Change the nearest signal from two-way to one-way, then to the other direction, then back. A path signal turns round, becomes one-way, turns round again and starts over. |
 | `signal remove X Y`, `signal list` | Remove the nearest signal or list all of them with their lights. |
 | `block list` | List the blocks and the trains that occupy them. |
 | `depot add X Y`, `depot remove N`, `depot list` | Place a depot at an open end of track, remove an empty one or list all. |
@@ -510,6 +511,16 @@ A block is all connected track, including junctions, up to the nearest signals. 
 ![A passing loop with four signals. Each color is one block](docs/passing-loop.png)
 
 A passing loop needs a signal at both ends of both tracks, as in the [example](examples/passing-loop.rail). Without them the junctions join both tracks into one block.
+
+### Path signals
+
+A path signal lets a train in as soon as a path through the block is free, even if other trains are in it. Use them in front of yards and between double tracks, where one block has several junctions. The [example](examples/path-signals.rail) has two trains in one block.
+
+- The path leads to the next signal that faces the train, its stop or a depot. It must not share a piece of track or a junction with the path of another train.
+- A train waits where its path ends. Do not place a signal where a waiting train would stand across a junction.
+- Trains from behind pass a path signal as if it were not there, unless it is one-way.
+- Trains that enter by an ordinary signal or leave a depot need the whole block empty. Use path signals at all entrances of a block, also just outside a depot.
+- A path signal is red until a train has a path through it. Its board is a square on its corner, and a one-way signal has two. On the map of blocks it is a diamond.
 
 ## Turn trains round
 

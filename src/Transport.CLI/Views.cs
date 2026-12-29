@@ -190,8 +190,9 @@ internal static class Views
             var pose = s.Railway.PoseAt(signal.At);
             // Heading of permitted travel, counterclockwise from the positive x axis.
             double degrees = Math.Round((pose.Angle + (signal.Way == SignalWay.Backward ? Math.PI : 0)) * 180 / Math.PI);
-            string way = signal.Way == SignalWay.Both ? "both" : $"one-way heading_deg={((degrees % 360) + 360) % 360:F0}";
-            Console.WriteLine($"signal at={Point(pose)} track={signal.At.Track + 1} way={way} light={Lights(signal)}");
+            string heading = $"heading_deg={((degrees % 360) + 360) % 360:F0}";
+            string way = signal.Way == SignalWay.Both ? "both" : signal.Kind == SignalKind.Path ? $"passable-from-behind {heading}" : $"one-way {heading}";
+            Console.WriteLine($"signal at={Point(pose)} track={signal.At.Track + 1} kind={(signal.IsPath ? "path" : "block")} way={way} light={Lights(signal)}");
         }
         if (s.Railway.Signals.IsEmpty) Console.WriteLine("signals=0");
 
@@ -233,7 +234,7 @@ internal static class Views
             // The front is out of sight once it has entered the destination.
             string at = t.Depot is { } d ? $"depot{d}" : s.Railway.PoseInTrain(t.Id, 0) is { } p ? Point(p) : $"depot{t.Destination}";
             string height = s.Railway.PlaceInTrain(t.Id, 0) is { } place ? $" height_m={Metres(place.HeightMm)}" : "";
-            string wait = t.WaitingBlock is not { } block ? "" : $" waiting_for_block={block + 1} held_by_train={Holders(trains, block)}" +
+            string wait = t.WaitingBlock is not { } block ? "" : $" waiting_for_block={block + 1}{(t.WaitsForPath ? " waiting_for=path" : "")} held_by_train={Holders(trains, block)}" +
                 $" waiting_s={t.WaitTicks / (decimal)GameTime.TicksPerSecond:F1}";
             string route = t.Route.IsEmpty && t.Cargo.Sum() == 0 && !s.Railway.Rules.Industry ? "" : $" route={Listed(t.Route.Select(Session.TextOf))} next_yard={t.NextYard?.ToString() ?? "none"} cargo_t={Goods(t.Cargo)} capacity_t={t.Capacity}{(t.Crawls ? " without_energy=True" : "")}";
             string leaves = !t.AtYard ? "" : t.Route[t.Next].Leave switch
@@ -345,7 +346,7 @@ internal static class Views
         foreach (var signal in s.Railway.Signals)
         {
             var p = s.Railway.PoseAt(signal.At);
-            Put(p.X, p.Y, signal.Way == SignalWay.Both ? '!' : '1');
+            Put(p.X, p.Y, signal.IsPath ? 'P' : signal.Way == SignalWay.Both ? '!' : '1');
         }
         foreach (var depot in s.Railway.Depots) Put(s.Railway.PoseAt(depot.At).X, s.Railway.PoseAt(depot.At).Y, 'D');
         foreach (var train in s.Railway.Trains)
@@ -355,7 +356,7 @@ internal static class Views
         foreach (var yard in s.Railway.Yards) Put(yard.X, yard.Y, 'G');
         foreach (var actor in s.Railway.Industry.Actors) Put(actor.X, actor.Y, "TCFLQBIW"[(int)actor.Kind]);
         if (s.Railway.Rules.Industry) Console.WriteLine("T city  C coal mine  F farm  L sawmill  Q quarry  B brick kiln  I iron mine  W steel mill  h buildings around them  \" ground of a place  G freight yard");
-        Console.WriteLine($"tick={s.Tick}  ^ forest  . above 2 m  : above 10 m  , craters  # rock  ~ water  = rail  ! signal  1 one-way signal  D depot  @ locomotive  o wagon");
+        Console.WriteLine($"tick={s.Tick}  ^ forest  . above 2 m  : above 10 m  , craters  # rock  ~ water  = rail  ! signal  1 one-way signal  P path signal  D depot  @ locomotive  o wagon");
         for (int row = rows - 1; row >= 0; row--)
         {
             for (int col = 0; col < cols; col++) Console.Write(grid[row, col] == 0 ? ' ' : grid[row, col]);

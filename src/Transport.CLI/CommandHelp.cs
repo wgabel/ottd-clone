@@ -92,11 +92,15 @@ internal static class CommandHelp
         ("Signals, blocks and ways", [
             new("signal add", "X Y [--towards X2 Y2]", $"Place a signal on track within {railway.Rules.Snap} m of X Y. It divides the track into blocks." +
                 "\nTrains may pass from both sides. With --towards they may pass only when heading to the side of X2 Y2.", "signal add 0 200 --towards 100 200"),
+            new("signal add", "X Y --path --towards X2 Y2 [--one-way]", "Place a path signal for trains heading to the side of X2 Y2." +
+                "\nIt lets a train in as soon as a path is free up to the next signal that faces it, its stop or a depot, even if other trains are in the block." +
+                "\nTrains from the other side pass it as if it were not there. With --one-way they cannot.", "signal add 0 200 --path --towards 100 200"),
             new("signal turn", "X Y", $"Change the direction of the signal nearest to X Y, within {railway.Rules.Snap} m. It stays where it is." +
-                "\nA two-way signal becomes one-way, then one-way for the other direction, then two-way again.", "signal turn 0 200"),
+                "\nA two-way signal becomes one-way, then one-way for the other direction, then two-way again." +
+                "\nA path signal faces the other way, then becomes one-way, then one-way for the other direction, then faces the first way again.", "signal turn 0 200"),
             new("signal remove", "X Y", $"Remove the signal nearest to X Y, within {railway.Rules.Snap} m.", "signal remove 0 200"),
-            new("signal list", "", "List signals with their position, track and permitted direction and lights.\nA two-way signal shows the light along the track as it was built, then the one against it."),
-            new("block list", "", "List blocks. A block is all connected track up to the nearest signals.\nNumbers can change when you build. Shows which train occupies each block."),
+            new("signal list", "", "List signals with their position, track and permitted direction and lights.\nA two-way signal shows the light along the track as it was built, then the one against it.\nA path signal is green only while a train has a path through it."),
+            new("block list", "", "List blocks. A block is all connected track up to the nearest signals.\nNumbers can change when you build. Shows which trains occupy each block."),
             new("route find", "X Y X2 Y2 [--towards X3 Y3]", "Show the shortest way for a train that only moves forward." +
                 "\nThe train may start to either side, or only to the side of X3 Y3 with --towards.", "route find -100 200 100 200")
         ]),

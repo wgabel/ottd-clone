@@ -760,12 +760,41 @@ Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and 
 
 - **Track** is a map of connections between junctions, freight yards and depots. It changes only through construction. There is no stored list of every possible route, because the number of routes doubles with each passing loop in a row.
 - Junctions and ends divide track into parts. The player removes a whole part, or only a stretch of track. A signal or depot protects what it stands on, and [claimed track](#building-while-trains-run) cannot be changed.
-- A **block** is all connected track, including junctions, up to the nearest signals. It is either free or occupied. Track without signals is one block. A signal in the middle of a line divides it into two.
+- A **block** is all connected track, including junctions, up to the nearest signals. It is either free or occupied, and only [path signals](#path-signals) let trains share it. Track without signals is one block. A signal in the middle of a line divides it into two.
 - A **signal** is a boundary between blocks. It is green when the block behind it is free and red otherwise. It makes no decisions.
 - A **one-way signal** is the same signal, but trains cannot pass it from the other side.
 - Track and signals can be changed [while trains run](#building-while-trains-run).
 - The player can [lay track beside other track](ROADMAP.md#track-beside-track) or two tracks at once. The result is ordinary track.
 - Track and signals are the only building tools. Passing loops, turning loops and larger layouts are not separate objects. The player makes them from track and signals.
+
+### Path signals
+
+Approved by the owner on 2026-12-29. They follow OpenTTD.
+
+| Field | |
+| --- | --- |
+| Part of | Track |
+| Purpose | Let trains use separate tracks of one block at the same time |
+| Is | A signal that asks for a free path instead of a free block |
+| Begins | When the player places it, facing one direction |
+| Has | Its place, the direction it faces and whether it is one-way |
+| Does | Lets a train in when its whole path is free |
+| Player | Places, turns and removes it |
+| Ends | When the player removes it |
+
+1. A train takes the shortest way to its destination whose path is free. If there is none, it waits.
+2. A path leads to the next signal that faces the train, its stop in a yard or a depot. The train claims all of it or nothing.
+3. Two paths conflict if they share a piece of track or a junction, in any direction. Pieces end at junctions, signals and ends of yards.
+4. Each piece becomes free once the last wagon has left it.
+5. A train that goes on from a stop inside such a block claims the rest of its path in the same way.
+
+- Trains pass a path signal from behind as if it were not there, and their path leads on. They cannot pass a one-way path signal from behind.
+- A train that enters by an ordinary signal or from a depot needs the whole block empty and keeps all others out until it has left. A path signal just outside a depot helps.
+- A path signal is green only while a train has a path through it, until its last wagon has passed. Its board has a different shape.
+- A train that cannot brake in time passes it at red, as at any signal.
+- A train waits where its path ends, even across a junction. Where to place signals is up to the player.
+- Every path through a junction conflicts with every other one there. Path signals help where tracks have separate junctions.
+- Entry, exit and combined signals, priorities and automatic placement are not part of this.
 
 ### Building while trains run
 
@@ -774,7 +803,7 @@ Approved by the owner on 2026-12-27.
 A change is refused only if it touches track that a train has claimed, or if it would put two trains in the same block.
 
 - **Claimed track** is the track under a train and the track it has already committed to, up to a junction, a signal, a stop or an end of track. It consists of whole pieces between junctions, signals and ends of yards. The junctions and signals along it and at its ends belong to it. A line without any of them is claimed as a whole.
-- Trains still occupy whole blocks. Claimed track matters only for building.
+- Behind ordinary signals trains still occupy whole blocks, and claimed track matters only for building. Behind [path signals](#path-signals) it is the path.
 - The rule is the same for track, signals, freight yards and depots. A freight yard touches the track that crosses its short ends.
 - New track may join the far end of claimed track. This changes nothing that the train has claimed, and the player can build on for a train at a dead end. A signal or depot there still has to be removed first.
 - Removing a signal or laying track cannot join two blocks that different trains occupy.
@@ -789,7 +818,7 @@ Signals on claimed track are not part of this.
 
 A train knows its destination and the blocks it occupies. It knows nothing about other trains.
 
-1. It asks whether the block behind the next signal is free. If so, it occupies the block and continues. Otherwise it brakes to stop before the signal.
+1. It asks whether the block behind the next signal is free, or at a [path signal](#path-signals) whether a path is. If so, it occupies the block and continues. Otherwise it brakes to stop before the signal.
 2. At a junction it takes the shortest free way that leads to its destination, however long. If no way is free, it waits before the junction.
 3. It frees a block once its last wagon has left. A long train can occupy several blocks.
 4. It only moves forward and never reverses. Track must be laid so that trains can turn round. The simplest way is a turning loop at the end of the line.

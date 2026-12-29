@@ -77,6 +77,7 @@ public sealed partial class Railway
             var signal = state.Signals[i];
             Require(signal != null && signal.At.Track >= 0 && signal.At.Track < state.Tracks.Length && signal.At.AtMm > 0 &&
                 signal.At.AtMm < state.Tracks[signal.At.Track].Path.LengthMm && Enum.IsDefined(signal.Way) &&
+                Enum.IsDefined(signal.Kind) && !(signal.IsPath && signal.Way == SignalWay.Both) &&
                 !joints.Contains(signal.At) && taken.Add(signal.At), $"signal {i + 1}");
         }
         railway.now = tick;
@@ -149,7 +150,7 @@ public sealed partial class Railway
                 {
                     int? piece = map.StateOf(part);
                     Require(piece != null && (train.Way.Count == 0 || map.Exits(train.Way[^1].State).Contains(piece.Value)), name);
-                    train.Way.Add(railway.LegOf(piece!.Value));
+                    train.Way.Add(railway.LegOf(piece!.Value, part.Whole));
                 }
                 railway.Hold(train);
                 long tail = train.Front - railway.LengthOf(train);

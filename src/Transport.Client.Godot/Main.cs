@@ -45,6 +45,8 @@ public partial class Main : Node3D
     private Laying laying = Laying.Free;
     // Whether straight and curved track comes in pairs.
     private bool twice;
+    // Whether the tool for signals places path signals.
+    private bool paths;
     private Vector2? lastCursor;
     // Where the left button went down with the tool that removes track.
     private (BuildPoint From, Vector2 Pixel)? cut;
@@ -171,6 +173,7 @@ public partial class Main : Node3D
         bar.ToolChosen += Hold;
         bar.LayingChosen += Lay;
         bar.DoubleToggled += () => { twice = !twice; Lay(laying, this.corner); };
+        bar.PathsChosen += chosen => { (paths, lastCursor) = (chosen, null); Refresh(); };
         bar.UndoRequested += Undo;
         bar.BrushChosen += size => { brush = size; lastCursor = null; };
         bar.MapRequested += ShowAll;
@@ -345,7 +348,7 @@ public partial class Main : Node3D
         minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(p => Ground(p, 0, true)).Select(p => new Vector2(p.X, p.Z))]);
         minimap.Avoid(bar);
         scale.Display(zoom / size.Y);
-        bar.Display(tool, laying, twice, brush, Full, railway.Tracks.Length > 0, trains);
+        bar.Display(tool, laying, twice, paths, brush, Full, railway.Tracks.Length > 0, trains);
         upper.Display(railway, game.Tick, paused, speed);
         optionPanel.Display();
         if (!building) ShowStatus();
@@ -763,16 +766,20 @@ public partial class Main : Node3D
         if (near >= 0)
         {
             overlay.ShowProposal(camera, railway, On(railway.Signals[near].At), null, pixel, true, true);
-            return railway.Signals[near].Way switch
+            return (railway.Signals[near].Way, railway.Signals[near].Kind) switch
             {
-                SignalWay.Both => "Two-way signal   /   Click to make it one-way",
-                SignalWay.Forward => "One-way signal   /   Click to turn it round",
+                (SignalWay.Forward, SignalKind.Path) => "Path signal   /   Click to turn it round",
+                (_, SignalKind.Path) => "Path signal   /   Click to make it one-way",
+                (SignalWay.Forward, SignalKind.OneWayPath) => "One-way path signal   /   Click to turn it round",
+                (_, SignalKind.OneWayPath) => "One-way path signal   /   Click to remove it",
+                (SignalWay.Both, _) => "Two-way signal   /   Click to make it one-way",
+                (SignalWay.Forward, _) => "One-way signal   /   Click to turn it round",
                 _ => "One-way signal   /   Click to remove it"
             };
         }
         var (at, error) = railway.PreviewSignal(point);
         overlay.ShowProposal(camera, railway, at is { } p ? On(p) : null, null, pixel, error == null, false);
-        return at == null ? "Point at track" : error ?? "Click to place a signal";
+        return at == null ? "Point at track" : error ?? (paths ? "Click to place a path signal" : "Click to place a signal");
     }
 
     private string PreviewDepot(BuildPoint point, Vector2 pixel)
@@ -883,7 +890,15 @@ public partial class Main : Node3D
     private void ClickSignal(BuildPoint point)
     {
         int near = railway.SignalNear(point);
-        string action = near < 0 ? "add" : railway.Signals[near].Way == SignalWay.Backward ? "remove" : "turn";
+        // A path signal needs a side. The first click takes the direction in which the track was built.
+        if (near < 0 && paths && railway.PreviewSignal(point).At is { } at)
+        {
+            var pose = railway.PoseAt(at);
+            Apply("signal", "add", $"{point.X}", $"{point.Y}", "--path", "--towards",
+                $"{(int)Math.Round(pose.X + 100 * Math.Cos(pose.Angle))}", $"{(int)Math.Round(pose.Y + 100 * Math.Sin(pose.Angle))}");
+            return;
+        }
+        string action = near < 0 ? "add" : railway.Signals[near] is { Way: SignalWay.Backward, Kind: not SignalKind.Path } ? "remove" : "turn";
         Apply("signal", action, $"{point.X}", $"{point.Y}");
     }
 

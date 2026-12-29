@@ -11,7 +11,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 32;
+    public const int SaveVersion = 33;
     public uint Seed { get; }
     public Railway Railway { get; }
     // Roads of the old world. They are laid once and are no part of the railway.
@@ -194,6 +194,8 @@ public sealed class Session
             ["land", "higher" or "lower" or "smooth", var x, var y, var size] => Railway.Brush(BrushFrom(args[1]), Point(x, y), int.Parse(size)),
             ["signal", "add", var x, var y] => Railway.AddSignal(Point(x, y)),
             ["signal", "add", var x, var y, "--towards", var u, var v] => Railway.AddSignal(Point(x, y), Point(u, v)),
+            ["signal", "add", var x, var y, "--path", "--towards", var u, var v] => Railway.AddSignal(Point(x, y), Point(u, v), SignalKind.Path),
+            ["signal", "add", var x, var y, "--path", "--towards", var u, var v, "--one-way"] => Railway.AddSignal(Point(x, y), Point(u, v), SignalKind.OneWayPath),
             ["signal", "turn", var x, var y] => Railway.TurnSignal(Point(x, y)),
             ["signal", "remove", var x, var y] => Railway.RemoveSignal(Point(x, y)),
             ["track", "remove", var x, var y] => Railway.RemoveTrack(Point(x, y)),
