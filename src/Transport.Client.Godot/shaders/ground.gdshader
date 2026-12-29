@@ -781,7 +781,7 @@ void fragment() {
 	if (tiled) {
 		if (!dug) cliffs = smoothstep(0.93, 1.07, bare.x + (d.b - 0.5) * 0.12);
 		float banks = face.y < 0.8 ? float(dug) : smoothstep(0.2, 0.8, bare.y);
-		c = cliffs < 1.0 ? textured_ground(at.xz, p, metres, 2.0 / abs(PROJECTION_MATRIX[1][1]), max(much, smoothstep(-14.0, -1.0, inside)), max(smoothstep(0.70, 1.0, bare.x), smoothstep(0.3, 0.8, foot)), banks, tilt) : vec3(0.0);
+		c = cliffs < 1.0 ? textured_ground(at.xz, p, metres, 2.0 / abs(PROJECTION_MATRIX[1][1]), max(much, smoothstep(-14.0, -1.0, inside)), max(smoothstep(0.70, 1.0, bare.x), smoothstep(0.3, 0.8, foot)), banks, smoothstep(0.990, 0.999, normalize(up).y), tilt) : vec3(0.0);
 	}
 	else if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
 	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));

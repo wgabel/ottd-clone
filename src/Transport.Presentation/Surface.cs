@@ -19,7 +19,8 @@ public sealed class Surface
     public byte[] Soil { get; }
     // Two bytes: how thick flowers grow and the choice of their color.
     public byte[] Flowers { get; }
-    // Two bytes: which country the open land belongs to and how wet it is. Only the picture reads the country.
+    // Four bytes: which country the open land belongs to, how wet it is, and the way downhill in both directions with one half for none.
+    // Only the picture reads the country and the way.
     public byte[] Country { get; }
     // Two numbers: how far the place is above or below the shore, see Water.cs, and how swampy it is.
     public float[] Wet { get; }
@@ -37,7 +38,7 @@ public sealed class Surface
         (Left, Bottom, Side, Pitch, Shift) = (left * pitch, bottom * pitch, side, pitch, ShiftOf(seed));
         Soil = new byte[side * side * 4];
         Flowers = new byte[side * side * 2];
-        Country = new byte[side * side * 2];
+        Country = new byte[side * side * 4];
         Wet = new float[side * side * 2];
         Dryness = new float[side * side * 2];
         for (int j = 0; j < side; j++)
@@ -58,8 +59,11 @@ public sealed class Surface
             Soil[at * 4 + 3] = Byte(concrete);
             Flowers[at * 2] = Byte(Planting.Flowers.At(here) * (1 - 0.8 * forest) * (kind == Planting.Dent || kind == Planting.Hollow ? 1 : 1 - share));
             Flowers[at * 2 + 1] = Byte(WorldMaps.FlowerColor.At(seed, x, y));
-            Country[at * 2] = Byte(WorldMaps.Country.At(seed, x, y));
-            Country[at * 2 + 1] = Byte(here.Wet);
+            var down = land.Growth.Down(x, y);
+            Country[at * 4] = Byte(WorldMaps.Country.At(seed, x, y));
+            Country[at * 4 + 1] = Byte(here.Wet);
+            Country[at * 4 + 2] = Byte(0.5 + 0.5 * down.X);
+            Country[at * 4 + 3] = Byte(0.5 + 0.5 * down.Y);
             // The finest samples are those of the rules.
             Wet[at * 2] = (float)(pitch == Water.Cell ? land.Water.Sample(left + i, bottom + j) : land.Water.Alone(x, y));
             Wet[at * 2 + 1] = kind == Planting.Marsh ? (float)share : 0;
