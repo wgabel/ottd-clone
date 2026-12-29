@@ -11,7 +11,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 31;
+    public const int SaveVersion = 32;
     public uint Seed { get; }
     public Railway Railway { get; }
     // Roads of the old world. They are laid once and are no part of the railway.
@@ -50,10 +50,9 @@ public sealed class Session
         CraterAmount? craters = null;
         HillAmount? hills = null;
         RavineAmount? ravines = null;
-        RiftAmount? rifts = null;
         // Applied before the other options, which can change what the player starts with.
         bool full = options.Contains("--game");
-        if (full) rules = RailScenario.Reconstruction;
+        if (full) rules = RailScenario.Complete;
         var seen = new HashSet<string>();
         for (int i = 0; i < options.Length; i++)
         {
@@ -108,16 +107,6 @@ public sealed class Session
                 };
                 continue;
             }
-            if (key == "--rifts")
-            {
-                if (!full) throw new InvalidDataException("--rifts needs --game.");
-                rifts = options[i] switch
-                {
-                    "none" => RiftAmount.None, "few" => RiftAmount.Few, "medium" => RiftAmount.Medium, "many" => RiftAmount.Many,
-                    var name => throw new InvalidDataException($"Unknown Rifts {name}. Choose none, few, medium, many.")
-                };
-                continue;
-            }
             int value = int.Parse(options[i]);
             rules = key switch
             {
@@ -135,17 +124,9 @@ public sealed class Session
                 "--max-digging" => rules with { MaxDigging = value },
                 "--rock-height" => rules with { RockHeight = value },
                 "--rock-slope" => rules with { RockSlope = value },
-                "--people-goal" when full => rules with { PeopleGoal = value },
-                "--start-food" when full => rules with { StartFood = value },
-                "--start-coal" when full => rules with { StartCoal = value },
-                "--start-steel" when full => rules with { StartSteel = value },
-                "--start-scrap" when full => rules with { StartScrap = value },
-                "--start-track" when full => rules with { StartTrack = value },
-                "--start-locomotives" when full => rules with { StartLocomotives = value },
-                "--start-wagons" when full => rules with { StartWagons = value },
-                "--wagon-limit" when full => rules with { WagonLimit = value },
+                "--start-energy" when full => rules with { StartEnergy = value },
                 "--stop-time" when full => rules with { StopTime = value },
-                "--people-goal" or "--start-food" or "--start-coal" or "--start-steel" or "--start-scrap" or "--start-track" or "--start-locomotives" or "--start-wagons" or "--wagon-limit" or "--stop-time" =>
+                "--start-energy" or "--stop-time" =>
                     throw new InvalidDataException($"{key} needs --game."),
                 "--step" => rules with { Step = value },
                 "--beside" => rules with { Beside = value },
@@ -157,8 +138,7 @@ public sealed class Session
         rules = rules with { Mountains = mountains ?? (rules.PineForest ? Mountains.Flat : Mountains.Medium), Lakes = lakes ?? (rules.PineForest ? Lakes.None : Lakes.Medium),
             Craters = craters ?? CraterAmount.Medium, Hills = hills ?? (rules.PineForest ? HillAmount.None : HillAmount.Medium),
             // They begin at the foot of mountains, so flat worlds have none.
-            Ravines = mountains == Mountains.Flat || rules.PineForest ? RavineAmount.None : ravines ?? RavineAmount.Medium,
-            Rifts = rifts ?? (rules.Industry ? RiftAmount.Medium : RiftAmount.None) };
+            Ravines = mountains == Mountains.Flat || rules.PineForest ? RavineAmount.None : ravines ?? RavineAmount.Medium };
         return rules.PineForest ? PineCrossing(worldSeed, rules, began) : new Session(worldSeed, rules, began);
     }
 
@@ -194,19 +174,13 @@ public sealed class Session
         "higher" => LandBrush.Higher, "lower" => LandBrush.Lower, "smooth" => LandBrush.Smooth, _ => throw new InvalidDataException($"Unknown brush {text}. Choose higher, lower or smooth.")
     };
 
+    private static Resource ResourceFrom(string text) => Industry.Resources.Cast<Resource?>().FirstOrDefault(r => r!.Value.Word() == text) ?? throw new InvalidDataException($"Unknown goods '{text}'. Choose {string.Join(", ", Industry.Resources.Select(r => r.Word()))}.");
+    private static EngineKind EngineFrom(string text) => Railway.EngineKinds.Cast<EngineKind?>().FirstOrDefault(e => e!.Value.Word() == text) ?? throw new InvalidDataException($"Unknown engine {text}. Choose {string.Join(", ", Railway.EngineKinds.Select(e => e.Word()))} or none.");
+
     private void Carry(string[] args)
     {
         static BuildPoint Point(string x, string y) => new(int.Parse(x), int.Parse(y));
         static int Count(string text) => int.Parse(text) is > 0 and var count ? count : throw new InvalidDataException("Give a positive number of wagons.");
-        static WagonKind Kind(string text) => text switch
-        {
-            "open" => WagonKind.Open, "covered" => WagonKind.Covered, "flat" => WagonKind.Flat, "tank" => WagonKind.Tank, _ => throw new InvalidDataException($"Unknown vehicle {text}. Choose locomotive, skyiron, ichor, open, covered, flat or tank.")
-        };
-        static ActorKind Place(string text) => Industry.Plans.Select(p => p.Kind).FirstOrDefault(k => k.ToString().Equals(text, StringComparison.OrdinalIgnoreCase), ActorKind.City);
-        static EngineKind Engine(string text) => text switch
-        {
-            "skyiron" => EngineKind.Skyiron, "ichor" => EngineKind.Ichor, _ => throw new InvalidDataException($"Unknown engine {text}. Choose skyiron or ichor.")
-        };
         string? error = args switch
         {
             ["track", "build", var x, var y, var u, var v] => Railway.Place(Point(x, y), Point(u, v)),
@@ -228,24 +202,15 @@ public sealed class Session
             ["yard", "remove", var id] => Railway.RemoveYard(int.Parse(id)),
             ["train", "route", var id, .. var yards] => Railway.RouteTrain(int.Parse(id), [.. yards.Select(StopFrom)]),
             ["debug", "goods"] => Railway.AddTestGoods(),
-            ["contract", "accept", var id] => Railway.AcceptContract(int.Parse(id)),
-            ["card", "play", var card, "depot", var depot, var kind] => Railway.PlayCardOnDepot(int.Parse(card), int.Parse(depot), Kind(kind)),
-            ["card", "take", var card] => Railway.TakeCard(int.Parse(card)),
-            ["card", "play", var card, "depot", var depot] => Railway.PlayCardOnDepot(int.Parse(card), int.Parse(depot)),
-            ["card", "play", var card, "actor", var actor] => Railway.PlayCardOnActor(int.Parse(card), int.Parse(actor)),
-            ["card", "play", var card, "rift", var rift] => Railway.PlayCardOnRift(int.Parse(card), int.Parse(rift)),
-            ["place", "build", var kind, var cell] => Railway.BuildPlace(Place(kind), int.Parse(cell) - 1),
-            ["engine", "build", var kind] => Railway.BuildEngine(Engine(kind)),
             ["depot", "add", var x, var y] => Railway.AddDepot(Point(x, y)),
             ["depot", "remove", var id] => Railway.RemoveDepot(int.Parse(id)),
             ["train", "create", var depot] => Railway.CreateTrain(int.Parse(depot)),
-            ["train", "attach", var id, "locomotive"] => Railway.ChangeTrain(int.Parse(id), 1),
-            ["train", "attach", var id, "skyiron" or "ichor"] => Railway.ChangeTrain(int.Parse(id), 1, engine: Engine(args[3])),
-            ["train", "attach", var id, var kind] => Railway.ChangeTrain(int.Parse(id), 0, Kind(kind), 1),
-            ["train", "attach", var id, var kind, var count] => Railway.ChangeTrain(int.Parse(id), 0, Kind(kind), Count(count)),
-            ["train", "detach", var id, "locomotive"] => Railway.ChangeTrain(int.Parse(id), -1),
-            ["train", "detach", var id, var kind] => Railway.ChangeTrain(int.Parse(id), 0, Kind(kind), -1),
-            ["train", "detach", var id, var kind, var count] => Railway.ChangeTrain(int.Parse(id), 0, Kind(kind), -Count(count)),
+            ["train", "engine", var id, "none"] => Railway.ChangeEngine(int.Parse(id), null),
+            ["train", "engine", var id, var kind] => Railway.ChangeEngine(int.Parse(id), EngineFrom(kind)),
+            ["train", "attach", var id, var goods] => Railway.ChangeWagons(int.Parse(id), ResourceFrom(goods), 1),
+            ["train", "attach", var id, var goods, var count] => Railway.ChangeWagons(int.Parse(id), ResourceFrom(goods), Count(count)),
+            ["train", "detach", var id, var goods] => Railway.ChangeWagons(int.Parse(id), ResourceFrom(goods), -1),
+            ["train", "detach", var id, var goods, var count] => Railway.ChangeWagons(int.Parse(id), ResourceFrom(goods), -Count(count)),
             ["train", "send", var id, var depot] => Railway.SendTrain(int.Parse(id), int.Parse(depot)),
             ["train", "stop", var id] => Railway.StopTrain(int.Parse(id)),
             ["train", "start", var id] => Railway.StartTrain(int.Parse(id)),
@@ -282,11 +247,10 @@ public sealed class Session
         {
             next = text.IndexOfAny(['+', '-'], end + 1) is > 0 and var found ? found : text.Length;
             string name = text[(end + 1)..next];
-            int at = Industry.Resources.Select(r => r.Word()).ToList().IndexOf(name);
+            var resource = ResourceFrom(name);
             var list = text[end] == '-' ? unload : load;
-            if (at < 0) throw new InvalidDataException($"Unknown goods '{name}'. Choose {string.Join(", ", Industry.Resources.Select(r => r.Word()))}.");
-            if (list.Contains(Industry.Resources[at])) throw new InvalidDataException($"The stop {text} names {name} twice.");
-            list.Add(Industry.Resources[at]);
+            if (list.Contains(resource)) throw new InvalidDataException($"The stop {text} names {name} twice.");
+            list.Add(resource);
         }
         return new(yard, [.. unload], [.. load]);
     }

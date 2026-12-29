@@ -1,6 +1,6 @@
 # Reconstruction — game design
 
-Status: living design specification, 2026-12-26. Most of it describes intended gameplay and not implemented features. [Trade, steel and people](#trade-steel-and-people) is implemented and wins where older text disagrees. This document consolidates the design discussion; illustrative numbers and explicitly open decisions are not engine restrictions. See [architecture contracts](../AGENTS.md) and [implementation roadmap](ROADMAP.md). The game has no money. Trade is barter. Rules marked *proposed* fill a gap in the discussion and still need the owner's agreement.
+Status: living design specification, 2026-12-29. Most of it describes intended gameplay and not implemented features. [Energy, storages and the city](#energy-storages-and-the-city) is implemented and wins where older text disagrees. It replaced barter, steel as payment, contracts, cards, the homestead and People cards on 2026-12-29. Older sections that still speak of them hold ideas and not rules. This document consolidates the design discussion; illustrative numbers and explicitly open decisions are not engine restrictions. See [architecture contracts](../AGENTS.md) and [implementation roadmap](ROADMAP.md). The game has no money. Rules marked *proposed* fill a gap in the discussion and still need the owner's agreement.
 
 ## 1. Identity and design pillars
 
@@ -10,7 +10,7 @@ A railway logistics and civilization reconstruction game in a grimdark post-coll
 - Reconstruction: enable settlements and industries to recover through material deliveries and investment.
 - Discovery: uncover geography, survivors, lost infrastructure and knowledge.
 - Autonomy: the world evolves independently of player actions.
-- Emergent progression: productive capacity, access and knowledge replace XP. [Cards](#upgrades-and-cards) earned by connecting and supplying places shape each scenario.
+- Emergent progression: productive capacity, access and knowledge replace XP. Cards and upgrades will return with a purpose that is not decided.
 - Risk: disruptions, scarcity and hostile actors make logistics consequential.
 
 Short feedback loops include loading, deliveries and visible production; medium loops include repairs, trade and new routes; long loops include regional recovery and industrial specialization. These are design hypotheses to playtest, not claims about measured dopamine. Avoid daily rewards, compulsory mission chains and unnecessary micromanagement.
@@ -95,8 +95,8 @@ Approved by the project owner on 2026-12-27 and implemented. A brush replaced th
 | Has | The new height of every corner of the land that was moved |
 | Changes | The height of land, which Track and Freight yard read |
 | Player | Raises, lowers and smooths land with a round brush |
-| Takes | Steel from the [homestead](#homestead) |
-| Gives | Steel back when land gets closer to its natural height |
+| Takes | [Energy](#energy-storages-and-the-city) every day, as track does |
+| Gives | Nothing |
 | Ends | When the land has its natural height again |
 
 The player picks **Higher**, **Lower** or **Smooth** and holds the button over the land. One step happens at once and another every half second. The pointer may move meanwhile, and the game may be paused.
@@ -107,12 +107,11 @@ The player picks **Higher**, **Lower** or **Smooth** and holds the button over t
 - **What stays:** rock, water and land at track, depots and freight yards. The rest below the brush still moves.
 - **Places are protected.** The whole [ground of a place](#ground-of-a-place) stays as it is, so that its buildings keep their land. The owner decided this on 2026-12-27. Lines show the border while the player holds a brush. The protection ends with the place. A yard that serves a place stands on that ground, so its land cannot be made level for it.
 - **How far:** at most 6 m above or below the natural land, the same limit as that of track. Track on shaped land keeps to it too. The brush never makes a slope steeper than half a metre on every metre.
-- **Price:** 1 t of steel for every 2,000 m³ moved, from the [homestead](#homestead) with every step. The brush stops when the steel runs out.
-- **No tool puts land back.** The player lowers a hill again and gets the steel for it. Without the exact natural height a little steel can stay in the ground.
+- **Price:** nothing at once. 20,000 m³ of moved earth use as much [energy](#energy-storages-and-the-city) a day as 1 km of track.
+- **No tool puts land back.** The player lowers a hill again and it uses less energy.
 
 These details came up while building it. The owner has not confirmed them yet:
 
-- The price is that of all shaped land together in whole tonnes. Many small steps never cost more than one large one, and a single small step often costs nothing yet.
 - Moving earth neither makes rock nor takes it away. Heights belong to corners of the land, which are 8 m apart.
 - Smoothing looks at the land up to a quarter of the size of the brush away, but at least 12 m. It leaves bumps of 2 cm and less.
 - Trees and [scattered buildings](#outskirts) make way for shaped land and come back with the natural land. Buildings of a place stand on its protected ground, so only those at its very border can be affected.
@@ -269,6 +268,8 @@ Not included: raised dunes, blowing sand, sand as a cargo and a choice of the am
 
 ### Rifts
 
+**Switched off since 2026-12-29.** The owner wants them back later with exotic fuel. The code is only in the history of the repository. The text below describes the former version, with cards and barter. Cells and their spots still exist.
+
 Approved by the owner on 2026-12-28, who asked to build as much as possible at once and to judge it by playing. All of it is in the engine, the command line and the desktop game, and was tested on 2026-12-28 with scripts and pictures. **Nobody has played it yet.** All numbers are starting values. Rules that the owner has not seen are listed under [chosen while building](#chosen-while-building).
 
 **Story.** Titans were far too heavy to walk. Ichor let them ignore the laws of nature. In the last battle they pushed too hard, the laws broke, and the land cracked like a pane of glass. All Titans stopped on that day. A **Rift** is a piece of land where the laws are still broken.
@@ -315,10 +316,10 @@ Every Rift is in one of three states:
 
 - Every point belongs to the cell whose middle is closest, so cells have straight sides and sharp corners.
 - **Each place has a cell of its own**, for example a mine or a city. Tracks, freight yards and depots can be built in any cell.
-- Some cells are empty. A Rift is always one of them. In the others the player can [build places](#places-of-the-player).
+- Some cells are empty.
 - Cells differ in size. Two middles are at least 800 m apart, so none is tiny. Chance moves many farther apart, up to 1500 m.
 - Cells are laid first, and then every cell gets [a spot for a place](#a-spot-in-every-cell). That spot can be anywhere in the cell. The places of a new world are put on such spots.
-- **Places spread out.** Approved by the owner on 2026-12-28. The homestead gets a random cell with good land. Then each kind in turn looks at the half of the free cells that lies farthest from all places so far and takes the one [that suits it best](#why-a-place-is-where-it-is). The first coal mine takes the best of the three cells closest to the homestead. The owner approved this looser rule on 2026-12-28. The economy may have to follow, because first lines are longer.
+- **Places spread out.** Approved by the owner on 2026-12-28. The city gets a cell with good land close to the middle of the region. The first place of each kind takes a cell close to the city that suits it. Then each kind in turn looks at the half of the free cells that lies farthest from all places so far and takes the one [that suits it best](#why-a-place-is-where-it-is).
 - The middles are saved with the world. The sides follow from them.
 - [Lines on the land](VISUAL_STYLE.md#region-lines) show the sides. Approved by the owner on 2026-12-28.
 
@@ -330,23 +331,22 @@ Approved by the owner on 2026-12-28. All numbers may be tuned after playtests.
 | --- | --- |
 | Name | A spot in every cell |
 | Part of | Cells |
-| Purpose | Let the player use every cell |
+| Purpose | Give every place level ground and a way there |
 | Is | Level ground for a place in each cell, with room for a freight yard and a way there for track |
 | Begins | With the world, once |
 | Has | A point in the cell. The world keeps a list of the ground that was moved |
 | Changes | The natural land |
-| Player | Builds a place there, or finds one |
+| Player | Finds a place there |
 | Ends | Never |
 
 - **The spot can be anywhere in the cell**, at least 100 m from its sides. The spots of two cells are at least 520 m apart, so the grounds of two places never meet.
-- The world tries random spots. The homestead takes the first good one and every other cell the one [that the land suits best](#why-a-place-is-where-it-is). A good one differs by at most 9 m over the 90 m below the middle of a place and has nearly level land for a freight yard beside it.
+- The world tries random spots. The city takes the first good one and every other cell the one [that the land suits best](#why-a-place-is-where-it-is). A good one differs by at most 9 m over the 90 m below the middle of a place and has nearly level land for a freight yard beside it.
 - **A cell without a good spot is repaired.** The land is made level where that moves the least earth, for a place and one yard.
-- **Every spot can be reached from the homestead.** The world checks that on a grid of 40 m for all cells at once. Where no track could climb, it makes a pass: a gentle valley along the easiest way, at most 5% steep, 35 m deep and 3 km long.
+- **Every spot can be reached from the city.** The world checks that on a grid of 40 m for all cells at once. Where no track could climb, it makes a pass: a gentle valley along the easiest way, at most 5% steep, 35 m deep and 3 km long.
 - The ground below every place is level. The hill is cut on its high side and filled on its low side, and eases into the land around it.
 - **Nothing shows that land was moved.** Outlines and slopes are uneven, never a circle or a square. Grass, trees and colors stay as they were. There is no brown earth.
-- It is real land. Track, freight yards and the picture all read it. Spots are ready from the start, so building a place never moves land below track.
-- Each cell is repaired only once, so making a world always ends. If that does not help, the cell is **wild land**: a high mountain or land behind one. It has no "Empty cell" sign and nobody can build a place there. Track can still cross it.
-- A raw Silent Rift or Twin Rift lets nothing through. They are only put where all other cells can still be reached without crossing them.
+- It is real land. Track, freight yards and the picture all read it. Spots are ready from the start, so land never moves below track.
+- Each cell is repaired only once, so making a world always ends. If that does not help, the cell is **wild land**: a high mountain or land behind one. No place stands there. Track can still cross it.
 - Water stays where it is, and so does its shore. No spot that needs work lies there.
 - The grid is an estimate. Some cells still need a clever track.
 - Chosen while building, for the owner to review: no spot lies more than 70 m above the plain, the limits of a pass, and that the search for an [old road](#old-roads) gives up after a fixed number of steps. A place can stay without an old road because of that.
@@ -354,6 +354,8 @@ Approved by the owner on 2026-12-28. All numbers may be tuned after playtests.
 Not included: bridges, tunnels and moving a place later.
 
 #### Places of the player
+
+Switched off with the Rifts.
 
 - A click on the spot of an empty cell offers a farm (60 t of steel), a coal or iron mine (100 t), an oil well (120 t) or a steelworks (250 t). "Empty cell" is written there.
 - **Mines need coal or iron in the ground below them, and wells need oil.** Farms and steelworks can stand in any empty cell. The panel shows what the ground holds. Approved by the owner on 2026-12-28.
@@ -423,6 +425,8 @@ The player controls a railway organization, its infrastructure, vehicles and res
 Use the same validated actions for player and autonomous organizations. Competing railway AI is optional future scope, not required for a living world. No tactical RTS or individual citizen simulation is required.
 
 ### How actors live
+
+**Older ideas.** [Energy, storages and the city](#energy-storages-and-the-city) decides how places and cities work now. This and the following subsections up to the evolution of cities are kept for later industries.
 
 This and the following subsections were approved by the project owner on 2026-12-25 as a first version to iterate on. Nothing here is implemented. All numbers are starting values for balancing.
 
@@ -528,8 +532,8 @@ Approved by the owner on 2026-12-28 as the first of three stages. All numbers ma
 | Is | Coal, iron, oil and fertile land in the ground |
 | Begins | With the world, from its seed |
 | Has | Nothing that is saved |
-| Changes | Where places stand, and where the player can build mines and wells |
-| Player | Reads in the panel of a cell what its ground holds, and builds mines there |
+| Changes | Where places stand |
+| Player | Reads in the panel of a place why it stands there |
 | Ends | Never |
 
 The land comes first and places follow. Riches cover larger areas than the places, so there is also iron without a mine.
@@ -541,23 +545,21 @@ The land comes first and places follow. Riches cover larger areas than the place
 | Coal mine | Coal, and a slope |
 | Iron mine | Iron, and a slope |
 | Farm | Fertile land, and level land |
-| City | A lake shore, and ruined land |
-| Steelworks, engine works | Ruined land, and level land |
-| Scrap pile, wreck | An old battlefield, and ruined land |
-| Oil well | Oil, and dry land |
+| Sawmill | Forest |
+| Quarry | A slope, and damp land |
+| Brick kiln, steel mill | Ruined land, and level land |
+| City | Good land close to the middle of the region |
 
 - Every kind gives a piece of land a score from 0 to 1 by the same formula. Only the weights differ.
 - If nothing suits well, the best of what is there counts. Every world still gets all its places.
 - Iron is more common near ranges of mountains. Fertile land is moist and low, never on rich coal or iron, and forests end there.
 - The panel of a place shows its reason, such as "Iron vein at the foot of a hill".
-- Every panel tells what the ground holds from the start. Hidden deposits for prospecting cards may follow.
 
 Chosen while building, for the owner to review:
 
 - Each kind of riches covers about a fifth of the land.
-- Every cell has only one spot. Coal, iron, oil and fertile land decide where it is, and ruins, shores and battlefields only where there are none of them. A city can therefore stand farther from a lake than its cell would allow.
+- Every cell has only one spot. Coal, iron and fertile land decide where it is, and ruins, slopes and forest only where there are none of them.
 - A cell whose land has to be repaired still takes the spot that needs the least work.
-- Without craters nobody sees old battlefields, so scrap piles and wrecks look only for ruins.
 
 Next stages, which the owner has seen but which each need their own approval: small rocky hills where iron is rich, then wider fields around farms and mines that face away from their hill. Not included: deposits that run out, output that depends on the land, and new kinds of places.
 
@@ -589,20 +591,20 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 - A place is never a neat circle. Some ground is easier to cross than other ground, which gives it arms and bays. Buildings stand close together near the middle and get rarer farther out, with single ones at the edge. The owner asked for this on 2026-12-27.
 - On slopes buildings stand in rows on steps 3 m high, with walls and stairs between them. Only the picture shows these steps. The level ground below the middle is [real land](#a-spot-in-every-cell).
 - Track, freight yards, depots and signals may stand on outskirts. The buildings in the way disappear, which costs nothing, and return when the track is removed. Production does not change.
-- The layout is fixed when the world begins and is never saved. A city uses more of it with each step of growth.
+- The layout is fixed when the world begins and is never saved. A city uses more of it as it grows.
 
 The sizes are rough, because the edge is uneven and single buildings stand farther out.
 
 | Place | Size on level land | Outskirts |
 | --- | --- | --- |
-| City | 160 m, grows to 240 m in ten steps | Narrow houses, flats, stalls, huts, gardens |
+| City | 160 m, grows to 240 m with its people | Narrow houses, flats, stalls, huts, gardens |
 | Coal mine | 180 m | Miners' rows, coal heaps, timber yards, carts |
 | Iron mine | 180 m | Red heaps, carts, workshops, huts |
 | Steelworks | 200 m | Brick halls, pipes, scrap yards, workers' houses |
 | Farm | 240 m | Fields along the slope, hedges, orchards, a few cottages |
-| Your homestead | 130 m | Small fields, orchard, rows of cars, scrap, huts |
-| Scrap pile | 140 m | Rows of cars, heaps, fences of sheets |
-| Wreck | 120 m | Torn plates, tents, huts |
+| Sawmill | 180 m | Logs, stacks of boards, huts, cottages |
+| Quarry | 180 m | Red heaps, carts, workshops, huts |
+| Brick kiln | 180 m | Brick halls, heaps, carts, workers' houses |
 
 Not included: streets that affect the game, damage to buildings and people walking around.
 
@@ -618,11 +620,11 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 | Is | The land that is close enough to the middle of the place |
 | Begins | With the world, from its seed and the natural land |
 | Has | Nothing that is saved |
-| Changes | Which place a freight yard trades with, and where land [cannot be shaped](#shaping-land) |
+| Changes | Which place a freight yard serves, and where land [cannot be shaped](#shaping-land) |
 | Player | Places freight yards on it. Track and buildings may stand on it as anywhere else |
 | Ends | With the actor |
 
-- A freight yard trades with a place if the middle of the yard stands on its ground.
+- A freight yard serves a place if the middle of the yard stands on its ground.
 - The ground reaches about 200 m on level land and never more than 260 m. A metre up or down counts as much as 10 m on the level, and some land is harder to cross than other land. So the ground has an uneven shape and is shorter up and down a hill.
 - It never leads across rock or water and bends around them.
 - Every kind of place has its own paint. It gets thinner towards the border and ends there without a line. The freight yard tool shows the exact border.
@@ -665,96 +667,79 @@ These details were chosen during the work and not discussed with the owner befor
 - Trees keep 6 m from the middle of a visible road and buildings 13 m.
 - Roads are not on the small map.
 
-### Trade, steel and people
+### Energy, storages and the city
 
-Approved by the project owner on 2026-12-26 and implemented as [sprint 2](ROADMAP.md#sprint-2) and [sprint 3](ROADMAP.md#sprint-3). The [README](../README.md#rebuild-the-land) lists the numbers, which may be tuned.
-
-The main loop is to fetch a resource from a producer and decide what to do with it: trade it, build with it or store it for later.
-
-- **Nothing is free.** A producer hands over goods only for goods that it needs, at a fixed price and on the spot. A place keeps what it was given and uses it as [supplies](#supplies). What it cannot pay for stays on the train.
-- **Start.** The player has a depot, a piece of track, a train and a [homestead](#homestead) with some food, coal, steel and scrap. About 300 m of old track pass it towards the closest coal mine, with a freight yard at the homestead and a depot at each end. The homestead grows a little food for nothing, so a mistake costs time and never the game.
-- **Freight yards** store the player's goods. Payment without a suitable wagon waits there. Nothing is built with these goods until they are at the homestead.
-- **Producers.** Mines produce without end. Scrap piles and wrecks run out and disappear.
-- **Wagons.** Each kind carries only its own goods.
-- **Orders.** The player chooses for every stop what to unload and load.
-- **Steel** at the homestead pays for track, wagons and locomotives. Removing them returns it. The price stands beside the pointer as a list with one icon and amount per line.
-- **Coal** drives the locomotives. They take it at stops where the player has some, so the player decides where to store it. Without coal a train crawls and never stands still for good.
-
-#### Homestead
-
-Approved by the owner on 2026-12-27 and implemented. It joins the player's farm and the stockpile, which were two places before. The player is a scrapper who repaired an old locomotive, built janky wagons for it and lives beside an old railway.
+Approved by the project owner on 2026-12-29 and implemented as [sprint 4](ROADMAP.md#sprint-4). The owner worked it out in an economy laboratory, a small simulation in the browser. All numbers may be tuned after playtests.
 
 | Field | |
 | --- | --- |
-| Part of | Place |
-| Purpose | Be the home of the player and show in one place what they can build with |
-| Is | A shack, a scrap yard and a few plots that hold the goods of the player |
-| Begins | With a new game, beside the old track |
-| Has | An amount of every resource, and the cards played on it |
-| Does | Adds 4 t of food a day to its goods |
-| Changes | What the player can build |
-| Player | Loads and unloads there, and plays Equipment and People cards on it for more food |
-| Takes | What trains unload in a freight yard on its ground, and what removed things give back |
-| Gives | The price of everything that is built, and what trains load there |
-| Ends | Never |
+| Part of | World |
+| Purpose | Make a railway that has to grow with the city and pay for itself |
+| Is | Goods in storages that keep trains running and a city growing |
+| Begins | With a new game: a village, a storage with 100 energy, an old steam engine and about 300 m of old track towards the closest coal mine |
+| Has | An amount of every good in each storage, the people of the city and how well it was supplied in the last days |
+| Changes | The speed of trains, the size of places and of the city |
+| Player | Builds track, places storages, buys locomotives and gives trains their routes |
+| Takes | Goods that trains bring |
+| Gives | Energy for trains, track, locomotives and storages, and goods for the city |
+| Ends | Never. There is no overall goal yet |
 
-1. Everything the player builds takes from it, anywhere on the map and without any connection by rail.
-2. Goods in freight yards, at other places and on trains cannot be used for building.
-3. Goods get in and out by train, as at any other place. What is unloaded on its ground is in it at once. Only its own food needs no train.
+**Energy.** All fuel in all storages together is the energy of the player. 1 t of coal is one energy and 1 t of lumber half of it. Coal is used first.
 
-- There is exactly one. It has no limit and cannot be moved or removed.
-- Several freight yards on its ground share its goods.
-- It asks for no contracts.
-- The scrap yard starts with 30 t of scrap and makes no more.
-- The old track leads to the coal mine, which is the closest place. If the land does not allow it, the track takes the closest direction that works.
-- For testing, a button adds 100 t of everything. It must be removed before the final game.
+- It buys locomotives and storages, anywhere on the map. Removing them gives everything back.
+- Running trains use it every day, also when they wait at a signal. Stopped and parked trains use none.
+- Track costs nothing to lay and 0.2 energy per kilometre a day. [Cuttings, banks](#earthworks) and [shaped land](#shaping-land) count as more track.
+- Without energy trains crawl at a quarter of their speed and never stand still, so a player can always fetch more coal.
 
-This detail came up while building it. The owner has not confirmed it yet:
+**Storages.** A [freight yard](#freight-yards) on the ground of a place only loads and unloads there and is free. Anywhere else, also on the ground of the city, it is a storage. That costs 200 energy and holds up to 1,000 t of every good.
 
-- A train that is given the homestead as a stop unloads everything there and loads food, unless the player changes that.
+**The city** takes what it needs from storages within 800 m of its middle, each good from the one that has the most.
 
-Not included: new models for the first train.
+| Checkpoint | People | Needs |
+| --- | ---: | --- |
+| Village | 200 | 100% food |
+| Town | 1,000 | 60% food, 20% lumber, 20% bricks |
+| Industrial town | 5,000 | 45% food, 15% lumber, 15% bricks, 25% steel |
 
-#### Supplies
+- All needs together are 15, 50, 200 and 500 t a day for 200, 1,000, 5,000 and 20,000 people.
+- The city grows if it gets more than 70% of everything together, by up to 5% a day, and shrinks by up to 3% a day if it gets less. Supplies are averaged over 5 days.
+- It passes a checkpoint only if it gets 80% of every single good. It never falls below the last one that it passed.
+- It stops at 20,000 people for now.
 
-Approved by the owner on 2026-12-27 and implemented. Before that only the steelworks kept what it was given, and food at a mine disappeared. It is a simple form of [how actors live](#how-actors-live).
+**Places.** Each good comes from one kind of place.
 
-| Field | |
-| --- | --- |
-| Part of | Place |
-| Purpose | Make it worth coming back to a place, and show when it needs a train |
-| Is | Goods that a place was given and uses up to make more |
-| Begins | When a place takes goods in trade |
-| Has | An amount of each good, without a limit |
-| Does | Is used up evenly while the place works |
-| Changes | How much the place makes |
-| Player | Brings more, and reads how much is left and how long it lasts |
-| Takes | What trains trade at the place |
-| Gives | Nothing |
-| Ends | When it is used up. The place then makes what it makes alone |
+| Place | Makes | From |
+| --- | --- | --- |
+| Coal mine, farm, sawmill, quarry, iron mine | Coal, food, lumber, clay, iron ore | The land |
+| Brick kiln | 1 t of bricks | 2 t of clay |
+| Steel mill | 1 t of steel | 1 t of coal and 1 t of iron ore |
 
-- A mine makes 20 t a day alone and 20 t more from 20 t of food. A farm makes 20 t alone and 20 t more from 10 t of steel. A steelworks makes 4 t alone and 20 t more from 20 t of coal and 20 t of iron or scrap.
-- At full output, a mine and a farm use exactly as much as the player pays for that output.
-- A place whose storage is full stops and uses nothing. One that needs two supplies uses neither while one is missing.
-- Cards raise the output and the use of supplies by the same percentage.
-- A place that has all of its supplies is **boosted**. Its panel shows production, consumption, the days of boost that the supplies are enough for, and what the boost needs. The owner approved this panel on 2026-12-28. The name on the map shows the supplies in closer views.
-- Scrap piles and wrecks make nothing, so what they are given is only the price. The city shows [its needs](#people) instead.
+- Goods are free to take. A place makes 40 t a day at first and holds what it makes in four days.
+- It grows while it works and trains take its goods away, by 5% a day at first and more slowly the larger it is. One that is full stops and slowly shrinks, down to 40 t. A place that takes from the land makes at most 100 t a day. The others have no limit besides the goods they get.
 
-#### Contracts
+**Locomotives** differ in weight, power and price. [Their speed](#climbing) follows from that and from the weight of the train.
 
-A contract is something special. A place offers one about every ten minutes and a message announces it. The player accepts it in the panel of the place or in the list of all available, taken and completed contracts. Deliveries count from then on and are paid as usual. The reward is one of three cards. For now a contract only asks for deliveries, has no deadline and cannot fail. Other types that can fail will follow.
+| Locomotive | Pulls well | Weight | Power | Energy a day | Price | People |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Old steam engine | 3 wagons | 45 t | 150 kW | 1.2 | 40 | |
+| Steam engine | 5 wagons | 60 t | 260 kW | 1.8 | 120 | 1,000 |
+| Heavy steam engine | 8 wagons | 100 t | 500 kW | 3 | 250 | 5,000 |
 
-#### People
+- The number of wagons is advice and no limit. A train that is too heavy barely moves.
+- Better locomotives stay available once the city has had enough people.
+- **Every resource has a wagon of its own.** Wagons are free, hold 20 t and weigh 8 t.
 
-People are a card and not a separate system. The city grows in steps and each step makes one People card. A step has a list of goods. When all of them have arrived the city grows. Later steps need more kinds: first food, then coal as well, then steel. A larger city has more houses, lit windows and smoke.
+Chosen while building, for the owner to review:
 
-The city takes only what the current step needs. What is too much of it counts for the next step. It never shrinks and grows on after the goal. Its panel shows the needs of this step and what the next one adds. Contracts of a city ask for anything it currently needs.
+- What does not fit at a place or storage stays on the train.
+- Energy that comes back lies in the storages as coal. The last storage cannot be removed, and neither can one with goods.
+- No energy is kept back for trains, so a purchase can use up all of it.
+- 20,000 m³ of moved earth count as 1 km of track.
+- The first place of every kind stands close to the city and the others spread out.
+- Nobody can build in empty cells.
+- For testing, a button adds 100 t of everything to the first storage. It must be removed before the final game.
 
-Dragged onto a place, the card makes that place work better for good. On a city it makes all deliveries count more. The goal of the scenario is to settle ten of them. No train carries people.
-
-#### Cards
-
-Cards come only from completed contracts and from cities. Each is dragged onto its target. Track and Wagons stay in the game as common cards.
+Next steps, each of which needs its own approved description: power plants with better locomotives and more industry, then land of the city that grows in districts and gets in the way of track, then the return of [Rifts](#rifts) with exotic fuel. Cards and upgrades come back later. What they give and what upgrades cost is not decided.
 
 ## 4. Railway traffic
 
@@ -766,9 +751,9 @@ Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and 
 - The player creates a train in a depot as an abstract object, then adds or removes locomotives and wagons. Trains can be changed and upgraded only in a depot.
 - A train has at most one locomotive for now.
 - A train without a locomotive still exists but cannot leave the depot.
-- Locomotives differ in statistics such as speed, acceleration and power. A more powerful one can pull more tonnes of cargo. The first locomotive reaches 36 km/h in 20 seconds and brakes within 50 m. The load matters only when [climbing](#climbing).
-- The window of a train shows every vehicle and what is in it, approved on 2026-12-27. The game stores only how much a train carries of each resource. For the picture, wagons of one kind fill from front to back, one resource after another, so one wagon can hold two kinds. This never affects the game, and the map shows the same.
-- A depot stands at an open end of track and holds any number of trains. It can be removed only when empty. Depots cost nothing. Locomotives and wagons [cost steel](#trade-steel-and-people).
+- Locomotives differ in statistics such as speed, acceleration and power. A more powerful one can pull more tonnes of cargo. [Their speed](#climbing) follows from power, pull and weight.
+- The window of a train shows every vehicle and what is in it, approved on 2026-12-27. The game stores only how much a train carries of each resource. For the picture, wagons for one resource fill from front to back. This never affects the game, and the map shows the same.
+- A depot stands at an open end of track and holds any number of trains. It can be removed only when empty. Depots and wagons cost nothing. Locomotives [cost energy](#energy-storages-and-the-city).
 - A train inside a depot occupies no track. It leaves when the first block is free. It always leaves front first, so a depot at the end of a line also lets trains turn round.
 
 ### Track, blocks and signals
@@ -821,32 +806,37 @@ The player can stop a train at any moment and start it again with a button. A wa
 
 ### Climbing
 
-Approved by the owner on 2026-12-26.
+Approved by the owner on 2026-12-29. It replaced a fixed loss of speed for each percent of slope.
 
 | Field | |
 | --- | --- |
 | Part of | Train |
-| Purpose | Make a level line worth its price |
-| Is | A lower top speed on the way up |
-| Begins | When the front of a train is higher than its rear |
-| Changes | The top speed of the Train |
-| Player | Chooses the line, the number of wagons and the load |
-| Ends | When the train is level or goes down |
+| Purpose | Make power, weight and a level line matter |
+| Is | The top speed of a train where it is now |
+| Begins | When the train moves |
+| Changes | The speed of the Train |
+| Player | Chooses the locomotive, the number of wagons, the load and the line |
+| Ends | When the train stops |
 
+- A train goes as fast as its locomotive can pull it: its pull equals the rolling resistance, the slope and the drag of the air.
 - The slope is the height difference between front and rear, divided by the length of the train.
-- A full train loses 10% of its top speed for each 1% of slope and an empty one 5%. Partly loaded trains are in between.
-- A train never drops below 10% of its top speed, so it never gets stuck.
-- Going down, it runs at normal speed. Braking distances and signals do not change.
+- Downhill a train is at most one and a half times as fast as on level land. An empty train needs up to 260 m to brake there, so signals that are closer together can be passed at red.
+- A train that is too heavy still moves at 1 m/s, so it never gets stuck.
+- Without energy it goes at a quarter of its speed.
 - Speed changes gradually, at the rate the train accelerates.
 
-Not included: extra coal for climbing and stronger locomotives.
+| Locomotive with its wagons | Full | Empty | Full, 3% uphill |
+| --- | ---: | ---: | ---: |
+| Old steam engine, 3 | 31 km/h | 39 km/h | 11 km/h |
+| Steam engine, 5 | 37 km/h | 49 km/h | 12 km/h |
+| Heavy steam engine, 8 | 43 km/h | 55 km/h | 14 km/h |
 
 ### Orders
 
 - A train has a list of orders and can visit many freight yards. The player clicks a train to see and change its orders.
 - An order says how much to load and how long to wait. The train can wait for a full load or for a set time.
 - Each stop has one of three ways to leave, approved on 2026-12-27. *When loaded* leaves after the usual time. *Full load* leaves once every wagon that can carry the chosen goods is full, other kinds do not count. It can wait forever and blocks the track. It needs something to load. *Set time* leaves after 10 to 300 seconds with what it has.
-- A train that waits goes on unloading, trading and loading once a second.
+- A train that waits goes on unloading and loading once a second.
 - A route repeats from its last stop to its first.
 - The last order wins. Sending a train to a depot puts its route on hold. Starting it or giving it a route cancels the trip to the depot. A new route starts the train at once. It keeps heading for the same yard if the new route has it, and otherwise starts from the first stop.
 - Loading time is a variable that depends on the cargo type, the actor and global upgrades.
@@ -864,12 +854,12 @@ Approved by the project owner on 2026-12-27 and implemented. They replace statio
 | --- | --- |
 | Part of | Railway |
 | Purpose | Load and unload trains, and bring several lines to one place |
-| Is | A level area of 80 x 45 m with one stock of the player's goods and room for three tracks |
+| Is | A level area of 80 x 45 m with room for three tracks. It serves a place, or is a [storage](#energy-storages-and-the-city) of the player |
 | Begins | When the player clicks beside a track. The goods lie on the side of the click |
 | Changes | The cargo of trains that stop there and its own stock |
-| Takes | What trains unload and what the actor in reach pays |
-| Gives | What trains load and coal for locomotives |
-| Ends | When the player removes it. It must be empty and no route may use it |
+| Takes | What trains unload |
+| Gives | What trains load, energy and goods for the city |
+| Ends | When the player removes it. A storage must be empty, and no route may use it |
 
 1. It serves every track that enters at one short end and leaves at the other. Junctions must be outside.
 2. A train stops with its front at the far end, so its wagons stand beside the goods.
@@ -877,11 +867,11 @@ Approved by the project owner on 2026-12-27 and implemented. They replace statio
 4. It needs nearly level ground, and its tracks lie on that ground. "Nearly" means 2 m.
 5. Its tracks are ordinary track and can be removed like any other. The yard and its goods stay.
 
-- It trades with the actor on whose [ground](#ground-of-a-place) its middle stands. All buildings of a place stand on that ground. Without an actor it only stores goods.
-- Lines that never touch share the stock of a yard. If all of its tracks are taken, a train waits.
-- For more than three tracks the player builds a second yard, which has its own stock.
+- It loads and unloads at the actor on whose [ground](#ground-of-a-place) its middle stands. All buildings of a place stand on that ground. Without an actor, and on the ground of the city, it is a storage.
+- Lines that never touch can use the same yard. If all of its tracks are taken, a train waits.
+- For more than three tracks the player builds a second yard. Every storage has its own stock.
 - The longest trains stick out of the yard and still load completely.
-- A yard costs nothing. New track cannot cross its goods.
+- A yard on the ground of a place costs nothing and a storage 200 energy. New track cannot cross its goods.
 - The marks where trains stop follow from the track. The player never places them.
 
 ### Areas of effect
@@ -906,7 +896,7 @@ Ask the project owner before implementing any of these.
 
 - What replaces removing a train that is blocked head-on. The leading idea is that trains can reverse very slowly, back to the previous yard, so the player can build a way around. This would change the forward-only rule.
 - Whether wreckage keeps its blocks occupied until it is cleared, and whether a collision damages the track.
-- What happens when a train is too heavy for its locomotive, and whether a train can later have more than one.
+- Whether a train can later have more than one locomotive.
 - How trees that a sawmill uses are represented and whether they run out. Forests are decoration today.
 
 Ideas for later:
@@ -915,7 +905,7 @@ Ideas for later:
 
 ## 5. Resources, inventories and storage
 
-Goods move only by train. The one exception is building, which takes from the [homestead](#homestead) wherever it happens. A warehouse here is any place that stores goods. A depot is the place where [trains are assembled](#trains-and-depots). Every quantity has a type, a unit, an owner and a physical place. An aggregate overview is a query, not a storage location.
+Goods move only by train. The exceptions are energy, which is taken from the [storages](#energy-storages-and-the-city) wherever it is used, and the city, which takes from those in its reach. A warehouse here is any place that stores goods. A depot is the place where [trains are assembled](#trains-and-depots). Every quantity has a type, a unit, an owner and a physical place. An aggregate overview is a query, not a storage location.
 
 ### Who owns what
 
@@ -936,34 +926,26 @@ Delivered cargo cannot be collected again and delivered twice, because it has ch
 
 ### Wagons and the cost of track
 
-Approved on 2026-12-25. Each type of wagon carries only its own goods. Open, covered and flat wagons are [implemented](#trade-steel-and-people) for the goods of the game so far. The other types are not.
+Decided by the owner on 2026-12-29: every resource has a wagon of its own, and a wagon carries nothing else. Food travels in covered wagons, coal and iron ore between high and low iron walls, clay in tubs, bricks between low boards, lumber between stakes and steel on flat wagons.
 
-| Wagon | Carries |
-| --- | --- |
-| Open | Coal, scrap, ore, stone |
-| Covered | Food, tools, concrete, machine parts, relic parts |
-| Flat | Timber, steel, track parts |
-| Tank | Water, oil, fuel, ichor |
-
-Track costs 1 t of steel for every 100 m. Timber joins the price once the game has timber.
+Laying track is free. It uses 0.2 energy per kilometre a day, see [energy](#energy-storages-and-the-city).
 
 #### Earthworks
 
-Approved by the owner on 2026-12-26.
+Approved by the owner on 2026-12-26, and on 2026-12-29 with energy instead of steel.
 
 | Field | |
 | --- | --- |
 | Part of | Track |
 | Purpose | Make flattening the land a decision |
-| Is | A higher price for track that lies away from the land |
+| Is | More energy for track that lies away from the land |
 | Begins | When track is built |
-| Changes | The price of the Track |
-| Takes | Steel from the [homestead](#homestead), like track |
-| Gives | The steel back when the track is removed |
+| Changes | The energy that Track uses in a day |
+| Takes | Energy from the [storages](#energy-storages-and-the-city), like track |
+| Gives | Nothing |
 | Ends | With its track |
 
-- Every metre above or below the land adds 50% to the price. The first metre is free, so that many tiny pieces are not the cheapest way. 100 m of track 3 m deep cost 2 t.
-- Spare track from cards also pays for earthworks.
+- Every metre above or below the land adds 50% to the length that counts. The first metre is free, so that many tiny pieces are not the cheapest way. 100 m of track 3 m deep count as 200 m.
 - Depots are free and level.
 
 ### No reserved goods
@@ -1007,7 +989,7 @@ Food enables enhanced extraction and is gradually depleted. The mine falls back 
 
 ### People and animals as passengers
 
-Withdrawn by the owner on 2026-12-26. [People are a card](#people) and no train carries them. Older text that speaks of workers and passengers needs a new decision before anything is built from it. Animals are not decided.
+Withdrawn by the owner on 2026-12-26. No train carries people. They are a [number of the city](#energy-storages-and-the-city). Older text that speaks of workers and passengers needs a new decision before anything is built from it. Animals are not decided.
 
 Work slows or stops when workers or food are missing or the salvage is exhausted.
 
@@ -1015,7 +997,7 @@ A process cannot consume nonexistent supplies, use the same worker or energy twi
 
 Production/consumption should be calculated over simulation time with explicit units and rounding. A game day lasts about one minute at normal speed, 1,200 ticks (*proposed*), so "1 t/day" is something a player can watch. The day is a scenario setting. Trains keep their speed.
 
-Trains [burn coal](#trade-steel-and-people). Without it they crawl, so a player can always fetch more.
+Trains [use energy](#energy-storages-and-the-city). Without it they crawl, so a player can always fetch more.
 
 Settle elapsed activity before changing rates or inventories; preserve fractional remainders. Schedule depletion, capacity, delivery and other relevant boundaries instead of polling every actor each frame. A query must not mutate authoritative state.
 
@@ -1029,6 +1011,8 @@ Player investment supplies resources, equipment or services to another actor, po
 
 ## 8. Barter and trade
 
+**Older ideas, not in the game since 2026-12-29.** Goods are free to take and [energy](#energy-storages-and-the-city) pays for everything.
+
 No universal currency or disguised global trade credits. Actors exchange physical resources, equipment, services, access or information. Local valuation depends on their own stock, the stock level they want to keep, production needs and opportunities. Exact valuation/negotiation algorithm is open; start with understandable configured offers before introducing dynamic negotiation. Respect diminishing utility and capacity.
 
 Trade offers advertise willingness to exchange. Accepted trade agreements establish quantities, parties, timing, ownership transfer and delivery conditions. Support direct barter, recurring exchanges, deferred payment where allowed, investment for future output, salvage rights and voluntary assistance. Initial player assets and contract rewards provide bootstrap resources; scenarios must not rely on free coal or a circular impossible exchange.
@@ -1036,6 +1020,8 @@ Trade offers advertise willingness to exchange. Accepted trade agreements establ
 Persistent agreements and standing freight instructions avoid negotiation per wagon. Ordinary trade, voluntary deliveries, storage, construction and investment remain available without public contracts.
 
 ## 9. Contracts
+
+**Older ideas, not in the game since 2026-12-29.** Nothing asks for deliveries except the [city](#energy-storages-and-the-city).
 
 A contract is an optional offered commitment to achieve an outcome in exchange for specified compensation or world changes. Contracts are not the economy and must not be required for ordinary economic activity. The economy must operate when contract generation is disabled.
 
@@ -1081,7 +1067,9 @@ Capabilities arise from operational infrastructure, knowledge, installed equipme
 
 ### Upgrades and cards
 
-Approved by the project owner on 2026-12-25 as a first version to iterate on. On 2026-12-26 the owner made cards rarer. They now come only from [contracts and cities](#trade-steel-and-people), and this wins over the list below. Numbers are starting values and have not been tested.
+**Older ideas, not in the game since 2026-12-29.** The owner wants cards and upgrades back later, with other effects that are not decided.
+
+Approved by the project owner on 2026-12-25 as a first version to iterate on. On 2026-12-26 the owner made cards rarer. They then came only from contracts and cities. Numbers are starting values and have not been tested.
 
 Supplies decide how well a place works. Cards decide what it can become, and they are the only source of improvements and new kinds of work. Upgrades have no maximum and there is no limit on how many an actor, the player or a scenario can have. The railway is the natural limit, because a stronger place needs more deliveries. The system should be rewarding first.
 

@@ -5,7 +5,7 @@ namespace Transport.Simulation;
 
 // Divides a new world into cells and finds a spot in each where a place can stand, with room for a freight yard and a way there.
 //
-// The homestead comes first, on land that needs little work. Then every other cell gets a spot. Where the land has
+// The city comes first, in the middle and on land that needs little work. Then every other cell gets a spot. Where the land has
 // none, the easiest place is made level, and where no track could reach it, a pass is made. Each cell is worked on only once, so
 // this always ends. A cell that cannot be helped becomes wild land. The places then spread out over the spots, and each takes
 // the one that suits it best, see Siting.cs.
@@ -32,7 +32,7 @@ internal sealed class Layout
     private readonly Dictionary<int, (int X, int Y, int YardX, int YardY)> spots = [];
     private readonly List<Groundwork> works = [];
     public Relief Land { get; private set; }
-    // The cell of the homestead.
+    // The cell of the city.
     private int home = -1;
 
     private Layout(RailScenario rules, uint seed, Relief wild, int attempt)
@@ -56,23 +56,22 @@ internal sealed class Layout
         cells = new([.. all]);
     }
 
-    // All layouts with good land for the homestead. The first one with room for the old track beside it counts.
+    // All layouts with good land for the city. The first one with room for the old track beside it counts.
     public static IEnumerable<Layout> All(RailScenario rules, uint seed, Relief wild)
     {
         for (int attempt = 0; attempt < 1000; attempt++)
         {
             var layout = new Layout(rules, seed, wild, attempt);
             // A small map has no layout with enough cells, which should not take long to find out.
-            if (layout.cells.All.Count(c => c.Use != CellUse.Rim) >= layout.Kinds.Length && layout.Settle()) yield return layout;
+            if (layout.cells.All.Count(c => c.Use != CellUse.Rim) >= Placement.Kinds.Length && layout.Settle()) yield return layout;
         }
         throw new ArgumentException("There is no room for the actors on this map. Choose another seed or a larger map.");
     }
 
-    // Chooses a random cell with good land for the homestead.
+    // Chooses the cell with good land that lies closest to the middle of the region, for the city.
     private bool Settle()
     {
-        var random = new Dice(seed, 0xAC70, attempt);
-        foreach (int cell in Shuffle(Enumerable.Range(0, cells.All.Length).Where(i => cells.All[i].Use != CellUse.Rim), ref random).Take(12))
+        foreach (int cell in Enumerable.Range(0, cells.All.Length).Where(i => cells.All[i].Use != CellUse.Rim).OrderBy(i => double.Hypot(cells.All[i].X - cx, cells.All[i].Y - cy)).Take(12))
         {
             if (Natural(cell, [], false) is not { } spot) continue;
             spots.Add(cell, spot);
@@ -88,13 +87,13 @@ internal sealed class Layout
 
     // Finds and repairs the spots of all other cells and chooses who stands where. Null if too few cells have one. Places are in the
     // order of their kinds.
-    public (Cells Cells, ImmutableArray<ActorState> Places, Access Access, Func<int, (int X, int Y)> Yard)? Finish()
+    public (Cells Cells, ImmutableArray<ActorState> Places)? Finish()
     {
         var access = new Access(Land, cx, cy);
         var start = spots[home];
         access.SpreadFrom(start.YardX, start.YardY);
 
-        // Those close to the homestead come first, so that passes lead from cell to cell.
+        // Those close to the city come first, so that passes lead from cell to cell.
         foreach (int cell in Enumerable.Range(0, cells.All.Length).Where(i => cells.All[i].Use != CellUse.Rim && i != home).OrderBy(i => double.Hypot(cells.All[i].X - start.X, cells.All[i].Y - start.Y)))
         {
             int before = works.Count;
@@ -144,31 +143,31 @@ internal sealed class Layout
             }
         }
 
-        var kinds = Kinds;
+        var kinds = Placement.Kinds;
         if (spots.Count < kinds.Length) return null;
         var order = Deal(kinds);
         ImmutableArray<ActorState> places = [.. kinds.Select((k, i) => Placement.New(i + 1, k, spots[order[i]].X, spots[order[i]].Y))];
         var used = order.ToHashSet();
         cells = new([.. cells.All.Select((c, i) => !spots.TryGetValue(i, out var s) ? c : new Cell(c.X, c.Y, used.Contains(i) ? CellUse.Place : CellUse.Empty, s.X, s.Y))]);
-        return (cells, places, access, cell => (spots[cell].YardX, spots[cell].YardY));
+        return (cells, places);
 
         // A ground work must not close the way to a cell that could be reached before.
         bool AllReached() => spots.Keys.All(Reached);
         bool Reached(int cell) => access.Reaches(spots[cell].YardX, spots[cell].YardY);
     }
 
-    // Gives each kind in turn the cell that suits it best. Places spread out, so each looks only at the half of the free cells that lies
-    // farthest from all places before it, and takes the farthest among equals. The coal mine that the old track leads to
-    // looks at the cells closest to the homestead instead. The lowest cell counts if everything else is equal.
+    // Gives each kind in turn the cell that suits it best. The first place of a kind looks at the free cells closest to the city. The others
+    // spread out, so each looks only at the half of the free cells that lies farthest from all places before it, and takes the farthest among equals. The lowest cell counts if everything else is equal.
     private List<int> Deal(ActorKind[] kinds)
     {
         const int close = 3;
         var order = new List<int> { home };
         var traits = spots.ToDictionary(s => s.Key, s => Siting.Traits(seed, wild, s.Value.X, s.Value.Y));
         var away = spots.Keys.Where(c => c != home).Order().ToDictionary(c => c, c => Away(c, home));
-        foreach (var kind in kinds.Skip(1))
+        for (int i = 1; i < kinds.Length; i++)
         {
-            var free = order.Count == 1 ? away.OrderBy(a => a.Value).ThenBy(a => a.Key).Take(close) : away.OrderByDescending(a => a.Value).ThenBy(a => a.Key).Take((away.Count + 1) / 2);
+            var kind = kinds[i];
+            var free = Array.IndexOf(kinds, kind) == i ? away.OrderBy(a => Away(a.Key, home)).ThenBy(a => a.Key).Take(close) : away.OrderByDescending(a => a.Value).ThenBy(a => a.Key).Take((away.Count + 1) / 2);
             // Sorting keeps the order of equals.
             int next = free.OrderByDescending(a => Siting.Score(traits[a.Key], kind)).First().Key;
             away.Remove(next);
@@ -180,16 +179,6 @@ internal sealed class Layout
 
     // Square metres, which are exact.
     private long Away(int a, int b) => (long)(spots[a].X - spots[b].X) * (spots[a].X - spots[b].X) + (long)(spots[a].Y - spots[b].Y) * (spots[a].Y - spots[b].Y);
-
-    private ActorKind[] Kinds => rules.Rifts == RiftAmount.None ? Placement.Usual : [.. Placement.Usual, .. Placement.Strange];
-
-    private static int[] Shuffle(IEnumerable<int> all, ref Dice random)
-    {
-        int[] order = [.. all];
-        for (int i = order.Length - 1; i > 0; i--)
-            if (random.Below(i + 1) is var k) (order[i], order[k]) = (order[k], order[i]);
-        return order;
-    }
 
     // Spots of a cell in random order.
     private IEnumerable<(int X, int Y)> Spots(int cell, IReadOnlyList<(int X, int Y, int YardX, int YardY)> taken)

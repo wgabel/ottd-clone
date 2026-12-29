@@ -1,10 +1,10 @@
 # Freight railway prototype
 
-A railway game whose simulation runs without graphics. Start with a scrap yard, a few fields, one train and some steel in a ruined land. Swap food for coal and coal for steel, and use the steel for more track and trains. Help a city grow to bring people back.
+A railway game whose simulation runs without graphics. Start with a village, one storage, an old steam engine and a little coal in a ruined land. Bring coal to keep trains running and food to let the village grow, and build a railway that keeps up with a city of thousands.
 
-![The window of a coal mine, with the two bars and the folded cards of the player](docs/game.jpg)
+![The window of the village with its needs, below the bar with energy, goods and people](docs/game.jpg)
 
-> **This is the third sprint.** It is a complete but barebones game. All its numbers are first guesses.
+> **This is the fourth sprint, with a new economy.** It is a complete but barebones game. All its numbers are first guesses, and saves of older versions do not open.
 
 See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved rules.
 
@@ -12,153 +12,98 @@ See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved ru
 
 On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once and starts a [new game](#rebuild-the-land) on a random map. **New game** in the menu at the top right starts another one, and `Play.cmd --seed 12345` opens a certain map. While a map is prepared, a loading screen lists each step and how long it took.
 
-Choose what the land is like with one option, for example `Play.cmd --hills many`. `--hills`, `--ravines`, `--lakes`, `--craters` and `--rifts` take `none`, `few`, `medium` or `many`, and `--mountains` takes `flat`, `low`, `medium` or `tall`. `Play.cmd --pine` opens a line in a forest, without a goal or cargo.
+Choose what the land is like with one option, for example `Play.cmd --hills many`. `--hills`, `--ravines`, `--lakes` and `--craters` take `none`, `few`, `medium` or `many`, and `--mountains` takes `flat`, `low`, `medium` or `tall`. `Play.cmd --pine` opens a line in a forest, without a goal or cargo.
 
 ## Rebuild the land
 
-Settle ten People cards. A [city](#the-city) makes one each time it grows. The game shows how long you took, and you can go on afterwards.
+Let the village grow. There is no other goal yet. It becomes a town at 1,000 people and an industrial town at 5,000, and stops at 20,000.
 
-You are a scrapper who lives beside an old railway. You repaired a locomotive and built a few wagons for it. Your homestead has a shack full of inventions, a scrap yard and a few plots with food. It holds 60 t of food, 40 t of coal, 40 t of steel and 30 t of scrap. About 300 m of old track pass it, with a freight yard at the homestead and a depot at each end. Your train stands in one of them.
+You start with a village in the middle of the land. About 300 m of old track pass it, with a storage at the village and a depot at each end. The storage holds 100 t of coal, and your old steam engine with three coal wagons stands in one of the depots.
 
-**Everything you build is paid from your homestead**, anywhere on the map. Goods in freight yards or on trains do not count until a train unloads them at your homestead.
-
-1. The small map shows your homestead (Y), coal mines (C), iron mines (I), steelworks (W), farms (F), the city (T), scrap piles (P), a wreck (K), an oil well (O) and the engine works (E). Thin lines divide the land into cells, and filled ones are [Rifts](#control-rifts). Click it to look at a place.
-2. Take the **track** tool in the bar at the bottom and lay track from the old line across the ground of a coal mine and a steelworks. Each kind of place has ground of its own color. The price stands beside the pointer.
-3. Click **Buildings** and take the **freight yard** tool. Yellow lines show how far the ground of each place reaches. Point beside the track inside such a line, on the side where the goods should lie, and click. The preview shows the tracks where trains will stop. Track and freight yards may stand on the outer buildings of a place, which make room for free, but not on its middle.
+1. The small map shows the city (T), coal mines (C), farms (F), sawmills (L), quarries (Q), brick kilns (B), iron mines (I) and steel mills (W). Thin lines divide the land into cells. Click it to look at a place.
+2. Take the **track** tool in the bar at the bottom and lay track from the old line across the ground of the closest coal mine. Each kind of place has ground of its own color. The energy that the track uses in a day stands beside the pointer.
+3. Click **Buildings** and take the **freight yard** tool. Yellow lines show how far the ground of each place reaches, and the white circle how far the city reaches. Point beside the track on the ground of the mine, on the side where the goods should lie, and click. The preview shows the tracks where trains will stop. Track and freight yards may stand on the outer buildings of a place, which make room for free, but not on its middle.
 4. Take the **depot** tool from the same list and place a depot at the far end of the line. Trains turn round there.
 5. Right click to put the tool down. Click your train and press **Create route**. Then click the freight yards on the map in the order of the trip. **Cargo** shows what the train unloads and loads at a stop and lets you change that.
 6. Press **Save and run**. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
+7. Do the same with a farm. Click a depot to add a second train, buy its locomotive and give it food wagons.
 
-### What a train carries
+### Energy
 
-The window of a train shows it from the side, with the locomotive at the left. Under each wagon stand its goods, a bar and the tonnes, also for covered wagons. Under the locomotive stands its coal. Click a vehicle to read more about it. A long train scrolls sideways.
+**Coal in your storages is your energy**, and it pays for everything. 1 t of coal is one energy. Lumber counts half, and it is used only when there is no coal.
 
-Wagons of one kind fill from the front, one resource after another, so one wagon can hold the end of the coal and the start of the iron.
+| | Energy |
+| --- | --- |
+| A storage | 200 |
+| A locomotive | [40 to 250](#locomotives-and-wagons) |
+| A running train | 1.2 to 3 a day, also while it waits at a signal. None when it is stopped or parked |
+| 1 km of track | 0.2 a day, and more [in hills](#build-in-hills-and-mountains). Laying it is free |
+
+- The bolt in the bar at the top shows your energy and how much of it you use in a day. Point at it to see how much trains brought yesterday.
+- Locomotives and storages give their full price back when you remove them.
+- Without energy all trains crawl at a quarter of their speed until coal arrives.
+
+### Storages
+
+A [freight yard](#freight-yards) on the ground of a place loads and unloads there and is free. **Anywhere else it is a storage**, also on the ground of the city. A storage holds up to 1,000 t of every good. All of them together hold your energy, wherever they are.
+
+### The city
+
+The city takes what it needs from storages within 800 m of its middle. Click it, or its people in the bar at the top, to see what it gets.
+
+| People | It needs | Tonnes a day, all goods together |
+| --- | --- | --- |
+| From 200 | Food | 15 to 50 |
+| From 1,000 | 60% food, 20% lumber, 20% bricks | 50 to 200 |
+| From 5,000 | 45% food, 15% lumber, 15% bricks, 25% steel | 200 to 500 |
+
+- It grows by up to 5% a day if it gets more than 70% of everything together. With less it shrinks by up to 3% a day. What counts is about the last 5 days.
+- To pass 1,000 or 5,000 people it must get at least 80% of every single good. Once it has passed one of them it never falls below it again.
+
+### Places
+
+| Place | Makes | From |
+| --- | --- | --- |
+| Coal mine | Coal | |
+| Farm | Food | |
+| Sawmill | Lumber | |
+| Quarry | Clay | |
+| Iron mine | Iron ore | |
+| Brick kiln | 1 t of bricks | 2 t of clay |
+| Steel mill | 1 t of steel | 1 t of coal and 1 t of iron ore |
+
+- Goods are free to take. A place makes 40 t a day at first, and a day lasts one minute.
+- **It grows while your trains take its goods away.** When it is full it stops, and slowly shrinks. Mines, farms, sawmills and quarries make at most 100 t a day. Kilns and steel mills go on growing as long as they get enough.
+- The label of a place shows what lies there and what it is waiting for. Click it for more, also for the reason why it stands there.
+
+### Locomotives and wagons
+
+| Locomotive | Price | From | Energy a day | Pulls well | Full | Empty | Full, 3% uphill |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Old steam engine | 40 | the start | 1.2 | 3 wagons | 31 km/h | 39 km/h | 11 km/h |
+| Steam engine | 120 | 1,000 people | 1.8 | 5 wagons | 37 km/h | 49 km/h | 12 km/h |
+| Heavy steam engine | 250 | 5,000 people | 3 | 8 wagons | 43 km/h | 55 km/h | 14 km/h |
+
+- **Every good has a wagon of its own.** Wagons are free, hold 20 t and weigh 8 t when empty.
+- There is no limit on wagons, but weight slows a train, above all uphill. One that is far too heavy barely moves.
+- To change a train, send it to a depot and open it.
+
+The window of a train shows it from the side, with the locomotive at the left. Under each wagon stand its goods, a bar and the tonnes. Click a vehicle to read more about it. A long train scrolls sideways.
 
 ### Routes
 
 A train visits its stops one after another and then starts again at the first. It never reverses, so it needs a depot or a turning loop at each end of its line.
 
 - **Edit route** opens the stops. Click a freight yard on the map or choose it from the list to add it. Drag a stop to move it.
+- Without other orders a train loads what a place makes, unloads what a place needs and unloads everything at a storage. What does not fit stays on the train.
 - **When loaded**: the train takes what is there and goes on after a few seconds.
 - **Full load**: it waits until every wagon for the goods it loads there is full. It can wait forever, and other trains cannot pass it. A new order sends it on.
 - **Set time**: it goes on loading for 10 to 300 seconds and leaves with what it has.
-- A waiting train repeats its trade once a second, so a mine takes the food as soon as it has coal to pay with.
 - **The last order wins.** **Go to depot** puts the route on hold and the train parks when it arrives. **Resume route** or a new route forgets the depot. The train keeps heading for the same yard if the new route has it, and otherwise starts from the first.
-
-### Trade
-
-Nothing is free, but nobody uses money. When a train unloads what a place takes, the place pays at once with what it makes.
-
-| You bring | You get | From |
-| --- | --- | --- |
-| 1 t of food | 2 t of coal, iron or scrap | Coal mine, iron mine, scrap pile or wreck |
-| 3 t of coal, iron or scrap | 1 t of steel | Steelworks |
-| 1 t of steel | 4 t of food | Farm |
-| All that the city needs for a step | A People card | [City](#the-city) |
-
-- The payment lies at your freight yard. If the train has no wagon for it, it waits there for one that has.
-- A place keeps what it takes and [works better with it](#supplies). It takes only what it can pay for. The rest stays on the train.
-- Every freight yard also stores your goods. Build one anywhere on the track to keep goods between two lines. To build with them, take them to your homestead.
-- The plots of your homestead add 4 t of food a day for nothing. Equipment and People cards make it more. If you lose everything else, you can start again with it. A day lasts one minute.
-- Scrap piles and wrecks run out and disappear.
-
-### Supplies
-
-Mines, farms and steelworks work alone, and make more while they have supplies. What you trade with them is their supply. They store up to 200 t of what they make and any amount of supplies.
-
-| Place | Alone | With supplies | Uses in a day |
-| --- | --- | --- | --- |
-| Coal mine or iron mine | 20 t | 40 t | 20 t of food |
-| Farm | 20 t | 40 t | 10 t of steel |
-| Steelworks | 4 t | 24 t | 20 t of coal and 20 t of iron or scrap |
-
-- While a place has all of its supplies it is boosted, and its panel says so in green. The panel shows what the place makes and uses in a day, how many days of boost its supplies are enough for, and what the boost needs. Hold the mouse over a supply to see what you get for it. In closer views the name on the map shows the supplies too.
-- Without supplies a place goes back to what it makes alone. While its storage is full it stops and uses nothing.
-- Equipment and People cards make a place produce more and use more supplies in the same measure.
-- In the terminal, `actors` shows `boosted`, the tonnes a day that a place makes and uses now in `makes_now_t` and `uses_now_t`, the amounts in `stock_t`, whether each supply is `used`, `missing`, `waiting` for another one or left alone because the storage is `full`, and in `supplies_last_s` the seconds it lasts at work.
-
-### The city
-
-The city grows in steps. When everything for a step has arrived it grows, gives you a People card and starts on the next step. Later steps need more kinds of goods.
-
-| Step | Food | Coal | Steel |
-| --- | --- | --- | --- |
-| 1 to 3 | 60 t | | |
-| 4 to 6 | 60 t | 60 t | |
-| 7 and later | 60 t | 60 t | 20 t |
-
-From step 11 on it also needs 20 t of black glass and from step 14 on 20 t of cold light. They come from [Rifts](#control-rifts).
-
-- Its panel shows a bar for each need and what the next step adds. Each step brings another house and more lit windows, and later more smoke.
-- The city does not trade goods that it does not need yet. They stay in your freight yard beside it. More than a step needs counts for the next one.
-- The city never shrinks. It keeps growing after you have reached the goal.
-- When a need is new, add it to the stop of a train. The orders of a stop do not change by themselves.
-
-### Trains and steel
-
-| Wagon | Carries |
-| --- | --- |
-| Open | Coal, iron, scrap, black glass, cold light and skyiron |
-| Covered | Food |
-| Flat | Steel |
-| Tank | Raw oil and ichor |
-
-- A wagon holds 20 t. A train has at most 8 wagons.
-- 100 m of track cost 1 t of steel, and more where it [cuts into a hill or lies on a bank](#build-in-hills-and-mountains). A wagon costs 5 t and a locomotive 20 t. To get another train, click a depot, add a train and give it a locomotive and wagons. The steel comes from your homestead. Whatever you remove gives it back.
-- The locomotive burns 1 t of coal every 3 km and has room for 5 t. It fills up at every stop where you have coal. Without coal it crawls at a quarter of its speed.
-- A train stays for 5 seconds at a stop and does not wait for a full load.
-
-### Contracts and cards
-
-About every ten minutes a place offers a contract, for example 80 t of food for a mine. A message tells you. Accept it in the panel of the place or in the list of contracts. Only what arrives afterwards counts, and the place still pays as usual. There is no time limit.
-
-A completed contract lets you choose one of three cards. Click a card at the left edge to pull it out, then drag it onto its target. People cards come only from cities.
-
-| Card | Drag it onto | Effect |
-| --- | --- | --- |
-| People | A place or a Rift | A place works 50% better for good. In a city, all deliveries count 50% more. A Rift gets a [station](#control-rifts). |
-| Track | A depot | 1 km of track without steel |
-| Wagons | A depot | Two wagons of a kind you choose |
-| Locomotive | A depot | One locomotive without steel |
-| Better equipment | A place | It works 30% better for good |
-| Faster trains | A depot | All trains are 15% faster |
-| Longer trains | A depot | Every train can have one more wagon |
-
-## Control Rifts
-
-> Rifts are new and **nobody has played with them yet**. All numbers are first guesses.
-
-A Rift is a piece of land where the laws of nature are broken. Its ground is torn at the edges and it has weather of its own. While nobody controls it, it only does harm.
-
-| Rift | While nobody controls it | While you control it | Supplies |
-| --- | --- | --- | --- |
-| Swift | Trains go at half speed | Trains go at double speed | Coal |
-| Changing | Coal and iron on trains become scrap | Coal becomes black glass, iron becomes skyiron, and black glass with oil on the same train becomes cold light | Food |
-| Leaden | Loaded trains go at a quarter of their speed | Hills do not slow trains | Skyiron |
-| Silent | Nothing can enter | Track can be built, and its wreck gives ichor | Black glass |
-| Twin | The way through is closed | Track that ends in the middle goes on in the middle of the other Twin Rift | Ichor |
-
-1. Drag a People card onto a Rift. A station appears at the marked place, just inside the edge.
-2. Place a freight yard on its ground and bring supplies. It uses 5 t a day and holds 100 t. For a Silent Rift the yard has to be **outside** the edge, because no train gets in without supplies.
-3. When the supplies run out, the Rift does harm again until more arrive. Trains wait in front of a closed Silent or Twin Rift and go on by themselves.
-
-- Goods change once on each trip through a Changing Rift. One trip too many turns cold light and skyiron into scrap. Black glass without enough oil becomes scrap too.
-- The **engine works** turns steel, skyiron and ichor into better locomotives. Bring the goods, click it and press **Build**. Then add the new locomotive to a train in a depot.
-- The **Wanderer** comes when a Silent Rift gets its first supplies. It gives ichor for food and moves on every 60 days. Cold light holds it for longer.
-- `F11` hides the weather or the ground of Rifts. The game stays the same.
-
-### Read the land
-
-Places stand where the land suits them. Mines and wells stand on coal, iron and oil, and farms on fertile land. Cities prefer lakes and ruins, and scrap lies on old battlefields. Click a place to read why it is there, or an empty cell to read what its ground holds. The ground itself does not show it yet. In the terminal, `actor list` shows it in `stands_on`.
-
-### Build your own places
-
-Some cells are empty. Look for the words **Empty cell** and click there to build a farm, a mine, an oil well or a steelworks with steel from your homestead. The ground is level, has room for a freight yard, and track from your homestead can reach it. A mine needs coal or iron in the ground and an oil well needs oil. The panel shows what is there. In the terminal, `cell list` and `land show` tell it in `ground`. It works like any other place of its kind. A few cells in high mountains are too wild for a place and have no sign.
 
 ## Use the bars
 
-![The bar at the bottom with the list of trains](docs/toolbar.png)
+![The bar at the bottom with the list of trains in an older version, which also had contracts](docs/toolbar.png)
 
 The whole game can be played with the mouse. Point at a button to see what it does and which key does the same. Some buttons slide out a list of smaller ones. Click the button again, the land or `Esc` to close it.
 
@@ -169,15 +114,15 @@ The whole game can be played with the mouse. Point at a button to see what it do
 | Land | [Raise, lower and smooth land](#shape-the-land) with a brush. |
 | Buildings | Freight yards and depots. |
 | Trains | All your trains and what they do. Click one to go there and open it. |
-| Contracts | All contracts. The number says how many wait for your answer. |
 | View | Rotate left and right, whole map and home. Hold a button to keep rotating. |
 
 Click a tool again or right click the land to put it down. Each block has its own color while you hold a tool.
 
 | In the bar at the top | What it does |
 | --- | --- |
-| Goods | What your homestead holds. Click one to see what lies in your freight yards. The list of steel also has your spare parts. |
-| People | Settled People cards and the goal. |
+| Energy | Your energy and what you use of it in a day. |
+| Goods | What all your storages hold together. Click one to see where it lies. |
+| People | The people of the city and how that changes in a day. Click it to open the city. |
 | Day and time | A day lasts one minute at normal speed. |
 | Play or pause, speed | Control time. |
 | Menu | New game, open, save, report a problem and options. |
@@ -201,8 +146,6 @@ Click a tool again or right click the land to put it down. Each block has its ow
 | Right drag | Move the view, with or without a tool. Dragging with the left button does the same without a tool. |
 | Middle drag | Sideways rotates the view. Up lowers the camera and down raises it, by at most 10° from the angle that belongs to the zoom. Home and whole map undo that. |
 | Wheel | Zoom towards the pointer. The camera sinks as it gets closer, from 48° above the land in wide views to 30° in the closest. The scale at the lower left shows how long 10 m, 200 m or 1 km is at this zoom. It is exact from left to right. The view is tilted, so distances up and down the screen look a quarter shorter in wide views and half as long in the closest. |
-| Click a card at the left edge | Pull it out of the deck to read it. A click elsewhere folds it back. |
-| Drag a card | Play it on what lies under it. Its edge turns green over something that accepts it and red over something that does not. Equal cards lie on one another with their number. |
 | Click on the small map | Look at that part of the land. |
 
 The keys are shortcuts and never needed.
@@ -211,13 +154,13 @@ The keys are shortcuts and never needed.
 | --- | --- |
 | `B`, `S`, `T`, `D`, `X`, `Z` | Track, signals, freight yards, depots, remove track, undo |
 | `Esc` | Right click |
-| `C` | Contracts |
+| `C` | The city |
 | `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
 | `P` | Perspective |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
 | `F1` | The look: textures or comic book |
-| `R`, `L`, `F2`, `F5` to `F7`, `F9`, `F11`, `F12` | The other options from top to bottom, except when contour lines show. `L` steps through versions of their look |
+| `R`, `L`, `F2`, `F5` to `F7`, `F9`, `F12` | The other options from top to bottom, except when contour lines show. `L` steps through versions of their look |
 
 The meter in the lower left corner shows frames per second, the time for one frame and the time the graphics card needs for it.
 
@@ -240,7 +183,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 
 | Command | Behavior |
 | --- | --- |
-| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--hills`, `--ravines`, `--lakes`, `--craters` and `--rifts` are `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
+| `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--hills`, `--ravines`, `--lakes` and `--craters` are `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
 | `report write FILE`, `report show FILE` | Write a report about a problem or read one. `world load` opens the game inside a report. |
 | `track build X Y X2 Y2` | Lay track in whole metres. From a junction it can [mirror the tracks](#lay-track) that join there. |
@@ -248,10 +191,10 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `track curve X Y X2 Y2 X3 Y3` | Lay a bend of 90 degrees along two guiding lines, from the start to the corner and from there to the end. |
 | `track beside X Y X2 Y2` | Lay track beside existing track, between two places next to it. |
 | `track double straight\|curve ...` | Lay two tracks at once. The points are those of `track straight` and `track curve`. |
-| `track preview [straight\|curve] X Y X2 Y2 [X3 Y3]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs, how fast a full train is there, how deep it lies in a cutting or how high on a bank, and the price. For free track it also lists the mirror images that could start there. |
+| `track preview [straight\|curve] X Y X2 Y2 [X3 Y3]` | Check track without placing it. Shows its tightest and widest radius, how much it climbs, how fast a full train is there, how deep it lies in a cutting or how high on a bank, and the energy it uses in a day. For free track it also lists the mirror images that could start there. |
 | `land show X Y` | Show the height of the land and its natural height, whether it was made level when the world was created, whether it is rock or water, how easy the natural land is to build on, and on whose ground it is. |
 | `land higher\|lower\|smooth X Y [SIZE]` | [Shape the land](#shape-the-land) with one step of a round brush that is 30, 60 or 120 m wide. Without a size it is 60. |
-| `land check higher\|lower\|smooth X Y [SIZE]` | Show how much earth that would move, the price and why it cannot be done. |
+| `land check higher\|lower\|smooth X Y [SIZE]` | Show how much earth that would move, the energy it uses in a day and why it cannot be done. |
 | `track list`, `track undo` | List track or remove the latest piece. |
 | `track remove X Y [X2 Y2]` | Remove the part of track at a place, or only the stretch between two places. |
 | `track check X Y [X2 Y2]` | Show what would be removed and why it cannot be. |
@@ -264,39 +207,37 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `yard check X Y` | Show what `yard add` would build and on which tracks trains could stop, without building it. |
 | `yard list` | List all freight yards with the goods there and their tracks, and why trains cannot stop on some. |
 | `road list` | List the [old roads](docs/GAME_DESIGN.md#old-roads) with their ends, length and condition. |
-| `debug goods` | Only for testing: put 100 t of every resource into your homestead. The **Test** button in the bar at the top does the same. |
-| `rift list`, `cell list` | Show the [Rifts](#control-rifts) with what they do and need, or all cells of the world. |
-| `place build KIND CELL` | [Build a place](#build-your-own-places) in an empty cell. |
-| `engine list`, `engine build skyiron\|ichor` | Show what the engine works can build, or order it. |
-| `actor list` | Show what every place takes, gives, makes and stores. |
-| `contract list`, `contract accept N` | Show the contracts or take one. |
-| `card list`, `card take N` | Show the cards or choose one of the three on offer. |
-| `card play N depot D [open\|covered\|flat\|tank]`, `card play N actor A`, `card play N rift R` | Play a card on its target. The card Wagons needs their kind. |
+| `debug goods` | Only for testing: put 100 t of every resource into your first storage. The **Test** button in the bar at the top does the same. |
+| `cell list` | Show all cells of the world with their corners. |
+| `place list` | Show what every place makes and takes, what lies there and why it stands there. |
+| `city show` | Show the people of the city, what it needs and gets, and what the next checkpoint waits for. |
+| `engine list` | Show the locomotives with their power, speed, price and the people they need. |
 | `train create DEPOT` | Create an empty train in a depot. |
-| `train attach N locomotive\|skyiron\|ichor\|open\|covered\|flat\|tank [COUNT]`, `train detach ...` | Change a train parked in a depot. |
+| `train engine N oldsteam\|steam\|heavysteam\|none` | Buy, replace or sell the locomotive of a train parked in a depot. |
+| `train attach N GOODS [COUNT]`, `train detach N GOODS [COUNT]` | Add or take off wagons for a resource, for example `train attach 1 coal 3`. |
 | `train route N [STOP STOP ...]` | Give a train the stops it visits again and again. `2-food+coal` unloads food and loads coal at yard 2, and `2` alone means its usual orders. `@full` at the end waits for a full load and `@30` for 30 seconds. The train starts at once. Without stops the route is deleted. |
 | `train send N DEPOT` | Send a train to a depot. Its route is on hold. |
 | `train stop N`, `train start N` | Brake to a stop, or start and continue. A train that was sent to a depot goes back to its route. |
 | `train remove N` | Take a train off the map. |
 | `train list` | Show each train, its speed and blocks, and what it waits for. |
-| `train show N` | Show each vehicle of a train: the coal of the locomotive and the goods in each wagon. |
+| `train show N` | Show each vehicle of a train: the locomotive and the goods in each wagon. |
 | `route find X Y X2 Y2 [--towards X3 Y3]` | Show the shortest way for a train that only moves forward. |
 | `simulation run TICKS` | Advance the clock. 20 ticks are one second. |
 | `map render [X Y WIDTH]` | Draw the map. Old roads are drawn with `-`, also where they have faded. |
 | `map buildable [X Y WIDTH]` | Draw [how easy the land is to build on](#see-where-you-can-build), from 0 for rock and water to 9 for level land. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 27. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 32. Older formats are rejected while the game is in early development.
 
 ## Freight yards
 
-Trains load and unload in freight yards. A yard is 80 m long and 45 m wide, holds your goods and trades with the place on whose ground its middle stands. That ground reaches about 200 m on level land, less far uphill, and never across water or rock. It needs nearly level ground.
+Trains load and unload in freight yards. A yard is 80 m long and 45 m wide, and serves the place on whose ground its middle stands. Without a place it is a [storage](#storages). That ground reaches about 200 m on level land, less far uphill, and never across water or rock. It needs nearly level ground.
 
 - Place it beside a track. The goods lie on the side where you point, and the other side has room for three tracks.
 - Trains stop on every track that enters at one short end of the yard and leaves at the other. There may be no junctions inside. Lay these tracks like any other, before or after the yard.
 - A pale loading floor and a striped board at each end show where trains stop. If they are missing, click the yard to read why.
 - A route names the yard and not a track. The train takes the shortest free way to any track in it.
-- Lines that never touch can use the same yard and share its goods.
-- A yard costs nothing. It can be removed once it is empty and no route uses it.
+- Lines that never touch can use the same yard.
+- A yard that serves a place costs nothing and a storage 200 energy. It can be removed when no route uses it, and a storage only when it is empty. The last storage stays.
 
 ## Lay track
 
@@ -357,7 +298,7 @@ The limits are options of `world create`.
 
 ![Mountains in the comic look, with colors of older versions](docs/mountains.jpg)
 
-The shape of the land is the puzzle of every line. **A short steep line is cheap but slow. A level one costs steel or a detour.**
+The shape of the land is the puzzle of every line. **A short steep line is cheap but slow. A level one costs energy every day or a detour.**
 
 Gentle hills up to 30 m high lie on the plain, and the level land between them makes natural routes. Choose how many a new world has with `world create --hills none`, `few`, `medium` or `many`. About 100, 65, 40 or 12% of the plain stays level. Without the option a new world has a medium amount. Lakes lie on the level land.
 
@@ -373,7 +314,7 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 
 **Contour lines** are gray and show the height of the land you can build on. A thin line stands for every 2 m and a bold one for every 10 m. The closer they are, the steeper the land. Where thin lines are less than about 29 m apart, the land is steeper than the 7% that track may climb, so cross it at an angle or let the track cut into it. Dashed lines lie below the plain, in craters and ravines. The plain, rock, cuttings and banks have none. Wide views show only the bold lines. They show while you hold a tool. The options keep them on or off. `L` steps through five versions of gray and width, and shows the lines if they are hidden. `land show X Y` tells the exact height of one place in the terminal.
 
-**Region lines** are pale and divide the land into its regions, which the terminal calls cells. Each place has a region of its own, and others are empty or a Rift. The sides are straight and the lines follow the hills. A Rift has a dark crack instead. Switch the lines with `F12` or in the options. `cell list` tells the corners in the terminal.
+**Region lines** are pale and divide the land into its regions, which the terminal calls cells. Each place has a region of its own, and others are empty. The sides are straight and the lines follow the hills. Switch the lines with `F12` or in the options. `cell list` tells the corners in the terminal.
 
 ![A train on a line over a hill, with cuttings and banks](docs/hills.jpg)
 
@@ -381,9 +322,9 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 - An end in open ground lies on the land. An end that joins other track takes the height of that track.
 - Between its ends, track may lie at most 6 m below or above the land. The cutting or bank appears by itself, and the land comes back when you remove the track.
 - Short pieces follow the land more closely than one long piece.
-- **Digging costs steel.** Every metre of depth or height adds 50% to the price of the track, and the first metre is free. 100 m of track 3 m deep cost 2 t. Removing the track gives everything back.
-- **Climbing slows trains.** A full train loses 10% of its top speed for each 1% of slope and an empty one 5%. It never drops below 10%. Downhill it keeps its normal speed. The slope is measured from the front to the rear of the train, so a long train hardly notices a short bump.
-- While you build, the text at the lower left shows the climb, how fast a full train is there and the steel for earthworks. The panel of a train shows its speed and slope.
+- **Digging costs energy.** Every metre of depth or height adds 50% to the energy that the track uses every day, and the first metre is free. 100 m of track 3 m deep use as much as 200 m on level land.
+- **Climbing slows trains**, and heavy trains with a weak locomotive most of all. It never drops below 1 m/s. Downhill a train is up to one and a half times as fast as on level land and needs longer to brake. The slope is measured from the front to the rear of the train, so a long train hardly notices a short bump.
+- While you build, the text at the lower left shows the climb, how fast a full train is there and how much track the earthworks count as. The panel of a train shows its speed and slope.
 - A depot stands level and costs nothing.
 - Track cannot cross other track, also not at another height. There are no tunnels or bridges yet.
 
@@ -411,9 +352,9 @@ For example, hold **Higher** over the low side of a slope for a few seconds. The
 
 - No land gets more than 6 m higher or lower than nature made it. Track on shaped land keeps to the same limit.
 - Rock, lakes and land at track and freight yards stay as they are. The rest below the brush still moves.
-- **The whole ground of a place is protected**, also that of your homestead. Lines show its border while you hold a brush. A freight yard that serves a place has to stand on that ground, so find a level spot for it there.
-- Every 2,000 m³ of earth cost 1 t of steel. Your homestead pays, and the brush stops when it has no steel left.
-- To undo a hill, lower it again. Land that gets closer to its natural height gives the steel back.
+- **The whole ground of a place is protected**. Lines show its border while you hold a brush. A freight yard that serves a place has to stand on that ground, so find a level spot for it there.
+- Shaping is free, but 20,000 m³ of moved earth use as much energy every day as 1 km of track.
+- To undo a hill, lower it again. Land at its natural height uses nothing.
 
 In the terminal each `land higher`, `land lower` or `land smooth` is one step, and `land check` shows what it would do. See `examples/shaped-land.rail`.
 
@@ -580,13 +521,13 @@ Trains only move forward. `route find` therefore never reverses. In the [turning
 
 A train belongs to a depot, which stands at an open end of track. Give the train a locomotive and any number of wagons, then send it to another depot or give it a route between freight yards. The [example](examples/two-trains.rail) runs two trains past each other.
 
-- The locomotive reaches 36 km/h in 20 seconds and stops within 50 m. In the complete game its top speed is 72 km/h. Each vehicle takes up 13 m.
+- How fast a train is follows from [its locomotive](#locomotives-and-wagons), its weight and the slope. In worlds without `--game` no train exceeds 36 km/h. Each vehicle takes up 13 m.
 - A train asks for the block behind a signal at the last moment it can still brake. If the block is occupied, it stops at the signal.
 - At a junction it takes the shortest way whose next block is free and occupies that block at once. If there is none, it waits before the junction.
 - With a route, a train stops in each freight yard and then goes on to the next. It turns round in any depot on the way.
 - A block is free once the last wagon has left it. When several trains want one block, the lowest number gets it.
 - If the way to the destination is gone, the train stops and reports `lost`. Use `train start` once there is a way again.
-- If a block is shorter than the braking distance, a train can pass a red signal. Trains that touch have crashed. They stay on the track until you remove them.
+- If a block is shorter than the braking distance, a train can pass a red signal. From 31 km/h it needs about 40 m, but an empty train that runs downhill can need 260 m. Trains that touch have crashed. They stay on the track until you remove them.
 - Trains can block each other. Remove one to clear the way.
 
 ## Build without playing

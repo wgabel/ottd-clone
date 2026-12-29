@@ -23,39 +23,21 @@ internal static class Placement
 {
     // Side of the square that holds all actors, in metres.
     public const int Region = 8000;
-    // How much the land below the middle of a place may differ in height, and how much less it may below a station. Then how deep below
+    // How much the land below the middle of a place may differ in height. Then how deep below
     // the plain it may lie, and how far around it the land is asked, in metres. The ground below places is made level when the world is created.
-    private const int Uneven = 9, StationUneven = 4, Deepest = -6, Around = 120;
+    private const int Uneven = 9, Deepest = -6, Around = 120;
     // Land that rises higher above the plain is a mountain, also where it is green. Only ground works bring places there.
     private const int Highest = 40;
     private static bool Low(LandPoint at, double plain) => at.Usable && at.Height - plain is >= Deepest and <= Highest;
-    // The homestead comes first and the coal mine that the old track leads to second.
-    public static readonly ActorKind[] Usual = [ActorKind.Homestead, ActorKind.CoalMine, ActorKind.Steelworks, ActorKind.Farm, ActorKind.City,
-        ActorKind.IronMine, ActorKind.Steelworks, ActorKind.CoalMine, ActorKind.IronMine, ActorKind.Farm, ActorKind.ScrapPile, ActorKind.ScrapPile, ActorKind.Wreck];
-    // Only worlds with Rifts have a use for these.
-    public static readonly ActorKind[] Strange = [ActorKind.OilWell, ActorKind.EngineWorks];
+    // The city comes first and the coal mine that the old track leads to second. The first place of each kind stands close to the city.
+    public static readonly ActorKind[] Kinds = [ActorKind.City, ActorKind.CoalMine, ActorKind.Farm, ActorKind.Sawmill, ActorKind.Quarry, ActorKind.BrickKiln, ActorKind.IronMine, ActorKind.Steelworks,
+        ActorKind.CoalMine, ActorKind.Farm, ActorKind.Quarry, ActorKind.IronMine, ActorKind.Sawmill, ActorKind.BrickKiln, ActorKind.Steelworks, ActorKind.Farm, ActorKind.CoalMine];
 
-    public static ActorState New(int id, ActorKind kind, int x, int y)
-    {
-        var recipe = Industry.RecipeOf(kind);
-        return new(id, kind, x, y, [.. Industry.Resources.Select(r => recipe.Gives == r ? recipe.Start * Industry.Tonne : 0)], 0, 0, 0, [.. Industry.Resources.Select(_ => 0L)]);
-    }
-
-    // Whether the ground below a place is as good as level.
-    public static bool Level(Relief land, int x, int y)
-    {
-        var (low, high) = (double.MaxValue, double.MinValue);
-        for (int dy = -30; dy <= 30; dy += 15)
-            for (int dx = -30; dx <= 30; dx += 15)
-                if (land.At(x + dx, y + dy) is var at) (low, high) = (Math.Min(low, at.Usable ? at.Height : -1000), Math.Max(high, at.Height));
-        return high - low <= 1.5;
-    }
+    public static ActorState New(int id, ActorKind kind, int x, int y) => new(id, kind, x, y,
+        [.. Industry.Resources.Select(r => Industry.RecipeOf(kind) is { Raw: true } raw && raw.Gives == r ? Industry.StartStock * Industry.Tonne : 0)], kind == ActorKind.City ? 0 : Industry.LeastRate * Industry.Tonne);
 
     // Whether a place can stand here, on the plain or on a hill. Its own ground climbs gently, and yards and track can be built around it.
-    public static bool Fits(Relief land, int x, int y) => Fits(land, x, y, Uneven);
-    // The same for nearly level ground.
-    public static bool Flat(Relief land, int x, int y) => Fits(land, x, y, StationUneven);
-    private static bool Fits(Relief land, int x, int y, int uneven)
+    public static bool Fits(Relief land, int x, int y)
     {
         if (land.IsEmpty) return true;
         // Most places fail here. Single corners of the land are quick to ask, and the exact answer follows below.
@@ -79,7 +61,7 @@ internal static class Placement
         bool Near(double height, double more)
         {
             (low, high) = (Math.Min(low, height), Math.Max(high, height));
-            return low - plain >= Deepest - more && high - low <= uneven + more;
+            return low - plain >= Deepest - more && high - low <= Uneven + more;
         }
     }
 }

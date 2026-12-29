@@ -6,7 +6,7 @@ namespace Transport.Simulation;
 // Answers where track could lead in a new world, and finds the easiest place for a pass where it could not.
 //
 // It asks the land only every 40 m and looks at the average height of the land around each point, because track lies in cuttings
-// and on banks. From the homestead it spreads out over all points that track can climb to. So one pass over the grid tells for
+// and on banks. From the city it spreads out over all points that track can climb to. So one pass over the grid tells for
 // the whole world what can be reached. It is an estimate: single tracks still have to be planned by the player.
 internal sealed class Access
 {
@@ -110,33 +110,23 @@ internal sealed class Access
         return through || i == 0 || j == 0 || !Solid(b * side + at % side) && !Solid(at / side * side + a) ? b * side + a : -1;
     }
 
-    // The cell of every point, for walls.
-    private int[] owners = [];
-    public void Divide(Cells cells)
-    {
-        owners = new int[side * side];
-        Parallel.For(0, side, j => { for (int at = j * side; at < (j + 1) * side; at++) owners[at] = cells.At(X(at), Y(at)); });
-    }
-
-    // Spreads out from a place. Walls names cells that nobody can cross, once the grid is divided.
-    public bool[] Spread(double x, double y, Func<int, bool>? walls = null)
+    // Spreads out from a place.
+    public void SpreadFrom(double x, double y)
     {
         var found = new bool[side * side];
         var queue = new Queue<int>();
         foreach (int at in Around(x, y, 60)) if (Open(at)) { found[at] = true; queue.Enqueue(at); }
         while (queue.TryDequeue(out int at))
             for (int way = 0; way < Ways.Length; way++)
-                if (Next(at, way, false) is >= 0 and var next && !found[next] && Open(next) && Math.Abs(average[next] - average[at]) <= Steepest * Ways[way].Metres && walls?.Invoke(owners[next]) != true)
+                if (Next(at, way, false) is >= 0 and var next && !found[next] && Open(next) && Math.Abs(average[next] - average[at]) <= Steepest * Ways[way].Metres)
                 {
                     found[next] = true;
                     queue.Enqueue(next);
                 }
-        return found;
+        reached = found;
     }
 
-    public void SpreadFrom(double x, double y) => reached = Spread(x, y);
-    public bool Reaches(double x, double y) => Reaches(reached, x, y);
-    public bool Reaches(bool[] found, double x, double y) => Around(x, y, 60).Any(at => found[at]);
+    public bool Reaches(double x, double y) => Around(x, y, 60).Any(at => reached[at]);
 
     private IEnumerable<int> Around(double x, double y, double radius)
     {

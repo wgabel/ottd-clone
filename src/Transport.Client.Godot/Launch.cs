@@ -22,7 +22,7 @@ public partial class Main
         static float Number(string text) => float.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
         uint? seed = After("--seed") is { } given ? uint.Parse(given) : null;
         // What new worlds are like: --mountains flat, low, medium or tall, and none, few, medium or many for the others.
-        (mountains, hills, ravines, lakes, craters, riftAmount) = (After("--mountains") ?? mountains, After("--hills") ?? hills, After("--ravines") ?? ravines, After("--lakes") ?? lakes, After("--craters") ?? craters, After("--rifts") ?? riftAmount);
+        (mountains, hills, ravines, lakes, craters) = (After("--mountains") ?? mountains, After("--hills") ?? hills, After("--ravines") ?? ravines, After("--lakes") ?? lakes, After("--craters") ?? craters);
 
         // For pictures of ravines: --cliffs and limestone, basalt, slate, oxide or plain. The view opens at one of them.
         if (After("--cliffs") is { } rocks) Cliffs.Texture = rocks;
@@ -62,14 +62,12 @@ public partial class Main
         }
         // For pictures of the window of a train: --train N.
         if (After("--train") is { } shown) inspector.Choose(int.Parse(shown), null);
-        // For pictures of other windows: --window actor, rift or cell and its number.
+        // For pictures of other windows: --window actor or yard and its number.
         int window = Array.IndexOf(args, "--window");
         if (window >= 0)
         {
             int number = int.Parse(args[window + 2]);
-            if (args[window + 1] == "rift") inspector.Choose(null, null, rift: number);
-            else if (args[window + 1] == "cell") inspector.Choose(null, null, cell: number - 1);
-            else inspector.Choose(null, null, number);
+            if (args[window + 1] == "yard") inspector.Choose(null, null, null, number); else inspector.Choose(null, null, number);
         }
         // For pictures of one place: --view X Z HEIGHT.
         int view = Array.IndexOf(args, "--view");

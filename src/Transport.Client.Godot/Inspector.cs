@@ -15,9 +15,6 @@ internal partial class Inspector : PopupWindow
     public int? Train { get; private set; }
     public int? Actor { get; private set; }
     public int? Yard { get; private set; }
-    public int? Rift { get; private set; }
-    // The position of an empty cell.
-    public int? Cell { get; private set; }
     // The route that the player edits, until the train gets it. One of its stops is open and shows its cargo, and one can
     // be held by the mouse.
     private readonly List<Stop> plan = [];
@@ -46,12 +43,12 @@ internal partial class Inspector : PopupWindow
     public override void _Ready() => Closed += () => Choose(null, null);
     public override void _ExitTree() { if (!vehicles.IsInsideTree()) vehicles.Free(); }
 
-    public void Choose(int? train, int? depot, int? actor = null, int? yard = null, int? rift = null, int? cell = null)
+    public void Choose(int? train, int? depot, int? actor = null, int? yard = null)
     {
-        (Train, Depot, Actor, Yard, Rift, Cell, sure, built, scrolled) = (train, depot, actor, yard, rift, cell, false, "", 0);
+        (Train, Depot, Actor, Yard, sure, built, scrolled) = (train, depot, actor, yard, false, "", 0);
         vehicles.Reset();
         StopPicking();
-        if (train == null && depot == null && actor == null && yard == null && rift == null && cell == null) Close();
+        if (train == null && depot == null && actor == null && yard == null) Close();
     }
 
     // Goes back from editing the route or choosing a depot, without an order. Returns whether there was anything to leave.
@@ -84,17 +81,16 @@ internal partial class Inspector : PopupWindow
             if (train.Mode == TrainMode.Crashed) StopPicking();
             bool parked = train.Depot != null && train.Mode != TrainMode.Running;
             int[] others = [.. railway.Depots.Where(d => d.Id != train.Depot || !parked).Select(d => d.Id)];
-            var stops = railway.Yards.Select(s => (s.Id, Name: $"Yard {s.Id} {railway.ActorAt(s)?.Kind.Title() ?? "Storage"}")).ToArray();
+            var stops = railway.Yards.Select(s => (s.Id, Name: NameOf(s))).ToArray();
             plan.RemoveAll(s => stops.All(o => o.Id != s.Yard));
-            int steel = parked ? railway.SteelAtHand : 0;
-            string spare = $"{string.Join(',', railway.Industry.SpareEngines)} {string.Join(',', railway.Industry.SpareWagons)} {steel / Railway.WagonSteel}";
-            Rebuild($"train {id} {train.Mode} {train.Depot} {train.Destination} {train.Next} {train.Engine} {string.Join(',', train.Cars)} {sure} {string.Join(',', others)} {string.Join(',', train.Route.Select(Session.TextOf))} {PicksDepot} {PicksYards} {string.Join(',', plan.Select(Session.TextOf))} {open} {held} {string.Join(',', stops)} {(parked ? spare : "")}",
-                () => BuildTrain(train, parked, others, stops, steel));
+            string shop = !parked ? "" : string.Join(',', Railway.EngineKinds.Select(k => railway.Unlocked(k) && railway.Energy >= Railway.EngineOf(k).Price));
+            Rebuild($"train {id} {train.Mode} {train.Depot} {train.Destination} {train.Next} {train.Engine} {string.Join(',', train.Cars)} {sure} {string.Join(',', others)} {string.Join(',', train.Route.Select(Session.TextOf))} {PicksDepot} {PicksYards} {string.Join(',', plan.Select(Session.TextOf))} {open} {held} {string.Join(',', stops)} {shop}",
+                () => BuildTrain(train, parked, others, stops));
             var (now, more) = Doing(train, trains, stops, paused);
             Write(doing, now);
             Write(detail, more);
             detail.Visible = more != "";
-            Write(status, string.Concat(train.Rifts.Select(id => railway.RiftWith(id)!).Select(r => $"In {r.Kind.Title()} {r.Id}. {(railway.StageOf(r) == RiftStage.Controlled ? r.Kind.Gain() : r.Kind.Harm())}\n")) + Describe(train, railway.Rules.Industry));
+            Write(status, Describe(train));
             status.Visible = status.Text != "" && !PicksYards && !PicksDepot;
             vehicles.Display(train, railway.Rules.Industry);
         }
@@ -108,288 +104,83 @@ internal partial class Inspector : PopupWindow
         else if (Actor is { } place)
         {
             if (railway.Industry.Find(place) is not { } actor) { Choose(null, null); return; }
-            Contract[] contracts = [.. railway.Industry.Contracts.Where(c => c.Actor == place && c.Stage != ContractStage.Completed)];
-            string orders = Industry.RecipeOf(actor.Kind).Builds ? string.Join(',', Industry.EngineKinds.Select(k => $"{railway.Industry.WhyNotEngine(k)} {railway.Industry.SpareEngines[(int)k]}")) : "";
-            string strange = Industry.RecipeOf(actor.Kind).Stores ? string.Join(',', actor.Stock.Select(s => s > 0)) : "";
-            Rebuild($"actor {place} {actor.Size} {orders} {strange} {string.Join(',', contracts.AsEnumerable())}", () => BuildActor(actor, contracts));
-            status.Text = Describe(actor);
-            status.Visible = status.Text != "";
+            Rebuild($"actor {place} {railway.Industry.City?.Stage}", () => BuildActor(actor));
             foreach (var follow in live) follow(actor);
-        }
-        else if (Rift is { } torn)
-        {
-            if (railway.RiftWith(torn) is not { } rift) { Choose(null, null); return; }
-            var stage = railway.StageOf(rift);
-            Rebuild($"rift {rift} {stage}", () => BuildRift(rift, stage));
-        }
-        else if (Cell is { } empty)
-        {
-            if (empty >= railway.Cells.All.Length || railway.Industry.Actors.FirstOrDefault(a => (a.X, a.Y) == (railway.Cells.All[empty].SpotX, railway.Cells.All[empty].SpotY)) is not null) { Choose(null, null); return; }
-            Rebuild($"cell {empty} {string.Join(',', Industry.Plans.Select(p => railway.WhyNotPlace(p.Kind, empty)))}", () => BuildCell(empty));
         }
         else if (Yard is { } here)
         {
             if (railway.YardWith(here) is not { } yard) { Choose(null, null); return; }
             var goods = railway.GoodsAt(yard);
-            string name = railway.ActorAt(yard)?.Kind.Title() ?? "Storage";
+            var owner = railway.PlaceOf(yard);
+            string name = owner?.Kind.Title() ?? "Storage";
             int stops = railway.Map.YardTracks.Count(t => t.Yard == here);
             string tracks = stops > 0 ? $"Trains stop on {stops} {(stops == 1 ? "track" : "tracks")}" :
                 $"Trains cannot stop here. {railway.Map.UnservedTracks.FirstOrDefault(t => t.Yard == here)?.Problem ?? "Lay track from one end of the yard to the other"}";
-            Rebuild($"yard {here} {name} {tracks} {string.Join(',', goods)}", () => BuildYard(yard, name, tracks, goods));
+            Rebuild($"yard {here} {name} {tracks} {string.Join(',', goods)}", () => BuildYard(yard, owner, tracks, goods));
         }
     }
 
-    // What the Rift does, what it could do and what its station needs.
-    private void BuildRift(Rift rift, RiftStage stage)
-    {
-        (Title, Subtitle, Image) = (rift.Kind.Title(), $"Rift {rift.Id}{(rift.Twin is { } twin ? $", joined to Rift {twin}" : "")}", "miner");
-        var supply = Industry.RecipeOf(Railway.StationOf(rift.Kind)).Supplies[0][0];
-        Line("State").AddChild(new Label { Text = stage switch { RiftStage.Raw => "Nobody controls it", RiftStage.Empty => "No supplies left", _ => "Controlled" } });
-        Body.AddChild(Text(stage == RiftStage.Controlled ? rift.Kind.Gain() : rift.Kind.Harm()));
-        Body.AddChild(Ui.Rule());
-        if (stage != RiftStage.Controlled)
-        {
-            Body.AddChild(Ui.Label(Ui.Note, "While it is controlled"));
-            Body.AddChild(Text(rift.Kind.Gain()));
-        }
-        var row = Row();
-        row.AddChild(new Label { Text = "The station uses" });
-        row.AddChild(new PictureView(supply));
-        row.AddChild(new Label { Text = $"{Industry.StationUse} t of {supply.Name()} a day" });
-        if (rift.Station is { } station) Button(Row(), "Open station", "Show the supplies of the station", () => Choose(null, null, station));
-        else Body.AddChild(Text("Drop a People card on this Rift to build a station at the marked place. A freight yard beside it brings supplies."));
-        // Trains that wait at the edge could never bring them inside.
-        if (rift.Kind == RiftKind.Silent && stage != RiftStage.Controlled) Body.AddChild(Text("Build the yard outside the Rift. No train gets in without supplies."));
-        if (rift.Kind == RiftKind.Twin && stage != RiftStage.Raw) Body.AddChild(Text("Let track end below the ring in the middle of both Rifts. It goes on from one to the other."));
+    private string NameOf(Yard yard) => $"{railway.PlaceOf(yard)?.Kind.Title() ?? "Storage"} {yard.Id}";
 
-        static Label Text(string words) => new() { Text = words, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new(300, 0) };
-    }
-
-    // What the player can build in an empty cell.
-    private void BuildCell(int cell)
+    // What stands there and what it does. The city tells about its people and its needs instead.
+    private void BuildActor(ActorState a)
     {
-        (Title, Subtitle, Image) = ("Empty cell", $"Cell {cell + 1}", "miner");
-        Body.AddChild(Ui.Label(Ui.Strong, railway.Industry.GroundAt(railway.Cells.All[cell].SpotX, railway.Cells.All[cell].SpotY)));
-        Body.AddChild(Ui.Label(Ui.Note, "Build a place of your own here"));
-        foreach (var (kind, steel) in Industry.Plans)
-        {
-            string? why = railway.WhyNotPlace(kind, cell);
-            var row = Line(kind.Title());
-            row.AddChild(new PictureView(Resource.Steel));
-            row.AddChild(new Label { Text = $"{steel} t" });
-            Button(row, "Build", why ?? "It works like every other place of its kind", () => Order(["place", "build", kind.ToString().ToLowerInvariant(), $"{cell + 1}"])).Disabled = why != null;
-        }
-    }
-
-    // A station shows how much it has and what the Rift does.
-    private void BuildStation(ActorState a, Recipe recipe)
-    {
-        var supply = recipe.Supplies[0][0];
-        Bar($"{supply.Title()} in store", supply, Industry.StationRoom, now => now.Stock[(int)supply] / (double)Industry.Tonne, $"The station uses {recipe.Keeps} t a day and takes no more than this");
-        var state = Ui.Label(Ui.Note, "");
-        Body.AddChild(state);
-        live.Add(now =>
-        {
-            double days = now.Stock[(int)supply] / (double)Industry.Tonne / recipe.Keeps;
-            Write(state, days > 0 ? $"The Rift is controlled for {days:0.0} days" : "The Rift is out of control until supplies arrive");
-        });
-        if (recipe.Gives is { } gives) Bar($"{gives.Title()} ready", gives, Industry.Storage, now => now.Stock[(int)gives] / Industry.Tonne, "What the wreck has given so far. Bring supplies and take it");
-        if (railway.Rifts.FirstOrDefault(r => r.Station == a.Id) is { } rift) Button(Row(), $"Show {rift.Kind.Title()}", "What this Rift does", () => Choose(null, null, rift: rift.Id));
-    }
-
-    // Goods that wait at the engine works, and the locomotives that they can become.
-    private void BuildWorks(Recipe recipe)
-    {
-        foreach (var deal in recipe.Deals) Pair($"{deal.Takes.Title()} here", now => $"{now.Stock[(int)deal.Takes] / Industry.Tonne} t");
-        foreach (var kind in Industry.EngineKinds)
-        {
-            var price = Industry.PriceOf(kind);
-            if (price.IsEmpty) continue;
-            Body.AddChild(Ui.Rule());
-            int spare = railway.Industry.SpareEngines[(int)kind];
-            string? why = railway.Industry.WhyNotEngine(kind);
-            var build = Button(Line($"{kind.Title()}{(spare > 0 ? $"   ({spare} spare)" : "")}"), "Build", why ?? "It joins your spare parts. Add it to a train in a depot", () => Order(["engine", "build", kind.ToString().ToLowerInvariant()]));
-            build.Disabled = why != null;
-            Body.AddChild(Ui.Label(Ui.Note, kind.Effect()));
-            var row = Row();
-            foreach (var (resource, tonnes) in price)
-            {
-                row.AddChild(new PictureView(resource));
-                row.AddChild(new Label { Text = $"{tonnes} t {resource.Name()}" });
-            }
-        }
-    }
-
-    // When the Wanderer goes, and what holds it.
-    private void BuildWanderer()
-    {
-        Pair("Moves on in", _ => $"{railway.Industry.WandererLeavesIn / (double)Industry.TicksPerDay:0.0} days");
-        Pair("Cold light brought", now => $"{now.Stock[(int)Resource.ColdLight] / Industry.Tonne} / {railway.Industry.HoldCost} t");
-        Body.AddChild(Ui.Label(Ui.Note, $"Enough cold light holds it for {Industry.HoldDays} days more"));
-        Pair("Goes next to", _ => railway.Industry.WandererNext == null ? $"known {Industry.WandererSeen} days before" : "the marked place");
-    }
-
-    // What it makes or needs, then what it swaps, then its contracts.
-    private void BuildActor(ActorState a, Contract[] contracts)
-    {
-        var recipe = Industry.RecipeOf(a.Kind);
-        (Title, Subtitle, Image) = (a.Kind.Title(), recipe.Grows ? $"Growth step {a.Size}" : "", recipe.Grows ? "city" : "miner");
+        if (Industry.RecipeOf(a.Kind) is not { } recipe) { BuildCity(); return; }
+        (Title, Subtitle, Image) = (a.Kind.Title(), "", "miner");
         if (railway.Industry.ReasonFor(a) is { } reason) Body.AddChild(Ui.Label(Ui.Note, reason));
-        foreach (var need in Industry.NeedsOf(a))
-            Bar(need.Resource.Title(), need.Resource, need.Tonnes, now => now.Fed[(int)need.Resource] / 100.0,
-                $"The city needs {need.Tonnes} t of {need.Resource.Name()} to grow. It grows when every bar is full, and that makes a People card");
-        if (recipe.Grows)
+        var state = Ui.Label(Ui.Strong, "");
+        Body.AddChild(state);
+        live.Add(now => Write(state, Industry.WorkOf(now) switch
         {
-            var missing = Ui.Label(Ui.Strong, "");
-            Body.AddChild(missing);
-            live.Add(now => Write(missing, string.Join(" and ", Industry.NeedsOf(now).Select(n => (n, Left: n.Tonnes - now.Fed[(int)n.Resource] / 100.0)).Where(m => m.Left > 0)
-                .Select(m => $"{m.Left:0.#} t of {m.n.Resource.Name()}")) + " to grow"));
-        }
-        else if (recipe.Stores)
-        {
-            foreach (var r in Industry.Resources) if (r <= Resource.Scrap || a.Stock[(int)r] > 0) Pair(r.Title(), now => $"{now.Stock[(int)r] / Industry.Tonne} t");
-            Pair("Food grown here", now => $"{recipe.PerDay * Industry.WorkPercent(now) / 100.0:0.#} t/day");
-            Body.AddChild(Ui.Rule());
-            Body.AddChild(Ui.Label(Ui.Note, "Pays for all that you build. Trains fill it through a freight yard on its ground"));
-        }
-        else if (recipe.Keeps > 0) BuildStation(a, recipe);
-        else if (recipe.Builds) BuildWorks(recipe);
-        else if (recipe.Gives is { } gives)
-        {
-            if (recipe.Lasts)
-            {
-                BuildProduction(gives);
-                if (recipe.FromSupplies > 0) BuildConsumption(recipe);
-                if (recipe.Roams) BuildWanderer();
-            }
-            else Pair($"{gives.Title()} left", now => $"{now.Stock[(int)gives] / Industry.Tonne} t");
-        }
-        status = new();
-        Body.AddChild(status);
-
-        // A place that can be boosted tells its prices in the hints of its supplies.
-        var deals = recipe.FromSupplies > 0 ? [] : recipe.Deals;
-        if (deals.Any()) Body.AddChild(Ui.Rule());
-        foreach (var deal in deals)
-        {
-            var row = Row();
-            Amount(row, deal.Pay, deal.Takes);
-            if (deal.Get == 0) continue;
-            row.AddChild(new Label { Text = "\u2192" });
-            Amount(row, deal.Get, recipe.Gives!.Value);
-        }
-        if (deals.Any(d => d.Get > 0)) Body.AddChild(Ui.Label(Ui.Note, "Paid into your freight yard"));
-        if (recipe.Grows)
-        {
-            var row = Row();
-            row.AddChild(new PictureView(Picture.People, "", 30));
-            row.AddChild(Ui.Label(Ui.Note, "Reward"));
-            row.AddChild(new Label { Text = "1 People card" });
-            if (Industry.NextNeedsOf(a).ToArray() is { Length: > 0 } later)
-                Body.AddChild(Ui.Label(Ui.Note, $"The next step adds {string.Join(" and ", later.Select(n => $"{n.Tonnes} t of {n.Resource.Name()}"))}"));
-        }
-        foreach (var c in contracts)
-        {
-            Body.AddChild(Ui.Rule());
-            var row = Row();
-            var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            words.AddThemeConstantOverride("separation", 0);
-            bool offered = c.Stage == ContractStage.Offered;
-            var name = Ui.Label(Ui.Note, offered ? "New contract" : "Contract");
-            name.AddThemeFontSizeOverride("font_size", 21);
-            words.AddChild(name);
-            words.AddChild(Ui.Label(Ui.Strong, offered ? $"Deliver {c.Amount} t of {c.Resource.Name()}" : $"{c.Delivered} of {c.Amount} t of {c.Resource.Name()}"));
-            words.AddChild(Ui.Label(Ui.Note, "Choose 1 of 3 cards"));
-            row.AddChild(words);
-            if (!offered) continue;
-            var accept = Button(row, "Accept", "Only what arrives from now on counts", () => Order(["contract", "accept", $"{c.Id}"]));
-            (accept.CustomMinimumSize, accept.SizeFlagsVertical) = (new(96, 34), SizeFlags.ShrinkCenter);
-        }
-
-        static void Amount(HBoxContainer row, int tonnes, Resource r)
-        {
-            row.AddChild(new PictureView(Pictures.Of(r), r.Title(), 30));
-            row.AddChild(new Label { Text = $"{tonnes} t {r.Name()}" });
-        }
-    }
-
-    // What the place makes, how much waits there and whether it is boosted.
-    private void BuildProduction(Resource gives)
-    {
-        var head = Row();
-        head.CustomMinimumSize = new(0, 28);
-        var title = Ui.Label(Ui.Kind, "");
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var tag = Ui.Tag("Boosted!", Ui.Boost);
-        head.AddChild(title);
-        head.AddChild(tag);
-        live.Add(now =>
-        {
-            Write(title, Industry.IsFull(now) ? "Production (stopped)" : "Production");
-            tag.Visible = Industry.IsBoosted(now);
-        });
-        StockLine(gives, now => $"{Industry.Ready(now)} / {Industry.Storage} t", Industry.MakesPerDay, "What the place has for you. It stops when it is full");
-    }
-
-    // The supplies of the place, how long they last, and what it needs for the boost.
-    private void BuildConsumption(Recipe recipe)
-    {
+            PlaceWork.Full => "Stopped. No room is left",
+            PlaceWork.Missing => $"Waits for {string.Join(" and ", Industry.Lacking(now).Select(r => r.Name()))}",
+            _ => "Working"
+        }));
+        StockLine(recipe.Gives, now => Industry.PerDay(now), "What trains can load here. The place stops when it is full");
+        Body.AddChild(Ui.Label(Ui.Note, recipe.Raw ? $"Take it away and the place grows, up to {Industry.MostRaw} t/day" : "Take it away and the place grows"));
+        if (recipe.Raw) return;
         Body.AddChild(Ui.Rule());
-        Body.AddChild(Ui.Label(Ui.Kind, "Consumption"));
-        foreach (var r in recipe.Supplies.SelectMany(s => s))
-        {
-            var deal = recipe.Deals.First(d => d.Takes == r);
-            StockLine(r, now => $"{now.Stock[(int)r] / (double)Industry.Tonne:0.#} t", now => Industry.UsesPerDay(now, r),
-                $"Bring {deal.Pay} t of {r.Name()} and get {deal.Get} t of {recipe.Gives!.Value.Name()} in your freight yard");
-        }
-        var lasts = Ui.Label(Ui.Note, "");
-        (lasts.MouseFilter, lasts.TooltipText) = (MouseFilterEnum.Stop, "A day lasts a minute at normal speed. Nothing is used while the place is stopped");
-        Body.AddChild(lasts);
-        live.Add(now => Write(lasts, $"Enough for {Industry.SuppliesOf(now).Min(s => s.Ticks) / (double)Industry.TicksPerDay:0.#} days of boost"));
-
-        var box = new PanelContainer();
-        var lines = new VBoxContainer();
-        lines.AddThemeConstantOverride("separation", 2);
-        var first = new HBoxContainer();
-        Label state = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill }, more = new();
-        first.AddChild(state);
-        first.AddChild(more);
-        lines.AddChild(first);
-        var needs = new HBoxContainer();
-        needs.AddThemeConstantOverride("separation", 6);
-        needs.AddChild(Ui.Label("Needs", 14, new(Ui.Ink, 0.65f)));
-        for (int i = 0; i < recipe.Supplies.Length; i++)
-        {
-            int index = i;
-            string name = string.Join(" or ", recipe.Supplies[i].Select(r => r.Name()));
-            PictureView there = new(Picture.Yes, "There is some", 12), missing = new(Picture.No, "Missing", 12);
-            var amount = Ui.Label("", 14);
-            foreach (var part in new Control[] { there, missing, amount }) needs.AddChild(part);
-            live.Add(now =>
-            {
-                missing.Visible = Industry.SuppliesOf(now)[index].Use == SupplyUse.Missing;
-                there.Visible = !missing.Visible;
-                Write(amount, $"{Industry.NeedsPerDay(now):0.#} t {name}/day");
-            });
-        }
-        lines.AddChild(needs);
-        box.AddChild(lines);
-        Body.AddChild(box);
-        bool? shown = null;
-        live.Add(now =>
-        {
-            Write(more, $"+{Industry.BoostPerDay(now):0.#} t {recipe.Gives!.Value.Name()}/day");
-            bool boosted = Industry.IsBoosted(now);
-            if (shown == boosted) return;
-            shown = boosted;
-            state.Text = boosted ? "Boosted" : "Not boosted";
-            box.AddThemeStyleboxOverride("panel", Ui.BoostStrip(boosted));
-        });
+        Body.AddChild(Ui.Label(Ui.Kind, "Needs"));
+        foreach (var (resource, tonnes) in recipe.Takes)
+            StockLine(resource, now => Industry.PerDay(now) * tonnes, $"{tonnes} t of {resource.Name()} go into 1 t of {recipe.Gives.Name()}. Trains bring it through a freight yard on this ground");
     }
 
-    // A resource with its amount, its change in a day and a bar. Supplies have no limit, so their bars are full at the
-    // same amount as the storage.
-    private void StockLine(Resource r, Func<ActorState, string> amount, Func<ActorState, decimal> perDay, string hint)
+    private void BuildCity()
+    {
+        CityState City() => railway.Industry.City!;
+        var stage = Transport.Simulation.City.Stages[City().Stage];
+        (Title, Image) = (stage.Title, "city");
+        Live("People", () => $"{City().People / 1000:N0}");
+        Live("Change in a day", () => $"{Transport.Simulation.City.ChangePerDay(City()):+0.0;\u22120.0;0}%");
+        Live("Gets of all it needs", () => $"{Transport.Simulation.City.Supplied(City()) * 100:F0}%");
+        Body.AddChild(Ui.Rule());
+        foreach (var (resource, percent) in stage.Needs)
+        {
+            string hint = $"The city takes it from storages within {Railway.StorageRange} m of its middle. The bar shows the last {Transport.Simulation.City.Days} days";
+            Gauge(resource, 100, hint, _ => $"{Transport.Simulation.City.CoverOf(City(), resource) * 100:F0}%", _ => $"{Transport.Simulation.City.TonnesPerDay(City(), percent):0.#} t/day",
+                _ => Transport.Simulation.City.CoverOf(City(), resource) * 100);
+        }
+        Body.AddChild(Ui.Rule());
+        string floor = $"It never falls below {stage.People:N0} people again.";
+        if (City().Stage + 1 < Transport.Simulation.City.Stages.Length)
+        {
+            var next = Transport.Simulation.City.Stages[City().Stage + 1];
+            string more = string.Join(" and ", next.Needs.Where(n => stage.Needs.All(o => o.Resource != n.Resource)).Select(n => n.Resource.Name()));
+            floor = $"At {next.People:N0} people it becomes a {next.Title.ToLowerInvariant()}, if it gets {Transport.Simulation.City.Passing}% of everything. Then it needs {more} too. {floor}";
+        }
+        var note = Ui.Label(Ui.Note, floor);
+        (note.AutowrapMode, note.CustomMinimumSize) = (TextServer.AutowrapMode.WordSmart, new(300, 0));
+        Body.AddChild(note);
+
+        void Live(string name, Func<string> value) => Pair(name, _ => value());
+    }
+
+    // What a place holds of a resource and how much of it goes through in a day.
+    private void StockLine(Resource r, Func<ActorState, decimal> perDay, string hint) => Gauge(r, 1, hint,
+        now => $"{now.Stock[(int)r] / Industry.Tonne} / {Industry.Holds(now, r) / Industry.Tonne} t", now => $"{perDay(now):0.#} t/day", now => now.Stock[(int)r] / (double)Industry.Holds(now, r));
+
+    // A resource with two numbers and a bar.
+    private void Gauge(Resource r, double most, string hint, Func<ActorState, string> amount, Func<ActorState, string> daily, Func<ActorState, double> value)
     {
         var row = Row();
         row.AddThemeConstantOverride("separation", 10);
@@ -403,20 +194,15 @@ internal partial class Inspector : PopupWindow
         words.AddChild(rate);
         column.AddChild(words);
         row.AddChild(column);
-        Meter(column, r, Industry.Storage, now => now.Stock[(int)r] / (double)Industry.Tonne, hint);
+        var bar = new ProgressBar { MaxValue = most, Step = 0.001, CustomMinimumSize = new(0, 12), ShowPercentage = false, TooltipText = hint };
+        bar.AddThemeStyleboxOverride("fill", Ui.Box(Pictures.Tint(Pictures.Of(r)), 2, 2, edge: Ui.Ink));
+        column.AddChild(bar);
         live.Add(now =>
         {
             Write(held, amount(now));
-            Write(rate, $"{perDay(now):0.#} t/day");
+            Write(rate, daily(now));
+            bar.Value = value(now);
         });
-    }
-
-    private void Meter(Container parent, Resource r, int most, Func<ActorState, double> value, string hint)
-    {
-        var bar = new ProgressBar { MaxValue = most, Step = 0.01, CustomMinimumSize = new(0, 12), ShowPercentage = false, TooltipText = hint };
-        bar.AddThemeStyleboxOverride("fill", Ui.Box(Pictures.Tint(Pictures.Of(r)), 2, 2, edge: Ui.Ink));
-        parent.AddChild(bar);
-        live.Add(now => bar.Value = value(now));
     }
 
     // A name at the left and a number at the right that follows the game.
@@ -427,36 +213,26 @@ internal partial class Inspector : PopupWindow
         live.Add(now => Write(number, value(now)));
     }
 
-    private void Bar(string name, Resource r, int most, Func<ActorState, double> value, string hint)
-    {
-        Pair(name, now => $"{value(now):0.#} / {most} t");
-        Meter(Body, r, most, value, hint);
-    }
-
     private static void Write(Label label, string text) { if (label.Text != text) label.Text = text; }
 
-    private void BuildYard(Yard yard, string name, string tracks, ImmutableArray<int> goods)
+    private void BuildYard(Yard yard, ActorState? place, string tracks, ImmutableArray<int> goods)
     {
-        Header(name);
+        Header(place?.Kind.Title() ?? "Storage");
         Subtitle = $"Freight yard {yard.Id}";
         Body.AddChild(Ui.Label(Ui.Note, tracks));
-        if (goods.All(t => t == 0)) { status.Text = "Empty. Trains leave goods here for later."; return; }
+        if (place != null) Button(Row(), $"Open the {place.Kind.Title().ToLowerInvariant()}", "Show what the place makes and needs", () => Choose(null, null, place.Id));
+        else if (railway.Rules.Industry)
+            Body.AddChild(Ui.Label(Ui.Note, railway.InRange(yard) ? "The city takes what it needs from here" : $"Too far from the city, which takes goods only within {Railway.StorageRange} m"));
+        if (goods.All(t => t == 0)) { status.Text = "Empty"; return; }
         status.Hide();
         foreach (var r in Industry.Resources)
         {
             if (goods[(int)r] == 0) continue;
             var row = Row();
             row.AddChild(new PictureView(r));
-            row.AddChild(new Label { Text = $"{goods[(int)r]} t of {r.Name()}" });
+            string energy = place == null && Railway.EnergyPercent(r) is > 0 and var share ? $", {goods[(int)r] * share / 100m:0.#} energy" : "";
+            row.AddChild(new Label { Text = $"{goods[(int)r]}{(place == null ? $" / {Railway.StorageHolds:N0}" : "")} t of {r.Name()}{energy}" });
         }
-    }
-
-    private static string Describe(ActorState a)
-    {
-        var lines = new List<string>();
-        if (a.Equipment > 0) lines.Add($"Better equipment: {a.Equipment}");
-        if (a.People > 0) lines.Add($"People: {a.People}");
-        return string.Join('\n', lines);
     }
 
     private void Rebuild(string wanted, Action build)
@@ -542,7 +318,7 @@ internal partial class Inspector : PopupWindow
     // Raised after a new train exists, so that the owner can open it.
     public event Action? Created;
 
-    private void BuildTrain(TrainView t, bool parked, int[] others, (int Id, string Name)[] stops, int steel)
+    private void BuildTrain(TrainView t, bool parked, int[] others, (int Id, string Name)[] stops)
     {
         string id = $"{t.Id}";
         (Title, Image) = ($"Train {id}", "train");
@@ -566,33 +342,46 @@ internal partial class Inspector : PopupWindow
         if (parked)
         {
             Body.AddChild(Ui.Rule());
-            var engine = Line(t.Engine?.Title() ?? "Locomotive");
-            // Better ones are only for those who have them.
-            if (!t.Locomotive)
-                foreach (var kind in Industry.EngineKinds)
-                    if (kind != EngineKind.Coal && railway.Industry.SpareEngines[(int)kind] is > 0 and var ready)
-                        Button(engine, $"{kind} ({ready})", $"Add a {kind.Title().ToLowerInvariant()}. {kind.Effect()}", () => Order(["train", "attach", id, kind.ToString().ToLowerInvariant()]));
-            string cost = !railway.Rules.Industry || t.Locomotive ? "" : railway.Industry.SpareLocomotives > 0 ? "\nUses a spare one" : $"\nCosts {Railway.LocomotiveSteel} t of steel. Your homestead has {steel} t";
-            var add = Button(engine, t.Locomotive ? "Remove" : "Add", "A train has one locomotive" + cost, () => Order(["train", t.Locomotive ? "detach" : "attach", id, "locomotive"]));
-            add.Name = "Engine";
-            add.Disabled = !t.Locomotive && railway.Rules.Industry && railway.Industry.SpareLocomotives == 0 && steel < Railway.LocomotiveSteel;
-            foreach (var kind in Industry.WagonKinds)
+            foreach (var kind in Railway.EngineKinds)
             {
-                string word = kind.ToString().ToLowerInvariant();
-                int spare = railway.Industry.SpareWagons[(int)kind], count = t.Cars[(int)kind];
-                var cars = Line($"{kind} wagons   {count}{(spare > 0 ? $"   ({spare} spare)" : "")}");
-                foreach (var r in Industry.Resources) if (Industry.WagonFor(r) == kind) cars.AddChild(new PictureView(r));
-                string price = !railway.Rules.Industry ? "" : spare > 0 ? "\nUses a spare one" : $"\nCosts {Railway.WagonSteel} t of steel. Your homestead has {steel} t";
-                var less = Button(cars, "-1", $"Take off one {word} wagon", () => Order(["train", "detach", id, word]));
-                var more = Button(cars, "+1", $"Add one {word} wagon for {Goods.Carries(kind)}{price}", () => Order(["train", "attach", id, word]));
-                (less.Name, more.Name) = ($"Less{kind}", $"More{kind}");
-                less.Disabled = count == 0;
-                more.Disabled = t.Wagons >= railway.WagonLimitOf(t.Engine) || railway.Rules.Industry && spare == 0 && steel < Railway.WagonSteel;
+                var engine = Railway.EngineOf(kind);
+                bool own = t.Engine == kind, open = railway.Unlocked(kind);
+                var row = Line(engine.Title);
+                if (own)
+                {
+                    Button(row, "Sell", railway.Rules.Industry ? $"Gives back {engine.Price} energy" : "Take the locomotive off", () => Order(["train", "engine", id, "none"])).Name = $"Sell{kind}";
+                    continue;
+                }
+                if (!open) row.AddChild(Ui.Label(Ui.Note, $"at {engine.People:N0} people"));
+                else if (railway.Rules.Industry)
+                {
+                    row.AddChild(new PictureView(Picture.Energy));
+                    row.AddChild(new Label { Text = $"{engine.Price}" });
+                }
+                // The old one is sold for its full price, so only the difference has to be there.
+                int back = t.Engine is { } now ? Railway.EngineOf(now).Price : 0;
+                bool dear = railway.Rules.Industry && railway.Energy + back < engine.Price;
+                var buy = Button(row, t.Locomotive ? "Replace" : "Buy", $"{engine.Power} kW, pulls {engine.Wagons} full wagons at {Goods.Kmh(railway.SpeedUm(kind, engine.Wagons, true, 0))} km/h, uses {engine.UseTenths / 10m} energy a day" +
+                    (!open ? $"\nThe city must have {engine.People:N0} people first" : dear ? "\nYou do not have enough energy" : ""), () => Order(["train", "engine", id, kind.Word()]));
+                (buy.Name, buy.Disabled) = ($"Buy{kind}", !open || dear);
+            }
+            Body.AddChild(Ui.Rule());
+            foreach (var kind in Industry.Resources)
+            {
+                int count = t.Cars[(int)kind];
+                var cars = new HBoxContainer();
+                cars.AddThemeConstantOverride("separation", 6);
+                cars.AddChild(new PictureView(kind));
+                cars.AddChild(new Label { Text = $"{kind.Title()} wagons   {count}", SizeFlagsHorizontal = SizeFlags.ExpandFill });
+                Body.AddChild(cars);
+                var less = Button(cars, "-1", $"Take off one wagon for {kind.Name()}", () => Order(["train", "detach", id, kind.Word()]));
+                var more = Button(cars, "+1", $"Add one wagon for {kind.Name()}. Wagons are free, but heavy trains are slow", () => Order(["train", "attach", id, kind.Word()]));
+                (less.Name, more.Name, less.Disabled) = ($"Less{kind}", $"More{kind}", count == 0);
             }
         }
         var last = Row();
         // Asked twice, because a removed train cannot be brought back.
-        Button(last, sure ? "Remove for good?" : "Remove train", "Take the train off the map wherever it is", () =>
+        Button(last, sure ? "Remove for good?" : "Remove train", railway.Rules.Industry ? "Take the train off the map wherever it is. The price of its locomotive comes back" : "Take the train off the map wherever it is", () =>
         {
             if (sure) Order(["train", "remove", id]); else sure = true;
         });
@@ -723,7 +512,7 @@ internal partial class Inspector : PopupWindow
             foreach (var (verb, goods) in new[] { ("Unload", s.Unload), ("Load", s.Load) })
             {
                 var choices = Named(verb);
-                foreach (var r in Industry.Resources.Where(r => r <= Resource.Scrap || !railway.Rifts.IsEmpty))
+                foreach (var r in Industry.Resources)
                     choices.AddChild(new IconButton(Pictures.Of(r), $"{verb} {r.Name()}: {(goods.Contains(r) ? "yes" : "no")}", () =>
                     {
                         var now = goods.Contains(r) ? goods.Remove(r) : goods.Add(r);
@@ -764,7 +553,7 @@ internal partial class Inspector : PopupWindow
     }
 
     private static string Row(TrainView t) =>
-        $"Train {t.Id}   {(t.Locomotive ? "locomotive" : "no locomotive")}, {t.Wagons} {(t.Wagons == 1 ? "wagon" : "wagons")}";
+        $"Train {t.Id}   {(t.Engine is { } e ? Railway.EngineOf(e).Title.ToLowerInvariant() : "no locomotive")}, {t.Wagons} {(t.Wagons == 1 ? "wagon" : "wagons")}";
 
     // What the train does now in a few words, and what follows from that.
     private static (string Now, string More) Doing(TrainView t, IReadOnlyList<TrainView> trains, (int Id, string Name)[] stops, bool paused)
@@ -772,8 +561,6 @@ internal partial class Inspector : PopupWindow
         string? next = t.NextYard is { } n ? stops.First(s => s.Id == n).Name : null;
         string goal = t.Destination is { } to ? $"depot {to}" : next ?? "nowhere";
         string trip = t.Destination == null ? "" : $"{(t.Route.IsEmpty ? "" : "The route is on hold. ")}The train parks when it arrives.";
-        if (t.WaitingRift is { } closed)
-            return ($"Waiting on the way to {goal}", $"{t.WaitTicks / GameTime.TicksPerSecond} s in front of Rift {closed}, whose station has no supplies.");
         if (t.WaitingBlock is { } block)
         {
             string holders = string.Join(", ", trains.Where(o => o.Id != t.Id && o.Blocks.Contains(block)).Select(o => o.Id));
@@ -797,10 +584,10 @@ internal partial class Inspector : PopupWindow
         };
     }
 
-    private static string Describe(TrainView t, bool game)
+    private static string Describe(TrainView t)
     {
-        string coal = game && t.Locomotive && t.Coal <= 0 ? "Out of coal, so it crawls\n" : "";
-        string parts = t.Depot != null && t.Mode != TrainMode.Running ? "" : $"{t.Wagons} {(t.Wagons == 1 ? "wagon" : "wagons")}, {t.LengthMm / 1000.0:F0} m{(t.SpeedUm > 0 ? $", {Goods.Speed(t)}" : "")}\n";
+        string coal = t.Crawls ? "Without energy it crawls. Bring coal to a storage\n" : "";
+        string parts = t.Depot != null && t.Mode != TrainMode.Running ? "" : $"{t.Wagons} {(t.Wagons == 1 ? "wagon" : "wagons")}, {t.LengthMm / 1000.0:F0} m, {t.Weight} t{(t.SpeedUm > 0 ? $", {Goods.Speed(t)}" : "")}\n";
         string occupied = t.Blocks.IsEmpty ? "" : $"This train occupies block {string.Join(", ", t.Blocks.Select(b => b + 1))}";
         return (parts + coal + occupied).TrimEnd('\n');
     }

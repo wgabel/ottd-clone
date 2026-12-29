@@ -5,11 +5,12 @@ namespace Transport.Simulation;
 
 public readonly record struct BuildPoint(int X, int Y);
 // CutMm and FillMm tell how deep the rails lie below the land and how high above it at most. Only valid track has them.
-// Steel is the price in tonnes, and SteelAtHand what lies in the homestead. Earthworks are part of
-// that price and cost as much as so many millimetres of track. Mirrored track repeats the shape of other track at its junction.
+// Earthworks use as much energy every day as so many millimetres of track. Mirrored track repeats the shape of other track at its junction.
 public readonly record struct Proposal(RailPath? Path, TrackPoint? Start, TrackPoint? End, string? Error,
-    long StartHeightMm = 0, long EndHeightMm = 0, long CutMm = 0, long FillMm = 0, int Steel = 0, int SteelAtHand = 0, long EarthworksMm = 0, bool Mirrored = false)
+    long StartHeightMm = 0, long EndHeightMm = 0, long CutMm = 0, long FillMm = 0, long EarthworksMm = 0, bool Mirrored = false)
 {
+    // Level track that would use as much energy.
+    public long WorthMm => (Path?.LengthMm ?? 0) + EarthworksMm;
     // In percent, always positive.
     public double Slope => Path is null ? 0 : Math.Abs(EndHeightMm - StartHeightMm) * 100d / Path.LengthMm;
     public bool Valid => Error is null && Path is not null;
@@ -40,14 +41,15 @@ public sealed partial class Railway
     public RailMap Map { get; private set; } = new([], []);
 
     // The land as the player has shaped it. Track never changes it, so the order of building track does not matter. The land
-    // under track, yards and places never changes, so prices that follow from it stay the same.
+    // under track, yards and places never changes, so what follows from it stays the same.
     public Relief Land { get; private set; }
     // The land before anybody moved earth.
     public Relief Natural => Land.Natural;
-    // Actors, contracts, cards and the player's supplies.
+    // Places and the city.
     public Industry Industry { get; }
+    public Cells Cells { get; private set; } = Cells.None;
 
-    public Railway(RailScenario? rules = null, uint seed = 0, Action<WorldStep>? began = null) : this(rules, seed, land => new((rules ?? new()).Validate(), seed, land), began)
+    public Railway(RailScenario? rules = null, uint seed = 0, Action<WorldStep>? began = null) : this(rules, seed, land => new(seed, land), began)
     {
         if (!Rules.Industry) return;
         began?.Invoke(WorldStep.Places);
@@ -65,8 +67,9 @@ public sealed partial class Railway
 
     private void Change(ImmutableArray<RailTrack> tracks, ImmutableArray<RailSignal> signals)
     {
-        Map = MapOf(tracks, signals, Yards);
-        Mark(tracks);
+        Map = new(tracks, signals, Yards);
+        // Yards and signals change more often than track.
+        if (tracks != Tracks) trackWorth = tracks.Sum(WorthMm);
         (Tracks, Signals) = (tracks, signals);
         Renumber();
     }
@@ -127,10 +130,10 @@ public sealed partial class Railway
     public Proposal Preview(BuildPoint from, BuildPoint to)
     {
         TrackPoint? start = Locate(from), end = Locate(to);
-        if (start is { } joint && Mirrored(joint, to).Select(p => (Proposal?)p).FirstOrDefault() is { } mirrored) return Price(mirrored);
+        if (start is { } joint && Mirrored(joint, to).Select(p => (Proposal?)p).FirstOrDefault() is { } mirrored) return Weigh(mirrored);
         var a = start is { } s0 ? PoseAt(s0) : new RailPose(from.X, from.Y, 0);
         var b = end is { } e0 ? PoseAt(e0) : new RailPose(to.X, to.Y, 0);
-        return Price(Choose(start, a, end, b, () => (start, end) switch
+        return Weigh(Choose(start, a, end, b, () => (start, end) switch
         {
             (null, null) => [RailCurve.Straight(a.X, a.Y, b.X, b.Y)],
             ({ } s, null) => Headings(s).Select(h => RailCurve.From(h, b.X, b.Y)),
@@ -177,8 +180,8 @@ public sealed partial class Railway
         return RailMap.Resolve(Tracks, at with { AtMm = Math.Min(Tracks[at.Track].Path.LengthMm, (at.AtMm + step / 2) / step * step) });
     }
 
-    public Proposal PreviewStraight(BuildPoint from, BuildPoint to) => Price(Guided(Aim(from, to)));
-    public Proposal PreviewCurve(BuildPoint from, BuildPoint corner, BuildPoint side) => Price(Guided(Aim(from, corner, side)));
+    public Proposal PreviewStraight(BuildPoint from, BuildPoint to) => Weigh(Guided(Aim(from, to)));
+    public Proposal PreviewCurve(BuildPoint from, BuildPoint corner, BuildPoint side) => Weigh(Guided(Aim(from, corner, side)));
 
     // How far the end of guided track may miss other track that it joins, in metres and as the cosine of an angle.
     private const double Miss = 0.1, MissAngle = 1 - 1e-4;
@@ -233,7 +236,6 @@ public sealed partial class Railway
 
     // Why new track cannot join a place on existing track, or null. Open ground bars nothing.
     private string? Barred(TrackPoint? joint) => joint is not { } j ? null :
-        Map.Portal is var (a, b) && (a == j || b == j) ? "Track leads into the portal here" :
         Signals.Any(s => s.At == j) ? "Remove the signal at this point first" :
         Depots.Any(d => d.At == j) ? "A depot stands at this end of track" :
         Claimed(j, true);
@@ -304,7 +306,6 @@ public sealed partial class Railway
                     return "Too close to another junction";
         }
 
-        if (Strange(path, start, end) is { } strange) return strange;
         if (Industry.Actors.FirstOrDefault(a => path.Within(a.X, a.Y, Industry.Footprint)) is { } actor) return $"{actor.Kind.Title()} {actor.Id} is in the way";
 
         // Arc length bounds displacement. Skip a whole interval only if every point is safe.
@@ -364,8 +365,8 @@ public sealed partial class Railway
         return digging;
     }
 
-    // Earthworks cost as much as this many millimetres of track. Every metre below or above the land adds a share to the
-    // price of the track there, but the first one is free. Each metre of track is measured in its middle.
+    // Earthworks use as much energy as this many millimetres of track. Every metre below or above the land adds a share to the
+    // track there, but the first one is free. Each metre of track is measured in its middle.
     private long EarthworksMm(RailTrack track)
     {
         if (Land.IsEmpty && track.StartHeightMm == 0 && track.EndHeightMm == 0) return 0;
@@ -379,21 +380,8 @@ public sealed partial class Railway
         return moved / 1000 * DiggingPercent / 100;
     }
 
-    // What the player paid for track, in millimetres of level track. It depends only on the track and the land below it, so nothing is saved.
+    // Millimetres of level track that would use as much energy. It depends only on the track and the land below it, so nothing is saved.
     private long WorthMm(RailTrack track) => track.Path.LengthMm + EarthworksMm(track);
-
-    // What removing these parts gives back. What remains keeps its own worth, so nothing is lost or won by cutting.
-    private long WorthMm(IEnumerable<TrackPart> parts) => parts.GroupBy(p => p.Track).Sum(group =>
-    {
-        var track = Tracks[group.Key];
-        long worth = WorthMm(track), from = 0;
-        foreach (var gone in group.OrderBy(p => p.FromMm).Append(new(group.Key, track.Path.LengthMm, track.Path.LengthMm)))
-        {
-            if (gone.FromMm > from) worth -= WorthMm(new RailTrack(track.Path.Part(from, gone.FromMm), null, null, track.HeightMm(from), track.HeightMm(gone.FromMm)));
-            from = gone.ToMm;
-        }
-        return worth;
-    });
 
     // Returns an explanation if nothing was placed.
     public string? Place(BuildPoint from, BuildPoint to) => Place(Preview(from, to));
@@ -403,7 +391,6 @@ public sealed partial class Railway
     private string? Place(Proposal plan)
     {
         if (!plan.Valid) return plan.Error;
-        PayTrack(plan.Steel, plan.Path!.LengthMm + plan.EarthworksMm);
         Change(Tracks.Add(new(plan.Path!, plan.Start, plan.End, plan.StartHeightMm, plan.EndHeightMm)), Signals);
         return null;
     }
@@ -415,7 +402,6 @@ public sealed partial class Railway
         if (Signals.Any(s => s.At.Track == Tracks.Length - 1)) return "Remove the signals on the latest track first.";
         if (Depots.Any(d => d.At.Track == Tracks.Length - 1)) return "Remove the depot on the latest track first.";
         if (Claimed(new TrackPart(Tracks.Length - 1, 0, Tracks[^1].Path.LengthMm)) is { } claimed) return claimed;
-        ReturnTrack(WorthMm(Tracks[^1]));
         Change(Tracks.RemoveAt(Tracks.Length - 1), Signals);
         return null;
     }

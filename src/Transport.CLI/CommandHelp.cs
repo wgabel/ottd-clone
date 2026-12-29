@@ -9,7 +9,7 @@ internal static class CommandHelp
     private const string Points = "X Y is the start and X2 Y2 is the destination, in whole metres.";
 
     private static readonly RailScenario Defaults = new();
-    private static readonly RailScenario Game = RailScenario.Reconstruction;
+    private static readonly RailScenario Game = RailScenario.Complete;
     private record Entry(string Name, string Usage, string Details, string? Example = null);
     private static (string Group, Entry[] Commands)[] Catalog(Railway railway) =>
     [
@@ -23,22 +23,21 @@ internal static class CommandHelp
         ("World and saves", [
             new("world create", "[--seed SEED] [OPTIONS]", "Reset the world and clock. " + Seed +
                 "\n--width M, --height M set centered extents independently. Omit for open axes." +
-                $"\n--game starts the complete game with places that trade, contracts, cards, a homestead of your own and a train. Its options are\n--people-goal N ({Game.PeopleGoal}), --start-food T ({Game.StartFood}), --start-coal T ({Game.StartCoal}), --start-steel T ({Game.StartSteel}), --start-scrap T ({Game.StartScrap}), --wagon-limit N ({Game.WagonLimit}), --stop-time S ({Game.StopTime}),\nand spare parts with --start-track M (0), --start-locomotives N (0) and --start-wagons N (0) of each kind." +
+                $"\n--game starts the complete game with a city, places that make goods, a storage and a train. Its options are\n--start-energy N ({Game.StartEnergy}) and --stop-time S ({Game.StopTime})." +
                 "\n--pine-crossing starts with a railway through a forest. Default is an empty world." +
                 "\n--mountains flat|low|medium|tall sets how high ranges of mountains rise. Default medium. They stand in long strips at the same places in every height, with foothills around them. About 40% of the land has neither. Pine Crossing is flat." +
                 "\n--hills none|few|medium|many sets how much of the plain rises into gentle hills up to 30 m high. About 100, 65, 40 or 12% of it stays level. Default medium. Pine Crossing has none." +
                 "\n--lakes none|few|medium|many sets how much of the plain is water, about 0, 2, 5 or 10%. Default medium. Nobody can build on water. Pine Crossing has none." +
                 "\n--craters none|few|medium|many sets how many craters the land has outside mountains, ravines and lakes. Default medium. Few is half and many is one and a half times as many." +
                 "\n--ravines none|few|medium|many sets how many ravines lead from the mountains into the plain. Default medium. They are about 45 m deep, so track goes around their ends. Flat worlds have none, because ravines begin at mountains." +
-                "\n--rifts none|few|medium|many sets how many Rifts a world with --game has. Default medium. Few is six, medium seven and many ten, if the land has room. A goal above 10 needs them." +
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +
                 $"\n--step M ({Defaults.Step}), --step-angle DEGREES ({Defaults.StepAngle}), the steps of straight and curved track. The angle divides 90." +
                 $"\n--beside M ({Defaults.Beside}), the distance between tracks laid with track beside and track double. It is greater than the clearance." +
                 $"\n--max-slope PERCENT ({Defaults.MaxSlope}), the steepest climb of track. --max-digging M ({Defaults.MaxDigging}), how far track may lie below or above the land." +
                 $"\n--rock-height M ({Defaults.RockHeight}), --rock-slope PERCENT ({Defaults.RockSlope}). Nobody can build on rock. Land turns to rock where it is too steep, and sooner the higher it is. On mountains of medium height that is this slope low down, and from this height on everything is rock. Low and tall mountains turn to rock lower down and higher up, by their height." +
-                $"\n--vehicle-length M ({Defaults.VehicleLength}), --speed M/S ({Defaults.Speed}), --acceleration CM/S2 ({Defaults.Acceleration}), --braking CM/S2 ({Defaults.Braking})." +
+                $"\n--vehicle-length M ({Defaults.VehicleLength}), --speed M/S ({Defaults.Speed}, with --game {Game.Speed}) that no train exceeds, --acceleration CM/S2 ({Defaults.Acceleration}), --braking CM/S2 ({Defaults.Braking})." +
                 "\nPositive integers. Snap, slope and digging may be zero.", "world create --seed 12345"),
-            new("world status", "", "Show seed, elapsed ticks, the number of tracks, signals, blocks, depots and trains and the active scenario rules."),
+            new("world status", "", "Show seed, elapsed ticks, the number of tracks, signals, blocks, depots and trains and the active scenario rules.\nIn the complete game also the day, your energy, what trains and track use of it in a day, what trains brought on the last whole day, and the people of the city."),
             new("world save", "FILE", "Write the session to a JSON path, replacing an existing file.", "world save \"my railway.json\""),
             new("world load", "FILE", "Replace the session with the saved world and clock from FILE. Also opens the game inside a report.", "world load \"my railway.json\"")
         ]),
@@ -52,10 +51,10 @@ internal static class CommandHelp
                 "\nThe land in the middle moves by 0.5 m and less and less towards the edge. Repeat the command to go on." +
                 $"\nNo land gets more than {railway.Rules.MaxDigging} m higher or lower than its natural height, and the brush never makes a slope steeper than half a metre on every metre." +
                 "\nRock, water, land at track and freight yards and the whole ground of places stay as they are. land show tells whose ground a place is. The rest below the brush still moves." +
-                $"\nIn the complete game every {Railway.EarthPerSteel} m3 cost 1 t of steel from your homestead. All shaped land counts together, in whole tonnes and measured from its natural height. Land that gets closer to it gives steel back.", "land higher 0 0 120"),
+                $"\nIn the complete game {Railway.EarthPerKilometre} m3 of moved earth use as much energy every day as 1 km of track. Land that gets back to its natural height uses nothing.", "land higher 0 0 120"),
             new("land lower", "X Y [SIZE]", "Lower the land by one step of the brush. The same rules hold as for land higher.", "land lower 0 0 120"),
             new("land smooth", "X Y [SIZE]", "Move bumps and hollows below the brush towards the height of the land around them, at most as fast as the other brushes. The same rules hold as for land higher.", "land smooth 0 0 120"),
-            new("land check", "higher|lower|smooth X Y [SIZE]", "Show how much earth one step of the brush would move, the price, and why it cannot be done. Changes nothing. A negative price comes back.", "land check higher 0 0 120"),
+            new("land check", "higher|lower|smooth X Y [SIZE]", "Show how much earth one step of the brush would move, how much more energy the land would use every day, and why it cannot be done. Changes nothing.", "land check higher 0 0 120"),
             new("road list", "", $"List the roads of the old world, which --game lays between the places. They are only a picture: they block nothing and nothing uses them yet.\nEach runs from a place or junction to the next. sections holds the condition in percent of every {Road.Section} m from its start. 0 cannot be seen, but the road is still there.")
         ]),
         ("Track", [
@@ -67,7 +66,7 @@ internal static class CommandHelp
                 "\nJoined tracks may run close together from their junction until they have separated. Then they keep apart." +
                 "\nTrack in open ground starts and ends on the land and joined track has the height of the other track. Between its ends it climbs evenly." +
                 $"\nIt climbs at most {railway.Rules.MaxSlope}% and lies at most {railway.Rules.MaxDigging} m below or above the land. It cannot cross mountain rock or water." +
-                $"\nIn the complete game every {Railway.TrackPerSteel / 1000} m cost 1 t of steel from your homestead, wherever you build. Every metre that track lies below or above the land adds 50% to its price there, but the first metre is free. What is left over is spare track and used first.", "track build -180 200 180 200"),
+                $"\nIn the complete game laying track is free, but every kilometre uses {Railway.TrackTenths / 10m} energy a day. Track counts as 50% longer for every metre that it lies below or above the land, but the first metre is free.", "track build -180 200 180 200"),
             new("track straight", "X Y X2 Y2", $"Lay straight track towards X2 Y2, in steps of {railway.Rules.Step} m." +
                 $"\nIn open ground it starts on a multiple of {railway.Rules.Step} m and its direction is a multiple of {railway.Rules.StepAngle} degrees." +
                 $"\nOn existing track it starts at an end, at a junction or every {railway.Rules.Step} m, and leaves in the direction of that track." +
@@ -82,12 +81,12 @@ internal static class CommandHelp
             new("track double", "straight|curve X Y X2 Y2 [X3 Y3]", $"Lay two tracks {railway.Rules.Beside} m apart. The points work as in track straight and track curve and describe the first track." +
                 "\nThe second runs on its left, seen in the direction of building. It runs on the right if only there it continues track, so that a pair goes on from either end." +
                 "\nBoth are placed or none. Signals are yours to place. In a bend the inner track needs the minimum radius too.", "track double straight 0 0 200 0"),
-            new("track preview", "[beside|[double] straight|curve] X Y X2 Y2 [X3 Y3]", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs, how fast a full train goes up, how deep it cuts into the land, what the earthworks cost and its tightest and widest radius.\nWithout a word before the points it also lists the mirror images that track build could lay from X Y.", "track preview -180 200 180 200"),
+            new("track preview", "[beside|[double] straight|curve] X Y X2 Y2 [X3 Y3]", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs, how fast a full train goes up, how deep it cuts into the land, how much energy it would use every day and its tightest and widest radius.\nWithout a word before the points it also lists the mirror images that track build could lay from X Y.", "track preview -180 200 180 200"),
             new("track list", "", "List tracks with their ends, heights, length and the tracks they join."),
             new("track undo", "", "Remove the latest track, or the last piece of it that is left. Remove the signals and depots on it first."),
             new("track remove", "X Y [X2 Y2]", $"Remove the part of track within {railway.Rules.Snap} m of X Y, up to the nearest junction or end on each side." +
                 $"\nWith X2 Y2, remove only the stretch between both points. It and what remains beside it are at least {railway.Rules.MinTrack} m long." +
-                "\nTrack that joined it stays. No train may be using it. Remove signals and depots on it first. In the complete game your homestead gets back what the track and its earthworks cost.", "track remove 0 200 60 200"),
+                "\nTrack that joined it stays. No train may be using it. Remove signals and depots on it first.", "track remove 0 200 60 200"),
             new("track check", "X Y [X2 Y2]", "Show what track remove would take and why it cannot, without removing it.", "track check 0 200")
         ]),
         ("Signals, blocks and ways", [
@@ -101,54 +100,46 @@ internal static class CommandHelp
             new("route find", "X Y X2 Y2 [--towards X3 Y3]", "Show the shortest way for a train that only moves forward." +
                 "\nThe train may start to either side, or only to the side of X3 Y3 with --towards.", "route find -100 200 100 200")
         ]),
-        ("Places, contracts and cards", [
-            new("actor list", "", $"List places with what they take and give, what they make a day and their stock.\nA city grows each time everything that it needs has arrived, and each step makes one People card.\nneeds_t shows what has arrived for this step. next_step_adds shows what the city will need as well after it.\nThe homestead is yours. It makes a little food, and all that you build is paid with what lies there. A freight yard on its ground unloads into it and loads from it.\nstands_on tells why a place is where it is, for example an iron vein at the foot of a hill."),
-            new("rift list", "", $"List the Rifts, cells of the world where the laws of nature are broken. effect tells what each does now and when_controlled what it could do." +
-                $"\nstage is raw without a station, controlled while the station has supplies, and empty when they have run out. An empty Rift acts like a raw one." +
-                $"\nstation_at is where a People card would build the station and supplies what it needs, {Industry.StationUse} t a day. A yard there can bring it. It holds {Industry.StationRoom} t." +
-                "\nTrack that ends in the middle of a Twin Rift goes on in the middle of the other one of the pair." +
-                $"\nThe Wanderer comes when the station of a Silent Rift gets its first supplies. It gives ichor for food and moves every {Industry.WandererDays} days. next is known {Industry.WandererSeen} days before. Bring it cold light and it stays {Industry.HoldDays} days longer."),
-            new("cell list", "", "List all cells of the world with what stands in them. Each place has a cell of its own, and some cells are empty.\nspot is where its place stands or can be built. It is level, has room for a freight yard and can be reached from the homestead.\nuse is place, empty, wild for land where no place can stand, or rim for cells around the region of the places.\nbuild tells which places you can build in an empty one now, and reason why a farm is not possible.\nground tells what lies there. Mines need coal or iron and wells need oil. Farms and steelworks can stand on any ground."),
-            new("place build", "KIND CELL", $"Build a place at the spot of an empty cell. It works like every other place of its kind. KIND and its price in steel: {string.Join(", ", Industry.Plans.Select(p => $"{p.Kind.ToString().ToLowerInvariant()} {p.Steel} t"))}. A mine needs coal or iron in the ground and an oil well needs oil, see cell list. An oil well also needs a world with Rifts.", "place build farm 20"),
-            new("engine list", "", "List the better locomotives with what they cost and why the engine works cannot build them now. Bring it the goods first."),
-            new("engine build", "skyiron|ichor", "Let the engine works turn goods that lie there into a locomotive. It joins your spare parts. Use train attach to give it to a train.", "engine build skyiron"),
-            new("debug goods", "", $"For testing only. Put {Railway.TestGoods} t of every resource into your homestead. The final game will not have it."),
-            new("contract list", "", "List contracts that are offered, taken and completed. A new one comes about every 10 minutes."),
-            new("contract accept", "N", "Take contract N. Only what arrives from now on counts. The place pays as usual, and a completed contract lets you choose one of three cards.", "contract accept 1"),
-            new("card list", "", "List the cards in your hand and the three to choose from."),
-            new("card take", "N", "Take card N of the three on offer into your hand.", "card take 1"),
-            new("card play", "N depot DEPOT [open|covered|flat|tank] | actor ACTOR | rift RIFT", "Play card N of your hand on a depot, a place or a Rift. Better equipment and People go on a place and all others on a depot. People can also go on a Rift, which gets a station.\nWith the card Wagons choose their kind.", "card play 1 depot 1")
+        ("City, places and energy", [
+            new("city show", "", "Show how many people the city has, what it needs, how much of that it gets and what the next checkpoint waits for.\nIt grows while it gets more than 70% of its needs and shrinks with less, but never below the last checkpoint. A checkpoint needs at least 80% of every single thing."),
+            new("place list", "", $"List places with what they make and take, how much they can make in a day, what lies there and how much fits.\nA place grows while trains take away what it makes, one that lives from its land up to {Industry.MostRaw} t a day. A full place stops and slowly shrinks to {Industry.LeastRate} t.\nstands_on tells why a place is where it is, for example an iron vein at the foot of a hill."),
+            new("cell list", "", "List all cells of the world with what stands in them. Each place has a cell of its own, and some cells are empty.\nuse is place, empty, wild for land where no place can stand, or rim for cells around the region of the places."),
+            new("engine list", "", "List all locomotives with their price and the energy they use, the people from which they can be bought, and their speed with the usual number of wagons."),
+            new("debug goods", "", $"For testing only. Put {Railway.TestGoods} t of every resource into your first storage. The final game will not have it.")
         ]),
         ("Freight yards, depots and trains", [
-            new("yard add", "X Y", $"Place a freight yard beside track within {railway.YardReach} m of X Y. It is {Yard.Length} m long, {Yard.Width} m wide and needs nearly level ground. Your goods lie on the side of X Y." +
+            new("yard add", "X Y", $"Place a freight yard beside track within {railway.YardReach} m of X Y. It is {Yard.Length} m long, {Yard.Width} m wide and needs nearly level ground. The goods lie on the side of X Y." +
                 "\nIt serves every track that enters at one short end and leaves at the other, without junctions inside. Three fit beside each other. Lay and remove them like any other track." +
-                $"\nTrains stop with their front at the far end and choose the shortest free way to any of these tracks.\nIf the middle of the yard stands on the ground of a place, trains trade with it. The ground reaches about {PlaceGround.Usual} m on level land and less far uphill. land show tells whose ground it is.", "yard add 100 210"),
+                $"\nTrains stop with their front at the far end and choose the shortest free way to any of these tracks.\nIf the middle of the yard stands on the ground of a place, trains load and unload there and the yard is free. The ground reaches about {PlaceGround.Usual} m on level land and less far uphill. land show tells whose ground it is." +
+                $"\nAnywhere else, also on the ground of the city, it is a storage. In the complete game that costs {Railway.StoragePrice} energy. It holds up to {Railway.StorageHolds} t of every good, and the city takes what it needs from storages within {Railway.StorageRange} m of its middle. Coal and lumber in storages are your energy.", "yard add 100 210"),
             new("yard check", "X Y", "Show what yard add would build, on which tracks trains could stop and why not on others, without building it.", "yard check 100 210"),
-            new("yard remove", "N", "Remove a freight yard that no route uses and that holds no goods. No train may be using the track at its ends.", "yard remove 1"),
-            new("yard list", "", "List freight yards with the places they serve, your goods there and their tracks, and why trains cannot stop on some."),
+            new("yard remove", "N", $"Remove a freight yard that no route uses and that holds no goods. No train may be using the track at its ends. A storage gives back its {Railway.StoragePrice} energy. The last one stays.", "yard remove 1"),
+            new("yard list", "", "List freight yards with the places they serve, the goods there and their tracks, and why trains cannot stop on some. serves_city tells whether the city takes goods from a storage."),
             new("depot add", "X Y", $"Place a depot at the open end of track within {railway.Rules.Snap} m of X Y. Any number of trains fits inside.", "depot add -180 200"),
             new("depot remove", "N", "Remove an empty depot. No train may be using the track there.", "depot remove 1"),
             new("depot list", "", "List depots with their numbers and the trains inside."),
             new("train create", "DEPOT", "Create an empty train in a depot. Trains are numbered from 1.", "train create 1"),
-            new("train attach", "N locomotive|skyiron|ichor|open|covered|flat|tank [COUNT]", $"Add a locomotive or wagons to a train parked in a depot. A train has at most one locomotive." +
-                $"\nOpen wagons carry coal, iron, scrap, black glass, cold light and skyiron, covered ones food, flat ones steel and tank wagons oil and ichor. Skyiron and ichor are better locomotives from the engine works. Each wagon holds {Industry.WagonLoad} t." +
-                $"\nIn the complete game a wagon costs {Railway.WagonSteel} t and a locomotive {Railway.LocomotiveSteel} t of steel from your homestead. Spare ones from cards are used first." +
-                $"\nEach vehicle takes up {railway.Rules.VehicleLength} m. COUNT is for wagons and defaults to 1.", "train attach 1 open 4"),
-            new("train detach", "N locomotive|open|covered|flat|tank [COUNT]", "Take a locomotive of any kind or wagons off a train parked in a depot. A skyiron or ichor engine goes to your spare parts. The steel goes to your homestead. Cargo that no longer fits is lost.", "train detach 1 open"),
+            new("train engine", "N ENGINE|none", $"Buy a locomotive for a train parked in a depot, replace it or sell it. A train has one. A sold one gives back its full price." +
+                $"\nENGINE and its price in energy: {string.Join(", ", Railway.EngineKinds.Select(k => $"{k.Word()} {Railway.EngineOf(k).Price}"))}. Better ones come when the city grows, see engine list. In worlds without --game they are free." +
+                "\nIn the complete game a train uses energy while it is under way, also when it waits, and none when it is stopped or parked. Without energy trains crawl.", "train engine 1 oldsteam"),
+            new("train attach", "N GOODS [COUNT]", $"Add wagons to a train parked in a depot. They are free. Every resource has wagons of its own, and each holds {Industry.WagonLoad} t. GOODS is {string.Join(", ", Industry.Resources.Select(r => r.Word()))}." +
+                $"\nThere is no limit, but weight slows a train, above all uphill. An empty wagon weighs {Railway.WagonWeight} t. A train that is too heavy crawls at walking speed." +
+                $"\nEach vehicle takes up {railway.Rules.VehicleLength} m. COUNT defaults to 1.", "train attach 1 coal 4"),
+            new("train detach", "N GOODS [COUNT]", "Take wagons off a train parked in a depot. Cargo that no longer fits is lost.", "train detach 1 coal"),
             new("train send", "N DEPOT", "Send a train to a depot, where it parks. Its route is on hold until train start. A parked train leaves when the first block is free.", "train send 1 2"),
             new("train route", "N [STOP STOP ...]", "Give a train the yards that it visits again and again. Omit them to clear the route." +
                 "\nA STOP is the number of a yard with what to unload and load there, for example 2-food+coal." +
-                "\nThe number alone unloads what the place takes and loads what it gives, or unloads everything at a yard without a place. At your homestead it unloads everything and loads food. 2+ does neither." +
-                "\nWhat the place gives lies at your yard, so goods without room on the train wait there. The locomotive takes coal from the yard." +
+                "\nThe number alone unloads what the place takes and loads what it makes, or unloads everything at a storage. 2+ does neither." +
+                "\nWhat has no room at the place or storage stays on the train." +
                 $"\nThe train leaves when it is loaded. @full at the end lets it wait until its wagons for these goods are full, and @30 for 30 seconds, from {Stop.LeastSeconds} to {Stop.MostSeconds}." +
-                "\nA waiting train goes on trading once a second. It blocks the track and can wait forever. A new order sends it on." +
+                "\nA waiting train goes on loading and unloading once a second. It blocks the track and can wait forever. A new order sends it on." +
                 "\nThe last order wins. The train starts at once, even if it was sent to a depot, and keeps heading for the same yard if the new route has it." +
-                "\nWithout a locomotive it only remembers the route. It turns round in depots on its way.", "train route 1 1+food 2-food+coal@full"),
-            new("train stop", "N", "Brake to a stop. The train keeps the blocks it occupies.", "train stop 1"),
+                "\nWithout a locomotive it only remembers the route. It turns round in depots on its way.", "train route 1 1 2+coal@full"),
+            new("train stop", "N", "Brake to a stop. The train keeps the blocks it occupies and uses no energy.", "train stop 1"),
             new("train start", "N", "Start a train that was stopped or found no way. A train that was sent to a depot goes back to its route.", "train start 1"),
-            new("train remove", "N", "Take a train off the map wherever it is.", "train remove 1"),
+            new("train remove", "N", "Take a train off the map wherever it is. The price of its locomotive comes back.", "train remove 1"),
             new("train list", "", "List trains with their position, speed, blocks and what they wait for."),
-            new("train show", "N", "Show each vehicle of a train from front to back: the coal of the locomotive and the goods in each wagon.\nWagons of one kind fill from the front, one resource after another.", "train show 1")
+            new("train show", "N", "Show each vehicle of a train from front to back: the locomotive and the goods in each wagon.\nWagons for the same goods fill from the front.", "train show 1")
         ]),
         ("Time", [
             new("simulation run", "TICKS", $"Run the game for a nonnegative number of ticks. {GameTime.TicksPerSecond} ticks make one second.\nThe resulting tick must fit a signed 64-bit integer.", "simulation run 200")

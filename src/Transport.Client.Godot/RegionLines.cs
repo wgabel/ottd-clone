@@ -14,8 +14,7 @@ internal static class RegionLines
     private const int Pitch = 40, MostTiles = 512;
     private static ImmutableArray<Cell> known;
 
-    // Sides of torn cells already show as cracks and get no line.
-    public static void Display(Cells cells, IReadOnlySet<int> torn)
+    public static void Display(Cells cells)
     {
         var all = cells.All;
         if (all.IsEmpty)
@@ -24,11 +23,11 @@ internal static class RegionLines
             Ink.RegionFrame(Vector3.Zero);
             return;
         }
-        // Lines between two cells outside the region of the places mean nothing, so the shader leaves them out as well.
-        var middles = all.SelectMany((c, i) => new[] { c.X, c.Y, c.Use == CellUse.Rim ? 1f : 0f, torn.Contains(i) ? 1f : 0f }).ToArray();
-        Ink.RegionCells(Texture(all.Length, 1, middles));
         if (known == all) return;
         known = all;
+        // Lines between two cells outside the region of the places mean nothing, so the shader leaves them out as well.
+        var middles = all.SelectMany(c => new[] { c.X, c.Y, c.Use == CellUse.Rim ? 1f : 0f, 0f }).ToArray();
+        Ink.RegionCells(Texture(all.Length, 1, middles));
 
         float left = all.Min(c => c.X), bottom = all.Min(c => c.Y), size = Math.Max(all.Max(c => c.X) - left, all.Max(c => c.Y) - bottom);
         float pitch = Math.Max(Pitch, size / MostTiles);

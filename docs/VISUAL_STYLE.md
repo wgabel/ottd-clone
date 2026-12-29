@@ -19,7 +19,7 @@ The last picture is a map on `F9`, not the normal look. This map of moisture no 
 
 **One switch.** On 2026-12-29 the owner decided that textures are the default on every map and that everything of the comic look sits behind one switch: `F1`, or **Look** in the options. The comic look means ink outlines, brush marks, torn edges of shadows, two hard tones, paper grain, drawn highlights and painted land. In shaders the switch is `textured`. Never add a separate switch for a part of it. The owner also removed the map styles Cold valley and Violet desert.
 
-The rules below about ink, paint, grain and highlights hold only for the comic look. The ground of places, Rifts, old roads, burnt earth and small craters is still painted in both looks, because it has no textures yet.
+The rules below about ink, paint, grain and highlights hold only for the comic look. The ground of places, old roads, burnt earth and small craters is still painted in both looks, because it has no textures yet.
 
 ## The five principles
 
@@ -94,7 +94,7 @@ Approved by the owner on 2026-12-29, who also made the textures. It replaces the
 - Most mountains are slate or limestone, each over a large area. Tables, which only the mountain workshop still has, have level layers of red rock. Volcanoes are basalt, and alpine summits have pale ash.
 - All textures lie in the same light. Red ones are toned down, because red means stop. Bumps on flat land stay small and never look like hills.
 - The sun is low and warm, and shade is blue. Blue haze lies over the far side of wide views. Water is turquoise at the shore and blue-green in the deep.
-- Ground of places, Rifts and old roads keep their old patterns for now, with softer edges.
+- Ground of places and old roads keep their old patterns for now, with softer edges.
 
 `terrain.gdshaderinc` chooses and mixes the textures for each pixel, so nothing is stored and every random world gets its own mix. `Terrain.cs` lists them with their size and tint and prepares them on a worker while the first world loads. The files are in `terrain/`. Bare earth follows the chance of earth in the soil sheet softly instead of the splats, so it is the one place where the picture does not show exactly what `Surface.cs` says.
 
@@ -132,7 +132,6 @@ Approved by the owner on 2026-12-28, who gave a picture of Humankind as the exam
 - Sides are straight, exactly as in the rules. The lines follow the relief of the land like contour lines and are always equally wide on the screen.
 - They are wide and quiet: about 5 pixels on a screen 1080 pixels high, and the land shows through. The owner found the first ones, thin and opaque, too strong. The owner also rejected a dark edge along them.
 - They are pale cream, the same in light and shade. Unlike contour lines they also cross rock, water, cuttings and banks. Track, trains and signals lie over them.
-- A Rift keeps its dark crack and gets no line. If the ground of Rifts is hidden, the line takes its place.
 - They are on at the start. `F12` and the options switch them. `bordered` in `ground.gdshader` draws them and `RegionLines.cs` tells it where cells are.
 
 ### Lakes and swamps
@@ -160,30 +159,19 @@ Approved by the owner on 2026-12-28, who gave a picture of Humankind as the exam
 
 ### Actors
 
-![A coal mine, an iron mine, a steelworks and a scrap pile](actors.jpg)
+![A coal mine, an iron mine, a steel mill and a scrap pile of an older version](actors.jpg)
 
 The owner chose this look on 2026-12-26 with five example pictures: distinct, detailed and grown into the land.
 
-- Each kind has one landmark that no other has, and it reads from far away. A coal mine has a pit and a tall headframe, an iron mine a mill like a staircase, a steelworks two furnaces with slag, your homestead a crooked shack with a room, a telescope and wheels on its roof, a city a water tower with huts on top, a farm fields and a wind pump, a scrap pile a crane, and a wreck a hull with open ribs.
+- Each kind has one landmark that no other has, and it reads from far away. A coal mine has a pit and a tall headframe, an iron mine a mill like a staircase, a steelworks two furnaces with slag, a city a water tower with huts on top, a farm fields and a wind pump, a sawmill a long open shed with saws and logs, a quarry a round pit with an excavator, and a brick kiln three ovens like bottles. The owner has not seen the last three yet.
 - Around the landmark stands a crowd of small sheds, awnings, fences, barrels and wires. Never a few large boxes alone.
-- An actor changes the land around it. Slag runs out of a steelworks, soot lies around a coal mine, red mud runs from an iron mine, old fields surround a farm, and a wreck lies at the end of the furrow it made. Roads lead away from most of them.
-- The [ground of a place](GAME_DESIGN.md#ground-of-a-place) has the paint and pattern of its kind: paths and gardens around a city, soot drifts at a coal mine, rust-brown mud at an iron mine, grey ash at a steelworks, fields at farms, small fields with rust between them at your homestead, pale grey with rust at a scrap pile and scorched streaks at a wreck. The colors are `Places` in `Palette.cs`. It gets a little stronger in wide views.
+- An actor changes the land around it. Slag runs out of a steelworks, soot lies around a coal mine, red mud runs from an iron mine, and old fields surround a farm. Roads lead away from most of them.
+- The [ground of a place](GAME_DESIGN.md#ground-of-a-place) has the paint and pattern of its kind: paths and gardens around a city, soot drifts at a coal mine, rust-brown mud at an iron mine, grey ash at a steelworks, fields at farms, sawdust at a sawmill, ochre mud at a quarry and broken bricks at a kiln. The colors are `Places` in `Palette.cs`. It gets a little stronger in wide views.
 - The ground never ends in a sharp edge or a line. It falls apart into blots and dabs over the outer 80 m, and fields end one by one. The owner asked for this on 2026-12-27. Nothing is painted outside the real border, so a yard on paint always works.
-- Slag, soot, red mud and the furrow reach about 100 m and are only paint. The player can build on them. Nothing decorative grows on slag, soot, red mud and the furrow.
+- Slag, soot and mud reach about 100 m and are only paint. The player can build on them. Nothing decorative grows on them.
 - Models of the middle stay within 41 m, because track may pass at 45 m. Around it stand smaller buildings in rows along the hill, dense near the middle and scattered farther out, see [outskirts](GAME_DESIGN.md#outskirts). They are as large as buildings are beside a train and never taller than the landmark. Each fits a plot of 16 m and is at most 9 m deep, except fields.
 - Actors show their front to where the camera stands when a game begins.
 - Molten slag glows orange, never red. It is the only strong glow besides lamps and lit windows.
-
-### Rifts
-
-Built on 2026-12-28 from the wish of the owner that Rifts have their own weather and look. **The owner has not seen it yet.**
-
-- A Rift has the two tones of its station, from `Places` in `Palette.cs`. While it is controlled they are weaker.
-- Its border is a dark crack that runs exactly along the sides of the cell. Everything else stays readable below track.
-- Each kind has one pattern: scratches of wind, blots of two grounds, hollows of ash, long cracks, or broken rings around the middle. Patterns lie still.
-- Each kind has one kind of weather made of a few plain bits: streaks, sparks that rise, falling ash, flakes that hang still, or slow circles. It disappears in wide views.
-- A ring of torn plates hangs over the mouth of a portal, high enough for trains.
-- One option hides the weather, and then the ground too.
 
 ### Old roads
 
@@ -200,10 +188,16 @@ The owner rejected the first look, a smooth pale band, on 2026-12-27 and gave pi
 - Stones and cracks disappear first when the view gets wider, then the plates.
 - Track comes first. In wide views a road is only a faint line, always weaker than track.
 
+### Trains
+
+- The three locomotives are steam engines with a boiler, a chimney, a cab and coal behind it. The better one is larger, with more wheels and domes, and the largest has plates beside its chimney.
+- Every resource has a wagon with a shape of its own, so a train tells from far away what it carries: covered for food, high iron walls for coal, low red ones for ore, tubs for clay, blue boards for bricks, tall stakes for lumber and a flat wagon for steel. What lies on it shows how much it holds.
+- Built on 2026-12-29. **The owner has not seen it yet.**
+
 ### Freight yards
 
 - A yard is a place of work, never a stop for passengers. It has no platform and no roof over the track.
-- A rusty gantry crane spans the tracks, about twice as high as a wagon. Coal, iron and scrap lie in heaps between low walls, steel in stacks and food at a plank shed.
+- A rusty gantry crane spans the tracks, about twice as high as a wagon. Coal, iron ore and clay lie in heaps between low walls, steel, bricks and lumber in stacks and food at a plank shed. Every good has a bay of its own.
 - The heaps show the real stock in five steps.
 - Every track where trains stop has a loading floor of worn concrete, level with the rails, and a board with dark and cream stripes at both ends. Tracks where trains cannot stop have neither.
 - In wide views the floor becomes a pale band over the rails, so that tracks can be counted.
@@ -212,21 +206,20 @@ The owner rejected the first look, a smooth pale band, on 2026-12-27 and gave pi
 
 The owner asked for one uniform interface on 2026-12-26, gave mockups for it and then corrected the first version. These are the owner's decisions:
 
-- Nothing has rounded corners or a border around it, except cards and the stops of a route while the player edits it. That edge shows that a stop is a block to drag. Round buttons and thin square text buttons are fine.
+- Nothing has rounded corners or a border around it, except the stops of a route while the player edits it. That edge shows that a stop is a block to drag. Round buttons and thin square text buttons are fine.
 - The stops of a route hang on a dark red line with their numbers. A small arrow between them shows the way and a dotted line leads from the last one back to the first. The owner asked for this on 2026-12-27 and rejected a schematic map of the line in the train window.
 - A window is light paper that fades into the land until nothing is left. It has a large picture at the left and its words at the right. It does not follow the place it is about.
 - Text in windows has distinct kinds: a large serif name, a spaced narrow line below it, narrow text for facts and serif italics for remarks.
-- The panel of a place that makes goods has little text: a block for production, one for consumption and a box for the boost. Each good has its amount, its change in a day and a bar. Supplies have no limit, so their bars are full at 200 t like the storage. A green tag says "Boosted!". Prices are hints on the supplies. The numbers of places are not shown. The owner asked for this on 2026-12-28.
+- The panel of a place that makes goods has little text: a block for production and one for what it needs. Each good has its amount, its change in a day and a bar. The numbers of places are not shown. The owner asked for this on 2026-12-28.
 - The bar at the top is a light gray strip with small icons and small text. The one at the bottom is dark mist without an edge.
-- The hand is a deck folded at the left edge of which only a strip shows. A click pulls one card out. Cards have a slight light edge and pictures in the same washed out colors.
-- The pictures of windows and cards in `pictures/` are placeholders, cut from the mockups. Animated smoke is paused.
+- The pictures of windows in `pictures/` are placeholders, cut from the mockups. Animated smoke is paused.
 
 How it is built:
 
 - Everything is built from the same parts. If one is missing, extend it instead of making another.
 - `Ui.cs` holds the colors, fonts, themes and kinds of text. `Ui.Mist` makes every background that fades. `Ui.Pin` fixes a control to an edge of the screen.
-- `Pictures.cs` holds every icon, also those of goods and cards. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars. Icons are made for the dark, so on paper they stand on a dark disc, and goods also in the bar at the top.
-- The icons of goods are the owner's line icons, chosen on 2026-12-28. They lie in `pictures/` as white files named `goods-*.webp`, and `Pictures.cs` gives each its tint.
+- `Pictures.cs` holds every icon, also those of goods. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars. Icons are made for the dark, so on paper they stand on a dark disc, and goods also in the bar at the top.
+- The icons of goods are the owner's line icons, chosen on 2026-12-28. They lie in `pictures/` as white files named `goods-*.webp`, and `Pictures.cs` gives each its tint. Lumber, clay and bricks have none yet and are drawn in `Pictures.cs`, as the bolt for energy is.
 - `IconButton.cs` is the only button with an icon: round in bars, square in windows and a row in menus and in the bar at the top. What is chosen or open is gold.
 - `PopupWindow` is every window, menu and message. Set `Title`, `Subtitle` and `Image` and fill `Body`. Paper windows open at the same place, one at a time. Menus and messages are dark mist. All of them fit their content and scroll when they are too tall.
 - `RouteList.cs` draws the line of a route and the blocks of its stops. `Ui.Choice` is one of several answers, and `Ui.Strip` the background of what matters most in a window. A window folds its picture away with `ShowsPicture` while the player chooses something on the map.
@@ -235,7 +228,6 @@ How it is built:
 - `SlideMenu` is a vertical list of small buttons. A menu with tools stays open while the player holds one of them.
 - `SlideBar` is a bar whose buttons slide out menus. It shows one hint where it covers no button.
 - `LoadingScreen.cs` covers everything while a world is prepared, at the start, for a new game and for a save. Each step has a line with the time it took and a total stands below them. It closes by itself and writes the times to the log of the game. The owner approved this on 2026-12-27. Pictures made with `--write-movie` skip it.
-- While a card is dragged, a green edge means that the place under it accepts the card and a red one that it does not. The caption says why.
 - Fonts are Barlow Condensed and Alegreya, both under the SIL Open Font License, which lies beside them in `fonts/`. Fonts and pictures are read as plain files. An exported game must include both folders.
 
 ## Tried and rejected
@@ -270,7 +262,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `Workshop.cs` | The panel of all workshops for land. `MountainDesign.cs`, `CraterDesign.cs` and `TearDesign.cs` hold their steps and sliders |
 | `ModelsConceptTool.cs`, `ConceptPanels.cs`, `Concept.cs`, `ConceptMesh.cs`, `Flow.cs`, `ConceptSheet.cs`, `ActorMaker.cs`, `ActorStyles.cs`, `ConceptPaint.cs`, `ConceptExport.cs` | [The models concept tool](../README.md#design-a-model), a scene of its own for concepts of models. It shows plain colors, or clay without one, and none of the comic look |
 | `Ui.cs`, `Pictures.cs`, `IconButton.cs`, `PopupWindow.cs`, `SlideBar.cs`, `RouteList.cs`, `TrainStrip.cs` | The shared parts of the [interface](#interface) |
-| `GameBar.cs`, `TopBar.cs`, `CardTable.cs` | The two bars and the cards of the player |
+| `GameBar.cs`, `TopBar.cs` | The two bars |
 | `Palette.cs` | The colors of the world by role, for both looks |
 | `Ink.cs` | Materials, switches of the layers and the texture of brush dabs |
 | `Lens.cs` | Soft light, glow and anti-aliasing |

@@ -28,7 +28,7 @@ internal partial class TrainStrip : VBoxContainer
     private readonly Label name = Ui.Label(Ui.Strong, ""), facts = new();
     private TrainView? train;
     private ImmutableArray<WagonView> wagons = [];
-    private bool burnsCoal;
+    private bool usesEnergy;
     // The vehicle that the player inspects.
     private int picked;
     private string drawn = "";
@@ -55,7 +55,7 @@ internal partial class TrainStrip : VBoxContainer
 
     public void Display(TrainView shown, bool game)
     {
-        (train, wagons, burnsCoal) = (shown, shown.Contents, game);
+        (train, wagons, usesEnergy) = (shown, shown.Contents, game);
         if (Count == 0) return;
         picked = Math.Min(picked, Count - 1);
         var size = new Vector2(Count * Step, Tall);
@@ -70,7 +70,7 @@ internal partial class TrainStrip : VBoxContainer
         if (!IsVisibleInTree() || train == null || Models == null || Count == 0 || scroll.Size.X < 1) return;
         int left = scroll.ScrollHorizontal, wide = (int)scroll.Size.X;
         int first = left / Step, last = Math.Min(Count - 1, (left + wide) / Step);
-        string wanted = $"{left} {wide} {train.Id} {picked} {train.Coal:F1} {string.Join(';', Enumerable.Range(first, last - first + 1).Select(i => WagonAt(i) is { } w ? $"{w.Kind} {string.Join(',', w.Goods)}" : "engine"))} {Ink.Corners} {Ink.Worn}";
+        string wanted = $"{left} {wide} {train.Id} {picked} {string.Join(';', Enumerable.Range(first, last - first + 1).Select(i => WagonAt(i) is { } w ? $"{w.Kind} {w.Tonnes}" : $"{train.Engine}"))} {Ink.Corners} {Ink.Worn}";
         if (drawn == wanted) return;
         drawn = wanted;
         Pose(first, last);
@@ -90,7 +90,7 @@ internal partial class TrainStrip : VBoxContainer
             var at = new Transform3D(Basis.Identity, new(-(i + 0.5f) * Length, 0, 0));
             if (WagonAt(i) is not { } wagon) { Put(Models!.EngineOf(train!), at); continue; }
             Put(Models!.WagonOf(wagon.Kind), at);
-            foreach (var (resource, pose) in TrainModels.Heaps(wagon, at)) Put(Models.LoadOf(resource), pose);
+            if (TrainModels.Heap(wagon, at) is { } pose) Put(Models.LoadOf(wagon.Kind), pose);
         }
 
         void Put(Mesh mesh, Transform3D at)
@@ -106,12 +106,11 @@ internal partial class TrainStrip : VBoxContainer
     {
         if (WagonAt(index) is not { } wagon)
         {
-            string speed = train!.SpeedUm > 0 ? $"Runs {Goods.Speed(train)}" : "Stands still";
-            return (train.Engine!.Value.Title(), !burnsCoal ? speed : train.Coal > 0 ? $"{train.Coal:0.0} t of coal, enough for {train.Coal * Railway.KilometresPerTonne:0} km. {speed}" : "No coal. It takes some at any stop that has it");
+            var engine = Railway.EngineOf(train!.Engine!.Value);
+            return (engine.Title, $"{engine.Power} kW, pulls {engine.Wagons} full wagons well{(usesEnergy ? $", uses {engine.UseTenths / 10m} energy a day" : "")}\n{(train.SpeedUm > 0 ? $"Runs {Goods.Speed(train)}" : "Stands still")}, the train weighs {train.Weight} t");
         }
         int number = Enumerable.Range(0, index - Engines + 1).Count(i => wagons[i].Kind == wagon.Kind);
-        string goods = wagon.Goods.IsEmpty ? "Empty" : string.Join(", ", wagon.Goods.Select(g => $"{g.Tonnes} t of {g.Resource.Name()}"));
-        return ($"{wagon.Kind} wagon {number}, for {Goods.Carries(wagon.Kind)}", $"{goods}, {(wagon.Room == 0 ? "full" : $"room for {wagon.Room} t")}");
+        return ($"{wagon.Kind.Title()} wagon {number}", $"{(wagon.Tonnes == 0 ? "Empty" : $"{wagon.Tonnes} t of {wagon.Kind.Name()}")}, {(wagon.Room == 0 ? "full" : $"room for {wagon.Room} t")}");
     }
 
     // The picture and what stands under each vehicle.
@@ -150,16 +149,14 @@ internal partial class TrainStrip : VBoxContainer
                 if (i == owner.picked) DrawRect(new(x + 1, 0, Step - 2, Size.Y - 4), new(Ui.Lit, 0.55f));
                 if (owner.WagonAt(i) is { } wagon)
                 {
-                    var goods = wagon.Goods;
-                    for (int g = 0; g < goods.Length; g++) Icon(middle + (g - (goods.Length - 1) / 2f) * 25, Pictures.Of(goods[g].Resource));
-                    Gauge(x, [.. goods.Select(g => (g.Resource, (float)g.Tonnes))], Industry.WagonLoad);
+                    Icon(middle, Pictures.Of(wagon.Kind));
+                    Gauge(x, wagon.Kind, wagon.Tonnes, Industry.WagonLoad);
                     Word(x, $"{wagon.Tonnes}/{Industry.WagonLoad} t");
                 }
-                else if (owner.burnsCoal)
+                else if (owner.usesEnergy)
                 {
-                    Icon(middle, Picture.Coal);
-                    Gauge(x, [(Transport.Simulation.Resource.Coal, (float)train.Coal)], Railway.TankTonnes);
-                    Word(x, $"{train.Coal:0.0}/{Railway.TankTonnes} t");
+                    Icon(middle, Picture.Energy);
+                    Word(x, $"{Railway.EngineOf(train.Engine!.Value).UseTenths / 10m}/day");
                 }
             }
             // The rail below the wheels.
@@ -174,17 +171,11 @@ internal partial class TrainStrip : VBoxContainer
             Pictures.Draw(this, picture, at, 15, Ui.Dark);
         }
 
-        private void Gauge(float x, (Transport.Simulation.Resource Resource, float Tonnes)[] goods, float most)
+        private void Gauge(float x, Transport.Simulation.Resource resource, float tonnes, float most)
         {
             var box = new Rect2(x + 10, High + 28, Step - 20, 8);
             DrawRect(box, Ui.Ink, false, 1);
-            float from = box.Position.X + 1, full = box.Size.X - 2;
-            foreach (var (resource, tonnes) in goods)
-            {
-                float part = full * Math.Min(1, tonnes / most);
-                DrawRect(new(from, box.Position.Y + 1, part, box.Size.Y - 2), Pictures.Tint(Pictures.Of(resource)));
-                from += part;
-            }
+            DrawRect(new(box.Position + Vector2.One, new Vector2((box.Size.X - 2) * Math.Min(1, tonnes / most), box.Size.Y - 2)), Pictures.Tint(Pictures.Of(resource)));
         }
 
         private void Word(float x, string text) => DrawString(Ui.Narrow, new(x, High + 51), text, HorizontalAlignment.Center, Step, 15, Ui.Ink);

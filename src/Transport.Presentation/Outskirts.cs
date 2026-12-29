@@ -55,9 +55,9 @@ public static class Outskirts
         ["IronMine"] = new(90, 0, (Building.OreHeap, 26), (Building.Carts, 18), (Building.Hall, 14), (Building.Huts, 26), (Building.Cottage, 16)),
         ["Steelworks"] = new(100, 0, (Building.Hall, 26), (Building.Pipes, 12), (Building.Scrap, 20), (Building.Row, 30), (Building.Huts, 12)),
         ["Farm"] = new(120, 0, (Building.Wheat, 48), (Building.Greens, 30), (Building.Orchard, 10), (Building.Garden, 6), (Building.Cottage, 6)),
-        ["Homestead"] = new(65, 0, (Building.Wheat, 26), (Building.Greens, 24), (Building.Orchard, 10), (Building.Cars, 16), (Building.Scrap, 14), (Building.Huts, 10)),
-        ["ScrapPile"] = new(70, 0, (Building.Cars, 40), (Building.Scrap, 30), (Building.Sheets, 15), (Building.Huts, 15)),
-        ["Wreck"] = new(60, 0, (Building.Plates, 40), (Building.Tents, 35), (Building.Huts, 25))
+        ["Sawmill"] = new(80, 0, (Building.Timber, 44), (Building.Carts, 14), (Building.Huts, 22), (Building.Cottage, 12), (Building.Garden, 8)),
+        ["Quarry"] = new(80, 0, (Building.OreHeap, 30), (Building.Carts, 24), (Building.Huts, 28), (Building.Cottage, 18)),
+        ["BrickKiln"] = new(85, 0, (Building.Hall, 24), (Building.Row, 26), (Building.OreHeap, 14), (Building.Carts, 16), (Building.Huts, 20))
     };
 
     // About how far a place reaches on level ground. Single buildings stand farther out.

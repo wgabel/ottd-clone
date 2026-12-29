@@ -14,18 +14,18 @@ internal partial class YardModels : Node3D
     private const int Slabs = 16;
     private const float SlabLength = 5;
     // From so many tonnes on there is one more heap.
-    private static readonly int[] Heaps = [1, 25, 75, 150, 300];
-    // Middle of the bay of each resource along the yard, and where its heaps lie from there.
-    private const int BayWidth = 16;
-    // Strange goods and liquids stand in small lots in front of the bays.
-    private static float Bay(Resource r) => r > Resource.Scrap ? -32 + 16 * (r - Resource.Oil) : r switch { Resource.Coal => -32, Resource.Iron => -16, Resource.Scrap => 0, Resource.Steel => 16, _ => 32 };
+    private static readonly int[] Heaps = [1, 60, 200, 450, 800];
+    // Goods in the order of their bays, the middle of each bay along the yard, and where its heaps lie from there.
+    private static readonly Resource[] Bays = [Resource.Coal, Resource.Iron, Resource.Clay, Resource.Steel, Resource.Bricks, Resource.Lumber, Resource.Food];
+    private static readonly float BayWidth = (float)Yard.Length / Bays.Length;
+    private static float Bay(Resource r) => (Array.IndexOf(Bays, r) - (Bays.Length - 1) / 2f) * BayWidth;
     private static (float X, float Z)[] Spots(Resource r) => r switch
     {
-        Resource.Steel => [(0, -12.5f), (-3, -12.5f), (3, -12.5f), (-6, -12.5f), (6, -12.5f)],
-        Resource.Food => [(0, -9.4f), (-2.8f, -9.6f), (2.8f, -9.3f), (-5.6f, -9.4f), (5.6f, -9.6f)],
-        > Resource.Scrap => [(0, -6.5f), (-2, -6.4f), (2, -6.6f), (-4, -6.5f), (4, -6.4f)],
-        _ => [(0, -10.2f), (-4.4f, -10.6f), (4.4f, -10.4f), (-2.3f, -15.4f), (2.5f, -15.2f)]
+        Resource.Steel or Resource.Lumber => [(0, -12.5f), (-2.6f, -12.5f), (2.6f, -12.5f), (-4.2f, -8), (4.2f, -8)],
+        Resource.Food or Resource.Bricks => [(0, -9.4f), (-2.6f, -9.6f), (2.6f, -9.3f), (-1.4f, -6.6f), (1.6f, -6.5f)],
+        _ => [(0, -15.2f), (-2.4f, -10.8f), (2.5f, -11), (0.2f, -7.4f), (0, -12.6f)]
     };
+    private static bool Stacked(Resource r) => r is Resource.Steel or Resource.Food or Resource.Lumber or Resource.Bricks;
 
     private (ArrayMesh Near, ArrayMesh Far)[] meshes;
     private readonly MultiMeshInstance3D[] nodes;
@@ -94,7 +94,7 @@ internal partial class YardModels : Node3D
             var poses = new List<Transform3D>();
             for (int i = 0; i < railway.Yards.Length; i++)
                 foreach (var (x, z) in Spots(r).Take(now[i * kinds + (int)r]))
-                    poses.Add(Pose(railway.Yards[i]) * Sketch.At(Bay(r) + x, 0.35f, z, r is Resource.Steel or Resource.Food ? 0 : x));
+                    poses.Add(Pose(railway.Yards[i]) * Sketch.At(Bay(r) + x, 0.35f, z, Stacked(r) ? 0 : x));
             TrainModels.Show(nodes[Goods + (int)r], poses);
         }
     }
@@ -115,10 +115,10 @@ internal partial class YardModels : Node3D
 
         // A plank shed keeps food dry. Crates stand in front of it.
         float shed = Bay(Resource.Food);
-        s.Box(shed, 2.9f, back + 3.6f, 14.4f, 5, 5.4f, p.Planks[0], Stuff.Wood, 0.15f);
-        for (float x = -6.6f; x < 7; x += 1.1f) s.Box(shed + x, 2.8f, back + 6.4f, 0.95f, 4.8f + s.Next(-0.15f, 0.15f), 0.14f, s.Pick(p.Planks), Stuff.Wood, 0.07f, 0.8f);
+        s.Box(shed, 2.9f, back + 3.6f, 10, 5, 5.4f, p.Planks[0], Stuff.Wood, 0.15f);
+        for (float x = -4.4f; x < 5; x += 1.1f) s.Box(shed + x, 2.8f, back + 6.4f, 0.95f, 4.8f + s.Next(-0.15f, 0.15f), 0.14f, s.Pick(p.Planks), Stuff.Wood, 0.07f, 0.8f);
         s.Box(shed, 2.1f, back + 6.55f, 4, 3.4f, 0.12f, Models.Dark, Stuff.Wood, 0.12f);
-        s.Box(Sketch.At(shed, 5.8f, back + 3.9f, tilt: 0.12f), new(15.6f, 0.3f, 7), p.Sheets[2], Stuff.Rust, 0.15f);
+        s.Box(Sketch.At(shed, 5.8f, back + 3.9f, tilt: 0.12f), new(10.9f, 0.3f, 7), p.Sheets[2], Stuff.Rust, 0.15f);
 
         // A crane on its own rails, about twice as high as a wagon. It spans the tracks and the goods.
         foreach (float z in new[] { front, edge })
@@ -168,15 +168,23 @@ internal partial class YardModels : Node3D
 
     private static (ArrayMesh, ArrayMesh) DrawHeap(Resource r)
     {
-        var s = new Sketch(80 + (int)r) { Wobble = r is Resource.Steel or Resource.Food ? 0.03f : 0.2f };
+        var s = new Sketch(80 + (int)r) { Wobble = Stacked(r) ? 0.03f : 0.2f };
         switch (r)
         {
             case Resource.Steel:
                 // Beams across the yard, so that the crane can lift them onto a wagon.
                 for (int i = 0; i < 9; i++) s.Box(Sketch.At((i % 3 - 1) * 0.8f, 0.3f + i / 3 * 0.5f, s.Next(-0.3f, 0.3f)), new(0.66f, 0.42f, 9), i % 2 == 0 ? "8fa0a8" : "7a8b95", Stuff.Metal, 0.09f);
                 break;
-            case > Resource.Scrap:
-                Models.Lot(s, r, 1.05f);
+            case Resource.Lumber:
+                // Boards with gaps between the layers.
+                for (int i = 0; i < 12; i++) s.Box(Sketch.At((i % 4 - 1.5f) * 0.62f, 0.25f + i / 4 * 0.42f, s.Next(-0.25f, 0.25f)), new(0.54f, 0.3f, 7), s.Pick("b8875a", "c9a06c", "a87a50"), Stuff.Wood, 0.08f);
+                break;
+            case Resource.Bricks:
+                foreach (var (x, y, z) in new[] { (0f, 0.75f, 0f), (0.05f, 0.75f, 2f), (-0.05f, 2.2f, 0.9f) })
+                {
+                    s.Box(Sketch.At(x, y, z), new(2, 1.3f, 1.7f), s.Pick("a85c4c", "b5674f", "96503f"), Stuff.Brick, 0.1f);
+                    s.Box(x, y - 0.7f, z, 2.1f, 0.14f, 1.8f, "9c7d66", Stuff.Wood, 0.06f);
+                }
                 break;
             case Resource.Food:
                 foreach (var (x, y, z) in new[] { (0f, 0.95f, 0f), (0.1f, 0.95f, 2.1f), (-0.1f, 2.75f, 0.5f) })
@@ -186,8 +194,6 @@ internal partial class YardModels : Node3D
                 string color = Models.Heap(r);
                 s.Tube(Sketch.At(0, 0.6f, 0), 3, 2.1f, 1.2f, color, Stuff.Plain, 9, 0.13f);
                 s.Tube(Sketch.At(0.2f, 1.75f, 0), 2.1f, 0.5f, 1.2f, color, Stuff.Plain, 8, 0.12f);
-                for (int i = 0; i < 14 && r == Resource.Scrap; i++)
-                    Models.Junk(s, s.Next(-2.2f, 2.2f), s.Next(1, 2), s.Next(-2.2f, 2.2f), s.Next(0.9f, 2));
                 break;
         }
         return s.Both(true);

@@ -14,7 +14,7 @@ public partial class Main
 {
     private readonly LoadingScreen loading = new();
     // Files of a movie must show the finished world from the first picture on, so then nothing waits for pictures.
-    private static readonly bool filmed = Engine.GetWriteMoviePath() != "";
+    private static readonly bool filmed = Godot.Engine.GetWriteMoviePath() != "";
     // Nothing has colors before the first world.
     private bool bare = true;
 
@@ -99,7 +99,7 @@ public partial class Main
         if (!next.Railway.Industry.Actors.IsEmpty)
         {
             loading.Begin("Building cities and industries");
-            await Spread(places.Prepare(next.Railway.Industry.Actors));
+            await Spread(places.Prepare(next.Railway.Industry));
         }
         Start(next);
     }
@@ -151,7 +151,6 @@ public partial class Main
         models = new(palette);
         await Frame();
         places = new(palette);
-        rifts = new(palette);
         await Frame();
     }
 }

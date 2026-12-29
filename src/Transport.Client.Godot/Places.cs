@@ -54,9 +54,9 @@ internal partial class Places : Node3D
     }
 
     // Draws what the places of a world look like before it is shown, one look for each step of the result.
-    public IEnumerable<object?> Prepare(IEnumerable<ActorState> actors) { foreach (int look in actors.Select(LookOf).Distinct()) { Need(look); yield return null; } }
+    public IEnumerable<object?> Prepare(Industry industry) { foreach (int look in industry.Actors.Select(a => LookOf(a, industry.SizeOf(a))).Distinct()) { Need(look); yield return null; } }
 
-    private static int LookOf(ActorState a) => a.Size == 0 ? (int)a.Kind : Kinds + Math.Min(a.Size, ActorModels.CityLooks);
+    private static int LookOf(ActorState a, int size) => size == 0 ? (int)a.Kind : Kinds + Math.Min(size, ActorModels.CityLooks);
     private void Need(int look) { if (meshes[look].Near == null) meshes[look] = look < Kinds ? ActorModels.Draw(palette, (ActorKind)look) : ActorModels.Draw(palette, ActorKind.City, look - Kinds); }
 
     // Smoke rises and drifts away. It is only a picture and follows no clock of the game.
@@ -100,10 +100,12 @@ internal partial class Places : Node3D
     {
         opened = yard;
         var all = railway.Industry.Actors;
-        // Scrap piles and wrecks disappear, cities grow, and the Wanderer moves.
-        if (!ReferenceEquals(land, railway.Natural) || !looks.SequenceEqual(all.Select(a => (LookOf(a), a.X, a.Y))))
+        RegionLines.Display(railway.Cells);
+        int Size(ActorState a) => railway.Industry.SizeOf(a);
+        // The city grows.
+        if (!ReferenceEquals(land, railway.Natural) || !looks.SequenceEqual(all.Select(a => (LookOf(a, Size(a)), a.X, a.Y))))
         {
-            (land, looks) = (railway.Natural, [.. all.Select(a => (LookOf(a), a.X, a.Y))]);
+            (land, looks) = (railway.Natural, [.. all.Select(a => (LookOf(a, Size(a)), a.X, a.Y))]);
             foreach (var (look, _, _) in looks) Need(look);
             Sharpen();
             actors.Clear();
@@ -112,10 +114,10 @@ internal partial class Places : Node3D
             foreach (var a in all)
             {
                 var at = new Vector3(a.X, (float)land.At(a.X, a.Y).Height, a.Y);
-                actors.Add((a.Id, at, Outskirts.Radius(a.Kind.ToString(), a.Size)));
+                actors.Add((a.Id, at, Outskirts.Radius(a.Kind.ToString(), Size(a))));
                 var pose = new Transform3D(new Basis(Vector3.Up, (float)Scars.Turn(a.Id)), at);
-                poses[LookOf(a)].Add(pose);
-                foreach (var top in ActorModels.Chimneys(a.Kind, a.Size)) chimneys.Add((pose * top, chimneys.Count * 0.37f % 1));
+                poses[LookOf(a, Size(a))].Add(pose);
+                foreach (var top in ActorModels.Chimneys(a.Kind, Size(a))) chimneys.Add((pose * top, chimneys.Count * 0.37f % 1));
             }
             Ink.Yards([.. all.Select(a => new Vector4(a.X, a.Y, (float)Scars.Turn(a.Id), (int)a.Kind))], [.. all.Select(railway.Industry.GroundOf)]);
             for (int i = 0; i < poses.Length; i++) if (i != Kinds) TrainModels.Show(nodes[i], poses[i]);
@@ -123,10 +125,8 @@ internal partial class Places : Node3D
         for (int i = 0; i < all.Length; i++)
         {
             // Far away only the name fits.
-            string wants = string.Concat(railway.Industry.Contracts.Where(c => c.Actor == all[i].Id && c.Stage != ContractStage.Completed)
-                .Select(c => c.Stage == ContractStage.Offered ? "\nNew contract" : $"\nContract: {c.Resource.Name()} {c.Delivered} / {c.Amount} t"));
-            wants = string.Concat(Industry.NeedsOf(all[i]).Select(n => $"\n{n.Resource.Title()} {all[i].Fed[(int)n.Resource] / 100} / {n.Tonnes}")) + string.Concat(Industry.SuppliesOf(all[i]).Select(Left)) + wants;
-            Write(actorNames, i, all[i].Kind.Title() + (narrow || all[i].Id == chosen ? wants : ""), actors[i].At + Vector3.Up * 46, all[i].Id == chosen);
+            string wants = Industry.RecipeOf(all[i].Kind) is { } recipe ? State(all[i], recipe) : railway.Industry.City is { } city ? State(city) : "";
+            Write(actorNames, i, (all[i].Kind == ActorKind.City && railway.Industry.City is { } now ? City.Stages[now.Stage].Title : all[i].Kind.Title()) + (narrow || all[i].Id == chosen ? wants : ""), actors[i].At + Vector3.Up * 46, all[i].Id == chosen);
         }
         Hide(actorNames, all.Length);
         freight.Display(railway);
@@ -143,9 +143,14 @@ internal partial class Places : Node3D
         ShowGoods(railway);
     }
 
-    // What is left of a supply, with the days that it lasts while it is used.
-    private static string Left(Supply s) => $"\n{string.Join(" or ", s.AnyOf.Select(r => r.Name()))} {s.Parts.Sum() / (double)Industry.Tonne:0.#} t" +
-        (s.Use == SupplyUse.Used ? $", {s.Ticks / (double)Industry.TicksPerDay:0.0} days" : "");
+    // What a place has ready, or why it stands still.
+    private static string State(ActorState a, Recipe recipe) => $"\n{Industry.Ready(a, recipe.Gives)} t {recipe.Gives.Name()}" + Industry.WorkOf(a) switch
+    {
+        PlaceWork.Full => "\nFull", PlaceWork.Missing => $"\nNeeds {string.Join(" and ", Industry.Lacking(a).Select(r => r.Name()))}", _ => ""
+    };
+
+    private static string State(CityState city) => $"\n{city.People / 1000:N0} people" +
+        string.Concat(City.Stages[city.Stage].Needs.Where(n => City.CoverOf(city, n.Resource) < 0.8).Select(n => $"\nNeeds {n.Resource.Name()}"));
 
     // The number of each yard, and in closer views what lies there.
     private void ShowGoods(Railway railway)
@@ -155,7 +160,7 @@ internal partial class Places : Node3D
         {
             if (railway.YardWith(id) is not { } yard) continue;
             var goods = narrow ? railway.GoodsAt(yard).Select((t, r) => (t, r)).Where(g => g.t > 0).Select(g => $"\n{g.t} t {((Resource)g.r).Name()}") : [];
-            Write(yardNames, shown++, $"Yard {id}{string.Concat(goods)}", at + Vector3.Up * 15, id == opened || Picking, Faded);
+            Write(yardNames, shown++, $"{(railway.PlaceOf(yard) == null ? "Storage" : "Yard")} {id}{string.Concat(goods)}", at + Vector3.Up * 15, id == opened || Picking, Faded);
         }
         Hide(yardNames, shown);
     }

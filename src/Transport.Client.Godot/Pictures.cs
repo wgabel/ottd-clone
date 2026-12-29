@@ -10,27 +10,26 @@ internal enum Picture
     // Tools and what they build.
     Track, Signal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Double, Land, Higher, Lower, Smooth, SmallBrush, MiddleBrush, LargeBrush,
     // Lists and views.
-    Train, Contracts, View, Left, Right, Map, Home,
+    Train, View, Left, Right, Map, Home,
     // Time and the game.
     Pause, Play, Menu, New, Open, Save, Report, Options, Close, Test,
     // What is there and what is missing.
     Yes, No,
     // Six dots on what can be dragged.
     Grip,
-    // Cards.
-    Wagons, Equipment, Faster, Longer, People,
+    Faster, People,
+    // What pays for everything.
+    Energy,
     // Goods.
-    Coal, Iron, Steel, Food, Scrap, Oil, BlackGlass, ColdLight, Skyiron, Ichor,
-    // Land where the laws of nature are broken.
-    Rift
+    Food, Lumber, Clay, Coal, Iron, Bricks, Steel
 }
 
 // How a picture is drawn. Tint is its main color, which also stands for the thing elsewhere, for example in bars. Paint
 // works in a square of 28 by 28.
 internal sealed record Art(string Tint, Action<Pen> Paint);
 
-// All pictures of the interface. To add one, name it in Picture and draw it here, or load it as Good does. Then every button, menu, window and
-// card can show it. Shapes differ, so that color is never needed to tell two apart.
+// All pictures of the interface. To add one, name it in Picture and draw it here, or load it as Good does. Then every button, menu and
+// window can show it. Shapes differ, so that color is never needed to tell two apart.
 internal static class Pictures
 {
     private const string Cream = "f2ead8", Track = "a9d3a4", Salmon = "f0917c", Yellow = "f6cf62", Blue = "86cfe8", Lilac = "a9b4ec", Orange = "f0964a", Earth = "d9b27c";
@@ -177,15 +176,6 @@ internal static class Pictures
             p.Fill(p.Ink, 24, 19, 28, 23, 22, 23);
             foreach (float x in new[] { 6.5f, 14, 21 }) { p.Disc(p.Back, x, 21.5f, 4.4f); p.Disc(p.Ink, x, 21.5f, 3.3f); }
         }),
-        // A sheet with a seal.
-        [Picture.Contracts] = new(Cream, p =>
-        {
-            p.Fill(p.Ink, 4, 2, 24, 2, 24, 26, 4, 26);
-            p.Box(p.Back, 7.5f, 6.5f, 13, 2.2f);
-            p.Box(p.Back, 7.5f, 11.5f, 13, 2.2f);
-            p.Disc(p.Back, 18.5f, 20.5f, 5.4f);
-            p.Disc(p.Color(Orange), 18.5f, 20.5f, 4);
-        }),
         // An eye.
         [Picture.View] = new(Blue, p =>
         {
@@ -258,27 +248,7 @@ internal static class Pictures
         [Picture.Close] = new(Cream, p => { p.Line(p.Ink, 3.4f, 6, 6, 22, 22); p.Line(p.Ink, 3.4f, 22, 6, 6, 22); }),
         [Picture.Yes] = new(Track, p => p.Line(p.Ink, 4.4f, 4, 15, 11, 22, 24, 6)),
         [Picture.No] = new(Salmon, p => { p.Line(p.Ink, 4.4f, 6, 6, 22, 22); p.Line(p.Ink, 4.4f, 22, 6, 6, 22); }),
-        [Picture.Wagons] = new(Orange, p =>
-        {
-            p.Fill(p.Ink, 1, 7, 27, 7, 24.5f, 19, 3.5f, 19);
-            foreach (float x in new[] { 9f, 17 }) p.Box(p.Back, x, 9, 2, 8);
-            foreach (float x in new[] { 8f, 20 }) { p.Disc(p.Back, x, 21, 4.6f); p.Disc(p.Ink, x, 21, 3.5f); }
-        }),
-        [Picture.Equipment] = new(Lilac, p =>
-        {
-            Teeth(p, p.Ink, 14, 5.5f, 8, 8, 13);
-            p.Disc(p.Ink, 14, 14, 9);
-            p.Disc(p.Back, 14, 14, 4);
-        }),
         [Picture.Faster] = new(Cream, p => { foreach (float x in new[] { 3f, 14 }) p.Fill(p.Ink, x, 4, x + 11, 14, x, 24); }),
-        // A train that reaches out to both sides.
-        [Picture.Longer] = new(Blue, p =>
-        {
-            p.Box(p.Ink, 8, 5, 12, 8);
-            p.Box(p.Ink, 6, 19, 16, 3);
-            p.Fill(p.Ink, 0, 20.5f, 7, 15.5f, 7, 25.5f);
-            p.Fill(p.Ink, 28, 20.5f, 21, 15.5f, 21, 25.5f);
-        }),
         [Picture.People] = new("f2b8cf", p =>
         {
             foreach (var (x, y, r) in new[] { (6f, 10f, 3.2f), (22, 10, 3.2f), (14, 7, 4.2f) })
@@ -293,31 +263,30 @@ internal static class Pictures
         [Picture.Iron] = Good("d9794a", "iron"),
         [Picture.Steel] = Good("a9d6d6", "steel"),
         [Picture.Food] = Good(Yellow, "food"),
-        [Picture.Scrap] = Good("e58f7c", "scrap"),
-        [Picture.Oil] = Good("b08a6a", "oil"),
-        [Picture.BlackGlass] = Good("7f86c4", "black-glass"),
-        [Picture.ColdLight] = Good("a8ecf0", "cold-light"),
-        [Picture.Skyiron] = Good("b9a8ea", "skyiron"),
-        [Picture.Ichor] = Good("e8d47a", "ichor"),
-        // Torn land.
-        [Picture.Rift] = new(Lilac, p =>
+        [Picture.Lumber] = new("c9965a", p =>
         {
-            p.Fill(p.Ink, 1, 6, 12, 2, 9, 11, 13, 15, 9, 26, 2, 23);
-            p.Fill(p.Ink, 16, 2, 27, 5, 26, 22, 13, 26, 17, 15, 13, 10);
-        })
+            // Three logs from their ends.
+            foreach (var (x, y) in new[] { (7.5f, 20f), (20.5f, 20), (14, 9) }) { p.Disc(p.Ink, x, y, 6.2f); p.Disc(p.Back, x, y, 4); p.Disc(p.Ink, x, y, 2.2f); }
+        }),
+        [Picture.Clay] = new("d8a06a", p =>
+        {
+            // A soft lump with cuts of a spade.
+            p.Fill(p.Ink, 2, 24, 4, 14, 10, 6, 18, 4, 24, 11, 26, 24);
+            p.Line(p.Back, 2, 8, 13, 14, 19);
+            p.Line(p.Back, 2, 14, 9, 21, 16);
+        }),
+        [Picture.Bricks] = new("e07a5c", p =>
+        {
+            foreach (var (x, y, wide) in new[] { (1f, 19f, 12f), (15, 19, 12), (1, 11, 5), (8, 11, 12), (22, 11, 5), (1, 3, 12), (15, 3, 12) }) p.Box(p.Ink, x, y, wide, 6);
+        }),
+        // A bolt.
+        [Picture.Energy] = new(Yellow, p => p.Fill(p.Ink, 17, 1, 5, 16, 12.5f, 16, 10, 27, 23, 11, 15, 11))
     };
 
     public static Picture Of(Resource kind) => kind switch
     {
-        Resource.Coal => Picture.Coal, Resource.Iron => Picture.Iron, Resource.Steel => Picture.Steel, Resource.Food => Picture.Food, Resource.Scrap => Picture.Scrap,
-        Resource.Oil => Picture.Oil, Resource.BlackGlass => Picture.BlackGlass, Resource.ColdLight => Picture.ColdLight, Resource.Skyiron => Picture.Skyiron, Resource.Ichor => Picture.Ichor,
-        _ => throw new ArgumentOutOfRangeException(nameof(kind))
-    };
-
-    public static Picture Of(CardKind kind) => kind switch
-    {
-        CardKind.Track => Picture.Track, CardKind.Locomotive => Picture.Train, CardKind.Wagons => Picture.Wagons, CardKind.Equipment => Picture.Equipment,
-        CardKind.Faster => Picture.Faster, CardKind.Longer => Picture.Longer, CardKind.People => Picture.People, _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        Resource.Coal => Picture.Coal, Resource.Iron => Picture.Iron, Resource.Steel => Picture.Steel, Resource.Food => Picture.Food,
+        Resource.Lumber => Picture.Lumber, Resource.Clay => Picture.Clay, Resource.Bricks => Picture.Bricks, _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
     public static Color Tint(Picture picture) => new(all[picture].Tint);

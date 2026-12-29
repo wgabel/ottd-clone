@@ -31,7 +31,7 @@ internal sealed record Palette
     // Old roads: their surface from dark to light, and what is left of the painted line.
     public required string[] Asphalt { get; init; }
     public required string Marking { get; init; }
-    // The ground of places, a dark and a light tone for each kind in the order of ActorKind. A Rift has the tones of its station.
+    // The ground of places, a dark and a light tone for each kind in the order of ActorKind.
     public required string[] Places { get; init; }
 
     // Shade multiplies a color and is mixed with a deep tone. It is always cooler than the sunlit side.
@@ -81,7 +81,7 @@ internal sealed record Palette
         Cliff = ["78544c", "a17863"], Slate = ["787085", "a89c9e"], Ash = ["ccc2bd", "ebe0cf"], Crease = "2b1a26",
         Water = ["56707c", "41586c", "31425a"], Ripple = "b9c3bd", Mud = ["3f3438", "544640", "6b5b48"], Reeds = ["8c8354", "b39c62", "6b4a3a"], Sand = ["b08f68", "cdae7f", "e2ca9c"],
         Asphalt = ["5a5560", "6e6a72", "85807f"], Marking = "b99f78",
-        Places = ["3b353d", "62554f", "6f4436", "91604a", "6a6879", "8b8894", "a48f78", "cbb797", "7c5a3c", "c0a166", "5f6b3d", "939a55", "948a86", "bcb1a6", "4e3d39", "77594b", "38323a", "5f554e", "615a66", "8c8288", "5c7280", "9db0ac", "7a5a78", "b594a2", "524e5a", "7c7680", "76748c", "c0bccb", "50648a", "93a5c0", "6c6046", "a5946c"],
+        Places = ["a48f78", "cbb797", "3b353d", "62554f", "7c5a3c", "c0a166", "7a6044", "b3966a", "94683f", "c79b68", "7d4c3c", "a8705a", "6f4436", "91604a", "6a6879", "8b8894"],
         Shade = "7a72a6", Deep = "2b2850", Corner = "a294c4", Haze = "80828f",
         Pines = ["4c5a49", "56634a", "455249"], BrightPine = "7c6a4a", Leaves = ["7c7148", "6f6b4a", "8a6a4c"], Bark = "b3a08e",
         Blades = "6f6b3e", Tips = ["8f9a5e", "a39a68", "5f7678", "b08358"], Fern = ["5d7a62", "8f9f5e"],

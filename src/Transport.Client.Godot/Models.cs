@@ -28,88 +28,75 @@ internal static class Models
         }
     }
 
-    public static (ArrayMesh Near, ArrayMesh Far) Engine(string body, string roof)
+    // A steam engine with its coal behind the cab. Better ones have a thicker boiler, more domes and larger wheels.
+    public static (ArrayMesh Near, ArrayMesh Far) Engine(EngineKind kind, string body, string roof)
     {
-        var s = Vehicle(40);
+        int size = (int)kind;
+        var s = Vehicle(40 + size);
         s.Own = body;
-        Bogie(s, -3);
-        Bogie(s, 3);
-        s.Box(0, 1.05f, 0, 10.4f, 0.35f, 2.5f, Dark, Stuff.Metal, width: 0.13f);
-        s.Box(0, 1.32f, 0, 10.4f, 0.22f, 2.56f, Cream, Stuff.Metal);
-        s.Box(1.9f, 2.3f, 0, 6, 1.75f, 1.8f, body, Stuff.Rust, 0.15f);
-        s.Box(1.9f, 3.24f, 0, 5.6f, 0.16f, 1.5f, body, Stuff.Metal);
+        float r = 0.66f + 0.18f * size, axle = 1.5f + r + 0.1f * size, wheel = 0.56f + 0.08f * size, front = 5.1f;
+        s.Box(0, 1.1f, 0, 10.4f, 0.32f, 2.1f, Dark, Stuff.Metal, width: 0.13f);
+        // Driving wheels below the boiler with the rod that joins them, and small ones at both ends.
+        int pairs = 2 + size;
+        float first = 2.1f + 0.35f * size, gap = 2 * wheel + 0.12f;
         foreach (int side in new[] { -1, 1 })
         {
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < pairs; i++)
             {
-                float x = -0.55f + i * 0.8f;
-                s.Box(x, 2.25f, side * 0.92f, 0.66f, 1.3f, 0.05f, body, Stuff.Rust, 0.06f);
-                for (int j = 0; j < 5 && i % 2 == 1; j++) s.Stroke(new(x - 0.2f, 1.95f + j * 0.14f, side * 0.97f), new(x + 0.2f, 1.95f + j * 0.14f, side * 0.97f), 0.07f);
+                s.Tube(Sketch.At(first - i * gap, wheel + 0.06f, side * 0.86f, tilt: Mathf.Pi / 2), wheel, wheel, 0.18f, Rust, Stuff.Metal, 14, 0.09f);
+                s.Tube(Sketch.At(first - i * gap, wheel + 0.06f, side * 0.9f, tilt: Mathf.Pi / 2), wheel * 0.3f, wheel * 0.3f, 0.24f, Dark, Stuff.Metal, 8, 0.05f);
             }
-            s.Box(-3.05f, 3.35f, side * 1.21f, 0.85f, 0.85f, 0.06f, Glow, Stuff.Glow);
-            s.Box(-1.95f, 3.35f, side * 1.21f, 0.8f, 0.85f, 0.06f, Dark, Stuff.Glass);
-            s.Box(-1.95f, 2.2f, side * 1.22f, 0.7f, 1.1f, 0.05f, body, Stuff.Metal, width: 0.07f);
-            s.Box(-1.22f, 3.45f, side * 0.65f, 0.06f, 0.8f, 0.75f, Dark, Stuff.Glass);
-            for (int i = 0; i < 8; i++) s.Stroke(new(-1 + i * 0.85f, 1.4f, side * 1.22f), new(-1 + i * 0.85f, 2.2f, side * 1.22f), 0.09f);
-            s.Stroke(new(-1.1f, 2.2f, side * 1.22f), new(2.2f, 2.2f, side * 1.22f), 0.09f);
-            s.Stroke(new(2.1f, 2.2f, side * 1.22f), new(5.1f, 2.2f, side * 1.22f), 0.09f);
-            s.Tube(Sketch.At(4.97f, 2.75f, side * 0.5f, roll: Mathf.Pi / 2), 0.17f, 0.17f, 0.14f, Glow, Stuff.Glow, 9);
-            s.Tube(Sketch.At(5.4f, 1.1f, side * 0.8f, roll: Mathf.Pi / 2), 0.2f, 0.2f, 0.25f, Dark, Stuff.Metal, sides: 9);
+            s.Box(first - (pairs - 1) * gap / 2, wheel - 0.05f, side * 1.03f, (pairs - 1) * gap + 0.5f, 0.17f, 0.1f, Cream, Stuff.Metal, 0.07f);
+            s.Box(first + gap + 0.15f, wheel + 0.25f, side * 1, 1.3f, 0.7f, 0.5f, Dark, Stuff.Metal, 0.1f);
+            foreach (float x in new[] { 4.3f, -3.6f, -4.7f }) s.Tube(Sketch.At(x, 0.42f, side * 0.82f, tilt: Mathf.Pi / 2), 0.38f, 0.38f, 0.16f, Dark, Stuff.Metal, 12, 0.08f);
+            s.Box(1.5f, 1.4f, side * 1.05f, 6.9f, 0.12f, 0.5f, Cream, Stuff.Metal, 0.08f);
         }
-        s.Box(-2.5f, 2.8f, 0, 2.5f, 2.75f, 2.4f, body, Stuff.Rust, 0.15f);
-        s.Box(-2.5f, 4.25f, 0, 3, 0.2f, 2.75f, roof, Stuff.Metal, width: 0.14f);
-        s.Box(-4.4f, 2.1f, 0, 1.4f, 1.35f, 1.7f, body, Stuff.Rust, 0.13f);
-        s.Tube(Sketch.At(3.1f, 3.65f, 0), 0.26f, 0.22f, 0.8f, Dark, Stuff.Metal, sides: 9);
-        s.Tube(Sketch.At(0.4f, 3.4f, 0), 0.32f, 0.32f, 0.3f, Dark, Stuff.Metal, sides: 9);
-        s.Box(1.7f, 3.4f, 0, 1, 0.3f, 0.9f, Dark, Stuff.Metal);
-        s.Box(5.2f, 0.95f, 0, 0.2f, 0.7f, 2.5f, Rust);
+        // The boiler with bands, the dark smoke box at its front, chimney and domes.
+        s.Tube(Sketch.At(1.3f, axle, 0, roll: Mathf.Pi / 2), r, r, 5.8f, body, Stuff.Rust, 14, 0.14f);
+        s.Tube(Sketch.At(4.5f, axle, 0, roll: Mathf.Pi / 2), r + 0.05f, r + 0.05f, 1.1f, Dark, Stuff.Metal, 14, 0.12f);
+        s.Tube(Sketch.At(front, axle, 0, roll: Mathf.Pi / 2), r * 0.7f, r * 0.7f, 0.16f, Rust2, Stuff.Metal, 12, 0.08f);
+        for (int i = 0; i < 3; i++) s.Tube(Sketch.At(-0.6f + i * 1.9f, axle, 0, roll: Mathf.Pi / 2), r + 0.05f, r + 0.05f, 0.14f, Cream, Stuff.Metal, 14, 0.06f);
+        float top = axle + r, high = 1.35f - 0.3f * size;
+        s.Tube(Sketch.At(4.45f, top + high / 2 - 0.08f, 0), 0.24f + 0.05f * size, 0.3f + 0.06f * size, high, Dark, Stuff.Metal, 10, 0.1f);
+        s.Tube(Sketch.At(4.45f, top + high - 0.05f, 0), 0.42f + 0.06f * size, 0.38f + 0.06f * size, 0.18f, Rust2, Stuff.Metal, 10, 0.08f);
+        for (int i = 0; i <= size; i++) s.Tube(Sketch.At(2.5f - i * 1.4f, top + 0.18f, 0), 0.42f, 0.26f, 0.55f, i % 2 == 0 ? Rust : body, Stuff.Metal, 10, 0.1f);
+        s.Tube(Sketch.At(front + 0.15f, axle + r * 0.55f, 0, roll: Mathf.Pi / 2), 0.2f, 0.2f, 0.2f, Glow, Stuff.Glow, 9);
+        // Plates beside the chimney lift the smoke of the largest one.
+        if (kind == EngineKind.HeavySteam) foreach (int side in new[] { -1, 1 }) s.Box(4.35f, axle + 0.45f, side * 1.12f, 1.6f, 1.7f, 0.08f, body, Stuff.Metal, 0.12f);
+        // The cab, and the coal behind it.
+        s.Box(-2.35f, 2.75f, 0, 1.7f, 2.9f, 2.3f, body, Stuff.Rust, 0.15f);
+        foreach (int side in new[] { -1, 1 }) s.Box(-2.35f, 3.2f, side * 1.17f, 0.95f, 0.95f, 0.06f, Glow, Stuff.Glow);
+        s.Box(-2.4f, 4.3f, 0, 2.5f, 0.2f, 2.65f, roof, Stuff.Metal, width: 0.14f);
+        s.Box(-4.3f, 2.05f, 0, 2.1f, 1.7f, 2.2f, body, Stuff.Rust, 0.14f);
+        for (int i = 0; i < 9; i++) s.Box(Sketch.At(-4.3f + s.Next(-0.7f, 0.7f), 2.95f + s.Next(0, 0.25f), s.Next(-0.7f, 0.7f), s.Next(0, 3), s.Next(-0.5f, 0.5f)), new(0.7f, 0.5f, 0.6f), Heap(Resource.Coal), Stuff.Plain, 0.08f);
+        s.Box(5.2f, 0.85f, 0, 0.2f, 0.6f, 2.3f, Rust);
         return s.Both(false);
     }
 
     // What lies on a loaded wagon.
     public static ArrayMesh Load(Resource kind)
     {
-        var s = Vehicle(42 + (int)kind);
+        var s = Vehicle(44 + (int)kind);
         if (kind == Resource.Steel)
             for (int i = 0; i < 6; i++) s.Box(Sketch.At(s.Next(-0.3f, 0.3f), 1.6f + i / 3 * 0.42f, (i % 3 - 1) * 0.72f), new(9, 0.38f, 0.6f), i % 2 == 0 ? "8fa0a8" : "7a8b95", Stuff.Metal, 0.08f);
-        else if (kind == Resource.Scrap)
-            for (int i = 0; i < 16; i++) Junk(s, s.Next(-4.4f, 4.4f), 1.7f + s.Next(0, 0.9f), s.Next(-0.7f, 0.7f), s.Next(0.7f, 1.7f));
-        else if (kind > Resource.Scrap)
-            foreach (float x in new[] { -3.6f, -1.8f, 0, 1.8f, 3.6f }) s.Within(Sketch.At(x, 1.4f, s.Next(-0.2f, 0.2f)), () => Lot(s, kind, 1));
+        else if (kind == Resource.Lumber)
+            foreach (var (y, z) in new[] { (1.8f, -0.72f), (1.8f, 0), (1.8f, 0.72f), (2.4f, -0.36f), (2.4f, 0.36f), (2.98f, 0) })
+                s.Tube(Sketch.At(s.Next(-0.25f, 0.25f), y, z, roll: Mathf.Pi / 2), 0.36f, 0.33f, 9.4f, s.Pick("8a6444", "7c5a40", "96704c"), Stuff.Wood, 8, 0.09f);
+        else if (kind == Resource.Bricks)
+            for (int i = 0; i < 8; i++) s.Box(Sketch.At(-4.2f + i * 1.2f, 2, 0, s.Next(-0.03f, 0.03f)), new(1.05f, 1.2f + s.Next(-0.1f, 0.1f), 1.9f), s.Pick("a85c4c", "b5674f", "96503f"), Stuff.Brick, 0.09f);
+        else if (kind == Resource.Clay)
+            foreach (float x in Tubs) s.Tube(Sketch.At(x, 2.75f, 0, s.Next(0, 3)), 1.12f, 0.45f, 0.6f, Heap(kind), Stuff.Plain, 8, 0.1f);
         else
             foreach (float x in new[] { -3.3f, 0, 3.3f })
-                s.Tube(Sketch.At(x + s.Next(-0.2f, 0.2f), 2.1f, 0, s.Next(0, 3)), 1.75f, 0.5f, 1.1f, Heap(kind), Stuff.Plain, 8, 0.1f);
+                s.Tube(Sketch.At(x + s.Next(-0.2f, 0.2f), kind == Resource.Iron ? 1.75f : 2.1f, 0, s.Next(0, 3)), kind == Resource.Iron ? 1.4f : 1.75f, 0.5f, 1.1f, Heap(kind), Stuff.Plain, 8, 0.1f);
         return s.Both(false).Near;
     }
-    public static void Junk(Sketch s, float x, float y, float z, float size) =>
-        s.Box(Sketch.At(x, y, z, s.Next(0, 3), s.Next(-0.7f, 0.7f), s.Next(-0.7f, 0.7f)), new(size, size * s.Next(0.15f, 0.5f), size * s.Next(0.4f, 0.8f)), s.Pick("9b6a50", "7d8790", "84473a", "6b6470"), Stuff.Rust, 0.08f, 0.8f);
-    public static string Heap(Resource kind) => kind switch
-    {
-        Resource.Coal => "3b3540", Resource.Oil => "4a3c36", Resource.BlackGlass => "3c3f5c", Resource.ColdLight => "b4dce0", Resource.Skyiron => "8f86b0", Resource.Ichor => "c9b45c", _ => "7a5a48"
-    };
+    // Middles of the tubs of a wagon for clay.
+    private static readonly float[] Tubs = [-3.4f, 0, 3.4f];
+    public static string Heap(Resource kind) => kind switch { Resource.Coal => "3b3540", Resource.Clay => "b98350", _ => "8a4e38" };
 
-    // Strange goods and liquids lie in small lots of their own shape: drums, shards, lamps or ingots.
-    public static void Lot(Sketch s, Resource kind, float size)
-    {
-        string color = Heap(kind);
-        if (kind is Resource.Oil or Resource.Ichor)
-        {
-            s.Tube(Sketch.At(0, 0.8f * size, 0), 0.62f * size, 0.62f * size, 1.6f * size, color, kind == Resource.Ichor ? Stuff.Glass : Stuff.Rust, 9, 0.09f);
-            foreach (float y in new[] { 0.35f, 1.2f }) s.Tube(Sketch.At(0, y * size, 0), 0.67f * size, 0.67f * size, 0.12f * size, Dark, Stuff.Metal, 9, 0.06f);
-        }
-        else if (kind == Resource.BlackGlass)
-            for (int i = 0; i < 5; i++) s.Tube(Sketch.At(s.Next(-0.5f, 0.5f) * size, 0.6f * size, s.Next(-0.5f, 0.5f) * size, s.Next(0, 3), s.Next(-0.35f, 0.35f), s.Next(-0.35f, 0.35f)), 0.34f * size, 0.04f, s.Next(1.1f, 1.9f) * size, color, Stuff.Glass, 4, 0.08f);
-        else if (kind == Resource.ColdLight)
-        {
-            s.Box(0, 0.25f * size, 0, 1.2f * size, 0.5f * size, 1.2f * size, Dark, Stuff.Metal, 0.09f);
-            s.Tube(Sketch.At(0, 0.95f * size, 0), 0.4f * size, 0.4f * size, 0.9f * size, color, Stuff.Glass, 7, 0.08f);
-            s.Box(0, 1.5f * size, 0, 0.9f * size, 0.18f * size, 0.9f * size, Dark, Stuff.Metal, 0.08f);
-        }
-        else
-            for (int i = 0; i < 5; i++) s.Box(Sketch.At((i % 3 - 1) * 0.5f * size + (i > 2 ? 0.25f * size : 0), (0.22f + i / 3 * 0.42f) * size, 0, s.Next(-0.08f, 0.08f)), new(0.44f * size, 0.38f * size, 1.4f * size), color, Stuff.Metal, 0.08f);
-    }
-
-    public static (ArrayMesh Near, ArrayMesh Far) Wagon(WagonKind kind)
+    // Every resource has a wagon with a shape of its own.
+    public static (ArrayMesh Near, ArrayMesh Far) Wagon(Resource kind)
     {
         var s = Vehicle(41);
         Bogie(s, -3.4f);
@@ -117,45 +104,75 @@ internal static class Models
         s.Box(0, 1.05f, 0, 10.4f, 0.32f, 2.3f, Dark, Stuff.Metal, width: 0.13f);
         for (float x = -5.1f; x < 5.2f; x += 0.46f)
             s.Box(Sketch.At(x + s.Next(-0.03f, 0.03f), 1.3f + s.Next(0, 0.05f), s.Next(-0.05f, 0.05f), s.Next(-0.02f, 0.02f)), new(0.42f, 0.14f, 2.5f), s.Pick("b8987a", "b8987a", "c9ab88", "9c7d66"), Stuff.Wood, 0.06f, 0.8f);
-        if (kind == WagonKind.Covered)
+        switch (kind)
         {
-            // A body of boards with a sliding door under a round roof.
-            s.Box(0, 2.6f, 0, 10.2f, 2.5f, 2.4f, "8a4a38", Stuff.Wood, 0.15f);
-            s.Box(0, 4, 0, 10.7f, 0.35f, 2.2f, "6b6470", Stuff.Metal, width: 0.13f);
-            s.Box(0, 3.85f, 0, 10.8f, 0.25f, 2.8f, "57505c", Stuff.Metal, width: 0.13f);
-            foreach (int side in new[] { -1, 1 })
-            {
-                s.Box(0.2f, 2.55f, side * 1.24f, 2.6f, 2.2f, 0.1f, "a8644a", Stuff.Wood, 0.12f);
-                foreach (float x in new[] { -4.9f, -2.9f, 3.1f, 4.9f }) s.Box(x, 2.6f, side * 1.22f, 0.16f, 2.4f, 0.1f, Rust2, Stuff.Rust, 0.08f);
-            }
-            return s.Both(false);
-        }
-        if (kind == WagonKind.Tank)
-        {
-            // A long barrel with a dome, held by straps.
-            s.Tube(Sketch.At(0, 2.55f, 0, roll: Mathf.Pi / 2), 1.2f, 1.2f, 10, "7d6f5e", Stuff.Rust, 12, 0.15f);
-            foreach (float x in new[] { -4.2f, -1.6f, 1.6f, 4.2f }) s.Tube(Sketch.At(x, 2.55f, 0, roll: Mathf.Pi / 2), 1.26f, 1.26f, 0.22f, Dark, Stuff.Metal, 12, 0.08f);
-            s.Tube(Sketch.At(0, 3.9f, 0), 0.55f, 0.5f, 0.6f, "6b5e50", Stuff.Rust, 9, 0.1f);
-            foreach (int side in new[] { -1, 1 }) s.Stroke(new(0.7f, 1.4f, side * 1.2f), new(0.7f, 3.4f, side * 0.95f), 0.1f, 3);
-            return s.Both(false);
-        }
-        if (kind == WagonKind.Open)
-        {
-            // Iron walls that keep loose goods in.
-            foreach (int side in new[] { -1, 1 })
-            {
-                s.Box(0, 1.95f, side * 1.2f, 10.3f, 1.3f, 0.14f, "6f8478", Stuff.Rust, 0.14f);
-                for (int i = -2; i <= 2; i++) s.Box(i * 2.4f, 1.95f, side * 1.3f, 0.18f, 1.35f, 0.12f, "566a60", Stuff.Rust, 0.08f);
-                s.Box(side * 5.1f, 1.95f, 0, 0.14f, 1.3f, 2.4f, "6f8478", Stuff.Rust, 0.12f);
-            }
-            return s.Both(false);
-        }
-        foreach (int side in new[] { -1, 1 })
-        {
-            for (int i = -2; i <= 2; i++) s.Box(Sketch.At(i * 2.4f, 1.9f, side * 1.22f, roll: s.Next(-0.05f, 0.05f)), new(0.16f, 1.3f, 0.13f), Rust2, Stuff.Rust, 0.08f);
-            s.Box(side * 5.1f, 1.85f, 0, 0.14f, 1.1f, 2.4f, Rust, Stuff.Rust, 0.12f);
+            case Resource.Food:
+                // A body of boards with a sliding door under a round roof.
+                s.Box(0, 2.6f, 0, 10.2f, 2.5f, 2.4f, "8a4a38", Stuff.Wood, 0.15f);
+                s.Box(0, 4, 0, 10.7f, 0.35f, 2.2f, "6b6470", Stuff.Metal, width: 0.13f);
+                s.Box(0, 3.85f, 0, 10.8f, 0.25f, 2.8f, "57505c", Stuff.Metal, width: 0.13f);
+                foreach (int side in new[] { -1, 1 })
+                {
+                    s.Box(0.2f, 2.55f, side * 1.24f, 2.6f, 2.2f, 0.1f, "a8644a", Stuff.Wood, 0.12f);
+                    foreach (float x in new[] { -4.9f, -2.9f, 3.1f, 4.9f }) s.Box(x, 2.6f, side * 1.22f, 0.16f, 2.4f, 0.1f, Rust2, Stuff.Rust, 0.08f);
+                }
+                break;
+            case Resource.Coal:
+                // Iron walls that keep loose goods in.
+                Walls("6f8478", "566a60", 1.3f, 5);
+                break;
+            case Resource.Iron:
+                // Ore is heavy, so its walls are low, with a slope at both ends.
+                Walls("8f5a44", "6e4434", 0.8f, 7);
+                foreach (int end in new[] { -1, 1 }) s.Box(Sketch.At(end * 4.3f, 1.75f, 0, roll: end * 0.5f), new(1.9f, 0.14f, 2.2f), "8f5a44", Stuff.Rust, 0.12f);
+                break;
+            case Resource.Clay:
+                // Three tubs that tip over to empty them.
+                foreach (float x in Tubs)
+                {
+                    s.Tube(Sketch.At(x, 2.05f, 0), 0.7f, 1.35f, 1.4f, "c39a4e", Stuff.Rust, 8, 0.13f);
+                    s.Tube(Sketch.At(x, 2.72f, 0), 1.42f, 1.42f, 0.14f, "8d6c34", Stuff.Metal, 8, 0.08f);
+                    // Dark inside while it is empty.
+                    s.Tube(Sketch.At(x, 2.79f, 0), 1.18f, 1.18f, 0.04f, Dark, Stuff.Plain, 8, 0.05f);
+                    foreach (int side in new[] { -1, 1 }) s.Limb(new(x, 1.3f, side * 1.15f), new(x, 2.2f, side * 1.15f), 0.12f, 0.12f, Dark, Stuff.Metal, 5, 0.07f);
+                }
+                break;
+            case Resource.Bricks:
+                // Low boards that fold down.
+                foreach (int side in new[] { -1, 1 })
+                {
+                    s.Box(0, 1.65f, side * 1.22f, 10.2f, 0.62f, 0.12f, "5f7690", Stuff.Wood, 0.12f);
+                    for (int i = 0; i < 4; i++) s.Box(-3.9f + i * 2.6f, 1.62f, side * 1.3f, 0.2f, 0.7f, 0.08f, Dark, Stuff.Metal, 0.06f);
+                    s.Box(side * 5.1f, 1.9f, 0, 0.14f, 1.1f, 2.4f, "5f7690", Stuff.Wood, 0.12f);
+                }
+                break;
+            case Resource.Lumber:
+                // Tall stakes hold the logs between two strong ends.
+                foreach (int side in new[] { -1, 1 })
+                {
+                    for (int i = 0; i < 4; i++) s.Box(-3.6f + i * 2.4f, 2.35f, side * 1.2f, 0.2f, 2.1f, 0.18f, "6b7a4c", Stuff.Metal, 0.09f);
+                    s.Box(side * 5.1f, 2.35f, 0, 0.2f, 2.1f, 2.4f, "6b7a4c", Stuff.Metal, 0.12f);
+                }
+                break;
+            default:
+                foreach (int side in new[] { -1, 1 })
+                {
+                    for (int i = -2; i <= 2; i++) s.Box(Sketch.At(i * 2.4f, 1.75f, side * 1.22f, roll: s.Next(-0.05f, 0.05f)), new(0.16f, 0.95f, 0.13f), Rust2, Stuff.Rust, 0.08f);
+                    s.Box(side * 5.1f, 1.7f, 0, 0.14f, 0.8f, 2.4f, Rust, Stuff.Rust, 0.12f);
+                }
+                break;
         }
         return s.Both(false);
+
+        void Walls(string color, string rib, float high, int ribs)
+        {
+            foreach (int side in new[] { -1, 1 })
+            {
+                s.Box(0, 1.3f + high / 2, side * 1.2f, 10.3f, high, 0.14f, color, Stuff.Rust, 0.14f);
+                for (int i = 0; i < ribs; i++) s.Box(-4.8f + i * 9.6f / (ribs - 1), 1.3f + high / 2, side * 1.3f, 0.18f, high + 0.05f, 0.12f, rib, Stuff.Rust, 0.08f);
+                s.Box(side * 5.1f, 1.3f + high / 2, 0, 0.14f, high, 2.4f, color, Stuff.Rust, 0.12f);
+            }
+        }
     }
 
     // A flat lump of smoke, one metre wide before it is stretched.

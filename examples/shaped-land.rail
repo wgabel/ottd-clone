@@ -16,7 +16,7 @@ land smooth 60 0 120
 land smooth 60 0 120
 land show 60 0
 
-# Track in open ground begins on the land, so it lies on the dam. Land at track cannot change, but the rest still does.
+# Track in coal ground begins on the land, so it lies on the dam. Land at track cannot change, but the rest still does.
 track build 0 0 120 0
 land check lower 60 0 30
 land check lower 60 0 120
