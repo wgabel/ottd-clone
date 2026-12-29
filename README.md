@@ -129,7 +129,7 @@ Click a tool again or right click the land to put it down. Each block has its ow
 
 | In the lists | What it does |
 | --- | --- |
-| Undo | Removes the latest track, or the last piece of it that is left. Remove the signals and depots on it first. |
+| Undo | Removes the latest track, or the last piece of it that is left, with the signals on it. Remove a depot on it first. |
 | New, open, save | A new game asks for a second click. The terminal uses the same files. |
 | Report a problem | Writes a file with your game, why each train stands, your last 200 actions and errors of the program, and opens its folder. Nothing is sent. Folder names are left out. Send the file to whoever looks into the problem. |
 | Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. **Look** switches between textures, which are the default, and the comic book with ink, brush marks, paper grain and drawn highlights. **Perspective** is a trial that makes far things look smaller. |
@@ -197,7 +197,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `land check higher\|lower\|smooth X Y [SIZE]` | Show how much earth that would move, the energy it uses in a day and why it cannot be done. |
 | `track list`, `track undo` | List track or remove the latest piece. |
 | `track remove X Y [X2 Y2]` | Remove the part of track at a place, or only the stretch between two places. |
-| `track check X Y [X2 Y2]` | Show what would be removed and why it cannot be. |
+| `track check X Y [X2 Y2]` | Show what would be removed, with the number of signals, and why it cannot be. |
 | `signal add X Y [--towards X2 Y2]` | Place a two-way signal, or a one-way signal for trains heading to the side of X2 Y2. |
 | `signal add X Y --path --towards X2 Y2 [--one-way]` | Place a [path signal](#path-signals) for trains heading to the side of X2 Y2. |
 | `signal turn X Y` | Change the nearest signal from two-way to one-way, then to the other direction, then back. A path signal turns round, becomes one-way, turns round again and starts over. |
@@ -285,9 +285,9 @@ These rules hold for all track:
 - Track keeps 6.25 m from other track. Joined tracks may run close together from their junction until they have separated. Then they keep apart. Track that never separates is refused.
 - Junctions and ends divide track into parts, and a part can be removed on its own. Track in a freight yard can be removed like any other. The yard, its goods and the routes of trains stay.
 - You can also remove only a stretch. It and what remains beside it, up to the next junction or end, must each be at least 8 m long.
-- Signals and depots protect the part or stretch they stand on. Remove them first.
+- Signals on the removed track go with it, also those exactly at its ends. A depot protects the part or stretch it stands on. Remove it first.
 - When a joined track is removed, its junction disappears and the parts beside it are one again.
-- `track undo` removes the latest piece.
+- `track undo` removes the latest piece with its signals.
 - You can build while trains run. Only track that a train has claimed cannot be changed, with the junctions and signals along it. That is the track under the train and ahead of it, in whole pieces between junctions, signals and ends of yards. The rest of its block is free to change. The game names the train that is in the way.
 - New track may join the place where the claimed track of a train ends, so you can build on for a train at a dead end. Start it again with `train start`.
 - A change cannot put two trains in the same block, for example when you remove the signal between them.

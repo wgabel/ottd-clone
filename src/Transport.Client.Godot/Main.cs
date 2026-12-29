@@ -828,7 +828,8 @@ public partial class Main : Node3D
         var place = drag ? railway.Locate(cut!.Value.From) : gone.Parts.IsEmpty ? null : new TrackPoint(gone.Parts[0].Track, gone.Parts[0].FromMm);
         overlay.ShowTracks(camera, railway, place is { } at ? On(at) : null, parts, pixel, gone.Error == null, false);
         if (parts.IsEmpty && !drag) return "Point at track";
-        return gone.Error ?? $"{(drag ? "Release" : "Click")} to remove {gone.LengthMm / 1000.0:F1} m of track{(drag ? "" : ", or drag along it to choose a stretch")}";
+        string signals = gone.Signals.Length switch { 0 => "", 1 => " and 1 signal", var n => $" and {n} signals" };
+        return gone.Error ?? $"{(drag ? "Release" : "Click")} to remove {gone.LengthMm / 1000.0:F1} m of track{signals}{(drag ? "" : ", or drag along it to choose a stretch")}";
     }
 
     private void ReleaseCut(Vector2 pixel)
