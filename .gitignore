@@ -5,3 +5,5 @@ obj/
 
 *.rail.json
 __pycache__/
+
+tools/cliffs/out/

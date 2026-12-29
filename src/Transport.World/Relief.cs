@@ -214,6 +214,17 @@ public sealed class Relief
         return false;
     }
 
+    // How far away the closest moved corner is, or the limit if there is none that close.
+    public double MovedAway(double x, double y, double limit)
+    {
+        if (natural == null) return limit;
+        double least = limit * limit;
+        for (long j = (long)Math.Floor((y - limit) / Cell); j <= (long)Math.Ceiling((y + limit) / Cell); j++)
+        for (long i = (long)Math.Floor((x - limit) / Cell); i <= (long)Math.Ceiling((x + limit) / Cell); i++)
+            if (moved.ContainsKey((i, j))) least = Math.Min(least, (i * Cell - x) * (i * Cell - x) + (j * Cell - y) * (j * Cell - y));
+        return Math.Sqrt(least);
+    }
+
     public LandRecipe Recipe { get; }
     // Height in metres up to which mountains are green, or 0 where there are none.
     public double TreeLine(double x, double y) => IsPlain(x, y) ? 0 : shapes.TreeLine(shape, x, y);
@@ -237,7 +248,8 @@ public sealed class Relief
     public (double X, double Y)? Sight(double x, double y) => shapes.Sight(x, y);
     // Whether what rises or falls here is a crater or ravine and no mountain or hill.
     public bool Cratered(double x, double y) => craters == shapes || IsPlain(x, y) && (craters?.Height(x, y) is not (null or 0) || InRavine(x, y));
-    public double Nick(double x, double y) => ravines?.Nick(x, y) ?? 0;
+    // How many metres a ravine lies below the land around it. Less than 0 is its raised rim.
+    public double Fall(double x, double y) => ravines?.Fall(x, y) ?? 0;
     public bool InRavine(double x, double y) => ravines?.Fall(x, y) is not (null or 0);
     // Where a game has no mountain.
     private bool IsPlain(double x, double y) => ranges?.Plain(x, y) > 0;
