@@ -13,7 +13,7 @@ The last picture is the map of moisture on `F9`, not the normal look.
 **The look is changing.** On 2026-12-28 the owner gave pictures of Humankind and Age of Wonders: Planetfall as the example and said that the comic look may go. The new look comes in steps, and each needs its own approval:
 
 1. Land, rock, light and water. Approved and built for Autumn steppe with textures, see [Textured land](#textured-land). A first version as an oil painting was rejected.
-2. Shapes of cliffs, and dense forests.
+2. Shapes of cliffs, and dense forests. A [trial of cliffs from stitched rocks](superpowers/plans/2026-12-29-stitched-cliffs.md) for ravines starts with `--cliffs`. The owner is still changing it.
 3. Fields with hedges, places, and subtle signs of coal and iron.
 4. Trains and buildings without ink. After this the comic look is removed.
 

@@ -31,6 +31,7 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
     // The high walls of ravines have them, which gives their edge small nicks.
     private readonly Erosion erosion = new(land, gullies);
     private Erosion? smooth;
+    private CliffLand? cliffs;
     private readonly Terraces? terraces = places == null || places.Plots.IsEmpty ? null : new(places);
     public bool Stepped(double x, double y, double radius) => terraces?.Near(x, y, radius) == true;
 
@@ -56,7 +57,12 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
         }
         // Nicks in the edge of a ravine are too small for the land of the rules, which has a corner every 8 m. LandMesh divides the squares
         // that have any. The border of rock moves only where the land is almost too steep anyway.
-        double nick = natural.Water ? 0 : Land.Nick(x, y);
+        double nick = natural.Water || CliffLand.On ? 0 : Land.Nick(x, y);
+        if (CliffLand.On && Land.InRavine(x, y))
+        {
+            natural = natural with { Height = (cliffs ??= new(Land)).Height(x, y, Land.At(x, y).Height) };
+            (large, small) = (default, default);
+        }
         if (nick > 0) natural = natural with { Height = natural.Height - Nicked * nick, Bare = natural.Bare is > 0.4 and <= 1 ? natural.Bare + 0.7 * nick : natural.Bare };
         if (Land.IsFlat) return new(natural.Height, natural.Bare, false);
         var (wall, stepped) = (false, false);
