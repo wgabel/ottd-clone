@@ -694,7 +694,7 @@ float contoured(float metres, float screen) {
 		float along = abs(face.x) > abs(face.z) ? at.z : at.x, dash = exp2(ceil(log2(metres * sharp * 10.0)));
 		if (fract(along / dash) > 0.62) return 0.0;
 	}
-	return clamp((bold ? 0.9 : 0.6) * sharp - abs(at.y - height) / rise + 0.5, 0.0, 1.0) * seen;
+	return clamp((bold ? 1.15 : 0.8) * sharp - abs(at.y - height) / rise + 0.5, 0.0, 1.0) * seen;
 }
 
 // Lines between regions, see RegionLines.cs. The frame holds the corner of the tiles and their pitch, and a pitch of 0 means no
