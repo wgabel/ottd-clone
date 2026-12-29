@@ -9,16 +9,19 @@ public sealed record MountainDesign(MassifRecipe Land, GullyRecipe Gullies, Rock
 {
     // Old files have no mix and show alpine mountains, which are the ones in Land.
     public MountainMix Mix { get; init; } = new();
-    // Where the workshop starts, with the design that the owner chose on 2026-12-27.
-    public static readonly MountainDesign Usual = new(MassifRecipe.Usual, GullyRecipe.Game, RockPaint.Game);
-    LandRecipe IDesign.Land => new MixedRecipe(Land, Mix);
-    IDesign IDesign.First => Usual with { Mix = Usual.Mix with { Shown = Mix.Shown } };
+    // Long ranges in place of all kinds. Older files do not have them.
+    public bool Ranged { get; init; }
+    public RangeRecipe Ranges { get; init; } = new();
+    // Where the workshop starts. The kinds have the design that the owner chose on 2026-12-27. Ranges and paint are from 2026-12-29.
+    public static readonly MountainDesign Usual = new(MassifRecipe.Usual, GullyRecipe.Game, RockPaint.Game) { Ranged = true };
+    LandRecipe IDesign.Land => Ranged ? Ranges : new MixedRecipe(Land, Mix);
+    IDesign IDesign.First => Usual with { Ranged = Ranged, Mix = Usual.Mix with { Shown = Mix.Shown } };
     IEnumerable<IDesign> IDesign.Views => Choices.Select(c => c.Pick(this));
 
-    // The summit of a giant is where both maps are high.
-    public double Region(uint seed, double x, double y) => WorldMaps.Mountains.At(seed, x, y, Land.RegionSize) * (View > 850 ? WorldMaps.MountainMass.At(seed, x, y, Land.ShapeSize) : 1);
+    // The summit of a giant is where both maps are high. Ranges tell themselves where the closest summit is.
+    public double Region(uint seed, double x, double y) => Ranged ? 0 : WorldMaps.Mountains.At(seed, x, y, Land.RegionSize) * (View > 850 ? WorldMaps.MountainMass.At(seed, x, y, Land.ShapeSize) : 1);
     // Wide enough for a whole giant, and for the areas of several kinds.
-    public float View => Mix.Shown == null ? 6000 : Edited.Giants ? 4000 : 850;
+    public float View => Ranged ? 5000 : Mix.Shown == null ? 6000 : Edited.Giants ? 4000 : 850;
 
     // The kind that sliders change. What all kinds have in common is kept with the alpine one.
     private MassifRecipe Edited => new MixedRecipe(Land, Mix).Of(Mix.Shown ?? MountainKind.Alpine);
@@ -33,6 +36,7 @@ public sealed record MountainDesign(MassifRecipe Land, GullyRecipe Gullies, Rock
 
     internal static readonly Choice[] Choices =
     [
+        new("New ranges", "Long ranges with ravines, foothills and volcanoes, as in games", d => (MountainDesign)d with { Ranged = true }, d => ((MountainDesign)d).Ranged),
         Kind("All mixed", "Every kind in areas of its own", null),
         Kind("Alpine", "Sharp peaks with spurs", MountainKind.Alpine),
         Kind("Old", "Low, wide and green", MountainKind.Old),
@@ -41,9 +45,10 @@ public sealed record MountainDesign(MassifRecipe Land, GullyRecipe Gullies, Rock
         Kind("Volcanoes", "Cones with a crater", MountainKind.Volcanoes)
     ];
     private static Choice Kind(string name, string hint, MountainKind? kind) =>
-        new(name, hint, d => (MountainDesign)d with { Mix = ((MountainDesign)d).Mix with { Shown = kind } }, d => ((MountainDesign)d).Mix.Shown == kind);
+        new(name, hint, d => (MountainDesign)d with { Ranged = false, Mix = ((MountainDesign)d).Mix with { Shown = kind } }, d => !((MountainDesign)d).Ranged && ((MountainDesign)d).Mix.Shown == kind);
 
-    private static bool Single(IDesign d) => ((MountainDesign)d).Mix.Shown != null;
+    private static bool Kinds(IDesign d) => !((MountainDesign)d).Ranged;
+    private static bool Single(IDesign d) => Kinds(d) && ((MountainDesign)d).Mix.Shown != null;
     private static Func<IDesign, bool> Only(MountainForm form) => d => Single(d) && ((MountainDesign)d).Edited.Form == form;
     // Belongs to the chosen kind.
     private static Knob Ground(string name, string hint, double from, double to, double by, Func<MassifRecipe, double> get, Func<MassifRecipe, double, MassifRecipe> set, MountainForm? only = null) =>
@@ -60,11 +65,39 @@ public sealed record MountainDesign(MassifRecipe Land, GullyRecipe Gullies, Rock
     private static DesignStep Step(string name, string hint, Func<MassifRecipe, bool> get, Func<MassifRecipe, bool, MassifRecipe> set, params Knob[] knobs) =>
         new(name, hint, d => get(((MountainDesign)d).Edited), (d, v) => ((MountainDesign)d).With(set(((MountainDesign)d).Edited, v)), knobs, Single);
     private static DesignStep Common(string name, string hint, Func<MassifRecipe, bool> get, Func<MassifRecipe, bool, MassifRecipe> set, params Knob[] knobs) =>
-        new(name, hint, d => get(((MountainDesign)d).Land), (d, v) => (MountainDesign)d with { Land = set(((MountainDesign)d).Land, v) }, knobs);
+        new(name, hint, d => get(((MountainDesign)d).Land), (d, v) => (MountainDesign)d with { Land = set(((MountainDesign)d).Land, v) }, knobs, Kinds);
+    // Belongs to the new ranges.
+    private static Knob Long(string name, string hint, double from, double to, double by, Func<RangeRecipe, double> get, Func<RangeRecipe, double, RangeRecipe> set) =>
+        new(name, hint, from, to, by, d => get(((MountainDesign)d).Ranges), (d, v) => (MountainDesign)d with { Ranges = set(((MountainDesign)d).Ranges, v) });
+    private static DesignStep Ranging(string name, string hint, Func<RangeRecipe, bool> get, Func<RangeRecipe, bool, RangeRecipe> set, params Knob[] knobs) =>
+        new(name, hint, d => get(((MountainDesign)d).Ranges), (d, v) => (MountainDesign)d with { Ranges = set(((MountainDesign)d).Ranges, v) }, knobs, d => ((MountainDesign)d).Ranged);
 
     // In the order in which the land is made. Limits keep every combination fast enough and free of broken shapes.
     internal static readonly DesignStep[] Steps =
     [
+        Ranging("Ranges", "Long lines of mountains with gaps. This step is always on.", _ => true, (r, _) => r,
+            Long("Height", "Usual height of a high crest in metres. Some summits are up to half as high again.", 100, 1000, 10, r => r.Height, (r, v) => r with { Height = v }),
+            Long("Width", "From the crest to the foot, in metres. Narrow ranges are steeper.", 600, 3000, 50, r => r.Width, (r, v) => r with { Width = v }),
+            Long("Distance", "Higher leaves more room between ranges", 5000, 20000, 250, r => r.Distance, (r, v) => r with { Distance = v }),
+            Long("Jagged", "0 for an even line, higher bends the crest more", 0, 2, 0.05, r => r.Jagged, (r, v) => r with { Jagged = v }),
+            Long("Gaps", "How much of every range is missing. Gaps are ways through.", 0, 1, 0.02, r => r.Gaps, (r, v) => r with { Gaps = v }),
+            Long("Knots", "Strength of shorter ranges that cross the others. 0 for none, higher bunches mountains up.", 0, 1, 0.02, r => r.Knots, (r, v) => r with { Knots = v }),
+            Long("Old share", "Share of the world where mountains are lower and gentler", 0, 1, 0.02, r => r.Old, (r, v) => r with { Old = v })),
+        Ranging("Foothills", "Hills beside the mountains, and gentle ones on the plain", r => r.Foothills, (r, v) => r with { Foothills = v },
+            Long("Height", "Beside the mountains, in metres. They get lower farther out.", 0, 250, 5, r => r.FoothillHeight, (r, v) => r with { FoothillHeight = v }),
+            Long("Reach", "How far they reach into the plain, in metres", 0, 4000, 50, r => r.FoothillReach, (r, v) => r with { FoothillReach = v }),
+            Long("Plain hills", "Height of the gentle hills on the plain, in metres", 0, 60, 1, r => r.PlainHeight, (r, v) => r with { PlainHeight = v })),
+        Ranging("Ravines", "Six layers of ravines down the slope. Each is half as large as the one before.", r => r.Ravines, (r, v) => r with { Ravines = v },
+            Long("Size", "Usual distance between the largest ravines in metres", 500, 2500, 25, r => r.RavineSize, (r, v) => r with { RavineSize = v }),
+            Long("Depth", "Of the largest ravines, compared with their distance", 0, 0.12, 0.001, r => r.RavineDepth, (r, v) => r with { RavineDepth = v }),
+            Long("Detail", "Depth of each layer compared with the one before. Higher is rougher and steeper.", 0.2, 0.6, 0.01, r => r.RavineDetail, (r, v) => r with { RavineDetail = v }),
+            Long("Branching", "0 lets small ravines run beside large ones. Higher turns them to the side.", 0, 3, 0.05, r => r.RavineBranching, (r, v) => r with { RavineBranching = v })),
+        Ranging("Volcanoes", "Single wide cones", r => r.Volcanoes, (r, v) => r with { Volcanoes = v },
+            Long("How common", "The chance that a square of 9.5 km has one", 0, 1, 0.02, r => r.VolcanoShare, (r, v) => r with { VolcanoShare = v }),
+            Long("With crater", "Share of volcanoes with a crater. The others have a pointed summit.", 0, 1, 0.02, r => r.CraterShare, (r, v) => r with { CraterShare = v })),
+        Ranging("Green", "Where grass and trees end and rock begins. What is green can be built on. This step is always on.", _ => true, (r, _) => r,
+            Long("Tree line", "Height in metres where the last green ends on level land", 50, 2000, 10, r => r.GrowthLine, (r, v) => r with { GrowthLine = v }),
+            Long("Green slope", "How steep land can be and still be green, in percent. Less higher up.", 40, 200, 1, r => r.GrowthSlope, (r, v) => r with { GrowthSlope = v })),
         Common("Regions", "For all kinds. Where mountains are and where the plain is. Off puts them everywhere.", r => r.Regions, (r, v) => r with { Regions = v },
             Shared("Flat share", "Share of the world without mountains", 0, 0.9, 0.01, r => r.Plain, (r, v) => r with { Plain = v }),
             Shared("Region size", "Usual size of a region in metres", 1000, 8000, 100, r => r.RegionSize, (r, v) => r with { RegionSize = v })),
@@ -78,7 +111,7 @@ public sealed record MountainDesign(MassifRecipe Land, GullyRecipe Gullies, Rock
             Mixed("Tables", "0 for none", 0, 5, 0.1, m => m.TablesShare, (m, v) => m with { TablesShare = v }),
             Mixed("Towers", "0 for none", 0, 5, 0.1, m => m.TowersShare, (m, v) => m with { TowersShare = v }),
             Mixed("Volcanoes", "0 for none", 0, 5, 0.1, m => m.VolcanoesShare, (m, v) => m with { VolcanoesShare = v })
-        ], d => !Single(d)),
+        ], d => Kinds(d) && !Single(d)),
         Step("Profile", "Turns the main shape into height, in the way of this kind. Off makes height grow evenly, except for volcanoes.", r => r.Profile, (r, v) => r with { Profile = v },
             Ground("Height", "Of the highest summits, in metres. It also counts when this step is off.", 50, 600, 5, r => r.Height, (r, v) => r with { Height = v }),
             Ground("Steepness", "Higher keeps more of the land low and makes summits more pointed", 1, 5, 0.1, r => r.Steepness, (r, v) => r with { Steepness = v }, MountainForm.Peak),

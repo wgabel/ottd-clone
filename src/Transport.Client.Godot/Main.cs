@@ -219,7 +219,7 @@ public partial class Main : Node3D
     }
 
     // What the land of new worlds is like.
-    private string mountains = "medium", hills = "medium", lakes = "medium", craters = "medium", riftAmount = "medium";
+    private string mountains = "medium", hills = "medium", ravines = "medium", lakes = "medium", craters = "medium", riftAmount = "medium";
 
     // The complete game. The seed decides the map.
     private async void NewGame(uint seed) => await Load($"Map {seed}", () => MakeGame(seed));
@@ -227,7 +227,7 @@ public partial class Main : Node3D
     private async Task MakeGame(uint seed)
     {
         loading.Title = $"Map {seed}";
-        await Enter(await Create("--game", "--seed", $"{seed}", "--mountains", mountains, "--hills", hills, "--lakes", lakes, "--craters", craters, "--rifts", riftAmount));
+        await Enter(await Create("--game", "--seed", $"{seed}", "--mountains", mountains, "--hills", hills, "--ravines", ravines, "--lakes", lakes, "--craters", craters, "--rifts", riftAmount));
         ShowStart();
         Refresh();
         Tell($"Map {seed}. Help the city grow and settle {railway.Rules.PeopleGoal} People cards");
@@ -391,7 +391,7 @@ public partial class Main : Node3D
         else if (notice == null) noticeUntil = 0;
         if (Time.GetTicksMsec() < captionDue) return;
         captionDue = Time.GetTicksMsec() + 100;
-        if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    Q/E rotate    Drag pan    Wheel zoom    F10 style"; return; }
+        if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    G gray    Q/E rotate    Drag pan    Wheel zoom    F10 style"; return; }
         caption.Text = notice ?? Hint();
     }
 

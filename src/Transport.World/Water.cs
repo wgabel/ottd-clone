@@ -17,12 +17,13 @@ public sealed class Water
     private const int Side = 8;
     private readonly uint seed;
     private readonly double cover;
-    private readonly bool mountains;
+    private readonly Func<double, double, double>? rise;
     private readonly Memory<double[]> pieces;
 
-    public Water(uint seed, LandShape shape)
+    // Rise is the height of the mountains at a place, if there are any.
+    internal Water(uint seed, LandShape shape, Func<double, double, double>? rise)
     {
-        (this.seed, mountains) = (seed, shape.Mountains != Mountains.Flat);
+        (this.seed, this.rise) = (seed, rise);
         cover = shape.Lakes switch { Lakes.Few => 0.03, Lakes.Medium => 0.06, Lakes.Many => 0.12, _ => 0 };
         pieces = new(cover == 0 ? 1 : 1 << 12, Make);
     }
@@ -68,8 +69,8 @@ public sealed class Water
         if (IsDry) return Dry;
         double level = Level(x, y);
         if (level <= Dry) return Dry;
-        // Lakes fade out before the land begins to rise, which is where the map of mountains passes 0.6.
-        if (mountains) level -= Math.Clamp((WorldMaps.Mountains.At(seed, x, y) - 0.52) / 0.06, 0, 1) * -Dry;
+        // Lakes end where a mountain begins, before it is 2 m high. See Relief.Keep.
+        if (rise != null && level > Dry) level += Math.Clamp((rise(x, y) - 0.5) / 1.5, 0, 1) * Dry;
         return Math.Max(Dry, level);
     }
 }

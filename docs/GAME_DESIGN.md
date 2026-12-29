@@ -69,10 +69,10 @@ Discovery, survey knowledge, territorial permission, physical accessibility, sec
 
 Approved by the project owner on 2026-12-25 and implemented.
 
-- About 60% of the world has no mountains on average. [Gentle hills](#gentle-hills) cover most of that plain. Regions of about 11 km make some parts of the world mountainous and others almost free of mountains. One map says where whole mountain regions are and how strong they are. A second one gives every mountain its place, summit and valleys.
-- Since 2026-12-27 the owner's design from the mountain workshop is used, with five kinds of mountains, each in areas of about 8 km: alpine, old, tables, towers and volcanoes. In the middle of the largest regions stand giants. The highest summits reach about 540, 990 and 1,580 m with low, medium and tall mountains. Volcanoes are extinct.
-- The player chooses the height of the mountains when creating a world: flat, low, medium or tall. Medium is the default.
-- **Green land can be built on and rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. On alpine mountains of medium height that is about 48° at the foot, 39° at 225 m and everything above 450 m. Other kinds have limits of their own, and old mountains are green almost everywhere. The walls of craters and hills are rock from 30° on. The two always look different.
+- Mountains stand in long ranges with crooked crests, side ridges, gaps and passes. Some meet, but they leave whole regions open. Green foothills lie around them. About 40% of the land has neither. The owner approved this on 2026-12-29 in place of the five kinds of mountains that games had before.
+- They come only from layered noise. One map, `ranges`, says how close the nearest range is, and everything else that needs to know where mountains are asks for it. The numbers are the owner's from [the mountain workshop](../README.md#try-other-mountains). The highest summits reach about 340, 610 and 970 m with low, medium and tall mountains. Single volcanoes stand among them and are extinct.
+- The player chooses the height of the mountains when creating a world: flat, low, medium or tall. Medium is the default. Ranges stand at the same places in every height, and tall ones are meant to be hard.
+- **Green land can be built on and rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. On mountains of medium height that is about 63° at the foot and everything above 290 m. The walls of craters and ravines and the sides of hills on the plain are rock from 30° on. The two always look different.
 - Track may climb. The limit is 7% and is an option of the world. It may be tuned after playtests.
 - Track lies at most 6 m below or above the natural land. A cutting or bank appears by itself. Removing the track restores the land.
 - An end in open ground lies on the land and a joined end takes the height of the other track. Each piece climbs evenly.
@@ -134,12 +134,12 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
 | Player | Reads contour lines, then goes around, over or through |
 | Ends | Never |
 
-- Hills are 10 to 25 m high and 400 to 900 m across. Most slopes are 3 to 8%, so some are too steep for track to go straight up.
-- The player chooses none, few, medium or many. About 100, 60, 20 or 5% of the plain then stays level. Medium is the default. With many, about 11% stays level instead of the approved 5%, because hills also run out at shores and mountains.
-- Valley floors and level areas stay at the height of the plain. Lakes and most places are there.
-- Hills run out before shores and at the foot of mountains. Craters are cut into hills.
+- Hills are up to 30 m high, whatever the height of the mountains. The owner approved these hills from the workshop on 2026-12-29 in place of the ones before, which reached 25 m.
+- The player chooses none, few, medium or many. About 100, 65, 40 or 12% of the plain then stays level. Medium is the default.
+- Level areas stay at the height of the plain. Lakes and most places are there.
+- Hills run out before shores and go over into the foothills of the ranges. Craters and ravines are cut into them.
 - Places stand on the plain or on hills. The land below their middle may differ by 9 m, and [is made level](#a-spot-in-every-cell) when the world is created. [The buildings around it](#outskirts) follow the hill.
-- Hills, mountains, lakes and craters may all lie between the first places of a new game. The owner approved this on 2026-12-28.
+- Hills, mountains, ravines, lakes and craters may all lie between the first places of a new game. The owner approved this on 2026-12-28, and ravines on 2026-12-29.
 - Pine Crossing stays flat.
 
 ### Buildable land
@@ -166,9 +166,9 @@ Approved by the owner on 2026-12-27.
 
 Approved by the owner on 2026-12-26.
 
-- A map of water lowers the plain into gentle hollows. Land below the water is a lake. All lakes have one level, and they fade out towards mountains.
+- A map of water lowers the plain into gentle hollows. Land below the water is a lake. All lakes have one level. They end where a mountain begins and may lie between foothills.
 - Nothing can be built on water: no track, depots, signals, freight yards or places. Track may reach the shore. There are no banks through shallow water.
-- The player chooses the amount when creating a world: none, few, medium or many, about 0, 3, 6 or 12% of the plain. Medium is the default.
+- The player chooses the amount when creating a world: none, few, medium or many, about 0, 2, 5 or 10% of the plain. Medium is the default.
 - Swamps are a look, like forests. They grow on low land where moisture is highest, often beside lakes. They do not affect the game, and anything can be built there.
 - Open water always means that nobody can build there, and mud always means that everybody can.
 
@@ -179,16 +179,40 @@ Not included: rivers, bridges, ships, fishing, water as a cargo and lakes in mou
 Approved by the owner on 2026-12-26, with the numbers the owner chose in the workshop.
 
 - Every new world has craters 65 to 400 m wide, close together on old battlefields and rare elsewhere. The player chooses none, few, medium or many. Medium is the default, few is half and many is one and a half times as many.
-- They lie where the workshop has them, but mountains and lakes take precedence. A crater runs out at the foot of a mountain and at a shore. Pine Crossing has them too, and its railway crosses them on banks and in cuttings.
+- They lie where the workshop has them, but mountains, ravines and lakes take precedence. A crater runs out at the foot of a mountain, at a ravine and at a shore. It may lie between foothills. Pine Crossing has craters too, and its railway crosses them on banks and in cuttings.
 - They are real land, and building follows the same rules as on hills. Steep walls are rock, track climbs at most 7% and lies at most 6 m below or above the land.
 - Places stand on level ground.
 - Small craters of 4 to 36 m are painted on the ground and never affect the game.
 
 Not included: water or wrecks in craters and new impacts during a game.
 
+### Ravines
+
+Approved by the owner on 2026-12-29. The numbers may be tuned after playtests.
+
+| Field | |
+| --- | --- |
+| Part of | World |
+| Purpose | Make a way across the plain a choice between two ends |
+| Is | A deep cut that leads from the foot of the mountains into the plain |
+| Begins | With the world, from its seed |
+| Has | The amount, chosen when creating a world |
+| Changes | The height of land, which Track reads |
+| Player | Lays track around its ends |
+| Ends | Never |
+
+- **Ravines never change a mountain.** They begin at its foot, where it is about 1.5 m high, and lead away from it. They end before the next one.
+- They wind for up to 3.6 km and are mostly 30 to 50 m deep. About half of them fork.
+- Grooves run down the walls and notch the rim, up to about 70 m back into the plain. The owner found the first edges too smooth on 2026-12-29. Small random nicks along the edge are only a look, because the land of the rules has a corner every 8 m.
+- They are real land with the usual rules. Their walls are mostly rock, and track lies at most 6 m from the land, so it goes around the ends. Trees and ferns on the floor are only a look.
+- The player chooses none, few, medium or many. Medium is the default. A world with fewer has some of the same ravines and no others. Flat worlds and Pine Crossing have none.
+- They end before lakes. Craters and places keep clear of them. The check that every place [can be reached](#cells) sees them like any other land.
+
+Not included: bridges, water in ravines and a level way along the floor.
+
 ### Chasms and ravines
 
-**No game has them yet.** The owner approved the rules for craters on 2026-12-28 as a starting point, together with a [workshop](../README.md#try-chasms-and-ravines) to choose the numbers.
+**No game has these yet**, apart from the ravines [of the plain](#ravines). The owner approved the rules for craters on 2026-12-28 as a starting point, together with a [workshop](../README.md#try-chasms-and-ravines) to choose the numbers.
 
 Around craters:
 
@@ -492,7 +516,7 @@ The land comes first and places follow. Riches cover larger areas than the place
 
 - Every kind gives a piece of land a score from 0 to 1 by the same formula. Only the weights differ.
 - If nothing suits well, the best of what is there counts. Every world still gets all its places.
-- Iron is more common in mountainous parts of the world. Fertile land is moist and low, never on rich coal or iron, and forests end there.
+- Iron is more common near ranges of mountains. Fertile land is moist and low, never on rich coal or iron, and forests end there.
 - The panel of a place shows its reason, such as "Iron vein at the foot of a hill".
 - Every panel tells what the ground holds from the start. Hidden deposits for prospecting cards may follow.
 

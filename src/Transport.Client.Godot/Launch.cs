@@ -22,7 +22,7 @@ public partial class Main
         static float Number(string text) => float.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
         uint? seed = After("--seed") is { } given ? uint.Parse(given) : null;
         // What new worlds are like: --mountains flat, low, medium or tall, and none, few, medium or many for the others.
-        (mountains, hills, lakes, craters, riftAmount) = (After("--mountains") ?? mountains, After("--hills") ?? hills, After("--lakes") ?? lakes, After("--craters") ?? craters, After("--rifts") ?? riftAmount);
+        (mountains, hills, ravines, lakes, craters, riftAmount) = (After("--mountains") ?? mountains, After("--hills") ?? hills, After("--ravines") ?? ravines, After("--lakes") ?? lakes, After("--craters") ?? craters, After("--rifts") ?? riftAmount);
 
         // Development tools: --mountain-workshop low, medium or tall, --crater-workshop and --tear-workshop. --design FILE starts from a saved design.
         string? shop = OS.IsDebugBuild() ? After("--mountain-workshop") : null;
@@ -33,6 +33,7 @@ public partial class Main
             await Dress(this.shown);
             OpenWorkshop(tears ? WorkshopKind.Tears : shells ? WorkshopKind.Craters : WorkshopKind.Mountains, shells || tears ? Mountains.Flat : Enum.Parse<Mountains>(shop!, true), seed ?? Seed);
             if (After("--design") is { } design) OpenDesign(design);
+            if (args.Contains("--gray")) ToggleGray();
         }
         else if (After("--open") is { } file) await ReadGame(file);
         // The forest line as a world to play in.

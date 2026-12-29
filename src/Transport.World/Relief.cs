@@ -22,13 +22,15 @@ internal sealed class Memory<T>(int size, Func<long, long, T?> make) where T : c
 }
 
 // Everything that shapes the land besides the seed. Land turns to rock where it is too steep, and sooner the higher it is. On
-// alpine mountains RockSlope percent is too much at the height of the plain, and at RockHeight metres even level land is rock.
-// Other land has numbers of its own, which change by the same share.
-public readonly record struct LandShape(Mountains Mountains, int RockHeight = LandShape.DefaultRockHeight, int RockSlope = LandShape.DefaultRockSlope, Lakes Lakes = Lakes.None, CraterAmount Craters = CraterAmount.None, HillAmount Hills = HillAmount.None)
+// mountains of medium height RockSlope percent is too much at the height of the plain, and at RockHeight metres even level land is rock.
+// The older kinds in the workshop have numbers of their own, which change by the same share.
+public readonly record struct LandShape(Mountains Mountains, int RockHeight = LandShape.DefaultRockHeight, int RockSlope = LandShape.DefaultRockSlope, Lakes Lakes = Lakes.None, CraterAmount Craters = CraterAmount.None, HillAmount Hills = HillAmount.None, RavineAmount Ravines = RavineAmount.None)
 {
-    public const int DefaultRockHeight = 450, DefaultRockSlope = 110;
-    // The walls of craters and the sides of gentle hills are rock from 30 degrees on, whatever their height.
+    public const int DefaultRockHeight = 290, DefaultRockSlope = 200;
+    // The walls of craters and ravines and the sides of gentle hills are rock from 30 degrees on, whatever their height.
     private const double PlainSlope = 58;
+    // The slope in percent that counts as hardest to build on.
+    internal double HardSlope => 110 * SlopeShare;
     internal double HeightShare => RockHeight / (double)DefaultRockHeight;
     internal double SlopeShare => RockSlope / (double)DefaultRockSlope;
     internal double PlainBareness(double slope) => slope / (PlainSlope * SlopeShare);
@@ -93,11 +95,11 @@ public sealed class Relief
     private readonly Memory<Piece> pieces;
     private readonly ILandShapes shapes;
     private readonly CraterShapes? craters;
-    private readonly HillShapes? hills;
+    // Only the land of a game has these two.
+    private readonly RangeShapes? ranges;
+    private readonly PlainRavines? ravines;
     private readonly LandShape shape;
     private readonly double scale;
-    private readonly Func<double, double, bool> plain;
-    private readonly bool game;
     // Only shaped land has these: the land as it was, the corners that were moved and the pieces that notice it.
     private readonly Relief? natural;
     private readonly Dictionary<(long I, long J), int> moved = [];
@@ -111,22 +113,21 @@ public sealed class Relief
     // Only the workshop passes a recipe.
     public Relief(uint seed, LandShape shape, LandRecipe? recipe = null)
     {
-        Recipe = recipe ?? MixedRecipe.Game;
-        game = recipe == null;
+        Recipe = recipe ?? RangeRecipe.Of(shape);
         (this.shape, scale, shapes) = (shape, Recipe.Scale(shape), Recipe.Shapes(seed));
-        Water = new(seed, shape);
+        if (recipe == null) ranges = (RangeShapes)shapes;
+        bool mountains = ranges != null && shape.Mountains != Mountains.Flat;
+        Water = new(seed, shape, mountains ? ranges!.Rise : null);
         key = Noise.Mix(seed ^ 0x6A09E667);
         craters = shapes as CraterShapes;
-        bool mountains = craters == null && scale > 0;
-        plain = (x, y) => !mountains || WorldMaps.Mountains.At(seed, x, y) < 0.6;
-        if (recipe == null && shape.Hills != HillAmount.None) hills = new(seed, shape.Hills, Water, mountains);
+        if (mountains && shape.Ravines != RavineAmount.None) ravines = new(seed, shape.Ravines, ranges!, Water);
         if (recipe == null && shape.Craters != CraterAmount.None) craters = new(seed, CraterRecipe.Of(shape.Craters), Free);
 
-        // How much of a crater is left at a place, from 0 to 1. Mountains and lakes take precedence, so craters run out before the land rises
-        // and before the shore.
+        // How much of a crater is left at a place, from 0 to 1. Mountains, ravines and lakes take precedence, so craters run out before them.
         double Free(double x, double y)
         {
-            double free = mountains ? Math.Clamp((0.58 - WorldMaps.Mountains.At(seed, x, y)) / 0.14, 0, 1) : 1;
+            double free = ranges!.Plain(x, y);
+            if (free > 0 && ravines != null) free *= ravines.Clear(x, y);
             return free == 0 || Water.IsDry ? free : Math.Min(free, Math.Clamp((-0.04 - Water.At(x, y)) / 0.07, 0, 1));
         }
         pieces = new(IsFlat ? 1 : 1 << 14, Make);
@@ -135,8 +136,8 @@ public sealed class Relief
     private Relief(Relief natural, IEnumerable<MovedCorner> corners)
     {
         this.natural = natural;
-        (Recipe, Water, game, shape, scale) = (natural.Recipe, natural.Water, natural.game, natural.shape, natural.scale);
-        (shapes, craters, hills, plain) = (natural.shapes, natural.craters, natural.hills, natural.plain);
+        (Recipe, Water, shape, scale) = (natural.Recipe, natural.Water, natural.shape, natural.scale);
+        (shapes, craters, ranges, ravines) = (natural.shapes, natural.craters, natural.ranges, natural.ravines);
         (wild, worked, key, Works) = (natural.wild, natural.worked, natural.key, natural.Works);
         foreach (var c in corners)
         {
@@ -154,8 +155,8 @@ public sealed class Relief
     private Relief(ImmutableArray<Groundwork> works, Relief wild)
     {
         (this.wild, Works) = (wild, works);
-        (Recipe, Water, game, shape, scale, key) = (wild.Recipe, wild.Water, wild.game, wild.shape, wild.scale, wild.key);
-        (shapes, craters, hills, plain) = (wild.shapes, wild.craters, wild.hills, wild.plain);
+        (Recipe, Water, shape, scale, key) = (wild.Recipe, wild.Water, wild.shape, wild.scale, wild.key);
+        (shapes, craters, ranges, ravines) = (wild.shapes, wild.craters, wild.ranges, wild.ravines);
         foreach (var work in works)
         {
             foreach (var p in work.Line) (top, bottom) = (Math.Max(top, p.HeightMm), Math.Min(bottom, p.HeightMm));
@@ -215,25 +216,31 @@ public sealed class Relief
 
     public LandRecipe Recipe { get; }
     // Height in metres up to which mountains are green, or 0 where there are none.
-    public double TreeLine(double x, double y) => game && plain(x, y) ? 0 : shapes.TreeLine(shape, x, y);
+    public double TreeLine(double x, double y) => IsPlain(x, y) ? 0 : shapes.TreeLine(shape, x, y);
     public RockMix Rocks(double x, double y) => shapes.Rocks(x, y);
     // Height in metres that ash is measured by.
     public int Ashen => (int)Math.Ceiling(Recipe.Ashen * scale);
     public Water Water { get; }
     // Whether no place is higher than another. There can still be lakes.
-    public bool IsFlat => scale == 0 && craters == null && hills == null && moved.Count == 0;
+    public bool IsFlat => scale == 0 && craters == null && moved.Count == 0;
     // Whether every place is the same open plain.
     public bool IsEmpty => IsFlat && Water.IsDry;
     // No land rises above this many metres.
-    public int Highest => (int)Math.Ceiling(Math.Max(top / 1000d, Math.Max(Recipe.Highest * scale, (craters?.Recipe.Highest ?? 0) + (hills == null ? 0 : HillShapes.Highest))));
-    // No land lies below this many metres. Only craters, tears and the player go below the plain.
-    public int Lowest => (int)Math.Floor(Math.Min(bottom / 1000d, Math.Min(Recipe.Lowest, craters?.Recipe.Lowest ?? 0)));
-    // Chasms and ravines, only in the tear workshop. See ILandShapes.
+    public int Highest => (int)Math.Ceiling(Math.Max(top / 1000d, (craters == shapes ? 0 : Recipe.Highest * scale) + (craters?.Recipe.Highest ?? 0) + (ravines == null ? 0 : 5)));
+    // No land lies below this many metres. Only craters, ravines, tears and the player go below the plain.
+    public int Lowest => (int)Math.Floor(Math.Min(bottom / 1000d, Math.Min(Recipe.Lowest, Math.Min(craters?.Recipe.Lowest ?? 0, ravines == null ? 0 : PlainRavines.Lowest))));
+    // Chasms are only in the tear workshop, and ravines in games too. See ILandShapes.
     public double Dark(double x, double y) => shapes.Dark(x, y);
-    public double Wild(double x, double y) => shapes.Wild(x, y);
+    public double Wild(double x, double y) => ravines?.Wild(x, y) ?? shapes.Wild(x, y);
+    // Whether a ravine of the plain may lie within so many metres.
+    public bool Torn(double x, double y, double radius) => ravines?.Torn(x, y, radius) == true;
     public (double X, double Y)? Sight(double x, double y) => shapes.Sight(x, y);
-    // Whether what rises or falls here is a crater and no mountain or hill.
-    public bool Cratered(double x, double y) => craters != null && plain(x, y) && (hills == null || craters.Height(x, y) != 0);
+    // Whether what rises or falls here is a crater or ravine and no mountain or hill.
+    public bool Cratered(double x, double y) => craters == shapes || IsPlain(x, y) && (craters?.Height(x, y) is not (null or 0) || InRavine(x, y));
+    public double Nick(double x, double y) => ravines?.Nick(x, y) ?? 0;
+    public bool InRavine(double x, double y) => ravines?.Fall(x, y) is not (null or 0);
+    // Where a game has no mountain.
+    private bool IsPlain(double x, double y) => ranges?.Plain(x, y) > 0;
     // What craters did to a place, from 0 to 1. Only a look. Dents are small craters that are painted and not a part of the land.
     public double Scorch(double x, double y) => Cover(x, y).Burnt;
     public (double Burnt, double Grown) Cover(double x, double y) => craters?.Cover(x, y) ?? default;
@@ -248,14 +255,14 @@ public sealed class Relief
     }
 
     // The map of buildable land, from 0 to 1. Rock and water are 0, and only they are. Level land is 1, and the steeper land is, the
-    // lower. The root sets gentle slopes well apart: 0.76 at 8%, 0.34 at 58% and 0.1 from RockSlope percent on. It always reads the
+    // lower. The root sets gentle slopes well apart: 0.76 at 8%, 0.34 at 58% and 0.1 from 110% on. It always reads the
     // natural land, also when the player shaped it, and knows nothing that anybody built. It has no direction either, so a way across land also needs the heights along it.
     public double Buildable(double x, double y)
     {
         if (natural != null) return natural.Buildable(x, y);
         if (!At(x, y).Usable) return 0;
         double dx = (Raised(x + Cell, y).Height - Raised(x - Cell, y).Height) / (2 * Cell), dy = (Raised(x, y + Cell).Height - Raised(x, y - Cell).Height) / (2 * Cell);
-        return 1 - 0.9 * Math.Sqrt(Math.Min(1, Math.Sqrt(dx * dx + dy * dy) * 100 / shape.RockSlope));
+        return 1 - 0.9 * Math.Sqrt(Math.Min(1, Math.Sqrt(dx * dx + dy * dy) * 100 / shape.HardSlope));
     }
 
     private LandPoint Raised(double x, double y)
@@ -306,11 +313,21 @@ public sealed class Relief
             double dry = Water.IsDry ? 1 : Math.Clamp((-0.04 - Water.At(x, y)) / (-0.04 - ShoreAt), 0, 1);
             return (int)Math.Round(before + (height * 1000 - before) * dry);
         }
-        double h = craters?.Height(x, y) ?? 0;
-        // Craters and mountains never share a place. Craters are cut into hills, and at the foot of a mountain the higher one counts.
-        double hill = hills?.Height(x, y) ?? 0;
-        h = h != 0 || craters == shapes || scale == 0 ? h + hill : Math.Max(hill, shapes.Height(x, y) * scale);
+        double h = scale == 0 || craters == shapes ? 0 : shapes.Height(x, y) * scale;
+        if (h != 0 && ranges != null && !Water.IsDry) h *= Keep(x, y);
+        // Both are cut into hills and end where a mountain begins.
+        h += (craters?.Height(x, y) ?? 0) - (ravines?.Fall(x, y) ?? 0);
         return (int)Math.Round(h * 1000);
+    }
+
+    // How much of the land is left beside a lake, from 0 on the shore to 1. Hills run out before it, and mountains stay as they are.
+    private double Keep(double x, double y)
+    {
+        double free = Fade(Math.Clamp((-0.03 - Water.Level(x, y)) / 0.35, 0, 1));
+        return free == 1 ? 1 : 1 - (1 - free) * (1 - Fade(Math.Clamp((ranges!.Rise(x, y) - 2) / 10, 0, 1)));
+
+        // Even in between and level at both ends, so that no crease shows where hills begin to run out.
+        static double Fade(double t) => t < 0.2 ? t * t / 0.32 : t > 0.8 ? 1 - (1 - t) * (1 - t) / 0.32 : (t - 0.1) / 0.8;
     }
 
     // Whether a corner is rock, from few heights close to it. For rules that ask about corners far apart.
@@ -321,7 +338,7 @@ public sealed class Relief
     public double Bareness(double x, double y, double height, double dx, double dy)
     {
         double slope = Math.Sqrt(dx * dx + dy * dy) * 100;
-        return game && plain(x, y) ? shape.PlainBareness(slope) : shapes.Bareness(shape, x, y, height, slope);
+        return IsPlain(x, y) ? shape.PlainBareness(slope) : shapes.Bareness(shape, x, y, height, slope);
     }
 
     // Each square is cut along the higher diagonal, so the cut follows ridges. Rising means from its lower left corner.

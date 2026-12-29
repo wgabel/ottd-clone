@@ -11,7 +11,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 28;
+    public const int SaveVersion = 29;
     public uint Seed { get; }
     public MapStyle Style { get; }
     public Railway Railway { get; }
@@ -53,6 +53,7 @@ public sealed class Session
         Lakes? lakes = null;
         CraterAmount? craters = null;
         HillAmount? hills = null;
+        RavineAmount? ravines = null;
         RiftAmount? rifts = null;
         // Applied before the other options, which can change what the player starts with.
         bool full = options.Contains("--game");
@@ -103,6 +104,15 @@ public sealed class Session
                 };
                 continue;
             }
+            if (key == "--ravines")
+            {
+                ravines = options[i] switch
+                {
+                    "none" => RavineAmount.None, "few" => RavineAmount.Few, "medium" => RavineAmount.Medium, "many" => RavineAmount.Many,
+                    var name => throw new InvalidDataException($"Unknown ravines {name}. Choose none, few, medium, many.")
+                };
+                continue;
+            }
             if (key == "--rifts")
             {
                 if (!full) throw new InvalidDataException("--rifts needs --game.");
@@ -148,9 +158,11 @@ public sealed class Session
                 _ => throw new InvalidDataException($"Unknown world option {key}. Type help world create.")
             };
         }
-        // New worlds have mountains, hills, lakes and craters. Pine Crossing has only craters.
+        // New worlds have mountains, hills, ravines, lakes and craters. Pine Crossing has only craters.
         rules = rules with { Mountains = mountains ?? (rules.PineForest ? Mountains.Flat : Mountains.Medium), Lakes = lakes ?? (rules.PineForest ? Lakes.None : Lakes.Medium),
             Craters = craters ?? CraterAmount.Medium, Hills = hills ?? (rules.PineForest ? HillAmount.None : HillAmount.Medium),
+            // They begin at the foot of mountains, so flat worlds have none.
+            Ravines = mountains == Mountains.Flat || rules.PineForest ? RavineAmount.None : ravines ?? RavineAmount.Medium,
             Rifts = rifts ?? (rules.Industry ? RiftAmount.Medium : RiftAmount.None) };
         return rules.PineForest ? PineCrossing(worldSeed, rules, style, began) : new Session(worldSeed, rules, style, began);
     }
