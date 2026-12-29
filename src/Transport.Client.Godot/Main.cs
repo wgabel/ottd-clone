@@ -58,6 +58,12 @@ public partial class Main : Node3D
     private const float DragFrom = 6;
     private bool showRails = true;
     private float yaw = -0.57f, zoom = 65;
+    // How far the player raised the camera above the angle that belongs to the zoom, or lowered it, in radians.
+    private float lean;
+    // The camera looks down steeply at wide views and sinks towards the land in close ones. Angles are in radians and views in metres.
+    private const float Closest = 24, SteepFrom = 400;
+    private static readonly float Steep = MathF.Atan2(140, 124), Shallow = Mathf.DegToRad(30), MostLean = Mathf.DegToRad(10);
+    private float Pitch => Mathf.Lerp(Shallow, Steep, Mathf.Clamp(MathF.Log(zoom / Closest) / MathF.Log(SteepFrom / Closest), 0, 1)) + lean;
     private Vector3 focus;
     // Where Home leads, as a place and the height of the view.
     private static readonly (int X, int Y, float Size) Crossing = (0, 0, 65);
@@ -90,8 +96,13 @@ public partial class Main : Node3D
     // Read again only after the game has changed.
     private ImmutableArray<TrainView> trains = [];
     private bool stale = true;
-    // Where the left button went down. A click chooses something, a drag moves the view.
-    private Vector2? pressed;
+    // The button that went down over the land, where it did and where the pointer was last. A short way is a click and a longer one
+    // moves or turns the camera.
+    private (MouseButton Button, Vector2 From, Vector2 Last, bool Dragged)? grip;
+    // Whether the player was removing a stretch of track when the right button went down.
+    private bool cutting;
+    // The land that stays in the middle while the middle button turns the camera.
+    private Vector2? pivot;
     private FileDialog files = null!;
     private static readonly string[] gameFiles = ["*.rail.json;Railway saves", "*.json;JSON files"];
     private string? notice;
@@ -313,7 +324,8 @@ public partial class Main : Node3D
         var view = new Rect2(corners[0], Vector2.Zero);
         foreach (var corner in corners) view = view.Expand(corner);
         // Trees just outside the picture still cast shadows into it.
-        view = view.Grow(64);
+        // Tall things below it reach up into it, the more the lower the camera is.
+        view = view.Grow(Mathf.Max(64, 40 * Toward.Length()));
         // Mountains below the picture reach up into it and those on the side of the sun cast long shadows. Wide views of the
         // workshop hold so much land that asking for all summits would take too long.
         var sunny = new Vector2(Ink.Sun.X, Ink.Sun.Z) / Ink.Sun.Y;
@@ -393,7 +405,7 @@ public partial class Main : Node3D
         else if (notice == null) noticeUntil = 0;
         if (Time.GetTicksMsec() < captionDue) return;
         captionDue = Time.GetTicksMsec() + 100;
-        if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    G gray    Q/E rotate    Drag pan    Wheel zoom    F10 style"; return; }
+        if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    G gray    Middle drag rotate    Drag pan    Wheel zoom    F10 style"; return; }
         caption.Text = notice ?? Hint();
     }
 
@@ -511,12 +523,13 @@ public partial class Main : Node3D
     // Puts a place on the land into the middle of the picture. The focus lies on the plain below it.
     private void Face(double x, double y)
     {
+        pivot = null;
         var down = Toward * LandHeight(x, y);
         focus = new((float)x - down.X, 0, (float)y - down.Y);
     }
 
-    // Where the camera stands from the middle of the picture, and how far that is sideways for every metre of height.
-    private Vector3 Away => new Vector3(0, 140, 124).Rotated(Vector3.Up, yaw);
+    // The direction from the middle of the picture to the camera, and how far that is sideways for every metre of height.
+    private Vector3 Away => new Vector3(0, MathF.Sin(Pitch), MathF.Cos(Pitch)).Rotated(Vector3.Up, yaw);
     private Vector2 Toward => new Vector2(Away.X, Away.Z) / Away.Y;
     private Skyline? skyline;
     // The highest land around the view when the camera was placed last.
@@ -539,13 +552,14 @@ public partial class Main : Node3D
     {
         (top, low) = (scenery.Top, scenery.Low);
         // Back away at wide orthographic zoom so the near plane stays above the ground and the mountains.
-        float half = zoom * 0.45f, rise = top / Away.Normalized().Y;
-        camera.Position = focus + Away.Normalized() * Mathf.Max(187, half + rise + 60);
+        // The lower the camera, the farther away it has to stand. Things up to 30 m high fit below the near plane.
+        float half = zoom * 0.51f / MathF.Tan(Pitch), rise = top / Away.Y, things = 30 / Away.Y;
+        camera.Position = focus + Away * Mathf.Max(187, half + rise + things + 20);
         camera.LookAt(focus);
         // Shadows keep their shape only when the map behind them is fine. For this kind of camera Godot stretches the
         // map from the near to the far plane, so both stay close to the tallest things and the ground in the picture.
-        float away = camera.Position.DistanceTo(focus), far = away + half + 10 - low / Away.Normalized().Y;
-        camera.Near = Mathf.Max(0.05f, away - half - rise - 40);
+        float away = camera.Position.DistanceTo(focus), far = away + half + 10 - low / Away.Y;
+        camera.Near = Mathf.Max(0.05f, away - half - rise - things);
         camera.Far = sun.DirectionalShadowMaxDistance = far;
         // Nothing else is as far away as the plain is moved.
         if (low < 0) camera.Far *= 2;
@@ -581,7 +595,7 @@ public partial class Main : Node3D
             Tool.Higher or Tool.Lower or Tool.Smooth => PreviewBrush(point, pixel),
             _ => PreviewTrack(point, pixel)
         };
-        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(corner != null ? "goes back one step" : anchor != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the middle button to move the view.";
+        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(corner != null ? "goes back one step" : anchor != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the right button to move the view and with the middle one to turn it.";
     }
 
     // Where track can go through the portal once somebody controls it.
@@ -882,14 +896,20 @@ public partial class Main : Node3D
     {
         if (wanted == Tool.Yards && !Full) return;
         if (tool == null && wanted != null) inspector.Choose(null, null);
-        (tool, anchor, corner, cut, lastCursor, notice, captionDue, pressed) = (wanted, null, null, null, null, null, 0, null);
+        (tool, anchor, corner, cut, lastCursor, notice, captionDue) = (wanted, null, null, null, null, null, 0);
+        if (grip?.Button == MouseButton.Left) grip = null;
         stroke = null;
         if (wanted == null) { overlay.Hide(); Refresh(); return; }
         if (!openedConstruction)
         {
             openedConstruction = true;
-            zoom = Mathf.Max(zoom, 230f);
-            PositionCamera();
+            if (zoom < 230)
+            {
+                var middle = Middle;
+                zoom = 230;
+                Face(middle.X, middle.Y);
+                PositionCamera();
+            }
         }
         showRails = true;
         Refresh();
@@ -932,12 +952,7 @@ public partial class Main : Node3D
         }
         if (!building || input is not InputEventMouseButton { Pressed: true } button) return false;
         notice = null;
-        if (button.ButtonIndex == MouseButton.Right)
-        {
-            PutDown();
-            return true;
-        }
-        else if (button.ButtonIndex == MouseButton.Left)
+        if (button.ButtonIndex == MouseButton.Left)
         {
             var point = GroundPoint(button.Position);
             if (tool == Tool.Signals) ClickSignal(point);
@@ -1069,18 +1084,92 @@ public partial class Main : Node3D
     // As much as possible, seen from above the start.
     private void ShowAll()
     {
-        yaw = 0;
-        Face(opening.X, opening.Y);
+        (yaw, lean) = (0, 0);
         var size = GetViewport().GetVisibleRect().Size;
         zoom = opening == Crossing ? 1.15f * Mathf.Max(2 * PineCrossing.HalfWidth * size.Y / size.X, 2 * PineCrossing.HalfHeight) : Widest;
+        Face(opening.X, opening.Y);
         PositionCamera();
     }
 
     private void ShowStart()
     {
-        yaw = -0.57f;
+        (yaw, lean, zoom) = (-0.57f, 0, opening.Size);
         Face(opening.X, opening.Y);
-        zoom = opening.Size;
+        PositionCamera();
+    }
+
+    // The land in the middle of the picture.
+    private Vector2 Middle => OnLand(GetViewport().GetVisibleRect().GetCenter());
+
+    // A button that went down over the land belongs to the camera until it goes up, also above panels.
+    public override void _Input(InputEvent input)
+    {
+        if (grip is not { } held) return;
+        if (input is InputEventMouseMotion motion)
+        {
+            // The button went up where the game could not see it.
+            if (!motion.ButtonMask.HasFlag(held.Button switch { MouseButton.Left => MouseButtonMask.Left, MouseButton.Right => MouseButtonMask.Right, _ => MouseButtonMask.Middle })) { grip = null; return; }
+            if (!held.Dragged && held.From.DistanceTo(motion.Position) < DragFrom) return;
+            grip = held with { Last = motion.Position, Dragged = true };
+            // The land must stay still while the left button works on it.
+            if (held.Button != MouseButton.Right || (cut == null && stroke == null)) DragCamera(held.Button, held.Last, motion.Position);
+        }
+        else if (input is InputEventMouseButton { Pressed: false } up && up.ButtonIndex == held.Button)
+        {
+            grip = null;
+            if (held.Button == MouseButton.Right)
+            {
+                if (building && (cutting ? cut != null : !held.Dragged)) { notice = null; PutDown(); }
+            }
+            else if (held.Button == MouseButton.Left && !held.Dragged && showRails)
+            {
+                var (train, depot) = models.Pick(camera, up.Position);
+                OpenAt(train, depot, up.Position);
+                Refresh();
+            }
+        }
+        else return;
+        GetViewport().SetInputAsHandled();
+    }
+
+    private void DragCamera(MouseButton button, Vector2 from, Vector2 to)
+    {
+        captionDue = 0;
+        if (button == MouseButton.Middle)
+        {
+            // The width of the window is half a turn.
+            var way = (to - from) * (Mathf.Pi / GetViewport().GetVisibleRect().Size.X);
+            var at = pivot ?? Middle;
+            Turn(-way.X, way.Y, at);
+            pivot = at;
+            return;
+        }
+        pivot = null;
+        focus += Ground(from) - Ground(to);
+        PositionCamera();
+    }
+
+    // Turns and raises the camera around a place, which stays in the middle of the picture.
+    private void Turn(float turn, float raise, Vector2 at)
+    {
+        yaw += turn;
+        lean = Mathf.Clamp(lean + raise, -MostLean, MostLean);
+        Face(at.X, at.Y);
+        PositionCamera();
+    }
+
+    // The angle changes with the zoom, so the land below the pointer is held and not the plain below that.
+    private void ZoomAt(Vector2 pixel, float next)
+    {
+        if (next == zoom) return;
+        var at = OnLand(pixel);
+        float height = LandHeight(at.X, at.Y);
+        Vector3 Below() => new(at.X - Toward.X * height, 0, at.Y - Toward.Y * height);
+        var apart = Ground(pixel) - Below();
+        zoom = next;
+        PositionCamera();
+        focus += Below() + apart - Ground(pixel);
+        pivot = null;
         PositionCamera();
     }
 
@@ -1088,42 +1177,24 @@ public partial class Main : Node3D
     {
         if (input is InputEventKey { Pressed: true, Echo: false } press && (WorkshopInput(press) || PlaybackInput(press))) return;
         if (BuildInput(input)) return;
-        if (!building && input is InputEventMouseButton { ButtonIndex: MouseButton.Left } left)
-        {
-            var from = pressed;
-            pressed = left.Pressed ? left.Position : null;
-            if (left.Pressed) PopupWindow.Dismiss(GetTree(), true);
-            if (!left.Pressed && from is { } start && start.DistanceTo(left.Position) < 6 && showRails)
-            {
-                var (train, depot) = models.Pick(camera, left.Position);
-                OpenAt(train, depot, left.Position);
-                Refresh();
-            }
-            return;
-        }
         if (input is InputEventKey { Pressed: true, Keycode: Key.Escape }) { if (!inspector.StopPicking() && !PopupWindow.Dismiss(GetTree())) inspector.Choose(null, null); return; }
-        if (input is InputEventMouseMotion motion &&
-            motion.ButtonMask.HasFlag(building ? MouseButtonMask.Middle : MouseButtonMask.Left))
+        if (input is InputEventMouseButton { Pressed: true } button)
         {
-            captionDue = 0;
-            focus += Ground(motion.Position - motion.Relative) - Ground(motion.Position);
-        }
-        else if (input is InputEventMouseButton { Pressed: true } button &&
-                 button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
-        {
-            var anchor = Ground(button.Position);
-            zoom = Mathf.Clamp(zoom * (button.ButtonIndex == MouseButton.WheelUp ? 0.88f : 1 / 0.88f), 24, Widest);
-            camera.Size = zoom;
-            focus += anchor - Ground(button.Position);
+            if (button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+                ZoomAt(button.Position, Mathf.Clamp(zoom * (button.ButtonIndex == MouseButton.WheelUp ? 0.88f : 1 / 0.88f), Closest, Widest));
+            else if (button.ButtonIndex is MouseButton.Left or MouseButton.Right or MouseButton.Middle)
+            {
+                if (button.ButtonIndex == MouseButton.Left) PopupWindow.Dismiss(GetTree(), true);
+                (grip, cutting, pivot) = ((button.ButtonIndex, button.Position, button.Position, false), cut != null, null);
+            }
         }
         else if (input is InputEventKey { Pressed: true, Echo: false } key)
         {
             if (key.Keycode == Key.M) ShowAll();
             if (key.Keycode == Key.Home) ShowStart();
             captionDue = 0;
+            PositionCamera();
         }
-        else return;
-        PositionCamera();
     }
 
     public override void _Process(double delta)
@@ -1139,10 +1210,6 @@ public partial class Main : Node3D
         if (building) PreviewBuild(GetViewport().GetMousePosition());
         int turn = (Input.IsKeyPressed(Key.E) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) ? 1 : 0) + bar.Turning;
         if (turn == 0) return;
-        // The hill in the middle of the picture stays there.
-        var middle = turn == 0 ? default : OnLand(GetViewport().GetVisibleRect().GetCenter());
-        yaw += turn * (float)delta;
-        if (turn != 0) Face(middle.X, middle.Y);
-        PositionCamera();
+        Turn(turn * (float)delta, 0, Middle);
     }
 }
