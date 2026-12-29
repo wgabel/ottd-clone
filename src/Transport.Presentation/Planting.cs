@@ -77,10 +77,10 @@ public static class Planting
     public static readonly Habitat Hollow = new(0.08, [new(Thing.Leafy, 0.02)], [new(Thing.Grass, 0.5), new(Thing.Fern, 0.28)]);
     public static readonly Habitat Dent = new(0, [], [new(Thing.Grass, 0.2), new(Thing.Fern, 0.06)]);
 
-    // Mountains below the tree line, only in the mountain workshop. Conifers stand between everything that grows there anyway.
+    // Mountains below the tree line. Conifers stand between everything that grows there anyway.
     public static readonly Habitat Slopes = new(1, [new(Thing.Conifer, 0.3)], [], 0.7);
 
-    // Ravines, only in the tear workshop. Trees and ferns fill them from side to side.
+    // Ravines. Trees and ferns fill them from side to side.
     public static readonly Habitat Gorge = new(0.1, [new(Thing.Leafy, 0.6), new(Thing.Conifer, 0.18), new(Thing.DeadTree, 0.02)], [new(Thing.Fern, 0.5), new(Thing.Grass, 0.25)], 1);
 
     // Ravines come first. Burnt land is nothing else, and neither is a small crater. Hollows come after swamps, which are wetter. A place is never a swamp and sand. Swamps need wet land and sand needs dry land.

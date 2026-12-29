@@ -39,9 +39,11 @@ public sealed record RailScenario
     public CraterAmount Craters { get; init; }
     // How much of the plain rises into gentle hills.
     public HillAmount Hills { get; init; }
+    // How many ravines lead from the mountains into the plain. Track goes around them.
+    public RavineAmount Ravines { get; init; }
     // How many Rifts the complete game has. A new world chooses it.
     public RiftAmount Rifts { get; init; }
-    [JsonIgnore] public LandShape Land => new(Mountains, RockHeight, RockSlope, Lakes, Craters, Hills);
+    [JsonIgnore] public LandShape Land => new(Mountains, RockHeight, RockSlope, Lakes, Craters, Hills, Ravines);
     // Steepest climb of track in percent, and how many metres track may lie below or above the land.
     public int MaxSlope { get; init; } = 7;
     public int MaxDigging { get; init; } = 6;
@@ -90,6 +92,7 @@ public sealed record RailScenario
         if (!Enum.IsDefined(Lakes)) throw new ArgumentException("Expected a known amount of lakes.");
         if (!Enum.IsDefined(Craters)) throw new ArgumentException("Expected a known amount of craters.");
         if (!Enum.IsDefined(Hills)) throw new ArgumentException("Expected a known amount of hills.");
+        if (!Enum.IsDefined(Ravines)) throw new ArgumentException("Expected a known amount of ravines.");
         if (PineForest && Hills != HillAmount.None) throw new ArgumentException("Pine Crossing has no hills.");
         if (PineForest && Lakes != Lakes.None) throw new ArgumentException("Pine Crossing has no lakes.");
         if (PineForest && Mountains != Mountains.Flat) throw new ArgumentException("Pine Crossing is always flat.");

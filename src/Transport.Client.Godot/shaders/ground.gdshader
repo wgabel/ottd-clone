@@ -9,6 +9,8 @@ render_mode ambient_light_disabled, specular_disabled;
 uniform sampler2D shown : repeat_disable, filter_linear;
 // 0 shows the land, 1 a map in color and 2 one in gray.
 uniform int show_map;
+// Above 0 the land is a gray relief, and mountains of this height are the brightest.
+uniform float relief;
 // The plain is drawn this far behind everything else, so that hollows show in front of it. The camera has no perspective, so it
 // looks the same there. 0 in worlds without land below the plain.
 global uniform float behind;
@@ -830,7 +832,12 @@ void fragment() {
 	shade = linear(grained(day * dark, at.xz * 0.7));
 	// Plain gray without light and shade, so that the same number looks the same everywhere.
 	if (show_map == 2) lit = shade = linear(vec3(textureLod(shown, on_sheet(at.xz), 0.0).r));
-	if (contours && !rock && !dug) {
+	if (relief > 0.0) {
+		// The light always comes from the upper left of the map, whatever the sun does.
+		float facing = max(dot(normalize(up), normalize(vec3(-1.0, 1.25, -1.0))), 0.0);
+		lit = shade = linear(vec3(0.44 * pow(facing / 0.662, 1.35) + 0.35 * pow(clamp(at.y / relief, 0.0, 1.0), 1.5) * facing));
+	}
+	if (relief == 0.0 && contours && !rock && !dug) {
 		// The same color in light and shade.
 		float line = contoured(metres, VIEWPORT_SIZE.y);
 		vec3 pen = linear(tone_deep * 0.3);

@@ -240,7 +240,7 @@ internal sealed class MassifShapes(uint seed, MassifRecipe recipe) : ILandShapes
     private static double Ease(double t) => t >= 1 ? 1 : 1 - (1 - t) * (1 - t);
 
     // Stripes in the direction (-ay, ax) around random points, blended. Where they do not fit together one ends or splits.
-    private static (double Across, double Down) Stripes(double x, double y, double ax, double ay, uint key)
+    internal static (double Across, double Down) Stripes(double x, double y, double ax, double ay, uint key)
     {
         double i = Math.Floor(x), j = Math.Floor(y), a = 0, d = 0, all = 0;
         for (int v = -1; v <= 1; v++)

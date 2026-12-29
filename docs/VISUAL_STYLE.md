@@ -74,7 +74,7 @@ Until then the rules for the comic look hold for everything that a step has not 
 
 ### Textured land
 
-![The edge of two countries, a farm, a meadow at a forest and table mountains](textures.jpg)
+![The edge of two countries, a farm, a meadow at a forest and table mountains of the workshop](textures.jpg)
 
 Approved by the owner on 2026-12-29, who also made the textures. It replaces the oil painting of 2026-12-28, which the owner rejected.
 
@@ -85,7 +85,7 @@ Approved by the owner on 2026-12-29, who also made the textures. It replaces the
 - **Textures never meet in a hard line.** Every border is wide and torn by noise of several sizes, and what stands higher in a texture shows first, so grass reaches between stones. From afar textures only fade into each other. The owner asked for this. Never blend with a cut-off.
 - Only the border of bare rock stays narrow, because nothing can be built there. The water line is exact.
 - Trees never stand on salt or bare earth. Swamps are patches of mud between wet meadows.
-- Most mountains are slate or limestone, each over a large area. Tables have level layers of red rock, volcanoes are basalt, and alpine summits have pale ash.
+- Most mountains are slate or limestone, each over a large area. Tables, which only the mountain workshop still has, have level layers of red rock. Volcanoes are basalt, and alpine summits have pale ash.
 - All textures lie in the same light. Red ones are toned down, because red means stop. Bumps on flat land stay small and never look like hills.
 - The sun is low and warm, and shade is blue. Blue haze lies over the far side of wide views. Water is turquoise at the shore and blue-green in the deep.
 - Ground of places, Rifts and old roads keep their old patterns for now, with softer edges.
@@ -101,7 +101,7 @@ To add a texture, put `name.webp` and `name-tilt.webp` with 512 by 512 pixels in
 - Bare rock means that nothing can be built there, and grass means that it can. Never draw one as the other. The border follows the rules of the game and only its edge is brushed.
 - Rock looks carved by water. Gullies run down the slope, small ones join large ones, and rounded ridges stand between them. The owner chose the mountains of the game Songs of Silence as the example. Grass hills are round, with pen strokes down the shaded side and light ones towards the sun.
 - Ink lies in the bottom of the gullies, in lines that swell and thin out on the way down. Never draw ink along the edges of triangles, and never show the triangles themselves. Brush strokes run down the slope too.
-- Tables, towers and volcanoes have rock of their own color, from `Palette.cs`. That of tables lies in level stripes. Where two kinds meet, their colors lie beside each other in dabs. Only alpine summits have ash.
+- Tables, towers and volcanoes have rock of their own color, from `Palette.cs`. In games only volcanoes are left of these. The rock of tables lies in level stripes. Where two kinds meet, their colors lie beside each other in dabs. Mountains in games have no ash on their summits, no drawn gullies and only a little ink, like the ranges the owner chose in the workshop.
 - Rock is warm where the land is dry and cool where it is wet. The foot of a cliff is darker. The highest summits are covered with pale ash, which reaches farther down on ridges than in gullies.
 - Cuttings and banks show bare earth. A steep wall divides neighbouring tracks at different heights.
 - Land that the player shaped with the brush looks like the natural ground around it, with the same paint, light and contour lines. Never paint it as bare earth, because large brown patches hid its shape. The owner decided this on 2026-12-27.
@@ -225,6 +225,7 @@ How it is built:
 - `PopupWindow` is every window, menu and message. Set `Title`, `Subtitle` and `Image` and fill `Body`. Paper windows open at the same place, one at a time. Menus and messages are dark mist. All of them fit their content and scroll when they are too tall.
 - `RouteList.cs` draws the line of a route and the blocks of its stops. `Ui.Choice` is one of several answers, and `Ui.Strip` the background of what matters most in a window. A window folds its picture away with `ShowsPicture` while the player chooses something on the map.
 - `TrainStrip.cs` draws a train from the side in its window. It uses the models of the map in a small world with a sun of its own, and draws them again only when something changes. It shows only what is not scrolled away, because a train can be very long.
+- `ScaleBar.cs` shows a round distance in metres or kilometres at the lower left. It follows the zoom. The owner asked for it on 2026-12-28.
 - `SlideMenu` is a vertical list of small buttons. A menu with tools stays open while the player holds one of them.
 - `SlideBar` is a bar whose buttons slide out menus. It shows one hint where it covers no button.
 - `LoadingScreen.cs` covers everything while a world is prepared, at the start, for a new game and for a save. Each step has a line with the time it took and a total stands below them. It closes by itself and writes the times to the log of the game. The owner approved this on 2026-12-27. Pictures made with `--write-movie` skip it.
@@ -286,14 +287,15 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 ### Draw the land
 
 - `Relief.cs` in Transport.World gives the height and how bare a place is. `Earthworks.cs` in Transport.Presentation adds cuttings and banks and makes the triangles of a tile. Land that can be built on has the same triangles as in the rules. Rock has smaller ones, every 2 m in close views and every 4 m in views wider than 500 m.
-- The numbers behind the mountains of the game are in `Massifs.cs` and `MountainKinds.cs` for the land, `GullyRecipe` in `Erosion.cs` and `RockPaint` in `Workshop.cs`. They are the design that the owner chose in [the mountain workshop](../README.md#try-other-mountains). Spurs follow the slope in the way of `Erosion.cs`, but belong to the land. The owner found details that ignore the slope unnatural, so ridges, crags, grooves and ledges are gone. New land moves the mountains of every world, so raise the save version.
+- The numbers behind the mountains of the game are in `Ranges.cs` for the land and `RockPaint` in `Workshop.cs`. They are the design that the owner chose in [the mountain workshop](../README.md#try-other-mountains). The older kinds there use `Massifs.cs`, `MountainKinds.cs` and `GullyRecipe` in `Erosion.cs`. Spurs follow the slope in the way of `Erosion.cs`, but belong to the land. The owner found details that ignore the slope unnatural, so ridges, crags, grooves and ledges are gone. New land moves the mountains of every world, so raise the save version.
 - `Erosion.cs` in Transport.Presentation carves the gullies. It is a formula of the place, only for pictures, and the rules never read it. Small gullies fade where larger ones have their ridge or bed. The idea is explained in [an article about the erosion filter](https://blog.runevision.com/2026/03/fast-and-gorgeous-erosion-filter.html).
 - `LandTiles.cs` turns them into meshes. The shader `ground.gdshader` paints both the flat plane and raised land, and draws rock where the land is barer than 1.
 - Craters lie below the plain. The plain is one sheet and must not hide them, so `ground.gdshader` draws it farther away than everything else while a hollow is in view. `LandMesh.Level` draws level ground at its true depth, so that buried parts of buildings stay hidden. The camera has no perspective, so it looks the same. A shader that reads the depth of the picture must use `place` in `contact.gdshaderinc`, which takes this back. In games nothing is moved.
 - Scorched earth is painted in dabs of the dark earth of the palette with soot in the shade color. Hardly any plant grows there, by the rules in `Planting.cs`. Crater walls have no gullies.
 - Craters follow pictures of the moon, but overgrown. The owner found the first ones too even and too rocky. Rims are high in some places and gone in others. Rock is the exception. The wall towards the sun lies in the shade, also where it is not steep, because the shade shows the shape.
-- The walls of chasms sink into a very dark shade of the ink in steps made of dabs, with a few pale strokes of mist at the bottom. `Dark` in `Relief.cs` says how far down a place is. Ravines are full of trees and ferns, by `Gorge` in `Planting.cs`. Only the tear workshop has both, and the owner has not seen them yet.
+- The walls of chasms sink into a very dark shade of the ink in steps made of dabs, with a few pale strokes of mist at the bottom. `Dark` in `Relief.cs` says how far down a place is. Ravines are full of trees and ferns, by `Gorge` in `Planting.cs`. Games have [ravines](GAME_DESIGN.md#ravines) in the plain. Their walls have the gullies of mountains, and the owner asked for small random nicks where the drop begins. `Nick` in `PlainRavines.cs` says where they are, and `LandMesh` draws the squares that have any with a corner every 2 or 4 m. Never put a shape smaller than about 30 m into the land of the rules, because too few corners make it jagged. Chasms are only in the tear workshop, and the owner has not seen them yet.
 - Craters under 40 m are painted flat, by an idea of the owner. `Dent` in `Craters.cs` and `dented` in `ground.gdshader` must find them with the same whole numbers, so that no living tree stands in one.
+- `G` in a workshop shows the land as a gray relief. `relief` in `ground.gdshader` lights it from the upper left of the map and `Ink.Relief` hides the haze.
 - The mountain workshop has wider views than the game. Above 1600 m `WideTiles.cs` shows only land, with a corner every 16 or 32 m, exactly on the land of the rules. Forests are dark dabs in the shader. The game stays at 1600 m, because track and trains are too small to see from higher up. The owner has not decided on wider views for it.
 - The camera and the loaded tiles take the height of the mountains into account. `Skyline.cs` looks for summits that reach into the view, so views without any load no more land than on the plain. A click finds the first land in the line of sight.
 - The large shape of rock is a smooth surface through the corners that the rules already have, every 8 m. Never ask the maps for every point of a mesh, because that made mountains appear late.

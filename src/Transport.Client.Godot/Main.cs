@@ -76,6 +76,7 @@ public partial class Main : Node3D
     private readonly ErrorLog errors = new();
     private TrainModels models = null!;
     private readonly FrameMeter meter = new();
+    private readonly ScaleBar scale = new();
     private readonly Inspector inspector = new();
     private Places places = null!;
     private RiftModels rifts = null!;
@@ -143,6 +144,7 @@ public partial class Main : Node3D
         var told = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         corner.AddChild(told);
         (caption.AutowrapMode, caption.CustomMinimumSize) = (TextServer.AutowrapMode.WordSmart, new(300, 0));
+        told.AddChild(scale);
         told.AddChild(caption);
         told.AddChild(pausePanel);
         Ui.Pin(corner, Control.LayoutPreset.BottomLeft, Ui.Margin, -26);
@@ -217,7 +219,7 @@ public partial class Main : Node3D
     }
 
     // What the land of new worlds is like.
-    private string mountains = "medium", hills = "medium", lakes = "medium", craters = "medium", riftAmount = "medium";
+    private string mountains = "medium", hills = "medium", ravines = "medium", lakes = "medium", craters = "medium", riftAmount = "medium";
 
     // The complete game. The seed decides the map.
     private async void NewGame(uint seed) => await Load($"Map {seed}", () => MakeGame(seed));
@@ -225,7 +227,7 @@ public partial class Main : Node3D
     private async Task MakeGame(uint seed)
     {
         loading.Title = $"Map {seed}";
-        await Enter(await Create("--game", "--seed", $"{seed}", "--mountains", mountains, "--hills", hills, "--lakes", lakes, "--craters", craters, "--rifts", riftAmount));
+        await Enter(await Create("--game", "--seed", $"{seed}", "--mountains", mountains, "--hills", hills, "--ravines", ravines, "--lakes", lakes, "--craters", craters, "--rifts", riftAmount));
         ShowStart();
         Refresh();
         Tell($"Map {seed}. Help the city grow and settle {railway.Rules.PeopleGoal} People cards");
@@ -362,6 +364,7 @@ public partial class Main : Node3D
         var size = GetViewport().GetVisibleRect().Size;
         minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(Ground).Select(p => new Vector2(p.X, p.Z))]);
         minimap.Avoid(bar);
+        scale.Display(zoom / size.Y);
         bar.Display(tool, laying, twice, brush, Full, railway.Industry.Contracts.Count(c => c.Stage == ContractStage.Offered), contracts.Open, railway.Tracks.Length > 0, trains);
         upper.Display(railway, game.Tick, paused, speed);
         optionPanel.Display();
@@ -388,7 +391,7 @@ public partial class Main : Node3D
         else if (notice == null) noticeUntil = 0;
         if (Time.GetTicksMsec() < captionDue) return;
         captionDue = Time.GetTicksMsec() + 100;
-        if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    Q/E rotate    Drag pan    Wheel zoom    F10 style"; return; }
+        if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    G gray    Q/E rotate    Drag pan    Wheel zoom    F10 style"; return; }
         caption.Text = notice ?? Hint();
     }
 
