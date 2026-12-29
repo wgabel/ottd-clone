@@ -14,7 +14,7 @@ public sealed class Growth
     // How many metres below its surroundings a place counts as a hollow, and the slope at which the sun makes all the difference.
     private const double Deep = 8, Lean = 0.12;
     // Metres from the deepest basin to the highest land, for the way downhill in worlds whose plain is level.
-    private const double basin = 50;
+    private readonly double basin;
     // Towards the sun, as in Ink.cs of the client: it stands in the west and a little to the south of it.
     private const double SunX = -0.986, SunY = 0.164;
     private readonly record struct Spot(float Wet, float Much, float Shelter, float DownX, float DownY);
@@ -23,9 +23,9 @@ public sealed class Growth
     private readonly Memory<Spot[]> pieces;
     private readonly Memory<double[]> heights, means;
 
-    internal Growth(uint seed, Func<double, double, double> height)
+    internal Growth(uint seed, Func<double, double, double> height, bool level)
     {
-        (this.height, lowland) = (height, Lowland.Of(seed));
+        (this.height, lowland, basin) = (height, Lowland.Of(seed), level ? 50 : 0);
         heights = new(1 << 10, (a, b) => Piece(a, b, (i, j) => height(i * (double)Coarse, j * (double)Coarse)));
         means = new(1 << 10, (a, b) => Piece(a, b, Mean));
         pieces = new(1 << 13, Make);

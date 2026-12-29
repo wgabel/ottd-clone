@@ -29,6 +29,8 @@ public sealed class Water
     }
 
     public bool IsDry => cover == 0;
+    // The share of the land that lies in lakes.
+    internal double Cover => cover;
 
     // Above 0 is water.
     public double At(double x, double y)

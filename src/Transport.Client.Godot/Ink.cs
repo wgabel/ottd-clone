@@ -47,7 +47,7 @@ internal static class Ink
     public static void Rock(RockPaint paint, Relief relief)
     {
         int highest = relief.Ashen;
-        land.SetShaderParameter("ash_from", paint.Details ? Math.Max(140, 0.378 * highest) * paint.Ash : 1e6);
+        land.SetShaderParameter("ash_from", paint.Details ? Math.Max(140, 0.378 * highest) * paint.Ash + relief.Rise : 1e6);
         land.SetShaderParameter("rock_look", new Vector3((float)paint.InkWidth, paint.Details ? (float)paint.InkStrength : 0, (float)paint.Contrast));
     }
 

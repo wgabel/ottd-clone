@@ -142,6 +142,15 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
 - Hills, mountains, ravines, lakes and craters may all lie between the first places of a new game. The owner approved this on 2026-12-28, and ravines on 2026-12-29.
 - Pine Crossing stays flat.
 
+### Gentle ground
+
+Approved by the owner on 2026-12-29.
+
+- The plain rises from the lakes towards the mountains, by up to 50 m. Lakes and their shores stay at 0 m.
+- It climbs about 1% on average and about 4% at most, so track can follow it. A full train loses 10% of its speed for each 1%, so many lines are slower uphill than on level land.
+- Hills, mountains, craters and ravines keep their shape and stand on this ground. Rules that ask how high a hill or mountain is count from it.
+- Worlds without mountains and Pine Crossing have none.
+
 ### Buildable land
 
 Approved by the owner on 2026-12-27.

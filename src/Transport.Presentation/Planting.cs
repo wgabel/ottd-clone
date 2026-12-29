@@ -132,7 +132,7 @@ public static class Planting
         size = 1;
         double line = land.TreeLine(x, y);
         if (line <= 0) return true;
-        size = 1 - 0.65 * Math.Clamp(at.Height / line, 0, 1);
+        size = 1 - 0.65 * Math.Clamp((at.Height - land.Plain(x, y)) / line, 0, 1);
         // The sides of a ravine are steep and overgrown all the same.
         return chance < 1.6 * (1 - at.Bare) || chance < land.Wild(x, y);
     }
@@ -150,7 +150,7 @@ public static class Planting
         return share * Math.Clamp(1 - Height(land, x, y) / 2, 0, 1);
     }
 
-    private static double Height(Relief land, double x, double y) => land.Alone((long)Math.Round(x / Relief.Cell), (long)Math.Round(y / Relief.Cell));
+    private static double Height(Relief land, double x, double y) => land.IsFlat ? 0 : land.Above(x, y);
 
     // A beach is at most so many metres wide. Its shore makes up for land that is not dry enough for dunes.
     private const double Beach = 26, Shore = 2.45;

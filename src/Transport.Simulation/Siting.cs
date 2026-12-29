@@ -58,7 +58,7 @@ public static class Siting
         all[(int)Trait.Dry] = Math.Clamp((0.5 - land.Growth.Wet(x, y)) / 0.25, 0, 1);
         return all;
 
-        double Height(double px, double py) => land.Alone((long)Math.Round(px / Relief.Cell), (long)Math.Round(py / Relief.Cell));
+        double Height(double px, double py) => land.IsFlat ? 0 : land.Above(px, py);
     }
 
     // How well land with these traits suits a kind of place, from 0 to 1.

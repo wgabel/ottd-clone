@@ -98,6 +98,10 @@ public sealed class Relief
     // Only the land of a game has these two.
     private readonly RangeShapes? ranges;
     private readonly PlainRavines? ravines;
+    // Only a world with mountains has gentle ground that rises towards them.
+    private const double Climbs = 50;
+    private readonly Lowland? lowland;
+    private readonly double shore;
     private readonly LandShape shape;
     private readonly double scale;
     // Only shaped land has these: the land as it was, the corners that were moved and the pieces that notice it.
@@ -130,7 +134,9 @@ public sealed class Relief
             if (free > 0 && ravines != null) free *= ravines.Clear(x, y);
             return free == 0 || Water.IsDry ? free : Math.Min(free, Math.Clamp((-0.04 - Water.At(x, y)) / 0.07, 0, 1));
         }
-        Growth = new(seed, Uncratered);
+        // The first height above the shore, as a share of the land. The strip up to it is as level as the water.
+        if (mountains) (lowland, shore) = (Lowland.Of(seed), Water.Cover + 0.006);
+        Growth = new(seed, Uncratered, lowland == null);
         pieces = new(IsFlat ? 1 : 1 << 14, Make);
     }
 
@@ -138,7 +144,7 @@ public sealed class Relief
     {
         this.natural = natural;
         (Recipe, Water, Growth, shape, scale) = (natural.Recipe, natural.Water, natural.Growth, natural.shape, natural.scale);
-        (shapes, craters, ranges, ravines) = (natural.shapes, natural.craters, natural.ranges, natural.ravines);
+        (shapes, craters, ranges, ravines, lowland, shore) = (natural.shapes, natural.craters, natural.ranges, natural.ravines, natural.lowland, natural.shore);
         (wild, worked, key, Works) = (natural.wild, natural.worked, natural.key, natural.Works);
         foreach (var c in corners)
         {
@@ -157,7 +163,7 @@ public sealed class Relief
     {
         (this.wild, Works) = (wild, works);
         (Recipe, Water, Growth, shape, scale, key) = (wild.Recipe, wild.Water, wild.Growth, wild.shape, wild.scale, wild.key);
-        (shapes, craters, ranges, ravines) = (wild.shapes, wild.craters, wild.ranges, wild.ravines);
+        (shapes, craters, ranges, ravines, lowland, shore) = (wild.shapes, wild.craters, wild.ranges, wild.ravines, wild.lowland, wild.shore);
         foreach (var work in works)
         {
             foreach (var p in work.Line) (top, bottom) = (Math.Max(top, p.HeightMm), Math.Min(bottom, p.HeightMm));
@@ -225,12 +231,12 @@ public sealed class Relief
     // How wet the natural land is and how much grows there.
     public Growth Growth { get; }
     // Whether no place is higher than another. There can still be lakes.
-    public bool IsFlat => scale == 0 && craters == null && moved.Count == 0;
+    public bool IsFlat => scale == 0 && craters == null && moved.Count == 0 && lowland == null;
     // Whether every place is the same open plain.
     public bool IsEmpty => IsFlat && Water.IsDry;
     // No land rises above this many metres.
-    public int Highest => (int)Math.Ceiling(Math.Max(top / 1000d, (craters == shapes ? 0 : Recipe.Highest * scale) + (craters?.Recipe.Highest ?? 0) + (ravines == null ? 0 : 5)));
-    // No land lies below this many metres. Only craters, ravines, tears and the player go below the plain.
+    public int Highest => (int)Math.Ceiling(Math.Max(top / 1000d, (craters == shapes ? 0 : Recipe.Highest * scale) + (craters?.Recipe.Highest ?? 0) + (ravines == null ? 0 : 5) + (lowland == null ? 0 : Climbs)));
+    // No land lies below this many metres. Only craters, ravines, tears and the player go below the lakes.
     public int Lowest => (int)Math.Floor(Math.Min(bottom / 1000d, Math.Min(Recipe.Lowest, Math.Min(craters?.Recipe.Lowest ?? 0, ravines == null ? 0 : PlainRavines.Lowest))));
     // Chasms are only in the tear workshop, and ravines in games too. See ILandShapes.
     public double Dark(double x, double y) => shapes.Dark(x, y);
@@ -324,8 +330,16 @@ public sealed class Relief
     {
         double h = scale == 0 || craters == shapes ? 0 : shapes.Height(x, y) * scale;
         if (h != 0 && ranges != null && !Water.IsDry) h *= Keep(x, y);
-        return h - (ravines?.Fall(x, y) ?? 0);
+        return Plain(x, y) + h - (ravines?.Fall(x, y) ?? 0);
     }
+
+    // Height of the plain in metres, without anything that rises from it or is cut into it: 0 at lakes and up to 60 on the highest land.
+    // Rules that ask whether a place is a hill or a mountain count from here.
+    public double Plain(double x, double y) => lowland == null ? 0 : Climbs * lowland.Height(x, y, shore);
+    // Height of the plain below the ranges, in metres.
+    public double Rise => lowland == null ? 0 : Climbs;
+    // How far the natural land rises above the plain at the corner closest to a place, in metres.
+    public double Above(double x, double y) => Natural.Alone((long)Math.Round(x / Cell), (long)Math.Round(y / Cell)) - Plain(x, y);
 
     // How much of the land is left beside a lake, from 0 on the shore to 1. Hills run out before it, and mountains stay as they are.
     private double Keep(double x, double y)
@@ -345,7 +359,7 @@ public sealed class Relief
     public double Bareness(double x, double y, double height, double dx, double dy)
     {
         double slope = Math.Sqrt(dx * dx + dy * dy) * 100;
-        return IsPlain(x, y) ? shape.PlainBareness(slope) : shapes.Bareness(shape, x, y, height, slope);
+        return IsPlain(x, y) ? shape.PlainBareness(slope) : shapes.Bareness(shape, x, y, height - Plain(x, y), slope);
     }
 
     // Each square is cut along the higher diagonal, so the cut follows ridges. Rising means from its lower left corner.

@@ -37,6 +37,14 @@ public sealed class Lowland
     // The share of the world that lies lower.
     public double Share(double x, double y) => Noise.Share(shares, Raw(x, y));
 
+    // How high the land lies, from 0 at a shore to 1 on the highest land. Its slopes are gentler than those of Share, which spreads all land
+    // evenly. From is the share of the land that lies below.
+    public double Height(double x, double y, double from)
+    {
+        double at = from * Steps, low = shares[(int)at] + (shares[(int)at + 1] - shares[(int)at]) * (at - (int)at);
+        return Math.Min(1, Math.Max(0, (Raw(x, y) - low) / (shares[Steps] - low)));
+    }
+
     // Small basins and bays run out towards the lines of the ranges, or water would stand at mountains.
     private double Raw(double x, double y)
     {

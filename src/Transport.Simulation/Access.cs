@@ -177,7 +177,7 @@ internal sealed class Access
                 bool easy = Open(next) && slope <= Steepest;
                 // Shores keep their land, so no pass can help there.
                 if (!easy && (land.Water.At(X(next), Y(next)) > Relief.ShoreAt || taken(X(next), Y(next)) && double.Hypot(X(next) - x, Y(next) - y) > Apart)) continue;
-                double sum = cost + metres * (easy ? 1 : 3 + (rock[next] ? 6 : 0) + 60 * Math.Max(0, slope - Steepest) + High(heights[next] - 30));
+                double sum = cost + metres * (easy ? 1 : 3 + (rock[next] ? 6 : 0) + 60 * Math.Max(0, slope - Steepest) + High(heights[next] - land.Plain(X(next), Y(next)) - 30));
                 if (sum >= costs[next]) continue;
                 (costs[next], before[next]) = (sum, at);
                 queue.Enqueue(next, sum);
