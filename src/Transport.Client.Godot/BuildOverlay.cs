@@ -234,6 +234,15 @@ public partial class BuildOverlay : Node2D
             bool forward = signal.Way == SignalWay.Forward;
             if (!forward) along = -along;
             var across = along.Orthogonal();
+            // A path signal is a diamond with a bar on the side that it faces. One-way ones have a second bar.
+            if (signal.IsPath)
+            {
+                var light = Light(signal, forward);
+                DrawColoredPolygon([centre + along * 7, centre + across * 4.5f, centre - along * 4, centre - across * 4.5f], light);
+                DrawLine(centre - along * 7 - across * 5, centre - along * 7 + across * 5, light, 2.5f);
+                if (signal.Kind == SignalKind.OneWayPath) DrawLine(centre - along * 11 - across * 5, centre - along * 11 + across * 5, light, 2.5f);
+                continue;
+            }
             DrawColoredPolygon([centre + along * 7, centre - along * 4 + across * 5, centre - along * 4 - across * 5], Light(signal, forward));
         }
 

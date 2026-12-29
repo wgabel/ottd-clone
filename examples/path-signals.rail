@@ -1,0 +1,35 @@
+# Two trains use one block at the same time, because path signals let them share it. The land is flat and empty.
+world create --mountains flat --lakes none --craters none --hills none
+
+# Two tracks and a connection between them. The connection joins both into one block.
+track straight 0 0 400 0
+track straight 0 10 400 10
+track build 180 0 220 10
+
+# Trains to the right use the lower track and trains to the left the upper one.
+signal add 150 0 --path --towards 400 0
+signal add 250 10 --path --towards 0 10
+signal list
+block list
+
+depot add 0 0
+depot add 400 0
+depot add 0 10
+depot add 400 10
+train create 1
+train engine 1 oldsteam
+train attach 1 coal 4
+train create 4
+train engine 2 oldsteam
+train attach 2 coal 4
+train send 1 2
+train send 2 3
+
+# Their paths share no track and no junction, so neither should wait. Both are in the block with the connection now.
+simulation run 600
+train list
+signal list
+block list
+map render 200 0 420
+simulation run 1500
+train list

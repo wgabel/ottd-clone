@@ -8,7 +8,7 @@ using Resource = Transport.Simulation.Resource;
 internal enum Picture
 {
     // Tools and what they build.
-    Track, Signal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Double, Land, Higher, Lower, Smooth, SmallBrush, MiddleBrush, LargeBrush,
+    Track, Signal, BlockSignal, PathSignal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Double, Land, Higher, Lower, Smooth, SmallBrush, MiddleBrush, LargeBrush,
     // Lists and views.
     Train, View, Left, Right, Map, Home,
     // Time and the game.
@@ -59,6 +59,20 @@ internal static class Pictures
             p.Box(p.Ink, 8, 1, 12, 17);
             p.Disc(p.Color("d8261c"), 14, 5.6f, 3.1f);
             p.Disc(p.Color("1f9c33"), 14, 13.2f, 3.1f);
+        }),
+        // One train between two posts.
+        [Picture.BlockSignal] = new(Salmon, p =>
+        {
+            p.Box(p.Ink, 2, 4, 3, 20);
+            p.Box(p.Ink, 23, 4, 3, 20);
+            p.Box(p.Color(Salmon), 8, 10, 12, 8);
+        }),
+        // Two paths beside each other behind one post.
+        [Picture.PathSignal] = new(Salmon, p =>
+        {
+            p.Box(p.Ink, 2, 4, 3, 20);
+            p.Line(p.Color(Salmon), 4, 8, 14, 15, 6, 26, 6);
+            p.Line(p.Ink, 4, 8, 22, 26, 22);
         }),
         // A hall with a round roof between two wings.
         [Picture.Buildings] = new(Yellow, p =>

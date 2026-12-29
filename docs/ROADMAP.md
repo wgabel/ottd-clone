@@ -22,7 +22,8 @@ The [approved rules](GAME_DESIGN.md#4-railway-traffic) replace the former model,
 
 1. **Track, signals and blocks.** Implemented headlessly, in the CLI and in the Godot client. `Railway` holds two lists, track and signals. A track keeps its shape and the places where its ends join earlier track, so a junction never splits stored geometry. `RailMap` is an immutable view derived from both lists. It holds connections and blocks and finds the shortest way for a train that never reverses. It is rebuilt after each edit and never saved.
 2. **Trains and depots (2a).** Approved on 2026-12-24. Implemented headlessly, in the CLI and in the Godot client. A train stores the pieces of track from its last wagon to its next decision. Its blocks and signal lights are derived from them. Every moving train is visited on every tick, in order of its number, which is the simple reference model of the first milestone. Nothing runs while no train moves or can change its mind.
-3. **Wreckage and damage (2b).** Not described or approved yet. Until then crashed trains hold the track until the player removes them.
+3. **Path signals.** [Approved](GAME_DESIGN.md#path-signals) on 2026-12-29. Implemented headlessly, in the CLI and in the Godot client, but never run yet: neither the example nor the picture has been looked at, and the cost with many trains in shared blocks is not measured. A path is the way that a train already stored, now up to the next signal that faces it. Saved ways tell which pieces hold their block whole.
+4. **Wreckage and damage (2b).** Not described or approved yet. Until then crashed trains hold the track until the player removes them.
 
 New track is a straight, an arc or two arcs that meet smoothly.
 

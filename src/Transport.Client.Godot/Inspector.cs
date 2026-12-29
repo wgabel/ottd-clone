@@ -564,7 +564,7 @@ internal partial class Inspector : PopupWindow
         if (t.WaitingBlock is { } block)
         {
             string holders = string.Join(", ", trains.Where(o => o.Id != t.Id && o.Blocks.Contains(block)).Select(o => o.Id));
-            return ($"Waiting on the way to {goal}", $"{t.WaitTicks / GameTime.TicksPerSecond} s for block {block + 1}. {(holders == "" ? "This train occupies it itself" : $"Train {holders} occupies it")}.");
+            return ($"Waiting on the way to {goal}", $"{t.WaitTicks / GameTime.TicksPerSecond} s for {(t.WaitsForPath ? "a path through " : "")}block {block + 1}. {(holders == "" ? "This train occupies it itself" : $"Train {holders} occupies it")}.");
         }
         return t switch
         {

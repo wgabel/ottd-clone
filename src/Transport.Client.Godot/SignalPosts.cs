@@ -11,9 +11,9 @@ internal partial class SignalPosts : Node3D
     private const double Aside = 4;
     private const string Go = "25e06a", Stop = "ff3426";
     private readonly StandardMaterial3D go = Light(Go), stop = Light(Stop);
-    private readonly ArrayMesh pole = Models.SignalPost(), pointer = Models.SignalBoard();
+    private readonly ArrayMesh pole = Models.SignalPost(), pointer = Models.SignalBoard(), plate = Models.PathBoard(false), plates = Models.PathBoard(true);
     private readonly SphereMesh lens = new() { RadialSegments = 12, Rings = 6 };
-    private readonly List<(Node3D Post, Node3D Ahead, Node3D Behind, MeshInstance3D AheadLens, MeshInstance3D BehindLens)> posts = new();
+    private readonly List<(Node3D Post, Node3D Ahead, Node3D Behind, MeshInstance3D AheadLens, MeshInstance3D BehindLens, MeshInstance3D[] Boards)> posts = new();
     private RailMap? shown;
     public int Showing => posts.Count(p => p.Post.Visible);
 
@@ -57,7 +57,7 @@ internal partial class SignalPosts : Node3D
         while (posts.Count < railway.Signals.Length) Add();
         for (int i = 0; i < posts.Count; i++)
         {
-            var (post, ahead, behind, _, _) = posts[i];
+            var (post, ahead, behind, _, _, boards) = posts[i];
             post.Visible = i < railway.Signals.Length;
             if (!post.Visible) continue;
             var signal = railway.Signals[i];
@@ -70,6 +70,7 @@ internal partial class SignalPosts : Node3D
             post.Rotation = new(0, -(float)p.Angle, 0);
             ahead.Visible = signal.Way != SignalWay.Backward;
             behind.Visible = signal.Way != SignalWay.Forward;
+            foreach (var board in boards) board.Mesh = signal.Kind switch { SignalKind.Path => plate, SignalKind.OneWayPath => plates, _ => pointer };
 
             bool Blocked(double lateral)
             {
@@ -84,19 +85,20 @@ internal partial class SignalPosts : Node3D
         var post = new Node3D();
         AddChild(post);
         post.AddChild(new MeshInstance3D { Mesh = pole });
-        var ((ahead, aheadLens), (behind, behindLens)) = (Board(1), Board(-1));
-        posts.Add((post, ahead, behind, aheadLens, behindLens));
+        var ((ahead, aheadLens, front), (behind, behindLens, back)) = (Board(1), Board(-1));
+        posts.Add((post, ahead, behind, aheadLens, behindLens, [front, back]));
 
         // Each lamp hangs on the side of the block it describes.
-        (Node3D, MeshInstance3D) Board(int direction)
+        (Node3D, MeshInstance3D, MeshInstance3D) Board(int direction)
         {
             var board = new Node3D();
             post.AddChild(board);
-            board.AddChild(new MeshInstance3D { Mesh = pointer, Rotation = new(0, direction > 0 ? 0 : Mathf.Pi, 0) });
+            var sign = new MeshInstance3D { Mesh = pointer, Rotation = new(0, direction > 0 ? 0 : Mathf.Pi, 0) };
+            board.AddChild(sign);
             var lamp = new MeshInstance3D { Mesh = lens, Position = new(1.35f * direction, 7.4f, 0), Scale = Vector3.One * 2.25f, MaterialOverride = go };
             lamp.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             board.AddChild(lamp);
-            return (board, lamp);
+            return (board, lamp, sign);
         }
     }
 }

@@ -22,7 +22,11 @@ public sealed record Stop(int Yard, ImmutableArray<Resource> Unload, ImmutableAr
 }
 
 // Part of the way of one train, always a whole piece of the map. Runs backward along its track when ToMm is smaller.
-public readonly record struct TrainLeg(int Track, long FromMm, long ToMm);
+// Whole means that the train entered by a block signal or from a depot and keeps all others out of the block.
+public readonly record struct TrainLeg(int Track, long FromMm, long ToMm)
+{
+    public bool Whole { get; init; }
+}
 
 // One wagon. It carries only the goods it was made for.
 public sealed record WagonView(Resource Kind, int Tonnes)
@@ -30,11 +34,14 @@ public sealed record WagonView(Resource Kind, int Tonnes)
     public int Room => Industry.WagonLoad - Tonnes;
 }
 
-// What anyone may see of a train. WaitingBlock is the occupied block that keeps a standing train from moving.
+// What anyone may see of a train. WaitingBlock is the occupied block that keeps a standing train from moving, or the one
+// where its path is not free.
 public sealed record TrainView(int Id, EngineKind? Engine, ImmutableArray<int> Cars, long LengthMm, TrainMode Mode, int? Depot, int? Destination,
     long SpeedUm, ImmutableArray<int> Blocks, int? WaitingBlock, long WaitTicks)
 {
     public bool Locomotive => Engine != null;
+    // It needs only a path through the block it waits for.
+    public bool WaitsForPath { get; init; }
     // Yards in the order of travel, again and again. A destination comes first.
     public ImmutableArray<Stop> Route { get; init; } = [];
     // The yard it is heading for or standing at.
@@ -73,7 +80,9 @@ public sealed record TrainView(int Id, EngineKind? Engine, ImmutableArray<int> C
 //
 // Distances along the way of a train are whole micrometres and speeds are micrometres per tick, so nothing is rounded.
 // The way starts with the piece under the last wagon and ends where the next decision is due, which is a signal,
-// a junction, the next stop or a depot. The blocks of these pieces are the blocks the train occupies.
+// a junction, the next stop or a depot. The blocks of these pieces are the blocks the train occupies. Behind a path
+// signal the way is a path. It never ends at a junction, and other trains may hold paths in the same block that share no piece
+// and no junction with it.
 public sealed partial class Railway
 {
     // Keeps lengths far inside 64-bit arithmetic.
@@ -109,6 +118,9 @@ public sealed partial class Railway
         // The answer to a question stays the same until a block becomes free or the map changes.
         public long RefusedAt = -1;
         public int RefusedBlock;
+        public bool RefusedPath;
+        // The path signals that are green for this train, from the moment it gets its path until its last wagon has passed.
+        public TrackPoint[] Opened = [];
     }
     private readonly record struct Leg(int State, TrainLeg Part, bool AfterSignal)
     {
@@ -127,8 +139,11 @@ public sealed partial class Railway
     public ImmutableArray<TrainView> Trains => [.. trains.Select(View)];
     public bool IsFree(int block) => holders[block] == 0;
 
-    // Whether a signal is green for trains that run along its track, or against it.
-    public bool IsGreen(RailSignal signal, bool forward) => IsFree(Map.BlockBeside(signal.At, forward));
+    // Whether a signal is green for trains that run along its track, or against it. A path signal is green only for a train
+    // that has its path, and never from behind.
+    public bool IsGreen(RailSignal signal, bool forward) => signal.IsPath
+        ? forward == (signal.Way == SignalWay.Forward) && trains.Exists(t => t.Opened.Contains(signal.At))
+        : IsFree(Map.BlockBeside(signal.At, forward));
 
     private long LengthOf(Train t) => ((t.Locomotive ? 1 : 0) + t.Wagons) * (long)Rules.VehicleLength * 1000 * Um;
     private Train? Find(int id) => trains.Find(t => t.Id == id);
@@ -139,12 +154,16 @@ public sealed partial class Railway
     private TrainView View(Train t)
     {
         int? block = null;
+        bool path = false;
         if (t.Mode == TrainMode.Running && t.WaitSince != null)
-            block = t.RefusedAt == revision ? t.RefusedBlock : Decide(t) is { Verdict: Verdict.Wait } d ? d.Block : null;
+        {
+            if (t.RefusedAt == revision) (block, path) = (t.RefusedBlock, t.RefusedPath);
+            else if (Decide(t) is { Verdict: Verdict.Wait } d) (block, path) = (d.Block, d.Path);
+        }
         return new(t.Id, t.Engine, [.. t.Cars], LengthOf(t) / Um, t.Mode, t.Depot, t.Destination, t.Speed, [.. t.Blocks],
             block, block != null ? now - t.WaitSince!.Value : 0)
         {
-            Route = t.Route, NextYard = t.Route.IsEmpty ? null : t.Route[t.Next].Yard, Next = t.Next, AtYard = t.LeavesAt != null,
+            WaitsForPath = path, Route = t.Route, NextYard = t.Route.IsEmpty ? null : t.Route[t.Next].Yard, Next = t.Next, AtYard = t.LeavesAt != null,
             LeavesIn = t.LeavesAt is { } leaves ? Math.Max(0, leaves - now) : 0, Cargo = [.. t.Cargo],
             Weight = WeightOf(t), Crawls = Crawling && t.Mode == TrainMode.Running, Slope = LengthOf(t) == 0 ? 0 : RiseMm(t) * 100.0 / (LengthOf(t) / Um)
         };
@@ -159,7 +178,7 @@ public sealed partial class Railway
         {
             { Mode: TrainMode.Crashed } => "crashed",
             { Mode: TrainMode.Lost } => $"found no way to {goal}",
-            { WaitingBlock: { } b } => $"waits {t.WaitTicks / GameTime.TicksPerSecond} s for block {b + 1}, occupied by {(others == "" ? "itself" : $"train {others}")}",
+            { WaitingBlock: { } b } => $"waits {t.WaitTicks / GameTime.TicksPerSecond} s for {(t.WaitsForPath ? "a path through " : "")}block {b + 1}, occupied by {(others == "" ? "itself" : $"train {others}")}",
             { Mode: TrainMode.Running, AtYard: true } => $"loads at yard {t.NextYard}{t.Route[t.Next].Leave switch
             {
                 Departure.Full => $" and waits for a full load, {t.Load.Filled} of {t.Load.Most} t",
@@ -279,7 +298,8 @@ public sealed partial class Railway
     private string? Claimed(TrackPoint at, bool joining = false) => Claimed(new TrackPart(at.Track, at.AtMm, at.AtMm), joining);
 
     // Why blocks cannot become one, or null. Each set of blocks is joined by one change. Two trains that do not share a
-    // block yet must not find themselves in the same one, because no signal would stand between them any more.
+    // block yet must not find themselves in the same one, because no signal would stand between them any more. The same is true
+    // if one of them holds a block whole that the other is not in.
     private string? Meet(params ReadOnlySpan<int[]> joined)
     {
         var groups = new List<HashSet<int>>();
@@ -296,9 +316,10 @@ public sealed partial class Railway
         foreach (var group in groups)
         {
             var inside = trains.Where(t => t.Blocks.Any(group.Contains)).ToArray();
+            bool Alone(Train one, Train other) => one.Way.Any(l => l.Part.Whole && Map.BlockOf(l.State) is var b && group.Contains(b) && !other.Blocks.Contains(b));
             for (int i = 0; i < inside.Length; i++)
                 for (int j = i + 1; j < inside.Length; j++)
-                    if (!inside[i].Blocks.Intersect(inside[j].Blocks).Any()) return $"This would put trains {inside[i].Id} and {inside[j].Id} in the same block.";
+                    if (!inside[i].Blocks.Intersect(inside[j].Blocks).Any() || Alone(inside[i], inside[j]) || Alone(inside[j], inside[i])) return $"This would put trains {inside[i].Id} and {inside[j].Id} in the same block.";
         }
         return null;
     }
@@ -455,7 +476,33 @@ public sealed partial class Railway
     private bool StopsAhead(Train t) => t.Destination == null && t.Way.Count > 0 && TargetOf(t)?.Contains(t.Way[^1].State) == true;
 
     private enum Verdict { Go, Wait, NoWay }
-    private readonly record struct Decision(Verdict Verdict, int Block = -1, List<int>? Steps = null);
+    // Path tells whether a train that waits needs only a path through the block.
+    private readonly record struct Decision(Verdict Verdict, int Block = -1, List<(int State, Claim Claim)>? Steps = null, bool Path = false);
+
+    // What all trains hold: pieces, junctions and whole blocks.
+    private sealed class Held(RailMap map)
+    {
+        private readonly HashSet<int> pieces = [], junctions = [], whole = [];
+
+        // A train is in its own way too, for example with its last wagons in a loop, but not at the place where it goes on.
+        public void Add(Train t, bool own)
+        {
+            for (int i = 0; i < t.Way.Count; i++)
+            {
+                int state = t.Way[i].State, block = map.BlockOf(state);
+                pieces.Add(state / 2);
+                if (t.Way[i].Part.Whole && !own) whole.Add(block);
+                var (from, to) = map.Junctions(state);
+                junctions.Add(from);
+                if (!own || i < t.Way.Count - 1) junctions.Add(to);
+            }
+            // Most places are no junction.
+            junctions.Remove(-1);
+        }
+
+        public bool Free(int state) => !pieces.Contains(state / 2) && !whole.Contains(map.BlockOf(state)) &&
+            map.Junctions(state) is var (from, to) && !junctions.Contains(from) && !junctions.Contains(to);
+    }
 
     // Answers what a train may do at the end of its way. Changes nothing. Force ignores other trains.
     private Decision Decide(Train t, bool force = false)
@@ -464,34 +511,50 @@ public sealed partial class Railway
         bool leaving = t.Way.Count == 0;
         var ahead = leaving ? Ahead.Signal : Map.AheadOf(t.Way[^1].State);
         var exits = ExitsOf(t);
-        if (Map.FindWay(exits, goal, Turns) is not { } way) return new(Verdict.NoWay);
-        // A depot and a signal both lead into a new block.
-        if (!force && ahead == Ahead.Signal && Map.BlockOf(way[0]) is var entered && !IsFree(entered)) return new(Verdict.Wait, entered);
-        int first = 0;
-        if (!force && exits.Count > 1)
+        if (exits.Count == 0) return new(Verdict.NoWay);
+        // A depot and a signal both lead into a new block. Anywhere else the train goes on as it came.
+        bool path = !leaving && (ahead == Ahead.Signal ? Map.SignalBefore(exits[0]) is not (null or SignalKind.Block) : !t.Way[^1].Part.Whole);
+        var start = path ? Claim.Path : ahead != Ahead.Signal && exits.Count > 1 && !force ? Claim.Near : Claim.Next;
+        int entered = Map.BlockOf(exits[0]);
+        bool closed = !force && !path && ahead == Ahead.Signal && !IsFree(entered);
+
+        // The shortest way that is free as far as the train takes it, however long.
+        Held? held = null;
+        if (!closed && Map.FindWay(exits, goal, Turns, start, force ? null : Free) is { } open)
+            return new(Verdict.Go, Steps: [.. open.TakeWhile(s => s.Claim != Claim.None)]);
+        if (Map.FindWay(exits, goal, Turns, start) is not { } way) return new(Verdict.NoWay);
+        if (closed) return new(Verdict.Wait, entered);
+        // The first obstacle on the shortest way.
+        for (int i = 0; i < way.Count; i++)
         {
-            // The shortest way whose next block is free, however long. The train occupies that block together with the
-            // choice. Otherwise another train could take it first and leave this one on the wrong track.
-            if (Map.FindWay(exits, goal, Turns, IsFree) is not { } open) return new(Verdict.Wait, Map.NextBlock(way));
-            way = open;
-            first = way.FindIndex(1, Map.StartsAtSignal);
+            var (state, claim) = way[i];
+            if ((claim == Claim.Path || claim == Claim.Next && i > 0 && way[i - 1].Claim == Claim.Near) && !Free(state, claim))
+                return new(Verdict.Wait, Map.BlockOf(state), Path: claim == Claim.Path);
         }
-        // A way to a yard ends there, even if no decision is due.
-        int last = first < 0 ? -1 : way.FindIndex(first, s => Map.AheadOf(s) != Ahead.Through);
-        if (last < 0) last = way.Count - 1;
-        return new(Verdict.Go, Steps: way[..(last + 1)]);
+        return new(Verdict.Wait, entered, Path: path);
+
+        bool Free(int state, Claim claim)
+        {
+            if (claim != Claim.Path) return IsFree(Map.BlockOf(state));
+            if (held == null)
+            {
+                held = new(Map);
+                foreach (var other in trains) held.Add(other, other == t);
+            }
+            return held.Free(state);
+        }
     }
 
-    private Leg LegOf(int state)
+    private Leg LegOf(int state, bool whole)
     {
         var piece = Map.Pieces[state / 2];
         var part = state % 2 == 0 ? new TrainLeg(piece.Track, piece.FromMm, piece.ToMm) : new(piece.Track, piece.ToMm, piece.FromMm);
-        return new(state, part, Map.StartsAtSignal(state));
+        return new(state, part with { Whole = whole }, Map.SignalBefore(state) != null);
     }
 
-    private void Extend(Train t, List<int> steps)
+    private void Extend(Train t, List<(int State, Claim Claim)> steps)
     {
-        foreach (int state in steps) t.Way.Add(LegOf(state));
+        foreach (var (state, claim) in steps) t.Way.Add(LegOf(state, claim != Claim.Path));
         // The answer was about the old end. A train that could not stop asks again at the next one.
         t.RefusedAt = -1;
         Hold(t);
@@ -502,6 +565,7 @@ public sealed partial class Railway
     {
         int[] next = [.. t.Way.Select(l => Map.BlockOf(l.State)).Distinct().Order()];
         t.WayLength = t.Way.Sum(l => l.Length);
+        t.Opened = [.. t.Way.Skip(1).Where(l => l.AfterSignal && Map.SignalBefore(l.State) != SignalKind.Block).Select(l => Place(l.Part.Track, l.Part.FromMm))];
         t.EndsInDepot = t.Way.Count > 0 && EndOf(t) is var end && Depots.Any(d => d.At == end);
         t.CrossesItself = t.Way.Count > 2 && Nodes(t.Way).GroupBy(n => n).Any(g => g.Count() > 1);
         if (next.AsSpan().SequenceEqual(t.Blocks)) return;
@@ -529,7 +593,7 @@ public sealed partial class Railway
         {
             t.Blocks = [];
             bool atEnd = t.Way.Count > 0 && t.Front == t.WayLength;
-            foreach (ref var leg in CollectionsMarshal.AsSpan(t.Way)) leg = LegOf(Map.StateOf(leg.Part) ?? throw new InvalidOperationException("Claimed track changed."));
+            foreach (ref var leg in CollectionsMarshal.AsSpan(t.Way)) leg = LegOf(Map.StateOf(leg.Part) ?? throw new InvalidOperationException("Claimed track changed."), leg.Part.Whole);
             if (t.Way.Count == 0) continue;
             Hold(t);
             // The end of a yard may have moved by a millimetre.
@@ -663,6 +727,9 @@ public sealed partial class Railway
             (t.Depot, t.Speed, t.Front, t.WaitSince, t.RefusedAt) = (Depots.First(d => d.At == place).Id, 0, 0, null, -1);
             if (t.Depot == t.Destination) (t.Destination, t.Mode) = (null, TrainMode.Idle);
         }
+        // In a block with paths each piece becomes free on its own, although the train may still be in the block.
+        for (int i = 0; i < passed; i++)
+            if (Map.BlockOf(t.Way[i].State) is var block && (Map.Shared(block) || holders[block] > 1)) { revision++; break; }
         t.Way.RemoveRange(0, passed);
         Hold(t);
         return true;
@@ -670,7 +737,7 @@ public sealed partial class Railway
 
     private void Refuse(Train t, Decision d)
     {
-        (t.RefusedAt, t.RefusedBlock) = (revision, d.Block);
+        (t.RefusedAt, t.RefusedBlock, t.RefusedPath) = (revision, d.Block, d.Path);
         if (d.Verdict == Verdict.NoWay) (t.Mode, t.WaitSince) = (TrainMode.Lost, null);
         else if (t.Depot != null) t.WaitSince ??= now;
     }
@@ -716,19 +783,22 @@ public sealed partial class Railway
             if (t is { CrossesItself: true, Mode: not TrainMode.Crashed } && Body(t).Places is var own && own.Distinct().Count() < own.Count)
                 Crash(t);
         if (contested == 0) return;
-        var near = trains.Where(t => t.Blocks.Any(b => holders[b] > 1)).Select(t => (Train: t, Body: Body(t))).ToArray();
+        var near = trains.Where(t => t.Blocks.Any(b => holders[b] > 1)).ToArray();
+        var bodies = new (List<(int Track, long From, long To)> Parts, List<TrackPoint> Places)?[near.Length];
         for (int i = 0; i < near.Length; i++)
             for (int j = i + 1; j < near.Length; j++)
             {
                 var (a, b) = (near[i], near[j]);
-                if (a.Train.Mode == TrainMode.Crashed && b.Train.Mode == TrainMode.Crashed) continue;
-                if (a.Body.Places.Intersect(b.Body.Places).Any() || a.Body.Parts.Any(p => b.Body.Parts.Any(q =>
-                        p.Track == q.Track && p.From <= q.To && q.From <= p.To)))
-                {
-                    Crash(a.Train);
-                    Crash(b.Train);
-                }
+                if (a.Mode == TrainMode.Crashed && b.Mode == TrainMode.Crashed || !a.Blocks.AsSpan().ContainsAny(b.Blocks)) continue;
+                var (one, other) = (bodies[i] ??= Body(a), bodies[j] ??= Body(b));
+                if (!one.Places.Intersect(other.Places).Any(p => !Map.HasSignal(p)) &&
+                    !one.Parts.Any(p => other.Parts.Any(q => p.Track == q.Track && Meets(p.Track, Math.Max(p.From, q.From), Math.Min(p.To, q.To))))) continue;
+                Crash(a);
+                Crash(b);
             }
+
+        // Two trains may stand on both sides of a signal and touch it.
+        bool Meets(int track, long from, long to) => from < to || from == to && !(from % Um == 0 && Map.HasSignal(new(track, from / Um)));
     }
 
     private static void Crash(Train t) => (t.Mode, t.Speed, t.WaitSince) = (TrainMode.Crashed, 0, null);
