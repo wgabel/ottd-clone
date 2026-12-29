@@ -733,7 +733,7 @@ float bordered() {
 	return pixels;
 }
 
-#include "oil.gdshaderinc"
+#include "terrain.gdshaderinc"
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -756,10 +756,9 @@ void fragment() {
 	float metres = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y), calm = smoothstep(0.12, 0.7, metres);
 	vec2 p = at.xz + shift;
 	vec4 d = texture(dabs, p / span);
-	// The oil painting tears every edge with its own strokes.
-	bool oiled = oil && layer_paint;
-	vec2 st = oiled ? ground_strokes(p, normalize(up), metres) : vec2(0.5);
-	if (oiled) d = vec4(0.5, 0.5, st.r, 0.5);
+	// Textures have no dabs. Fine noise tears the edges of everything that is painted on them.
+	bool tiled = textured && layer_paint;
+	if (tiled) d = vec4(0.5, 0.5, 0.5 + ((noise(p * 0.9 + 211.0) - 0.5) * 0.9 + (noise(p * 2.6 + 231.0) - 0.5) * 0.7) * (1.0 - smoothstep(0.4, 1.6, metres)), 0.5);
 	float plain = noise(p * vec2(0.017, 0.022) + 5.0) * 0.6 + noise(p * vec2(0.05, 0.065) + 31.0) * 0.4;
 	// Faces of rock and of earthworks are flat. Grass is round.
 	vec3 face = normalize(cross(dFdy(at), dFdx(at)));
@@ -776,15 +775,21 @@ void fragment() {
 	}
 	float much = sandy(at.xz, inside);
 	vec3 c;
-	if (dug && oiled) c = ramp3(earth[1], earth[2], earth[3], 0.45 + (plain - 0.5) * 0.6 + (st.r - 0.5) * 0.8);
-	else if (oiled) c = meadow(at.xz, p, st, metres, 2.0 / abs(PROJECTION_MATRIX[1][1]), much);
+	vec2 tilt = vec2(0.0);
+	// Part of the rock at a border between rock and grass. It is a narrow one, because it shows where nobody can build.
+	float cliffs = 0.0;
+	if (tiled) {
+		if (!dug) cliffs = smoothstep(0.93, 1.07, bare.x + (d.b - 0.5) * 0.12);
+		float banks = face.y < 0.8 ? float(dug) : smoothstep(0.2, 0.8, bare.y);
+		c = cliffs < 1.0 ? textured_ground(at.xz, p, metres, 2.0 / abs(PROJECTION_MATRIX[1][1]), max(much, smoothstep(-14.0, -1.0, inside)), max(smoothstep(0.70, 1.0, bare.x), smoothstep(0.3, 0.8, foot)), banks, tilt) : vec3(0.0);
+	}
 	else if (dug && layer_paint) c = wash(earth[0], earth[1], earth[2], earth[3], plain + lean * 0.4, plain, d.b);
 	else c = layer_paint ? patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, 2.0 / abs(PROJECTION_MATRIX[1][1]), much) : mix(grass[1], grass[3], smoothstep(0.1, 0.9, plain + lean));
-	if (layer_paint && !oiled && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
+	if (layer_paint && !tiled && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
 	if (dents != 0 && !rock && !dug && layer_paint) c = dented(c, at.xz, p, d, metres);
 	if (!rock && !dug && layer_paint) c = old_road(worn(rifted(c, at.xz, d, metres), at.xz, p, d, plain, metres), at.xz, p, d, plain, metres);
 	if (burnt > 0.0 && !rock && !dug) c = layer_paint ? scorched(c, p, d, plain, metres) : mix(c, earth[0] * 0.5, burnt);
-	if (!rock && !dug && level > -0.24) c = oiled ? oil_lake(c, p, st, inside, metres, TIME) : layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
+	if (!rock && !dug && level > -0.24) c = tiled ? clear_lake(c, p, inside, metres, TIME) : layer_paint ? lake(c, p, d, inside, metres, much, TIME) : level > 0.0 ? water[1] : c;
 	if (show_map == 1) {
 		// Ten steps from sand to deep blue. Red and green belong to signals.
 		float share = floor(textureLod(shown, on_sheet(at.xz), 0.0).r * 9.99) / 9.0;
@@ -792,9 +797,16 @@ void fragment() {
 	}
 	float b = noise(at.xz * vec2(0.8, 3.1)) - 0.5;
 	vec3 bright = c * vec3(1.12, 1.05, 0.98), dark = mix(c * tone_shade, tone_deep, 0.4);
-	if (oiled && show_map == 0) {
-		if (rock) bright = oil_rock(p, normalize(up), metres, textureLod(soil, on_sheet(at.xz), 0.0).r, dark);
-		else bright = sunlit(c, inside > 0.0 ? 0.0 : clamp((k / sun.y - 1.0) * (dug ? 1.0 : 2.0), -1.0, 1.0), st, dark);
+	if (tiled && show_map == 0) {
+		// Bumps are too small to see from afar. Water is flat.
+		float strong = 1.0 - smoothstep(0.5, 1.6, metres);
+		bright = dark = vec3(0.0);
+		if (cliffs < 1.0) bright = lighted(c, inside > 0.0 ? vec3(0.0, 1.0, 0.0) : normalize(n + vec3(tilt.x, 0.0, -tilt.y) * 1.8 * strong), dark);
+		if (cliffs > 0.0) {
+			vec3 turn, night, face_of = normalize(up), stone_of = textured_rock(p, face_of, metres, textureLod(soil, on_sheet(at.xz), 0.0).r, turn);
+			bright = mix(bright, lighted(stone_of, normalize(face_of + turn * 2.4 * strong), night), cliffs);
+			dark = mix(dark, night, cliffs);
+		}
 	} else if (rock && show_map == 0) {
 		float rough;
 		n = normalize(up);

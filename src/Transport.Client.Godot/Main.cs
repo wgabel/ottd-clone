@@ -29,8 +29,8 @@ public partial class Main : Node3D
     private Session game = Session.PineCrossing(Seed, style: MapStyle.AutumnSteppe);
     // What is on screen. F10 changes only this, never the map.
     private MapStyle shown;
-    // The land as an oil painting. So far only one map style has colors for it.
-    private bool oil = true;
+    // The land with textures instead of a comic book. So far only one map style has them.
+    private bool textured = true;
     private Railway railway => game.Railway;
     // The land in the picture. Only the workshop shows another one than that of the rules.
     private Relief Land => shaped ?? railway.Land;
@@ -200,7 +200,7 @@ public partial class Main : Node3D
     // Gives the ground and the light their colors. The lamp must follow the sun of the shaders.
     private void Tint()
     {
-        Ink.Wear(oil && Palette.Painted(shown) is { } painted ? painted : Palette.Of(shown), oil && Palette.Painted(shown) != null);
+        Ink.Wear(textured && Palette.Textured(shown) is { } worn ? worn : Palette.Of(shown), textured && Palette.Textured(shown) != null);
         sun.LookAtFromPosition(Vector3.Zero, -Ink.Sun);
     }
 
@@ -1049,8 +1049,8 @@ public partial class Main : Node3D
             new("Map style", Key.F10, "Only a preview. The map keeps its own style", () => $"{Palette.Of(shown).Title}{(shown == game.Style ? "" : ", a preview")}", () => Wear((MapStyle)(((int)shown + 1) % MapStyles.Count))),
             new("Rifts", Key.F11, "The torn ground and the weather of Rifts", () => rifts.Shown, () => rifts.Next()),
             new("Regions", Key.F12, "Lines between the regions of the land. Each place has a region of its own", () => Is(Ink.Regions), Ink.ToggleRegions),
-            new("Look", Key.V, "The land as an oil painting or as a comic book. Only Autumn steppe can be an oil painting so far",
-                () => Ink.Oil ? "oil painting" : oil ? "comic book, no oil yet" : "comic book", () => { oil = !oil; Tint(); })
+            new("Look", Key.V, "The land with painted textures or as a comic book. Only Autumn steppe has textures so far",
+                () => Ink.Textured ? "textures" : textured ? "comic book, no textures yet" : "comic book", () => { textured = !textured; Tint(); })
         ];
     }
 

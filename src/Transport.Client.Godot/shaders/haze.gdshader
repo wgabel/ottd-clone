@@ -2,7 +2,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 #include "contact.gdshaderinc"
-// How wide the view is, from 0 to 1, for the haze of the oil painting.
+// How wide the view is, from 0 to 1, for the haze over textured land.
 global uniform float distant;
 global uniform vec3 tone_haze;
 
@@ -14,5 +14,5 @@ void fragment() {
 	ALBEDO = linear(tone_haze);
 	ALPHA = soft * (0.035 + 0.11 * cloud * (1.0 - 0.7 * smoothstep(0.0, 14.0, at.y)));
 	// Blue air over the far side of a wide view. Summits stand out of it.
-	if (oil) ALPHA = soft * (0.07 * cloud + distant * (0.05 + 0.34 * smoothstep(0.62, 0.0, SCREEN_UV.y)) * (1.0 - 0.5 * smoothstep(20.0, 200.0, at.y)));
+	if (textured) ALPHA = soft * (0.07 * cloud + distant * (0.05 + 0.34 * smoothstep(0.62, 0.0, SCREEN_UV.y)) * (1.0 - 0.5 * smoothstep(20.0, 200.0, at.y)));
 }
