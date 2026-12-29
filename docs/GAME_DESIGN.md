@@ -235,7 +235,7 @@ Approved by the owner on 2026-12-29. The numbers may be tuned after playtests.
 
 - **Ravines never change a mountain.** They begin at its foot, where it is about 1.5 m high, and lead away from it. They end before the next one.
 - They wind for up to 3.6 km and are mostly 30 to 50 m deep. About half of them fork.
-- Grooves run down the walls and notch the rim, up to about 70 m back into the plain. The owner found the first edges too smooth on 2026-12-29. Small random nicks along the edge are only a look, because the land of the rules has a corner every 8 m.
+- Grooves run down the walls and notch the rim, up to about 70 m back into the plain. The owner found the first edges too smooth on 2026-12-29. Rocks stand side by side along the walls. They and the steeper wall behind them are only a look, and both disappear near track and shaped land.
 - They are real land with the usual rules. Their walls are mostly rock, and track lies at most 6 m from the land, so it goes around the ends. Trees and ferns on the floor are only a look.
 - The player chooses none, few, medium or many. Medium is the default. A world with fewer has some of the same ravines and no others. Flat worlds and Pine Crossing have none.
 - They end before lakes. Craters and places keep clear of them. The check that every place [can be reached](#cells) sees them like any other land.

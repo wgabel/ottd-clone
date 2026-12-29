@@ -22,8 +22,8 @@ internal partial class SceneryTiles : Node3D
     // The order of the pieces below and of the batches of a tile.
     private const int Bed = 0, Sleeper = 1, Rail = 2, Pine = 3, Leafy = Pine + Pines, Dead = Leafy + Leaves, Grass = Dead + 1, Fern = Grass + Grasses, Rock = Fern + 1,
         Flower = Rock + 1, Tuft = Flower + Flowers, Rubble = Tuft + Tufts, Reeds = Rubble + Rubbles, WaterReeds = Reeds + ReedKinds, Iris = WaterReeds + ReedKinds, Lily = Iris + 1, Built = Lily + LilyKinds;
-    // Last come the buildings around places, in the order of Building.
-    private static readonly int Kinds = Built + Enum.GetValues<Building>().Length;
+    // Last come the buildings around places, in the order of Building, and the rocks of ravines, in the order of CliffPart.
+    private static readonly int Cliff = Built + Enum.GetValues<Building>().Length, Kinds = Cliff + Enum.GetValues<CliffPart>().Length;
     private sealed record Content(float[][] Batches, int Trees, LandTile Land)
     {
         public int Extras => Batches[Flower..Reeds].Sum(b => b.Length) / Batch.Stride;
@@ -69,7 +69,7 @@ internal partial class SceneryTiles : Node3D
     private Rect2 picture;
 
     // Metres from a corner of the land up to which the picture reads it.
-    private const double Noticed = 4 * Relief.Cell;
+    private const double Noticed = Earthworks.Notice + 2 * Relief.Cell;
 
     private static long Cell(double metres) => (long)Math.Floor(metres / Size);
 
@@ -130,7 +130,8 @@ internal partial class SceneryTiles : Node3D
             Each(ReedKinds, i => Make(Models.Reeds(p, ReedKinds + i, true), Lakeside, true, reed) with { Patch = true }),
             Each(1, _ => Make(Models.Irises(p), Lakeside, true, flower) with { Patch = true }),
             Each(LilyKinds, i => Make(Models.Lilies(p, i), Lakeside, false) with { Patch = true }),
-            Enum.GetValues<Building>().Select(b => Make(ActorModels.Outskirt(p, b), 330, true))
+            Enum.GetValues<Building>().Select(b => Make(ActorModels.Outskirt(p, b), 330, true)),
+            Cliffs.Rocks().Select(rock => new Piece(rock, null, float.PositiveInfinity, true))
         ];
         return all.SelectMany(kind => kind);
     }
@@ -312,7 +313,7 @@ internal partial class SceneryTiles : Node3D
     private ImmutableArray<BuiltTrack> Near((long X, long Y) key)
     {
         // Cuttings and banks reach farther than track.
-        double reach = Size * 0.7072 + (relief.IsFlat ? Outskirts.Clearance + 1 : Earthworks.Reach + 2 * Relief.Cell);
+        double reach = Size * 0.7072 + (relief.IsFlat ? Outskirts.Clearance + 1 : Earthworks.Notice + 2 * Relief.Cell);
         double x = (key.X + 0.5) * Size, y = (key.Y + 0.5) * Size;
         return [.. built.Where(t => t.Path.Within(x, y, reach))];
     }
@@ -376,6 +377,12 @@ internal partial class SceneryTiles : Node3D
             var (sin, cos) = plot.Between ? Math.SinCos(plot.Turn) : (0, 0);
             float shade = plot.Between ? 1 : 0.86f + plot.Tint / 255f * 0.24f;
             batches[Built + (int)plot.Building].Add(new(new Basis(Vector3.Up, (float)plot.Turn), new((float)plot.X, Height(plot.X + 3 * sin, plot.Y + 3 * cos), (float)plot.Y)), new(shade, shade, shade));
+        }
+        foreach (var rock in shaped.Cliffs.Rocks(bounds))
+        {
+            Vector3 along = new((float)rock.AlongX, 0, (float)rock.AlongY), ahead = new(-along.Z, 0, along.X);
+            float shade = 0.94f + 0.12f * (float)rock.Tint;
+            batches[Cliff + (int)rock.Part].Add(new(new Basis(along * (float)rock.Broad, new(0, (float)rock.High, 0), ahead * (float)rock.Broad), new((float)rock.X, (float)rock.Height, (float)rock.Y)), new(shade, shade, shade));
         }
         if (!detail) return Done();
         var ground = Surface.Around(snapshot.Seed, land, bounds);
