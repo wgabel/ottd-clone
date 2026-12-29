@@ -51,6 +51,14 @@ internal static class Ink
         land.SetShaderParameter("rock_look", new Vector3((float)paint.InkWidth, paint.Details ? (float)paint.InkStrength : 0, (float)paint.Contrast));
     }
 
+    // Shows this land as a gray relief, or in color again without any.
+    public static void Relief(Relief? relief)
+    {
+        land.SetShaderParameter("relief", relief == null ? 0 : Math.Max(1, relief.Ashen));
+        // Haze would color it.
+        if (haze != null) haze.Visible = relief == null;
+    }
+
     // The worn ground around actors: where each stands, how far it is turned and its kind.
     public static void Yards(Vector4[] places, PlaceGround[] grounds)
     {
@@ -100,7 +108,8 @@ internal static class Ink
     // A sheet over the whole view that darkens places where surfaces meet.
     public static MeshInstance3D Contact() => Cover("contact", -8);
     // Dust in the air, over ink and under lamps.
-    public static MeshInstance3D Haze() => Cover("haze", -2);
+    public static MeshInstance3D Haze() => haze = Cover("haze", -2);
+    private static MeshInstance3D? haze;
 
     private static MeshInstance3D Cover(string shader, int order) => new()
     {

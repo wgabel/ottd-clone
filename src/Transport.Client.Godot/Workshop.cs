@@ -72,7 +72,7 @@ internal sealed record WorkshopKind(string Title, string Extension, IDesign Usua
         IDesign? design;
         try { design = (IDesign?)JsonSerializer.Deserialize(text, Usual.GetType(), format); }
         catch (JsonException e) { throw new InvalidDataException($"This is not a {name} design. {e.Message}"); }
-        if (design is TearDesign { Range: null } or TearDesign { Craters: null } || design is not { Land: not null, Gullies: not null, Paint: not null }) throw new InvalidDataException($"This is not a {name} design.");
+        if (design is MountainDesign { Ranges: null } or MountainDesign { Mix: null } or TearDesign { Range: null } or TearDesign { Craters: null } || design is not { Land: not null, Gullies: not null, Paint: not null }) throw new InvalidDataException($"This is not a {name} design.");
         // Numbers outside the sliders could take forever or divide by zero.
         foreach (var view in design.Views)
         foreach (var knob in Steps.SelectMany(s => s.Knobs))
@@ -89,7 +89,7 @@ internal partial class Workshop : PanelContainer
     public WorkshopKind Kind { get; }
     public Workshop(WorkshopKind kind) => (Kind, Design) = (kind, kind.Usual);
 
-    public event Action? Changed, PlaceRequested, SeedRequested, OpenRequested, SaveRequested;
+    public event Action? Changed, GrayRequested, PlaceRequested, SeedRequested, OpenRequested, SaveRequested;
     // The design of the player, and what is in the picture: that design or the old one.
     public IDesign Design { get; private set; }
     private IDesign Seen => comparing ? Kind.Old! : Design;
@@ -99,7 +99,7 @@ internal partial class Workshop : PanelContainer
     private bool comparing;
     private readonly Label title = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly List<Action> updates = [];
-    private Button compare = null!;
+    private Button compare = null!, gray = null!;
 
     public override void _Ready()
     {
@@ -113,6 +113,7 @@ internal partial class Workshop : PanelContainer
         compare.Visible = Kind.Old != null;
         Row(("Another place", "Go to another part of this world (N)", () => PlaceRequested?.Invoke()), ("Another seed", "Try the design in another world (Shift+N)", () => SeedRequested?.Invoke()));
         Row(("Open", "Open a design (Ctrl+O)", () => OpenRequested?.Invoke()), ("Save", "Save this design to a file (Ctrl+S)", () => SaveRequested?.Invoke()));
+        gray = Row(("Gray relief", "Only light and shade on gray land, to judge its shape (G)", () => GrayRequested?.Invoke()));
         if (Kind.Choices.Length > 0)
         {
             var choices = new HFlowContainer();
@@ -215,6 +216,8 @@ internal partial class Workshop : PanelContainer
         Update();
         Changed?.Invoke();
     }
+
+    public void ShowGray(bool on) => gray.Text = on ? "Back to color" : "Gray relief";
 
     public void Head(uint seed, Mountains height) => title.Text = $"{Kind.Title.ToUpperInvariant()} WORKSHOP   /   seed {seed}{(height == Mountains.Flat ? "" : $", {height.ToString().ToLowerInvariant()}")}";
 

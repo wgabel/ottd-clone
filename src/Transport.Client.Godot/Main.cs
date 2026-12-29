@@ -388,7 +388,7 @@ public partial class Main : Node3D
         else if (notice == null) noticeUntil = 0;
         if (Time.GetTicksMsec() < captionDue) return;
         captionDue = Time.GetTicksMsec() + 100;
-        if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    Q/E rotate    Drag pan    Wheel zoom    F10 style"; return; }
+        if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    G gray    Q/E rotate    Drag pan    Wheel zoom    F10 style"; return; }
         caption.Text = notice ?? Hint();
     }
 

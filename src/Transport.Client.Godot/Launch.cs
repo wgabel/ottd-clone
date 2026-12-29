@@ -33,6 +33,7 @@ public partial class Main
             await Dress(this.shown);
             OpenWorkshop(tears ? WorkshopKind.Tears : shells ? WorkshopKind.Craters : WorkshopKind.Mountains, shells || tears ? Mountains.Flat : Enum.Parse<Mountains>(shop!, true), seed ?? Seed);
             if (After("--design") is { } design) OpenDesign(design);
+            if (args.Contains("--gray")) ToggleGray();
         }
         else if (After("--open") is { } file) await ReadGame(file);
         // The forest line as a world to play in.
