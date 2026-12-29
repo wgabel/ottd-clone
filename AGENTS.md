@@ -219,6 +219,8 @@ Invalidate only windows touching the old or new footprint, including clearance m
 
 ### Maps of the land
 
+[New land](docs/land/README.md) is work in progress that changes this section: lakes, vegetation, textures and gentle ground from causes instead of noise. Read its status before you touch any of them.
+
 Approved by the owner on 2026-12-25. `WorldMaps.cs` in Transport.World lists the maps and `Planting.cs` in Transport.Presentation the rules that read them.
 
 - A map answers one question about any place with a share of the land from 0 to 1. It is a formula of the seed and the place and nothing is stored. It uses only basic arithmetic on doubles, so that the simulation can rely on it later.
