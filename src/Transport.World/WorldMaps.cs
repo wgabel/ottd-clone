@@ -7,8 +7,9 @@ namespace Transport.World;
 // only together with that map.
 // Region is a much larger map that this one leans on. Pull says how strongly. Where the region is high, high values are common
 // here, and rare elsewhere. A value above 0.7 still marks 30% of all land, but no longer 30% of every part of it.
-// A broad map has plain round shapes, for regions. A map with a formula of its own is no noise.
-public sealed class WorldMap(string name, double size, WorldMap? main = null, WorldMap? region = null, double pull = 0, bool broad = false, Func<uint, double, double, double>? formula = null)
+// A broad map has plain round shapes, for regions. A map with a formula of its own is no noise. Even means that the formula already gives
+// shares of the land.
+public sealed class WorldMap(string name, double size, WorldMap? main = null, WorldMap? region = null, double pull = 0, bool broad = false, Func<uint, double, double, double>? formula = null, bool even = false)
 {
     public string Name { get; } = name;
     public double Size { get; } = size;
@@ -16,7 +17,7 @@ public sealed class WorldMap(string name, double size, WorldMap? main = null, Wo
     public WorldMap? Region { get; } = region;
     // Random numbers come from the name, so adding or reordering maps never changes the others.
     private readonly uint channel = name.Aggregate(2166136261u, (hash, letter) => unchecked((hash ^ letter) * 16777619));
-    private readonly double[] shares = formula != null || region is { IsNoise: false } ? Noise.Shares((x, y) => (formula?.Invoke(77, x * size, y * size) ?? (broad ? Noise.Broad(77, x, y) : Noise.Bent(77, x, y))) + (region == null ? 0 : pull * region.Field(78, x * region.Size, y * region.Size, region.Size)))
+    private readonly double[] shares = even ? [] : formula != null || region is { IsNoise: false } ? Noise.Shares((x, y) => (formula?.Invoke(77, x * size, y * size) ?? (broad ? Noise.Broad(77, x, y) : Noise.Bent(77, x, y))) + (region == null ? 0 : pull * region.Field(78, x * region.Size, y * region.Size, region.Size)))
         : Noise.Shares(broad, region == null ? 0 : pull);
     private bool IsNoise => formula == null;
 
@@ -25,6 +26,7 @@ public sealed class WorldMap(string name, double size, WorldMap? main = null, Wo
     public double At(uint seed, double x, double y, double size)
     {
         double value = Field(seed, x, y, size);
+        if (even) return value;
         return Noise.Share(shares, Region == null ? value : value + pull * Region.Field(seed, x, y, Region.Size));
     }
 
@@ -53,8 +55,8 @@ public static class WorldMaps
         MountainMass = new("mountain mass", 1400, Mountains),
         // Where the heavy fighting was. Only the crater workshop reads it so far.
         Impacts = new("impacts", 1900),
-        // Water.cs turns this one into lakes.
-        Water = new("water", 1100),
+        // How low a place lies, 0 in the deepest basin. Water.cs fills the lowest places.
+        Lowland = new("lowland", 3500, formula: (seed, x, y) => World.Lowland.Of(seed).Share(x, y), even: true),
         // What the ground holds, see Riches.cs. There is more iron near ranges.
         Coal = new("coal", 1300),
         Iron = new("iron", 1200, region: Ranges, pull: 0.4),
@@ -84,7 +86,7 @@ public static class WorldMaps
         Footing = new("footing", 170);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [Ranges, Impacts, Water, Coal, Iron, Oil, WetLand, Moisture, Fertile, Swamp, Sand, Reedbeds, TreeType, Clearings, TreeAge, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble, Country, Footing];
+        [Ranges, Impacts, Lowland, Coal, Iron, Oil, WetLand, Moisture, Fertile, Swamp, Sand, Reedbeds, TreeType, Clearings, TreeAge, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble, Country, Footing];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.

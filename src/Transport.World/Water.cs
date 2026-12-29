@@ -3,10 +3,10 @@ namespace Transport.World;
 // How much of the plain is covered by lakes. Chosen once for the whole world.
 public enum Lakes { None, Few, Medium, Many }
 
-// Lakes of a world. They fill hollows of the plain, and all of them reach up to the plain. It is a formula of the seed and the
+// Lakes of a world. They fill the lowest places of Lowland.cs, and all of them reach up to the plain. It is a formula of the seed and the
 // place. Nothing is saved.
 //
-// Every 8 m has a sample that tells how far a place lies above or below the shore, as a share of the land. Between them it is
+// Every 8 m has a sample that tells how far a place lies above or below the shore, from Dry on dry land to above 0 in a lake. Between them it is
 // blended from the four nearest ones, as a graphics card does. The rules and every picture read the same samples, so a lake is
 // exactly where it is drawn. Any thread may ask.
 public sealed class Water
@@ -24,7 +24,7 @@ public sealed class Water
     internal Water(uint seed, LandShape shape, Func<double, double, double>? rise)
     {
         (this.seed, this.rise) = (seed, rise);
-        cover = shape.Lakes switch { Lakes.Few => 0.03, Lakes.Medium => 0.06, Lakes.Many => 0.12, _ => 0 };
+        cover = shape.Lakes switch { Lakes.Few => 0.02, Lakes.Medium => 0.05, Lakes.Many => 0.1, _ => 0 };
         pieces = new(cover == 0 ? 1 : 1 << 12, Make);
     }
 
@@ -47,7 +47,7 @@ public sealed class Water
         double level = At(x, y);
         if (level <= Dry + 0.01) return -1000;
         double a = At(x + Cell, y) - At(x - Cell, y), b = At(x, y + Cell) - At(x, y - Cell);
-        return level / Math.Max(Math.Sqrt(a * a + b * b) / (2 * Cell), 0.0004);
+        return level / Math.Max(Math.Sqrt(a * a + b * b) / (2 * Cell), 0.0002);
     }
 
     // One sample, at ((i + 0.5) * Cell, (j + 0.5) * Cell).
@@ -60,8 +60,10 @@ public sealed class Water
         return all;
     }
 
-    // The share of the land that lies lower, counted from the shore, so above 0 is a lake. Mountains and the limit Dry are left out.
-    internal double Level(double x, double y) => WorldMaps.Water.At(seed, x, y) - (1 - cover);
+    // How far below the shore a place lies, so above 0 is a lake. Mountains and the limit Dry are left out. Basins are wide and their sides
+    // gentle, so a small share of the land lies between the shore and dry land.
+    private const double Steep = 14;
+    internal double Level(double x, double y) => Steep * (cover - WorldMaps.Lowland.At(seed, x, y));
 
     // The formula itself, for clients that show few places.
     public double Alone(double x, double y)

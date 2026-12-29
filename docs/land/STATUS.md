@@ -2,7 +2,7 @@
 
 | Step | State |
 | --- | --- |
-| 1 Lowland map and lakes | Not started |
+| 1 Lowland map and lakes | Built. `Lowland.cs`. Measured from the seed, so nothing had to be saved |
 | 2 Vegetation | Not started |
 | 3 Ground textures | Not started |
 | 4 Gentle ground | Not started |

@@ -771,7 +771,7 @@ void fragment() {
 	float level = textureLod(shores, on_sheet(at.xz), 0.0).r, inside = -1000.0;
 	if (level > -0.24) {
 		vec2 s = on_sheet(at.xz), e = vec2(8.0 / extent, 0.0);
-		inside = level / max(length(vec2(textureLod(shores, s + e.xy, 0.0).r - textureLod(shores, s - e.xy, 0.0).r, textureLod(shores, s + e.yx, 0.0).r - textureLod(shores, s - e.yx, 0.0).r)) / 16.0, 0.0004);
+		inside = level / max(length(vec2(textureLod(shores, s + e.xy, 0.0).r - textureLod(shores, s - e.xy, 0.0).r, textureLod(shores, s + e.yx, 0.0).r - textureLod(shores, s - e.yx, 0.0).r)) / 16.0, 0.0002);
 	}
 	float much = sandy(at.xz, inside);
 	vec3 c;

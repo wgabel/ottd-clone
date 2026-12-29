@@ -166,7 +166,7 @@ Approved by the owner on 2026-12-27.
 
 Approved by the owner on 2026-12-26.
 
-- A map of water lowers the plain into gentle hollows. Land below the water is a lake. All lakes have one level. They end where a mountain begins and may lie between foothills.
+- **Water lies in the lowest places.** The land falls from the lines of the mountain ranges into basins between them. Every world is measured once from its seed, and its lowest places become lakes, so each one has the chosen amount. All lakes have one level. Basins above it stay dry. Lakes end where a mountain begins and may lie between foothills. Approved by the owner on 2026-12-29 in place of a separate map of water.
 - Nothing can be built on water: no track, depots, signals, freight yards or places. Track may reach the shore. There are no banks through shallow water.
 - The player chooses the amount when creating a world: none, few, medium or many, about 0, 2, 5 or 10% of the plain. Medium is the default.
 - Swamps are a look, like forests. They grow on low land where moisture is highest, often beside lakes. They do not affect the game, and anything can be built there.
