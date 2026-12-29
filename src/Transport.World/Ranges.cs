@@ -1,10 +1,27 @@
 namespace Transport.World;
 
-// Mountains in long ranges, only in the mountain workshop so far. The owner chose the numbers there on 2026-12-29. Lengths are in metres, heights for medium height.
+// How much of the plain rises into gentle hills. Chosen once for the whole world.
+public enum HillAmount { None, Few, Medium, Many }
+
+// Mountains in long ranges, with the hills of the plain. The owner chose the numbers in the mountain workshop on 2026-12-29. Lengths are in metres, heights for medium height.
 // Large maps give a base without details: ranges, foothills, gentle hills and volcanoes. Six layers of ravines are then cut into
 // all of it. Each layer is half as large as the one before and runs down the slope that is left. Nothing simulates water.
 public sealed record RangeRecipe : LandRecipe
 {
+    // The land of a game. Flat worlds have only the hills of the plain, which are as high with low and tall mountains.
+    internal static RangeRecipe Of(LandShape shape)
+    {
+        var usual = new RangeRecipe();
+        bool raised = shape.Mountains != Mountains.Flat;
+        return usual with
+        {
+            Raised = raised, Ravines = raised, PlainHeight = shape.Hills == HillAmount.None ? 0 : raised ? usual.PlainHeight / shape.Scale : usual.PlainHeight,
+            PlainCover = shape.Hills switch { HillAmount.Few => -0.2, HillAmount.Many => 0.35, _ => usual.PlainCover }
+        };
+    }
+
+    // Whether there are mountains with their foothills.
+    [System.Text.Json.Serialization.JsonIgnore] internal bool Raised { get; init; } = true;
     public double Height { get; init; } = 450;
     // From the crest to where the mountain has become its foot.
     public double Width { get; init; } = 600;
@@ -26,6 +43,8 @@ public sealed record RangeRecipe : LandRecipe
     public double FoothillReach { get; init; } = 1500;
     // On the plain, far from mountains.
     public double PlainHeight { get; init; } = 30;
+    // Higher covers more of the plain, and less than 0 leaves most of it level.
+    internal double PlainCover { get; init; } = 0.05;
 
     public bool Ravines { get; init; } = true;
     // Distance between the largest ravines.
@@ -49,7 +68,8 @@ public sealed record RangeRecipe : LandRecipe
 
     // The sum of all layers when each is highest.
     private double Carved => Ravines ? RavineSize * RavineDepth / (1 - RavineDetail) : 0;
-    internal override double Highest => 1.45 * Height + Carved + (Foothills ? FoothillHeight + PlainHeight : 0);
+    internal override double Highest => (Raised ? 1.45 * Height + Carved + (Foothills ? FoothillHeight : 0) : 0) + (Foothills ? PlainHeight : 0);
+    internal override double Scale(LandShape shape) => Raised ? shape.Scale : Foothills && PlainHeight > 0 ? 1 : 0;
     internal override double Ashen => 1.15 * Height;
     internal override ILandShapes Shapes(uint seed) => new RangeShapes(seed, this);
 }
@@ -63,16 +83,17 @@ internal sealed class RangeShapes : ILandShapes
 
     public RangeShapes(uint seed, RangeRecipe recipe)
     {
-        (this.recipe, key) = (recipe, Noise.Mix(unchecked(seed + 0x51ed270bu)));
+        (this.recipe, this.seed, key) = (recipe, seed, Noise.Mix(unchecked(seed + 0x51ed270bu)));
         (alongX, alongY) = Direction(Noise.Mix(key ^ 0x9e3779b9u));
         blocks = new(1 << 12, Lay);
     }
 
     // The part of the land that has no details, at one point.
-    private readonly record struct Base(double Height, double Mountain, double Calm, double Volcano)
+    // Rise is the height of the mountain without any hills.
+    private readonly record struct Base(double Height, double Mountain, double Calm, double Volcano, double Rise)
     {
-        public static Base operator +(Base a, Base b) => new(a.Height + b.Height, a.Mountain + b.Mountain, a.Calm + b.Calm, a.Volcano + b.Volcano);
-        public static Base operator *(Base a, double b) => new(a.Height * b, a.Mountain * b, a.Calm * b, a.Volcano * b);
+        public static Base operator +(Base a, Base b) => new(a.Height + b.Height, a.Mountain + b.Mountain, a.Calm + b.Calm, a.Volcano + b.Volcano, a.Rise + b.Rise);
+        public static Base operator *(Base a, double b) => new(a.Height * b, a.Mountain * b, a.Calm * b, a.Volcano * b, a.Rise * b);
     }
     // It changes so slowly that a point every so many metres is enough. The land in between is a smooth surface.
     private const int Pitch = 32, Side = 8;
@@ -161,29 +182,60 @@ internal sealed class RangeShapes : ILandShapes
     }
     private static double Square(double v) => v * v;
 
+    // The two sets of ranges at a place.
+    private ((double Crest, double Foot, double Near) First, (double Crest, double Foot, double Near) Second) Both(double x, double y)
+    {
+        double a = x + 1100 * Wave(1, x, y, 5000) + 330 * Wave(3, x, y, 1700), b = y + 1100 * Wave(2, x, y, 5000) + 330 * Wave(4, x, y, 1700);
+        double u = (a * alongX + b * alongY) * 0.55, v = b * alongX - a * alongY, gaps = recipe.Gaps * 1.6 - 0.8;
+        return (Range(100, x, y, a, b, u, v, recipe.Width, gaps), recipe.Knots > 0 ? Range(200, x, y, a, b, u, v, recipe.Width * 0.65, gaps + 0.33) : default);
+    }
+    private double Closer(double first, double second) => 1 - (1 - first) * (1 - Math.Min(1, recipe.Knots * second));
+
+    // How close the nearest range is, from 0 far away to 1 on its crest. Volcanoes do not count. The map of ranges in WorldMaps.cs is made from it.
+    public double Near(double x, double y)
+    {
+        if (!recipe.Raised) return 0;
+        var (first, second) = Both(x, y);
+        return Closer(first.Near, second.Near);
+    }
+    private static readonly RangeShapes?[] games = new RangeShapes?[8];
+    private readonly uint seed;
+    // The same in the game with a seed. Ranges stand at the same places whatever the player chooses.
+    public static double Near(uint seed, double x, double y)
+    {
+        ref var slot = ref games[seed % (uint)games.Length];
+        var shapes = Volatile.Read(ref slot);
+        if (shapes?.seed != seed) Volatile.Write(ref slot, shapes = new(seed, new()));
+        return shapes!.Near(x, y);
+    }
+
+    // Height of the mountain at a place without hills and ravines, in metres for medium height. Lakes, craters and the ravines of the plain
+    // end where it begins.
+    public double Rise(double x, double y) => recipe.Raised ? Math.Max(0, Around(x, y).Rise) : 0;
+    // How much a place belongs to the plain, from 0 on a mountain to 1.
+    public double Plain(double x, double y) => Math.Max(0, 1 - Rise(x, y) / 3);
+
     private Base Lie(double x, double y)
     {
-        double top = recipe.Height, a = x + 1100 * Wave(1, x, y, 5000) + 330 * Wave(3, x, y, 1700), b = y + 1100 * Wave(2, x, y, 5000) + 330 * Wave(4, x, y, 1700);
-        double u = (a * alongX + b * alongY) * 0.55, v = b * alongX - a * alongY, gaps = recipe.Gaps * 1.6 - 0.8;
-        var first = Range(100, x, y, a, b, u, v, recipe.Width, gaps);
-        var second = recipe.Knots > 0 ? Range(200, x, y, a, b, u, v, recipe.Width * 0.65, gaps + 0.33) : default;
+        double top = recipe.Height;
+        var (first, second) = recipe.Raised ? Both(x, y) : default;
         double knots = recipe.Knots, old = Step(-0.12, 0.12, Wave(20, x, y, 7000) + recipe.Old * 1.6 - 0.8);
         double core = Math.Sqrt(first.Crest * first.Crest + knots * knots * second.Crest * second.Crest), foot = 1 - (1 - Math.Min(1, first.Foot)) * (1 - Math.Min(1, knots * second.Foot));
         double h = top * core * (1 - 0.62 * old) + foot * 0.17 * top * (0.75 + 0.6 * Wave(33, x, y, 2600));
 
-        var (cone, cleared, pit) = recipe.Volcanoes ? Cone(x, y) : default;
+        var (cone, cleared, pit) = recipe is { Raised: true, Volcanoes: true } ? Cone(x, y) : default;
         h = Math.Max(0, h) * (1 - 0.9 * cleared);
-        double height = Math.Sqrt(h * h + cone * cone), fire = cone * cone / (height * height + 1), mountain = Share(height / (0.42 * top));
+        double rise = Math.Sqrt(h * h + cone * cone), height = rise, fire = cone * cone / (height * height + 1), mountain = Share(height / (0.42 * top));
         if (recipe.Foothills)
         {
-            double near = Math.Max(1 - (1 - first.Near) * (1 - Math.Min(1, knots * second.Near)), 0.8 * Step(0, 0.4, 3 * cone / top));
+            double near = Math.Max(Closer(first.Near, second.Near), 0.8 * Step(0, 0.4, 3 * cone / top));
             double middle = Bent(65, x, y, 600), large = Bent(60, x, y, 1300);
             double hills = 1.5 * Swell(large + 0.35 * middle, 0.42 * near - 0.12) + 0.4 * Swell(middle, 0.35 * near - 0.1);
             // They end where the mountain itself is steeper.
             height += recipe.FoothillHeight * near * (0.22 + 0.78 * near) * hills * (1 - Step(0.25, 0.8, mountain));
-            height += recipe.PlainHeight * Swell(Bent(70, x, y, 950) + 0.3 * middle, 0.05) * (1 - near * near);
+            height += recipe.PlainHeight * Swell(Bent(70, x, y, 950) + 0.3 * middle, recipe.PlainCover) * (1 - near * near);
         }
-        return new(height, mountain, (1 - 0.55 * old * (1 - fire)) * (1 - pit), fire);
+        return new(height, mountain, (1 - 0.55 * old * (1 - fire)) * (1 - pit), fire, rise);
 
         double Bent(uint k, double x, double y, double size) => Wave(k, x + 0.4 * size * Wave(k + 1, x, y, 1.3 * size), y + 0.4 * size * Wave(k + 2, x, y, 1.3 * size), size);
         // Round hills with level land between them. Cover says how much of the land they take.
@@ -253,13 +305,16 @@ internal sealed class RangeShapes : ILandShapes
         double h = land.Height, depth = recipe.RavineDepth * size * deep, lean = 2 * Math.PI * recipe.RavineDepth * recipe.RavineBranching;
         for (uint i = 0; i < 6; i++)
         {
+            // Nobody sees layers that are only centimetres deep, and most of the land has no others.
+            double seen = Step(0.1, 0.3, depth);
+            if (seen == 0) break;
             double wx = x + 0.22 * size * Wave(300 + i, x, y, 1.5 * size), wy = y + 0.22 * size * Wave(320 + i, x, y, 1.5 * size), l = Math.Sqrt(sx * sx + sy * sy);
             var (side, crest) = MassifShapes.Stripes(wx / size, wy / size, -sy / l, sx / l, key + 340 + i);
             // Blended stripes are weak where they do not fit together. Most get their full strength back.
             double strength = Math.Sqrt(side * side + crest * crest), full = Math.Min(1, 2.5 * strength) / Math.Max(strength, 1e-9);
             (side, crest) = (side * full, crest * full);
             there += (crest - there) * much;
-            h += depth * there;
+            h += depth * there * seen;
             // The sides of a ravine count as slopes for the next layer.
             double turn = side < 0 ? lean : -lean;
             (sx, sy) = (sx - sy / l * turn, sy + sx / l * turn);

@@ -13,7 +13,7 @@ using Transport.World;
 // 2026-12-27.
 public sealed record RockPaint
 {
-    public static readonly RockPaint Game = new();
+    public static readonly RockPaint Game = new() { Details = false, InkWidth = 0.25 };
     public bool Details { get; init; } = true;
     public double InkWidth { get; init; } = 0.95;
     public double InkStrength { get; init; } = 0.55;
@@ -40,7 +40,7 @@ public interface IDesign
 public sealed record GameDesign : IDesign
 {
     public IDesign First => this;
-    public LandRecipe Land => MixedRecipe.Game;
+    public LandRecipe Land { get; } = new RangeRecipe();
     public GullyRecipe Gullies => GullyRecipe.Game;
     public RockPaint Paint => RockPaint.Game;
     public double Region(uint seed, double x, double y) => 0;

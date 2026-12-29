@@ -13,7 +13,7 @@ public sealed record MountainDesign(MassifRecipe Land, GullyRecipe Gullies, Rock
     public bool Ranged { get; init; }
     public RangeRecipe Ranges { get; init; } = new();
     // Where the workshop starts. The kinds have the design that the owner chose on 2026-12-27. Ranges and paint are from 2026-12-29.
-    public static readonly MountainDesign Usual = new(MassifRecipe.Usual, GullyRecipe.Game, RockPaint.Game with { Details = false, InkWidth = 0.25 }) { Ranged = true };
+    public static readonly MountainDesign Usual = new(MassifRecipe.Usual, GullyRecipe.Game, RockPaint.Game) { Ranged = true };
     LandRecipe IDesign.Land => Ranged ? Ranges : new MixedRecipe(Land, Mix);
     IDesign IDesign.First => Usual with { Ranged = Ranged, Mix = Usual.Mix with { Shown = Mix.Shown } };
     IEnumerable<IDesign> IDesign.Views => Choices.Select(c => c.Pick(this));
@@ -36,7 +36,7 @@ public sealed record MountainDesign(MassifRecipe Land, GullyRecipe Gullies, Rock
 
     internal static readonly Choice[] Choices =
     [
-        new("New ranges", "Long ranges with ravines, foothills and volcanoes. No game has them yet.", d => (MountainDesign)d with { Ranged = true }, d => ((MountainDesign)d).Ranged),
+        new("New ranges", "Long ranges with ravines, foothills and volcanoes, as in games", d => (MountainDesign)d with { Ranged = true }, d => ((MountainDesign)d).Ranged),
         Kind("All mixed", "Every kind in areas of its own", null),
         Kind("Alpine", "Sharp peaks with spurs", MountainKind.Alpine),
         Kind("Old", "Low, wide and green", MountainKind.Old),

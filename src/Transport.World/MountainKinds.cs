@@ -51,10 +51,6 @@ public sealed record MountainMix
 public sealed record MixedRecipe(MassifRecipe Alpine, MountainMix Mix) : LandRecipe
 {
     internal const int Kinds = 5;
-    // The mountains of the game: the design that the owner chose, with all kinds. More of the world is flat than in the design,
-    // and regions have the size of their map, because lakes, hills and craters read it to stay out of the mountains. Changing
-    // a number moves the land of every world.
-    public static readonly MixedRecipe Game = new(MassifRecipe.Usual with { Plain = 0.6, RegionSize = WorldMaps.Mountains.Size }, new() { Shown = null });
 
     public MassifRecipe Of(MountainKind kind) => kind switch
     {
