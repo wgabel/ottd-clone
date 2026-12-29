@@ -200,7 +200,9 @@ public partial class Main : Node3D
     // Gives the ground and the light their colors. The lamp must follow the sun of the shaders.
     private void Tint()
     {
-        Ink.Wear(textured && Palette.Textured(shown) is { } worn ? worn : Palette.Of(shown), textured && Palette.Textured(shown) != null);
+        var worn = textured ? Palette.Textured(shown) : null;
+        Ink.Wear(worn ?? Palette.Of(shown), worn != null);
+        Cliffs.Wear(worn ?? Palette.Of(shown), worn != null);
         sun.LookAtFromPosition(Vector3.Zero, -Ink.Sun);
     }
 
@@ -997,13 +999,13 @@ public partial class Main : Node3D
         if (high == 0 && Land.Lowest == 0) return new(plain.X, plain.Z);
         var start = new Vector2(plain.X, plain.Z) + Toward * high;
         // Craters lie below the plain. There the line goes on behind it.
-        var line = new Rect2(plain.X, plain.Z, 0, 0).Expand(start).Expand(new Vector2(plain.X, plain.Z) + Toward * Land.Lowest).Grow((float)Earthworks.Reach);
+        var line = new Rect2(plain.X, plain.Z, 0, 0).Expand(start).Expand(new Vector2(plain.X, plain.Z) + Toward * Land.Lowest).Grow((float)Earthworks.Notice);
         var near = Scenery.Of(railway).Where(t => t.Path.Within(line.GetCenter().X, line.GetCenter().Y, line.Size.Length() / 2));
         var (x, y) = new Earthworks(Land, [.. near], workshop?.Gullies, Around.Near(new((int)line.Position.X, (int)line.Position.Y, (int)line.End.X, (int)line.End.Y))).Hit(start.X, start.Y, high, -Toward.X, -Toward.Y);
         return new((float)x, (float)y);
     }
 
-    private float LandHeight(double x, double y) => (float)new Earthworks(Land, [.. Scenery.Of(railway).Where(t => t.Path.Within(x, y, Earthworks.Reach))], workshop?.Gullies, Around.Near(new((int)x, (int)y, (int)x + 1, (int)y + 1))).At(x, y).Height;
+    private float LandHeight(double x, double y) => (float)new Earthworks(Land, [.. Scenery.Of(railway).Where(t => t.Path.Within(x, y, Earthworks.Notice))], workshop?.Gullies, Around.Near(new((int)x, (int)y, (int)x + 1, (int)y + 1))).At(x, y).Height;
 
     private Vector3 Ground(Vector2 pixel)
     {

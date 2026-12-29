@@ -3,7 +3,6 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Transport.Persistence;
-using Transport.Presentation;
 using Transport.Simulation;
 using Transport.World;
 
@@ -25,9 +24,8 @@ public partial class Main
         // What new worlds are like: --mountains flat, low, medium or tall, and none, few, medium or many for the others.
         (mountains, hills, ravines, lakes, craters, riftAmount) = (After("--mountains") ?? mountains, After("--hills") ?? hills, After("--ravines") ?? ravines, After("--lakes") ?? lakes, After("--craters") ?? craters, After("--rifts") ?? riftAmount);
 
-        // A trial: rocks along one ravine, with --cliffs and limestone, basalt, slate, oxide or plain.
-        string? rocks = OS.IsDebugBuild() ? After("--cliffs") : null;
-        CliffLand.On = rocks != null;
+        // For pictures of ravines: --cliffs and limestone, basalt, slate, oxide or plain. The view opens at one of them.
+        if (After("--cliffs") is { } rocks) Cliffs.Texture = rocks;
 
         // Development tools: --mountain-workshop low, medium or tall, --crater-workshop and --tear-workshop. --design FILE starts from a saved design.
         string? shop = OS.IsDebugBuild() ? After("--mountain-workshop") : null;
@@ -45,12 +43,7 @@ public partial class Main
         else if (args.Contains("--pine")) await Enter(await Create("--pine-crossing", "--seed", $"{seed ?? Seed}", "--craters", craters, "--style", "autumn-steppe"));
         else await MakeGame(seed ?? (uint)Random.Shared.Next(1, 1_000_000));
 
-        if (rocks != null)
-        {
-            var cliffs = new Cliffs(railway.Land, rocks);
-            AddChild(cliffs);
-            if (cliffs.Middle is var (x, y)) Look(x, y, 300);
-        }
+        if (args.Contains("--cliffs") && Cliffs.Find(railway.Land) is var (cliffX, cliffY)) Look(cliffX, cliffY, 300);
 
         // Nothing has colors yet if the file could not be opened.
         await Dress(this.shown);

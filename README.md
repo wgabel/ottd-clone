@@ -367,7 +367,7 @@ Mountains stand in long ranges with crooked crests, side ridges and single extin
 
 ![A ravine between two lakes](docs/ravine.jpg)
 
-**Ravines** lead from the foot of the mountains out into the plain, up to 3.6 km long and about 45 m deep. Grooves notch their rocky walls and trees fill the floor. **Track goes around their ends**, like around a lake. They never cut into a mountain, and lakes, craters and places keep clear of them. Choose how many a new world has with `world create --ravines none`, `few`, `medium` or `many`. Without the option a new world has a medium amount. Flat worlds have none.
+**Ravines** lead from the foot of the mountains out into the plain, up to 3.6 km long and about 45 m deep. Rocks stand side by side along their walls and trees fill the floor. The rocks are only a look, and they disappear near track and land that you shape. `Play.cmd --cliffs` opens the view at a ravine. **Track goes around their ends**, like around a lake. They never cut into a mountain, and lakes, craters and places keep clear of them. Choose how many a new world has with `world create --ravines none`, `few`, `medium` or `many`. Without the option a new world has a medium amount. Flat worlds have none.
 
 You can see where you can build. **Grass can be built on and bare rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. Most slopes are green, so a line can climb them where they are gentle enough. Steep crests and high summits are bare.
 

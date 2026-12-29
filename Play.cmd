@@ -14,7 +14,7 @@ if /i "%~1"=="--craters" for %%C in (none few medium many) do if /i "%~2"=="%%C"
 if /i "%~1"=="--mountain-workshop" for %%H in (low medium tall) do if /i "%height%"=="%%H" set "start=-- --mountain-workshop %%H"
 if /i "%~1"=="--crater-workshop" set "start=-- --crater-workshop"
 if /i "%~1"=="--models-concept-tool" set "start=res://ModelsConceptTool.tscn"
-if /i "%~1"=="--cliffs" set "start=-- --cliffs limestone --hills none"
+if /i "%~1"=="--cliffs" set "start=-- --cliffs limestone"
 if /i "%~1"=="--tear-workshop" set "start=-- --tear-workshop"
 if defined start goto known
 echo Unknown option: %*

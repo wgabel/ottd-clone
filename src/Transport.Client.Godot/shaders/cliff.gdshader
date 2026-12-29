@@ -1,4 +1,4 @@
-// Rocks of cliffs with a soft texture, in the light of textured land. A trial, see Cliffs.cs.
+// Rocks of cliffs with a soft texture, in the light of textured or painted land. See Cliffs.cs.
 shader_type spatial;
 render_mode cull_back, ambient_light_disabled, specular_disabled;
 #include "brush.gdshaderinc"
@@ -11,16 +11,16 @@ varying vec3 own;
 varying vec3 there;
 varying vec3 shade;
 varying vec3 lit;
-varying float tone;
 void vertex() {
 	own = NORMAL;
 	there = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	tone = 0.94 + 0.12 * INSTANCE_CUSTOM.x;
-	UV += INSTANCE_CUSTOM.yz;
+	// Every rock has another piece of the texture.
+	vec2 cell = floor(MODEL_MATRIX[3].xz * 4.0);
+	UV += vec2(hash(cell), hash(cell + 7001.0));
 }
 void fragment() {
 	float metres = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
-	vec3 c = COLOR.rgb * tone * dye, n = normalize(own);
+	vec3 c = COLOR.rgb * dye, n = normalize(own);
 	if (worn) {
 		c *= texture(rock, UV).rgb / 0.8;
 		vec3 t = texture(bump, UV).rgb * 2.0 - 1.0, up = abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, -1.0);
@@ -29,6 +29,11 @@ void fragment() {
 	}
 	n = normalize(MODEL_NORMAL_MATRIX * n);
 	vec3 dark = c * mix(daytime[0], daytime[1], 0.5 + 0.5 * n.y), bright = dark + c * daytime[2] * min(max(dot(n, sun), 0.0) / sun.y, 1.55);
+	if (!textured) {
+		// Two tones, like everything that is painted.
+		dark = mix(c * tone_shade, tone_deep, 0.4);
+		bright = dot(n, sun) > 0.05 ? c * vec3(1.12, 1.05, 0.98) : dark;
+	}
 	vec3 day = daylight(open_sky(there.xz - sun.xz / sun.y * there.y));
 	bright *= day;
 	// Light that is too strong keeps its color.

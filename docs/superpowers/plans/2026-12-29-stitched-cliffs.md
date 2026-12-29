@@ -1,8 +1,8 @@
 # Cliffs from stitched rocks
 
-Status on 2026-12-29: **a trial that the owner is still changing**. The parts, the textures and one ravine work. The game looks as before unless it starts with `--cliffs`.
+Status on 2026-12-29: **all ravines of the game have the rocks**, and the owner is still changing the look.
 
-![Above, a ravine as it is in the game. Below, the same ravine with the trial](../../cliffs.jpg)
+![Above, a ravine as it was before. Below, the same ravine with the first rocks](../../cliffs.jpg)
 
 ## What it is for
 
@@ -35,18 +35,19 @@ The owner dislikes the walls of [ravines](../../GAME_DESIGN.md#ravines). They ar
 | `tools/cliffs/build.py` | Optimizes the parts with Blender, lays out the texture and writes `*.rock` for the game |
 | `tools/cliffs/textures.py` | Makes the soft textures from `terrain/` |
 | `src/Transport.Client.Godot/cliffs/` | The parts and textures that the game loads |
-| `Cliffs.cs`, `shaders/cliff.gdshader` | Find one ravine, set the parts and paint them |
-| `CliffLand.cs` in Transport.Presentation | The drawn wall as one steep drop, which `Earthworks.cs` uses |
+| `CliffLand.cs` in Transport.Presentation | The drawn wall as one steep drop, which `Earthworks.cs` uses, and where each rock stands. No Godot |
+| `SceneryTiles.cs` | Asks for the rocks of each tile on a worker and draws them in batches |
+| `Cliffs.cs`, `shaders/cliff.gdshader` | Load the parts and paint them |
 
 ```sh
 pip install bpy numpy manifold3d pillow
 python tools/cliffs/textures.py
 python tools/cliffs/parts.py           # tools/cliffs/out/*.concept.json, to open in the models concept tool
 python tools/cliffs/build.py --blend   # the parts for the game, and tools/cliffs/out/cliffs.blend
-godot --path src/Transport.Client.Godot -- --cliffs limestone --hills none
+godot --path src/Transport.Client.Godot -- --cliffs limestone
 ```
 
-Instead of `limestone` there are `basalt`, `slate`, `oxide` and `plain` without a texture. On Windows, `Play.cmd --cliffs` starts it with limestone on a random map. The view opens at the ravine closest to the middle of the map.
+The game always has limestone. The option opens the view at the ravine closest to the middle of the map and can try other rock. Instead of `limestone` there are `basalt`, `slate`, `oxide` and `plain` without a texture. On Windows, `Play.cmd --cliffs` does it with limestone on a random map.
 
 ## What we learned
 
@@ -56,22 +57,18 @@ Instead of `limestone` there are `basalt`, `slate`, `oxide` and `plain` without 
 - **Soft textures** keep cracks and small bumps, lose large light and dark areas, and are almost gray. The color comes from the rock. Limestone is the calmest. Basalt is rougher. Slate and oxide have slanted lines that compete with the shapes.
 - **The rocks must be light.** The sun stands behind the walls that face the camera, so upright rock there gets little light. The first gray rocks looked almost black. `dye` in `Cliffs.cs` makes them lighter and warmer.
 - **The wall of the rules leans about 48°**, and rocks lean 12°. Upright rocks need a drawn wall that is steeper than the land of the rules. `CliffLand` lets it drop right below the edge and adds a slope of rubble at the foot. The picture is up to about 30 m lower there than the land of the rules. The rules stay as they are.
-- One ravine, 1.4 km at most from end to end, needs about 310 parts and 34,000 triangles in 8 batches.
+- **Tiles.** Each tile of 256 m follows the edge only inside its own borders. The edge crosses a border at the same place for both tiles, and the rocks of each piece become a little wider or narrower to fill it. So tiles fit together in any order and nothing is stored.
+- **Track and shaped land.** Up to 14 m from them the picture is the land of the rules, and from 40 m on it is the cliff. No rock stands in between where the drawn wall is much lower. Shallow ends below 8 to 16 m of depth fade out in the same way.
+- **From high up** the same rocks are drawn. The widest view of a game, 1.5 km, had 1,165 rocks with 143,000 triangles. Views above 1.6 km, which only the workshop has, show land without rocks.
+- **Loading** took 19.2 s with rocks and 19.3 s before, on the cloud machine with seed 777. One picture each, after a first one to warm up.
+- Checked by eye in pictures: seeds 12345 and 777, all three map styles, the comic look, the widest view, and track and shaped land at an edge.
 
 ## Open
 
 Questions for the owner:
 
 1. May the picture differ from the land of the rules this much? It lies on rock where nobody can build, but track may lie up to 6 m from the land.
-2. The ground between the foot and the trees is bare now. Proposal: scree, bushes and single trees.
+2. The ground between the foot and the trees is bare now. Proposal: scree, bushes and single trees. The approved description asks for rubble and a few bushes. Only the rubble is there.
+3. The frame rate. The cloud machine has no graphics card, so the owner has to look at it.
 
-Work after that:
-
-- All ravines, made with the tiles of the land and not at once for one ravine.
-- Rocks give way to track and shaped land. The drawn land must do so too.
-- A simpler version from high up, and what happens at the shallow ends of ravines, where the wall is lower than about 24 m.
-- Parts for corners. `prow` and `fold` exist, but the trial goes around corners with narrow parts.
-- Hills. `CliffLand` expects the plain at height 0, so use `--hills none` until then.
-- Light for the other map styles and the comic look. The trial uses the light of Autumn steppe with textures.
-- Remove the fine gullies and nicks of ravine walls.
-- Measure loading time and the frame rate. The cloud machine has no graphics card, so the owner has to look at the frame rate.
+Not done: parts for corners. `prow` and `fold` exist, but corners have narrow parts.
