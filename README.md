@@ -365,7 +365,7 @@ Gentle hills up to 30 m high lie on the plain, and the level land between them m
 
 Mountains stand in long ranges with crooked crests, side ridges and single extinct volcanoes. Gaps and passes lead through them, and green foothills lie around them. About 40% of the land has neither. Choose the height with `world create --mountains flat`, `low`, `medium` or `tall`. The highest summits reach about 340, 610 or 970 m. Without the option a new world has medium mountains. Tall ones make track much harder. Pine Crossing is always flat.
 
-![A ravine between two lakes](docs/ravine.jpg)
+![A ravine with rocks along its walls and trees on its floor](docs/ravine.jpg)
 
 **Ravines** lead from the foot of the mountains out into the plain, up to 3.6 km long and about 45 m deep. Rocks stand side by side along their walls and trees fill the floor. The rocks are only a look, and they disappear near track and land that you shape. `Play.cmd --cliffs` opens the view at a ravine. **Track goes around their ends**, like around a lake. They never cut into a mountain, and lakes, craters and places keep clear of them. Choose how many a new world has with `world create --ravines none`, `few`, `medium` or `many`. Without the option a new world has a medium amount. Flat worlds have none.
 
