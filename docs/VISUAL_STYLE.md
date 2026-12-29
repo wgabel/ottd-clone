@@ -218,6 +218,7 @@ How it is built:
 - `PopupWindow` is every window, menu and message. Set `Title`, `Subtitle` and `Image` and fill `Body`. Paper windows open at the same place, one at a time. Menus and messages are dark mist. All of them fit their content and scroll when they are too tall.
 - `RouteList.cs` draws the line of a route and the blocks of its stops. `Ui.Choice` is one of several answers, and `Ui.Strip` the background of what matters most in a window. A window folds its picture away with `ShowsPicture` while the player chooses something on the map.
 - `TrainStrip.cs` draws a train from the side in its window. It uses the models of the map in a small world with a sun of its own, and draws them again only when something changes. It shows only what is not scrolled away, because a train can be very long.
+- `ScaleBar.cs` shows a round distance in metres or kilometres at the lower left. It follows the zoom. The owner asked for it on 2026-12-28.
 - `SlideMenu` is a vertical list of small buttons. A menu with tools stays open while the player holds one of them.
 - `SlideBar` is a bar whose buttons slide out menus. It shows one hint where it covers no button.
 - `LoadingScreen.cs` covers everything while a world is prepared, at the start, for a new game and for a save. Each step has a line with the time it took and a total stands below them. It closes by itself and writes the times to the log of the game. The owner approved this on 2026-12-27. Pictures made with `--write-movie` skip it.

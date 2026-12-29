@@ -198,7 +198,7 @@ Click a tool again or right click the land to put it down. Each block has its ow
 | Left click with freight yards or depots | Place one, or remove the one that is there. |
 | Right click | Cancel the piece, then put the tool down. |
 | Left click without a tool | Open a place, a freight yard, a depot or a train. |
-| Drag, wheel | Pan and zoom. Drag with the middle button while you hold a tool. |
+| Drag, wheel | Pan and zoom. Drag with the middle button while you hold a tool. The scale at the lower left shows how long 10 m, 200 m or 1 km is at this zoom. It is exact from left to right. The view is tilted, so distances up and down the screen look a quarter shorter. |
 | Click a card at the left edge | Pull it out of the deck to read it. A click elsewhere folds it back. |
 | Drag a card | Play it on what lies under it. Its edge turns green over something that accepts it and red over something that does not. Equal cards lie on one another with their number. |
 | Click on the small map | Look at that part of the land. |
