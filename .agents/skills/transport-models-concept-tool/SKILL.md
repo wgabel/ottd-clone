@@ -5,7 +5,7 @@ description: Use when asked to design, recreate from a picture, change, color or
 
 # Transport models concept tool
 
-The models concept tool makes concepts of any kind of 3D model out of simple shapes. They are made again in Blender and the game never reads them. [The README](../../../README.md#design-a-model) explains the tool for people.
+The models concept tool makes concepts of any kind of 3D model out of simple shapes. They are finished in Blender and the game never reads them. [The README](../../../README.md#design-a-model) explains the tool for people.
 
 Agents write a small Python script with [the kit](scripts/concept_kit.py), which works in metres and writes a `.concept.json` file. The tool draws that file from six sides, and the owner can open it and change everything with sliders.
 
@@ -16,7 +16,8 @@ Agents write a small Python script with [the kit](scripts/concept_kit.py), which
 3. Build the client once with `dotnet build src/Transport.Client.Godot`. Without it the old version of the tool runs.
 4. Draw it: `bash .agents/skills/transport-models-concept-tool/scripts/draw.sh my.concept.json my.png`. Look at the PNG and compare it with the picture side by side.
 5. Correct the largest difference first, then draw again. Save one part with `only=["gate"]` and draw it alone to see it up close.
-6. Send the owner the picture and the `.concept.json` file. Say which parts you guessed, what you left out and what differs.
+6. If the owner wants the model in Blender, export it: `bash .agents/skills/transport-models-concept-tool/scripts/export.sh my.concept.json my.glb`. It joins all shapes and says how many triangles there were before and after. If there are more than before, add `--smoothing 0.1` or a higher number of metres up to 1.
+7. Send the owner the picture and the `.concept.json` file. Say which parts you guessed, what you left out and what differs.
 
 Do not save models in the repository unless the owner asks. Changing the tool itself is a feature and [needs approval](../../../AGENTS.md#approval-before-implementation).
 
