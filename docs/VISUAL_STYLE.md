@@ -8,7 +8,7 @@ Each map has one of three color styles. The [color principles](COLORS.md) descri
 
 ![Mixed forest, a clearing, ruined land, dry land, a large forest and the map of moisture](visual-style.jpg)
 
-The last picture is the map of moisture on `F9`, not the normal look.
+The last picture is a map on `F9`, not the normal look. This map of moisture no longer exists.
 
 **The look is changing.** On 2026-12-28 the owner gave pictures of Humankind and Age of Wonders: Planetfall as the example and said that the comic look may go. The new look comes in steps, and each needs its own approval:
 

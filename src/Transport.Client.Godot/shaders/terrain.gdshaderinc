@@ -79,7 +79,7 @@ vec3 textured_ground(vec2 spot, vec2 p, float metres, float high, float much, fl
 	float treeless = 1.0 - smoothstep(0.02, 0.25, here.g);
 	float ruined = smoothstep(0.35, 0.8, here.a + ragged * 0.3), barren = smoothstep(0.54, 0.28, grows);
 	// Ash lies in small patches at ruins, and open earth only where hardly anything grows.
-	float bald = left * treeless * max(ruined * smoothstep(0.60, 0.80, noise(p * 0.045 + 251.0) * 0.7 + small * 0.3), barren * smoothstep(0.45, 1.05, here.b * 0.75 + ragged + thin * 0.8)); left -= bald;
+	float bald = left * treeless * max(ruined * smoothstep(0.70, 0.84, noise(p * 0.028 + 251.0) * 0.75 + small * 0.25), barren * smoothstep(0.45, 1.05, here.b * 0.75 + ragged + thin * 0.8)); left -= bald;
 	float parched = left * treeless * barren; left -= parched;
 	float green = left * max(smoothstep(0.64, 0.86, grows), smoothstep(0.0, 0.3, here.g)); left -= green;
 	float dry = left;

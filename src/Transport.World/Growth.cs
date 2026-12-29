@@ -18,17 +18,18 @@ public sealed class Growth
     // Towards the sun, as in Ink.cs of the client: it stands in the west and a little to the south of it.
     private const double SunX = -0.986, SunY = 0.164;
     private readonly record struct Spot(float Wet, float Much, float Shelter, float DownX, float DownY);
-    private readonly Func<double, double, double> height;
     private readonly Lowland lowland;
     private readonly Memory<Spot[]> pieces;
-    private readonly Memory<double[]> heights, means;
+    private readonly Memory<float[]> heights;
+    private readonly Memory<double[]> means;
 
     internal Growth(uint seed, Func<double, double, double> height, bool level)
     {
-        (this.height, lowland, basin) = (height, Lowland.Of(seed), level ? 50 : 0);
-        heights = new(1 << 10, (a, b) => Piece(a, b, (i, j) => height(i * (double)Coarse, j * (double)Coarse)));
-        means = new(1 << 10, (a, b) => Piece(a, b, Mean));
-        pieces = new(1 << 13, Make);
+        (lowland, basin) = (Lowland.Of(seed), level ? 50 : 0);
+        // The widest view needs 16,000 pieces at once, and each piece asks those around it. Smaller memories would forget them too early.
+        heights = new(1 << 15, (a, b) => Piece(a, b, (i, j) => (float)height(i * (double)Pitch, j * (double)Pitch)));
+        means = new(1 << 13, (a, b) => Piece(a, b, Mean));
+        pieces = new(1 << 15, Make);
     }
 
     private static T[] Piece<T>(long a, long b, Func<long, long, T> at)
@@ -48,7 +49,7 @@ public sealed class Growth
         {
             double w = 1 - (u * u + v * v) / (double)((Around + 1) * (Around + 1));
             if (w <= 0) continue;
-            sum += w * Point(heights, i + u, j + v);
+            sum += w * Point(heights, (i + u) * (Coarse / Pitch), (j + v) * (Coarse / Pitch));
             all += w;
         }
         return sum / all;
@@ -58,7 +59,7 @@ public sealed class Growth
     {
         const int row = Side + 2;
         var h = new double[row * row];
-        for (int k = 0; k < h.Length; k++) h[k] = height((a * Side + k % row - 1) * (double)Pitch, (b * Side + k / row - 1) * (double)Pitch);
+        for (int k = 0; k < h.Length; k++) h[k] = Point(heights, a * Side + k % row - 1, b * Side + k / row - 1);
         return Piece(a, b, (i, j) =>
         {
             int k = (int)((j & 7) + 1) * row + (int)(i & 7) + 1;
