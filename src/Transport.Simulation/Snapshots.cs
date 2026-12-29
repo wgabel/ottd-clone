@@ -7,19 +7,19 @@ namespace Transport.Simulation;
 // Blocks and connections follow from track and signals. Works are part of the natural land, and Land has only the corners that the player moved.
 public sealed record RailState(RailScenario Rules, ImmutableArray<RailTrack> Tracks, ImmutableArray<RailSignal> Signals,
     ImmutableArray<Depot> Depots, int NextDepot, ImmutableArray<Yard> Yards, int NextYard, ImmutableArray<TrainState> Trains, int NextTrain,
-    IndustryState Industry, ImmutableArray<Groundwork> Works, ImmutableArray<MovedCorner> Land, RiftState Rifts);
+    IndustryState Industry, ImmutableArray<Groundwork> Works, ImmutableArray<MovedCorner> Land, ImmutableArray<Cell> Cells, bool Crawling, long Brought, long BroughtBefore);
 
 // FrontUm runs along Way. A train inside a depot has no way. WaitSince and LeavesAt are ticks. Next is a position in Route.
-// Cars counts wagons by kind. RangeUm is how far the coal in the locomotive lasts.
-public sealed record TrainState(int Id, EngineKind? Engine, ImmutableArray<int> Cars, long RangeUm, TrainMode Mode, int? Depot, int? Destination,
+// Cars counts wagons by resource.
+public sealed record TrainState(int Id, EngineKind? Engine, ImmutableArray<int> Cars, TrainMode Mode, int? Depot, int? Destination,
     long SpeedUm, long FrontUm, long? WaitSince, ImmutableArray<TrainLeg> Way,
     ImmutableArray<Stop> Route, int Next, long? LeavesAt, ImmutableArray<int> Cargo);
 
 public sealed partial class Railway
 {
     public RailState Capture() => new(Rules, Tracks, Signals, Depots, nextDepot, Yards, nextYard, [.. trains.Select(t => new TrainState(t.Id, t.Engine,
-        [.. t.Cars], t.Range, t.Mode, t.Depot, t.Destination, t.Speed, t.Front, t.WaitSince, [.. t.Way.Select(l => l.Part)],
-        t.Route, t.Next, t.LeavesAt, [.. t.Cargo]))], nextTrain, Industry.Capture(), Land.Works, [.. Land.Moved], new(Cells.All, Rifts));
+        [.. t.Cars], t.Mode, t.Depot, t.Destination, t.Speed, t.Front, t.WaitSince, [.. t.Way.Select(l => l.Part)],
+        t.Route, t.Next, t.LeavesAt, [.. t.Cargo]))], nextTrain, Industry.Capture(), Land.Works, [.. Land.Moved], Cells.All, Crawling, brought, broughtBefore);
 
     // Rebuilds the exact railway. Placement rules are not applied again, so changing them never invalidates a saved line.
     // Checks only what the simulation relies on and reports the damaged part.
@@ -35,7 +35,7 @@ public sealed partial class Railway
             w.Line.All(p => Math.Abs((long)p.X) <= int.MaxValue / 2 && Math.Abs((long)p.Y) <= int.MaxValue / 2 && Math.Abs((long)p.HeightMm) <= int.MaxValue / 2) &&
             // A line of any length would need any amount of memory.
             w.Line.Zip(w.Line.Skip(1)).All(p => double.Hypot(p.First.X - p.Second.X, p.First.Y - p.Second.Y) <= 1000)), "ground works");
-        var railway = new Railway(state.Rules, seed, land => new(state.Rules, seed, land, state.Industry!, tick), works: state.Works);
+        var railway = new Railway(state.Rules, seed, land => new(state.Rules, seed, land, state.Industry!), works: state.Works);
         Require(!state.Land.IsDefault, "land");
         for (int i = 0; i < state.Land.Length; i++)
         {
@@ -80,24 +80,19 @@ public sealed partial class Railway
                 !joints.Contains(signal.At) && taken.Add(signal.At), $"signal {i + 1}");
         }
         railway.now = tick;
-        Require(state.Rifts != null && !state.Rifts.Cells.IsDefault && !state.Rifts.Rifts.IsDefault && (state.Rules.Industry || state.Rifts.Cells.IsEmpty && state.Rifts.Rifts.IsEmpty), "Rift list");
-        var cells = state.Rifts!.Cells;
-        Require(cells.Select(c => (c.X, c.Y)).Distinct().Count() == cells.Length && cells.All(c => Enum.IsDefined(c.Use) && Math.Abs((long)c.SpotX) <= int.MaxValue / 2 && Math.Abs((long)c.SpotY) <= int.MaxValue / 2 && Math.Abs((long)c.X) <= int.MaxValue / 2 && Math.Abs((long)c.Y) <= int.MaxValue / 2), "cells");
-        foreach (var (rift, i) in state.Rifts.Rifts.Select((r, i) => (r, i)))
-            Require(rift != null && rift.Id == i + 1 && Enum.IsDefined(rift.Kind) && rift.Cell >= 0 && rift.Cell < cells.Length && cells[rift.Cell].Empty &&
-                state.Rifts.Rifts.Count(r => r?.Cell == rift.Cell) == 1 && (rift.Twin != null) == (rift.Kind == RiftKind.Twin) &&
-                (rift.Twin is not { } twin || twin != rift.Id && state.Rifts.Rifts.FirstOrDefault(r => r?.Id == twin) is { } other && other.Twin == rift.Id && other.Station == rift.Station) &&
-                (rift.Station is not { } station || state.Industry!.Actors.FirstOrDefault(a => a.Id == station)?.Kind == StationOf(rift.Kind)), $"Rift {i + 1}");
-        Require(state.Rifts.Rifts.Count(r => r.Kind == RiftKind.Twin) is 0 or 2, "pair of Rifts");
-        railway.SetRifts(state.Rifts);
-        Require(railway.Industry.WandererFits, "Wanderer");
+        var cells = state.Cells;
+        Require(!cells.IsDefault && (state.Rules.Industry || cells.IsEmpty) && cells.Select(c => (c.X, c.Y)).Distinct().Count() == cells.Length && cells.All(c => Enum.IsDefined(c.Use) &&
+            new[] { c.SpotX, c.SpotY, c.X, c.Y }.All(n => Math.Abs((long)n) <= int.MaxValue / 2)), "cells");
+        railway.Cells = new(cells);
+        Require(state.Brought is >= 0 and <= Industry.MostStock && state.BroughtBefore is >= 0 and <= Industry.MostStock, "energy");
+        (railway.Crawling, railway.brought, railway.broughtBefore) = (state.Crawling, state.Brought, state.BroughtBefore);
         Require(!state.Yards.IsDefault, "yard list");
         int last = 0;
         foreach (var yard in state.Yards)
         {
             Require(yard != null && yard.Id > last && Math.Abs(yard.X) <= int.MaxValue && Math.Abs(yard.Y) <= int.MaxValue &&
                 double.IsFinite(yard.Angle) && Math.Abs(yard.HeightMm) <= int.MaxValue &&
-                !yard.Stock.IsDefault && yard.Stock.Length == Industry.Resources.Length && yard.Stock.All(s => s is >= 0 and < int.MaxValue / 2), $"yard after {last}");
+                !yard.Stock.IsDefault && yard.Stock.Length == Industry.Resources.Length && yard.Stock.All(s => s is >= 0 and <= Industry.MostStock), $"yard after {last}");
             last = yard!.Id;
         }
         Require(state.NextYard > last, "yard number");
@@ -122,13 +117,13 @@ public sealed partial class Railway
         last = 0;
         foreach (var saved in state.Trains)
         {
-            Require(saved != null && saved.Id > last && !saved.Way.IsDefault && !saved.Cars.IsDefault && saved.Cars.Length == Industry.WagonKinds.Length &&
-                saved.Cars.All(c => c is >= 0 and <= MaxWagons) && saved.Cars.Sum() <= MaxWagons && saved.RangeUm is >= 0 and <= FullTank, $"train after {last}");
+            Require(saved != null && saved.Id > last && !saved.Way.IsDefault && !saved.Cars.IsDefault && saved.Cars.Length == Industry.Resources.Length &&
+                saved.Cars.All(c => c is >= 0 and <= MaxWagons) && saved.Cars.Sum() <= MaxWagons, $"train after {last}");
             last = saved!.Id;
             string name = $"train {last}";
             var train = new Train
             {
-                Id = last, Engine = saved.Engine, Range = saved.RangeUm, Mode = saved.Mode, Depot = saved.Depot,
+                Id = last, Engine = saved.Engine, Mode = saved.Mode, Depot = saved.Depot,
                 Destination = saved.Destination, Speed = saved.SpeedUm, Front = saved.FrontUm, WaitSince = saved.WaitSince
             };
             saved.Cars.CopyTo(train.Cars);
@@ -139,7 +134,7 @@ public sealed partial class Railway
                 !saved.Cargo.IsDefault && saved.Cargo.Length == train.Cargo.Length && saved.Cargo.All(c => c is >= 0 and <= MaxWagons * Industry.WagonLoad), name);
             (train.Route, train.Next, train.LeavesAt) = (saved.Route, saved.Next, saved.LeavesAt);
             saved.Cargo.CopyTo(train.Cargo);
-            Require(Industry.WagonKinds.All(k => train.Room(k) >= 0), name);
+            Require(Industry.Resources.All(k => train.Room(k) >= 0), name);
             bool running = saved.Mode == TrainMode.Running, inside = saved.Depot != null;
             Require(Enum.IsDefined(saved.Mode) && inside == saved.Way.IsEmpty &&
                 saved.SpeedUm >= 0 && saved.SpeedUm <= railway.FastestUm && (saved.Engine is not { } engine || Enum.IsDefined(engine)) && saved.FrontUm >= 0 &&

@@ -63,14 +63,9 @@ public sealed class RailMap
     // Blocks are numbered from 0 in the order of their first piece.
     public int BlockCount { get; }
 
-    // Two open ends of track that meet in one node, although they lie apart. A train that arrives at one goes on from the other.
-    public (TrackPoint A, TrackPoint B)? Portal { get; }
-
-    public RailMap(ImmutableArray<RailTrack> tracks, IEnumerable<RailSignal> signals, IReadOnlyList<Yard>? yards = null, (TrackPoint A, TrackPoint B)? portal = null)
+    public RailMap(ImmutableArray<RailTrack> tracks, IEnumerable<RailSignal> signals, IReadOnlyList<Yard>? yards = null)
     {
         this.tracks = tracks;
-        Portal = portal;
-        if (portal is var (one, other)) nodes[other] = NodeAt(one);
         var cuts = tracks.Select(t => new SortedSet<long> { 0, t.Path.LengthMm }).ToArray();
         foreach (var track in tracks)
         {
@@ -225,8 +220,6 @@ public sealed class RailMap
             double leaving = tracks[place.Track].Path.PointAt(place.AtMm).Angle + (atEnd ? 0 : Math.PI);
             after = Math.Cos(leaving - tracks[owner.Track].Path.PointAt(owner.AtMm).Angle) < 0;
         }
-        // The far end of a portal lies on the other side of the node.
-        if (Portal is var (one, other) && owner == other) after = one.AtMm != 0;
         var node = NodeAt(owner);
         node.Side(after).Add(new(piece, atEnd));
         return (node, after);

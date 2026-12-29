@@ -8,7 +8,7 @@ internal enum Tool { Track, Signals, Yards, Depots, Remove, Higher, Lower, Smoot
 // How the track tool lays track.
 internal enum Laying { Straight, Curved, Free, Beside }
 
-// The bar at the bottom: tools, trains, contracts and the view. Holds no game state.
+// The bar at the bottom: tools, trains and the view. Holds no game state.
 internal partial class GameBar : SlideBar
 {
     // How much of the lower edge the bar takes.
@@ -18,7 +18,7 @@ internal partial class GameBar : SlideBar
     [
         (Tool.Track, Picture.Track, "Track", "B", "Lay track (B)\nThe list above chooses how it runs"),
         (Tool.Signals, Picture.Signal, "Signals", "S", "Signals (S)\nThey divide track into blocks, one train in each"),
-        (Tool.Yards, Picture.Yard, "Freight yards", "T", "Freight yards (T)\nTrains load and unload there, and your goods lie there"),
+        (Tool.Yards, Picture.Yard, "Freight yards", "T", "Freight yards (T)\nOn the ground of a place trains load and unload there. Anywhere else it is a storage for your goods"),
         (Tool.Depots, Picture.Depot, "Depots", "D", "Depots (D)\nYou create trains there, and trains turn round"),
         (Tool.Remove, Picture.Remove, "Remove track", "X", "Remove track (X)\nClick a part, or drag along the track to take a stretch"),
         (Tool.Higher, Picture.Higher, "Higher", "G", "Raise the land (G)\nHold the left button over the land"),
@@ -37,14 +37,13 @@ internal partial class GameBar : SlideBar
     public static string Title(Tool tool) => Of(tool).Name;
     private static (Tool Tool, Picture Icon, string Name, string Key, string Hint) Of(Tool tool) => Tools.First(t => t.Tool == tool);
 
-    public event Action? UndoRequested, MapRequested, HomeRequested, ContractsToggled, DoubleToggled;
+    public event Action? UndoRequested, MapRequested, HomeRequested, DoubleToggled;
     // How wide the brush for land is, in metres.
     public event Action<int>? BrushChosen;
     public event Action<Tool>? ToolChosen;
     public event Action<Laying>? LayingChosen;
     public event Action<int>? TrainChosen;
     private SlideMenu track = null!, land = null!, buildings = null!, trains = null!, view = null!;
-    private readonly Label offers = Ui.Badge();
     // The trains in their menu. The rows stay in place while only their words change, so that a click never misses.
     private readonly List<(int Id, IconButton Row)> listed = [];
     private Tool? held;
@@ -79,10 +78,6 @@ internal partial class GameBar : SlideBar
 
         Large(Picture.Train, "Trains", "All your trains", () => Slide(trains, this[Picture.Train]));
 
-        var contracts = Large(Picture.Contracts, "Contracts", "", () => ContractsToggled?.Invoke());
-        contracts.AddChild(offers);
-        offers.Position = new(28, -4);
-
         Large(Picture.View, "View", "Turn and move the view", () => Slide(view, this[Picture.View]));
         // These two work as long as they are held down.
         Add(view, Picture.Left, "Rotate left", "Q", "Hold to rotate left (Q)", () => { }, true);
@@ -110,7 +105,7 @@ internal partial class GameBar : SlideBar
         }
     }
 
-    public void Display(Tool? tool, Laying laying, bool twice, int brush, bool full, int offered, bool contracts, bool undo, IReadOnlyList<TrainView> all)
+    public void Display(Tool? tool, Laying laying, bool twice, int brush, bool full, bool undo, IReadOnlyList<TrainView> all)
     {
         if (tool != held)
         {
@@ -135,11 +130,7 @@ internal partial class GameBar : SlideBar
         foreach (var (size, icon, _) in Brushes) this[icon].Lit = size == brush;
         this[Picture.Train].Lit = trains.Visible;
         this[Picture.View].Lit = view.Visible;
-        this[Picture.Contracts].Lit = contracts;
-        this[Picture.Contracts].Hint = $"Contracts (C)\n{(offered == 0 ? "None is" : $"{offered} {(offered == 1 ? "is" : "are")}")} waiting for your answer";
         this[Picture.Yard].Visible = full;
-        this[Picture.Contracts].GetParent<Control>().Visible = full;
-        Ui.Count(offers, offered);
         if (this[Picture.Undo].Disabled == undo)
         {
             this[Picture.Undo].Disabled = !undo;
@@ -166,7 +157,7 @@ internal partial class GameBar : SlideBar
     {
         { Mode: TrainMode.Crashed } => "crashed",
         { Mode: TrainMode.Lost } => "no way",
-        { WaitingBlock: not null } or { WaitingRift: not null } => "waiting",
+        { WaitingBlock: not null } => "waiting",
         { Mode: TrainMode.Running, AtYard: true } => "loading",
         { Mode: TrainMode.Running, Depot: not null } => "leaving",
         { Mode: TrainMode.Running } => "running",

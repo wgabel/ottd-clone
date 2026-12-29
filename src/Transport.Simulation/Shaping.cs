@@ -10,11 +10,10 @@ public readonly record struct CornerMove(int I, int J, int FromMm, int ToMm);
 public enum LandBrush { Higher, Lower, Smooth }
 
 // What one step of the brush would change, or why it changes nothing.
-// Steel is the price in tonnes, or what comes back if it is negative. SteelAtHand lies in the homestead.
-public sealed record LandPlan(ImmutableArray<CornerMove> Moves, string? Error, int Steel = 0, int SteelAtHand = 0)
+// WorthMm is how much more track the shaped land counts as, or less if it is negative.
+public sealed record LandPlan(ImmutableArray<CornerMove> Moves, string? Error, long WorthMm = 0)
 {
     public bool Valid => Error is null;
-    public bool TooDear => Steel > SteelAtHand;
     // Cubic metres. Every corner stands for one square of the land.
     public long Dug => Moves.Sum(m => Math.Max(0L, m.FromMm - m.ToMm)) * Railway.CornerArea / 1000;
     public long Raised => Moves.Sum(m => Math.Max(0L, m.ToMm - m.FromMm)) * Railway.CornerArea / 1000;
@@ -26,8 +25,6 @@ public sealed record LandPlan(ImmutableArray<CornerMove> Moves, string? Error, i
 public sealed partial class Railway
 {
     internal const int CornerArea = Relief.Cell * Relief.Cell;
-    // One tonne of steel pays for so many cubic metres.
-    public const int EarthPerSteel = 2000;
     // How wide the brush is, in metres.
     public static readonly ImmutableArray<int> BrushSizes = [30, 60, 120];
     public const int UsualBrush = 60;
@@ -74,10 +71,8 @@ public sealed partial class Railway
         KeepGentle();
         ImmutableArray<CornerMove> moves = [.. changed.Where(k => next[k] != now[k]).Select(k => new CornerMove(left + k % wide, low + k / wide, now[k], next[k]))];
         if (moves.IsEmpty) return new([], any ? "The land would get too steep" : stuck?.Why ?? "The land is already smooth here");
-        if (!Rules.Industry) return new(moves, null);
         long after = moved + moves.Sum(m => Distance(m.I, m.J, m.ToMm) - Distance(m.I, m.J, m.FromMm));
-        int steel = SteelIn(after) - SteelIn(moved), have = SteelAtHand;
-        return new(moves, steel > have ? TooDear(steel, have) : null, steel, have);
+        return new(moves, null, (after - moved) * CornerArea / (EarthPerKilometre / 1000));
 
         // Towards the mean height around the corner, but no faster than the other brushes.
         long Smooth(int k, int step)
@@ -137,7 +132,6 @@ public sealed partial class Railway
         if (!Inside(x, y)) return "Outside build area";
         if (Yards.FirstOrDefault(s => s.From(x, y) < Touch) is { } yard) return $"Freight yard {yard.Id} is in the way";
         if (near.Any(p => p.Within(x, y, Touch))) return "Track is in the way";
-        if (Rifts.FirstOrDefault(r => r.Station == null && double.Hypot(r.StationX - x, r.StationY - y) < Industry.Footprint + Touch) is { } rift) return $"The station of {rift.Kind.Title()} {rift.Id} needs this ground";
         return PlaceAt(x, y) is { } actor ? $"The ground of {actor.Kind.Title()} {actor.Id} is protected" : Unbuildable(i, j);
     }
 
@@ -161,16 +155,10 @@ public sealed partial class Railway
     private long moved;
     private long Distance(int i, int j, int height) => Math.Abs((long)height - Natural.CornerMm(i, j));
 
-    // The steel that all shaped land together holds, in whole tonnes. An edit costs or gives the difference, so many small edits
-    // cost as much as a large one and natural land always gives everything back.
-    private static int SteelIn(long millimetres) => (int)Math.Min(int.MaxValue, (millimetres * CornerArea + EarthPerSteel * 1000L - 1) / (EarthPerSteel * 1000L));
-
     public string? Brush(LandBrush brush, BuildPoint middle, int size = UsualBrush)
     {
         var plan = PreviewBrush(brush, middle, size);
         if (!plan.Valid) return plan.Error;
-        // Land that gets closer to its natural height gives steel.
-        if (plan.Steel != 0) Industry.Store(Resource.Steel, -plan.Steel);
         SetLand(Land.With(plan.Moves.Select(m => new MovedCorner(m.I, m.J, m.ToMm))));
         return null;
     }

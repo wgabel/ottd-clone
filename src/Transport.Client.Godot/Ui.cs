@@ -2,7 +2,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 
-// Colors, fonts, backgrounds and themes of the interface. Every bar, window, button and card takes its look from here.
+// Colors, fonts, backgrounds and themes of the interface. Every bar, window and button takes its look from here.
 // The colors of the land belong to Palette and those of single pictures to Pictures.
 internal static class Ui
 {
@@ -19,8 +19,6 @@ internal static class Ui
     public static readonly Color Route = new("a83c2c");
     // Numbers that wait for the player.
     public static readonly Color Attention = new("b9472a");
-    // A place that makes more because it has its supplies. Darker than the green that means go.
-    public static readonly Color Boost = new("2f7a3c");
     // Go and stop. Only for what is allowed and what is not.
     public static readonly Color Allowed = new("63f56b"), Refused = new("ff5a4a");
 
@@ -42,7 +40,7 @@ internal static class Ui
         return ImageTexture.CreateFromImage(image);
     }
 
-    // Corners are square. Only cards and small numbers are rounded.
+    // Corners are square. Only small numbers are rounded.
     public static StyleBoxFlat Box(Color color, int horizontal = 14, int vertical = 10, int radius = 0, Color? edge = null, int width = 1)
     {
         var box = new StyleBoxFlat
@@ -170,9 +168,6 @@ internal static class Ui
     // A strip of paper behind what matters most in a window. Gold when something is on hold.
     public static StyleBoxFlat Strip(bool held) => Box(new(held ? Lit : Ink, held ? 0.55f : 0.07f), 12, 6);
 
-    // Behind the boost of a place. Green while it has one.
-    public static StyleBoxFlat BoostStrip(bool boosted) => boosted ? Box(new(Boost, 0.17f), 12, 6) : Strip(false);
-
     // A word on a colored box.
     public static Label Tag(string text, Color color)
     {
@@ -198,19 +193,4 @@ internal static class Ui
     // A thin line between two parts of a window.
     public static ColorRect Rule(bool paper = true) =>
         new() { Color = paper ? Faint : new(Line, 0.7f), CustomMinimumSize = new(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore };
-
-    // A small number on the corner of a button or a card. Hidden while there is nothing to count.
-    public static Label Badge()
-    {
-        var badge = Label("", SmallSize, Text);
-        badge.AddThemeStyleboxOverride("normal", Box(Attention, 6, 0, 3));
-        (badge.MouseFilter, badge.Visible) = (Control.MouseFilterEnum.Ignore, false);
-        return badge;
-    }
-
-    public static void Count(Label badge, int number)
-    {
-        badge.Visible = number > 0;
-        if (badge.Text != $"{number}") badge.Text = $"{number}";
-    }
 }

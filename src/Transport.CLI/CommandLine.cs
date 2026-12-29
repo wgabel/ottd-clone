@@ -142,12 +142,10 @@ internal sealed class CommandLine
             case ["yard", "list"]: Views.Yards(game); return;
             case ["yard", "check", var x, var y]: Views.YardPlan(game.Railway, game.Railway.PreviewYard(Point(x, y))); return;
             case ["road", "list"]: Views.Roads(game); return;
-            case ["actor", "list"]: Views.Actors(game); return;
-            case ["card", "list"]: Views.Cards(game); return;
-            case ["rift", "list"]: Views.Rifts(game); return;
+            case ["place", "list"]: Views.Places(game); return;
+            case ["city", "show"]: Views.City(game); return;
             case ["cell", "list"]: Views.Cells(game); return;
             case ["engine", "list"]: Views.Engines(game); return;
-            case ["contract", "list"]: Views.Contracts(game); return;
             case ["track", "check", var x, var y]: Views.Removal(game, game.Railway.PreviewRemoval(Point(x, y))); return;
             case ["track", "check", var ax, var ay, var bx, var by]: Views.Removal(game, game.Railway.PreviewRemoval(Point(ax, ay), Point(bx, by))); return;
             case ["block", "list"]: Views.Blocks(game); return;

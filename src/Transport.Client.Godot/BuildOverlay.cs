@@ -6,7 +6,6 @@ using System.Collections.Immutable;
 using System.Linq;
 using Transport.Simulation;
 using Transport.World;
-using Resource = Transport.Simulation.Resource;
 
 // A screen-space guide remains visible over trees. Only the simulation approves placement.
 public partial class BuildOverlay : Node2D
@@ -21,11 +20,11 @@ public partial class BuildOverlay : Node2D
     private ImmutableArray<BuiltTrack> paths = [];
     public int Proposed => paths.Length;
     private Vector2 cursor;
-    // What the proposal takes or gives, shown beside the pointer with one line for each resource.
-    private ImmutableArray<(Resource Kind, string Amount, bool Enough)> price = [];
+    // What the proposal takes or gives, shown beside the pointer in a line of its own.
+    private ImmutableArray<(string Amount, bool Enough)> price = [];
     public string Price => string.Join(' ', price.Select(p => p.Amount));
     public bool Affordable => price.All(p => p.Enough);
-    public void Tag(params (Resource Kind, string Amount, bool Enough)[] lines) => price = [.. lines];
+    public void Tag(params (string Energy, bool Enough)[] lines) => price = [.. lines];
     private bool valid, snapped;
 
     // Lines of the current blocks in world space. Projected again whenever the view moves.
@@ -44,7 +43,6 @@ public partial class BuildOverlay : Node2D
     {
         bordered = railway != null;
         if (railway?.Industry is not { } industry) return;
-        // The Wanderer takes its ground with it.
         long actors = industry.Actors.Sum(a => a.Id * 1_000_003L + a.X * 31L + a.Y);
         if (flat is not { } known || known.Industry != industry || known.Actors != actors)
         {
@@ -71,6 +69,18 @@ public partial class BuildOverlay : Node2D
             [.. Enumerable.Range(0, 65).Select(i => middle switch { var (x, y) => (X: x + radius * Math.Cos(i * Math.Tau / 64), Y: y + radius * Math.Sin(i * Math.Tau / 64)) })
                 .Select(p => Lift(new(p.X, p.Y, 0), railway.Land.At(p.X, p.Y).Height))];
     }
+    // How far from its middle the city takes goods out of storages.
+    private Vector3[]? reach;
+    private Relief? reached;
+    public void Reach(Railway? railway)
+    {
+        if (railway?.Industry.CityPlace is not { } city) { reach = null; return; }
+        if (reach != null && ReferenceEquals(reached, railway.Land)) return;
+        reached = railway.Land;
+        reach = [.. Enumerable.Range(0, 181).Select(i => (X: city.X + Railway.StorageRange * Math.Cos(i * Math.Tau / 180), Y: city.Y + Railway.StorageRange * Math.Sin(i * Math.Tau / 180)))
+            .Select(p => Lift(new(p.X, p.Y, 0), railway.Land.At(p.X, p.Y).Height))];
+    }
+
     private Railway railway = null!;
     private ImmutableArray<(Vector3[] Line, int Color)> lines = [];
     private ImmutableArray<(Vector3 At, Vector3 Ahead, RailSignal Signal)> signals = [];
@@ -113,7 +123,7 @@ public partial class BuildOverlay : Node2D
         for (int i = 0; i < price.Length; i++)
         {
             var at = corner + new Vector2(20, 4 + row * (i + 0.5f));
-            Pictures.Draw(this, Pictures.Of(price[i].Kind), at, 22, Ui.Panel);
+            Pictures.Draw(this, Picture.Energy, at, 22, Ui.Panel);
             DrawString(font, at + new Vector2(17, 7), price[i].Amount, HorizontalAlignment.Left, -1, size, price[i].Enough ? Ui.Text : Ui.Refused);
         }
     }
@@ -237,6 +247,11 @@ public partial class BuildOverlay : Node2D
                 DrawMultiline(ends, Ink, 5, true);
                 DrawMultiline(ends, Joined, 2, true);
             }
+        }
+        if (reach != null && Flat(reach) is { Length: > 1 } ring)
+        {
+            DrawPolyline(ring, Ink, 6, true);
+            DrawPolyline(ring, Floor, 3, true);
         }
         foreach (var place in marks)
         {

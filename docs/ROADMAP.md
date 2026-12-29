@@ -8,11 +8,11 @@ Verify each construction milestone in an empty open world and an explicitly boun
 
 ## Starting point
 
-The CLI runs the headless `Transport.Persistence.Session` with one tick clock and one save format. The traffic model is being replaced, see [below](#traffic-model). The Godot client shows and builds track, signals and blocks. It places depots, assembles and sends trains, and shows them between ticks. It draws trees and rails in 256 m tiles that workers prepare, so moving the camera does not rebuild the scene. Worlds have [gentle hills](GAME_DESIGN.md#gentle-hills) and [mountains](GAME_DESIGN.md#hills-and-mountains). Track may climb, which slows trains, and earthworks cost steel. How fast mountains are drawn has not been measured on a real graphics card. Benchmark the linear clearance scan and rebuilding the whole map after each edit before scaling the world. The first [sprint](#sprint-1) adds actors, freight yards, contracts and cards. Windows export verification remains open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and curved grade comparisons remain pending.
+The CLI runs the headless `Transport.Persistence.Session` with one tick clock and one save format. The traffic model is being replaced, see [below](#traffic-model). The Godot client shows and builds track, signals and blocks. It places depots, assembles and sends trains, and shows them between ticks. It draws trees and rails in 256 m tiles that workers prepare, so moving the camera does not rebuild the scene. Worlds have [gentle hills](GAME_DESIGN.md#gentle-hills) and [mountains](GAME_DESIGN.md#hills-and-mountains). Track may climb, which slows trains, and earthworks cost energy. How fast mountains are drawn has not been measured on a real graphics card. Benchmark the linear clearance scan and rebuilding the whole map after each edit before scaling the world. The first [sprint](#sprint-1) adds actors, freight yards, contracts and cards. Windows export verification remains open. The 16-byte straight line remains a storage baseline. Spatial index, cubic curve and curved grade comparisons remain pending.
 
 **Platform** — Windows desktop first. Godot 4 .NET with Forward+ is the selected graphical client. No browser build. Keep the simulation, CLI and text renderer independent of Godot.
 
-**Scope** — Freight. [People are a card](GAME_DESIGN.md#people) and no train carries them. No money: the [game design](GAME_DESIGN.md) uses barter. No individual citizens. Keep persistent geometry compact, derive visible details on demand and measure the memory cost of indexes and caches separately.
+**Scope** — Freight. No train carries people. No money: [energy](GAME_DESIGN.md#energy-storages-and-the-city) from coal pays for everything. No individual citizens. Keep persistent geometry compact, derive visible details on demand and measure the memory cost of indexes and caches separately.
 
 Keep the [architecture contracts](../AGENTS.md). Persist seeds, meaningful edits and active state. A camera never controls simulation detail. Give every experiment a comparison, a failure condition and a stop point. Keep the simplest solution that passes. The extreme scale targets are separate stress tests, not blockers for the first playable route.
 
@@ -105,16 +105,16 @@ The numbers should let a game last 30 to 60 minutes and are not tuned. A simple 
 
 ### Supplies of places
 
-Approved on 2026-12-27. Implemented headlessly, in the CLI with `actors` and in the Godot client, but not tested or looked at yet. Mines and farms keep what they are given in trade and use it up to make twice as much, as the steelworks already did, and every place shows [how long its supplies last](GAME_DESIGN.md#supplies). Saves changed to format 26. The numbers are not tuned. The results of automatic players for the sprints are from before this change.
+Approved on 2026-12-27. Replaced by [sprint 4](#sprint-4). Mines and farms keep what they are given in trade and use it up to make twice as much, as the steelworks already did, and every place shows [how long its supplies last](GAME_DESIGN.md#energy-storages-and-the-city). Saves changed to format 26. The numbers are not tuned. The results of automatic players for the sprints are from before this change.
 
 ### Sprint 2
 
-Approved on 2026-12-26. Implemented headlessly, in the CLI and in the Godot client. **The owner has not played it yet.** Sprint 1 gave cards too often and goods for nothing. Now every load is bought with another one, steel pays for track and wagons, and contracts are rare. The [design](GAME_DESIGN.md#trade-steel-and-people) holds the approved rules and the [README](../README.md#rebuild-the-land) all numbers.
+Approved on 2026-12-26. Implemented headlessly, in the CLI and in the Godot client. **The owner has not played it yet.** Sprint 1 gave cards too often and goods for nothing. Now every load is bought with another one, steel pays for track and wagons, and contracts are rare. The [design](GAME_DESIGN.md#energy-storages-and-the-city) holds the approved rules and the [README](../README.md#rebuild-the-land) all numbers.
 
 These choices were made while building and wait for the owner's opinion:
 
 - Track cards, wagon cards and what is left of a started tonne of steel become spare parts, which are used before steel.
-- Steel from removed track and wagons went to a connected freight yard. Since 2026-12-27 the [homestead](GAME_DESIGN.md#homestead) pays for everything and gets everything back.
+- Steel from removed track and wagons went to a connected freight yard. Since 2026-12-27 the [homestead](GAME_DESIGN.md#energy-storages-and-the-city) pays for everything and gets everything back.
 - Freight yards, depots and signals cost nothing. Yards store any amount and can stand anywhere on nearly level ground. One that holds goods cannot be removed.
 - At a stop a train first unloads and trades, then the locomotive takes coal and then the wagons are loaded.
 - At most three contracts wait to be accepted. The first comes after 3 to 7 minutes and the others about 10 minutes apart. They ask for 60 to 120 t, and only for goods that never run out.
@@ -126,7 +126,7 @@ The numbers should let a game last 30 to 60 minutes and are not tuned. A simple 
 
 ### Sprint 3
 
-Approved on 2026-12-26. Implemented headlessly, in the CLI and in the Godot client. **The owner has not played it yet.** In sprint 2 one train on one line won the game and nothing changed after the first ten minutes. Now a second train can be bought with steel and the city asks for more kinds of goods as it grows. The [README](../README.md#the-city) holds the numbers.
+Approved on 2026-12-26. Implemented headlessly, in the CLI and in the Godot client. **The owner has not played it yet.** In sprint 2 one train on one line won the game and nothing changed after the first ten minutes. Now a second train can be bought with steel and the city asks for more kinds of goods as it grows. [Sprint 4](#sprint-4) replaced both.
 
 The sprint should show that several trains win clearly faster than one. An automatic player played three maps with up to one, two and three trains on one line, first without craters and then with the usual amount. The table shows minutes of game clock at normal speed until the goal.
 
@@ -149,6 +149,31 @@ These things came up while building and wait for the owner's opinion:
 - Usual orders are fixed when a stop is added. A new need of the city does not change a route, but a message tells the player.
 - Ten steps of growth change how the city looks. After that it stays the same.
 
+
+### Sprint 4
+
+Approved on 2026-12-29. Implemented headlessly, in the CLI and in the Godot client. **The owner has not played it yet.** Steel was first too scarce and then worthless, and nothing asked for a larger railway. The owner reworked the economy in a laboratory in the browser. Now coal is [energy](GAME_DESIGN.md#energy-storages-and-the-city) that trains and track use every day, and a city grows with what it gets. Trade, contracts, cards, steel as payment, the homestead, places of the player and Rifts are gone from the code. Saves changed to format 32.
+
+A simple automatic player, which is not in the repository, played about 30 random maps. A day lasts one minute at normal speed.
+
+| People | Day |
+| --- | --- |
+| 500 | About 45 to 63 |
+| 1,000 | About 56 to 77 |
+| 5,000 | Mostly 100 to 132, once 202, and not at all on a few maps |
+
+- It got stuck between 5,000 and 12,700 people, because it seldom manages to supply steel. **It never reached 20,000.** On paper the places of a map make enough for that, but only just enough coal and clay.
+- Its trains collided while its signals stood 130 m apart, and no longer with 200 m or more.
+- On one map it ran out of energy after its coal trains got lost.
+- Six games of 110 days were the same after saving and loading, and still 3,000 ticks later.
+
+Planned next, each with its own approved description:
+
+1. Power plants, diesel and electric locomotives, supplies for places and more industry.
+2. Land of the city: districts that take land and get in the way of track.
+3. Rifts again, with exotic fuel.
+
+Cards and upgrades return later. What they give and cost is not decided.
 
 ## Workshops
 

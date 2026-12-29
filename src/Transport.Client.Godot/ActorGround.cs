@@ -135,14 +135,8 @@ internal static class ActorGround
         ActorKind.City => new Yard().Earth(0, 0, 42).Earth(-46, 24, 9).Earth(40, 34, 10).Paved(0, 2, 16).Paved(-20, 4, 9).Paved(18, 18, 9).Paved(8, -20, 9).Paved(50, 2, 8).Paved(-52, -14, 9).Paved(6, 54, 7).Roads(kind),
         ActorKind.Farm => new Yard().Earth(-4, -12, 25).Earth(24, -8, 9).Field(ActorModels.Wheat).Field(ActorModels.Greens)
             .Fallow(52, 34, 34, 26, -0.25f).Fallow(8, 52, 44, 24, 0.08f).Fallow(-52, 40, 26, 34, 0.12f).Fallow(-56, -34, 30, 24, -0.2f).Roads(kind),
-        ActorKind.Homestead => new Yard().Earth(-20, -13, 19).Earth(10, -11, 20).Earth(28, 1, 11).Dust(-22, -16, 13).Dust(-13, -4, 8).Dust(31, 4, 5)
-            .Field(ActorModels.OwnWheat).Field(ActorModels.OwnGreens).Fallow(-40, 32, 24, 18, 0.15f).Fallow(42, 30, 20, 24, -0.1f).Roads(kind),
-        ActorKind.ScrapPile => new Yard().Earth(0, 0, 34).Earth(34, 26, 14).Dust(-12, -6, 17).Dust(13, 8, 16).Dust(28, 26, 9).Roads(kind),
-        ActorKind.OilWell => new Yard().Earth(0, 0, 36).Earth(24, 22, 14).Dust(-10, -8, 22).Dust(14, 10, 16).Dust(-22, 20, 10),
-        ActorKind.EngineWorks => new Yard().Earth(0, 0, 40).Earth(38, 18, 14).Dust(12, -10, 14).Paved(-8, 24, 9).Paved(10, 26, 9),
-        ActorKind.SwiftStation or ActorKind.ChangingStation or ActorKind.LeadenStation or ActorKind.PortalStation => new Yard().Earth(0, 0, 30).Earth(18, 16, 12).Dust(-6, -4, 16),
-        ActorKind.TitanWreck => new Yard().Earth(0, 0, 36).Earth(-30, 22, 14).Dust(-10, 0, 24).Dust(20, 8, 14),
-        ActorKind.Wanderer => new Yard().Earth(0, 0, 24).Dust(0, 0, 14),
-        _ => new Yard().Earth(-4, 0, 34).Earth(40, 10, 20).Earth(68, 24, 16).Dust(-14, -2, 20).Marks(kind, false).Roads(kind)
+        ActorKind.Sawmill => new Yard().Earth(0, 0, 36).Earth(26, 22, 14).Earth(-24, 26, 13).Dust(-4, -6, 16).Dust(16, 10, 12).Roads(kind),
+        ActorKind.Quarry => new Yard().Earth(0, 0, 40).Earth(-20, -36, 20).Earth(30, 30, 13).Dust(-10, -6, 20).Dust(20, 12, 11).Marks(kind, true).Roads(kind),
+        _ => new Yard().Earth(2, 0, 38).Earth(-22, 26, 14).Dust(-10, -8, 18).Dust(18, 12, 13).Marks(kind, true).Roads(kind)
     };
 }

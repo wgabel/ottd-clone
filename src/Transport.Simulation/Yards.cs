@@ -4,12 +4,12 @@ using Transport.World;
 
 namespace Transport.Simulation;
 
-// A level area where trains load and unload. It holds goods of the player, in tonnes by resource, and trades with the actor on
-// whose ground its middle stands, if there is one. Numbers are never used again.
+// A level area where trains load and unload. On the ground of a place it holds nothing itself. Elsewhere it is a storage with goods of
+// the player, in parts of a tonne by resource, see Economy.cs. Numbers are never used again.
 //
 // Its middle lies on the track it was placed beside. Along runs with the track and across away from the goods. Goods lie on one
 // long side and the rest is for track. Which tracks it serves follows from the map, see RailMap.YardTracks.
-public sealed record Yard(int Id, double X, double Y, double Angle, long HeightMm, ImmutableArray<int> Stock)
+public sealed record Yard(int Id, double X, double Y, double Angle, long HeightMm, ImmutableArray<long> Stock)
 {
     // Metres. Three tracks fit beside each other.
     public const int Length = 80, Width = 45;
@@ -101,8 +101,9 @@ public sealed record Yard(int Id, double X, double Y, double Angle, long HeightM
     [JsonIgnore] public IEnumerable<RailPath> Ground => new[] { -16, -9, 5, 15, 21 }.Select(across => new RailPath(PlaceAt(-Length / 2, across), (Length * 1000L, 0)));
 }
 
-// Where a yard would stand, the actor and tracks it would serve, and why it cannot stand there.
-public sealed record YardPlan(Yard? Yard, ActorState? Actor, ImmutableArray<YardTrack> Served, ImmutableArray<YardTrack> Unserved, string? Error);
+// Where a yard would stand, the place and tracks it would serve, and why it cannot stand there. Without a place it is a storage and Price is
+// its cost in energy.
+public sealed record YardPlan(Yard? Yard, ActorState? Place, int Price, ImmutableArray<YardTrack> Served, ImmutableArray<YardTrack> Unserved, string? Error);
 
 // Freight yards.
 public sealed partial class Railway
@@ -120,7 +121,8 @@ public sealed partial class Railway
     public int YardReach => BesideReach;
 
     // The goods lie on the side of the track where the point is.
-    public YardPlan PreviewYard(BuildPoint point)
+    public YardPlan PreviewYard(BuildPoint point) => PreviewYard(point, false);
+    private YardPlan PreviewYard(BuildPoint point, bool free)
     {
         TrackPoint? found = null;
         double limit = YardReach;
@@ -130,13 +132,15 @@ public sealed partial class Railway
             if (distance > limit || found != null && distance >= limit) continue;
             (found, limit) = (new(i, mm), distance);
         }
-        if (found is not { } at) return new(null, null, [], [], $"No track within {YardReach} m.");
+        if (found is not { } at) return new(null, null, 0, [], [], $"No track within {YardReach} m.");
         var pose = PoseAt(at);
         bool left = (point.Y - pose.Y) * Math.Cos(pose.Angle) - (point.X - pose.X) * Math.Sin(pose.Angle) >= 0;
         if (left) pose = pose.Reversed;
-        var yard = new Yard(nextYard, pose.X, pose.Y, pose.Angle, HeightMm(at), [.. Industry.Resources.Select(_ => 0)]);
-        var map = MapOf(Tracks, Signals, [.. Yards, yard]);
-        return new(yard, Industry.At(yard.X, yard.Y), [.. map.YardTracks.Where(t => t.Yard == yard.Id)], [.. map.UnservedTracks.Where(t => t.Yard == yard.Id)], WhyNot(yard));
+        var yard = new Yard(nextYard, pose.X, pose.Y, pose.Angle, HeightMm(at), [.. Industry.Resources.Select(_ => 0L)]);
+        var map = new RailMap(Tracks, Signals, [.. Yards, yard]);
+        var place = PlaceOf(yard);
+        int price = place != null || free || !Rules.Industry ? 0 : StoragePrice;
+        return new(yard, place, price, [.. map.YardTracks.Where(t => t.Yard == yard.Id)], [.. map.UnservedTracks.Where(t => t.Yard == yard.Id)], WhyNot(yard) ?? TooDear(price));
     }
 
     private string? WhyNot(Yard yard)
@@ -144,7 +148,6 @@ public sealed partial class Railway
         if (yard.Corners.Any(c => !Inside(c.X, c.Y))) return "Outside build area.";
         if (Yards.FirstOrDefault(yard.Overlaps) is { } other) return $"Freight yard {other.Id} is in the way.";
         if (Industry.Actors.FirstOrDefault(a => yard.From(a.X, a.Y) < Industry.Footprint) is { } actor) return $"{actor.Kind.Title()} {actor.Id} is in the way.";
-        if (yard.Corners.Select(c => RiftAt(c.X, c.Y)).OfType<Rift>().FirstOrDefault(Sealed) is { } rift) return LetsNothingIn(rift) + ".";
         var goods = yard.PlaceAt(0, (Yard.GoodsFrom + Yard.GoodsTo) / 2.0);
         RailTrack[] near = [.. Tracks.Where(t => t.Path.Within(goods.X, goods.Y, Yard.Length / 2 + Yard.GoodsTo - Yard.GoodsFrom))];
         for (int along = -Yard.Length / 2; along <= Yard.Length / 2; along++)
@@ -171,6 +174,7 @@ public sealed partial class Railway
     {
         var plan = PreviewYard(point);
         if (plan.Error != null) return plan.Error;
+        Pay(plan.Price);
         Yards = Yards.Add(plan.Yard!);
         nextYard++;
         Change(Tracks, Signals);
@@ -181,9 +185,12 @@ public sealed partial class Railway
     {
         if (YardWith(id) is not { } yard) return NoYard(id);
         if (trains.Find(t => t.Route.Any(s => s.Yard == id)) is { } user) return $"Train {user.Id} stops here. Change its route first.";
-        if (yard.Stock.Any(t => t > 0)) return "Your goods lie here. Take them away or use them first.";
+        if (yard.Stock.Any(t => t >= Industry.Tonne)) return "Your goods lie here. Take them away or use them first.";
+        bool storage = Rules.Industry && PlaceOf(yard) == null;
+        if (storage && Storages.Count() == 1) return "This is your last storage. Build another one first.";
         if (ClaimedBeside(yard) is { } claimed) return claimed;
         Yards = Yards.Remove(yard);
+        if (storage) Refund(StoragePrice);
         Change(Tracks, Signals);
         return null;
     }
@@ -202,7 +209,7 @@ public sealed partial class Railway
         double reach = double.Hypot(Yard.Length, Yard.Width) / 2;
         Yard[] near = [.. Yards.Where(y => y.PlaceAt(0, (Yard.GoodsFrom + Yard.Edge) / 2.0) is var m && added.Any(t => t.Path.Within(m.X, m.Y, reach)))];
         if (near.Length == 0) return ([], null, Map);
-        var map = MapOf([.. Tracks, .. added], Signals, near);
+        var map = new RailMap([.. Tracks, .. added], Signals, near);
         var known = Map.YardTracks.Concat(Map.UnservedTracks).Select(Facts).ToHashSet();
         // Of a track with a problem at both ends the first one is enough.
         string? hint = map.UnservedTracks.FirstOrDefault(t => !known.Contains(Facts(t)))?.Problem;

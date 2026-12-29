@@ -64,15 +64,6 @@ internal static class Ink
         if (grounds.Length > 0) land.SetShaderParameter("grounds", ActorGround.Grounds(grounds.Take(most)));
     }
 
-    // Rifts on the ground, see ground.gdshader. Off draws none.
-    public const int MostRifts = 12, RiftSides = 12;
-    public static void Rifts(Vector4[] rifts, Vector3[] sides)
-    {
-        land.SetShaderParameter("rift_count", rifts.Length);
-        land.SetShaderParameter("rifts", rifts.Concat(Enumerable.Repeat(Vector4.Zero, MostRifts - rifts.Length)).ToArray());
-        land.SetShaderParameter("rift_sides", sides.Concat(Enumerable.Repeat(new Vector3(0, 0, 1e5f), MostRifts * RiftSides - sides.Length)).ToArray());
-    }
-
     // The lines between regions, see RegionLines.cs. A frame with a pitch of 0 draws none.
     public static void RegionFrame(Vector3 cornerAndPitch) => land.SetShaderParameter("region_frame", cornerAndPitch);
     public static void RegionTiles(Texture2D tiles) => land.SetShaderParameter("region_tiles", tiles);

@@ -4,12 +4,12 @@ using System.Linq;
 using Transport.Simulation;
 using Resource = Transport.Simulation.Resource;
 
-// The bar at the top: the goods at the homestead, the goal, time and the menu of the game. Holds no game state.
+// The bar at the top: energy, the goods in all storages, the city, time and the menu of the game. Holds no game state.
 internal partial class TopBar : SlideBar
 {
     public const int Tall = 30;
     public static readonly int[] Speeds = [1, 2, 5, 10];
-    public event Action? PauseToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested, TestGoodsWanted;
+    public event Action? PauseToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested, TestGoodsWanted, CityWanted;
     public event Action<int>? SpeedChosen;
     public event Action<string>? Asked;
     private readonly PopupWindow options;
@@ -19,10 +19,8 @@ internal partial class TopBar : SlideBar
     private readonly IconButton kind;
     private Resource shown;
     private string built = "";
-    private readonly HBoxContainer goods = new(), goal = new();
-    // The line in front of each kind of goods.
-    private readonly System.Collections.Generic.Dictionary<Resource, Control> lines = [];
-    private readonly Label people = new(), day = new(), hour = new() { CustomMinimumSize = new(46, 0) };
+    private readonly HBoxContainer goods = new();
+    private readonly Label day = new(), hour = new() { CustomMinimumSize = new(46, 0) };
     private readonly IconButton[] speeds = new IconButton[Speeds.Length];
     private SlideMenu pace = null!, menu = null!;
     private ulong askedUntil;
@@ -55,23 +53,14 @@ internal partial class TopBar : SlideBar
         AddChild(stock);
 
         goods.AddThemeConstantOverride("separation", 6);
+        Add(new IconButton(Picture.Energy, "", () => Show(Resource.Coal), Shape.Row, 24, " ") { Disc = true }, into: goods);
         foreach (var r in Industry.Resources)
-        {
-            var line = Ui.Label("/", 14, new(Ui.Text, 0.35f));
-            lines[r] = line;
-            line.Visible = r != Industry.Resources[0];
-            goods.AddChild(line);
-            Add(new IconButton(Pictures.Of(r), $"The {r.Name()} at your homestead, which you can build with\nClick to see what lies in your freight yards", () => Show(r), Shape.Row, 24, " ") { Disc = true }, into: goods);
-        }
+            Add(new IconButton(Pictures.Of(r), $"All {r.Name()} in your storages\nClick to see where it lies", () => Show(r), Shape.Row, 24, " ") { Disc = true }, into: goods);
         // TODO: remove before the final game, see Testing.cs.
-        Add(new IconButton(Picture.Test, $"Only for testing: adds {Railway.TestGoods} t of everything to your homestead", () => TestGoodsWanted?.Invoke(), Shape.Row, 24, "TEST"), into: goods);
+        Add(new IconButton(Picture.Test, $"Only for testing: adds {Railway.TestGoods} t of everything to your first storage", () => TestGoodsWanted?.Invoke(), Shape.Row, 24, "TEST"), into: goods);
         Row.AddChild(goods);
         Row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        goal.AddThemeConstantOverride("separation", 6);
-        goal.AddChild(new PictureView(Picture.People, "People cards that you have settled, and the goal", 16, Ui.Bar));
-        goal.AddChild(people);
-        people.AddThemeFontSizeOverride("font_size", 15);
-        Row.AddChild(goal);
+        Add(new IconButton(Picture.People, "", () => CityWanted?.Invoke(), Shape.Row, 24, " "));
         Row.AddChild(new Control { CustomMinimumSize = new(8, 0) });
         foreach (var label in new[] { day, hour }) { label.MouseFilter = MouseFilterEnum.Pass; label.AddThemeFontSizeOverride("font_size", 15); Row.AddChild(label); }
 
@@ -114,7 +103,7 @@ internal partial class TopBar : SlideBar
 
     public void Display(Railway railway, long tick, bool paused, int speed)
     {
-        bool full = goods.Visible = goal.Visible = railway.Rules.Industry;
+        bool full = goods.Visible = this[Picture.People].Visible = railway.Rules.Industry;
         if (full) ShowGoods(railway); else stock.Close();
         // The clock only tells the ticks of the game in another way. It moves in steps of ten minutes, because a day is short.
         long steps = tick % Industry.TicksPerDay * 144 / Industry.TicksPerDay, seconds = tick / GameTime.TicksPerSecond;
@@ -140,38 +129,37 @@ internal partial class TopBar : SlideBar
 
     private void ShowGoods(Railway railway)
     {
-        var industry = railway.Industry;
-        var stored = industry.Stored;
-        // Yards on the ground of the homestead hold nothing of their own.
-        var yards = railway.Yards.Select(s => (Yard: s, Place: railway.ActorAt(s), Goods: railway.GoodsAt(s))).Where(s => s.Place?.Kind != ActorKind.Homestead).ToArray();
-        // Strange goods take no room until there are some. Then all goods lose their names, so that time and the menu stay in the window.
-        bool Has(Resource r) => r <= Resource.Scrap || stored[(int)r] > 0 || yards.Any(y => y.Goods[(int)r] > 0);
-        bool strange = Industry.Resources.Any(r => r > Resource.Scrap && Has(r));
+        var yards = railway.Storages.Select(y => (Yard: y, Goods: railway.GoodsAt(y))).ToArray();
+        int All(Resource r) => yards.Sum(y => y.Goods[(int)r]);
         foreach (var r in Industry.Resources)
         {
-            this[Pictures.Of(r)].Visible = Has(r);
-            lines[r].Visible = !strange && r != Industry.Resources[0] && Has(r);
-            this[Pictures.Of(r)].Words = strange ? $"{stored[(int)r]} t" : $"{r.Title().ToUpperInvariant()} {stored[(int)r]} t";
+            this[Pictures.Of(r)].Words = $"{All(r):N0} t";
             this[Pictures.Of(r)].Lit = stock.Visible && shown == r;
         }
-        string done = industry.FinishedAt is { } at ? $"   Finished in {Clock(at / GameTime.TicksPerSecond)}" : "";
-        Write(people, $"{industry.PeopleSettled} / {railway.Rules.PeopleGoal}{done}");
+        decimal use = railway.TrainsUse + railway.TrackUse;
+        var energy = this[Picture.Energy];
+        energy.Words = $"{decimal.Floor(railway.Energy):N0}  \u2212{use:0.#}/day";
+        energy.Lit = railway.Crawling;
+        energy.Hint = $"Your energy: the coal in your storages, and half as much for lumber.\nTrains use {railway.TrainsUse:0.0} a day and track {railway.TrackUse:0.0}. Yesterday trains brought {railway.BroughtLastDay:0}." +
+            (railway.Crawling ? "\nNone is left, so trains crawl until coal arrives" : "");
+        if (railway.Industry.City is { } city)
+        {
+            double change = City.ChangePerDay(city);
+            this[Picture.People].Words = $"{city.People / 1000:N0}  {(change < 0 ? "\u2212" : "+")}{Math.Abs(change):0.0}%";
+            this[Picture.People].Hint = $"{City.Stages[city.Stage].Title} with {city.People / 1000:N0} people, and how that changes in a day\nClick to see what the city needs";
+        }
         if (!stock.Visible) return;
-        (string Name, string Amount)[] parts =
-        [
-            .. yards.Where(s => s.Goods[(int)shown] > 0).Select(s => ($"Yard {s.Yard.Id}   {s.Place?.Kind.Title() ?? "Storage"}", $"{s.Goods[(int)shown]} t")),
-            .. shown == Resource.Steel ? Spare(industry) : []
-        ];
+        (string Name, string Amount)[] parts = [.. yards.Where(y => y.Goods[(int)shown] > 0).Select(y => ($"Storage {y.Yard.Id}", $"{y.Goods[(int)shown]:N0} t"))];
         // Built again only after something has changed.
-        string wanted = $"{shown} {stored[(int)shown]} {string.Join(';', parts)}";
+        string wanted = $"{shown} {string.Join(';', parts)}";
         if (built == wanted) return;
         built = wanted;
         foreach (var child in places.GetChildren()) { places.RemoveChild(child); child.QueueFree(); }
         kind.Shown = Pictures.Of(shown);
-        places.AddChild(Ui.Label($"{shown.Title()} {stored[(int)shown]} t", 24));
-        places.AddChild(Ui.Label("At your homestead", 0, Ui.Quiet));
+        places.AddChild(Ui.Label($"{shown.Title()} {All(shown):N0} t", 24));
+        places.AddChild(Ui.Label(Railway.EnergyPercent(shown) is > 0 and var share ? $"1 t is {share / 100m:0.#} energy" : "In your storages", 0, Ui.Quiet));
         places.AddChild(Ui.Rule(false));
-        if (parts.Length == 0) places.AddChild(Ui.Label("None in your freight yards", 0, Ui.Quiet));
+        if (parts.Length == 0) places.AddChild(Ui.Label("None in your storages", 0, Ui.Quiet));
         foreach (var (name, amount) in parts)
         {
             var row = new HBoxContainer();
@@ -183,12 +171,6 @@ internal partial class TopBar : SlideBar
             places.AddChild(row);
         }
     }
-
-    // Spare parts are used before steel, so they stand in the same list.
-    private static (string, string)[] Spare(Industry industry) =>
-        [.. new[] { ("Spare track", industry.SpareTrackMm / 1000, " m"), ("Spare locomotives", industry.SpareLocomotives, ""), ("Spare skyiron engines", industry.SpareEngines[(int)EngineKind.Skyiron], ""), ("Spare ichor engines", industry.SpareEngines[(int)EngineKind.Ichor], "") }
-            .Concat(Industry.WagonKinds.Select(k => ($"Spare {k.ToString().ToLowerInvariant()} wagons", (long)industry.SpareWagons[(int)k], "")))
-            .Where(p => p.Item2 > 0).Select(p => (p.Item1, $"{p.Item2:N0}{p.Item3}"))];
 
     private static string Clock(long seconds) => $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}";
     private static void Write(Label label, string text) { if (label.Text != text) label.Text = text; }

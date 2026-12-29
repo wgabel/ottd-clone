@@ -2,7 +2,7 @@ using Transport.World;
 
 namespace Transport.Presentation;
 
-// What actors did to the land around them, far beyond their own ground: slag, soot, red mud and the furrow of a wreck. These are
+// What actors did to the land around them, far beyond their own ground: slag, soot, red mud and clay. These are
 // only pictures. Anybody can build there, but nothing decorative grows. Lines go through places in metres from the middle of an
 // actor, each with half the width there. Clients paint them, see ActorGround.cs.
 public static class Scars
@@ -19,7 +19,8 @@ public static class Scars
         ],
         ["CoalMine"] = [[new(-3, -30, 12), new(-22, -48, 11), new(-44, -58, 13), new(-66, -62, 9)], [new(-28, 18, 8), new(-44, 38, 12), new(-56, 58, 10)]],
         ["IronMine"] = [[new(-25, 21, 11), new(-37, 42, 7), new(-35, 62, 5), new(-48, 94, 1)], [new(-11, 28, 10), new(-5, 50, 6), new(-14, 72, 4.5), new(-9, 98, 1)]],
-        ["Wreck"] = [[new(6, 1, 12), new(34, 8, 11), new(58, 18, 9.5), new(82, 32, 7.5), new(100, 47, 5)]]
+        ["Quarry"] = [[new(-6, -28, 13), new(-30, -44, 14), new(-54, -50, 11)], [new(24, 30, 10), new(38, 48, 11)]],
+        ["BrickKiln"] = [[new(-20, 24, 9), new(-34, 40, 11), new(-50, 58, 8)]]
     };
 
     // The dirt tracks of each kind of place. Buildings leave them open.

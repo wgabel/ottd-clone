@@ -112,11 +112,9 @@ internal sealed class RoadPlan
         (free, laid) = (new bool?[wide * high * Count], new bool[wide * high * Count]);
         Survey();
 
-        // Scrap piles and wrecks run out, so no road was ever built to them.
-        var lasting = actors.Where(a => Industry.RecipeOf(a.Kind).Lasts).ToArray();
-        places = lasting.Length;
+        places = actors.Length;
         for (int i = 0; i < places; i++)
-            foreach (var end in DirtTracks.Ends(lasting[i].Kind.ToString(), lasting[i].Id, lasting[i].X, lasting[i].Y)) AddGates(i, end);
+            foreach (var end in DirtTracks.Ends(actors[i].Kind.ToString(), actors[i].Id, actors[i].X, actors[i].Y)) AddGates(i, end);
         gatesAt = gates.ToLookup(g => g.Cell);
     }
 

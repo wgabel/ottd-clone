@@ -96,22 +96,15 @@ internal partial class MiniMap : Control
         if (railway == null) return;
         DrawRect(new(Vector2.Zero, Size), Ui.Dark);
         if (picture != null) DrawTextureRect(picture, new(Vector2.Zero, Size), false);
-        // Rifts are filled, and a controlled one is paler.
-        foreach (var (cell, outline) in cells)
-        {
-            if (railway.Rifts.FirstOrDefault(r => r.Cell == cell) is { } rift) DrawColoredPolygon(outline, new(new Color(Tint(rift.Kind)), railway.StageOf(rift) == RiftStage.Controlled ? 0.35f : 0.7f));
-            DrawPolyline([.. outline, outline[0]], new(Ui.Text, 0.22f), 1, true);
-        }
+        foreach (var (_, outline) in cells) DrawPolyline([.. outline, outline[0]], new(Ui.Text, 0.22f), 1, true);
         foreach (var line in lines) DrawPolyline([.. line.Select(On)], new Color("fff4cd"), 2, true);
         foreach (var a in railway.Industry.Actors)
         {
             var at = On(new(a.X, a.Y));
             DrawCircle(at, 9, Ui.Dark);
-            DrawCircle(at, 7.5f, new Color(Tint(a.Kind)));
+            DrawCircle(at, 7.5f, Tint(a.Kind));
             DrawString(Ui.Narrow, at + new Vector2(-8, 4.5f), Letter(a.Kind), HorizontalAlignment.Center, 16, 12, Ui.Dark);
         }
-        // Where the Wanderer goes next.
-        if (railway.Industry.WandererNext is var (nx, ny)) DrawArc(On(new(nx, ny)), 7, 0, Mathf.Tau, 20, new Color("f2b8cf"), 1.5f, true);
         foreach (var train in trains) { DrawCircle(On(train), 4.5f, Ui.Dark); DrawCircle(On(train), 3.2f, Ui.Lit); }
         if (view.Length == 4)
         {
@@ -122,9 +115,12 @@ internal partial class MiniMap : Control
         DrawRect(new(Vector2.Zero, Size), new(Ui.Line, 0.7f), false, 1);
     }
 
-    private static string Letter(ActorKind kind) => kind switch { ActorKind.CoalMine => "C", ActorKind.IronMine => "I", ActorKind.Steelworks => "W", ActorKind.City => "T", ActorKind.Farm => "F", ActorKind.Homestead => "Y", ActorKind.ScrapPile => "P", ActorKind.OilWell => "O", ActorKind.EngineWorks => "E", ActorKind.SwiftStation => "S", ActorKind.ChangingStation => "X", ActorKind.LeadenStation => "L", ActorKind.TitanWreck => "U", ActorKind.PortalStation => "V", ActorKind.Wanderer => "Z", _ => "K" };
-    private static string Tint(RiftKind kind) => kind switch { RiftKind.Swift => "7fc4d4", RiftKind.Changing => "c48ac0", RiftKind.Leaden => "5c5668", RiftKind.Silent => "d8d4e4", _ => "6f8fd8" };
-    private static string Tint(ActorKind kind) => kind switch { ActorKind.CoalMine => "b9b3c0", ActorKind.IronMine => "e08a5a", ActorKind.Steelworks => "8fc0dc", ActorKind.City => "f4f0e4", ActorKind.Homestead => "ffda66", ActorKind.Farm => "c9b45a", ActorKind.OilWell => "b08a6a", ActorKind.EngineWorks => "b9a8ea", ActorKind.Wanderer => "f2b8cf", >= ActorKind.SwiftStation => "cfd4f2", _ => "a08a7c" };
+    private static string Letter(ActorKind kind) => kind switch
+    {
+        ActorKind.City => "T", ActorKind.CoalMine => "C", ActorKind.Farm => "F", ActorKind.Sawmill => "L", ActorKind.Quarry => "Q", ActorKind.BrickKiln => "B", ActorKind.IronMine => "I", _ => "W"
+    };
+    // A place has the color of what it makes.
+    private static Color Tint(ActorKind kind) => Industry.RecipeOf(kind) is { } recipe ? Pictures.Tint(Pictures.Of(recipe.Gives)) : new("f4f0e4");
 
     public override void _GuiInput(InputEvent input)
     {
