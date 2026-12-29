@@ -1,8 +1,9 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
-// Collects chevrons along lines on the screen and draws them all at once. They have the same size at every zoom.
+// Collects chevrons and plain lines on the screen and makes one mesh of them. They have the same size at every zoom.
 public sealed class Chevrons
 {
     // Pixels. The proportions come from a picture that the owner gave.
@@ -41,11 +42,48 @@ public sealed class Chevrons
         return true;
     }
 
-    public void Draw(CanvasItem on)
+    // A line without chevrons. It has the same dark edge.
+    public void Plain(Vector2[] line, float width, Rect2 view, Color ink, Color color)
     {
-        if (points.Count == 0) return;
+        view = view.Grow(width);
+        Strip(below, width / 2 + 1.5f, ink);
+        Strip(above, width / 2, color);
+
+        void Strip(List<int> into, float half, Color tint)
+        {
+            int start = points.Count;
+            for (int i = 0; i < line.Length; i++)
+            {
+                Vector2 before = i == 0 ? Vector2.Zero : (line[i] - line[i - 1]).Normalized(), after = i == line.Length - 1 ? Vector2.Zero : (line[i + 1] - line[i]).Normalized();
+                var across = (before + after).Normalized().Orthogonal();
+                foreach (var (off, share) in new[] { (-half - 0.5f, 0), (-half + 0.5f, 1), (half - 0.5f, 1), (half + 0.5f, 0) })
+                {
+                    points.Add(line[i] + across * off);
+                    colors.Add(new(tint, share));
+                }
+            }
+            for (int i = 1; i < line.Length; i++)
+            {
+                if (Visible(line[i - 1], line[i], view) == null) continue;
+                int a = start + 4 * (i - 1);
+                for (int k = 0; k < 3; k++)
+                    foreach (int p in (ReadOnlySpan<int>)[k, k + 1, k + 5, k, k + 5, k + 4]) into.Add(a + p);
+            }
+        }
+    }
+
+    // Replaces what the mesh showed before. X and Y run from -1 to 1 over the view, with Y upward.
+    public void Fill(ArrayMesh mesh, Vector2 view)
+    {
+        mesh.ClearSurfaces();
+        if (below.Count == 0) return;
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = points.Select(p => new Vector3(2 * p.X / view.X - 1, 1 - 2 * p.Y / view.Y, 0)).ToArray();
+        arrays[(int)Mesh.ArrayType.Color] = colors.ToArray();
         // All outlines first, so that none covers the color of a joined track.
-        RenderingServer.CanvasItemAddTriangleArray(on.GetCanvasItem(), [.. below, .. above], [.. points], [.. colors]);
+        arrays[(int)Mesh.ArrayType.Index] = below.Concat(above).ToArray();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
     }
 
     private void Put(Vector2 at, Vector2 along, Color ink, Color color)

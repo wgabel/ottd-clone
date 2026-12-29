@@ -81,6 +81,16 @@ public partial class BuildOverlay : Node2D
             .Select(p => Lift(new(p.X, p.Y, 0), railway.Land.At(p.X, p.Y).Height))];
     }
 
+    // The lines of blocks lie in the picture of the world, because trains cover them. Everything else lies over it.
+    private readonly ArrayMesh laid = new();
+    public override void _Ready()
+    {
+        var under = global::Ink.Lines(laid);
+        under.Visible = Visible;
+        AddChild(under);
+        VisibilityChanged += () => under.Visible = Visible;
+    }
+
     private Railway railway = null!;
     private ImmutableArray<(Vector3[] Line, int Color, bool Forward, bool Backward)> lines = [];
     private ImmutableArray<(Vector3 At, Vector3 Ahead, RailSignal Signal)> signals = [];
@@ -224,18 +234,15 @@ public partial class BuildOverlay : Node2D
         if (camera == null) return;
         // Chevrons point where trains may go. Track that no train can pass has a thin line, and one without room for chevrons a wider one.
         var chevrons = new Chevrons();
-        var plain = new List<(Vector2[] Points, Color Color, float Width)>();
+        var view = GetViewportRect();
         foreach (var (track, color, forward, backward) in lines)
         {
             var points = Flat(track);
             if (points.Length < 2) continue;
             bool passable = forward || backward;
-            if (!passable || !chevrons.Add(points, forward, backward, GetViewportRect(), Ink, BlockColors[color])) plain.Add((points, BlockColors[color], passable ? 4 : 2));
+            if (!passable || !chevrons.Add(points, forward, backward, view, Ink, BlockColors[color])) chevrons.Plain(points, passable ? 4 : 2, view, Ink, BlockColors[color]);
         }
-        // All outlines first, so that none covers the color of a joined track.
-        foreach (var (points, _, width) in plain) DrawPolyline(points, Ink, width + 3, true);
-        foreach (var (points, color, width) in plain) DrawPolyline(points, color, width, true);
-        chevrons.Draw(this);
+        chevrons.Fill(laid, view.Size);
         foreach (var (at, ahead, signal) in signals)
         {
             if (Behind(at) || Behind(ahead)) continue;
