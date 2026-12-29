@@ -42,7 +42,7 @@ public partial class Main
         // Nothing has colors yet if the file could not be opened.
         await Dress(this.shown);
         // For pictures of the old look: --look comic.
-        if (After("--look") == "comic") { oil = false; Tint(); }
+        if (After("--look") == "comic") { textured = false; Tint(); }
         if (After("--style") is { } style) Wear(Enum.Parse<MapStyle>(style, true));
         if (args.Contains("--overview")) ShowAll();
         // For pictures of a later moment: --ticks N.

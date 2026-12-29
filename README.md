@@ -213,7 +213,7 @@ The keys are shortcuts and never needed.
 | `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
-| `R`, `L`, `F1` to `F12`, `V` | The options from top to bottom. `V` switches between the oil painting and the comic book |
+| `R`, `L`, `F1` to `F12`, `V` | The options from top to bottom. `V` switches between textured land and the comic book |
 
 The meter in the lower left corner shows frames per second, the time for one frame and the time the graphics card needs for it.
 

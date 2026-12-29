@@ -143,7 +143,7 @@ public partial class Main
     private async Task Prepare()
     {
         loading.Begin("Preparing models and paint");
-        await Work(() => { Parallel.Invoke(ActorGround.Prepare, Ink.Prepare); return Splats.Data; });
+        await Work(() => { Parallel.Invoke(ActorGround.Prepare, Ink.Prepare, Terrain.Prepare); return Splats.Data; });
         var palette = Palette.Of(shown);
         posts = new();
         scenery = new();

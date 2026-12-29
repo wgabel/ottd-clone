@@ -10,9 +10,9 @@ Each map has one of three color styles. The [color principles](COLORS.md) descri
 
 The last picture is the map of moisture on `F9`, not the normal look.
 
-**The look is changing to an oil painting.** On 2026-12-28 the owner gave pictures of Humankind and Age of Wonders: Planetfall as the example and said that the comic look may go. The new look comes in steps, and each needs its own approval:
+**The look is changing.** On 2026-12-28 the owner gave pictures of Humankind and Age of Wonders: Planetfall as the example and said that the comic look may go. The new look comes in steps, and each needs its own approval:
 
-1. Land, rock, light and water. Approved and built for Autumn steppe, see [Oil painting](#oil-painting). The owner has not judged the result yet.
+1. Land, rock, light and water. Approved and built for Autumn steppe with textures, see [Textured land](#textured-land). A first version as an oil painting was rejected.
 2. Shapes of cliffs, and dense forests.
 3. Fields with hedges, places, and subtle signs of coal and iron.
 4. Trains and buildings without ink. After this the comic look is removed.
@@ -72,20 +72,27 @@ Until then the rules for the comic look hold for everything that a step has not 
 - Trees differ in size, which the owner asked for on 2026-12-27. Forests have old parts with tall trees and young parts with low ones, about 110 m across, and neighbors differ too. Edges and clearings are mostly saplings with a few tall trees between them. On green mountains they get smaller and rarer towards the tree line.
 - The floor of a forest gets dark as the view gets wider, because the shadows between trees are lost there. It follows the same map as the trees, so forests stay dark masses with light clearings. Close views do not change.
 
-### Oil painting
+### Textured land
 
-![The old look at the left and the oil painting at the right](oil.jpg)
+![The edge of two countries, a farm, a meadow at a forest and table mountains](textures.jpg)
 
-- Strokes are visible, like those of concept art in oil. Large areas stay calm and lively strokes lie in groups.
-- Strokes follow the land: level on flat ground, down the slope on hills, upright on rock. On flat ground they are never bent, because they would look like hills.
-- Colors mix inside a stroke. Borders between grounds are crisp in some parts and lost in others.
-- Rock has planes with a warm light side and a cool dark side that meet in a crisp edge. There is no ink on it.
-- The sun is low and warm. Shade is blue-green, never gray or black. Blue haze lies over the far side of wide views.
-- Water is turquoise at the shore and blue-green in the deep, with a soft band of sand around it. The border still follows the rules of the game.
-- The world stays ruined. Rust and ruins stand out against brighter and greener land.
-- `V` switches between both looks, and `--look comic` starts with the old one. Ground of places, Rifts and old roads keep their old patterns for now, with softer edges.
+Approved by the owner on 2026-12-29, who also made the textures. It replaces the oil painting of 2026-12-28, which the owner rejected.
 
-`OilStrokes.cs` bakes one repeating picture of strokes. `oil.gdshaderinc` turns it along the land and gives it colors. `Painted` in `Palette.cs` holds them. Bare earth follows the chance of earth in the soil sheet softly instead of the splats, so it is the one place where the paint does not show exactly what `Surface.cs` says.
+- The land is made of painted textures with bumps, like in large games. Only Autumn steppe has them so far. `V` switches to the comic look, and `--look comic` starts with it.
+- The maps of the world decide what kind of ground a place has: dry meadow, green meadow, parched land, bare earth, forest, swamp, shore or stones.
+- Each kind is a **family** of textures: a main one, a companion in patches of some 30 m, and small accents. Accents fade out in wide views, so that the network stays readable.
+- **Countries** are large parts of the world whose open land has families of its own: golden steppe and green plains with turquoise patches. One country stretches over several regions. The map `country` decides where they lie. Forests, shores and rock are the same in both. Only the picture knows about countries.
+- **Textures never meet in a hard line.** Every border is wide and torn by noise of several sizes, and what stands higher in a texture shows first, so grass reaches between stones. From afar textures only fade into each other. The owner asked for this. Never blend with a cut-off.
+- Only the border of bare rock stays narrow, because nothing can be built there. The water line is exact.
+- Trees never stand on salt or bare earth. Swamps are patches of mud between wet meadows.
+- Most mountains are slate or limestone, each over a large area. Tables have level layers of red rock, volcanoes are basalt, and alpine summits have pale ash.
+- All textures lie in the same light. Red ones are toned down, because red means stop. Bumps on flat land stay small and never look like hills.
+- The sun is low and warm, and shade is blue. Blue haze lies over the far side of wide views. Water is turquoise at the shore and blue-green in the deep.
+- Ground of places, Rifts and old roads keep their old patterns for now, with softer edges.
+
+`terrain.gdshaderinc` chooses and mixes the textures for each pixel, so nothing is stored and every random world gets its own mix. `Terrain.cs` lists them with their size and tint and prepares them on a worker while the first world loads. The files are in `terrain/`. Bare earth follows the chance of earth in the soil sheet softly instead of the splats, so it is the one place where the picture does not show exactly what `Surface.cs` says.
+
+To add a texture, put `name.webp` and `name-tilt.webp` with 512 by 512 pixels in `terrain/`. The first holds the color and in alpha the height, with a middle of one half and a spread of 0.16. The second holds the normal map in red and green, with green up. Then add it at the same place in `Terrain.cs` and `terrain.gdshaderinc`. Large drawn shapes repeat visibly, so avoid them. `snow`, `ice`, `mineral-plain` and `anthracite` are not used yet.
 
 ### Hills and mountains
 
@@ -230,6 +237,7 @@ Do not bring these back without asking the owner.
 
 | Idea | Why it was rejected |
 | --- | --- |
+| Land as an oil painting with visible brush strokes | The owner rejected it on 2026-12-29 and chose textures instead |
 | Black spots for coal, solid red soil for iron and brick-like lines of old fields all over the land | Messy and far too strong. The owner rejected it on 2026-12-28 and wants something more subtle |
 | Ground of places that ends at a clear border with a thin line | It looked cut off |
 | Brush strokes on the ground that bend and flow | They looked like hills and valleys on flat land |
@@ -264,7 +272,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `shaders/paint.gdshader` | Two tones, materials and painted highlights |
 | `shaders/ink.gdshader`, `glint.gdshader` | Pen strokes and light strokes on metal |
 | `shaders/ground.gdshader`, `land.gdshaderinc` | The painted ground |
-| `shaders/oil.gdshaderinc`, `OilStrokes.cs` | The land as an oil painting |
+| `shaders/terrain.gdshaderinc`, `Terrain.cs`, `terrain/` | The land from textures |
 | `shaders/contact.gdshader`, `carried.gdshader` | Ambient occlusion of the map and of vehicles |
 | `shaders/brush.gdshaderinc` | Noise, paper grain and the light below clouds |
 | `shaders/haze.gdshader`, `wind.gdshaderinc` | Haze and wind |

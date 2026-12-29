@@ -1,9 +1,9 @@
 // Shared by everything that is painted. Colors stay in display space until the last step.
 global uniform bool layer_paint;
 global uniform bool layer_grain;
-// The land is an oil painting instead of a comic book, see oil.gdshaderinc.
-global uniform bool oil;
-// Direction towards the sun. It stands lower in the oil painting.
+// The land has textures instead of the paint of a comic book, see terrain.gdshaderinc.
+global uniform bool textured;
+// Direction towards the sun. It stands lower over textured land.
 global uniform vec3 sun;
 // Soft light: shadows of clouds, and haze. Sky is how strong clouds are. Sky.cs explains the others.
 global uniform float soft;
@@ -32,7 +32,7 @@ float noise(vec2 p) {
 // Paper grain fixed to the surface. Its cells double in size as the view moves away, so it always covers about a pixel.
 vec3 grained(vec3 c, vec2 p) {
 	// Paper belongs to the comic book.
-	if (!layer_grain || oil) return c;
+	if (!layer_grain || textured) return c;
 	vec2 w = fwidth(p);
 	float s = log2(max(max(w.x, w.y), 1e-5) * 1.5), a = exp2(-floor(s));
 	float g = mix(hash(floor(p * a)), hash(floor(p * a * 0.5)), fract(s)) - 0.5;
@@ -44,6 +44,6 @@ float open_sky(vec2 at) {
 	return smoothstep(0.32, 0.66, textureLod(clouds, at / 2048.0 - drift.xy, 0.0).r * 0.65 + textureLod(clouds, at / 1266.0 - drift.zw, 0.0).g * 0.35);
 }
 // The warm or cold tint of light.
-vec3 daylight(float open) { return soft > 0.0 ? mix(oil ? vec3(0.84, 0.90, 0.88) : vec3(0.72, 0.78, 0.92), oil ? vec3(1.12, 1.07, 0.96) : vec3(1.14, 1.09, 0.97), mix(0.5, open, sky)) : vec3(1.0); }
+vec3 daylight(float open) { return soft > 0.0 ? mix(textured ? vec3(0.84, 0.90, 0.88) : vec3(0.72, 0.78, 0.92), textured ? vec3(1.12, 1.07, 0.96) : vec3(1.14, 1.09, 0.97), mix(0.5, open, sky)) : vec3(1.0); }
 // Never brighter than white, or paint would glow.
 vec3 linear(vec3 c) { c = min(c, 1.0); return mix(c / 12.92, pow((max(c, 0.0) + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }

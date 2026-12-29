@@ -76,11 +76,13 @@ public static class WorldMaps
         Ruin = new("ruin", 2100),
         Concrete = new("concrete", 190, Ruin),
         Rubble = new("rubble", 60, Ruin),
+        // Large parts of the world whose open land has textures of its own. Each stretches over several regions. Only the picture reads it.
+        Country = new("country", 5200),
         // How hard the land is to cross on foot. PlaceGround.cs reads it, so it gives places their uneven shape.
         Footing = new("footing", 170);
 
     public static readonly IReadOnlyList<WorldMap> All =
-        [HighLand, Mountains, MountainPeaks, MountainMass, RollingLand, Rises, Impacts, Water, Coal, Iron, Oil, WetLand, Moisture, Fertile, Swamp, Sand, Reedbeds, TreeType, Clearings, TreeAge, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble, Footing];
+        [HighLand, Mountains, MountainPeaks, MountainMass, RollingLand, Rises, Impacts, Water, Coal, Iron, Oil, WetLand, Moisture, Fertile, Swamp, Sand, Reedbeds, TreeType, Clearings, TreeAge, Meadow, Flowers, FlowerColor, Ruin, Concrete, Rubble, Country, Footing];
 }
 
 // Smooth random fields. They use only basic arithmetic on doubles, which gives the same result on every machine.

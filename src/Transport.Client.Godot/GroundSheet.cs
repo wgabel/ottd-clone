@@ -108,6 +108,7 @@ internal partial class GroundSheet : MeshInstance3D
         void Set(string name, Image.Format format, byte[] data, int side = Side) =>
             paint.SetShaderParameter(name, ImageTexture.CreateFromImage(Image.CreateFromData(side, side, false, format, data)));
         Set("soil", Image.Format.Rgba8, sheet.Land.Soil);
+        Set("country", Image.Format.R8, sheet.Land.Country);
         Set("flowers", Image.Format.Rg8, sheet.Land.Flowers);
         static byte[] Bytes(float[] from)
         {
