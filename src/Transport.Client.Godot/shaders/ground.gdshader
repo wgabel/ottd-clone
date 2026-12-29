@@ -669,9 +669,9 @@ vec3 rocky(vec2 p, vec3 n, vec4 d, float calm, float metres, float wet, out vec3
 }
 
 uniform bool contours = true;
-// Neutral gray, and how much of the land a line covers.
-const vec3 CONTOUR_LINE = vec3(0.32);
-const float CONTOUR_COVER = 0.6;
+// How bright the neutral gray is, how much of the land a line covers, and half of the width of bold and thin lines in pixels on a
+// screen 1080 pixels high. Ink.cs holds the versions to choose from.
+uniform vec4 contour_look = vec4(0.28, 0.75, 1.15, 0.8);
 
 // Lines of equal height, from 0 to 1. A thin one every 2 m and a bold one every 10 m, always equally wide on the screen. They
 // show numbers, so nothing here is brushed. Land in a triangle is flat, so the distance to a line is exact.
@@ -694,7 +694,7 @@ float contoured(float metres, float screen) {
 		float along = abs(face.x) > abs(face.z) ? at.z : at.x, dash = exp2(ceil(log2(metres * sharp * 10.0)));
 		if (fract(along / dash) > 0.62) return 0.0;
 	}
-	return clamp((bold ? 0.9 : 0.6) * sharp - abs(at.y - height) / rise + 0.5, 0.0, 1.0) * seen;
+	return clamp((bold ? contour_look.z : contour_look.w) * sharp - abs(at.y - height) / rise + 0.5, 0.0, 1.0) * seen;
 }
 
 // Lines between regions, see RegionLines.cs. The frame holds the corner of the tiles and their pitch, and a pitch of 0 means no
@@ -851,8 +851,8 @@ void fragment() {
 	}
 	if (relief == 0.0 && contours && !rock && !dug) {
 		// The same color in light and shade.
-		float line = contoured(metres, VIEWPORT_SIZE.y) * CONTOUR_COVER;
-		vec3 pen = linear(CONTOUR_LINE);
+		float line = contoured(metres, VIEWPORT_SIZE.y) * contour_look.y;
+		vec3 pen = linear(vec3(contour_look.x));
 		lit = mix(lit, pen, line);
 		shade = mix(shade, pen, line);
 	}

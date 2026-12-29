@@ -216,7 +216,7 @@ The keys are shortcuts and never needed.
 | `P` | Perspective |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
-| `R`, `L`, `F1` to `F12`, `V` | The options from top to bottom. `V` switches between textured land and the comic book |
+| `R`, `L`, `F1` to `F12`, `V` | The options from top to bottom, except when contour lines show. `L` steps through versions of their look. `V` switches between textured land and the comic book |
 
 The meter in the lower left corner shows frames per second, the time for one frame and the time the graphics card needs for it.
 
@@ -376,7 +376,7 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 
 ![Contour lines on hills beside a railway](docs/contours.jpg)
 
-**Contour lines** are gray and show the height of the land you can build on. A thin line stands for every 2 m and a bold one for every 10 m. The closer they are, the steeper the land. Where thin lines are less than about 29 m apart, the land is steeper than the 7% that track may climb, so cross it at an angle or let the track cut into it. Dashed lines lie below the plain, in craters and ravines. The plain, rock, cuttings and banks have none. Wide views show only the bold lines. They show while you hold a tool. `L` or the options keep them on or off. `land show X Y` tells the exact height of one place in the terminal.
+**Contour lines** are gray and show the height of the land you can build on. A thin line stands for every 2 m and a bold one for every 10 m. The closer they are, the steeper the land. Where thin lines are less than about 29 m apart, the land is steeper than the 7% that track may climb, so cross it at an angle or let the track cut into it. Dashed lines lie below the plain, in craters and ravines. The plain, rock, cuttings and banks have none. Wide views show only the bold lines. They show while you hold a tool. The options keep them on or off. `L` steps through five versions of gray and width, and shows the lines if they are hidden. `land show X Y` tells the exact height of one place in the terminal.
 
 **Region lines** are pale and divide the land into its regions, which the terminal calls cells. Each place has a region of its own, and others are empty or a Rift. The sides are straight and the lines follow the hills. A Rift has a dark crack instead. Switch the lines with `F12` or in the options. `cell list` tells the corners in the terminal.
 
