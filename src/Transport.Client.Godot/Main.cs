@@ -1110,7 +1110,7 @@ public partial class Main : Node3D
             speed = TopBar.Speeds[key.Keycode - Key.Key1];
             paused = false;
         }
-        else if (options.FirstOrDefault(o => o.Key == key.Keycode) is { } option) Step(option);
+        else if (options.FirstOrDefault(o => o.Key != Key.None && o.Key == key.Keycode) is { } option) Step(option);
         else return false;
         Refresh();
         return true;
@@ -1124,7 +1124,8 @@ public partial class Main : Node3D
         return
         [
             new("Railway", Key.R, "Hide the railway to see the land", () => showRails ? "shown" : "hidden", () => { Take(null); showRails = !showRails; }),
-            new("Contour lines", Key.L, "Lines of equal height, thin every 2 m and bold every 10 m. Dashed ones lie below the plain", () => Ink.Contours, Ink.NextContours),
+            new("Contour lines", Key.None, "Lines of equal height, thin every 2 m and bold every 10 m. Dashed ones lie below the plain", () => Ink.Contours, Ink.NextContours),
+            new("Contour look", Key.L, "Versions of the lines to compare. Shows the lines if they are hidden", () => Ink.ContourLook, Ink.NextContourLook),
             new("Paint", Key.F1, "Brush marks, patches, flowers, rubble and water plants", () => Is(Ink.Shows(0)), () => { Ink.Toggle(0); scenery.Sharpen(); }),
             Layer("Ambient occlusion", Key.F2, 1, "Dark corners. Turn it off first if the game runs slowly"),
             new("Ink outlines", Key.F3, "Strength of the pen strokes", () => Ink.Outline, () => Ink.NextOutline()),

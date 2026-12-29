@@ -118,9 +118,9 @@ Approved by the owner on 2026-12-26.
 - They are information and not decoration: thin, evenly wide on the screen and never painterly. They are the one exception to the rules for ink, so they have no gaps, no bends and no brushed edges. They bend only where the triangles of the rules do.
 - A thin line stands for every 2 m of height and a bold one for every 10 m. Dashed lines lie below the plain. The edge of a hollow has a line 10 cm below the plain.
 - The plain, bare rock, water, cuttings and banks have none.
-- They are neutral gray, the same in every map style and in light and shade, and the land shows through. The owner found the first ones, almost black and opaque, too strong on 2026-12-29, and then asked for the gray a little stronger and wider. Track, trains and signals lie over them.
+- They are neutral gray, the same in every map style and in light and shade, and the land shows through. The owner found the first ones, almost black and opaque, too strong on 2026-12-29, and then asked for the gray a little stronger and wider. `L` steps through five versions in `Ink.cs`, so that the owner can choose one. Track, trains and signals lie over them.
 - Wide views lose the thin lines first. Thin lines also fade where they would run into each other.
-- They show only while the player holds a tool, and in workshops. The owner approved this on 2026-12-28. `L` and the options also keep them on or off. `contoured` in `ground.gdshader` draws them from the height of the land.
+- They show only while the player holds a tool, and in workshops. The owner approved this on 2026-12-28. The options also keep them on or off. `contoured` in `ground.gdshader` draws them from the height of the land.
 
 ### Region lines
 

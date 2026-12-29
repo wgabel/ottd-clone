@@ -17,7 +17,7 @@ internal partial class OptionPanel : PopupWindow
         {
             var row = new HBoxContainer();
             row.AddChild(new Label { Text = option.Name, CustomMinimumSize = new(150, 0) });
-            var button = Ui.Button("", $"{option.Hint} ({option.Key})", 190, () => step(option));
+            var button = Ui.Button("", option.Key == Key.None ? option.Hint : $"{option.Hint} ({option.Key})", 190, () => step(option));
             // Long names of a map must not widen the panel.
             button.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             row.AddChild(button);
