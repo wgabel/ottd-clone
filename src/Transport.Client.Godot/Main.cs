@@ -65,6 +65,16 @@ public partial class Main : Node3D
     private static readonly float Steep = MathF.Atan2(140, 124), Shallow = Mathf.DegToRad(30), MostLean = Mathf.DegToRad(10);
     private float Pitch => Mathf.Lerp(Shallow, Steep, Mathf.Clamp(MathF.Log(zoom / Closest) / MathF.Log(SteepFrom / Closest), 0, 1)) + lean;
     private Vector3 focus;
+    // A trial. With perspective far things look smaller. The angle from the top to the bottom of the picture is 30 degrees, so its top
+    // still looks down in the lowest view.
+    private bool perspective;
+    private const float FieldOfView = 30;
+    // How many metres away the camera stands with perspective for every metre that the view is high in its middle.
+    private static readonly float Apart = 0.5f / MathF.Tan(Mathf.DegToRad(FieldOfView / 2));
+    // How high the land in the middle of the picture is and how far one can see. Both only matter with perspective.
+    private float level, reach;
+    // How high the land is that the player drags.
+    private float grabbed;
     // Where Home leads, as a place and the height of the view.
     private static readonly (int X, int Y, float Size) Crossing = (0, 0, 65);
     private (int X, int Y, float Size) opening = Crossing;
@@ -320,7 +330,10 @@ public partial class Main : Node3D
         if (!ReferenceEquals(rails.Map, railway.Map) || rails.Shown != showRails)
             rails = (railway.Map, showRails, showRails ? [.. Scenery.Of(railway)] : []);
         var size = GetViewport().GetVisibleRect().Size;
-        var corners = new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(Ground).Select(p => new Vector2(p.X, p.Z)).ToArray();
+        Vector2[] pixels = [Vector2.Zero, new(size.X, 0), new(0, size.Y), size];
+        var corners = pixels.Select(p => Ground(p)).Select(p => new Vector2(p.X, p.Z)).ToArray();
+        // With perspective everything in the picture stands between the camera and the farthest land. Haze hides the rest.
+        if (perspective) corners = [new(camera.Position.X, camera.Position.Z), .. pixels.SelectMany(p => new[] { Ground(p, 0, true), Ground(p, Land.Lowest, true) }).Select(p => new Vector2(p.X, p.Z))];
         var view = new Rect2(corners[0], Vector2.Zero);
         foreach (var corner in corners) view = view.Expand(corner);
         // Trees just outside the picture still cast shadows into it.
@@ -332,7 +345,7 @@ public partial class Main : Node3D
         if (skyline?.Land != Land) skyline = new(Land);
         Rect2 Reaching(Vector2 lean) => zoom > SceneryTiles.Widest ? view.Merge(new(view.Position + lean * Land.Highest, view.Size)) : skyline.Around(view, lean);
         // Craters above the picture reach down into it.
-        var seen = Reaching(Toward).Merge(new(view.Position + Toward * Land.Lowest, view.Size));
+        var seen = perspective ? view : Reaching(Toward).Merge(new(view.Position + Toward * Land.Lowest, view.Size));
         view = seen.Merge(Reaching(sunny));
         scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, Around, view, seen, wait, workshop?.Gullies);
     }
@@ -376,7 +389,7 @@ public partial class Main : Node3D
         pausePanel.Visible = paused && workshop == null;
         cards.Display(railway.Industry);
         var size = GetViewport().GetVisibleRect().Size;
-        minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(Ground).Select(p => new Vector2(p.X, p.Z))]);
+        minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(p => Ground(p, 0, true)).Select(p => new Vector2(p.X, p.Z))]);
         minimap.Avoid(bar);
         scale.Display(zoom / size.Y);
         bar.Display(tool, laying, twice, brush, Full, railway.Industry.Contracts.Count(c => c.Stage == ContractStage.Offered), contracts.Open, railway.Tracks.Length > 0, trains);
@@ -523,6 +536,13 @@ public partial class Main : Node3D
     // Puts a place on the land into the middle of the picture. The focus lies on the plain below it.
     private void Face(double x, double y)
     {
+        level = Mathf.Max(0, LandHeight(x, y));
+        Centre(x, y);
+    }
+
+    // The same without changing how far away the camera is, so that nothing jumps while the camera turns.
+    private void Centre(double x, double y)
+    {
         pivot = null;
         var down = Toward * LandHeight(x, y);
         focus = new((float)x - down.X, 0, (float)y - down.Y);
@@ -551,6 +571,9 @@ public partial class Main : Node3D
     private void PlaceCamera()
     {
         (top, low) = (scenery.Top, scenery.Low);
+        sun.ShadowEnabled = zoom <= 800;
+        if (perspective) { PlaceNear(); return; }
+        (camera.Projection, sun.DirectionalShadowMode) = (Camera3D.ProjectionType.Orthogonal, DirectionalLight3D.ShadowMode.Orthogonal);
         // Back away at wide orthographic zoom so the near plane stays above the ground and the mountains.
         // The lower the camera, the farther away it has to stand. Things up to 30 m high fit below the near plane.
         float half = zoom * 0.51f / MathF.Tan(Pitch), rise = top / Away.Y, things = 30 / Away.Y;
@@ -564,7 +587,41 @@ public partial class Main : Node3D
         // Nothing else is as far away as the plain is moved.
         if (low < 0) camera.Far *= 2;
         Ink.MovePlain(low < 0 ? far : 0);
-        sun.ShadowEnabled = zoom <= 800;
+    }
+
+    // With perspective the camera stands close to the land in the middle of the picture, and never inside a mountain.
+    private void PlaceNear()
+    {
+        const float clear = 8;
+        var middle = focus + new Vector3(Toward.X, 1, Toward.Y) * level;
+        var at = middle + Away * (zoom * Apart);
+        for (int i = 0; i < 40 && (float)Land.At(at.X, at.Z).Height + clear - at.Y is > 0 and var missing; i++) at += Away * (missing / Away.Y + 0.01f);
+        (camera.Projection, camera.Fov, camera.Position) = (Camera3D.ProjectionType.Perspective, FieldOfView, at);
+        camera.LookAt(at - Away);
+        float away = at.DistanceTo(middle), half = Mathf.DegToRad(FieldOfView / 2);
+        reach = Mathf.Max(900, 3 * away);
+        camera.Near = zoom * Apart * 0.08f;
+        // The plain moves behind everything else here too, but by a factor, so that it looks the same. Its closest part must get out of reach.
+        float closest = at.Y / MathF.Sin(Pitch + half) * MathF.Cos(half), times = low < 0 ? Mathf.Max(1, 1.1f * reach / closest) : 1;
+        camera.Far = reach * times;
+        sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits;
+        sun.DirectionalShadowMaxDistance = Mathf.Min(reach, 4 * away);
+        Ink.MovePlain(reach, times, away);
+    }
+
+    // The land in the middle of the picture stays there and keeps its size.
+    private void TogglePerspective()
+    {
+        var at = Middle;
+        if (perspective)
+            zoom = Mathf.Clamp(camera.Position.DistanceTo(new(at.X, LandHeight(at.X, at.Y), at.Y)) / Apart, Closest, Widest);
+        perspective = !perspective;
+        float was = TrainModels.Fine(1);
+        TrainModels.Flat = !perspective;
+        Face(at.X, at.Y);
+        PositionCamera();
+        float times = perspective ? TrainModels.Fine(1) : 1 / was;
+        foreach (var label in FindChildren("*", nameof(Label3D), true, false).OfType<Label3D>()) if (label.FixedSize) label.PixelSize *= times;
     }
 
     private BuildPoint GroundPoint(Vector2 pixel)
@@ -1012,21 +1069,35 @@ public partial class Main : Node3D
         var plain = Ground(pixel);
         int high = Land.Highest;
         if (high == 0 && Land.Lowest == 0) return new(plain.X, plain.Z);
-        var start = new Vector2(plain.X, plain.Z) + Toward * high;
+        // How far the line of sight goes sideways for every metre that it goes up. It begins at the camera if land is higher than that.
+        var sight = Sight(pixel);
+        var lean = new Vector2(sight.X, sight.Z) / sight.Y;
+        float from = perspective ? Mathf.Min(high, camera.Position.Y) : high;
+        var start = new Vector2(plain.X, plain.Z) + lean * from;
         // Craters lie below the plain. There the line goes on behind it.
-        var line = new Rect2(plain.X, plain.Z, 0, 0).Expand(start).Expand(new Vector2(plain.X, plain.Z) + Toward * Land.Lowest).Grow((float)Earthworks.Notice);
+        var line = new Rect2(plain.X, plain.Z, 0, 0).Expand(start).Expand(new Vector2(plain.X, plain.Z) + lean * Land.Lowest).Grow((float)Earthworks.Notice);
         var near = Scenery.Of(railway).Where(t => t.Path.Within(line.GetCenter().X, line.GetCenter().Y, line.Size.Length() / 2));
-        var (x, y) = new Earthworks(Land, [.. near], workshop?.Gullies, Around.Near(new((int)line.Position.X, (int)line.Position.Y, (int)line.End.X, (int)line.End.Y))).Hit(start.X, start.Y, high, -Toward.X, -Toward.Y);
+        var (x, y) = new Earthworks(Land, [.. near], workshop?.Gullies, Around.Near(new((int)line.Position.X, (int)line.Position.Y, (int)line.End.X, (int)line.End.Y))).Hit(start.X, start.Y, from, -lean.X, -lean.Y);
         return new((float)x, (float)y);
     }
 
     private float LandHeight(double x, double y) => (float)new Earthworks(Land, [.. Scenery.Of(railway).Where(t => t.Path.Within(x, y, Earthworks.Notice))], workshop?.Gullies, Around.Near(new((int)x, (int)y, (int)x + 1, (int)y + 1))).At(x, y).Height;
 
-    private Vector3 Ground(Vector2 pixel)
+    // The way of the line of sight. It always leads down, also for a pointer above the window.
+    private Vector3 Sight(Vector2 pixel)
     {
-        Vector3 origin = camera.ProjectRayOrigin(pixel);
-        Vector3 ray = camera.ProjectRayNormal(pixel);
-        return origin - ray * (origin.Y / ray.Y);
+        var ray = camera.ProjectRayNormal(pixel);
+        return ray with { Y = Mathf.Min(ray.Y, -0.02f) };
+    }
+
+    // Where the line of sight comes to a height, which is that of the plain if none is given. Seen stops it where the haze is closed.
+    private Vector3 Ground(Vector2 pixel, float height = 0, bool seen = false)
+    {
+        Vector3 origin = camera.ProjectRayOrigin(pixel), ray = Sight(pixel);
+        float far = (origin.Y - height) / -ray.Y;
+        // Nothing is seen behind the camera.
+        if (perspective) far = Mathf.Clamp(far, 0, seen ? reach * 1.2f : float.MaxValue);
+        return origin + ray * far;
     }
 
     // These work the same while building.
@@ -1067,7 +1138,8 @@ public partial class Main : Node3D
             new("Rifts", Key.F11, "The torn ground and the weather of Rifts", () => rifts.Shown, () => rifts.Next()),
             new("Regions", Key.F12, "Lines between the regions of the land. Each place has a region of its own", () => Is(Ink.Regions), Ink.ToggleRegions),
             new("Look", Key.V, "The land with painted textures or as a comic book. Only Autumn steppe has textures so far",
-                () => Ink.Textured ? "textures" : textured ? "comic book, no textures yet" : "comic book", () => { textured = !textured; Tint(); })
+                () => Ink.Textured ? "textures" : textured ? "comic book, no textures yet" : "comic book", () => { textured = !textured; Tint(); }),
+            new("Perspective", Key.P, "A trial. Far things look smaller. The scale is then right only across the middle of the picture", () => Is(perspective), TogglePerspective)
         ];
     }
 
@@ -1110,6 +1182,7 @@ public partial class Main : Node3D
             // The button went up where the game could not see it.
             if (!motion.ButtonMask.HasFlag(held.Button switch { MouseButton.Left => MouseButtonMask.Left, MouseButton.Right => MouseButtonMask.Right, _ => MouseButtonMask.Middle })) { grip = null; return; }
             if (!held.Dragged && held.From.DistanceTo(motion.Position) < DragFrom) return;
+            if (!held.Dragged && perspective && OnLand(held.From) is var land) grabbed = LandHeight(land.X, land.Y);
             grip = held with { Last = motion.Position, Dragged = true };
             // The land must stay still while the left button works on it.
             if (held.Button != MouseButton.Right || (cut == null && stroke == null)) DragCamera(held.Button, held.Last, motion.Position);
@@ -1145,7 +1218,7 @@ public partial class Main : Node3D
             return;
         }
         pivot = null;
-        focus += Ground(from) - Ground(to);
+        focus += Ground(from, grabbed) - Ground(to, grabbed);
         PositionCamera();
     }
 
@@ -1154,7 +1227,7 @@ public partial class Main : Node3D
     {
         yaw += turn;
         lean = Mathf.Clamp(lean + raise, -MostLean, MostLean);
-        Face(at.X, at.Y);
+        Centre(at.X, at.Y);
         PositionCamera();
     }
 
@@ -1164,11 +1237,12 @@ public partial class Main : Node3D
         if (next == zoom) return;
         var at = OnLand(pixel);
         float height = LandHeight(at.X, at.Y);
-        Vector3 Below() => new(at.X - Toward.X * height, 0, at.Y - Toward.Y * height);
-        var apart = Ground(pixel) - Below();
+        var before = Ground(pixel, height);
+        // With perspective the camera comes closer to the land in the middle, step by step.
+        if (perspective && Middle is var middle) level = Mathf.Lerp(level, Mathf.Max(0, LandHeight(middle.X, middle.Y)), 0.3f);
         zoom = next;
         PositionCamera();
-        focus += Below() + apart - Ground(pixel);
+        focus += before - Ground(pixel, height);
         pivot = null;
         PositionCamera();
     }

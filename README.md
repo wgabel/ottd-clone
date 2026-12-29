@@ -187,7 +187,7 @@ Click a tool again or right click the land to put it down. Each block has its ow
 | Undo | Removes the latest track, or the last piece of it that is left. Remove the signals and depots on it first. |
 | New, open, save | A new game asks for a second click. The terminal uses the same files. |
 | Report a problem | Writes a file with your game, why each train stands, your last 200 actions and errors of the program, and opens its folder. Nothing is sent. Folder names are left out. Send the file to whoever looks into the problem. |
-| Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. A map style is only a preview. |
+| Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. A map style is only a preview. **Perspective** is a trial that makes far things look smaller. |
 
 | Mouse | Action |
 | --- | --- |
@@ -213,6 +213,7 @@ The keys are shortcuts and never needed.
 | `Esc` | Right click |
 | `C` | Contracts |
 | `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
+| `P` | Perspective |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
 | `R`, `L`, `F1` to `F12`, `V` | The options from top to bottom. `V` switches between textured land and the comic book |

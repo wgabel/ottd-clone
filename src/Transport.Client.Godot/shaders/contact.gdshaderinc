@@ -7,11 +7,14 @@ uniform sampler2D dabs : repeat_enable, filter_nearest;
 uniform float span;
 // Land below the plain lies in front of the plain, which ground.gdshader moves this far away. 0 without such land.
 global uniform float behind;
+// With perspective the plain is so many times as far away instead, and behind is where the haze closes.
+global uniform float apart;
 
 vec3 place(vec2 uv, mat4 back) {
 	vec4 v = back * vec4(uv * 2.0 - 1.0, textureLod(depth, uv, 0.0).r, 1.0);
 	vec3 p = v.xyz / v.w;
-	if (behind > 0.0 && p.z < -behind) p.z += behind;
+	if (back[2][3] != 0.0) { if (apart > 1.0 && p.z < -behind) p /= apart; }
+	else if (behind > 0.0 && p.z < -behind) p.z += behind;
 	return p;
 }
 
@@ -19,7 +22,7 @@ vec3 place(vec2 uv, mat4 back) {
 vec3 contact(vec3 p, vec3 n, vec2 uv, vec2 px, vec2 q, mat4 project, mat4 back) {
 	const float R = 3.4;
 	const int COUNT = 18;
-	float pixels = abs(project[1][1]) * 0.5 / px.y, wide = R * pixels;
+	float pixels = abs(project[1][1]) * 0.5 / px.y / (project[3][3] == 0.0 ? max(-p.z, 0.1) : 1.0), wide = R * pixels;
 	// Too small to see from high above.
 	if (wide <= 5.0) return vec3(1.0);
 	// Every dab looks around in its own direction, so the shade gets brushed edges instead of screen noise.
