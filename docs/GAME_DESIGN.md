@@ -702,7 +702,7 @@ Cards come only from completed contracts and from cities. Each is dragged onto i
 
 ## 4. Railway traffic
 
-Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and trains are [implemented](ROADMAP.md#traffic-model). Freight yards and repeating routes are part of [sprint 1](ROADMAP.md#sprint-1). Full orders, wreckage and the game log are not implemented. The block and signal principles follow OpenTTD.
+Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and trains are [implemented](ROADMAP.md#traffic-model). Freight yards and repeating routes are part of [sprint 1](ROADMAP.md#sprint-1). Full orders, wreckage and the game log are not implemented.
 
 ### Trains and depots
 
