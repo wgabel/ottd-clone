@@ -260,7 +260,7 @@ The owner asked for one uniform interface on 2026-12-26, gave mockups for it and
 - A window is light paper that fades into the land until nothing is left. It has a large picture at the left and its words at the right. It does not follow the place it is about.
 - Text in windows has distinct kinds: a large serif name, a spaced narrow line below it, narrow text for facts and serif italics for remarks.
 - The panel of a place that makes goods has little text: a block for production and one for what it needs. Each good has its amount, its change in a day and a bar. The numbers of places are not shown. The owner asked for this on 2026-12-28.
-- The middle of the bar at the top is art deco linework in copper on navy: bars with goods on both sides of a round plate for the city, with its title, its level, a half ring for its growth and five small circles for levels. The owner designed it in steps and asked for it on 2026-12-30.
+- The middle of the bar at the top is art deco linework in copper on navy: bars with goods on both sides of a round plate for the city, with its title, its level, a half ring for its growth and five small circles for levels. All of it stands on dark ground that hangs from the bar, because the land behind it can have any color. The owner designed it in steps on 2026-12-30 and rejected a first version with thin lines and circles that floated over the land.
 - The rest of the bar at the top is a light gray strip with small icons and small text. The one at the bottom is dark mist without an edge.
 - The pictures of windows in `pictures/` are placeholders, cut from the mockups. Animated smoke is paused.
 

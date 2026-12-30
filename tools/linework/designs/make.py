@@ -240,36 +240,39 @@ def city():
     "Progress" is the full ring, of which the game draws a part from the left. Each level has a "Lit" layer. The hidden
     layers in "Places" say where the game writes and what the player can click.
     """
-    dark, plate, dim = "#10141f", "#1b2233", "#5a4038"
-    r, ring, orbit, level = 62, 76, 99, 2
-    top, bottom = -28, 0
-    disc = [circle("Disc", 0, 0, r, fill=True, fcolor=dark, width=3), circle("Inner rim", 0, 0, r - 5, width=1)]
-    rays = group("Rays", *[line(f"Ray {a}", polar(0, 0, 38, 270 + a), polar(0, 0, r - 8, 270 + a), width=1, color=dim) for a in range(-48, 49, 8)])
+    dark, plate, dim, empty = "#10141f", "#1b2233", "#5a4038", "#2c3448"
+    # The middle of all circles lies on the lower edge of the plate, so the ring is exactly one half.
+    cy, r, ring, orbit, back, level = -9, 53, 58, 71, 80, 2
+    top, bottom = -35, cy
+    m = (top + bottom) / 2
+    # Everything stands on dark ground, because the land behind it can have any color.
+    ground = shape("Ground", *arc(0, cy, back, 0, 180), fill=True, fcolor=dark, width=2)
+    disc = [circle("Disc", 0, cy, r, fill=True, fcolor=dark, width=3), circle("Inner rim", 0, cy, r - 4.5, width=1)]
+    rays = group("Rays", *[line(f"Ray {a}", polar(0, cy, 32, 270 + a), polar(0, cy, r - 7, 270 + a), width=1, color=dim) for a in range(-48, 49, 12)])
     towers = []
-    for k, (a, b, y) in enumerate([(25, 34, -37), (16, 25, -43), (7, 16, -48)]):
+    for k, (a, b, y) in enumerate([(21, 29, -41), (13, 21, -45), (5.5, 13, -49)]):
         towers.append(solid(f"Tower {k + 1}", (a, top), (a, y), (b, y), (b, top), color=dark, fcolor=COPPER))
     skyline = group("Skyline", both(group("Towers", towers)),
-                    solid("Main tower", (-7, top), (-7, -50), (-3, -50), (0, -56), (3, -50), (7, -50), (7, top), color=dark, fcolor=LIGHT))
-    base = arc(0, 0, ring, 180, 0)
-    progress = group("Progress ring", line("Track edge", *base, width=11), line("Track", *base, width=8, color=dark),
-                     line("Progress", *base, width=6, color=COPPER, grad=True, color2="#f3cdb4", dir="along"),
-                     *[line(f"Mark {n}", polar(0, 0, ring - 4, a), polar(0, 0, ring + 4, a), width=1) for n, a in ((25, 135), (50, 90), (75, 45))])
+                    solid("Main tower", (-5.5, top), (-5.5, -51), (-2.5, -51), (0, -56), (2.5, -51), (5.5, -51), (5.5, top), color=dark, fcolor=LIGHT))
+    base = arc(0, cy, ring, 180, 0)
+    progress = group("Progress ring", line("Track", *base, width=7.5, color=empty),
+                     line("Progress", *base, width=7.5, color=LIGHT, grad=True, color2="#fbe6d6", dir="along"),
+                     *[line(f"Mark {n}", polar(0, cy, ring - 4, a), polar(0, cy, ring + 4, a), width=1.5, color=dark) for n, a in ((25, 135), (50, 90), (75, 45))],
+                     line("Track edge", *arc(0, cy, ring + 4.5, 180, 0), width=1.5))
     beads = []
     for k in range(5):
-        x, y = polar(0, 0, orbit, 90 + 17 * (2 - k))
+        x, y = polar(0, cy, orbit, 90 + 21 * (2 - k))
         # The file shows level 2 as an example.
-        lit = circle("Lit", x, y, 3.5, fill=True, width=1, color=LIGHT)
-        beads.append(group(f"Level {k + 1}", circle("Rim", x, y, 6.5, fill=True, fcolor=dark, width=1.5), lit if k < level else {**lit, "hidden": True}))
+        lit = circle("Lit", x, y, 3, fill=True, width=1, color=LIGHT)
+        beads.append(group(f"Level {k + 1}", circle("Rim", x, y, 5.2, fill=True, fcolor=empty, width=1.5), lit if k < level else {**lit, "hidden": True}))
     name = group("Name plate",
-                 shape("Plate", (-118, top), (118, top), (132, (top + bottom) / 2), (118, bottom), (-118, bottom), (-132, (top + bottom) / 2),
-                       fill=True, fcolor=plate),
-                 shape("Plate line", (-116, top + 4), (116, top + 4), (126, (top + bottom) / 2), (116, bottom - 4), (-116, bottom - 4), (-126, (top + bottom) / 2),
-                       width=1, color=dim))
-    m = (top + bottom) / 2
-    side = group("Wing", line("Axis", (132, m), (196, m), dots="end", dot=6),
-                 line("Upper rail", (128, m - 8), (176, m - 8), dots="end", dot=4, width=1), line("Lower rail", (128, m + 8), (176, m + 8), dots="end", dot=4, width=1),
-                 solid("Diamond", *diamond(146, m, 5, 5)),
-                 line("Bow", *arc(0, 0, orbit, 90 - 17 * 2 - 7, 12), dots="end", dot=5, width=1.5))
+                 shape("Plate", (-118, top), (118, top), (131, m), (118, bottom), (-118, bottom), (-131, m), fill=True, fcolor=plate),
+                 shape("Plate line", (-116, top + 4), (116, top + 4), (125, m), (116, bottom - 4), (-116, bottom - 4), (-125, m), width=1, color=dim))
+    # A thin dark bar joins the plate with the bar at the top.
+    side = group("Wing", shape("Wing ground", (110, top), (262, top), (249, m), (110, m), fill=True, fcolor=dark, width=1.5),
+                 line("Axis", (131, top + 6.5), (240, top + 6.5), dots="end", dot=5, width=1.5),
+                 solid("Diamond", *diamond(146, top + 6.5, 4, 4)),
+                 solid("End diamond", *diamond(*polar(0, cy, orbit, 26), 3.5, 3.5)))
     # The bars with goods, behind the disc. The game writes the amount to the right of each picture
     high, low, start, end = -61, -35, 58, 383
     middle = (high + low) / 2
@@ -285,8 +288,8 @@ def city():
 
     places = group("Places", *[place(k, -end + 65 * n, high + 1, -end + 65 * n + 65, low - 1) for n, k in enumerate(["Food", "Lumber", "Clay", "Coal", "Iron"])],
                    *[place(k, start + a, high + 1, start + b, low - 1) for k, a, b in (("Bricks", 0, 68), ("Steel", 68, 136), ("Energy", 136, end - start))],
-                   place("Title", -118, top, 118, bottom), place("Level", -44, bottom, 44, 54), place("City", -r, -r, r, r))
-    save("city-indicator", both(rail), left, right, both(side), progress, group("Medallion", disc, rays, skyline), name, group("Levels", *beads), places, folder=GAME)
+                   place("Title", -118, top, 118, bottom), place("Level", -40, bottom, 40, cy + r - 6), place("City", -back, cy - back, back, cy + back))
+    save("city-indicator", ground, both(rail), left, right, both(side), group("Medallion", disc, rays, skyline), progress, name, group("Levels", *beads), places, folder=GAME)
 
 
 for design in (fan, hexagon, sunrise, chevron, frame, city):
