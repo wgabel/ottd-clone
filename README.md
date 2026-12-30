@@ -165,6 +165,10 @@ The keys are shortcuts and never needed.
 | `F1` | The look: textures or comic book |
 | `R`, `L`, `F2`, `F5` to `F7`, `F9`, `F12` | The other options from top to bottom, except when contour lines show. `L` steps through versions of their look |
 
+The meter in the lower left corner shows frames per second, the time for one frame and the time the graphics card needs for it.
+
+Each lamp on a signal hangs on the side of the block it describes. Green means free. The number above a train turns orange while it waits and red after a crash or when it has no way.
+
 ### Plan view
 
 The camera moves straight above the land and the picture becomes a drawing. The game goes on as before, and nothing about the view is saved. Click the button again or press `V` to go back.
@@ -176,10 +180,6 @@ The camera moves straight above the land and the picture becomes a drawing. The 
 - Nothing can be built on blue water and gray rock.
 
 All tools and clicks work as usual. The view has the same direction as the small map and does not turn. Region lines and perspective wait until you go back.
-
-The meter in the lower left corner shows frames per second, the time for one frame and the time the graphics card needs for it.
-
-Each lamp on a signal hangs on the side of the block it describes. Green means free. The number above a train turns orange while it waits and red after a crash or when it has no way.
 
 ## Play from the terminal
 
