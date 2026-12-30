@@ -114,6 +114,7 @@ h2{font-size:20px;font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
   <div class="r"><label for="join">Corners</label><select id="join" data-k="join"><option value="miter">Sharp</option><option value="bevel">Cut</option><option value="round">Round</option></select></div>
   <div class="r"><label for="dots">End dots</label><select id="dots" data-k="dots"><option value="none">None</option><option value="start">At the start</option><option value="end">At the end</option><option value="both">At both ends</option></select></div>
   <div class="r" id="gDot"><label for="dot">Dot size</label><input id="dot" type="range" min="1" max="40" step=".5" data-k="dot"><input type="number" min="0.5" max="250" step="any" data-k="dot" aria-label="Dot size"></div>
+  <div class="sub" id="gJoin"><button id="join1" title="Makes one line of the chosen lines when their ends meet">Join lines</button></div>
   <div class="sub" id="gLine">
    <div class="r"><label for="closed">Closed shape</label><input class="one" id="closed" type="checkbox"></div>
    <div class="r" id="gPt"><span>Point</span><span class="one"><label>X <input id="px" type="number" step="any"></label> <label>Y <input id="py" type="number" step="any"></label></span></div>
@@ -397,6 +398,8 @@ function frame(){
  if(path||mouse&&(at0&&(at0.t==='empty'||at0.t==='point'&&!chosen(at0)))){
   for(const p of path?[...path,...(mouse?[target()]:[])]:[at0.t==='point'?at0.n.line.pts[at0.i]:target()]){const s=toS(p);g.beginPath();g.arc(s.x,s.y,at0?.t==='point'?7:4.5,0,7);g.fillStyle=SEL;g.strokeStyle='#10252d';g.lineWidth=1.5;g.fill();g.stroke()}
  }
+ // Where lines could not be joined
+ for(const p of marks){const s=toS(p);g.beginPath();g.arc(s.x,s.y,9,0,7);g.strokeStyle='#ff4a3d';g.lineWidth=2.5;g.stroke()}
  hint();
 }
 function handles(l){
@@ -412,7 +415,7 @@ function hint(){
  else if(h&&h.t==='point')t=chosen(h)?'Drag to move the point':'Click to select the point. Drag to draw a line from it';
  else if(h&&h.t==='handle')t='Drag to bend the line';
  else if(h&&h.t==='line')t=sel.has(h.n.id)?'Drag to move. Ctrl-drag copies. Double-click adds a point':'Click to select. Drag to move, Ctrl-drag to copy';
- else t='Click where a line starts. A right click deselects, a right drag moves the view';
+ else t=sel.size?'Shift-click more lines to select them together. A right click deselects':'Click where a line starts. A right click deselects, a right drag moves the view';
  $('hint').textContent=(p?num(p.x)+', '+num(p.y)+'   ':'')+t;
 }
 function resize(){
@@ -509,6 +512,7 @@ cv.addEventListener('pointerdown',e=>{
  // A click selects this point and a drag draws a line from it
  if(h&&h.t==='point'){drag={t:'pick',pick:h,...at1};return}
  const under1=hits(w);
+ if(!under1.length&&e.shiftKey&&sel.size)return;
  if(!under1.length){begin(target());drag={t:'draw',...at1};return refresh()}
  if(e.shiftKey){choose(under1[0].id,true);return refresh()}
  // A chosen line below others stays the one that is dragged. A click without a drag takes the front one
@@ -575,17 +579,20 @@ cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientR
 cv.addEventListener('dblclick',e=>{
  const n=single(),w=toW(e);if(start||!n||e.button||handleAt(w))return;
  const l=n.line,q=nearest(l,w);if(q.d>Math.max(l.width/2+l.border,7/view.z))return;
- const twins=images([n]),s=seg(l,q.k),a=s.a,b=s.b;let p;
+ const twins=images([n]);split(l,q.k,q.t);reshape(twins);pt={i:q.k+1,k:'p'};commit();refresh();
+});
+// Adds a point to piece k of a line without changing the shape of the line
+function split(l,k,t){
+ const s=seg(l,k),a=s.a,b=s.b;let p;
  if(s.line){
-  p={...bez(s,q.t),i:null,o:null};
+  p={...bez(s,t),i:null,o:null};
   const g=snapped(p);if(nearest(l,g).d<1e-6)Object.assign(p,g);
  }else{
-  // Split the curve so that its shape stays the same
-  const t=q.t,ab=mixP(a,s.c,t),bc=mixP(s.c,s.d,t),cd=mixP(s.d,b,t),x=mixP(ab,bc,t),y=mixP(bc,cd,t),m=mixP(x,y,t),rel=(u,v)=>P(u.x-v.x,u.y-v.y);
+  const ab=mixP(a,s.c,t),bc=mixP(s.c,s.d,t),cd=mixP(s.d,b,t),x=mixP(ab,bc,t),y=mixP(bc,cd,t),m=mixP(x,y,t),rel=(u,v)=>P(u.x-v.x,u.y-v.y);
   a.o=rel(ab,a);b.i=rel(cd,b);p={...m,i:rel(x,m),o:rel(y,m)};
  }
- l.pts.splice(q.k+1,0,p);reshape(twins);pt={i:q.k+1,k:'p'};commit();refresh();
-});
+ l.pts.splice(k+1,0,p);
+}
 function movePoint(l,p,smooth){
  const a=l.pts[pt.i];
  if(pt.k==='p'){a.x=p.x;a.y=p.y;return}
@@ -593,6 +600,66 @@ function movePoint(l,p,smooth){
  if(smooth)a[pt.k==='i'?'o':'i']=P(a.x-p.x,a.y-p.y);
 }
 const pointAt=l=>{const a=l.pts[pt.i];return pt.k==='p'?a:handles(l).find(h=>h.i===pt.i&&h.k===pt.k)||a};
+
+/* ---------- joining ---------- */
+const meet=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<.01, ends=l=>[l.pts[0],l.pts[l.pts.length-1]];
+let marks=[],marksT;
+/* Makes one line of several whose ends meet, in the style of the first one.
+   Answers {line} or {why,at}, where at holds the places that are in the way. */
+function chain(lines){
+ if(lines.some(isLoop))return{why:'A closed shape cannot be joined with other lines.',at:[]};
+ const all=lines.flatMap(ends),count=p=>all.filter(q=>meet(p,q)).length;
+ const forks=all.filter(p=>count(p)>2);if(forks.length)return{why:'More than two ends meet in one place, so it is not clear how the line goes on.',at:forks};
+ const [first,...rest]=lines.map(l=>JSON.parse(JSON.stringify(l))),turn=l=>l.pts.reverse().map(p=>({...p,i:p.o,o:p.i}));
+ let pts=first.pts;
+ // The two points that meet become one, with the handle of each side
+ const glue=(a,b)=>[...a.slice(0,-1),{...a[a.length-1],o:b[0].o},...b.slice(1)];
+ while(rest.length){
+  const [head,tail]=[pts[0],pts[pts.length-1]];
+  const k=rest.findIndex(l=>ends(l).some(p=>meet(p,head)||meet(p,tail)));
+  if(k<0){const loose=all.filter(p=>count(p)<2);return{why:'There is a gap between these lines, so they cannot be joined.',at:loose}}
+  const l=rest.splice(k,1)[0],[a,b]=ends(l);
+  if(meet(a,tail))pts=glue(pts,l.pts);
+  else if(meet(b,tail))pts=glue(pts,turn(l));
+  else if(meet(b,head))pts=glue(l.pts,pts);
+  else pts=glue(turn(l),pts);
+ }
+ const line={...first,pts,closed:false};
+ if(pts.length>2&&meet(pts[0],pts[pts.length-1])){
+  pts[0].i=pts.pop().i;
+  // Two curves make a shape, which needs a third point. Two straight lines make none
+  if(pts.length<3){
+   const bent=pts[0].o||pts[1].i?0:pts[0].i||pts[1].o?1:-1;
+   if(bent<0)return{why:'These lines lie on top of each other.',at:[]};
+   if(bent===0)split(line,0,.5);
+   else{const [a,b]=pts;line.pts=[b,a];split(line,0,.5)}
+  }
+  line.closed=true;
+ }
+ return{line};
+}
+// The first layer gets the line. The others go away, unless they hold more layers
+function merge(nodes,line){
+ nodes[0].line=line;
+ for(const n of nodes.slice(1)){if(n.kids.length)n.line=null;else{const f=find(n.id);f.list.splice(f.i,1)}}
+}
+function joinLines(){
+ const t=targets();if(!t.length)return;
+ const got=chain(t.map(n=>n.line));
+ if(!got.line||t.length<2&&!got.line.closed){
+  marks=got.at||[];clearTimeout(marksT);marksT=setTimeout(()=>{marks=[];redraw()},5000);
+  redraw();return toast(got.why||'The ends of this line do not meet.');
+ }
+ // Mirror images are joined too when every line has one
+ const list=images(t),used=new Set(t);
+ for(const[x,y]of[[1,0],[0,1],[1,1]]){
+  const g=list.filter(m=>m.x===x&&m.y===y).map(m=>m.b);
+  if(g.length===t.length&&new Set(g).size===g.length&&!g.some(n=>used.has(n))){g.forEach(n=>used.add(n));merge(g,mirrored(got.line,x,y))}
+ }
+ merge(t,got.line);marks=[];
+ sel=new Set();choose(t[0].id);commit();refresh();
+ toast(got.line.closed?'Joined into one closed shape. It can have a fill now.':'Joined into one line. It is open, because its two ends do not meet.');
+}
 
 /* ---------- actions ---------- */
 function deletePoint(){
@@ -656,6 +723,7 @@ function syncStyle(){
  $('gGrad').hidden=!s.grad;$('gBorder').hidden=!(s.border>0);$('gBevel').hidden=!(s.bevel>0);$('gDot').hidden=s.dots==='none';
  const o=single();$('gLine').hidden=!o;
  if(o){$('closed').checked=isLoop(o.line);$('closed').disabled=o.line.pts.length<3;$('closed').title=o.line.pts.length<3?'A shape needs at least three points. Double-click the line to add one':'';}
+ $('gJoin').hidden=!(t.length>1||o&&!isLoop(o.line)&&o.line.pts.length>2&&meet(...ends(o.line)));
  syncPoint();
 }
 function syncPoint(){
@@ -749,7 +817,7 @@ for(const k of['mx','my','snap'])$(k).onclick=()=>{set[k]=!set[k];store();button
 $('grid').value=set.grid;$('grid').addEventListener('change',()=>{set.grid=Math.max(1,Math.min(500,+$('grid').value||20));$('grid').value=set.grid;store();redraw()});
 $('scale').value=set.scale;$('scale').onchange=()=>{set.scale=$('scale').value;store()};
 $('zin').onclick=()=>zoomTo(view.z*1.25);$('zout').onclick=()=>zoomTo(view.z/1.25);$('zoom').onclick=()=>zoomTo(1);$('fit').onclick=fit;
-$('new').onclick=newImage;$('png').onclick=savePng;$('addL').onclick=()=>addLayer(false);$('addC').onclick=()=>addLayer(true);$('delL').onclick=remove;
+$('new').onclick=newImage;$('join1').onclick=joinLines;$('png').onclick=savePng;$('addL').onclick=()=>addLayer(false);$('addC').onclick=()=>addLayer(true);$('delL').onclick=remove;
 
 addEventListener('keydown',e=>{
  if(mouse&&(e.key==='Shift'||e.key==='Alt')){if(e.key==='Alt')e.preventDefault();mouse[e.key.toLowerCase()]=true;redraw()}
