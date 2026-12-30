@@ -2,6 +2,8 @@
 
 Build an original transport management game inspired by OpenTTD. Start with a data-oriented, headless simulation that can handle large maps. Make the cost of advancing time depend primarily on what changes in the world. The same saved world, seed and command stream must produce identical outcomes in a terminal, a 2D map, a comic book 3D view and a run with no display.
 
+**Start with [the direction of the game](docs/ECONOMY_PLAN.md).** It says what the owner wants, what is built, what comes next, what is open and what was rejected. [The game design](docs/GAME_DESIGN.md) holds the approved rules and [the roadmap](docs/ROADMAP.md) what each sprint did.
+
 This document describes the intended architecture. The commands, project layout and performance targets below are proposals. Check the repository for actual implementations before claiming that anything works. Keep this guide current as decisions are tested.
 
 ## Tests need approval
@@ -72,7 +74,7 @@ Every gameplay feature must work through the headless engine and the CLI before 
 
 ## First milestone
 
-Follow the [implementation roadmap](docs/ROADMAP.md). Complete the bounded world-query and [rail geometry experiments](docs/superpowers/plans/2026-12-23-rail-geometry.md) before the first moving train.
+The first milestone was the original plan. Trains, signals, cargo and a growing city exist, so [the next steps](docs/ECONOMY_PLAN.md#steps) decide what to build. Comparing an event-driven engine with today's fixed ticks is still open. The rest of this section is kept for that work.
 
 Keep the CLI simulation laboratory independent of the optional [Godot preview](README.md). Start with a small seeded rail network, two stations, a shared block, a passing loop and competing trains. Include cargo production, loading and delivery. Show the same run in text and headless modes.
 

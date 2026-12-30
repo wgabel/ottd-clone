@@ -1,6 +1,6 @@
 # Reconstruction — game design
 
-Status: living design specification, 2026-12-29. Most of it describes intended gameplay and not implemented features. [Energy, storages and the city](#energy-storages-and-the-city) is implemented and wins where older text disagrees. It replaced barter, steel as payment, contracts, cards, the homestead and People cards on 2026-12-29. Older sections that still speak of them hold ideas and not rules. This document consolidates the design discussion; illustrative numbers and explicitly open decisions are not engine restrictions. See [architecture contracts](../AGENTS.md) and [implementation roadmap](ROADMAP.md). The game has no money. Rules marked *proposed* fill a gap in the discussion and still need the owner's agreement.
+Status: living design specification, 2026-12-29. Most of it describes intended gameplay and not implemented features. [Energy, storages and the city](#energy-storages-and-the-city) is implemented and wins where older text disagrees. It replaced barter, steel as payment, contracts, cards, the homestead and People cards on 2026-12-29. Older sections that still speak of them hold ideas and not rules. **Where the game is going, what comes next and what is open is in [the direction of the game](ECONOMY_PLAN.md).** This document consolidates the design discussion; illustrative numbers and explicitly open decisions are not engine restrictions. See [architecture contracts](../AGENTS.md) and [implementation roadmap](ROADMAP.md). The game has no money. Rules marked *proposed* fill a gap in the discussion and still need the owner's agreement.
 
 ## 1. Identity and design pillars
 
@@ -758,7 +758,7 @@ Chosen while building, for the owner to review:
 - Nobody can build in empty cells.
 - For testing, a button adds 100 t of everything to the first storage. It must be removed before the final game.
 
-Next steps, each of which needs its own approved description: power plants with better locomotives and more industry, then land of the city that grows in districts and gets in the way of track, then the return of [Rifts](#rifts) with exotic fuel. Cards and upgrades come back later. What they give and what upgrades cost is not decided.
+The next steps, with what is decided and what was only tried in the lab, are in [the direction of the game](ECONOMY_PLAN.md#steps).
 
 ## 4. Railway traffic
 
@@ -1016,11 +1016,11 @@ The place decides the owner. There is no separate record of somebody else's carg
 | The player unloads into a map actor's warehouse | That actor. The player cannot use or take it back |
 | Cargo is destroyed or stolen on the way | Nobody, or the thief. The player has lost it |
 
-**Loading** from an actor's warehouse needs that actor's agreement: a trade, a contract or a gift. Loading from the player's own warehouse needs nothing.
+**Loading** goods that a place makes is free since 2026-12-29. Loading from the player's own warehouse needs nothing.
 
-**Unloading** into an actor's warehouse is possible only when the actor allows it. It allows a cargo when a contract or trade asks for it, or when it needs the cargo to operate. A coal mine that works better with food accepts food without a contract. An actor that has no use for a cargo refuses it. The refusal must say why.
+**Unloading** into an actor's warehouse is possible only when the actor allows it. It allows a cargo when it needs the cargo to operate. An actor that has no use for a cargo refuses it. The refusal must say why.
 
-Delivered cargo cannot be collected again and delivered twice, because it has changed owner. If an actor later sells the same goods, that is a new trade at a new price.
+Delivered cargo cannot be collected again and delivered twice, because it has changed owner.
 
 ### Wagons and the cost of track
 
@@ -1068,6 +1068,8 @@ Trains load and unload in [freight yards](#freight-yards).
 
 ## 6. Unified operational supply and production
 
+**Older ideas.** [Energy, storages and the city](#energy-storages-and-the-city) decides how places, goods and the city work now, and [the direction of the game](ECONOMY_PLAN.md) what comes next. Do not build from this section without asking the owner.
+
 Use one data-driven operational process model rather than separate production engines for raw materials, workforce, energy or industrial support. A process defines input requirements, output quantities/rates, capacity, condition, operating modes, availability and time. Requirements can be consumed, retained/allocated while operating, or supplied as a local flow; these are properties of the same model, not distinct production subsystems.
 
 A process may have zero inputs, one or multiple inputs and one or multiple outputs. Baseline and enhanced operating modes can coexist with explicit shared capacity and allocation rules. Actual output depends on available operational supplies, output storage, equipment condition and other configured constraints. Do not assume every missing supply causes complete shutdown: the process definition specifies fallback rates or stopping behavior.
@@ -1100,6 +1102,8 @@ Trains [use energy](#energy-storages-and-the-city). Without it they crawl, so a 
 Settle elapsed activity before changing rates or inventories; preserve fractional remainders. Schedule depletion, capacity, delivery and other relevant boundaries instead of polling every actor each frame. A query must not mutate authoritative state.
 
 ## 7. Needs, autonomy and settlement development
+
+**Older ideas.** [Energy, storages and the city](#energy-storages-and-the-city) decides how places, goods and the city work now, and [the direction of the game](ECONOMY_PLAN.md) what comes next. Do not build from this section without asking the owner.
 
 Actors derive needs from operating processes, population, wanted stock levels, projects and opportunities. Desired stock is distinct from actual stock and consumption. An actor can have several needs and products simultaneously. Expose both current shortages and potential gains from supplying a need.
 
@@ -1156,6 +1160,8 @@ Rewards may include physical resources, locomotive parts, vehicles, workshop acc
 Example: a governor requests delivery of security equipment to an outpost. Delivery can restore its capability and cause raiders to retreat through normal threat behavior. An authored outcome may instead explicitly defeat/remove a designated threat or danger zone if the narrative warrants it. The governor grants access to a new region and reveals survey information. These are separate effects from the physical delivery.
 
 ## 10. Projects and capabilities
+
+**Older ideas.** [Energy, storages and the city](#energy-storages-and-the-city) decides how places, goods and the city work now, and [the direction of the game](ECONOMY_PLAN.md) what comes next. Do not build from this section without asking the owner.
 
 Construction, restoration, expansion and modernization require materials and simulation time. Projects specify location, owner, a construction stockpile, required capabilities, work capacity, stages and completion effects. Deliver materials to local stockpiles; consume them according to defined stages. Construction may pause for shortages. When a project is cancelled, unused materials stay in its stockpile and belong to the project's owner. Consumed materials are gone.
 
