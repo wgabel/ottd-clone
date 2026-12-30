@@ -652,6 +652,7 @@ public partial class Main : Node3D
         overlay.Mark(tool != Tool.Depots ? [] : railway.OpenEnds.Where(e => railway.Depots.All(d => d.At != e)).Select(On));
         overlay.Guide([]);
         overlay.Tag();
+        overlay.NoSlope();
         overlay.Outline();
         overlay.Brush(null);
         overlay.Floors(railway.Map, []);
@@ -740,13 +741,19 @@ public partial class Main : Node3D
     private void Show(Plan plan, (RailPose, double)? start, Vector2 pixel, bool joins)
     {
         if (Full && !plan.Parts.IsEmpty) Tag(plan.WorthMm);
+        if (!plan.Parts.IsEmpty) overlay.Slope(plan.Slope, plan.ClimbMm, plan.Parts.Length > (plan.Paired ? 2 : 1));
         var tracks = plan.Parts.Select(p => Track(p)!.Value);
         // The track that the player draws comes last, because the pointer is at its end.
         overlay.ShowTracks(camera, railway, start, [.. plan.Paired ? tracks.Reverse() : tracks], pixel, plan.Valid, joins);
     }
 
-    // Only an icon and an amount beside the pointer.
-    private void Tag(Proposal p) { if (Full && p.Path != null) Tag(p.WorthMm); }
+    // Only an icon and an amount beside the pointer, and the slope.
+    private void Tag(Proposal p)
+    {
+        if (p.Path == null) return;
+        if (Full) Tag(p.WorthMm);
+        overlay.Slope(p.Slope, p.EndHeightMm - p.StartHeightMm);
+    }
     // Track is free to lay and uses energy every day.
     private void Tag(long worthMm) => overlay.Tag(($"{Railway.TrackUseOf(worthMm):0.00} a day", true));
 

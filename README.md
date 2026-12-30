@@ -379,7 +379,8 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 - Short pieces follow the land more closely than one long piece.
 - **Digging costs energy.** Every metre of depth or height adds 50% to the energy that the track uses every day, and the first metre is free. 100 m of track 3 m deep use as much as 200 m on level land.
 - **Climbing slows trains**, and heavy trains with a weak locomotive most of all. It never drops below 1 m/s. Downhill a train is up to one and a half times as fast as on level land and needs longer to brake. The slope is measured from the front to the rear of the train, so a long train hardly notices a short bump.
-- While you build, the text at the lower left shows the climb, how fast a full train is there and how much track the earthworks count as. The panel of a train shows its speed and slope.
+- While you lay track, its color shows how steep it is, from yellow to deep orange at the limit. Green is level, and red cannot be built. A label beside the pointer tells the slope and how far the track climbs or falls.
+- The text at the lower left shows the climb too, how fast a full train is there and how much track the earthworks count as. The panel of a train shows its speed and slope.
 - A depot stands level and costs nothing.
 - Track can cross other track only at the same height. There are no tunnels or bridges yet.
 

@@ -142,6 +142,14 @@ Approved by the owner on 2026-12-29, who gave a picture of the shape.
 - Trains cover them, as the owner asked on 2026-12-29. They lie over the land, trees and buildings.
 - `Chevrons.cs` makes them and `lines.gdshader` draws them around the marks that vehicles leave in `carried.gdshader`. `RailMap.Ways` says which ways are open, also for the CLI.
 
+### Slope of new track
+
+Approved by the owner on 2026-12-30.
+
+- New track goes from yellow to deep orange, which is the steepest climb that the world allows. Below 0.5% it counts as level and stays green. Red means only that it cannot be built.
+- The first line beside the pointer tells the slope and the climb, with a short stroke that leans the same way.
+- Finished track shows no slope. The owner chose the graph of a route for that. `BuildOverlay.cs` has the colors.
+
 ### Plan view
 
 Approved by the owner on 2026-12-30, after the look of the railway signal lab, a web page that replays trains on a map.
