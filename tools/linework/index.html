@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Linework tool</title>
-<meta name="claude:search" content="A drawing tool for ornamental linework such as art deco frames and interface borders. Draw Bézier lines on a snapping grid click by click, mirror them, arrange them in nested layers, style them with gradients, borders and bevels, and save a transparent PNG. Navy canvas with copper highlights. Also: vector line editor, pen tool, frame maker.">
+<meta name="claude:search" content="A drawing tool for ornamental linework such as art deco frames and interface borders. Draw Bézier lines on a snapping grid click by click, mirror them, arrange them in nested layers, style them with gradients, borders and bevels, save and open drawings, and export a transparent PNG. Navy canvas with copper highlights. Also: vector line editor, pen tool, frame maker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&display=swap">
 <style>
@@ -69,6 +69,9 @@ h2{font-size:20px;font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
 <header>
  <div>
   <button id="new" title="Start with an empty image. Undo brings the old one back"><svg viewBox="0 0 20 20"><path d="M11 2.500H4.500v15h11V7zM11 2.500V7h4.500M10 9.500v5M7.500 12h5"/></svg><span>New image</span></button>
+  <button id="open" title="Open a saved drawing"><svg viewBox="0 0 20 20"><path d="M2.500 16.500v-13h5l2 2h6v3M2.500 16.500l3-8h13l-3 8z"/></svg><span>Open</span></button>
+  <button id="save" title="Save the drawing so that it can be opened and changed again"><svg viewBox="0 0 20 20"><path d="M3 3h11l3 3v11H3zM6.500 3v5h6V3M6 17v-5h8v5"/></svg><span>Save drawing</span></button>
+  <input id="file" type="file" accept=".json,application/json" hidden>
   <button id="undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 20 20"><path d="M7 4L3 8l4 4M3 8h9a4.500 4.500 0 010 9H8"/></svg><span>Undo</span></button>
   <button id="redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 20 20"><path d="M13 4l4 4-4 4M17 8H8a4.500 4.500 0 000 9h4"/></svg><span>Redo</span></button>
  </div>
@@ -674,7 +677,7 @@ function remove(){
  sel.clear();pt=null;if(!find(cur))cur=null;commit();refresh();
 }
 function newImage(){
- path=start=pt=cur=null;sel.clear();
+ path=start=pt=cur=null;sel.clear();fileName='linework';
  if(doc.layers.length){doc={layers:[]};commit();toast('New image. Undo brings the old one back.')}
  fit();refresh();
 }
@@ -686,25 +689,90 @@ function addLayer(child){
 }
 let toastT;function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,5000)}
 const hosted=window.claude?.use?window.claude.use('downloads').catch(()=>null):null;
-async function savePng(){
- const b=extent(),k=+set.scale;if(!b)return toast('There is nothing to save yet. Draw a line first.');
+async function saveFile(filename,blob){
+ if(hosted){
+  const s=await hosted;if(!s){toast('Saving is not available in this view. Open the page itself on claude.ai.');return false}
+  await s.save({filename,data:blob});
+ }else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+ return true;
+}
+// The drawing at k pixels for each unit, cut to what is visible in it
+function picture(k){
+ const b=extent();if(!b)throw Error('there is nothing to save yet');
  const w=Math.ceil((b[2]-b[0])*k),h=Math.ceil((b[3]-b[1])*k);
- if(w>16000||h>16000||w*h>1e8)return toast(`The picture would be ${w} × ${h} pixels, which is too large. Choose a smaller size.`);
+ if(w>16000||h>16000||w*h>1e8)throw Error(`it would be ${w} × ${h} pixels, which is too large. Choose a smaller size`);
+ const c=document.createElement('canvas');c.width=w;c.height=h;
+ const g=c.getContext('2d',{willReadFrequently:true});g.scale(k,k);g.translate(-b[0],-b[1]);drawAll(g,1/k);
+ const d=new Uint32Array(g.getImageData(0,0,w,h).data.buffer);let x0=w,y0=h,x1=-1,y1=-1;
+ for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)if(d[i]){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;y1=y}
+ if(x1<0)throw Error('nothing in it is visible');
+ const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,-x0,-y0);
+ return o;
+}
+let fileName='linework';
+async function savePng(){
  try{
-  const c=document.createElement('canvas');c.width=w;c.height=h;
-  const g=c.getContext('2d',{willReadFrequently:true});g.scale(k,k);g.translate(-b[0],-b[1]);drawAll(g,1/k);
-  // Cut away the empty edge
-  const d=new Uint32Array(g.getImageData(0,0,w,h).data.buffer);let x0=w,y0=h,x1=-1,y1=-1;
-  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)if(d[i]){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;y1=y}
-  const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,-x0,-y0);
-  const blob=await new Promise(r=>o.toBlob(r,'image/png'));if(!blob)throw Error('the browser made no picture');
-  if(hosted){
-   const s=await hosted;if(!s)return toast('Saving is not available in this view. Open the page itself on claude.ai.');
-   await s.save({filename:'linework.png',data:blob});
-  }else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='linework.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
-  toast(`Saved linework.png, ${o.width} × ${o.height} pixels.`);
+  const o=picture(+set.scale),blob=await new Promise(r=>o.toBlob(r,'image/png'));if(!blob)throw Error('the browser made no picture');
+  if(await saveFile(fileName+'.png',blob))toast(`Saved ${fileName}.png, ${o.width} × ${o.height} pixels.`);
  }catch(e){toast('The picture was not saved: '+(e?.message||e))}
 }
+
+/* ---------- drawing files ----------
+   FORMAT.md describes them. Reading fills in everything that was left out and
+   refuses what it does not understand, so a bad file never reaches the drawing. */
+const LOOK={color:'#b5765f',grad:false,color2:'#f3cdb4',dir:'along',width:2,border:0,bcolor:'#1a0f0b',bevel:0,depth:60,cap:'butt',join:'miter',dots:'none',dot:4,fill:false,fcolor:null};
+const WORDS={dir:['along','x','y','edge'],cap:['butt','square','round'],join:['miter','bevel','round'],dots:['none','start','end','both']};
+const asText=()=>JSON.stringify({format:'linework',version:1,layers:doc.layers},(k,v)=>k==='id'||k==='folded'||v===null?undefined:v,1);
+function parse(text){
+ let d;try{d=JSON.parse(text)}catch{throw Error('it is not a drawing of this tool')}
+ if(d?.format!=='linework'||!Array.isArray(d.layers))throw Error('it is not a drawing of this tool');
+ if(d.version!==1)throw Error('it was made by another version of this tool');
+ const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+ const number=(v,at)=>{if(typeof v!=='number'||!isFinite(v)||Math.abs(v)>1e6)throw Error(at+' is not a usable number');return v};
+ const look=(l,base,at)=>{
+  const o={};
+  for(const k in LOOK){
+   const v=l[k]??base[k],w=at+' '+k,kind=typeof LOOK[k];
+   if(kind==='number'){if(number(v,w)<0)throw Error(w+' is below zero');o[k]=v}
+   else if(kind==='boolean'){if(typeof v!=='boolean')throw Error(w+' must be true or false');o[k]=v}
+   else if(WORDS[k]){if(!WORDS[k].includes(v))throw Error(w+' must be one of '+WORDS[k].join(', '));o[k]=v}
+   else{const c=v??o.color;if(!/^#[0-9a-f]{6}$/i.test(c))throw Error(w+' must be a color such as #b5765f');o[k]=c}
+  }
+  return o;
+ };
+ if(d.style!==undefined&&!obj(d.style))throw Error('its style is not a set of settings');
+ const base={...LOOK,...d.style};let id=0;
+ const read=(list,where)=>{
+  if(!Array.isArray(list))throw Error(where+' has no proper list of layers');
+  return list.map((n,i)=>{
+   if(!obj(n))throw Error(`layer ${i+1} in ${where} is not a layer`);
+   const at='"'+(typeof n.name==='string'&&n.name?n.name:'layer '+(i+1)+' in '+where)+'"',out={id:++id,name:String(n.name||(n.line?'Line ':'Layer ')+id),hidden:!!n.hidden,folded:!!n.folded,line:null,kids:[]};
+   if(n.line!=null){
+    const l=n.line;if(!obj(l)||!Array.isArray(l.pts)||l.pts.length<2)throw Error(at+' needs at least two points');
+    const arm=(h,w)=>h==null?null:P(number(h.x,w),number(h.y,w));
+    out.line={...look(l,base,at),closed:!!l.closed&&l.pts.length>2,pts:l.pts.map((q,j)=>{const w=`point ${j+1} of ${at}`;if(!obj(q))throw Error(w+' is not a point');return{x:number(q.x,w),y:number(q.y,w),i:arm(q.i,w),o:arm(q.o,w)}})};
+   }
+   out.kids=read(n.kids??[],at);return out;
+  });
+ };
+ return{layers:read(d.layers,'the drawing')};
+}
+function openText(text,name){
+ const d=parse(text);
+ path=start=pt=cur=null;sel.clear();marks=[];doc=d;fileName=name||'linework';commit();fit();refresh();
+}
+async function saveDrawing(){
+ if(!doc.layers.length)return toast('There is nothing to save yet. Draw a line first.');
+ try{if(await saveFile(fileName+'.json',new Blob([asText()],{type:'application/json'})))toast(`Saved ${fileName}.json. Open brings it back.`)}
+ catch(e){toast('The drawing was not saved: '+(e?.message||e))}
+}
+$('file').addEventListener('change',async()=>{
+ const f=$('file').files[0];$('file').value='';if(!f)return;
+ try{openText(await f.text(),f.name.replace(/\.json$/i,''));toast(`Opened ${f.name}. Undo brings the previous drawing back.`)}
+ catch(e){toast(`${f.name} was not opened: ${e?.message||e}.`)}
+});
+// render.cjs uses these to make pictures without clicks
+window.linework={open:openText,text:asText,png:k=>picture(k).toDataURL('image/png')};
 
 /* ---------- panels ---------- */
 const refresh=()=>{buttons();syncStyle();rows();redraw()};
@@ -817,7 +885,7 @@ for(const k of['mx','my','snap'])$(k).onclick=()=>{set[k]=!set[k];store();button
 $('grid').value=set.grid;$('grid').addEventListener('change',()=>{set.grid=Math.max(1,Math.min(500,+$('grid').value||20));$('grid').value=set.grid;store();redraw()});
 $('scale').value=set.scale;$('scale').onchange=()=>{set.scale=$('scale').value;store()};
 $('zin').onclick=()=>zoomTo(view.z*1.25);$('zout').onclick=()=>zoomTo(view.z/1.25);$('zoom').onclick=()=>zoomTo(1);$('fit').onclick=fit;
-$('new').onclick=newImage;$('join1').onclick=joinLines;$('png').onclick=savePng;$('addL').onclick=()=>addLayer(false);$('addC').onclick=()=>addLayer(true);$('delL').onclick=remove;
+$('new').onclick=newImage;$('open').onclick=()=>$('file').click();$('save').onclick=saveDrawing;$('join1').onclick=joinLines;$('png').onclick=savePng;$('addL').onclick=()=>addLayer(false);$('addC').onclick=()=>addLayer(true);$('delL').onclick=remove;
 
 addEventListener('keydown',e=>{
  if(mouse&&(e.key==='Shift'||e.key==='Alt')){if(e.key==='Alt')e.preventDefault();mouse[e.key.toLowerCase()]=true;redraw()}
