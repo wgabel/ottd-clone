@@ -56,11 +56,13 @@ public sealed partial class Railway
     {
         TrackPoint? found = null;
         double limit = Rules.Snap;
+        long? height = null;
         for (int i = 0; i < Tracks.Length; i++)
         {
             var (mm, distance) = Tracks[i].Path.Nearest(point.X, point.Y);
-            if (distance > limit || found != null && distance >= limit) continue;
-            (found, limit) = (new(i, mm), distance);
+            long here = Tracks[i].HeightMm(mm);
+            if (distance > Rules.Snap || !Better(distance, here, limit, height)) continue;
+            (found, limit, height) = (new(i, mm), distance, here);
         }
         if (found is not { } at) return new([], $"No track within {Rules.Snap} m.");
         var joints = Joints(at.Track);
@@ -92,7 +94,7 @@ public sealed partial class Railway
                 var p = PoseAt(new(part.Track, cut));
                 error ??= way.LengthMm < least ? $"Remove at least {Rules.MinTrack} m" :
                     rest < least ? $"At least {Rules.MinTrack} m of track must remain up to the next junction or end" :
-                    Tracks.Where((_, i) => i != part.Track).Any(t => t.Path.Within(p.X, p.Y, 1)) ? "Other track lies here. Cut farther from the junction" : null;
+                    Tracks.Where((_, i) => i != part.Track).Any(t => t.Path.Within(p.X, p.Y, 1) && !Clear(t.HeightMm(t.Path.Nearest(p.X, p.Y).Mm), Tracks[part.Track].HeightMm(cut))) ? "Other track lies here. Cut farther from the junction" : null;
             }
         }
         return new([.. parts], error);

@@ -40,6 +40,8 @@ public partial class Main : Node3D
     private bool building => tool != null;
     private bool openedConstruction;
     private BuildPoint? anchor;
+    // Metres above the land at which the player places the next end of track. Negative ones lie in a cutting.
+    private int raised;
     // The end of the first guiding line of a curve.
     private BuildPoint? corner;
     private Laying laying = Laying.Free;
@@ -639,8 +641,28 @@ public partial class Main : Node3D
 
     private BuildPoint GroundPoint(Vector2 pixel)
     {
-        var p = OnLand(pixel);
+        var p = OnRails(pixel) ?? OnLand(pixel);
         return new(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Y));
+    }
+
+    // The rails of a bridge under a point on the screen, or null. They hide the land behind them. Track on the ground needs no search.
+    private Vector2? OnRails(Vector2 pixel)
+    {
+        (Vector2 At, float Height)? best = null;
+        foreach (var track in Scenery.Of(railway))
+        {
+            if (!track.Bridge) continue;
+            // The height of a sloping track depends on the place, and the place on the height.
+            float height = (float)track.Height(track.Path.LengthMm / 2);
+            for (int i = 0; i < 5; i++)
+            {
+                var p = Ground(pixel, height);
+                var (mm, off) = track.Path.Nearest(p.X, p.Z);
+                height = (float)track.Height(mm);
+                if (i == 4 && off <= railway.Rules.Snap && (best is not { } known || height > known.Height)) best = (new(p.X, p.Z), height);
+            }
+        }
+        return best?.At;
     }
 
     private void PreviewBuild(Vector2 pixel)
@@ -652,6 +674,7 @@ public partial class Main : Node3D
         overlay.Mark(tool != Tool.Depots ? [] : railway.OpenEnds.Where(e => railway.Depots.All(d => d.At != e)).Select(On));
         overlay.Guide([]);
         overlay.Tag();
+        overlay.Raise("");
         overlay.Outline();
         overlay.Brush(null);
         overlay.Floors(railway.Map, []);
@@ -672,7 +695,17 @@ public partial class Main : Node3D
     // A place on track with its height in metres.
     private (RailPose Pose, double Height) On(TrackPoint at) => (railway.PoseAt(at), railway.HeightMm(at) / 1000d);
 
-    private string PreviewTrack(BuildPoint point, Vector2 pixel) => laying switch
+    // Track beside other track, loops and circles take their height from elsewhere.
+    private bool Raises => tool == Tool.Track && laying is Laying.Free or Laying.Straight or Laying.Curved;
+
+    private string PreviewTrack(BuildPoint point, Vector2 pixel)
+    {
+        if (!Raises) return PreviewWay(point, pixel);
+        if (raised != 0) overlay.Raise($"{(raised > 0 ? "+" : "\u2212")}{Math.Abs(raised)} m");
+        return $"{PreviewWay(point with { Up = raised }, pixel)}   /   Shift and wheel change the height";
+    }
+
+    private string PreviewWay(BuildPoint point, Vector2 pixel) => laying switch
     {
         Laying.Free => PreviewFree(point, pixel), Laying.Beside => PreviewBeside(point, pixel),
         Laying.Loop => PreviewLoop(point, pixel), Laying.Circle => PreviewCircle(point, pixel), _ => PreviewGuided(point, pixel)
@@ -685,7 +718,7 @@ public partial class Main : Node3D
     {
         (RailPose, double) At(RailPose p) => (p, railway.Land.At(p.X, p.Y).Height);
         var guide = railway.Aim(anchor ?? point, corner ?? point, laying == Laying.Curved && corner != null ? point : null, snapping);
-        var start = guide.At is { } place ? On(place) : At(guide.Start);
+        var start = guide.At is { } place ? On(place) : (guide.Start, railway.Land.At(guide.Start.X, guide.Start.Y).Height + guide.StartUp);
         if (anchor is not { } from)
         {
             overlay.ShowProposal(camera, railway, start, null, pixel, true, guide.At != null);
@@ -755,14 +788,19 @@ public partial class Main : Node3D
     // The next piece goes on where this one ends.
     private void ClickTrack(BuildPoint point)
     {
+        if (Raises) point = point with { Up = raised };
+        // The next piece goes on from the rails, whether their height was chosen or that of other track.
+        BuildPoint Laid(RailPose end) => new BuildPoint((int)Math.Round(end.X), (int)Math.Round(end.Y)) is var next && railway.Tracks[^1] is var latest
+            ? next with { Up = (int)Math.Round((latest.EndHeightMm - railway.Land.HeightMm(next.X, next.Y)) / 1000d) } : next;
         if (laying == Laying.Free && snapping) point = railway.OnGrid(point);
         string[] grid = snapping ? ["--grid"] : [];
+        string[] heights = [.. (anchor is { Up: not 0 and var low } ? new[] { "--start-height", $"{low}" } : []), .. (point.Up != 0 ? new[] { "--height", $"{point.Up}" } : [])];
         if (anchor is not { } from) { anchor = point; return; }
         if (laying == Laying.Free)
         {
             // On the grid the end can lie a few metres from the pointer.
             var last = railway.Preview(from, point, snapping).Path is { } laid ? laid.PointAt(laid.LengthMm) : new(point.X, point.Y, 0);
-            if (Apply(["track", "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}", .. grid])) anchor = new((int)Math.Round(last.X), (int)Math.Round(last.Y));
+            if (Apply(["track", "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}", .. heights, .. grid])) anchor = Laid(last);
             return;
         }
         if (laying == Laying.Beside)
@@ -785,8 +823,8 @@ public partial class Main : Node3D
         var end = Guided(from, point).Path is { } path ? path.PointAt(path.LengthMm) : new(0, 0, 0);
         string[] order = corner is { } c ? ["curve", $"{from.X}", $"{from.Y}", $"{c.X}", $"{c.Y}", $"{point.X}", $"{point.Y}"] :
             ["straight", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}"];
-        if (!Apply(twice ? ["track", "double", .. order, .. grid] : ["track", .. order, .. grid])) return;
-        (anchor, corner) = (new((int)Math.Round(end.X), (int)Math.Round(end.Y)), null);
+        if (!Apply(twice ? ["track", "double", .. order, .. heights, .. grid] : ["track", .. order, .. heights, .. grid])) return;
+        (anchor, corner) = (Laid(end), null);
     }
 
     private void Lay(Laying way) => Lay(way, null);
@@ -870,7 +908,7 @@ public partial class Main : Node3D
         if (anchor == null && allowed.Length > 0) return $"{(place != null ? "Click to join this track" : "Click to start")}   /   Dotted lines mirror the connection here. Start at a ring to repeat it";
         return anchor != null ? "Move to extend" : place != null ? "Click to join this track" : "Click to start";
 
-        (RailPose, double) Pose(TrackPoint? at, BuildPoint open) => at is { } p ? On(p) : (new(open.X, open.Y, 0), railway.Land.At(open.X, open.Y).Height);
+        (RailPose, double) Pose(TrackPoint? at, BuildPoint open) => at is { } p ? On(p) : (new(open.X, open.Y, 0), railway.Land.At(open.X, open.Y).Height + open.Up);
     }
 
     // Marks the tracks in freight yards where trains could stop once this is built, or says why they could not.
@@ -884,10 +922,10 @@ public partial class Main : Node3D
     // What the slope and the earthworks of new track mean. Both directions count, because trains come back.
     private string Climb(Proposal p) => Climb(p.EndHeightMm - p.StartHeightMm, p.Slope, railway.FullTrainUm(p), p.CutMm, p.FillMm, p.EarthworksMm);
     private string Climb(Plan p) => Climb(p.ClimbMm, p.Slope, railway.FullTrainUm(p), p.CutMm, p.FillMm, p.EarthworksMm);
-    private static string Climb(long climb, double slope, long speed, long cut, long fill, long earthworks) =>
+    private string Climb(long climb, double slope, long speed, long cut, long fill, long earthworks) =>
         (climb == 0 ? "" : $"   /   {(climb > 0 ? "Climbs" : "Falls")} {Math.Abs(climb) / 1000.0:F1} m, {slope:F1}%") +
         (slope == 0 ? "" : $"   /   Full train up {speed * GameTime.TicksPerSecond * 36 / 10_000_000.0:F0} km/h") +
-        (cut > 500 ? $"   /   Cuts {cut / 1000.0:F1} m deep" : "") + (fill > 500 ? $"   /   Bank {fill / 1000.0:F1} m high" : "") +
+        (cut > 500 ? $"   /   Cuts {cut / 1000.0:F1} m deep" : "") + (fill > railway.Rules.MaxDigging * 1000L ? $"   /   Bridge {fill / 1000.0:F1} m high" : fill > 500 ? $"   /   Bank {fill / 1000.0:F1} m high" : "") +
         (earthworks == 0 ? "" : $"   /   Earthworks count as {earthworks / 1000.0:F0} m of track");
 
     private string PreviewSignal(BuildPoint point, Vector2 pixel)
@@ -1040,7 +1078,7 @@ public partial class Main : Node3D
     {
         if (wanted == Tool.Yards && !Full || wanted != null && OnlyShows()) return;
         if (tool == null && wanted != null) inspector.Choose(null, null);
-        (tool, anchor, corner, cut, lastCursor, notice, captionDue) = (wanted, null, null, null, null, null, 0);
+        (tool, anchor, corner, cut, lastCursor, notice, captionDue, raised) = (wanted, null, null, null, null, null, 0, 0);
         if (grip?.Button == MouseButton.Left) grip = null;
         stroke = null;
         if (wanted == null) { overlay.Hide(); Refresh(); return; }
@@ -1084,6 +1122,9 @@ public partial class Main : Node3D
         Apply("track", "undo");
     }
 
+    // Higher than any ravine is deep.
+    private const int HighestEnd = 100;
+
     private bool BuildInput(InputEvent input)
     {
         if (input is InputEventKey { Pressed: true, Echo: false } key)
@@ -1115,6 +1156,14 @@ public partial class Main : Node3D
             return true;
         }
         if (!building || input is not InputEventMouseButton { Pressed: true } button) return false;
+        // Some systems turn the wheel sideways while Shift is down.
+        if (Raises && button.ShiftPressed && button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight)
+        {
+            int step = button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelLeft ? 1 : -1;
+            (raised, notice, lastCursor) = (Math.Clamp(raised + step, -railway.Rules.MaxDigging, HighestEnd), null, null);
+            PreviewBuild(button.Position);
+            return true;
+        }
         notice = null;
         if (button.ButtonIndex == MouseButton.Left)
         {

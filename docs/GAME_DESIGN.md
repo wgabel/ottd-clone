@@ -74,13 +74,32 @@ Approved by the project owner on 2026-12-25 and implemented.
 - The player chooses the height of the mountains when creating a world: flat, low, medium or tall. Medium is the default. Ranges stand at the same places in every height, and tall ones are meant to be hard.
 - **Green land can be built on and rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. On mountains of medium height that is about 63° at the foot and everything above 290 m. The walls of craters and ravines and the sides of hills on the plain are rock from 30° on. The two always look different.
 - Track may climb. The limit is 7% and is an option of the world. It may be tuned after playtests.
-- Track lies at most 6 m below or above the natural land. A cutting or bank appears by itself. Removing the track restores the land.
+- Track lies at most 6 m below the natural land. Up to 6 m above it is a bank, and higher track stands on a [bridge](#bridges). A cutting or bank appears by itself. Removing the track restores the land.
 - An end in open ground lies on the land and a joined end takes the height of the other track. Each piece climbs evenly.
-- Tracks at different heights may lie side by side. Crossing over other track is not possible.
+- Tracks at different heights may lie side by side, or pass over each other on a [bridge](#bridges).
 - Depots stand level. Distance is measured on the map.
 - Mountains can hide track. The player turns the camera.
 
-Later: tunnels. Not decided: bridges and rivers.
+Later: tunnels. Not decided: rivers.
+
+### Bridges
+
+Approved by the project owner on 2026-12-30 and implemented.
+
+- **Raise the end.** `Shift` and the wheel move the end of the piece being laid by 1 m a step, up or down. The height stands beside the pointer. The wheel alone zooms.
+- **The 7% limit stays.** The owner decided against steeper track.
+- Track up to 6 m above the land lies on a bank and higher track on a bridge with pillars.
+- Rock stops only track that would cut into it, so bridges pass the walls of ravines.
+- Track passes over other track if it is at least 5 m higher, which is an option of the world. The two share no block, junction or path.
+- They cross at 30 degrees or more, but not in a freight yard. A bridge can be built over a line in use.
+- Height costs the same energy as earthworks.
+
+These details came up while building it. The owner has not confirmed them yet:
+
+- Track over other track is a bridge at any height, for at least 7 m to each side of the lower track.
+- A depot may stand at a raised end of track.
+
+Not included: tunnels, bridges over lakes and choosing the look of a bridge.
 
 ### Shaping land
 
@@ -116,7 +135,7 @@ These details came up while building it. The owner has not confirmed them yet:
 - Smoothing looks at the land up to a quarter of the size of the brush away, but at least 12 m. It leaves bumps of 2 cm and less.
 - Trees and [scattered buildings](#outskirts) make way for shaped land and come back with the natural land. Buildings of a place stand on its protected ground, so only those at its very border can be affected.
 
-Not included: tunnels, bridges, making lakes and blasting rock.
+Not included: tunnels, making lakes and blasting rock.
 
 ### Gentle hills
 
@@ -180,7 +199,7 @@ Approved by the owner on 2026-12-26.
 - Swamps are a look, like forests. They lie on the lowest and [wettest](#vegetation) land, often beside lakes. They do not affect the game, and anything can be built there.
 - Open water always means that nobody can build there, and mud always means that everybody can.
 
-Not included: rivers, bridges, ships, fishing, water as a cargo and lakes in mountains.
+Not included: rivers, bridges over lakes, ships, fishing, water as a cargo and lakes in mountains.
 
 ### Vegetation
 
@@ -211,7 +230,7 @@ Approved by the owner on 2026-12-26, with the numbers the owner chose in the wor
 
 - Every new world has craters 65 to 400 m wide, close together on old battlefields and rare elsewhere. The player chooses none, few, medium or many. Medium is the default, few is half and many is one and a half times as many.
 - They lie where the workshop has them, but mountains, ravines and lakes take precedence. A crater runs out at the foot of a mountain, at a ravine and at a shore. It may lie between foothills. Pine Crossing has craters too, and its railway crosses them on banks and in cuttings.
-- They are real land, and building follows the same rules as on hills. Steep walls are rock, track climbs at most 7% and lies at most 6 m below or above the land.
+- They are real land, and building follows the same rules as on hills. Steep walls are rock, track climbs at most 7% and lies at most 6 m below the land.
 - Places stand on level ground.
 - Small craters of 4 to 36 m are painted on the ground and never affect the game.
 
@@ -235,11 +254,11 @@ Approved by the owner on 2026-12-29. The numbers may be tuned after playtests.
 - **Ravines never change a mountain.** They begin at its foot, where it is about 1.5 m high, and lead away from it. They end before the next one.
 - They wind for up to 3.6 km and are mostly 30 to 50 m deep. About half of them fork.
 - Grooves run down the walls and notch the rim, up to about 70 m back into the plain. The owner found the first edges too smooth on 2026-12-29. Rocks stand side by side along the walls. They and the steeper wall behind them are only a look, and both disappear near track and shaped land.
-- They are real land with the usual rules. Their walls are mostly rock, and track lies at most 6 m from the land, so it goes around the ends. Trees and ferns on the floor are only a look.
+- They are real land with the usual rules. Their walls are mostly rock, so track goes around the ends or over them on a [bridge](#bridges). Trees and ferns on the floor are only a look.
 - The player chooses none, few, medium or many. Medium is the default. A world with fewer has some of the same ravines and no others. Flat worlds and Pine Crossing have none.
 - They end before lakes. Craters and places keep clear of them. The check that every place [can be reached](#cells) sees them like any other land.
 
-Not included: bridges, water in ravines and a level way along the floor.
+Not included: water in ravines and a level way along the floor.
 
 ### Chasms and ravines
 
@@ -819,7 +838,7 @@ Approved by the owner on 2026-12-29.
 - The rule holds everywhere, not only in an X. The game finds crossings from the shapes of the tracks, also in older worlds.
 - Track that trains have claimed cannot be crossed, and track that crosses it cannot be removed, because this divides or joins its pieces.
 - On a junction or at a signal means closer than 1 m to it, or to the end of a track.
-- Bridges are not part of this.
+- Track that passes at least 5 m above is a [bridge](#bridges) and no crossing.
 
 ### Building while trains run
 

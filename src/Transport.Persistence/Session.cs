@@ -11,7 +11,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 33;
+    public const int SaveVersion = 34;
     public uint Seed { get; }
     public Railway Railway { get; }
     // Roads of the old world. They are laid once and are no part of the railway.
@@ -122,6 +122,7 @@ public sealed class Session
                 "--braking" => rules with { Braking = value },
                 "--max-slope" => rules with { MaxSlope = value },
                 "--max-digging" => rules with { MaxDigging = value },
+                "--headroom" => rules with { Headroom = value },
                 "--rock-height" => rules with { RockHeight = value },
                 "--rock-slope" => rules with { RockSlope = value },
                 "--start-energy" when full => rules with { StartEnergy = value },
@@ -188,19 +189,42 @@ public sealed class Session
         return known;
     }
 
+    // Takes --start-height M and --height M from a command that lays or checks track of its own shape. They tell how far above the land its ends
+    // lie. Other commands do not know them.
+    public static (int Start, int End) TakeHeights(ref string[] args)
+    {
+        if (args is not ["track", ..] || (args[1..] is ["preview", .. var rest] ? rest : args[1..]) is not ["build" or "straight" or "curve" or "double", ..] and not [['-' or (>= '0' and <= '9'), ..], ..]) return (0, 0);
+        var (start, end) = (0, 0);
+        var left = new List<string>();
+        var seen = new HashSet<string>();
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (args[i] is not ("--start-height" or "--height")) { left.Add(args[i]); continue; }
+            string name = args[i];
+            if (!seen.Add(name)) throw new InvalidDataException($"Duplicate option {name}.");
+            if (++i == args.Length) throw new InvalidDataException($"Missing value for {name}.");
+            if (name == "--height") end = int.Parse(args[i]); else start = int.Parse(args[i]);
+        }
+        args = [.. left];
+        return (start, end);
+    }
+
     private void Carry(string[] args)
     {
         static BuildPoint Point(string x, string y) => new(int.Parse(x), int.Parse(y));
         static int Count(string text) => int.Parse(text) is > 0 and var count ? count : throw new InvalidDataException("Give a positive number of wagons.");
+        var (low, high) = TakeHeights(ref args);
+        BuildPoint First(string x, string y) => Point(x, y) with { Up = low };
+        BuildPoint Last(string x, string y) => Point(x, y) with { Up = high };
         bool grid = TakeGrid(ref args);
         string? error = args switch
         {
-            ["track", "build", var x, var y, var u, var v] => Railway.Place(Point(x, y), Point(u, v), grid),
-            ["track", "straight", var x, var y, var u, var v] => Railway.PlaceStraight(Point(x, y), Point(u, v), grid),
-            ["track", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceCurve(Point(x, y), Point(u, v), Point(s, t), grid),
+            ["track", "build", var x, var y, var u, var v] => Railway.Place(First(x, y), Last(u, v), grid),
+            ["track", "straight", var x, var y, var u, var v] => Railway.PlaceStraight(First(x, y), Last(u, v), grid),
+            ["track", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceCurve(First(x, y), Point(u, v), Last(s, t), grid),
             ["track", "beside", var x, var y, var u, var v] => Railway.PlaceBeside(Point(x, y), Point(u, v)),
-            ["track", "double", "straight", var x, var y, var u, var v] => Railway.PlaceDoubleStraight(Point(x, y), Point(u, v), grid),
-            ["track", "double", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceDoubleCurve(Point(x, y), Point(u, v), Point(s, t), grid),
+            ["track", "double", "straight", var x, var y, var u, var v] => Railway.PlaceDoubleStraight(First(x, y), Last(u, v), grid),
+            ["track", "double", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceDoubleCurve(First(x, y), Point(u, v), Last(s, t), grid),
             ["track", "loop", var x, var y, var u, var v] => Railway.PlaceLoop(Point(x, y), Point(u, v)),
             ["track", "loop", var x, var y, var u, var v, var width] => Railway.PlaceLoop(Point(x, y), Point(u, v), int.Parse(width)),
             ["track", "circle", var x, var y, var u, var v] => Railway.PlaceCircle(Point(x, y), Point(u, v), grid),

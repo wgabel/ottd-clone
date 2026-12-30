@@ -3,7 +3,8 @@ using Transport.World;
 
 namespace Transport.Simulation;
 
-public readonly record struct BuildPoint(int X, int Y);
+// Up is how many metres above the land track in open ground begins or ends there. Track that is joined there keeps its own height.
+public readonly record struct BuildPoint(int X, int Y, int Up = 0);
 // CutMm and FillMm tell how deep the rails lie below the land and how high above it at most. Only valid track has them.
 // Earthworks use as much energy every day as so many millimetres of track. Mirrored track repeats the shape of other track at its junction.
 // One that completes an X crosses the connection that it repeats.
@@ -20,8 +21,11 @@ public readonly record struct Proposal(RailPath? Path, TrackPoint? Start, TrackP
 }
 
 // The lines that guide straight and curved track, in metres. They are whole steps, or reach points of the grid. Side is positive if the curve turns toward greater angles.
+// StartUp and EndUp are the heights above the land that the player chose for both ends.
 public readonly record struct Guide(TrackPoint? At, RailPose Start, double First, double Second = 0, int Side = 1)
 {
+    public int StartUp { get; init; }
+    public int EndUp { get; init; }
     public RailPose Corner => new(Start.X + First * Math.Cos(Start.Angle), Start.Y + First * Math.Sin(Start.Angle), Start.Angle);
     public RailPose End => Second == 0 ? Corner : Corner with
     {
@@ -94,12 +98,23 @@ public sealed partial class Railway
     public long HeightMm(TrackPoint point) => Tracks[point.Track].HeightMm(point.AtMm);
 
     // Place on existing track that a chosen point refers to, or null in open ground. Ends and junctions come first.
-    public TrackPoint? Locate(BuildPoint point) => Locate(point.X, point.Y, Rules.Snap);
+    // A point that the player raised lies above track that is far enough below, and does not refer to it.
+    public TrackPoint? Locate(BuildPoint point) => Locate(point.X, point.Y, Rules.Snap, point.Up == 0 ? null : GroundMm(point.X, point.Y, point.Up));
 
-    private TrackPoint? Locate(double x, double y, double limit)
+    // Height of rails in open ground that the player raised by some metres.
+    private long GroundMm(double x, double y, int up) => Land.HeightMm(x, y) + up * 1000L;
+    private long HeadroomMm => Rules.Headroom * 1000L;
+    // Whether one of two heights is so far above the other that track can pass there.
+    private bool Clear(long a, long b) => Math.Abs(a - b) >= HeadroomMm;
+    // Whether a place on track counts instead of the one found so far. The closer one does. Where one track lies over another, the upper one does.
+    private bool Better(double distance, long height, double least, long? found) => found is not { } h || (Math.Abs(distance - least) < OnTop && Clear(height, h) ? height > h : distance < least);
+
+    // Track that lies far above or below the wanted height does not count. Without one all track does.
+    private TrackPoint? Locate(double x, double y, double limit, long? height = null)
     {
         TrackPoint? end = null, inside = null;
         double endLimit = limit, insideLimit = limit;
+        long? endHeight = null, insideHeight = null;
         for (int i = 0; i < Tracks.Length; i++)
         {
             var path = Tracks[i].Path;
@@ -107,12 +122,14 @@ public sealed partial class Railway
             {
                 var p = path.PointAt(at);
                 double distance = double.Hypot(p.X - x, p.Y - y);
-                if (distance > endLimit || end != null && distance >= endLimit) continue;
-                (end, endLimit) = (RailMap.Resolve(Tracks, new(i, at)), distance);
+                long here = Tracks[i].HeightMm(at);
+                if (distance > limit || height is { } h && Clear(here, h) || !Better(distance, here, endLimit, endHeight)) continue;
+                (end, endLimit, endHeight) = (RailMap.Resolve(Tracks, new(i, at)), distance, here);
             }
             var (mm, off) = path.Nearest(x, y);
-            if (off > insideLimit || inside != null && off >= insideLimit) continue;
-            (inside, insideLimit) = (new(i, mm), off);
+            long level = Tracks[i].HeightMm(mm);
+            if (off > limit || height is { } g && Clear(level, g) || !Better(off, level, insideLimit, insideHeight)) continue;
+            (inside, insideLimit, insideHeight) = (new(i, mm), off, level);
         }
         return end ?? inside;
     }
@@ -142,7 +159,7 @@ public sealed partial class Railway
             ({ } s, null) => Headings(s).Select(h => RailCurve.From(h, b.X, b.Y)),
             (null, { } e) => Headings(e).Select(h => RailCurve.From(h, a.X, a.Y)?.Reversed()),
             ({ } s, { } e) => Headings(s).SelectMany(_ => Headings(e), (h, g) => RailCurve.Between(h, g.Reversed))
-        }));
+        }, startUp: from.Up, endUp: to.Up));
     }
 
     // Where straight or curved track would run if the player points at these places. The same places always give whole steps.
@@ -152,7 +169,7 @@ public sealed partial class Railway
     {
         double Steps(double metres) => Math.Max(1, (int)Math.Round(Math.Min(metres, LongestLine) / Rules.Step)) * Rules.Step;
         double x = Math.Round((double)from.X / Rules.Step) * Rules.Step, y = Math.Round((double)from.Y / Rules.Step) * Rules.Step;
-        var at = Anchor(from, grid) ?? Locate(x, y, Miss);
+        var at = Anchor(from, grid) ?? Locate(x, y, Miss, from.Up == 0 ? null : GroundMm(x, y, from.Up));
         RailPose start;
         if (at is { } place)
         {
@@ -166,7 +183,7 @@ public sealed partial class Railway
             start = new(x, y, corner.X == x && corner.Y == y ? 0 : Math.Round(Math.Atan2(corner.Y - y, corner.X - x) / angle) * angle);
         }
         var (sin, cos) = Math.SinCos(start.Angle);
-        var guide = new Guide(at, start, Reach(start, corner));
+        var guide = new Guide(at, start, Reach(start, corner)) { StartUp = from.Up, EndUp = (side ?? corner).Up };
         if (side is not { } p) return guide;
         int turn = (p.Y - start.Y) * cos - (p.X - start.X) * sin < 0 ? -1 : 1;
         return guide with { Second = Reach(guide.Corner with { Angle = start.Angle + turn * Math.PI / 2 }, p), Side = turn };
@@ -244,7 +261,7 @@ public sealed partial class Railway
     {
         if (Locate(point) != null) return point;
         var (x, y) = GridPoint(point.X, point.Y);
-        return new((int)x, (int)y);
+        return point with { X = (int)x, Y = (int)y };
     }
 
     // Metres along a line to the point of the grid nearest to the wanted length, but no closer than the shortest track.
@@ -288,7 +305,7 @@ public sealed partial class Railway
     private Proposal Guided(Guide guide)
     {
         var (first, second, end) = (guide.First, guide.Second, guide.End);
-        var at = Locate(end.X, end.Y, Miss);
+        var at = Locate(end.X, end.Y, Miss, guide.EndUp == 0 ? null : GroundMm(end.X, end.Y, guide.EndUp));
         string? refusal = null;
         if (at is { } joint)
         {
@@ -302,21 +319,21 @@ public sealed partial class Railway
         // Lines to points of the grid can miss whole metres by the rounding of the track before them.
         if (second > 0 && least + 0.01 < Rules.MinRadius) refusal ??= $"Minimum radius {Rules.MinRadius} m. Here it would be {Math.Floor(least)} m";
         return Choose(guide.At, guide.Start, at, end, () => [second > 0 ? RailCurve.Bend(guide.Start, end, first, second) :
-            at != null ? RailCurve.Between(guide.Start, end) : new(guide.Start, ((long)Math.Round(first * 1000), 0))], refusal, 0.02);
+            at != null ? RailCurve.Between(guide.Start, end) : new(guide.Start, ((long)Math.Round(first * 1000), 0))], refusal, 0.02, guide.StartUp, guide.EndUp);
     }
 
     // Slack is the share by which arcs may be tighter than the rules, for shapes whose own radius was already checked.
     // Applies the rules for new track to every shape between two places. The shortest one that passes wins.
-    private Proposal Choose(TrackPoint? start, RailPose a, TrackPoint? end, RailPose b, Func<IEnumerable<RailPath?>> shapes, string? refusal = null, double slack = 0)
+    private Proposal Choose(TrackPoint? start, RailPose a, TrackPoint? end, RailPose b, Func<IEnumerable<RailPath?>> shapes, string? refusal = null, double slack = 0, int startUp = 0, int endUp = 0)
     {
         long startHeight = 0, endHeight = 0;
         Proposal Reject(string reason, RailPath? path = null) => new(path, start, end, reason, startHeight, endHeight);
         if ((Barred(start) ?? Barred(end)) is { } barred) return Reject(barred);
         if (!Inside(a.X, a.Y) || !Inside(b.X, b.Y)) return Reject("Outside build area");
         if (double.Hypot(b.X - a.X, b.Y - a.Y) < Rules.MinTrack) return Reject($"Minimum length {Rules.MinTrack} m");
-        // Track in open ground begins on the land. A joined end has the height of the other track.
-        startHeight = start is { } s1 ? HeightMm(s1) : Land.HeightMm(a.X, a.Y);
-        endHeight = end is { } e1 ? HeightMm(e1) : Land.HeightMm(b.X, b.Y);
+        // Track in open ground begins on the land or as far above it as the player chose. A joined end has the height of the other track.
+        startHeight = start is { } s1 ? HeightMm(s1) : GroundMm(a.X, a.Y, startUp);
+        endHeight = end is { } e1 ? HeightMm(e1) : GroundMm(b.X, b.Y, endUp);
 
         var paths = shapes().OfType<RailPath>().OrderBy(p => p.LengthMm).ToArray();
         if (paths.Length == 0) return Reject(refusal ?? "No smooth curve fits here");
@@ -326,7 +343,7 @@ public sealed partial class Railway
         {
             long cut = 0, fill = 0;
             string? error = path.Spans.Any(s => Math.Abs(s.Curvature) > (1 + slack) / Rules.MinRadius + 1e-12) ?
-                $"Minimum radius {Rules.MinRadius} m" : Obstacle(path, start, end, startHeight, endHeight) ?? Meet(BlocksReached([path], start, end)) ??
+                $"Minimum radius {Rules.MinRadius} m" : Obstacle(path, start, end, startHeight, endHeight) ?? Meet(BlocksReached([(path, startHeight, endHeight)], start, end)) ??
                 Terrain(new(path, start, end, startHeight, endHeight), out cut, out fill);
             if (error == null) return new(path, start, end, null, startHeight, endHeight, cut, fill);
             reason ??= error;
@@ -391,8 +408,11 @@ public sealed partial class Railway
     private string? Obstacle(RailPath path, TrackPoint? start, TrackPoint? end, long startHeight, long endHeight)
     {
         long mm = path.LengthMm;
-        var crosses = CrossesOf(path);
-        if (WhyNotCross(crosses, path, startHeight, endHeight) is { } refused) return refused;
+        var laid = new RailTrack(path, null, null, startHeight, endHeight);
+        var crosses = CrossesOf(path, startHeight, endHeight);
+        // Whether the new track passes far above or below a place on other track.
+        bool Past(RailPose place, long height) => Clear(laid.HeightMm(path.Nearest(place.X, place.Y).Mm), height);
+        if (WhyNotCross(crosses, path) is { } refused) return refused;
         var close = crosses.Select(c => (c.FromMm, Tracks: Crossed(c.At))).ToArray();
         var near = start != null ? Leave(path, false, crosses) : [];
         var far = end != null ? Leave(path, true, crosses) : [];
@@ -405,10 +425,11 @@ public sealed partial class Railway
             TrackPoint first = RailMap.Resolve(Tracks, new(i, 0)), last = RailMap.Resolve(Tracks, new(i, Tracks[i].Path.LengthMm));
             // Track may not cover an open end that lies close to its junction, nor run through a junction that it does not join.
             foreach (var tip in new[] { first, last })
-                if (tip != start && tip != end && PoseAt(tip) is var p && path.Within(p.X, p.Y, Map.Sides(tip) is (true, true) ? Through : 1)) return "Track overlap";
+                if (tip != start && tip != end && PoseAt(tip) is var p && path.Within(p.X, p.Y, Map.Sides(tip) is (true, true) ? Through : 1) && !Past(p, HeightMm(tip))) return "Track overlap";
             // A junction needs a place where the tracks beside it have already left the rails.
             foreach (var joint in new[] { start, end }.OfType<TrackPoint>())
-                if (joint.Track != i && joint != first && joint != last && PoseAt(joint) is var p && Tracks[i].Path.Within(p.X, p.Y, Through))
+                if (joint.Track != i && joint != first && joint != last && PoseAt(joint) is var p && Tracks[i].Path.Within(p.X, p.Y, Through) &&
+                    !Clear(Tracks[i].HeightMm(Tracks[i].Path.Nearest(p.X, p.Y).Mm), HeightMm(joint)))
                     return "Too close to another junction";
         }
 
@@ -436,14 +457,16 @@ public sealed partial class Railway
                 if (Yards.FirstOrDefault(y => y.FromGoods(p.X, p.Y) < Yard.GoodsGap) is { } yard) return $"The goods of freight yard {yard.Id} are in the way";
                 bool open = d == 0 && start == null || d == mm && end == null;
                 for (int i = 0; i < Tracks.Length; i++)
-                    if ((open || !Joined(i, d)) && Tracks[i].Path.Within(p.X, p.Y, Rules.TrackSpacing)) return "Track overlap";
+                    if ((open || !Joined(i, d)) && Tracks[i].Path.Within(p.X, p.Y, Rules.TrackSpacing) &&
+                        !Clear(laid.HeightMm(d), Tracks[i].HeightMm(Tracks[i].Path.Nearest(p.X, p.Y).Mm))) return "Track overlap";
             }
             return null;
         }
         return Check(0, (mm + 499) / 500);
     }
 
-    // Checks the climb and the land under new track. Rock and lakes stop it, hills and craters are cut or filled as far as the rules allow.
+    // Checks the climb and the land under new track. Lakes stop it, and so does rock unless the track lies above it. Hills are cut as far as the
+    // rules allow. Above the land there is no limit, because high track stands on a bridge.
     // Rock and water come first, because no other place for the ends would help.
     private string? Terrain(RailTrack track, out long cut, out long fill)
     {
@@ -456,14 +479,13 @@ public sealed partial class Railway
             long at = Math.Min(mm, index * 1000);
             var p = track.Path.PointAt(at);
             var land = Land.At(p.X, p.Y);
-            if (land.Rock) return "Rock. Go around it";
-            if (land.Water) return "Water. Go around it";
             long above = track.HeightMm(at) - (long)Math.Round(land.Height * 1000);
+            if (land.Rock && above <= 0) return "Rock. Go around it or pass above it";
+            if (land.Water) return "Water. Go around it";
             (cut, fill) = (Math.Max(cut, -above), Math.Max(fill, above));
-            // Shaping land first does not let track go deeper or higher.
+            // Shaping land first does not let track go deeper.
             if (Land != Natural) above = track.HeightMm(at) - Natural.HeightMm(p.X, p.Y);
-            if (Math.Abs(above) > Rules.MaxDigging * 1000L)
-                digging ??= $"More than {Rules.MaxDigging} m {(above < 0 ? "below" : "above")} the natural land. End the track sooner";
+            if (above < -Rules.MaxDigging * 1000L) digging ??= $"More than {Rules.MaxDigging} m below the natural land. End the track sooner or higher";
         }
         // Rounds up, so the number never looks permitted when it is not.
         if (climb * 100 > Rules.MaxSlope * mm)
@@ -591,10 +613,13 @@ public sealed partial class Railway
     {
         TrackPoint? found = null;
         double limit = Rules.Snap;
+        long? height = null;
         for (int i = 0; i < Tracks.Length; i++)
         {
             var (mm, distance) = Tracks[i].Path.Nearest(point.X, point.Y);
-            if (distance > limit || found != null && distance >= limit) continue;
+            long here = Tracks[i].HeightMm(mm);
+            if (distance > Rules.Snap || !Better(distance, here, limit, height)) continue;
+            height = here;
             // Rounding must not separate a place from the end of track where it lies.
             long length = Tracks[i].Path.LengthMm;
             (found, limit) = (new(i, mm < 5 ? 0 : mm > length - 5 ? length : mm), distance);

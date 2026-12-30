@@ -26,6 +26,10 @@ public partial class BuildOverlay : Node2D
     public bool Affordable => price.All(p => p.Enough);
     public void Tag(params (string Energy, bool Enough)[] lines) => price = [.. lines];
     private bool valid, snapped;
+    // How far above the land the end at the pointer lies, beside the pointer.
+    private string raised = "";
+    public string Raised => raised;
+    public void Raise(string text) => raised = text;
 
     // Lines of the current blocks in world space. Projected again whenever the view moves.
     private RailMap? map;
@@ -66,7 +70,7 @@ public partial class BuildOverlay : Node2D
         brush = railway == null ? null : (Ring(size / 2f), Ring(size / 2f * 0.54f), allowed);
 
         Vector3[] Ring(float radius) =>
-            [.. Enumerable.Range(0, 65).Select(i => middle switch { var (x, y) => (X: x + radius * Math.Cos(i * Math.Tau / 64), Y: y + radius * Math.Sin(i * Math.Tau / 64)) })
+            [.. Enumerable.Range(0, 65).Select(i => (middle.X, middle.Y) switch { var (x, y) => (X: x + radius * Math.Cos(i * Math.Tau / 64), Y: y + radius * Math.Sin(i * Math.Tau / 64)) })
                 .Select(p => Lift(new(p.X, p.Y, 0), railway.Land.At(p.X, p.Y).Height))];
     }
     // How far from its middle the city takes goods out of storages.
@@ -123,13 +127,19 @@ public partial class BuildOverlay : Node2D
     // Below and to the right of the pointer, where it hides neither the new track nor its end.
     private void DrawPrice()
     {
-        if (price.IsEmpty) return;
+        if (price.IsEmpty && raised == "") return;
         var font = ThemeDB.FallbackFont;
         const int row = 28, size = 20;
-        float wide = 46 + price.Max(p => font.GetStringSize(p.Amount, HorizontalAlignment.Left, -1, size).X);
+        float Wide(string text) => font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
+        float wide = Math.Max(price.Select(p => 46 + Wide(p.Amount)).DefaultIfEmpty().Max(), raised == "" ? 0 : 20 + Wide(raised));
         var corner = cursor + new Vector2(22, 20);
         var box = Ui.Box(Ui.Panel, 0, 0);
-        DrawStyleBox(box, new(corner, new(wide, row * price.Length + 8)));
+        DrawStyleBox(box, new(corner, new(wide, row * (price.Length + (raised == "" ? 0 : 1)) + 8)));
+        if (raised != "")
+        {
+            DrawString(font, corner + new Vector2(10, 4 + row * 0.5f + 7), raised, HorizontalAlignment.Left, -1, size, Ui.Text);
+            corner += new Vector2(0, row);
+        }
         for (int i = 0; i < price.Length; i++)
         {
             var at = corner + new Vector2(20, 4 + row * (i + 0.5f));

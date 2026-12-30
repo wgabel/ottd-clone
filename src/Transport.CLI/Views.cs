@@ -130,7 +130,7 @@ internal static class Views
         var r = s.Railway.Rules;
         Console.WriteLine($"width_m={r.Width?.ToString() ?? "open"} height_m={r.Height?.ToString() ?? "open"} pine_forest={r.PineForest} ticks_per_second={GameTime.TicksPerSecond}");
         Console.WriteLine($"snap_m={r.Snap} min_track_m={r.MinTrack} min_radius_m={r.MinRadius} clearance_m={r.Clearance} step_m={r.Step} step_angle_deg={r.StepAngle} beside_m={r.Beside}");
-        Console.WriteLine($"mountains={r.Mountains.ToString().ToLowerInvariant()} rock_height_m={r.RockHeight} rock_slope_percent={r.RockSlope} max_slope_percent={r.MaxSlope} max_digging_m={r.MaxDigging} lakes={r.Lakes.ToString().ToLowerInvariant()} craters={r.Craters.ToString().ToLowerInvariant()} hills={r.Hills.ToString().ToLowerInvariant()} ravines={r.Ravines.ToString().ToLowerInvariant()}");
+        Console.WriteLine($"mountains={r.Mountains.ToString().ToLowerInvariant()} rock_height_m={r.RockHeight} rock_slope_percent={r.RockSlope} max_slope_percent={r.MaxSlope} max_digging_m={r.MaxDigging} headroom_m={r.Headroom} lakes={r.Lakes.ToString().ToLowerInvariant()} craters={r.Craters.ToString().ToLowerInvariant()} hills={r.Hills.ToString().ToLowerInvariant()} ravines={r.Ravines.ToString().ToLowerInvariant()}");
         if (r.Industry) Console.WriteLine($"start_energy={r.StartEnergy} stop_time_s={r.StopTime}");
         Console.WriteLine($"vehicle_length_m={r.VehicleLength} most_speed_mps={r.Speed} acceleration_cmps2={r.Acceleration} braking_cmps2={r.Braking}");
     }
@@ -153,7 +153,7 @@ internal static class Views
 
     internal static void Proposal(Railway railway, Proposal p)
     {
-        Console.WriteLine($"valid={p.Valid} length_m={Metres(p.Path?.LengthMm ?? 0)} joins_start={Joint(p.Start)} joins_end={Joint(p.End)} climb_m={Metres(p.EndHeightMm - p.StartHeightMm)} slope_percent={p.Slope:F1} full_train_kmh={Kmh(railway.FullTrainUm(p))} cut_m={Metres(p.CutMm)} fill_m={Metres(p.FillMm)}{(railway.Rules.Industry ? $" earthworks_m={Metres(p.EarthworksMm)} energy_per_day={Railway.TrackUseOf(p.WorthMm):F3}" : "")}{Shape(p)} mirrored={p.Mirrored} reason=\"{p.Error ?? "none"}\"");
+        Console.WriteLine($"valid={p.Valid} length_m={Metres(p.Path?.LengthMm ?? 0)} joins_start={Joint(p.Start)} joins_end={Joint(p.End)} climb_m={Metres(p.EndHeightMm - p.StartHeightMm)} slope_percent={p.Slope:F1} full_train_kmh={Kmh(railway.FullTrainUm(p))} cut_m={Metres(p.CutMm)} fill_m={Metres(p.FillMm)} bridge_m={Metres(OnBridge(railway, p))}{(railway.Rules.Industry ? $" earthworks_m={Metres(p.EarthworksMm)} energy_per_day={Railway.TrackUseOf(p.WorthMm):F3}" : "")}{Shape(p)} mirrored={p.Mirrored} reason=\"{p.Error ?? "none"}\"");
         InYards(railway, p);
     }
 
@@ -177,10 +177,24 @@ internal static class Views
         if (railway.Map.Crossings.IsEmpty) Console.WriteLine("crossings=0");
     }
 
+    private static long OnBridge(Railway railway, Proposal p) => p.Path == null ? 0 : railway.BridgesOf(new RailTrack(p.Path, null, null, p.StartHeightMm, p.EndHeightMm)).Sum(b => b.ToMm - b.FromMm);
+
+    internal static void Bridges(Railway railway)
+    {
+        int count = 0;
+        for (int i = 0; i < railway.Tracks.Length; i++)
+            foreach (var (from, to) in railway.BridgesOf(i))
+            {
+                count++;
+                Console.WriteLine($"bridge track={i + 1} from={Point(railway.PoseAt(new(i, from)))} to={Point(railway.PoseAt(new(i, to)))} length_m={Metres(to - from)} heights_m={Metres(railway.HeightMm(new(i, from)))},{Metres(railway.HeightMm(new(i, to)))}");
+            }
+        if (count == 0) Console.WriteLine("bridges=0");
+    }
+
     // The whole plan in one line, then each of its tracks.
     internal static void Plan(Railway railway, Plan plan)
     {
-        Console.WriteLine($"valid={plan.Valid} tracks={plan.Parts.Length} length_m={Metres(plan.LengthMm)} climb_m={Metres(plan.ClimbMm)} slope_percent={plan.Slope:F1} full_train_kmh={Kmh(railway.FullTrainUm(plan))} cut_m={Metres(plan.CutMm)} fill_m={Metres(plan.FillMm)}{(railway.Rules.Industry ? $" earthworks_m={Metres(plan.EarthworksMm)} energy_per_day={Railway.TrackUseOf(plan.WorthMm):F3}" : "")} reason=\"{plan.Error ?? "none"}\"");
+        Console.WriteLine($"valid={plan.Valid} tracks={plan.Parts.Length} length_m={Metres(plan.LengthMm)} climb_m={Metres(plan.ClimbMm)} slope_percent={plan.Slope:F1} full_train_kmh={Kmh(railway.FullTrainUm(plan))} cut_m={Metres(plan.CutMm)} fill_m={Metres(plan.FillMm)} bridge_m={Metres(plan.Parts.Sum(p => OnBridge(railway, p)))}{(railway.Rules.Industry ? $" earthworks_m={Metres(plan.EarthworksMm)} energy_per_day={Railway.TrackUseOf(plan.WorthMm):F3}" : "")} reason=\"{plan.Error ?? "none"}\"");
         foreach (var p in plan.Parts) Console.WriteLine($"new_track length_m={Metres(p.Path!.LengthMm)} joins_start={Joint(p.Start)} joins_end={Joint(p.End)}{Shape(p)}");
         InYards(railway, [.. plan.Parts]);
     }

@@ -66,7 +66,7 @@ public sealed partial class Railway
                 else
                 {
                     // Later track never touches an open end of earlier track without joining it.
-                    Require(!state.Tracks.Take(i).Any(t => t.Path.Within(pose.X, pose.Y, RailCurve.JoinTolerance)), name);
+                    Require(!state.Tracks.Take(i).Any(t => t.Path.Within(pose.X, pose.Y, RailCurve.JoinTolerance) && !railway.Clear(t.HeightMm(t.Path.Nearest(pose.X, pose.Y).Mm), height)), name);
                 }
             }
         }

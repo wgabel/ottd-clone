@@ -119,7 +119,8 @@ public sealed class RailMap
             for (int j = i + 1; j < tracks.Length; j++)
                 if (!Apart(i, j)) foreach (var (a, b, _) in RailCrossing.Between(tracks[i].Path, tracks[j].Path))
                 {
-                    if (!Inside(a, tracks[i].Path) || !Inside(b, tracks[j].Path)) continue;
+                    // One of them passes over the other on a bridge.
+                    if (!Inside(a, tracks[i].Path) || !Inside(b, tracks[j].Path) || Math.Abs(tracks[i].HeightMm(a) - tracks[j].HeightMm(b)) > Railway.CrossingGapMm) continue;
                     cuts[i].Add(a);
                     cuts[j].Add(b);
                     TrackPoint first = new(i, a), second = new(j, b);

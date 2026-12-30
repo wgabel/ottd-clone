@@ -79,9 +79,10 @@ public sealed partial class Railway
         var back = new RailPath(middle, bends);
 
         // The far side can touch other track too. A train has to be able to reach it from the circle and to go on.
-        var (far, farError) = Meeting(middle);
-        if (far != null && Meeting(middle.Reversed) is (null, var other)) farError ??= other;
-        long near = guide.At is { } at ? HeightMm(at) : Land.HeightMm(pose.X, pose.Y), high = far is { } f ? HeightMm(f) : Land.HeightMm(middle.X, middle.Y);
+        long level = Land.HeightMm(middle.X, middle.Y);
+        var (far, farError) = Meeting(middle, level);
+        if (far != null && Meeting(middle.Reversed, level) is (null, var other)) farError ??= other;
+        long near = guide.At is { } at ? HeightMm(at) : Land.HeightMm(pose.X, pose.Y), high = far is { } f ? HeightMm(f) : level;
         string? error = farError ?? Barred(guide.At) ?? Barred(far);
         var parts = new List<Proposal>();
         foreach (var (path, start, end, low, top) in new[] { (there, guide.At, far, near, high), (back, far, guide.At, high, near) })
@@ -92,7 +93,7 @@ public sealed partial class Railway
             parts.Add(parts.Count == 0 ? new(path, start, end, null, low, top, cut, fill) :
                 new(path, start ?? new(Tracks.Length, there.LengthMm), end ?? new(Tracks.Length, 0), null, low, top, cut, fill));
         }
-        return Weigh(new Plan([.. parts], error ?? Meet(BlocksReached([there, back], guide.At, far))));
+        return Weigh(new Plan([.. parts], error ?? Meet(BlocksReached([(there, near, high), (back, high, near)], guide.At, far))));
     }
 
     // Return an explanation if nothing was placed.
