@@ -471,7 +471,8 @@ function probe(p){
  const a=anchorAt(p,10);if(a)return{t:'point',...a};
  const l=hits(p)[0];return l?{t:'line',n:l}:{t:'empty'};
 }
-const chosen=h=>!!pt&&pt.k==='p'&&pt.i===h.i&&single()===h.n;
+// Points of the selected line are dragged. A drag from a point of any other line draws
+const chosen=h=>single()===h.n;
 function begin(p){sel.clear();pt=null;start=P(p.x,p.y);path=[start]}
 // A click on the last point ends the line and one on the first point closes it
 function add(p){
@@ -503,7 +504,7 @@ cv.addEventListener('pointerdown',e=>{
  // While a line is drawn, nothing can be selected
  if(path){add(target());return refresh()}
  const copy=e.ctrlKey||e.metaKey,at1={sx:e.clientX,sy:e.clientY,moved:false},h=!copy&&!e.shiftKey?probe(w):null;
- if(h&&(h.t==='handle'||h.t==='point'&&chosen(h))){if(h.t==='handle')pt={i:h.h.i,k:h.h.k};drag={t:'pt',n:single(),...at1};return refresh()}
+ if(h&&(h.t==='handle'||h.t==='point'&&chosen(h))){pt=h.t==='handle'?{i:h.h.i,k:h.h.k}:{i:h.i,k:'p'};drag={t:'pt',n:single(),...at1};return refresh()}
  // A click selects this point and a drag draws a line from it
  if(h&&h.t==='point'){drag={t:'pick',pick:h,...at1};return}
  const under1=hits(w);
