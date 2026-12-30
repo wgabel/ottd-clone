@@ -581,7 +581,8 @@ The linework tool is a development tool for ornamental lines of the interface, s
 2. Click a line to select it. Drag it to move it and drag it with `Ctrl` to copy it. Drag a point of the selected line to move it. **Dragging a point of a line that is not selected draws a new line from it**, and clicking it selects the point with its line. Right-click first to draw from a point of the selected line. The round handles of a selected line bend it. Hold `Shift` to bend both sides of a point evenly.
 3. Double-click a chosen line to add a point. A line with three or more points can be a **Closed shape**, and closed shapes can have a **Fill** with a color of its own.
 4. To make one line of several, select them with `Shift` and a click, on the drawing or in the list of layers, and click **Join lines**. Their ends must meet. Lines that make a loop become a closed shape, which can have a fill. Red circles show where a gap or a fork is in the way. The joined line gets the style of the line that you selected first.
-5. **Save PNG** saves everything that is visible with a transparent background, cut to the size of the drawing.
+5. To take a line apart, select it, select one or more of its points with `Shift` and a click, and click **Cut out**. The points go away with the pieces beside them. What is left on each side becomes a line of its own, and a circle without one of its points is a half circle. **Delete point** instead connects the points beside it. A single point that would be left over disappears.
+6. **Save PNG** saves everything that is visible with a transparent background, cut to the size of the drawing.
 
 - **Menu** at the top left has files, **Save PNG**, undo, the mirrors, **Snap** and the size of the grid. The tools and the zoom are on the bar.
 - **Mirror** draws every new line again on the other side of the axis through 0, 0. While it is on, changing the shape, place or style of a line also changes its image, which has a dashed outline. Turn it off to change one line alone. An image is found by its points, so it is no longer linked once its points were moved without the mirror. Copying and deleting never reach the image.
@@ -589,7 +590,7 @@ The linework tool is a development tool for ornamental lines of the interface, s
 - Lines have a color or a gradient of two colors, a thickness, a border, a bevel, end dots and three kinds of ends and corners. A chosen empty layer passes style to all lines in it.
 - [Its file format](tools/linework/FORMAT.md) is plain text, so designs can also be written by a script. `tools/linework/designs` has examples and the script that makes them. `node tools/linework/render.cjs my.json my.png 2` makes a picture without the window, at 2 pixels for each unit. It needs Playwright.
 - **New image** starts with an empty drawing and keeps the style and the grid. Undo brings the old drawing back until you close or reload the page.
-- Right-click to deselect. Drag with the right or middle button to move the view. The wheel zooms. `Ctrl+Z` and `Ctrl+Y` undo and redo, `L` and `C` take the tools, the arrow keys nudge and `Delete` deletes.
+- Right-click to deselect. Drag with the right or middle button to move the view. The wheel zooms. `Ctrl+Z` and `Ctrl+Y` undo and redo, `L` and `C` take the tools, `X` cuts out the selected points, the arrow keys nudge and `Delete` deletes.
 
 ## Build around craters
 
