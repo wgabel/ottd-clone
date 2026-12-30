@@ -74,6 +74,7 @@ h2{font-size:20px;font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
 <header>
  <button id="more" title="Files, undo, mirrors and the grid" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span>Menu</span></button>
  <div>
+  <button id="tSelect" title="Select, drag over several lines to select them, move and scale (V)"><svg viewBox="0 0 20 20"><path d="M5 2.500l10 8-5 .8 2.800 5-2.300 1.200-2.700-5L5 16z"/></svg><span>Select</span></button>
   <button id="tLine" title="Draw straight lines from point to point (L)"><svg viewBox="0 0 20 20"><path d="M4 16L16 4"/><path d="M2.500 14.500h3v3h-3zM14.500 2.500h3v3h-3z" fill="currentColor"/></svg><span>Straight line</span></button>
   <button id="tCircle" title="Press in the center of a circle, drag to its edge and let go (C)"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.500"/><circle cx="10" cy="10" r="1" fill="currentColor"/></svg><span>Circle</span></button>
  </div>
@@ -121,6 +122,10 @@ h2{font-size:20px;font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
   <div class="r"><label for="join">Corners</label><select id="join" data-k="join"><option value="miter">Sharp</option><option value="bevel">Cut</option><option value="round">Round</option></select></div>
   <div class="r"><label for="dots">End dots</label><select id="dots" data-k="dots"><option value="none">None</option><option value="start">At the start</option><option value="end">At the end</option><option value="both">At both ends</option></select></div>
   <div class="r" id="gDot"><label for="dot">Dot size</label><input id="dot" type="range" min="1" max="40" step=".5" data-k="dot"><input type="number" min="0.5" max="250" step="any" data-k="dot" aria-label="Dot size"></div>
+  <div class="sub" id="gScale">
+   <div class="r"><label for="pct">Scale</label><span class="one"><input id="pct" type="number" min="1" max="10000" step="any" value="100"> %</span></div>
+   <div class="r" title="Scales thickness, borders, bevels and dots by the same amount"><label for="strokes">Thickness too</label><input class="one" id="strokes" type="checkbox"></div>
+  </div>
   <div class="sub" id="gJoin"><button id="join1" title="Makes one line of the chosen lines when their ends meet">Join lines</button></div>
   <div class="sub" id="gLine">
    <div class="r"><label for="closed">Closed shape</label><input class="one" id="closed" type="checkbox"></div>
@@ -145,13 +150,13 @@ const SEL='#5fd0f5';
    A line is {style..., closed, pts:[{x,y,i,o}]}. i and o are handles relative
    to the point, or null when that side is straight. Lists run back to front. */
 let doc={layers:[]};
-let set={tool:'line',snap:true,grid:20,mx:false,my:false,scale:'2',
+let set={tool:'line',strokes:false,snap:true,grid:20,mx:false,my:false,scale:'2',
  style:{color:'#b5765f',grad:false,color2:'#f3cdb4',dir:'along',width:2,border:0,bcolor:'#1a0f0b',bevel:0,depth:60,cap:'butt',join:'miter',dots:'none',dot:4,fill:false,fcolor:'#b5765f'}};
 try{
  const s=JSON.parse(localStorage.getItem(KEY)||'null');
  if(Array.isArray(s?.doc?.layers)){doc=s.doc;set={...set,...s.set,style:{...set.style,...s.set?.style}}}
 }catch{}
-if(set.tool!=='circle')set.tool='line';
+if(!['select','circle'].includes(set.tool))set.tool='line';
 // path holds
 // path holds the points of the line that is being drawn, and start is the last of them
 let sel=new Set(), cur=null, pt=null, path=null, start=null, mouse=null, drag=null, editing=null;
@@ -403,11 +408,17 @@ function frame(){
   if(h.k!=='p'){const a=toS(one.line.pts[h.i]);g.beginPath();g.moveTo(a.x,a.y);g.lineTo(s.x,s.y);g.globalAlpha=h.real?1:.35;g.stroke();g.globalAlpha=1}
   g.beginPath();h.k==='p'?g.rect(s.x-5,s.y-5,10,10):g.arc(s.x,s.y,h.real?5:4,0,7);g.fill();g.stroke();
  }
+ const fb=drag&&!['scale','move'].includes(drag.t)?null:frameBox();
+ if(fb){
+  const c=corners(fb).map(toS);g.strokeStyle=SEL;g.lineWidth=1;g.globalAlpha=.5;g.strokeRect(c[0].x,c[0].y,c[2].x-c[0].x,c[2].y-c[0].y);g.globalAlpha=1;
+  for(const q of c){g.beginPath();g.rect(q.x-5,q.y-5,10,10);g.fillStyle='#10141f';g.lineWidth=1.5;g.fill();g.stroke()}
+ }
+ if(drag&&drag.t==='box'&&drag.moved&&mouse){const b=box([toS(drag.from),toS(mouse.w)]);g.fillStyle='rgba(95,208,245,.12)';g.strokeStyle=SEL;g.lineWidth=1;g.fillRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);g.strokeRect(b[0],b[1],b[2]-b[0],b[3]-b[1])}
  // Where a line would start or end. Not shown where a press would do something else
  const at0=mouse&&!start&&!drag?probe(mouse.w):null;
- cv.style.cursor=!at0?(drag&&drag.t!=='draw'&&drag.t!=='circle'?'move':'crosshair'):at0.t==='handle'||at0.t==='point'&&chosen(at0)?'move':at0.t==='line'?'pointer':'crosshair';
+ cv.style.cursor=!at0?(drag&&drag.t!=='draw'&&drag.t!=='circle'&&drag.t!=='box'?'move':'crosshair'):at0.t==='corner'?(at0.c.i===at0.c.j-1?'nwse-resize':'nesw-resize'):at0.t==='empty'&&set.tool==='select'?'default':at0.t==='handle'||at0.t==='point'&&chosen(at0)?'move':at0.t==='line'?'pointer':'crosshair';
  if(drag&&drag.t==='circle'){const s=toS(drag.c);g.beginPath();g.arc(s.x,s.y,4.5,0,7);g.fillStyle=SEL;g.strokeStyle='#10252d';g.lineWidth=1.5;g.fill();g.stroke()}
- if(path||mouse&&(at0&&(at0.t==='empty'||at0.t==='point'&&!chosen(at0)))){
+ if(path||mouse&&(at0&&(at0.t==='empty'&&set.tool!=='select'||at0.t==='point'&&!chosen(at0)))){
   for(const p of path?[...path,...(mouse?[target()]:[])]:[at0.t==='point'?at0.n.line.pts[at0.i]:target()]){const s=toS(p);g.beginPath();g.arc(s.x,s.y,at0?.t==='point'?7:4.5,0,7);g.fillStyle=SEL;g.strokeStyle='#10252d';g.lineWidth=1.5;g.fill();g.stroke()}
  }
  // Where lines could not be joined
@@ -424,6 +435,11 @@ const num=v=>String(Math.round(v*1000)/1000);
 function hint(){
  const p=mouse&&target(),h=mouse&&!start&&probe(mouse.w);let t;
  if(path)t=p&&closes(p)?'Click to close the shape':path.length>1?'Click to add a point. A right click ends the line':'Click to add a point. Shift keeps it at 45° steps, a right click cancels';
+ else if(drag&&drag.t==='scale'&&drag.moved)t=num(factor(drag)*100)+'%';
+ else if(drag&&drag.t==='box')t='Let go to select every line that the box touches';
+ else if(h&&h.t==='corner')t='Drag to scale';
+ else if(set.tool==='select'&&h&&h.t==='empty')t='Drag over lines to select them. Shift adds to the selection';
+ else if(set.tool==='select'&&h&&h.t==='point'&&!chosen(h))t='Click to select the point';
  else if(drag&&drag.t==='circle')t='Radius '+num(radius(drag.c))+'. Let go to draw the circle, a right click cancels';
  else if(set.tool==='circle'&&!(h&&(h.t==='handle'||h.t==='point'&&chosen(h)||h.t==='line'&&sel.has(h.n.id))))t='Press where the center is and drag to the edge'+(h&&h.t!=='empty'?'. Click to select':'');
  else if(h&&h.t==='point')t=chosen(h)?'Drag to move the point. Shift-click more points to select them together':'Click to select the point. Drag to draw a line from it';
@@ -483,8 +499,61 @@ function anchorAt(p,reach){
  walk((n,off)=>{if(n.line&&!off)n.line.pts.forEach((q,i)=>{const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<=bd){bd=d;best={n,i}}})});
  return best;
 }
+/* ---------- scaling and selecting with a box ---------- */
+const GAP=12; // pixels between the lines and the corners, so that points stay in reach
+const moving=()=>[...new Set(tops().flatMap(under))];
+// The corners show for several lines, and with the select tool for a single one too
+function frameBox(){
+ if(path||set.tool!=='select'&&single())return null;
+ const all=moving().flatMap(n=>flat(n.line));if(!all.length)return null;
+ const b=box(all);return b[2]-b[0]+b[3]-b[1]>1e-6?b:null;
+}
+function corners(b){const g=GAP/view.z;return[[0,1],[2,1],[2,3],[0,3]].map(([i,j])=>({...P(b[i]+(i?g:-g),b[j]+(j>1?g:-g)),i,j}))}
+function cornerAt(p){const b=frameBox();if(!b)return null;const c=corners(b).find(c=>Math.hypot(c.x-p.x,c.y-p.y)<=10/view.z);return c?{...c,b}:null}
+// What stays in place. What lies evenly around the axis of a mirror that is on stays even
+function still(b,x,y){return P(set.mx&&Math.abs(b[0]+b[2])<.01?0:x,set.my&&Math.abs(b[1]+b[3])<.01?0:y)}
+// Remembers how everything is now, and answers a function that scales it from there
+function scaler(fixed){
+ const nodes=moving(),twins=images(nodes),copy=h=>h&&P(h.x,h.y);
+ const pts=nodes.flatMap(n=>n.line.pts.map(p=>({p,x:p.x,y:p.y,i:copy(p.i),o:copy(p.o)})));
+ const looks=[...new Set([...nodes,...twins.map(t=>t.b)])].map(n=>({l:n.line,width:n.line.width,border:n.line.border,bevel:n.line.bevel,dot:n.line.dot}));
+ return k=>{
+  for(const q of pts){
+   q.p.x=fixed.x+(q.x-fixed.x)*k;q.p.y=fixed.y+(q.y-fixed.y)*k;
+   for(const h of['i','o'])if(q[h])q.p[h]=P(q[h].x*k,q[h].y*k);
+  }
+  if(set.strokes)for(const v of looks)for(const w of['width','border','bevel','dot'])v.l[w]=v[w]*k;
+  reshape(twins);
+ };
+}
+// How much larger the lines are when the pointer has moved this corner. Its longer side snaps to the grid
+function factor(d){
+ const vx=d.corner.x-d.fixed.x,vy=d.corner.y-d.fixed.y,long=Math.max(Math.abs(vx),Math.abs(vy));
+ let k=((vx+mouse.w.x-d.from.x)*vx+(vy+mouse.w.y-d.from.y)*vy)/(vx*vx+vy*vy);
+ if(set.snap&&!mouse.alt)k=Math.max(step(),grid1(long*k))/long;
+ return Math.max(.01,k);
+}
+// Whether any part of a line lies in a box
+function touches(l,b){
+ const f=flat(l);if(isLoop(l))f.push(f[0]);
+ for(let j=1;j<f.length;j++){
+  const a=f[j-1],dx=f[j].x-a.x,dy=f[j].y-a.y;let t0=0,t1=1;
+  for(const[d,lo,hi]of[[dx,b[0]-a.x,b[2]-a.x],[dy,b[1]-a.y,b[3]-a.y]]){
+   if(!d){if(lo>0||hi<0)t1=-1;continue}
+   t0=Math.max(t0,Math.min(lo/d,hi/d));t1=Math.min(t1,Math.max(lo/d,hi/d));
+  }
+  if(t0<=t1)return true;
+ }
+ return false;
+}
+function selectIn(d){
+ const b=box([d.from,mouse.w]);if(!d.add)sel.clear();pt=null;
+ walk((n,off)=>{if(n.line&&!off&&touches(n.line,b))sel.add(n.id)});
+}
+
 // What a press at p would touch
 function probe(p){
+ const c=cornerAt(p);if(c)return{t:'corner',c};
  const h=handleAt(p);if(h)return h.k==='p'?{t:'point',n:single(),i:h.i}:{t:'handle',h};
  const a=anchorAt(p,10);if(a)return{t:'point',...a};
  const l=hits(p)[0];return l?{t:'line',n:l}:{t:'empty'};
@@ -547,6 +616,10 @@ cv.addEventListener('pointerdown',e=>{
  }
  const copy=e.ctrlKey||e.metaKey,at1={sx:e.clientX,sy:e.clientY,moved:false},h=!copy&&!e.shiftKey?probe(w):null;
  if(h&&(h.t==='handle'||h.t==='point'&&chosen(h))){pt=h.t==='handle'?{i:h.h.i,k:h.h.k}:{i:h.i,k:'p',all:picked().includes(h.i)?picked():[h.i]};drag={t:'pt',n:single(),...at1};return refresh()}
+ if(h&&h.t==='corner'){
+  const {b,i,j}=h.c;drag={t:'scale',corner:P(b[i],b[j]),fixed:still(b,b[2-i],b[4-j]),from:w,...at1};
+  drag.scale=scaler(drag.fixed);return;
+ }
  const mine=new Set(tops().flatMap(under));
  // With the circle tool only what is selected can be moved, so that a circle can start on top of any other line
  if(set.tool==='circle'&&!copy&&!e.shiftKey&&!hits(w).some(n=>mine.has(n))){
@@ -555,19 +628,19 @@ cv.addEventListener('pointerdown',e=>{
  // A click selects this point and a drag draws a line from it
  if(h&&h.t==='point'&&set.tool==='line'){drag={t:'pick',pick:h,...at1};return}
  const under1=hits(w);
- if(!under1.length&&e.shiftKey&&sel.size)return;
+ if(!under1.length&&(set.tool==='select'||e.shiftKey)){drag={t:'box',from:w,add:e.shiftKey,...at1};return}
  if(!under1.length&&set.tool==='circle')return;
  if(!under1.length){begin(target());drag={t:'draw',...at1};return refresh()}
  if(e.shiftKey){choose(under1[0].id,true);return refresh()}
  // A chosen line below others stays the one that is dragged. A click without a drag takes the front one
  const held=under1.find(n=>mine.has(n));
  if(!held)choose(under1[0].id);
- drag={t:'move',grab:held||under1[0],front:under1[0],from:w,sx:e.clientX,sy:e.clientY,copy,moved:false};
+ drag={t:'move',grab:held||under1[0],front:under1[0],from:w,sx:e.clientX,sy:e.clientY,copy,hit:h,moved:false};
  refresh();
 });
 cv.addEventListener('pointermove',e=>{
  note(e);const d=drag;
- if(d&&d.t==='circle'&&e.button===2){drag=null;return refresh()}
+ if(d&&(d.t==='circle'||d.t==='box')&&e.button===2){drag=null;return refresh()}
  if(d&&d.t==='draw'&&e.button===2){drag=null;stop();return refresh()}
  if(!d){redraw();return}
  if(!d.moved){
@@ -578,14 +651,15 @@ cv.addEventListener('pointermove',e=>{
   if(d.t==='pt')d.images=images([d.n]);
   if(d.t==='move'){
    if(d.copy)copyDragged(d);
-   const moving=[...new Set(tops().flatMap(under))];
+   const nodes=moving();
    // A copy still lies on its original here, whose image must stay
-   d.images=d.copy?[]:images(moving);
-   d.items=moving.flatMap(n=>n.line.pts.map(p=>({p,x:p.x,y:p.y})));
+   d.images=d.copy?[]:images(nodes);
+   d.items=nodes.flatMap(n=>n.line.pts.map(p=>({p,x:p.x,y:p.y})));
    d.ref=P(d.grab.line.pts[0].x,d.grab.line.pts[0].y);
   }
  }
- if(d.t==='draw'||d.t==='circle')return redraw();
+ if(d.t==='draw'||d.t==='circle'||d.t==='box')return redraw();
+ if(d.t==='scale'){d.scale(factor(d));return redraw()}
  if(d.t==='pan'){view.x=d.vx+e.clientX-d.sx;view.y=d.vy+e.clientY-d.sy;return redraw()}
  if(d.t==='pt'){movePoint(d.n.line,snapped(mouse.w,mouse.alt),e.shiftKey);reshape(d.images);syncPoint();return redraw()}
  const q=snapped(P(d.ref.x+mouse.w.x-d.from.x,d.ref.y+mouse.w.y-d.from.y),mouse.alt),dx=q.x-d.ref.x,dy=q.y-d.ref.y;
@@ -604,6 +678,10 @@ function copyDragged(d){
 }
 function endDrag(e){
  const d=drag;if(!d)return;drag=null;
+ if(d.t==='box'){
+  if(e.type==='pointerup'){note(e);if(d.moved)selectIn(d);else if(!d.add){sel.clear();pt=null}}
+  return refresh();
+ }
  if(d.t==='circle'){
   if(e.type==='pointerup'){
    note(e);const q=d.moved?radius(d.c):0,h=d.hit;
@@ -623,7 +701,7 @@ function endDrag(e){
   }
   return refresh();
  }
- if(!d.moved){if(d.t==='pt'&&pt?.k==='p')pt={i:pt.i,k:'p'};if(d.t==='move'&&!d.copy)choose(d.front.id);if(d.clear){sel.clear();pt=null}}
+ if(!d.moved){if(d.t==='pt'&&pt?.k==='p')pt={i:pt.i,k:'p'};if(d.t==='move'&&!d.copy){choose(d.front.id);if(d.hit?.t==='point'&&d.hit.n===d.front)pt={i:d.hit.i,k:'p'}}if(d.clear){sel.clear();pt=null}}
  commit();refresh();
 }
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
@@ -858,7 +936,7 @@ window.linework={open:openText,text:asText,png:k=>picture(k).toDataURL('image/pn
 const refresh=()=>{buttons();syncStyle();rows();redraw()};
 function buttons(){
  $('undo').disabled=!at&&!start;$('redo').disabled=!!path||at>=hist.length-1;
- for(const[i,v]of[['tLine',set.tool==='line'],['tCircle',set.tool==='circle'],['mx',set.mx],['my',set.my],['snap',set.snap]])$(i).setAttribute('aria-pressed',!!v);
+ for(const[i,v]of[['tSelect',set.tool==='select'],['tLine',set.tool==='line'],['tCircle',set.tool==='circle'],['mx',set.mx],['my',set.my],['snap',set.snap]])$(i).setAttribute('aria-pressed',!!v);
  $('delL').disabled=!sel.size;
 }
 const inputs=[...document.querySelectorAll('[data-k]')];
@@ -871,6 +949,7 @@ function syncStyle(){
  $('gGrad').hidden=!s.grad;$('gBorder').hidden=!(s.border>0);$('gBevel').hidden=!(s.bevel>0);$('gDot').hidden=s.dots==='none';
  const o=single();$('gLine').hidden=!o;
  if(o){$('closed').checked=isLoop(o.line);$('closed').disabled=o.line.pts.length<3;$('closed').title=o.line.pts.length<3?'A shape needs at least three points. Double-click the line to add one':'';}
+ $('gScale').hidden=!t.length;$('strokes').checked=set.strokes;
  $('gJoin').hidden=!(t.length>1||o&&!isLoop(o.line)&&o.line.pts.length>2&&meet(...ends(o.line)));
  syncPoint();
 }
@@ -895,6 +974,12 @@ for(const i of['px','py'])$(i).addEventListener('change',()=>{
  const p=pointAt(n.line);edit([n],()=>movePoint(n.line,i==='px'?P(+$(i).value,p.y):P(p.x,+$(i).value)));commit();refresh();
 });
 $('straight').onclick=()=>{const n=single();if(!n)return;edit([n],()=>{for(const p of n.line.pts)p.i=p.o=null});pt=null;commit();refresh()};
+$('pct').addEventListener('change',()=>{
+ const k=+$('pct').value/100;$('pct').value=100;const all=moving().flatMap(n=>flat(n.line));
+ if(!(k>=.01)||!all.length)return;
+ const b=box(all);scaler(still(b,(b[0]+b[2])/2,(b[1]+b[3])/2))(k);commit();refresh();
+});
+$('strokes').addEventListener('change',()=>{set.strokes=$('strokes').checked;store()});
 $('delPt').onclick=deletePoint;$('cut').onclick=cutPoints;
 
 const ICON={
@@ -967,7 +1052,7 @@ $('scale').value=set.scale;$('scale').onchange=()=>{set.scale=$('scale').value;s
 $('zin').onclick=()=>zoomTo(view.z*1.25);$('zout').onclick=()=>zoomTo(view.z/1.25);$('zoom').onclick=()=>zoomTo(1);$('fit').onclick=fit;
 $('new').onclick=newImage;$('open').onclick=()=>$('file').click();$('save').onclick=saveDrawing;$('join1').onclick=joinLines;$('png').onclick=savePng;$('addL').onclick=()=>addLayer(false);$('addC').onclick=()=>addLayer(true);$('delL').onclick=remove;
 
-$('tLine').onclick=()=>tool('line');$('tCircle').onclick=()=>tool('circle');
+$('tSelect').onclick=()=>tool('select');$('tLine').onclick=()=>tool('line');$('tCircle').onclick=()=>tool('circle');
 function openMenu(on){$('menu').hidden=!on;$('more').setAttribute('aria-expanded',on)}
 $('more').onclick=()=>openMenu($('menu').hidden);
 // Switches leave the menu open, everything else closes it
@@ -980,7 +1065,7 @@ addEventListener('pointerdown',e=>{
 
 addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('menu').hidden){openMenu(false);return $('more').focus()}
- if(e.key==='Escape'&&drag?.t==='circle'){drag=null;return refresh()}
+ if(e.key==='Escape'&&(drag?.t==='circle'||drag?.t==='box')){drag=null;return refresh()}
  if(mouse&&(e.key==='Shift'||e.key==='Alt')){if(e.key==='Alt')e.preventDefault();mouse[e.key.toLowerCase()]=true;redraw()}
  const t=e.target;if(t.matches?.('input[type=text],input[type=number]'))return;
  const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
@@ -988,6 +1073,7 @@ addEventListener('keydown',e=>{
  if(c&&k==='y'){e.preventDefault();return go(1)}
  if(c&&k==='a'){e.preventDefault();sel=new Set(doc.layers.map(n=>n.id));pt=null;return refresh()}
  if(c||e.altKey||drag)return;
+ if(k==='v')return tool('select');
  if(k==='l')return tool('line');
  if(k==='c')return tool('circle');
  if(k==='x'&&!path)return cutPoints();
