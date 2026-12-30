@@ -67,6 +67,7 @@ h2{font-size:20px;font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
 <body>
 <header>
  <div>
+  <button id="new" title="Start with an empty image. Undo brings the old one back"><svg viewBox="0 0 20 20"><path d="M11 2.500H4.500v15h11V7zM11 2.500V7h4.500M10 9.500v5M7.500 12h5"/></svg><span>New image</span></button>
   <button id="undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 20 20"><path d="M7 4L3 8l4 4M3 8h9a4.500 4.500 0 010 9H8"/></svg><span>Undo</span></button>
   <button id="redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 20 20"><path d="M13 4l4 4-4 4M17 8H8a4.500 4.500 0 000 9h4"/></svg><span>Redo</span></button>
  </div>
@@ -594,6 +595,11 @@ function remove(){
  for(const n of tops()){const f=find(n.id);f.list.splice(f.i,1)}
  sel.clear();pt=null;if(!find(cur))cur=null;commit();refresh();
 }
+function newImage(){
+ path=start=pt=cur=null;sel.clear();
+ if(doc.layers.length){doc={layers:[]};commit();toast('New image. Undo brings the old one back.')}
+ fit();refresh();
+}
 function addLayer(child){
  let m=0;walk(n=>{const r=/^Layer (\d+)$/.exec(n.name);if(r)m=Math.max(m,+r[1])});
  const n=layer('Layer '+(m+1)),f=find([...sel].pop()??cur);
@@ -731,7 +737,7 @@ for(const k of['mx','my','snap'])$(k).onclick=()=>{set[k]=!set[k];store();button
 $('grid').value=set.grid;$('grid').addEventListener('change',()=>{set.grid=Math.max(1,Math.min(500,+$('grid').value||20));$('grid').value=set.grid;store();redraw()});
 $('scale').value=set.scale;$('scale').onchange=()=>{set.scale=$('scale').value;store()};
 $('zin').onclick=()=>zoomTo(view.z*1.25);$('zout').onclick=()=>zoomTo(view.z/1.25);$('zoom').onclick=()=>zoomTo(1);$('fit').onclick=fit;
-$('png').onclick=savePng;$('addL').onclick=()=>addLayer(false);$('addC').onclick=()=>addLayer(true);$('delL').onclick=remove;
+$('new').onclick=newImage;$('png').onclick=savePng;$('addL').onclick=()=>addLayer(false);$('addC').onclick=()=>addLayer(true);$('delL').onclick=remove;
 
 addEventListener('keydown',e=>{
  if(mouse&&(e.key==='Shift'||e.key==='Alt')){if(e.key==='Alt')e.preventDefault();mouse[e.key.toLowerCase()]=true;redraw()}
