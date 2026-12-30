@@ -140,8 +140,7 @@ public sealed partial class Railway
         var map = new RailMap(Tracks, Signals, [.. Yards, yard]);
         var place = PlaceOf(yard);
         int price = place != null || free || !Rules.Industry ? 0 : StoragePrice;
-        return new(yard, place, price, [.. map.YardTracks.Where(t => t.Yard == yard.Id)], [.. map.UnservedTracks.Where(t => t.Yard == yard.Id)], WhyNot(yard) ??
-            (TooDear(price) is { } dear ? $"Here it would be a storage. {dear} On the ground of a mine, farm or factory a freight yard is free." : null));
+        return new(yard, place, price, [.. map.YardTracks.Where(t => t.Yard == yard.Id)], [.. map.UnservedTracks.Where(t => t.Yard == yard.Id)], WhyNot(yard) ?? TooDear(price));
     }
 
     private string? WhyNot(Yard yard)

@@ -358,7 +358,7 @@ public partial class Main : Node3D
         if (inspector.PicksDepot) return PickDepot;
         if (!Full) return railway.Depots.IsEmpty ? "Lay track and place a depot with the tools below" : "Click a depot or a train to open it";
         if (railway.Crawling) return "No energy is left, so trains crawl. Bring coal to a storage";
-        return railway.Yards.Length < 2 ? "Lay track across the ground of the coal mine and place a freight yard on that ground, where it is free" : "Click a place, a depot or a train to open it";
+        return railway.Yards.Length < 2 ? "Lay track from the village to the coal mine and place a freight yard there" : "Click a place, a depot or a train to open it";
     }
 
     private void ShowStatus()
@@ -678,7 +678,7 @@ public partial class Main : Node3D
     // Only an icon and an amount beside the pointer.
     private void Tag(Proposal p) { if (Full && p.Path != null) Tag(p.WorthMm); }
     // Track is free to lay and uses energy every day.
-    private void Tag(long worthMm) => overlay.Tag(($"Free to lay, uses {Railway.TrackUseOf(worthMm):0.00} a day", true));
+    private void Tag(long worthMm) => overlay.Tag(($"{Railway.TrackUseOf(worthMm):0.00} a day", true));
 
     private static BuiltTrack? Track(Proposal p) => p.Path is null ? (BuiltTrack?)null : new BuiltTrack(p.Path, p.StartHeightMm, p.EndHeightMm);
 
