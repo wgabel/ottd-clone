@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.IO;
 using System.Linq;
 using Transport.Simulation;
 using Resource = Transport.Simulation.Resource;
@@ -9,7 +10,9 @@ internal partial class TopBar : SlideBar
 {
     public const int Tall = 30;
     public static readonly int[] Speeds = [1, 2, 5, 10];
-    public event Action? PauseToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested, TestGoodsWanted, CityWanted, PlanToggled;
+    public event Action? PauseToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested, TestGoodsWanted, CityWanted, PlanToggled, LineworkWanted;
+    // Exported games do not have this file.
+    public static string Linework => Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "tools", "linework", "index.html"));
     public event Action<int>? SpeedChosen;
     public event Action<string>? Asked;
     private readonly PopupWindow options;
@@ -80,6 +83,8 @@ internal partial class TopBar : SlideBar
         Add(menu, Picture.Save, "Save", "Ctrl+S", "Save this game (Ctrl+S)", () => SaveRequested?.Invoke());
         Add(menu, Picture.Report, "Report a problem", "", "Writes a file with this game that you can send", () => ReportRequested?.Invoke());
         Add(menu, Picture.Options, "Options", "", "How the picture looks", options.Toggle);
+        // A development tool that only a copy of the repository has.
+        if (File.Exists(Linework)) Add(menu, Picture.Linework, "Linework tool", "", "Draw lines and frames for the interface, in your browser", () => LineworkWanted?.Invoke());
     }
 
     // Asked twice, because the current game is lost.

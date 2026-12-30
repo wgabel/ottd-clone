@@ -12,7 +12,7 @@ internal enum Picture
     // Lists and views.
     Train, View, Left, Right, Map, Home, Plan,
     // Time and the game.
-    Pause, Play, Menu, New, Open, Save, Report, Options, Close, Test,
+    Pause, Play, Menu, New, Open, Save, Report, Options, Linework, Close, Test,
     // What is there and what is missing.
     Yes, No,
     // Six dots on what can be dragged.
@@ -295,6 +295,11 @@ internal static class Pictures
                 p.Disc(p.Back, knob, y, 4.6f);
                 p.Disc(p.Ink, knob, y, 3.4f);
             }
+        }),
+        [Picture.Linework] = new(Cream, p =>
+        {
+            p.Line(p.Ink, 2.6f, 4, 22, 14, 6, 24, 22);
+            foreach (var (x, y) in new[] { (4f, 22f), (14f, 6f), (24f, 22f) }) { p.Disc(p.Back, x, y, 5); p.Disc(p.Ink, x, y, 3.6f); }
         }),
         [Picture.Close] = new(Cream, p => { p.Line(p.Ink, 3.4f, 6, 6, 22, 22); p.Line(p.Ink, 3.4f, 22, 6, 6, 22); }),
         [Picture.Yes] = new(Track, p => p.Line(p.Ink, 4.4f, 4, 15, 11, 22, 24, 6)),

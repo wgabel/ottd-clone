@@ -1,0 +1,205 @@
+"""Writes the example designs of the linework tool: python3 make.py
+
+Each design is one half that is mirrored. See ../FORMAT.md for the files.
+"""
+import json
+import math
+from pathlib import Path
+
+COPPER = "#b5765f"
+LIGHT = "#e3ac8f"
+
+
+def p(x, y, i=None, o=None):
+    r = {"x": round(x, 3), "y": round(y, 3)}
+    for key, h in (("i", i), ("o", o)):
+        if h:
+            r[key] = {"x": round(h[0], 3), "y": round(h[1], 3)}
+    return r
+
+
+def line(name, *pts, **style):
+    return {"name": name, "line": {**style, "pts": [q if isinstance(q, dict) else p(*q) for q in pts]}}
+
+
+def shape(name, *pts, **style):
+    return line(name, *pts, closed=True, **style)
+
+
+def solid(name, *pts, **style):
+    return shape(name, *pts, fill=True, width=1, **style)
+
+
+def group(name, *kids):
+    return {"name": name, "kids": [k for kid in kids for k in (kid if isinstance(kid, list) else [kid])]}
+
+
+def polar(cx, cy, r, degrees):
+    a = math.radians(degrees)
+    return cx + r * math.cos(a), cy + r * math.sin(a)
+
+
+def arc(cx, cy, r, a0, a1):
+    """Points along a circle. 0 degrees is right and 270 is up."""
+    n = max(1, math.ceil(abs(a1 - a0) / 45))
+    step = (a1 - a0) / n
+    k = 4 / 3 * math.tan(math.radians(step) / 4) * r
+    pts = []
+    for j in range(n + 1):
+        a = math.radians(a0 + step * j)
+        t = (-math.sin(a) * k, math.cos(a) * k)
+        pts.append(p(cx + r * math.cos(a), cy + r * math.sin(a), (-t[0], -t[1]) if j else None, t if j < n else None))
+    return pts
+
+
+def circle(name, cx, cy, r, **style):
+    pts = arc(cx, cy, r, 0, 360)
+    pts[0]["i"] = pts.pop()["i"]
+    return shape(name, *pts, **style)
+
+
+def polygon(cx, cy, r, n, turn=0.0):
+    return [polar(cx, cy, r, turn + 360 / n * k) for k in range(n)]
+
+
+def diamond(cx, cy, w, h):
+    return [(cx, cy - h), (cx + w, cy), (cx, cy + h), (cx - w, cy)]
+
+
+def spark(name, cx, cy, r):
+    """A star with four points and hollow sides."""
+    c = r * 0.8
+    return shape(name, p(cx, cy - r, (0, c), (0, c)), p(cx + r, cy, (-c, 0), (-c, 0)),
+                 p(cx, cy + r, (0, -c), (0, -c)), p(cx - r, cy, (c, 0), (c, 0)), fill=True, width=.5)
+
+
+def flip(node, x=True, y=False):
+    n = json.loads(json.dumps(node))
+    if "line" in n:
+        for q in n["line"]["pts"]:
+            for v in (q, q.get("i"), q.get("o")):
+                if v:
+                    v["x"] = -v["x"] if x else v["x"]
+                    v["y"] = -v["y"] if y else v["y"]
+    n["kids"] = [flip(k, x, y) for k in n.get("kids", [])]
+    return n
+
+
+def both(right):
+    left = flip(right)
+    right["name"], left["name"] = right["name"] + " right", left["name"] + " left"
+    return [left, right]
+
+
+def save(name, *layers, **style):
+    text = json.dumps({"format": "linework", "version": 1, "style": {"color": COPPER, "width": 2, **style},
+                       "layers": [k for l in layers for k in (l if isinstance(l, list) else [l])]}, separators=(",", ":"))
+    Path(__file__).with_name(name + ".json").write_text(text.replace('{"name"', '\n{"name"') + "\n")
+
+
+def fan():
+    cy, n = 40, 10
+    angles = [180 + 180 / n * k for k in range(n + 1)]
+    reach = [52 + 44 * math.sin(math.radians(a - 180)) for a in angles]
+    tips = []
+    for k, a in enumerate(angles):
+        x, y = polar(0, cy, reach[k], a)
+        out = (math.cos(math.radians(a)) * 13, math.sin(math.radians(a)) * 13)
+        tips.append(p(x, y, out if k else None, out if k < n else None))
+    rays = [line(f"Ray {k + 1}", polar(0, cy, 18, a), polar(0, cy, reach[k], a), width=1.5) for k, a in enumerate(angles)]
+    centre = group("Fan", line("Shell", *tips), rays,
+                   shape("Sun", *arc(0, cy, 11, 180, 360), fill=True, width=1), line("Sun ring", *arc(0, cy, 18, 180, 360)), line("Base", (-52, cy), (52, cy)))
+    side = group("Side",
+                 line("Outline", (72, -20), (300, -20), (330, 10), (300, cy), (52, cy)), line("Upper rail", (84, -12), (270, -12), width=1),
+                 line("Lower rail", (84, 32), (270, 32), width=1),
+                 shape("Diamond", *diamond(112, 10, 16, 16)), solid("Diamond heart", *diamond(112, 10, 8, 8)),
+                 line("Post 1", (84, -12), (84, 32), width=1), line("Post 2", (140, -12), (140, 32), width=1),
+                 [line(f"Step {k + 1}", (152, y), (x, y), dots="end", dot=6) for k, (y, x) in enumerate([(-2, 236), (10, 268), (22, 236)])],
+                 line("Inner tail", (286, -12), (308, 10), (286, 32), width=1),
+                 solid("Arrow", (338, -8), (356, 10), (338, 28)), solid("Tip", *diamond(368, 10, 5, 5)))
+    save("fan-divider", both(side), centre)
+
+
+def hexagon():
+    r = 46
+    outer = polygon(0, 0, r, 6, 30)
+    inner = polygon(0, 0, r * .5, 6, 0)
+    facets = [line(f"Facet {k + 1}", outer[k], inner[k], (0, 0), width=1.5) for k in range(6)]
+    facets += [line(f"Edge {k + 1}", outer[k], inner[(k + 1) % 6], width=1.5) for k in range(6)]
+    centre = group("Gem", shape("Rim", *polygon(0, 0, r + 7, 6, 30), width=1), shape("Hexagon", *outer), shape("Table", *inner, width=1.5), facets)
+    wing = [line(f"Rib {k}", (56, 24 * k / 3), (134, 11 * k / 3), width=1.5) for k in range(-3, 4)]
+    side = group("Side", wing,
+                 line("Wing", (52, -30), (138, -12), (138, 12), (52, 30)),
+                 solid("Upper fin", (52, -37), (84, -30), (52, -46)), solid("Lower fin", (52, 37), (84, 30), (52, 46)),
+                 solid("Wedge", (146, -14), (162, 0), (146, 14)),
+                 line("Upper guard", (150, -24), (174, 0), (150, 24)),
+                 line("Upper arm", (166, -20), (182, -8), (250, -8), (262, 0), (250, 8), (182, 8), (166, 20), dots="both", dot=6),
+                 line("Axis", (182, 0), (290, 0)),
+                 shape("Seal", *polygon(306, 0, 16, 6, 30)), solid("Seal heart", *polygon(306, 0, 9, 6, 30)))
+    save("hexagon-divider", both(side), centre)
+
+
+def sunrise():
+    base = 30
+    rays = []
+    for k in range(1, 18):
+        a = 180 + 10 * k
+        rays.append(line(f"Ray {k}", polar(0, base, 22, a), polar(0, base, 74 if k % 2 else 56, a), width=1.5,
+                         **({} if k % 2 else {"dots": "end", "dot": 5})))
+    centre = group("Sun", rays, shape("Disc", *arc(0, base, 14, 180, 360), fill=True, width=1), line("Halo", *arc(0, base, 21, 180, 360)))
+    peak = (128, -22)
+    hatch = [line(f"Slope {k}", peak, (128 + 12 * k, base), width=1) for k in range(1, 6)]
+    side = group("Side",
+                 shape("Peak", peak, (84, base), (200, base)), hatch,
+                 solid("Lit slope", peak, (84, base), (128, base)),
+                 spark("Spark", 166, -26, 11), spark("Small spark", 92, -34, 7),
+                 line("Horizon", (0, base), (330, base)), line("Under horizon", (0, base + 8), (318, base + 8), width=1),
+                 [line(f"Bar {k + 1}", (170 + 15 * k, 12 - 12 * (2 - k) + 0), (300 - 12 * (2 - k), 12 - 12 * (2 - k)), dots="end", dot=5) for k in range(3)],
+                 [solid(f"Slash {k + 1}", (318 + 14 * k, 22), (326 + 14 * k, 22), (342 + 14 * k - 4 * k, -12 + 8 * k), (334 + 14 * k - 4 * k, -12 + 8 * k)) for k in range(3)])
+    save("sunrise-divider", both(side), centre)
+
+
+def chevron():
+    centre = group("Heart", shape("Diamond", *diamond(0, 0, 58, 58)), shape("Inner diamond", *diamond(0, 0, 49, 49), width=1),
+                   [line(f"Bow {k + 1}", p(0, -42, None, (x, 24)), p(0, 42, (x, -24)), width=1.5) for k, x in enumerate([-38, -19, 19, 38])],
+                   solid("Core", *diamond(0, 0, 6, 15)))
+    chevrons = []
+    for k, h in enumerate([30, 23, 16]):
+        x = 98 + 17 * k
+        chevrons.append(solid(f"Chevron {k + 1}", (x - h, -h), (x - h + 9, -h), (x + 9, 0), (x - h + 9, h), (x - h, h), (x, 0)))
+    rails = []
+    for k, (y, a, b) in enumerate([(-30, 90, 236), (-22, 114, 264), (-14, 138, 292), (14, 138, 292), (22, 114, 264), (30, 90, 236)]):
+        rails.append(line(f"Rail {k + 1}", (a, y), (b, y), width=1.5 if abs(y) != 30 else 2, dots="end", dot=5))
+    side = group("Side", chevrons, rails,
+                 line("Axis", (150, 0), (300, 0), width=1.5),
+                 [solid(f"Bead {k + 1}", *diamond(172 + 26 * k, 0, 7 - k, 7 - k)) for k in range(4)],
+                 solid("Arrow", (300, -12), (322, 0), (300, 12)), solid("Tip", (320, -9), (337, 0), (320, 9)))
+    save("chevron-divider", both(side), centre)
+
+
+def frame():
+    w, h = 320, 210
+
+    def notched(name, d, c, **style):
+        x, y = w - d, h - d
+        return shape(name, (-x + c, -y), (x - c, -y), (x - c, -y + c), (x, -y + c), (x, y - c), (x - c, y - c), (x - c, y),
+                     (-x + c, y), (-x + c, y - c), (-x, y - c), (-x, -y + c), (-x + c, -y + c), **style)
+
+    cx, cy = w - 12, -h + 12
+    corner = group("Corner top",
+                   shape("Block", (w - 22, -h), (w, -h), (w, -h + 22), (w - 22, -h + 22)),
+                   solid("Block heart", *diamond(w - 11, -h + 11, 6, 6)),
+                   [line(f"Ray {k + 1}", polar(w - 30, -h + 30, 8, 90 + 15 * k), polar(w - 30, -h + 30, 44 if k % 2 else 34, 90 + 15 * k), width=1.5) for k in range(7)],
+                   line("Bow", *arc(w - 30, -h + 30, 50, 90, 180)),
+                   solid("Quarter", *arc(w - 30, -h + 30, 8, 90, 180), (w - 30, -h + 30)),
+                   line("Upper rail", (w - 92, -h + 38), (w - 170, -h + 38), dots="both", dot=5, width=1.5),
+                   line("Side rail", (w - 38, -h + 92), (w - 38, -h + 140), dots="both", dot=5, width=1.5))
+    top = group("Crest top", solid("Crest diamond", *diamond(0, -h, 9, 13)), shape("Crest rim", *diamond(0, -h, 17, 22)),
+                *[solid(f"Crest wedge {s}", (s * 24, -h - 7), (s * 40, -h), (s * 24, -h + 7)) for s in (-1, 1)])
+    bottom = flip(group("Corner bottom", *corner["kids"]), x=False, y=True)
+    foot = flip(group("Crest bottom", *top["kids"]), x=False, y=True)
+    save("window-frame", group("Border", notched("Outer", 0, 22), notched("Inner", 7, 23, width=1)), both(corner), both(bottom), top, foot)
+
+
+for design in (fan, hexagon, sunrise, chevron, frame):
+    design()

@@ -218,6 +218,7 @@ public partial class Main : Node3D
         upper.SpeedChosen += chosen => { speed = chosen; paused = false; };
         upper.OpenRequested += () => AskForFile(false);
         upper.SaveRequested += () => AskForFile(true);
+        upper.LineworkWanted += () => Tell(OS.ShellOpen(TopBar.Linework) == Error.Ok ? "The linework tool opens in your browser" : "Could not open the linework tool. Open tools/linework/index.html yourself");
         upper.ReportRequested += () => { if (WriteReport() is { } file) OS.ShellShowInFileManager(file); };
         files = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, Filters = gameFiles, UseNativeDialog = true };
         files.FileSelected += file =>

@@ -131,13 +131,14 @@ Click a tool again or right click the land to put it down. While you hold a tool
 | Day and time | A day lasts one minute at normal speed. |
 | Play or pause, speed | Control time. |
 | Plan view | Shows the railway as a [simple drawing from straight above](#plan-view). |
-| Menu | New game, open, save, report a problem and options. |
+| Menu | New game, open, save, report a problem, options and the linework tool. |
 
 | In the lists | What it does |
 | --- | --- |
 | Undo | Removes the latest track, or the last piece of it that is left, with the signals on it. Remove a depot on it first. |
 | New, open, save | A new game asks for a second click. The terminal uses the same files. |
 | Report a problem | Writes a file with your game, why each train stands, your last 200 actions and errors of the program, and opens its folder. Nothing is sent. Folder names are left out. Send the file to whoever looks into the problem. |
+| Linework tool | Opens the [drawing tool](#draw-linework) for lines and frames in your browser. The game goes on. |
 | Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. **Look** switches between textures, which are the default, and the comic book with ink, brush marks, paper grain and drawn highlights. **Perspective** is a trial that makes far things look smaller. |
 
 | Mouse | Action |
@@ -570,6 +571,23 @@ godot --path src/Transport.Client.Godot res://ModelsConceptTool.tscn -- --design
 ```
 
 Use full paths for both files. Agents build whole models this way with [the skill for the models concept tool](.agents/skills/transport-models-concept-tool/SKILL.md). Numbers have the names and ranges of the sliders in `Concept.cs`, everything left out has its usual value, and `Unit` is the side of the initial cube in metres. Each layer needs its own `Id`.
+
+### Draw linework
+
+The linework tool is a development tool for ornamental lines of the interface, such as art deco frames and dividers. It runs in a browser and the game never reads it. Choose **Linework tool** in the menu at the top right of the game, or open `tools/linework/index.html`. An exported game does not have it. It keeps one drawing in that browser until you click **New image** or clear its data. **Save drawing** writes a file that **Open** brings back with all its lines and layers.
+
+1. Click the empty grid where a line starts and click again for each further point. Points are hard turns until you bend them. **Right-click to end the line**, or click its last point again. Click its first point to close the shape. `Ctrl+Z` takes back the last point. Points snap to the grid and to points of other lines. The grid has the size you choose at 100% zoom. It gets finer as you zoom in and coarser as you zoom out, and the number beside it is its size now. Hold `Alt` to place freely and `Shift` for steps of 45°. While you draw a line, nothing can be selected.
+2. Click a line to select it. Drag it to move it and drag it with `Ctrl` to copy it. Drag a point of the selected line to move it. **Dragging a point of a line that is not selected draws a new line from it**, and clicking it selects the point with its line. Right-click first to draw from a point of the selected line. The round handles of a selected line bend it. Hold `Shift` to bend both sides of a point evenly.
+3. Double-click a chosen line to add a point. A line with three or more points can be a **Closed shape**, and closed shapes can have a **Fill** with a color of its own.
+4. To make one line of several, select them with `Shift` and a click, on the drawing or in the list of layers, and click **Join lines**. Their ends must meet. Lines that make a loop become a closed shape, which can have a fill. Red circles show where a gap or a fork is in the way. The joined line gets the style of the line that you selected first.
+5. **Save PNG** saves everything that is visible with a transparent background, cut to the size of the drawing.
+
+- **Mirror** draws every new line again on the other side of the axis through 0, 0. While it is on, changing the shape, place or style of a line also changes its image, which has a dashed outline. Turn it off to change one line alone. An image is found by its points, so it is no longer linked once its points were moved without the mirror. Copying and deleting never reach the image.
+- Every line is a layer. New lines go into the current layer, which has a bar in the accent color at its left. Click the empty part of the list to draw at the top level. Drag a layer onto another one to put it inside, and double-click its name to rename it. Layers inside a line or layer move with it.
+- Lines have a color or a gradient of two colors, a thickness, a border, a bevel, end dots and three kinds of ends and corners. A chosen empty layer passes style to all lines in it.
+- [Its file format](tools/linework/FORMAT.md) is plain text, so designs can also be written by a script. `tools/linework/designs` has examples and the script that makes them. `node tools/linework/render.cjs my.json my.png 2` makes a picture without the window, at 2 pixels for each unit. It needs Playwright.
+- **New image** starts with an empty drawing and keeps the style and the grid. Undo brings the old drawing back until you close or reload the page.
+- Right-click to deselect. Drag with the right or middle button to move the view. The wheel zooms. `Ctrl+Z` and `Ctrl+Y` undo and redo, the arrow keys nudge and `Delete` deletes.
 
 ## Build around craters
 
