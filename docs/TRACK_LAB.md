@@ -12,7 +12,7 @@ Make the save and open it in the game:
 dotnet run --project src/Transport.CLI -- --script examples/track-lab.rail
 ```
 
-This writes `track-lab.rail.json` into the current folder. All 429 trains have a route and are parked in depots. Start a train with *Run route* in its window, or in the terminal with `train start N`. The table says which trains belong to which layout. Nothing on the map itself shows the numbers of the layouts.
+This writes `track-lab.rail.json` into the current folder. All 429 trains have a route and are parked in depots. Start a train with *Run route* in its window, or in the terminal with `train start N`. The table says which trains belong to which layout. The names of the routes begin with the number of their layout. Nothing on the map itself shows these numbers.
 
 ## Layouts
 

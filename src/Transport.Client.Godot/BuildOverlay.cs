@@ -31,6 +31,18 @@ public partial class BuildOverlay : Node2D
     public string Raised => raised;
     public void Raise(string text) => raised = text;
 
+    // How steep new track is, in percent, and how far it climbs from its start or falls. Null hides it. Uneven means several
+    // tracks one after another, of which the steepest counts.
+    private (double Percent, long ClimbMm, bool Uneven)? slope;
+    public void NoSlope() => slope = null;
+    public void Slope(double percent, long climbMm, bool uneven = false) => slope = (percent, climbMm, uneven);
+    // Track that climbs less than this many percent counts as level.
+    public const double Level = 0.5;
+    // From yellow to deep orange at the steepest climb that is allowed. Red stays for what cannot be built.
+    private static readonly Color Gentle = new("ffe45c"), Steep = new("e8590c");
+    private Color Steepness(double percent) => percent < Level ? Ui.Allowed :
+        Gentle.Lerp(Steep, (float)Math.Clamp((percent - Level) / Math.Max(0.1, railway.Rules.MaxSlope - Level), 0, 1));
+
     // Lines of the current blocks in world space. Projected again whenever the view moves.
     private RailMap? map;
     private ImmutableArray<Vector3> marks = [];
@@ -124,25 +136,32 @@ public partial class BuildOverlay : Node2D
         QueueRedraw();
     }
 
-    // Below and to the right of the pointer, where it hides neither the new track nor its end.
+    // Below and to the right of the pointer, where it hides neither the new track nor its end. The slope comes first and the height above the land second.
     private void DrawPrice()
     {
-        if (price.IsEmpty && raised == "") return;
+        if (price.IsEmpty && slope == null && raised == "") return;
         var font = ThemeDB.FallbackFont;
         const int row = 28, size = 20;
-        float Wide(string text) => font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
-        float wide = Math.Max(price.Select(p => 46 + Wide(p.Amount)).DefaultIfEmpty().Max(), raised == "" ? 0 : 20 + Wide(raised));
+        string climb = slope is not var (percent, mm, uneven) ? "" : percent < Level ? "Level" :
+            uneven ? FormattableString.Invariant($"Up to {percent:F1}%, ends {Math.Abs(mm) / 1000.0:F1} m {(mm < 0 ? "lower" : "higher")}") :
+            FormattableString.Invariant($"{percent:F1}% {(mm < 0 ? "down, falls" : "up, climbs")} {Math.Abs(mm) / 1000.0:F1} m");
+        int height = slope == null ? 0 : 1, first = height + (raised == "" ? 0 : 1);
+        float wide = 46 + price.Select(p => p.Amount).Append(climb).Append(raised).Max(t => font.GetStringSize(t, HorizontalAlignment.Left, -1, size).X);
         var corner = cursor + new Vector2(22, 20);
         var box = Ui.Box(Ui.Panel, 0, 0);
-        DrawStyleBox(box, new(corner, new(wide, row * (price.Length + (raised == "" ? 0 : 1)) + 8)));
-        if (raised != "")
+        DrawStyleBox(box, new(corner, new(wide, row * (price.Length + first) + 8)));
+        if (slope is { } now)
         {
-            DrawString(font, corner + new Vector2(10, 4 + row * 0.5f + 7), raised, HorizontalAlignment.Left, -1, size, Ui.Text);
-            corner += new Vector2(0, row);
+            var tint = now.Percent > railway.Rules.MaxSlope ? Ui.Refused : now.Percent < Level ? Ui.Text : Steepness(now.Percent);
+            var at = corner + new Vector2(20, 4 + row * 0.5f);
+            float lift = now.Percent < Level ? 0 : now.ClimbMm < 0 ? -5 : 5;
+            DrawLine(at + new Vector2(-9, lift), at + new Vector2(9, -lift), tint, 4, true);
+            DrawString(font, at + new Vector2(17, 7), climb, HorizontalAlignment.Left, -1, size, tint);
         }
+        if (raised != "") DrawString(font, corner + new Vector2(37, 4 + row * (height + 0.5f) + 7), raised, HorizontalAlignment.Left, -1, size, Ui.Text);
         for (int i = 0; i < price.Length; i++)
         {
-            var at = corner + new Vector2(20, 4 + row * (i + 0.5f));
+            var at = corner + new Vector2(20, 4 + row * (first + i + 0.5f));
             Pictures.Draw(this, Picture.Energy, at, 22, Ui.Panel);
             DrawString(font, at + new Vector2(17, 7), price[i].Amount, HorizontalAlignment.Left, -1, size, price[i].Enough ? Ui.Text : Ui.Refused);
         }
@@ -359,7 +378,7 @@ public partial class BuildOverlay : Node2D
             var laid = Flat(Line(candidate, 0, candidate.Path.LengthMm));
             if (laid.Length < 2) continue;
             DrawPolyline(laid, Ink, 9, true);
-            DrawPolyline(laid, line, 5, true);
+            DrawPolyline(laid, valid ? Steepness(Math.Abs(candidate.Slope) * 100) : line, 5, true);
             end = laid[^1];
         }
         if (paths.IsEmpty && !valid && !gone) DrawDashedLine(origin, end, line, 3, 7);

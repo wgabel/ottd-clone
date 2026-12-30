@@ -28,25 +28,33 @@ depot add 830 -420
 depot add 420 0
 depot add 0 -410
 depot add 410 -830
+route create 3 1
+route name 1 "01 Crossing no signals 1"
+route create 4 2
+route name 2 "01 Crossing no signals 2"
+route create 1 3
+route name 3 "01 Crossing no signals 3"
+route create 2 4
+route name 4 "01 Crossing no signals 4"
 train create 1
 train engine 1 steam
 train attach 1 coal 3
-train route 1 3 1
+train route 1 1
 train stop 1
 train create 2
 train engine 2 steam
 train attach 2 coal 3
-train route 2 4 2
+train route 2 2
 train stop 2
 train create 3
 train engine 3 steam
 train attach 3 coal 3
-train route 3 1 3
+train route 3 3
 train stop 3
 train create 4
 train engine 4 steam
 train attach 4 coal 3
-train route 4 2 4
+train route 4 4
 train stop 4
 
 # 2. Crossing, block signals. A block signal before the crossing lets a train in only when the whole crossing is empty.
@@ -159,85 +167,93 @@ depot add 2750 -645
 depot add 2295 -250
 depot add 1900 -705
 depot add 2355 -1100
+route create 7 5
+route name 5 "02 Crossing block signals 1"
+route create 8 6
+route name 6 "02 Crossing block signals 2"
+route create 5 7
+route name 7 "02 Crossing block signals 3"
+route create 6 8
+route name 8 "02 Crossing block signals 4"
 train create 5
 train engine 5 steam
 train attach 5 coal 3
-train route 5 7 5
+train route 5 5
 train stop 5
 train create 5
 train engine 6 steam
 train attach 6 coal 3
-train route 6 7 5
+train route 6 5
 train stop 6
 train create 5
 train engine 7 steam
 train attach 7 coal 3
-train route 7 7 5
+train route 7 5
 train stop 7
 train create 5
 train engine 8 steam
 train attach 8 coal 3
-train route 8 7 5
+train route 8 5
 train stop 8
 train create 6
 train engine 9 steam
 train attach 9 coal 3
-train route 9 8 6
+train route 9 6
 train stop 9
 train create 6
 train engine 10 steam
 train attach 10 coal 3
-train route 10 8 6
+train route 10 6
 train stop 10
 train create 6
 train engine 11 steam
 train attach 11 coal 3
-train route 11 8 6
+train route 11 6
 train stop 11
 train create 6
 train engine 12 steam
 train attach 12 coal 3
-train route 12 8 6
+train route 12 6
 train stop 12
 train create 7
 train engine 13 steam
 train attach 13 coal 3
-train route 13 5 7
+train route 13 7
 train stop 13
 train create 7
 train engine 14 steam
 train attach 14 coal 3
-train route 14 5 7
+train route 14 7
 train stop 14
 train create 7
 train engine 15 steam
 train attach 15 coal 3
-train route 15 5 7
+train route 15 7
 train stop 15
 train create 7
 train engine 16 steam
 train attach 16 coal 3
-train route 16 5 7
+train route 16 7
 train stop 16
 train create 8
 train engine 17 steam
 train attach 17 coal 3
-train route 17 6 8
+train route 17 8
 train stop 17
 train create 8
 train engine 18 steam
 train attach 18 coal 3
-train route 18 6 8
+train route 18 8
 train stop 18
 train create 8
 train engine 19 steam
 train attach 19 coal 3
-train route 19 6 8
+train route 19 8
 train stop 19
 train create 8
 train engine 20 steam
 train attach 20 coal 3
-train route 20 6 8
+train route 20 8
 train stop 20
 
 # 3. Crossing, path signals. Path signals before the crossing. Both directions of one line can cross together.
@@ -350,85 +366,93 @@ depot add 4570 -645
 depot add 4115 -250
 depot add 3720 -705
 depot add 4175 -1100
+route create 11 9
+route name 9 "03 Crossing path signals 1"
+route create 12 10
+route name 10 "03 Crossing path signals 2"
+route create 9 11
+route name 11 "03 Crossing path signals 3"
+route create 10 12
+route name 12 "03 Crossing path signals 4"
 train create 9
 train engine 21 steam
 train attach 21 coal 3
-train route 21 11 9
+train route 21 9
 train stop 21
 train create 9
 train engine 22 steam
 train attach 22 coal 3
-train route 22 11 9
+train route 22 9
 train stop 22
 train create 9
 train engine 23 steam
 train attach 23 coal 3
-train route 23 11 9
+train route 23 9
 train stop 23
 train create 9
 train engine 24 steam
 train attach 24 coal 3
-train route 24 11 9
+train route 24 9
 train stop 24
 train create 10
 train engine 25 steam
 train attach 25 coal 3
-train route 25 12 10
+train route 25 10
 train stop 25
 train create 10
 train engine 26 steam
 train attach 26 coal 3
-train route 26 12 10
+train route 26 10
 train stop 26
 train create 10
 train engine 27 steam
 train attach 27 coal 3
-train route 27 12 10
+train route 27 10
 train stop 27
 train create 10
 train engine 28 steam
 train attach 28 coal 3
-train route 28 12 10
+train route 28 10
 train stop 28
 train create 11
 train engine 29 steam
 train attach 29 coal 3
-train route 29 9 11
+train route 29 11
 train stop 29
 train create 11
 train engine 30 steam
 train attach 30 coal 3
-train route 30 9 11
+train route 30 11
 train stop 30
 train create 11
 train engine 31 steam
 train attach 31 coal 3
-train route 31 9 11
+train route 31 11
 train stop 31
 train create 11
 train engine 32 steam
 train attach 32 coal 3
-train route 32 9 11
+train route 32 11
 train stop 32
 train create 12
 train engine 33 steam
 train attach 33 coal 3
-train route 33 10 12
+train route 33 12
 train stop 33
 train create 12
 train engine 34 steam
 train attach 34 coal 3
-train route 34 10 12
+train route 34 12
 train stop 34
 train create 12
 train engine 35 steam
 train attach 35 coal 3
-train route 35 10 12
+train route 35 12
 train stop 35
 train create 12
 train engine 36 steam
 train attach 36 coal 3
-train route 36 10 12
+train route 36 12
 train stop 36
 
 # 4. Crossing, flyover. One line passes over the other on bridges. The two lines share no block and no train ever waits for the other line.
@@ -549,85 +573,93 @@ depot add 6330 -645
 depot add 5875 -250
 depot add 5480 -705
 depot add 5935 -1100
+route create 15 13
+route name 13 "04 Crossing flyover 1"
+route create 16 14
+route name 14 "04 Crossing flyover 2"
+route create 13 15
+route name 15 "04 Crossing flyover 3"
+route create 14 16
+route name 16 "04 Crossing flyover 4"
 train create 13
 train engine 37 steam
 train attach 37 coal 3
-train route 37 15 13
+train route 37 13
 train stop 37
 train create 13
 train engine 38 steam
 train attach 38 coal 3
-train route 38 15 13
+train route 38 13
 train stop 38
 train create 13
 train engine 39 steam
 train attach 39 coal 3
-train route 39 15 13
+train route 39 13
 train stop 39
 train create 13
 train engine 40 steam
 train attach 40 coal 3
-train route 40 15 13
+train route 40 13
 train stop 40
 train create 14
 train engine 41 steam
 train attach 41 coal 3
-train route 41 16 14
+train route 41 14
 train stop 41
 train create 14
 train engine 42 steam
 train attach 42 coal 3
-train route 42 16 14
+train route 42 14
 train stop 42
 train create 14
 train engine 43 steam
 train attach 43 coal 3
-train route 43 16 14
+train route 43 14
 train stop 43
 train create 14
 train engine 44 steam
 train attach 44 coal 3
-train route 44 16 14
+train route 44 14
 train stop 44
 train create 15
 train engine 45 steam
 train attach 45 coal 3
-train route 45 13 15
+train route 45 15
 train stop 45
 train create 15
 train engine 46 steam
 train attach 46 coal 3
-train route 46 13 15
+train route 46 15
 train stop 46
 train create 15
 train engine 47 steam
 train attach 47 coal 3
-train route 47 13 15
+train route 47 15
 train stop 47
 train create 15
 train engine 48 steam
 train attach 48 coal 3
-train route 48 13 15
+train route 48 15
 train stop 48
 train create 16
 train engine 49 steam
 train attach 49 coal 3
-train route 49 14 16
+train route 49 16
 train stop 49
 train create 16
 train engine 50 steam
 train attach 50 coal 3
-train route 50 14 16
+train route 50 16
 train stop 50
 train create 16
 train engine 51 steam
 train attach 51 coal 3
-train route 51 14 16
+train route 51 16
 train stop 51
 train create 16
 train engine 52 steam
 train attach 52 coal 3
-train route 52 14 16
+train route 52 16
 train stop 52
 
 # 5. T junction, flat. Every turn on the level with path signals. A left turn blocks the opposite track.
@@ -709,80 +741,96 @@ yard add 7472 -440
 depot add 7920 -5
 depot add 7090 -65
 depot add 7535 -450
+route create 18 17
+route name 17 "05 T junction flat 1"
+route create 19 17
+route name 18 "05 T junction flat 2"
+route create 19 18 17
+route name 19 "05 T junction flat 3"
+route create 17 18
+route name 20 "05 T junction flat 4"
+route create 19 18
+route name 21 "05 T junction flat 5"
+route create 19 17 18
+route name 22 "05 T junction flat 6"
+route create 17 19
+route name 23 "05 T junction flat 7"
+route create 18 19
+route name 24 "05 T junction flat 8"
 train create 17
 train engine 53 steam
 train attach 53 coal 3
-train route 53 18 17
+train route 53 17
 train stop 53
 train create 17
 train engine 54 steam
 train attach 54 coal 3
-train route 54 18 17
+train route 54 17
 train stop 54
 train create 17
 train engine 55 steam
 train attach 55 coal 3
-train route 55 19 17
+train route 55 18
 train stop 55
 train create 17
 train engine 56 steam
 train attach 56 coal 3
-train route 56 18 17
+train route 56 17
 train stop 56
 train create 17
 train engine 57 steam
 train attach 57 coal 3
-train route 57 19 18 17
+train route 57 19
 train stop 57
 train create 18
 train engine 58 steam
 train attach 58 coal 3
-train route 58 17 18
+train route 58 20
 train stop 58
 train create 18
 train engine 59 steam
 train attach 59 coal 3
-train route 59 19 18
+train route 59 21
 train stop 59
 train create 18
 train engine 60 steam
 train attach 60 coal 3
-train route 60 17 18
+train route 60 20
 train stop 60
 train create 18
 train engine 61 steam
 train attach 61 coal 3
-train route 61 19 17 18
+train route 61 22
 train stop 61
 train create 18
 train engine 62 steam
 train attach 62 coal 3
-train route 62 17 18
+train route 62 20
 train stop 62
 train create 19
 train engine 63 steam
 train attach 63 coal 3
-train route 63 17 19
+train route 63 23
 train stop 63
 train create 19
 train engine 64 steam
 train attach 64 coal 3
-train route 64 17 19
+train route 64 23
 train stop 64
 train create 19
 train engine 65 steam
 train attach 65 coal 3
-train route 65 18 19
+train route 65 24
 train stop 65
 train create 19
 train engine 66 steam
 train attach 66 coal 3
-train route 66 17 19
+train route 66 23
 train stop 66
 train create 19
 train engine 67 steam
 train attach 67 coal 3
-train route 67 18 19
+train route 67 24
 train stop 67
 
 # 6. T junction, half cloverleaf. Grade separated. Trains from the side line loop round by 270 degrees and join the main line. Only merges can hold a train.
@@ -888,80 +936,96 @@ yard add 772 -2330
 depot add 1350 -1765
 depot add 260 -1825
 depot add 835 -2340
+route create 21 20
+route name 25 "06 T junction half cloverleaf 1"
+route create 22 20
+route name 26 "06 T junction half cloverleaf 2"
+route create 22 21 20
+route name 27 "06 T junction half cloverleaf 3"
+route create 20 21
+route name 28 "06 T junction half cloverleaf 4"
+route create 22 21
+route name 29 "06 T junction half cloverleaf 5"
+route create 22 20 21
+route name 30 "06 T junction half cloverleaf 6"
+route create 20 22
+route name 31 "06 T junction half cloverleaf 7"
+route create 21 22
+route name 32 "06 T junction half cloverleaf 8"
 train create 20
 train engine 68 steam
 train attach 68 coal 3
-train route 68 21 20
+train route 68 25
 train stop 68
 train create 20
 train engine 69 steam
 train attach 69 coal 3
-train route 69 21 20
+train route 69 25
 train stop 69
 train create 20
 train engine 70 steam
 train attach 70 coal 3
-train route 70 22 20
+train route 70 26
 train stop 70
 train create 20
 train engine 71 steam
 train attach 71 coal 3
-train route 71 21 20
+train route 71 25
 train stop 71
 train create 20
 train engine 72 steam
 train attach 72 coal 3
-train route 72 22 21 20
+train route 72 27
 train stop 72
 train create 21
 train engine 73 steam
 train attach 73 coal 3
-train route 73 20 21
+train route 73 28
 train stop 73
 train create 21
 train engine 74 steam
 train attach 74 coal 3
-train route 74 22 21
+train route 74 29
 train stop 74
 train create 21
 train engine 75 steam
 train attach 75 coal 3
-train route 75 20 21
+train route 75 28
 train stop 75
 train create 21
 train engine 76 steam
 train attach 76 coal 3
-train route 76 22 20 21
+train route 76 30
 train stop 76
 train create 21
 train engine 77 steam
 train attach 77 coal 3
-train route 77 20 21
+train route 77 28
 train stop 77
 train create 22
 train engine 78 steam
 train attach 78 coal 3
-train route 78 20 22
+train route 78 31
 train stop 78
 train create 22
 train engine 79 steam
 train attach 79 coal 3
-train route 79 20 22
+train route 79 31
 train stop 79
 train create 22
 train engine 80 steam
 train attach 80 coal 3
-train route 80 21 22
+train route 80 32
 train stop 80
 train create 22
 train engine 81 steam
 train attach 81 coal 3
-train route 81 20 22
+train route 81 31
 train stop 81
 train create 22
 train engine 82 steam
 train attach 82 coal 3
-train route 82 21 22
+train route 82 32
 train stop 82
 
 # 7. T junction, half spaghetti. Grade separated without a loop. Both left turns pass over the main line, and one passes over the other.
@@ -1067,80 +1131,96 @@ yard add 2932 -2520
 depot add 3600 -1865
 depot add 2330 -1925
 depot add 2995 -2530
+route create 24 23
+route name 33 "07 T junction half spaghetti 1"
+route create 25 23
+route name 34 "07 T junction half spaghetti 2"
+route create 25 24 23
+route name 35 "07 T junction half spaghetti 3"
+route create 23 24
+route name 36 "07 T junction half spaghetti 4"
+route create 25 24
+route name 37 "07 T junction half spaghetti 5"
+route create 25 23 24
+route name 38 "07 T junction half spaghetti 6"
+route create 23 25
+route name 39 "07 T junction half spaghetti 7"
+route create 24 25
+route name 40 "07 T junction half spaghetti 8"
 train create 23
 train engine 83 steam
 train attach 83 coal 3
-train route 83 24 23
+train route 83 33
 train stop 83
 train create 23
 train engine 84 steam
 train attach 84 coal 3
-train route 84 24 23
+train route 84 33
 train stop 84
 train create 23
 train engine 85 steam
 train attach 85 coal 3
-train route 85 25 23
+train route 85 34
 train stop 85
 train create 23
 train engine 86 steam
 train attach 86 coal 3
-train route 86 24 23
+train route 86 33
 train stop 86
 train create 23
 train engine 87 steam
 train attach 87 coal 3
-train route 87 25 24 23
+train route 87 35
 train stop 87
 train create 24
 train engine 88 steam
 train attach 88 coal 3
-train route 88 23 24
+train route 88 36
 train stop 88
 train create 24
 train engine 89 steam
 train attach 89 coal 3
-train route 89 25 24
+train route 89 37
 train stop 89
 train create 24
 train engine 90 steam
 train attach 90 coal 3
-train route 90 23 24
+train route 90 36
 train stop 90
 train create 24
 train engine 91 steam
 train attach 91 coal 3
-train route 91 25 23 24
+train route 91 38
 train stop 91
 train create 24
 train engine 92 steam
 train attach 92 coal 3
-train route 92 23 24
+train route 92 36
 train stop 92
 train create 25
 train engine 93 steam
 train attach 93 coal 3
-train route 93 23 25
+train route 93 39
 train stop 93
 train create 25
 train engine 94 steam
 train attach 94 coal 3
-train route 94 23 25
+train route 94 39
 train stop 94
 train create 25
 train engine 95 steam
 train attach 95 coal 3
-train route 95 24 25
+train route 95 40
 train stop 95
 train create 25
 train engine 96 steam
 train attach 96 coal 3
-train route 96 23 25
+train route 96 39
 train stop 96
 train create 25
 train engine 97 steam
 train attach 97 coal 3
-train route 97 24 25
+train route 97 40
 train stop 97
 
 # 8. 4-way, no signals. All twelve ways on the level without a signal. One train moves at a time.
@@ -1177,25 +1257,33 @@ depot add 4910 -2020
 depot add 4510 -1610
 depot add 4100 -2010
 depot add 4500 -2420
+route create 27 28 29 26
+route name 41 "08 4-way no signals 1"
+route create 28 29 26 27
+route name 42 "08 4-way no signals 2"
+route create 29 26 27 28
+route name 43 "08 4-way no signals 3"
+route create 26 27 28 29
+route name 44 "08 4-way no signals 4"
 train create 26
 train engine 98 steam
 train attach 98 coal 3
-train route 98 27 28 29 26
+train route 98 41
 train stop 98
 train create 27
 train engine 99 steam
 train attach 99 coal 3
-train route 99 28 29 26 27
+train route 99 42
 train stop 99
 train create 28
 train engine 100 steam
 train attach 100 coal 3
-train route 100 29 26 27 28
+train route 100 43
 train stop 100
 train create 29
 train engine 101 steam
 train attach 101 coal 3
-train route 101 26 27 28 29
+train route 101 44
 train stop 101
 
 # 9. 4-way, block signals. Block signals at the entrances. One train at a time in the junction, whatever its way.
@@ -1304,85 +1392,117 @@ depot add 6640 -2245
 depot add 6195 -1860
 depot add 5810 -2305
 depot add 6255 -2690
+route create 31 32 33 30
+route name 45 "09 4-way block signals 1"
+route create 33 32 31 30
+route name 46 "09 4-way block signals 2"
+route create 32 31 33 30
+route name 47 "09 4-way block signals 3"
+route create 31 33 32 30
+route name 48 "09 4-way block signals 4"
+route create 32 33 30 31
+route name 49 "09 4-way block signals 5"
+route create 30 33 32 31
+route name 50 "09 4-way block signals 6"
+route create 33 32 30 31
+route name 51 "09 4-way block signals 7"
+route create 32 30 33 31
+route name 52 "09 4-way block signals 8"
+route create 33 30 31 32
+route name 53 "09 4-way block signals 9"
+route create 31 30 33 32
+route name 54 "09 4-way block signals 10"
+route create 30 33 31 32
+route name 55 "09 4-way block signals 11"
+route create 33 31 30 32
+route name 56 "09 4-way block signals 12"
+route create 30 31 32 33
+route name 57 "09 4-way block signals 13"
+route create 32 31 30 33
+route name 58 "09 4-way block signals 14"
+route create 31 30 32 33
+route name 59 "09 4-way block signals 15"
+route create 30 32 31 33
+route name 60 "09 4-way block signals 16"
 train create 30
 train engine 102 steam
 train attach 102 coal 3
-train route 102 31 32 33 30
+train route 102 45
 train stop 102
 train create 30
 train engine 103 steam
 train attach 103 coal 3
-train route 103 33 32 31 30
+train route 103 46
 train stop 103
 train create 30
 train engine 104 steam
 train attach 104 coal 3
-train route 104 32 31 33 30
+train route 104 47
 train stop 104
 train create 30
 train engine 105 steam
 train attach 105 coal 3
-train route 105 31 33 32 30
+train route 105 48
 train stop 105
 train create 31
 train engine 106 steam
 train attach 106 coal 3
-train route 106 32 33 30 31
+train route 106 49
 train stop 106
 train create 31
 train engine 107 steam
 train attach 107 coal 3
-train route 107 30 33 32 31
+train route 107 50
 train stop 107
 train create 31
 train engine 108 steam
 train attach 108 coal 3
-train route 108 33 32 30 31
+train route 108 51
 train stop 108
 train create 31
 train engine 109 steam
 train attach 109 coal 3
-train route 109 32 30 33 31
+train route 109 52
 train stop 109
 train create 32
 train engine 110 steam
 train attach 110 coal 3
-train route 110 33 30 31 32
+train route 110 53
 train stop 110
 train create 32
 train engine 111 steam
 train attach 111 coal 3
-train route 111 31 30 33 32
+train route 111 54
 train stop 111
 train create 32
 train engine 112 steam
 train attach 112 coal 3
-train route 112 30 33 31 32
+train route 112 55
 train stop 112
 train create 32
 train engine 113 steam
 train attach 113 coal 3
-train route 113 33 31 30 32
+train route 113 56
 train stop 113
 train create 33
 train engine 114 steam
 train attach 114 coal 3
-train route 114 30 31 32 33
+train route 114 57
 train stop 114
 train create 33
 train engine 115 steam
 train attach 115 coal 3
-train route 115 32 31 30 33
+train route 115 58
 train stop 115
 train create 33
 train engine 116 steam
 train attach 116 coal 3
-train route 116 31 30 32 33
+train route 116 59
 train stop 116
 train create 33
 train engine 117 steam
 train attach 117 coal 3
-train route 117 30 32 31 33
+train route 117 60
 train stop 117
 
 # 10. 4-way, path signals. Path signals at the entrances. Trains share the junction when their ways do not meet. When their way is taken, they make a detour through the turning loop of another arm.
@@ -1491,85 +1611,117 @@ depot add 8280 -2245
 depot add 7835 -1860
 depot add 7450 -2305
 depot add 7895 -2690
+route create 35 36 37 34
+route name 61 "10 4-way path signals 1"
+route create 37 36 35 34
+route name 62 "10 4-way path signals 2"
+route create 36 35 37 34
+route name 63 "10 4-way path signals 3"
+route create 35 37 36 34
+route name 64 "10 4-way path signals 4"
+route create 36 37 34 35
+route name 65 "10 4-way path signals 5"
+route create 34 37 36 35
+route name 66 "10 4-way path signals 6"
+route create 37 36 34 35
+route name 67 "10 4-way path signals 7"
+route create 36 34 37 35
+route name 68 "10 4-way path signals 8"
+route create 37 34 35 36
+route name 69 "10 4-way path signals 9"
+route create 35 34 37 36
+route name 70 "10 4-way path signals 10"
+route create 34 37 35 36
+route name 71 "10 4-way path signals 11"
+route create 37 35 34 36
+route name 72 "10 4-way path signals 12"
+route create 34 35 36 37
+route name 73 "10 4-way path signals 13"
+route create 36 35 34 37
+route name 74 "10 4-way path signals 14"
+route create 35 34 36 37
+route name 75 "10 4-way path signals 15"
+route create 34 36 35 37
+route name 76 "10 4-way path signals 16"
 train create 34
 train engine 118 steam
 train attach 118 coal 3
-train route 118 35 36 37 34
+train route 118 61
 train stop 118
 train create 34
 train engine 119 steam
 train attach 119 coal 3
-train route 119 37 36 35 34
+train route 119 62
 train stop 119
 train create 34
 train engine 120 steam
 train attach 120 coal 3
-train route 120 36 35 37 34
+train route 120 63
 train stop 120
 train create 34
 train engine 121 steam
 train attach 121 coal 3
-train route 121 35 37 36 34
+train route 121 64
 train stop 121
 train create 35
 train engine 122 steam
 train attach 122 coal 3
-train route 122 36 37 34 35
+train route 122 65
 train stop 122
 train create 35
 train engine 123 steam
 train attach 123 coal 3
-train route 123 34 37 36 35
+train route 123 66
 train stop 123
 train create 35
 train engine 124 steam
 train attach 124 coal 3
-train route 124 37 36 34 35
+train route 124 67
 train stop 124
 train create 35
 train engine 125 steam
 train attach 125 coal 3
-train route 125 36 34 37 35
+train route 125 68
 train stop 125
 train create 36
 train engine 126 steam
 train attach 126 coal 3
-train route 126 37 34 35 36
+train route 126 69
 train stop 126
 train create 36
 train engine 127 steam
 train attach 127 coal 3
-train route 127 35 34 37 36
+train route 127 70
 train stop 127
 train create 36
 train engine 128 steam
 train attach 128 coal 3
-train route 128 34 37 35 36
+train route 128 71
 train stop 128
 train create 36
 train engine 129 steam
 train attach 129 coal 3
-train route 129 37 35 34 36
+train route 129 72
 train stop 129
 train create 37
 train engine 130 steam
 train attach 130 coal 3
-train route 130 34 35 36 37
+train route 130 73
 train stop 130
 train create 37
 train engine 131 steam
 train attach 131 coal 3
-train route 131 36 35 34 37
+train route 131 74
 train stop 131
 train create 37
 train engine 132 steam
 train attach 132 coal 3
-train route 132 35 34 36 37
+train route 132 75
 train stop 132
 train create 37
 train engine 133 steam
 train attach 133 coal 3
-train route 133 34 36 35 37
+train route 133 76
 train stop 133
 
 # 11. 4-way, cloverleaf. One line passes over the other. Left turns loop round by 270 degrees. Trains leaving a loop join before others leave for the next one.
@@ -1746,85 +1898,117 @@ depot add 1480 -4045
 depot add 835 -3460
 depot add 250 -4105
 depot add 895 -4690
+route create 39 40 41 38
+route name 77 "11 4-way cloverleaf 1"
+route create 41 40 39 38
+route name 78 "11 4-way cloverleaf 2"
+route create 40 39 41 38
+route name 79 "11 4-way cloverleaf 3"
+route create 39 41 40 38
+route name 80 "11 4-way cloverleaf 4"
+route create 40 41 38 39
+route name 81 "11 4-way cloverleaf 5"
+route create 38 41 40 39
+route name 82 "11 4-way cloverleaf 6"
+route create 41 40 38 39
+route name 83 "11 4-way cloverleaf 7"
+route create 40 38 41 39
+route name 84 "11 4-way cloverleaf 8"
+route create 41 38 39 40
+route name 85 "11 4-way cloverleaf 9"
+route create 39 38 41 40
+route name 86 "11 4-way cloverleaf 10"
+route create 38 41 39 40
+route name 87 "11 4-way cloverleaf 11"
+route create 41 39 38 40
+route name 88 "11 4-way cloverleaf 12"
+route create 38 39 40 41
+route name 89 "11 4-way cloverleaf 13"
+route create 40 39 38 41
+route name 90 "11 4-way cloverleaf 14"
+route create 39 38 40 41
+route name 91 "11 4-way cloverleaf 15"
+route create 38 40 39 41
+route name 92 "11 4-way cloverleaf 16"
 train create 38
 train engine 134 steam
 train attach 134 coal 3
-train route 134 39 40 41 38
+train route 134 77
 train stop 134
 train create 38
 train engine 135 steam
 train attach 135 coal 3
-train route 135 41 40 39 38
+train route 135 78
 train stop 135
 train create 38
 train engine 136 steam
 train attach 136 coal 3
-train route 136 40 39 41 38
+train route 136 79
 train stop 136
 train create 38
 train engine 137 steam
 train attach 137 coal 3
-train route 137 39 41 40 38
+train route 137 80
 train stop 137
 train create 39
 train engine 138 steam
 train attach 138 coal 3
-train route 138 40 41 38 39
+train route 138 81
 train stop 138
 train create 39
 train engine 139 steam
 train attach 139 coal 3
-train route 139 38 41 40 39
+train route 139 82
 train stop 139
 train create 39
 train engine 140 steam
 train attach 140 coal 3
-train route 140 41 40 38 39
+train route 140 83
 train stop 140
 train create 39
 train engine 141 steam
 train attach 141 coal 3
-train route 141 40 38 41 39
+train route 141 84
 train stop 141
 train create 40
 train engine 142 steam
 train attach 142 coal 3
-train route 142 41 38 39 40
+train route 142 85
 train stop 142
 train create 40
 train engine 143 steam
 train attach 143 coal 3
-train route 143 39 38 41 40
+train route 143 86
 train stop 143
 train create 40
 train engine 144 steam
 train attach 144 coal 3
-train route 144 38 41 39 40
+train route 144 87
 train stop 144
 train create 40
 train engine 145 steam
 train attach 145 coal 3
-train route 145 41 39 38 40
+train route 145 88
 train stop 145
 train create 41
 train engine 146 steam
 train attach 146 coal 3
-train route 146 38 39 40 41
+train route 146 89
 train stop 146
 train create 41
 train engine 147 steam
 train attach 147 coal 3
-train route 147 40 39 38 41
+train route 147 90
 train stop 147
 train create 41
 train engine 148 steam
 train attach 148 coal 3
-train route 148 39 38 40 41
+train route 148 91
 train stop 148
 train create 41
 train engine 149 steam
 train attach 149 coal 3
-train route 149 38 40 39 41
+train route 149 92
 train stop 149
 
 # 12. 4-way, branch-merge pinwheel. Every turn has its own track on bridges. All splits come before all merges, so nothing crosses and nothing weaves.
@@ -2033,85 +2217,117 @@ depot add 4290 -4445
 depot add 3235 -3450
 depot add 2240 -4505
 depot add 3295 -5500
+route create 43 44 45 42
+route name 93 "12 4-way branch-merge pinwheel 1"
+route create 45 44 43 42
+route name 94 "12 4-way branch-merge pinwheel 2"
+route create 44 43 45 42
+route name 95 "12 4-way branch-merge pinwheel 3"
+route create 43 45 44 42
+route name 96 "12 4-way branch-merge pinwheel 4"
+route create 44 45 42 43
+route name 97 "12 4-way branch-merge pinwheel 5"
+route create 42 45 44 43
+route name 98 "12 4-way branch-merge pinwheel 6"
+route create 45 44 42 43
+route name 99 "12 4-way branch-merge pinwheel 7"
+route create 44 42 45 43
+route name 100 "12 4-way branch-merge pinwheel 8"
+route create 45 42 43 44
+route name 101 "12 4-way branch-merge pinwheel 9"
+route create 43 42 45 44
+route name 102 "12 4-way branch-merge pinwheel 10"
+route create 42 45 43 44
+route name 103 "12 4-way branch-merge pinwheel 11"
+route create 45 43 42 44
+route name 104 "12 4-way branch-merge pinwheel 12"
+route create 42 43 44 45
+route name 105 "12 4-way branch-merge pinwheel 13"
+route create 44 43 42 45
+route name 106 "12 4-way branch-merge pinwheel 14"
+route create 43 42 44 45
+route name 107 "12 4-way branch-merge pinwheel 15"
+route create 42 44 43 45
+route name 108 "12 4-way branch-merge pinwheel 16"
 train create 42
 train engine 150 steam
 train attach 150 coal 3
-train route 150 43 44 45 42
+train route 150 93
 train stop 150
 train create 42
 train engine 151 steam
 train attach 151 coal 3
-train route 151 45 44 43 42
+train route 151 94
 train stop 151
 train create 42
 train engine 152 steam
 train attach 152 coal 3
-train route 152 44 43 45 42
+train route 152 95
 train stop 152
 train create 42
 train engine 153 steam
 train attach 153 coal 3
-train route 153 43 45 44 42
+train route 153 96
 train stop 153
 train create 43
 train engine 154 steam
 train attach 154 coal 3
-train route 154 44 45 42 43
+train route 154 97
 train stop 154
 train create 43
 train engine 155 steam
 train attach 155 coal 3
-train route 155 42 45 44 43
+train route 155 98
 train stop 155
 train create 43
 train engine 156 steam
 train attach 156 coal 3
-train route 156 45 44 42 43
+train route 156 99
 train stop 156
 train create 43
 train engine 157 steam
 train attach 157 coal 3
-train route 157 44 42 45 43
+train route 157 100
 train stop 157
 train create 44
 train engine 158 steam
 train attach 158 coal 3
-train route 158 45 42 43 44
+train route 158 101
 train stop 158
 train create 44
 train engine 159 steam
 train attach 159 coal 3
-train route 159 43 42 45 44
+train route 159 102
 train stop 159
 train create 44
 train engine 160 steam
 train attach 160 coal 3
-train route 160 42 45 43 44
+train route 160 103
 train stop 160
 train create 44
 train engine 161 steam
 train attach 161 coal 3
-train route 161 45 43 42 44
+train route 161 104
 train stop 161
 train create 45
 train engine 162 steam
 train attach 162 coal 3
-train route 162 42 43 44 45
+train route 162 105
 train stop 162
 train create 45
 train engine 163 steam
 train attach 163 coal 3
-train route 163 44 43 42 45
+train route 163 106
 train stop 163
 train create 45
 train engine 164 steam
 train attach 164 coal 3
-train route 164 43 42 44 45
+train route 164 107
 train stop 164
 train create 45
 train engine 165 steam
 train attach 165 coal 3
-train route 165 42 44 43 45
+train route 165 108
 train stop 165
 
 # 13. Roundabout, no signals. A one-way ring without a signal. One train moves at a time.
@@ -2152,25 +2368,33 @@ depot add 5670 -3640
 depot add 5240 -3200
 depot add 4800 -3630
 depot add 5230 -4070
+route create 47 48 49 46
+route name 109 "13 Roundabout no signals 1"
+route create 48 49 46 47
+route name 110 "13 Roundabout no signals 2"
+route create 49 46 47 48
+route name 111 "13 Roundabout no signals 3"
+route create 46 47 48 49
+route name 112 "13 Roundabout no signals 4"
 train create 46
 train engine 166 steam
 train attach 166 coal 3
-train route 166 47 48 49 46
+train route 166 109
 train stop 166
 train create 47
 train engine 167 steam
 train attach 167 coal 3
-train route 167 48 49 46 47
+train route 167 110
 train stop 167
 train create 48
 train engine 168 steam
 train attach 168 coal 3
-train route 168 49 46 47 48
+train route 168 111
 train stop 168
 train create 49
 train engine 169 steam
 train attach 169 coal 3
-train route 169 46 47 48 49
+train route 169 112
 train stop 169
 
 # 14. Roundabout, signals at the entrances. Path signals only at the entrances. A train enters when its whole way through the ring is free, so the ring never locks.
@@ -2283,85 +2507,117 @@ depot add 7710 -3865
 depot add 7235 -3450
 depot add 6820 -3925
 depot add 7295 -4340
+route create 51 52 53 50
+route name 113 "14 Roundabout signals at the entrances 1"
+route create 53 52 51 50
+route name 114 "14 Roundabout signals at the entrances 2"
+route create 52 51 53 50
+route name 115 "14 Roundabout signals at the entrances 3"
+route create 51 53 52 50
+route name 116 "14 Roundabout signals at the entrances 4"
+route create 52 53 50 51
+route name 117 "14 Roundabout signals at the entrances 5"
+route create 50 53 52 51
+route name 118 "14 Roundabout signals at the entrances 6"
+route create 53 52 50 51
+route name 119 "14 Roundabout signals at the entrances 7"
+route create 52 50 53 51
+route name 120 "14 Roundabout signals at the entrances 8"
+route create 53 50 51 52
+route name 121 "14 Roundabout signals at the entrances 9"
+route create 51 50 53 52
+route name 122 "14 Roundabout signals at the entrance 10"
+route create 50 53 51 52
+route name 123 "14 Roundabout signals at the entrance 11"
+route create 53 51 50 52
+route name 124 "14 Roundabout signals at the entrance 12"
+route create 50 51 52 53
+route name 125 "14 Roundabout signals at the entrance 13"
+route create 52 51 50 53
+route name 126 "14 Roundabout signals at the entrance 14"
+route create 51 50 52 53
+route name 127 "14 Roundabout signals at the entrance 15"
+route create 50 52 51 53
+route name 128 "14 Roundabout signals at the entrance 16"
 train create 50
 train engine 170 steam
 train attach 170 coal 3
-train route 170 51 52 53 50
+train route 170 113
 train stop 170
 train create 50
 train engine 171 steam
 train attach 171 coal 3
-train route 171 53 52 51 50
+train route 171 114
 train stop 171
 train create 50
 train engine 172 steam
 train attach 172 coal 3
-train route 172 52 51 53 50
+train route 172 115
 train stop 172
 train create 50
 train engine 173 steam
 train attach 173 coal 3
-train route 173 51 53 52 50
+train route 173 116
 train stop 173
 train create 51
 train engine 174 steam
 train attach 174 coal 3
-train route 174 52 53 50 51
+train route 174 117
 train stop 174
 train create 51
 train engine 175 steam
 train attach 175 coal 3
-train route 175 50 53 52 51
+train route 175 118
 train stop 175
 train create 51
 train engine 176 steam
 train attach 176 coal 3
-train route 176 53 52 50 51
+train route 176 119
 train stop 176
 train create 51
 train engine 177 steam
 train attach 177 coal 3
-train route 177 52 50 53 51
+train route 177 120
 train stop 177
 train create 52
 train engine 178 steam
 train attach 178 coal 3
-train route 178 53 50 51 52
+train route 178 121
 train stop 178
 train create 52
 train engine 179 steam
 train attach 179 coal 3
-train route 179 51 50 53 52
+train route 179 122
 train stop 179
 train create 52
 train engine 180 steam
 train attach 180 coal 3
-train route 180 50 53 51 52
+train route 180 123
 train stop 180
 train create 52
 train engine 181 steam
 train attach 181 coal 3
-train route 181 53 51 50 52
+train route 181 124
 train stop 181
 train create 53
 train engine 182 steam
 train attach 182 coal 3
-train route 182 50 51 52 53
+train route 182 125
 train stop 182
 train create 53
 train engine 183 steam
 train attach 183 coal 3
-train route 183 52 51 50 53
+train route 183 126
 train stop 183
 train create 53
 train engine 184 steam
 train attach 184 coal 3
-train route 184 51 50 52 53
+train route 184 127
 train stop 184
 train create 53
 train engine 185 steam
 train attach 185 coal 3
-train route 185 50 52 51 53
+train route 185 128
 train stop 185
 
 # 15. Roundabout, block signals inside. BAD EXAMPLE. Block signals on the ring let trains stop inside it. When each waits for the next one, the ring locks.
@@ -2478,85 +2734,117 @@ depot add 1150 -6685
 depot add 675 -6270
 depot add 260 -6745
 depot add 735 -7160
+route create 55 56 57 54
+route name 129 "15 Roundabout block signals inside 1"
+route create 57 56 55 54
+route name 130 "15 Roundabout block signals inside 2"
+route create 56 55 57 54
+route name 131 "15 Roundabout block signals inside 3"
+route create 55 57 56 54
+route name 132 "15 Roundabout block signals inside 4"
+route create 56 57 54 55
+route name 133 "15 Roundabout block signals inside 5"
+route create 54 57 56 55
+route name 134 "15 Roundabout block signals inside 6"
+route create 57 56 54 55
+route name 135 "15 Roundabout block signals inside 7"
+route create 56 54 57 55
+route name 136 "15 Roundabout block signals inside 8"
+route create 57 54 55 56
+route name 137 "15 Roundabout block signals inside 9"
+route create 55 54 57 56
+route name 138 "15 Roundabout block signals inside 10"
+route create 54 57 55 56
+route name 139 "15 Roundabout block signals inside 11"
+route create 57 55 54 56
+route name 140 "15 Roundabout block signals inside 12"
+route create 54 55 56 57
+route name 141 "15 Roundabout block signals inside 13"
+route create 56 55 54 57
+route name 142 "15 Roundabout block signals inside 14"
+route create 55 54 56 57
+route name 143 "15 Roundabout block signals inside 15"
+route create 54 56 55 57
+route name 144 "15 Roundabout block signals inside 16"
 train create 54
 train engine 186 steam
 train attach 186 coal 3
-train route 186 55 56 57 54
+train route 186 129
 train stop 186
 train create 54
 train engine 187 steam
 train attach 187 coal 3
-train route 187 57 56 55 54
+train route 187 130
 train stop 187
 train create 54
 train engine 188 steam
 train attach 188 coal 3
-train route 188 56 55 57 54
+train route 188 131
 train stop 188
 train create 54
 train engine 189 steam
 train attach 189 coal 3
-train route 189 55 57 56 54
+train route 189 132
 train stop 189
 train create 55
 train engine 190 steam
 train attach 190 coal 3
-train route 190 56 57 54 55
+train route 190 133
 train stop 190
 train create 55
 train engine 191 steam
 train attach 191 coal 3
-train route 191 54 57 56 55
+train route 191 134
 train stop 191
 train create 55
 train engine 192 steam
 train attach 192 coal 3
-train route 192 57 56 54 55
+train route 192 135
 train stop 192
 train create 55
 train engine 193 steam
 train attach 193 coal 3
-train route 193 56 54 57 55
+train route 193 136
 train stop 193
 train create 56
 train engine 194 steam
 train attach 194 coal 3
-train route 194 57 54 55 56
+train route 194 137
 train stop 194
 train create 56
 train engine 195 steam
 train attach 195 coal 3
-train route 195 55 54 57 56
+train route 195 138
 train stop 195
 train create 56
 train engine 196 steam
 train attach 196 coal 3
-train route 196 54 57 55 56
+train route 196 139
 train stop 196
 train create 56
 train engine 197 steam
 train attach 197 coal 3
-train route 197 57 55 54 56
+train route 197 140
 train stop 197
 train create 57
 train engine 198 steam
 train attach 198 coal 3
-train route 198 54 55 56 57
+train route 198 141
 train stop 198
 train create 57
 train engine 199 steam
 train attach 199 coal 3
-train route 199 56 55 54 57
+train route 199 142
 train stop 199
 train create 57
 train engine 200 steam
 train attach 200 coal 3
-train route 200 55 54 56 57
+train route 200 143
 train stop 200
 train create 57
 train engine 201 steam
 train attach 201 coal 3
-train route 201 54 56 55 57
+train route 201 144
 train stop 201
 
 # 16. Large roundabout, path signals inside. Path signals on the ring let more trains in, but they can stop inside it. It can lock when each waits for the next one, though it did not in the test.
@@ -2673,85 +2961,117 @@ depot add 3650 -6745
 depot add 3115 -6270
 depot add 2640 -6805
 depot add 3175 -7280
+route create 59 60 61 58
+route name 145 "16 Large roundabout path signals insid 1"
+route create 61 60 59 58
+route name 146 "16 Large roundabout path signals insid 2"
+route create 60 59 61 58
+route name 147 "16 Large roundabout path signals insid 3"
+route create 59 61 60 58
+route name 148 "16 Large roundabout path signals insid 4"
+route create 60 61 58 59
+route name 149 "16 Large roundabout path signals insid 5"
+route create 58 61 60 59
+route name 150 "16 Large roundabout path signals insid 6"
+route create 61 60 58 59
+route name 151 "16 Large roundabout path signals insid 7"
+route create 60 58 61 59
+route name 152 "16 Large roundabout path signals insid 8"
+route create 61 58 59 60
+route name 153 "16 Large roundabout path signals insid 9"
+route create 59 58 61 60
+route name 154 "16 Large roundabout path signals insi 10"
+route create 58 61 59 60
+route name 155 "16 Large roundabout path signals insi 11"
+route create 61 59 58 60
+route name 156 "16 Large roundabout path signals insi 12"
+route create 58 59 60 61
+route name 157 "16 Large roundabout path signals insi 13"
+route create 60 59 58 61
+route name 158 "16 Large roundabout path signals insi 14"
+route create 59 58 60 61
+route name 159 "16 Large roundabout path signals insi 15"
+route create 58 60 59 61
+route name 160 "16 Large roundabout path signals insi 16"
 train create 58
 train engine 202 steam
 train attach 202 coal 3
-train route 202 59 60 61 58
+train route 202 145
 train stop 202
 train create 58
 train engine 203 steam
 train attach 203 coal 3
-train route 203 61 60 59 58
+train route 203 146
 train stop 203
 train create 58
 train engine 204 steam
 train attach 204 coal 3
-train route 204 60 59 61 58
+train route 204 147
 train stop 204
 train create 58
 train engine 205 steam
 train attach 205 coal 3
-train route 205 59 61 60 58
+train route 205 148
 train stop 205
 train create 59
 train engine 206 steam
 train attach 206 coal 3
-train route 206 60 61 58 59
+train route 206 149
 train stop 206
 train create 59
 train engine 207 steam
 train attach 207 coal 3
-train route 207 58 61 60 59
+train route 207 150
 train stop 207
 train create 59
 train engine 208 steam
 train attach 208 coal 3
-train route 208 61 60 58 59
+train route 208 151
 train stop 208
 train create 59
 train engine 209 steam
 train attach 209 coal 3
-train route 209 60 58 61 59
+train route 209 152
 train stop 209
 train create 60
 train engine 210 steam
 train attach 210 coal 3
-train route 210 61 58 59 60
+train route 210 153
 train stop 210
 train create 60
 train engine 211 steam
 train attach 211 coal 3
-train route 211 59 58 61 60
+train route 211 154
 train stop 211
 train create 60
 train engine 212 steam
 train attach 212 coal 3
-train route 212 58 61 59 60
+train route 212 155
 train stop 212
 train create 60
 train engine 213 steam
 train attach 213 coal 3
-train route 213 61 59 58 60
+train route 213 156
 train stop 213
 train create 61
 train engine 214 steam
 train attach 214 coal 3
-train route 214 58 59 60 61
+train route 214 157
 train stop 214
 train create 61
 train engine 215 steam
 train attach 215 coal 3
-train route 215 60 59 58 61
+train route 215 158
 train stop 215
 train create 61
 train engine 216 steam
 train attach 216 coal 3
-train route 216 59 58 60 61
+train route 216 159
 train stop 216
 train create 61
 train engine 217 steam
 train attach 217 coal 3
-train route 217 58 60 59 61
+train route 217 160
 train stop 217
 
 # 17. Flying roundabout. Trains that go straight on use their own tracks. The ring passes over them on four bridges and serves only trains that turn.
@@ -2952,85 +3272,117 @@ depot add 7260 -7205
 depot add 6265 -6270
 depot add 5330 -7265
 depot add 6325 -8200
+route create 63 64 65 62
+route name 161 "17 Flying roundabout 1"
+route create 65 64 63 62
+route name 162 "17 Flying roundabout 2"
+route create 64 63 65 62
+route name 163 "17 Flying roundabout 3"
+route create 63 65 64 62
+route name 164 "17 Flying roundabout 4"
+route create 64 65 62 63
+route name 165 "17 Flying roundabout 5"
+route create 62 65 64 63
+route name 166 "17 Flying roundabout 6"
+route create 65 64 62 63
+route name 167 "17 Flying roundabout 7"
+route create 64 62 65 63
+route name 168 "17 Flying roundabout 8"
+route create 65 62 63 64
+route name 169 "17 Flying roundabout 9"
+route create 63 62 65 64
+route name 170 "17 Flying roundabout 10"
+route create 62 65 63 64
+route name 171 "17 Flying roundabout 11"
+route create 65 63 62 64
+route name 172 "17 Flying roundabout 12"
+route create 62 63 64 65
+route name 173 "17 Flying roundabout 13"
+route create 64 63 62 65
+route name 174 "17 Flying roundabout 14"
+route create 63 62 64 65
+route name 175 "17 Flying roundabout 15"
+route create 62 64 63 65
+route name 176 "17 Flying roundabout 16"
 train create 62
 train engine 218 steam
 train attach 218 coal 3
-train route 218 63 64 65 62
+train route 218 161
 train stop 218
 train create 62
 train engine 219 steam
 train attach 219 coal 3
-train route 219 65 64 63 62
+train route 219 162
 train stop 219
 train create 62
 train engine 220 steam
 train attach 220 coal 3
-train route 220 64 63 65 62
+train route 220 163
 train stop 220
 train create 62
 train engine 221 steam
 train attach 221 coal 3
-train route 221 63 65 64 62
+train route 221 164
 train stop 221
 train create 63
 train engine 222 steam
 train attach 222 coal 3
-train route 222 64 65 62 63
+train route 222 165
 train stop 222
 train create 63
 train engine 223 steam
 train attach 223 coal 3
-train route 223 62 65 64 63
+train route 223 166
 train stop 223
 train create 63
 train engine 224 steam
 train attach 224 coal 3
-train route 224 65 64 62 63
+train route 224 167
 train stop 224
 train create 63
 train engine 225 steam
 train attach 225 coal 3
-train route 225 64 62 65 63
+train route 225 168
 train stop 225
 train create 64
 train engine 226 steam
 train attach 226 coal 3
-train route 226 65 62 63 64
+train route 226 169
 train stop 226
 train create 64
 train engine 227 steam
 train attach 227 coal 3
-train route 227 63 62 65 64
+train route 227 170
 train stop 227
 train create 64
 train engine 228 steam
 train attach 228 coal 3
-train route 228 62 65 63 64
+train route 228 171
 train stop 228
 train create 64
 train engine 229 steam
 train attach 229 coal 3
-train route 229 65 63 62 64
+train route 229 172
 train stop 229
 train create 65
 train engine 230 steam
 train attach 230 coal 3
-train route 230 62 63 64 65
+train route 230 173
 train stop 230
 train create 65
 train engine 231 steam
 train attach 231 coal 3
-train route 231 64 63 62 65
+train route 231 174
 train stop 231
 train create 65
 train engine 232 steam
 train attach 232 coal 3
-train route 232 63 62 64 65
+train route 232 175
 train stop 232
 train create 65
 train engine 233 steam
 train attach 233 coal 3
-train route 233 62 64 63 65
+train route 233 176
 train stop 233
 
 # 18. Merge without priority. A side line joins a busy main line. Whoever asks first goes first, so trains on the main line have to stop.
@@ -3097,105 +3449,109 @@ yard add 560 -8712
 yard add 660 -9248
 depot add 920 -8695
 depot add 870 -9265
+route create 66 67
+route name 177 "18 Merge without priority 1"
+route create 66 68
+route name 178 "18 Merge without priority 2"
 train create 66
 train engine 234 steam
 train attach 234 coal 3
-train route 234 66 67
+train route 234 177
 train stop 234
 train create 66
 train engine 235 steam
 train attach 235 coal 3
-train route 235 66 67
+train route 235 177
 train stop 235
 train create 66
 train engine 236 steam
 train attach 236 coal 3
-train route 236 66 67
+train route 236 177
 train stop 236
 train create 66
 train engine 237 steam
 train attach 237 coal 3
-train route 237 66 67
+train route 237 177
 train stop 237
 train create 66
 train engine 238 steam
 train attach 238 coal 3
-train route 238 66 67
+train route 238 177
 train stop 238
 train create 66
 train engine 239 steam
 train attach 239 coal 3
-train route 239 66 67
+train route 239 177
 train stop 239
 train create 66
 train engine 240 steam
 train attach 240 coal 3
-train route 240 66 67
+train route 240 177
 train stop 240
 train create 66
 train engine 241 steam
 train attach 241 coal 3
-train route 241 66 67
+train route 241 177
 train stop 241
 train create 66
 train engine 242 steam
 train attach 242 coal 3
-train route 242 66 67
+train route 242 177
 train stop 242
 train create 66
 train engine 243 steam
 train attach 243 coal 3
-train route 243 66 67
+train route 243 177
 train stop 243
 train create 66
 train engine 244 steam
 train attach 244 coal 3
-train route 244 66 67
+train route 244 177
 train stop 244
 train create 66
 train engine 245 steam
 train attach 245 coal 3
-train route 245 66 67
+train route 245 177
 train stop 245
 train create 67
 train engine 246 steam
 train attach 246 coal 3
-train route 246 66 68
+train route 246 178
 train stop 246
 train create 67
 train engine 247 steam
 train attach 247 coal 3
-train route 247 66 68
+train route 247 178
 train stop 247
 train create 67
 train engine 248 steam
 train attach 248 coal 3
-train route 248 66 68
+train route 248 178
 train stop 248
 train create 67
 train engine 249 steam
 train attach 249 coal 3
-train route 249 66 68
+train route 249 178
 train stop 249
 train create 67
 train engine 250 steam
 train attach 250 coal 3
-train route 250 66 68
+train route 250 178
 train stop 250
 train create 67
 train engine 251 steam
 train attach 251 coal 3
-train route 251 66 68
+train route 251 178
 train stop 251
 train create 67
 train engine 252 steam
 train attach 252 coal 3
-train route 252 66 68
+train route 252 178
 train stop 252
 train create 67
 train engine 253 steam
 train attach 253 coal 3
-train route 253 66 68
+train route 253 178
 train stop 253
 
 # 19. Merge with priority for the main line. Dead track beside the main line, which no train uses, joins its last blocks to the block signal of the side line. The side line waits for a real gap.
@@ -3266,105 +3622,109 @@ yard add 2320 -8712
 yard add 2420 -9248
 depot add 2680 -8695
 depot add 2630 -9265
+route create 69 70
+route name 179 "19 Merge with priority for the main li 1"
+route create 69 71
+route name 180 "19 Merge with priority for the main li 2"
 train create 68
 train engine 254 steam
 train attach 254 coal 3
-train route 254 69 70
+train route 254 179
 train stop 254
 train create 68
 train engine 255 steam
 train attach 255 coal 3
-train route 255 69 70
+train route 255 179
 train stop 255
 train create 68
 train engine 256 steam
 train attach 256 coal 3
-train route 256 69 70
+train route 256 179
 train stop 256
 train create 68
 train engine 257 steam
 train attach 257 coal 3
-train route 257 69 70
+train route 257 179
 train stop 257
 train create 68
 train engine 258 steam
 train attach 258 coal 3
-train route 258 69 70
+train route 258 179
 train stop 258
 train create 68
 train engine 259 steam
 train attach 259 coal 3
-train route 259 69 70
+train route 259 179
 train stop 259
 train create 68
 train engine 260 steam
 train attach 260 coal 3
-train route 260 69 70
+train route 260 179
 train stop 260
 train create 68
 train engine 261 steam
 train attach 261 coal 3
-train route 261 69 70
+train route 261 179
 train stop 261
 train create 68
 train engine 262 steam
 train attach 262 coal 3
-train route 262 69 70
+train route 262 179
 train stop 262
 train create 68
 train engine 263 steam
 train attach 263 coal 3
-train route 263 69 70
+train route 263 179
 train stop 263
 train create 68
 train engine 264 steam
 train attach 264 coal 3
-train route 264 69 70
+train route 264 179
 train stop 264
 train create 68
 train engine 265 steam
 train attach 265 coal 3
-train route 265 69 70
+train route 265 179
 train stop 265
 train create 69
 train engine 266 steam
 train attach 266 coal 3
-train route 266 69 71
+train route 266 180
 train stop 266
 train create 69
 train engine 267 steam
 train attach 267 coal 3
-train route 267 69 71
+train route 267 180
 train stop 267
 train create 69
 train engine 268 steam
 train attach 268 coal 3
-train route 268 69 71
+train route 268 180
 train stop 268
 train create 69
 train engine 269 steam
 train attach 269 coal 3
-train route 269 69 71
+train route 269 180
 train stop 269
 train create 69
 train engine 270 steam
 train attach 270 coal 3
-train route 270 69 71
+train route 270 180
 train stop 270
 train create 69
 train engine 271 steam
 train attach 271 coal 3
-train route 271 69 71
+train route 271 180
 train stop 271
 train create 69
 train engine 272 steam
 train attach 272 coal 3
-train route 272 69 71
+train route 272 180
 train stop 272
 train create 69
 train engine 273 steam
 train attach 273 coal 3
-train route 273 69 71
+train route 273 180
 train stop 273
 
 # 20. Yard with one track. One track at the yard. Every other train queues on the main line.
@@ -3419,55 +3779,57 @@ yard add 4720 -8702
 yard add 5410 -8768
 depot add 4710 -8765
 depot add 5420 -8705
+route create 73@30 72
+route name 181 "20 Yard with one track"
 train create 70
 train engine 274 steam
 train attach 274 coal 3
-train route 274 73@30 72
+train route 274 181
 train stop 274
 train create 70
 train engine 275 steam
 train attach 275 coal 3
-train route 275 73@30 72
+train route 275 181
 train stop 275
 train create 70
 train engine 276 steam
 train attach 276 coal 3
-train route 276 73@30 72
+train route 276 181
 train stop 276
 train create 70
 train engine 277 steam
 train attach 277 coal 3
-train route 277 73@30 72
+train route 277 181
 train stop 277
 train create 70
 train engine 278 steam
 train attach 278 coal 3
-train route 278 73@30 72
+train route 278 181
 train stop 278
 train create 70
 train engine 279 steam
 train attach 279 coal 3
-train route 279 73@30 72
+train route 279 181
 train stop 279
 train create 70
 train engine 280 steam
 train attach 280 coal 3
-train route 280 73@30 72
+train route 280 181
 train stop 280
 train create 70
 train engine 281 steam
 train attach 281 coal 3
-train route 281 73@30 72
+train route 281 181
 train stop 281
 train create 70
 train engine 282 steam
 train attach 282 coal 3
-train route 282 73@30 72
+train route 282 181
 train stop 282
 train create 70
 train engine 283 steam
 train attach 283 coal 3
-train route 283 73@30 72
+train route 283 181
 train stop 283
 
 # 21. Yard with three tracks. Three tracks at the yard behind one path signal. Trains take the first free one.
@@ -3524,55 +3886,57 @@ yard add 6300 -8702
 yard add 6990 -8768
 depot add 6290 -8765
 depot add 7000 -8705
+route create 75@30 74
+route name 182 "21 Yard with three tracks"
 train create 72
 train engine 284 steam
 train attach 284 coal 3
-train route 284 75@30 74
+train route 284 182
 train stop 284
 train create 72
 train engine 285 steam
 train attach 285 coal 3
-train route 285 75@30 74
+train route 285 182
 train stop 285
 train create 72
 train engine 286 steam
 train attach 286 coal 3
-train route 286 75@30 74
+train route 286 182
 train stop 286
 train create 72
 train engine 287 steam
 train attach 287 coal 3
-train route 287 75@30 74
+train route 287 182
 train stop 287
 train create 72
 train engine 288 steam
 train attach 288 coal 3
-train route 288 75@30 74
+train route 288 182
 train stop 288
 train create 72
 train engine 289 steam
 train attach 289 coal 3
-train route 289 75@30 74
+train route 289 182
 train stop 289
 train create 72
 train engine 290 steam
 train attach 290 coal 3
-train route 290 75@30 74
+train route 290 182
 train stop 290
 train create 72
 train engine 291 steam
 train attach 291 coal 3
-train route 291 75@30 74
+train route 291 182
 train stop 291
 train create 72
 train engine 292 steam
 train attach 292 coal 3
-train route 292 75@30 74
+train route 292 182
 train stop 292
 train create 72
 train engine 293 steam
 train attach 293 coal 3
-train route 293 75@30 74
+train route 293 182
 train stop 293
 
 # 22. Yard with one track and a waiting bay. Three waiting tracks before a yard with one track. The queue leaves the main line, but the yard is no faster.
@@ -3640,55 +4004,57 @@ yard add 260 -9522
 yard add 1270 -9588
 depot add 250 -9585
 depot add 1280 -9525
+route create 77@30 76
+route name 183 "22 Yard with one track and a waiting bay"
 train create 74
 train engine 294 steam
 train attach 294 coal 3
-train route 294 77@30 76
+train route 294 183
 train stop 294
 train create 74
 train engine 295 steam
 train attach 295 coal 3
-train route 295 77@30 76
+train route 295 183
 train stop 295
 train create 74
 train engine 296 steam
 train attach 296 coal 3
-train route 296 77@30 76
+train route 296 183
 train stop 296
 train create 74
 train engine 297 steam
 train attach 297 coal 3
-train route 297 77@30 76
+train route 297 183
 train stop 297
 train create 74
 train engine 298 steam
 train attach 298 coal 3
-train route 298 77@30 76
+train route 298 183
 train stop 298
 train create 74
 train engine 299 steam
 train attach 299 coal 3
-train route 299 77@30 76
+train route 299 183
 train stop 299
 train create 74
 train engine 300 steam
 train attach 300 coal 3
-train route 300 77@30 76
+train route 300 183
 train stop 300
 train create 74
 train engine 301 steam
 train attach 301 coal 3
-train route 301 77@30 76
+train route 301 183
 train stop 301
 train create 74
 train engine 302 steam
 train attach 302 coal 3
-train route 302 77@30 76
+train route 302 183
 train stop 302
 train create 74
 train engine 303 steam
 train attach 303 coal 3
-train route 303 77@30 76
+train route 303 183
 train stop 303
 
 # 23. Terminus with depots. The line ends behind the yard. Trains turn round in the depots there and leave past the yard again. Arrivals and departures share the points.
@@ -3734,55 +4100,57 @@ depot add 2950 -9585
 depot add 3760 -9560
 depot add 3760 -9570
 depot add 3760 -9580
+route create 79@30 78
+route name 184 "23 Terminus with depots"
 train create 76
 train engine 304 steam
 train attach 304 coal 3
-train route 304 79@30 78
+train route 304 184
 train stop 304
 train create 76
 train engine 305 steam
 train attach 305 coal 3
-train route 305 79@30 78
+train route 305 184
 train stop 305
 train create 76
 train engine 306 steam
 train attach 306 coal 3
-train route 306 79@30 78
+train route 306 184
 train stop 306
 train create 76
 train engine 307 steam
 train attach 307 coal 3
-train route 307 79@30 78
+train route 307 184
 train stop 307
 train create 76
 train engine 308 steam
 train attach 308 coal 3
-train route 308 79@30 78
+train route 308 184
 train stop 308
 train create 76
 train engine 309 steam
 train attach 309 coal 3
-train route 309 79@30 78
+train route 309 184
 train stop 309
 train create 76
 train engine 310 steam
 train attach 310 coal 3
-train route 310 79@30 78
+train route 310 184
 train stop 310
 train create 76
 train engine 311 steam
 train attach 311 coal 3
-train route 311 79@30 78
+train route 311 184
 train stop 311
 train create 76
 train engine 312 steam
 train attach 312 coal 3
-train route 312 79@30 78
+train route 312 184
 train stop 312
 train create 76
 train engine 313 steam
 train attach 313 coal 3
-train route 313 79@30 78
+train route 313 184
 train stop 313
 
 # 24. Through yard with bypass. Trains that stop leave the main line first. The others pass on the main track.
@@ -3865,65 +4233,73 @@ yard add 5850 -9608
 yard add 4600 -9542
 depot add 5860 -9545
 depot add 4590 -9605
+route create 80 82 81 83
+route name 185 "24 Through yard with bypass 1"
+route create 81 83 80 82
+route name 186 "24 Through yard with bypass 2"
+route create 82 83
+route name 187 "24 Through yard with bypass 3"
+route create 83 82
+route name 188 "24 Through yard with bypass 4"
 train create 81
 train engine 314 steam
 train attach 314 coal 3
-train route 314 80 82 81 83
+train route 314 185
 train stop 314
 train create 80
 train engine 315 steam
 train attach 315 coal 3
-train route 315 81 83 80 82
+train route 315 186
 train stop 315
 train create 81
 train engine 316 steam
 train attach 316 coal 3
-train route 316 82 83
+train route 316 187
 train stop 316
 train create 80
 train engine 317 steam
 train attach 317 coal 3
-train route 317 83 82
+train route 317 188
 train stop 317
 train create 81
 train engine 318 steam
 train attach 318 coal 3
-train route 318 80 82 81 83
+train route 318 185
 train stop 318
 train create 80
 train engine 319 steam
 train attach 319 coal 3
-train route 319 81 83 80 82
+train route 319 186
 train stop 319
 train create 81
 train engine 320 steam
 train attach 320 coal 3
-train route 320 82 83
+train route 320 187
 train stop 320
 train create 80
 train engine 321 steam
 train attach 321 coal 3
-train route 321 83 82
+train route 321 188
 train stop 321
 train create 81
 train engine 322 steam
 train attach 322 coal 3
-train route 322 80 82 81 83
+train route 322 185
 train stop 322
 train create 80
 train engine 323 steam
 train attach 323 coal 3
-train route 323 81 83 80 82
+train route 323 186
 train stop 323
 train create 81
 train engine 324 steam
 train attach 324 coal 3
-train route 324 82 83
+train route 324 187
 train stop 324
 train create 80
 train engine 325 steam
 train attach 325 coal 3
-train route 325 83 82
+train route 325 188
 train stop 325
 
 # 25. Single track, no signals. A single line with a passing loop but no signals. The loop is of no use, because one train moves at a time.
@@ -3948,15 +4324,19 @@ yard add 7890 -9548
 yard add 6460 -9522
 depot add 7990 -9540
 depot add 6360 -9530
+route create 85 84
+route name 189 "25 Single track no signals 1"
+route create 84 85
+route name 190 "25 Single track no signals 2"
 train create 82
 train engine 326 steam
 train attach 326 coal 3
-train route 326 85 84
+train route 326 189
 train stop 326
 train create 83
 train engine 327 steam
 train attach 327 coal 3
-train route 327 84 85
+train route 327 190
 train stop 327
 
 # 26. Single track, path signals. The same line with a signal at the end of each track of the loop. Trains pass each other there.
@@ -4019,35 +4399,39 @@ yard add 1900 -9948
 yard add 270 -9882
 depot add 1910 -9885
 depot add 260 -9945
+route create 87 86
+route name 191 "26 Single track path signals 1"
+route create 86 87
+route name 192 "26 Single track path signals 2"
 train create 84
 train engine 328 steam
 train attach 328 coal 3
-train route 328 87 86
+train route 328 191
 train stop 328
 train create 84
 train engine 329 steam
 train attach 329 coal 3
-train route 329 87 86
+train route 329 191
 train stop 329
 train create 84
 train engine 330 steam
 train attach 330 coal 3
-train route 330 87 86
+train route 330 191
 train stop 330
 train create 85
 train engine 331 steam
 train attach 331 coal 3
-train route 331 86 87
+train route 331 192
 train stop 331
 train create 85
 train engine 332 steam
 train attach 332 coal 3
-train route 332 86 87
+train route 332 192
 train stop 332
 train create 85
 train engine 333 steam
 train attach 333 coal 3
-train route 333 86 87
+train route 333 192
 train stop 333
 
 # 27. Overtaking lane. Each direction has a second track for a while. Trains with old engines are slower, and others can take the free track.
@@ -4140,65 +4524,69 @@ yard add 4100 -9948
 yard add 2670 -9882
 depot add 4110 -9885
 depot add 2660 -9945
+route create 89 88
+route name 193 "27 Overtaking lane 1"
+route create 88 89
+route name 194 "27 Overtaking lane 2"
 train create 86
 train engine 334 steam
 train attach 334 coal 3
-train route 334 89 88
+train route 334 193
 train stop 334
 train create 86
 train engine 335 steam
 train attach 335 coal 3
-train route 335 89 88
+train route 335 193
 train stop 335
 train create 86
 train engine 336 steam
 train attach 336 coal 3
-train route 336 89 88
+train route 336 193
 train stop 336
 train create 86
 train engine 337 steam
 train attach 337 coal 3
-train route 337 89 88
+train route 337 193
 train stop 337
 train create 87
 train engine 338 steam
 train attach 338 coal 3
-train route 338 88 89
+train route 338 194
 train stop 338
 train create 87
 train engine 339 steam
 train attach 339 coal 3
-train route 339 88 89
+train route 339 194
 train stop 339
 train create 87
 train engine 340 steam
 train attach 340 coal 3
-train route 340 88 89
+train route 340 194
 train stop 340
 train create 87
 train engine 341 steam
 train attach 341 coal 3
-train route 341 88 89
+train route 341 194
 train stop 341
 train create 86
 train engine 342 oldsteam
 train attach 342 coal 6
-train route 342 89 88
+train route 342 193
 train stop 342
 train create 86
 train engine 343 oldsteam
 train attach 343 coal 6
-train route 343 89 88
+train route 343 193
 train stop 343
 train create 87
 train engine 344 oldsteam
 train attach 344 coal 6
-train route 344 88 89
+train route 344 194
 train stop 344
 train create 87
 train engine 345 oldsteam
 train attach 345 coal 6
-train route 345 88 89
+train route 345 194
 train stop 345
 
 # 28. Two lines sharing the load. Two parallel tracks for one direction with links between them. Half of the trains stop at a yard on the southern one. Path signals stand before every link, so the others can change tracks instead of waiting behind a stopped train. In the test they never had to, because the first split already spreads them.
@@ -4292,95 +4680,99 @@ yard add 4890 -9882
 yard add 5830 -9968
 depot add 6530 -9885
 depot add 4880 -9945
+route create 90 91
+route name 195 "28 Two lines sharing the load 1"
+route create 92@60 90 91
+route name 196 "28 Two lines sharing the load 2"
 train create 89
 train engine 346 steam
 train attach 346 coal 3
-train route 346 90 91
+train route 346 195
 train stop 346
 train create 89
 train engine 347 steam
 train attach 347 coal 3
-train route 347 92@60 90 91
+train route 347 196
 train stop 347
 train create 89
 train engine 348 steam
 train attach 348 coal 3
-train route 348 90 91
+train route 348 195
 train stop 348
 train create 89
 train engine 349 steam
 train attach 349 coal 3
-train route 349 92@60 90 91
+train route 349 196
 train stop 349
 train create 89
 train engine 350 steam
 train attach 350 coal 3
-train route 350 90 91
+train route 350 195
 train stop 350
 train create 89
 train engine 351 steam
 train attach 351 coal 3
-train route 351 92@60 90 91
+train route 351 196
 train stop 351
 train create 89
 train engine 352 steam
 train attach 352 coal 3
-train route 352 90 91
+train route 352 195
 train stop 352
 train create 89
 train engine 353 steam
 train attach 353 coal 3
-train route 353 92@60 90 91
+train route 353 196
 train stop 353
 train create 89
 train engine 354 steam
 train attach 354 coal 3
-train route 354 90 91
+train route 354 195
 train stop 354
 train create 89
 train engine 355 steam
 train attach 355 coal 3
-train route 355 92@60 90 91
+train route 355 196
 train stop 355
 train create 89
 train engine 356 steam
 train attach 356 coal 3
-train route 356 90 91
+train route 356 195
 train stop 356
 train create 89
 train engine 357 steam
 train attach 357 coal 3
-train route 357 92@60 90 91
+train route 357 196
 train stop 357
 train create 89
 train engine 358 steam
 train attach 358 coal 3
-train route 358 90 91
+train route 358 195
 train stop 358
 train create 89
 train engine 359 steam
 train attach 359 coal 3
-train route 359 92@60 90 91
+train route 359 196
 train stop 359
 train create 89
 train engine 360 steam
 train attach 360 coal 3
-train route 360 90 91
+train route 360 195
 train stop 360
 train create 89
 train engine 361 steam
 train attach 361 coal 3
-train route 361 92@60 90 91
+train route 361 196
 train stop 361
 train create 89
 train engine 362 steam
 train attach 362 coal 3
-train route 362 90 91
+train route 362 195
 train stop 362
 train create 89
 train engine 363 steam
 train attach 363 coal 3
-train route 363 92@60 90 91
+train route 363 196
 train stop 363
 
 # 29. Busy line across a single track, signals at the crossing. BAD EXAMPLE. Signals on the single track before the crossing let two trains enter it from both ends. They meet at the crossing for ever.
@@ -4494,85 +4886,93 @@ depot add 1110 -11005
 depot add 655 -10470
 depot add 260 -11065
 depot add 715 -11600
+route create 95 93
+route name 197 "29 Busy line across a single track sig 1"
+route create 96 94
+route name 198 "29 Busy line across a single track sig 2"
+route create 93 95
+route name 199 "29 Busy line across a single track sig 3"
+route create 94 96
+route name 200 "29 Busy line across a single track sig 4"
 train create 90
 train engine 364 steam
 train attach 364 coal 3
-train route 364 95 93
+train route 364 197
 train stop 364
 train create 90
 train engine 365 steam
 train attach 365 coal 3
-train route 365 95 93
+train route 365 197
 train stop 365
 train create 90
 train engine 366 steam
 train attach 366 coal 3
-train route 366 95 93
+train route 366 197
 train stop 366
 train create 90
 train engine 367 steam
 train attach 367 coal 3
-train route 367 95 93
+train route 367 197
 train stop 367
 train create 91
 train engine 368 steam
 train attach 368 coal 3
-train route 368 96 94
+train route 368 198
 train stop 368
 train create 91
 train engine 369 steam
 train attach 369 coal 3
-train route 369 96 94
+train route 369 198
 train stop 369
 train create 91
 train engine 370 steam
 train attach 370 coal 3
-train route 370 96 94
+train route 370 198
 train stop 370
 train create 91
 train engine 371 steam
 train attach 371 coal 3
-train route 371 96 94
+train route 371 198
 train stop 371
 train create 92
 train engine 372 steam
 train attach 372 coal 3
-train route 372 93 95
+train route 372 199
 train stop 372
 train create 92
 train engine 373 steam
 train attach 373 coal 3
-train route 373 93 95
+train route 373 199
 train stop 373
 train create 92
 train engine 374 steam
 train attach 374 coal 3
-train route 374 93 95
+train route 374 199
 train stop 374
 train create 92
 train engine 375 steam
 train attach 375 coal 3
-train route 375 93 95
+train route 375 199
 train stop 375
 train create 93
 train engine 376 steam
 train attach 376 coal 3
-train route 376 94 96
+train route 376 200
 train stop 376
 train create 93
 train engine 377 steam
 train attach 377 coal 3
-train route 377 94 96
+train route 377 200
 train stop 377
 train create 93
 train engine 378 steam
 train attach 378 coal 3
-train route 378 94 96
+train route 378 200
 train stop 378
 train create 93
 train engine 379 steam
 train attach 379 coal 3
-train route 379 94 96
+train route 379 200
 train stop 379
 
 # 30. Busy line across a single track, path signals. The same track without signals at the crossing. A train claims the whole single track at once, and the busy line can pass again as soon as its last wagon has left the crossing.
@@ -4684,85 +5084,93 @@ depot add 4980 -11005
 depot add 4525 -10470
 depot add 4130 -11065
 depot add 4585 -11600
+route create 99 97
+route name 201 "30 Busy line across a single track pat 1"
+route create 100 98
+route name 202 "30 Busy line across a single track pat 2"
+route create 97 99
+route name 203 "30 Busy line across a single track pat 3"
+route create 98 100
+route name 204 "30 Busy line across a single track pat 4"
 train create 94
 train engine 380 steam
 train attach 380 coal 3
-train route 380 99 97
+train route 380 201
 train stop 380
 train create 94
 train engine 381 steam
 train attach 381 coal 3
-train route 381 99 97
+train route 381 201
 train stop 381
 train create 94
 train engine 382 steam
 train attach 382 coal 3
-train route 382 99 97
+train route 382 201
 train stop 382
 train create 94
 train engine 383 steam
 train attach 383 coal 3
-train route 383 99 97
+train route 383 201
 train stop 383
 train create 95
 train engine 384 steam
 train attach 384 coal 3
-train route 384 100 98
+train route 384 202
 train stop 384
 train create 95
 train engine 385 steam
 train attach 385 coal 3
-train route 385 100 98
+train route 385 202
 train stop 385
 train create 95
 train engine 386 steam
 train attach 386 coal 3
-train route 386 100 98
+train route 386 202
 train stop 386
 train create 95
 train engine 387 steam
 train attach 387 coal 3
-train route 387 100 98
+train route 387 202
 train stop 387
 train create 96
 train engine 388 steam
 train attach 388 coal 3
-train route 388 97 99
+train route 388 203
 train stop 388
 train create 96
 train engine 389 steam
 train attach 389 coal 3
-train route 389 97 99
+train route 389 203
 train stop 389
 train create 96
 train engine 390 steam
 train attach 390 coal 3
-train route 390 97 99
+train route 390 203
 train stop 390
 train create 96
 train engine 391 steam
 train attach 391 coal 3
-train route 391 97 99
+train route 391 203
 train stop 391
 train create 97
 train engine 392 steam
 train attach 392 coal 3
-train route 392 98 100
+train route 392 204
 train stop 392
 train create 97
 train engine 393 steam
 train attach 393 coal 3
-train route 393 98 100
+train route 393 204
 train stop 393
 train create 97
 train engine 394 steam
 train attach 394 coal 3
-train route 394 98 100
+train route 394 204
 train stop 394
 train create 97
 train engine 395 steam
 train attach 395 coal 3
-train route 395 98 100
+train route 395 204
 train stop 395
 
 # 31. Yard with two entries. Two lines reach one yard, each on its own track. Path signals let two trains enter at once. Each line can also reach the other tracks when its own is taken.
@@ -4861,85 +5269,89 @@ yard add 7330 -10212
 yard add 7702 -10660
 depot add 7320 -10275
 depot add 7765 -10670
+route create 101@60 102
+route name 205 "31 Yard with two entries 1"
+route create 101@60 103
+route name 206 "31 Yard with two entries 2"
 train create 98
 train engine 396 steam
 train attach 396 coal 3
-train route 396 101@60 102
+train route 396 205
 train stop 396
 train create 98
 train engine 397 steam
 train attach 397 coal 3
-train route 397 101@60 102
+train route 397 205
 train stop 397
 train create 98
 train engine 398 steam
 train attach 398 coal 3
-train route 398 101@60 102
+train route 398 205
 train stop 398
 train create 98
 train engine 399 steam
 train attach 399 coal 3
-train route 399 101@60 102
+train route 399 205
 train stop 399
 train create 98
 train engine 400 steam
 train attach 400 coal 3
-train route 400 101@60 102
+train route 400 205
 train stop 400
 train create 98
 train engine 401 steam
 train attach 401 coal 3
-train route 401 101@60 102
+train route 401 205
 train stop 401
 train create 98
 train engine 402 steam
 train attach 402 coal 3
-train route 402 101@60 102
+train route 402 205
 train stop 402
 train create 98
 train engine 403 steam
 train attach 403 coal 3
-train route 403 101@60 102
+train route 403 205
 train stop 403
 train create 99
 train engine 404 steam
 train attach 404 coal 3
-train route 404 101@60 103
+train route 404 206
 train stop 404
 train create 99
 train engine 405 steam
 train attach 405 coal 3
-train route 405 101@60 103
+train route 405 206
 train stop 405
 train create 99
 train engine 406 steam
 train attach 406 coal 3
-train route 406 101@60 103
+train route 406 206
 train stop 406
 train create 99
 train engine 407 steam
 train attach 407 coal 3
-train route 407 101@60 103
+train route 407 206
 train stop 407
 train create 99
 train engine 408 steam
 train attach 408 coal 3
-train route 408 101@60 103
+train route 408 206
 train stop 408
 train create 99
 train engine 409 steam
 train attach 409 coal 3
-train route 409 101@60 103
+train route 409 206
 train stop 409
 train create 99
 train engine 410 steam
 train attach 410 coal 3
-train route 410 101@60 103
+train route 410 206
 train stop 410
 train create 99
 train engine 411 steam
 train attach 411 coal 3
-train route 411 101@60 103
+train route 411 206
 train stop 411
 
 # 32. Spare track for a busy line. A quiet line in the north and a busy one in the south each have a long stretch without signals, like a tunnel. When the southern one is taken, its trains use the northern one if that is free. The northern line has no priority, because that would need pre-signals.
@@ -5050,95 +5462,99 @@ yard add 632 -12600
 depot add 1750 -12105
 depot add 250 -12165
 depot add 695 -12610
+route create 104 105
+route name 207 "32 Spare track for a busy line 1"
+route create 104 106
+route name 208 "32 Spare track for a busy line 2"
 train create 101
 train engine 412 steam
 train attach 412 coal 3
-train route 412 104 105
+train route 412 207
 train stop 412
 train create 101
 train engine 413 steam
 train attach 413 coal 3
-train route 413 104 105
+train route 413 207
 train stop 413
 train create 101
 train engine 414 steam
 train attach 414 coal 3
-train route 414 104 105
+train route 414 207
 train stop 414
 train create 101
 train engine 415 steam
 train attach 415 coal 3
-train route 415 104 105
+train route 415 207
 train stop 415
 train create 102
 train engine 416 steam
 train attach 416 coal 3
-train route 416 104 106
+train route 416 208
 train stop 416
 train create 102
 train engine 417 steam
 train attach 417 coal 3
-train route 417 104 106
+train route 417 208
 train stop 417
 train create 102
 train engine 418 steam
 train attach 418 coal 3
-train route 418 104 106
+train route 418 208
 train stop 418
 train create 102
 train engine 419 steam
 train attach 419 coal 3
-train route 419 104 106
+train route 419 208
 train stop 419
 train create 102
 train engine 420 steam
 train attach 420 coal 3
-train route 420 104 106
+train route 420 208
 train stop 420
 train create 102
 train engine 421 steam
 train attach 421 coal 3
-train route 421 104 106
+train route 421 208
 train stop 421
 train create 102
 train engine 422 steam
 train attach 422 coal 3
-train route 422 104 106
+train route 422 208
 train stop 422
 train create 102
 train engine 423 steam
 train attach 423 coal 3
-train route 423 104 106
+train route 423 208
 train stop 423
 train create 102
 train engine 424 steam
 train attach 424 coal 3
-train route 424 104 106
+train route 424 208
 train stop 424
 train create 102
 train engine 425 steam
 train attach 425 coal 3
-train route 425 104 106
+train route 425 208
 train stop 425
 train create 102
 train engine 426 steam
 train attach 426 coal 3
-train route 426 104 106
+train route 426 208
 train stop 426
 train create 102
 train engine 427 steam
 train attach 427 coal 3
-train route 427 104 106
+train route 427 208
 train stop 427
 train create 102
 train engine 428 steam
 train attach 428 coal 3
-train route 428 104 106
+train route 428 208
 train stop 428
 train create 102
 train engine 429 steam
 train attach 429 coal 3
-train route 429 104 106
+train route 429 208
 train stop 429
 
 # Keep the map for the game.

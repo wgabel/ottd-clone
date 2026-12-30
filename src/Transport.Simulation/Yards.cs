@@ -184,7 +184,7 @@ public sealed partial class Railway
     public string? RemoveYard(int id)
     {
         if (YardWith(id) is not { } yard) return NoYard(id);
-        if (trains.Find(t => t.Route.Any(s => s.Yard == id)) is { } user) return $"Train {user.Id} stops here. Change its route first.";
+        if (Routes.FirstOrDefault(r => r.Stops.Any(s => s.Yard == id)) is { } user) return $"The route {NameOf(user)} stops here. Change or remove it first.";
         if (yard.Stock.Any(t => t >= Industry.Tonne)) return "Your goods lie here. Take them away or use them first.";
         bool storage = Rules.Industry && PlaceOf(yard) == null;
         if (storage && Storages.Count() == 1) return "This is your last storage. Build another one first.";
