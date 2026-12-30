@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Linework tool</title>
-<meta name="claude:search" content="A drawing tool for ornamental linework such as art deco frames and interface borders. Draw Bézier lines on a snapping grid click by click, mirror them, arrange them in nested layers, style them with gradients, borders and bevels, save and open drawings, and export a transparent PNG. Navy canvas with copper highlights. Also: vector line editor, pen tool, frame maker.">
+<meta name="claude:search" content="A drawing tool for ornamental linework such as art deco frames and interface borders. Draw Bézier lines and circles on a snapping grid, mirror them, arrange them in nested layers, style them with gradients, borders and bevels, save and open drawings, and export a transparent PNG. Navy canvas with copper highlights. Also: vector line editor, pen tool, frame maker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&display=swap">
 <style>
@@ -18,7 +18,7 @@ header>.end{margin-left:auto}
 button,select,input{font:inherit;color:inherit;letter-spacing:inherit}
 button{background:none;border:0;height:36px;padding:0 10px;display:inline-flex;gap:7px;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap}
 button:hover{background:var(--raise)}
-button[aria-pressed=true],button.main{background:var(--accent);color:#1a0f0b}
+button[aria-pressed=true],#more[aria-expanded=true]{background:var(--accent);color:#1a0f0b}
 button:disabled{opacity:.35;cursor:default;background:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;flex:none}
@@ -42,6 +42,11 @@ h2{font-size:20px;font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
 .sub{margin-top:10px;padding-top:6px;background:linear-gradient(var(--raise),var(--raise)) top/100% 1px no-repeat}
 .acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 #layers{background:#080a11}
+#menu{position:absolute;left:0;top:0;z-index:2;width:270px;max-width:100%;max-height:100%;overflow-y:auto;background:var(--panel);padding:4px 6px 8px;display:flex;flex-direction:column}
+#menu button{justify-content:flex-start;width:100%;flex:none}
+#menu kbd{margin-left:auto;font:inherit;opacity:.65}
+#menu hr{width:100%;height:1px;border:0;background:var(--raise);margin:5px 0;flex:none}
+.opt{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 37px;flex:none}
 #step{color:var(--soft);min-width:64px;margin-left:4px}
 #in{color:var(--soft);margin-bottom:6px}
 #list{flex:1;overflow-y:auto;margin:0 -14px;user-select:none}
@@ -61,41 +66,40 @@ h2{font-size:20px;font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
 @media(max-width:760px){
  body{grid-template:auto minmax(0,1fr) 42%/minmax(0,1fr)}
  aside{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}
- header{gap:4px 8px}header>.end{margin-left:0}header button span{display:none}header .main span{display:inline}
+ header{gap:4px 8px}header button{padding:0 8px}
 }
 </style>
 </head>
 <body>
 <header>
+ <button id="more" title="Files, undo, mirrors and the grid" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span>Menu</span></button>
  <div>
-  <button id="new" title="Start with an empty image. Undo brings the old one back"><svg viewBox="0 0 20 20"><path d="M11 2.500H4.500v15h11V7zM11 2.500V7h4.500M10 9.500v5M7.500 12h5"/></svg><span>New image</span></button>
-  <button id="open" title="Open a saved drawing"><svg viewBox="0 0 20 20"><path d="M2.500 16.500v-13h5l2 2h6v3M2.500 16.500l3-8h13l-3 8z"/></svg><span>Open</span></button>
-  <button id="save" title="Save the drawing so that it can be opened and changed again"><svg viewBox="0 0 20 20"><path d="M3 3h11l3 3v11H3zM6.500 3v5h6V3M6 17v-5h8v5"/></svg><span>Save drawing</span></button>
-  <input id="file" type="file" accept=".json,application/json" hidden>
-  <button id="undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 20 20"><path d="M7 4L3 8l4 4M3 8h9a4.500 4.500 0 010 9H8"/></svg><span>Undo</span></button>
-  <button id="redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 20 20"><path d="M13 4l4 4-4 4M17 8H8a4.500 4.500 0 000 9h4"/></svg><span>Redo</span></button>
+  <button id="tLine" title="Draw straight lines from point to point (L)"><svg viewBox="0 0 20 20"><path d="M4 16L16 4"/><path d="M2.500 14.500h3v3h-3zM14.500 2.500h3v3h-3z" fill="currentColor"/></svg><span>Straight line</span></button>
+  <button id="tCircle" title="Press in the center of a circle, drag to its edge and let go (C)"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.500"/><circle cx="10" cy="10" r="1" fill="currentColor"/></svg><span>Circle</span></button>
  </div>
- <div>
-  <button id="mx" title="Draw and edit lines mirrored left to right"><svg viewBox="0 0 20 20"><path d="M10 2v16" stroke-dasharray="2.500 2"/><path d="M7 5v10H2zM13 5v10h5z"/></svg><span>Mirror left–right</span></button>
-  <button id="my" title="Draw and edit lines mirrored top to bottom"><svg viewBox="0 0 20 20"><path d="M2 10h16" stroke-dasharray="2.500 2"/><path d="M5 7h10V2zM5 13h10v5z"/></svg><span>Mirror top–bottom</span></button>
- </div>
- <div>
-  <button id="snap" title="Snap to the grid. Hold Alt to place freely"><svg viewBox="0 0 20 20"><path d="M3 7h14M3 13h14M7 3v14M13 3v14"/></svg><span>Snap</span></button>
-  <label title="Distance between grid lines at 100%. It halves as you zoom in and doubles as you zoom out">Grid <input id="grid" type="number" min="1" max="500" value="20"></label>
-  <span id="step" title="Distance between grid lines at this zoom"></span>
- </div>
- <div>
+ <div class="end">
   <button id="zout" title="Zoom out" aria-label="Zoom out">−</button>
   <button id="zoom" title="Back to 100%">100%</button>
   <button id="zin" title="Zoom in" aria-label="Zoom in">+</button>
   <button id="fit" title="Show the whole drawing">Fit</button>
  </div>
- <div class="end">
-  <select id="scale" aria-label="PNG size" title="Pixels for each unit of the grid"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
-  <button id="png" class="main"><span>Save PNG</span></button>
- </div>
 </header>
-<main><canvas id="c"></canvas><div id="hint"></div><div id="toast" role="status" hidden></div></main>
+<main><canvas id="c"></canvas><div id="hint"></div><div id="menu" hidden>
+  <button id="new" title="Start with an empty image. Undo brings the old one back"><svg viewBox="0 0 20 20"><path d="M11 2.500H4.500v15h11V7zM11 2.500V7h4.500M10 9.500v5M7.500 12h5"/></svg><span>New image</span></button>
+  <button id="open" title="Open a saved drawing"><svg viewBox="0 0 20 20"><path d="M2.500 16.500v-13h5l2 2h6v3M2.500 16.500l3-8h13l-3 8z"/></svg><span>Open</span></button>
+  <button id="save" title="Save the drawing so that it can be opened and changed again"><svg viewBox="0 0 20 20"><path d="M3 3h11l3 3v11H3zM6.500 3v5h6V3M6 17v-5h8v5"/></svg><span>Save drawing</span></button>
+  <button id="png"><svg viewBox="0 0 20 20"><path d="M3 3.500h14v13H3zM3 14l4.500-5 3.500 4 2.500-2.500L17 14"/><circle cx="13" cy="7" r="1.200"/></svg><span>Save PNG</span></button>
+ <div class="opt">PNG size<select id="scale" aria-label="PNG size" title="Pixels for each unit of the grid"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+ <hr>
+  <button id="undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 20 20"><path d="M7 4L3 8l4 4M3 8h9a4.500 4.500 0 010 9H8"/></svg><span>Undo</span><kbd>Ctrl+Z</kbd></button>
+  <button id="redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 20 20"><path d="M13 4l4 4-4 4M17 8H8a4.500 4.500 0 000 9h4"/></svg><span>Redo</span><kbd>Ctrl+Y</kbd></button>
+ <hr>
+  <button id="mx" title="Draw and edit lines mirrored left to right"><svg viewBox="0 0 20 20"><path d="M10 2v16" stroke-dasharray="2.500 2"/><path d="M7 5v10H2zM13 5v10h5z"/></svg><span>Mirror left–right</span></button>
+  <button id="my" title="Draw and edit lines mirrored top to bottom"><svg viewBox="0 0 20 20"><path d="M2 10h16" stroke-dasharray="2.500 2"/><path d="M5 7h10V2zM5 13h10v5z"/></svg><span>Mirror top–bottom</span></button>
+ <hr>
+  <button id="snap" title="Snap to the grid. Hold Alt to place freely"><svg viewBox="0 0 20 20"><path d="M3 7h14M3 13h14M7 3v14M13 3v14"/></svg><span>Snap</span></button>
+ <div class="opt"><label title="Distance between grid lines at 100%. It halves as you zoom in and doubles as you zoom out">Grid <input id="grid" type="number" min="1" max="500" value="20"></label><span id="step" title="Distance between grid lines at this zoom"></span></div>
+</div><input id="file" type="file" accept=".json,application/json" hidden><div id="toast" role="status" hidden></div></main>
 <aside>
  <section id="style">
   <h2 id="what">New lines</h2>
@@ -141,12 +145,14 @@ const SEL='#5fd0f5';
    A line is {style..., closed, pts:[{x,y,i,o}]}. i and o are handles relative
    to the point, or null when that side is straight. Lists run back to front. */
 let doc={layers:[]};
-let set={snap:true,grid:20,mx:false,my:false,scale:'2',
+let set={tool:'line',snap:true,grid:20,mx:false,my:false,scale:'2',
  style:{color:'#b5765f',grad:false,color2:'#f3cdb4',dir:'along',width:2,border:0,bcolor:'#1a0f0b',bevel:0,depth:60,cap:'butt',join:'miter',dots:'none',dot:4,fill:false,fcolor:'#b5765f'}};
 try{
  const s=JSON.parse(localStorage.getItem(KEY)||'null');
  if(Array.isArray(s?.doc?.layers)){doc=s.doc;set={...set,...s.set,style:{...set.style,...s.set?.style}}}
 }catch{}
+if(set.tool!=='circle')set.tool='line';
+// path holds
 // path holds the points of the line that is being drawn, and start is the last of them
 let sel=new Set(), cur=null, pt=null, path=null, start=null, mouse=null, drag=null, editing=null;
 let view={z:1,x:0,y:0}, W=0, H=0;
@@ -378,6 +384,8 @@ function frame(){
   const e=mouse&&target(),l=!e||!away(e)?make(path):closes(e)?make(path,true):make([...path,e]);
   if(l.pts.length>1){g.globalAlpha=.75;for(const k of withMirrors(l))drawLine(g,k,1/view.z);g.globalAlpha=1}
  }
+ const ring=drag&&drag.t==='circle'&&drag.moved&&mouse?drag:null;
+ if(ring){const q=radius(ring.c);if(q>0){g.globalAlpha=.75;for(const k of withMirrors(circle(ring.c,q)))drawLine(g,k,1/view.z);g.globalAlpha=1}}
  g.lineCap='butt';g.lineJoin='round';g.lineWidth=1.5/view.z;g.strokeStyle=SEL;
  const seen=new Set();for(const n of tops())for(const k of under(n))seen.add(k);
  for(const k of seen){const f=flat(k.line);if(f.length>1){trace(g,k.line,f);g.stroke()}}
@@ -397,7 +405,8 @@ function frame(){
  }
  // Where a line would start or end. Not shown where a press would do something else
  const at0=mouse&&!start&&!drag?probe(mouse.w):null;
- cv.style.cursor=!at0?(drag&&drag.t!=='draw'?'move':'crosshair'):at0.t==='handle'||at0.t==='point'&&chosen(at0)?'move':at0.t==='line'?'pointer':'crosshair';
+ cv.style.cursor=!at0?(drag&&drag.t!=='draw'&&drag.t!=='circle'?'move':'crosshair'):at0.t==='handle'||at0.t==='point'&&chosen(at0)?'move':at0.t==='line'?'pointer':'crosshair';
+ if(drag&&drag.t==='circle'){const s=toS(drag.c);g.beginPath();g.arc(s.x,s.y,4.5,0,7);g.fillStyle=SEL;g.strokeStyle='#10252d';g.lineWidth=1.5;g.fill();g.stroke()}
  if(path||mouse&&(at0&&(at0.t==='empty'||at0.t==='point'&&!chosen(at0)))){
   for(const p of path?[...path,...(mouse?[target()]:[])]:[at0.t==='point'?at0.n.line.pts[at0.i]:target()]){const s=toS(p);g.beginPath();g.arc(s.x,s.y,at0?.t==='point'?7:4.5,0,7);g.fillStyle=SEL;g.strokeStyle='#10252d';g.lineWidth=1.5;g.fill();g.stroke()}
  }
@@ -415,6 +424,8 @@ const num=v=>String(Math.round(v*1000)/1000);
 function hint(){
  const p=mouse&&target(),h=mouse&&!start&&probe(mouse.w);let t;
  if(path)t=p&&closes(p)?'Click to close the shape':path.length>1?'Click to add a point. A right click ends the line':'Click to add a point. Shift keeps it at 45° steps, a right click cancels';
+ else if(drag&&drag.t==='circle')t='Radius '+num(radius(drag.c))+'. Let go to draw the circle, a right click cancels';
+ else if(set.tool==='circle'&&!(h&&(h.t==='handle'||h.t==='point'&&chosen(h)||h.t==='line'&&sel.has(h.n.id))))t='Press where the center is and drag to the edge'+(h&&h.t!=='empty'?'. Click to select':'');
  else if(h&&h.t==='point')t=chosen(h)?'Drag to move the point':'Click to select the point. Drag to draw a line from it';
  else if(h&&h.t==='handle')t='Drag to bend the line';
  else if(h&&h.t==='line')t=sel.has(h.n.id)?'Drag to move. Ctrl-drag copies. Double-click adds a point':'Click to select. Drag to move, Ctrl-drag to copy';
@@ -461,7 +472,7 @@ function target(){
  return P(start.x+Math.sign(dx)*d,start.y+Math.sign(dy)*d);
 }
 const make=(p,closed=false)=>({...set.style,closed,pts:p.map(a=>({x:a.x,y:a.y,i:null,o:null}))});
-function lineName(){let m=0;walk(n=>{const r=/^Line (\d+)$/.exec(n.name);if(r)m=Math.max(m,+r[1])});return'Line '+(m+1)}
+function lineName(word){let m=0;walk(n=>{const [w,d]=n.name.split(' ');if(w===word&&+d>m)m=+d});return word+' '+(m+1)}
 // hits from front to back
 function hits(p){
  const a=[];walk((n,off)=>{if(n.line&&!off&&nearest(n.line,p).d<=Math.max(n.line.width/2+n.line.border,7/view.z))a.unshift(n)});return a;
@@ -490,10 +501,23 @@ function add(p){
 // Ends the line with the points it has. A single point is no line and disappears
 function stop(closed=false){
  const l=path;path=start=null;if(!l||l.length<2)return;
+ place(make(l,closed),'Line');
+}
+// Puts a new line and its mirror images into the current layer
+function place(l,word){
  const list=curList(),ids=[];
- for(const k of withMirrors(make(l,closed))){const n=layer(lineName(),k);list.push(n);ids.push(n.id)}
+ for(const k of withMirrors(l)){const n=layer(lineName(word),k);list.push(n);ids.push(n.id)}
  sel=new Set([ids[0]]);pt=null;commit();
 }
+// Four points whose handles make the curve a circle to within a thousandth of its size
+function circle(c,r){
+ const h=r*.5522847,l=make([[1,0],[0,1],[-1,0],[0,-1]].map(([x,y])=>P(c.x+x*r,c.y+y*r)),true);
+ [[0,-h],[h,0],[0,h],[-h,0]].forEach(([x,y],k)=>{l.pts[k].i=P(x,y);l.pts[k].o=P(-x,-y)});
+ return l;
+}
+// The size snaps too, so a circle around a grid point meets grid lines on all four sides
+function radius(c){const r=Math.hypot(mouse.w.x-c.x,mouse.w.y-c.y);return set.snap&&!mouse.alt?grid1(r):r}
+function tool(t){stop();set.tool=t;store();refresh()}
 const closes=p=>path.length>2&&p.x===path[0].x&&p.y===path[0].y;
 const away=p=>p.x!==start.x||p.y!==start.y;
 function handleAt(p){
@@ -512,26 +536,34 @@ cv.addEventListener('pointerdown',e=>{
  if(path){add(target());return refresh()}
  const copy=e.ctrlKey||e.metaKey,at1={sx:e.clientX,sy:e.clientY,moved:false},h=!copy&&!e.shiftKey?probe(w):null;
  if(h&&(h.t==='handle'||h.t==='point'&&chosen(h))){pt=h.t==='handle'?{i:h.h.i,k:h.h.k}:{i:h.i,k:'p'};drag={t:'pt',n:single(),...at1};return refresh()}
+ const mine=new Set(tops().flatMap(under));
+ // With the circle tool only what is selected can be moved, so that a circle can start on top of any other line
+ if(set.tool==='circle'&&!copy&&!e.shiftKey&&!hits(w).some(n=>mine.has(n))){
+  const c=h.t==='point'?h.n.line.pts[h.i]:target();drag={t:'circle',c:P(c.x,c.y),hit:h,...at1};return redraw();
+ }
  // A click selects this point and a drag draws a line from it
- if(h&&h.t==='point'){drag={t:'pick',pick:h,...at1};return}
+ if(h&&h.t==='point'&&set.tool==='line'){drag={t:'pick',pick:h,...at1};return}
  const under1=hits(w);
  if(!under1.length&&e.shiftKey&&sel.size)return;
+ if(!under1.length&&set.tool==='circle')return;
  if(!under1.length){begin(target());drag={t:'draw',...at1};return refresh()}
  if(e.shiftKey){choose(under1[0].id,true);return refresh()}
  // A chosen line below others stays the one that is dragged. A click without a drag takes the front one
- const mine=new Set(tops().flatMap(under)),held=under1.find(n=>mine.has(n));
+ const held=under1.find(n=>mine.has(n));
  if(!held)choose(under1[0].id);
  drag={t:'move',grab:held||under1[0],front:under1[0],from:w,sx:e.clientX,sy:e.clientY,copy,moved:false};
  refresh();
 });
 cv.addEventListener('pointermove',e=>{
  note(e);const d=drag;
+ if(d&&d.t==='circle'&&e.button===2){drag=null;return refresh()}
  if(d&&d.t==='draw'&&e.button===2){drag=null;stop();return refresh()}
  if(!d){redraw();return}
  if(!d.moved){
   if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<4)return;
   d.moved=true;
   if(d.t==='pick'){begin(d.pick.n.line.pts[d.pick.i]);d.t='draw';return refresh()}
+  if(d.t==='circle'){sel.clear();pt=null;return refresh()}
   if(d.t==='pt')d.images=images([d.n]);
   if(d.t==='move'){
    if(d.copy)copyDragged(d);
@@ -542,7 +574,7 @@ cv.addEventListener('pointermove',e=>{
    d.ref=P(d.grab.line.pts[0].x,d.grab.line.pts[0].y);
   }
  }
- if(d.t==='draw')return redraw();
+ if(d.t==='draw'||d.t==='circle')return redraw();
  if(d.t==='pan'){view.x=d.vx+e.clientX-d.sx;view.y=d.vy+e.clientY-d.sy;return redraw()}
  if(d.t==='pt'){movePoint(d.n.line,snapped(mouse.w,mouse.alt),e.shiftKey);reshape(d.images);syncPoint();return redraw()}
  const q=snapped(P(d.ref.x+mouse.w.x-d.from.x,d.ref.y+mouse.w.y-d.from.y),mouse.alt),dx=q.x-d.ref.x,dy=q.y-d.ref.y;
@@ -561,6 +593,14 @@ function copyDragged(d){
 }
 function endDrag(e){
  const d=drag;if(!d)return;drag=null;
+ if(d.t==='circle'){
+  if(e.type==='pointerup'){
+   note(e);const q=d.moved?radius(d.c):0,h=d.hit;
+   if(q>0)place(circle(d.c,q),'Circle');
+   else if(!d.moved){sel.clear();pt=null;if(h.n)choose(h.n.id);if(h.t==='point')pt={i:h.i,k:'p'}}
+  }
+  return refresh();
+ }
  if(d.t==='draw'||d.t==='pick'){
   if(e.type==='pointercancel')stop();
   else{
@@ -778,7 +818,7 @@ window.linework={open:openText,text:asText,png:k=>picture(k).toDataURL('image/pn
 const refresh=()=>{buttons();syncStyle();rows();redraw()};
 function buttons(){
  $('undo').disabled=!at&&!start;$('redo').disabled=!!path||at>=hist.length-1;
- for(const[i,v]of[['mx',set.mx],['my',set.my],['snap',set.snap]])$(i).setAttribute('aria-pressed',!!v);
+ for(const[i,v]of[['tLine',set.tool==='line'],['tCircle',set.tool==='circle'],['mx',set.mx],['my',set.my],['snap',set.snap]])$(i).setAttribute('aria-pressed',!!v);
  $('delL').disabled=!sel.size;
 }
 const inputs=[...document.querySelectorAll('[data-k]')];
@@ -887,7 +927,20 @@ $('scale').value=set.scale;$('scale').onchange=()=>{set.scale=$('scale').value;s
 $('zin').onclick=()=>zoomTo(view.z*1.25);$('zout').onclick=()=>zoomTo(view.z/1.25);$('zoom').onclick=()=>zoomTo(1);$('fit').onclick=fit;
 $('new').onclick=newImage;$('open').onclick=()=>$('file').click();$('save').onclick=saveDrawing;$('join1').onclick=joinLines;$('png').onclick=savePng;$('addL').onclick=()=>addLayer(false);$('addC').onclick=()=>addLayer(true);$('delL').onclick=remove;
 
+$('tLine').onclick=()=>tool('line');$('tCircle').onclick=()=>tool('circle');
+function openMenu(on){$('menu').hidden=!on;$('more').setAttribute('aria-expanded',on)}
+$('more').onclick=()=>openMenu($('menu').hidden);
+// Switches leave the menu open, everything else closes it
+$('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!['mx','my','snap','undo','redo'].includes(b.id))openMenu(false)});
+// A press outside only closes the menu and draws nothing
+addEventListener('pointerdown',e=>{
+ if($('menu').hidden||e.target.closest('#menu,#more'))return;
+ openMenu(false);if(e.target===cv){e.stopPropagation();e.preventDefault()}
+},true);
+
 addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!$('menu').hidden){openMenu(false);return $('more').focus()}
+ if(e.key==='Escape'&&drag?.t==='circle'){drag=null;return refresh()}
  if(mouse&&(e.key==='Shift'||e.key==='Alt')){if(e.key==='Alt')e.preventDefault();mouse[e.key.toLowerCase()]=true;redraw()}
  const t=e.target;if(t.matches?.('input[type=text],input[type=number]'))return;
  const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
@@ -895,6 +948,8 @@ addEventListener('keydown',e=>{
  if(c&&k==='y'){e.preventDefault();return go(1)}
  if(c&&k==='a'){e.preventDefault();sel=new Set(doc.layers.map(n=>n.id));pt=null;return refresh()}
  if(c||e.altKey||drag)return;
+ if(k==='l')return tool('line');
+ if(k==='c')return tool('circle');
  if(path){if(k==='escape'||k==='enter'){e.preventDefault();stop();return refresh()}if(k==='delete'||k==='backspace'){e.preventDefault();return go(-1)}}
  if(k==='escape'){sel.clear();pt=null;return refresh()}
  if(k==='delete'||k==='backspace'){e.preventDefault();const n=single();if(pt&&n&&(pt.k!=='p'||n.line.pts.length>2))return deletePoint();return remove()}
