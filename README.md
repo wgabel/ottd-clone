@@ -327,8 +327,9 @@ Two switches in the list above the **Track** button. Both are on at the start, a
 | Circle | Starts on a point of the grid |
 | Beside, Loop | No change, because they follow other track |
 
-- Track within 4 m comes before the grid. Straight and curved track also reaches an end of track or a junction straight ahead of it.
-- Track that starts on other track off the grid follows that track in steps of 10 m.
+- Within 4 m of other track, new track joins it. The joint lies on that track and on the grid too: at a point of the grid if the track runs through one there, and otherwise where the track crosses the nearest line of the grid. Ends of track and junctions come first.
+- Straight and curved track also reaches an end of track or a junction straight ahead of it.
+- Straight and curved track that starts on track off the grid follows that track in steps of 10 m from there.
 - Of two diagonal tracks laid with **Double**, only the one you draw lies on the grid.
 - The rules for new track stay the same.
 

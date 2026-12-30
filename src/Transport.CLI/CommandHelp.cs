@@ -60,7 +60,7 @@ internal static class CommandHelp
         ("Track", [
             new("track build", "X Y X2 Y2 [--grid]", Points +
                 $"\nEither end may be in open ground or within {railway.Rules.Snap} m of existing track, at its end or anywhere along it." +
-                $"\nWith --grid each end in open ground moves to the nearest point of the grid, whose points are multiples of {railway.Rules.Step} m." +
+                $"\nWith --grid each end in open ground moves to the nearest point of the grid, whose points are multiples of {railway.Rules.Step} m. On existing track it moves to where that track runs through such a point or else crosses the nearest line of the grid." +
                 "\nJoining track makes a junction. The new track curves to meet it smoothly." +
                 $"\nTrack that starts at a junction can repeat the shape of the tracks that join there, mirrored across or along the line. It does so if X2 Y2 is within {railway.Rules.Snap} m of where such a track would end on other track. track preview lists these places." +
                 $"\nMinimum length {railway.Rules.MinTrack} m, radius {railway.Rules.MinRadius} m. Keep {railway.Rules.TrackSpacing} m from other track." +
@@ -71,7 +71,7 @@ internal static class CommandHelp
             new("track straight", "X Y X2 Y2 [--grid]", $"Lay straight track towards X2 Y2, in steps of {railway.Rules.Step} m." +
                 $"\nIn open ground it starts on a multiple of {railway.Rules.Step} m and its direction is a multiple of {railway.Rules.StepAngle} degrees." +
                 $"\nOn existing track it starts at an end, at a junction or every {railway.Rules.Step} m, and leaves in the direction of that track." +
-                "\nWith --grid it runs along the grid or diagonally and ends on a point of the grid, or at an end of track or a junction straight ahead near X2 Y2. Track that starts off the grid keeps to the usual steps." +
+                "\nWith --grid it runs along the grid or diagonally and ends on a point of the grid, or at an end of track or a junction straight ahead near X2 Y2. On existing track it starts where that track meets the grid, as in track build. If its line misses the points of the grid it keeps to the usual steps." +
                 "\nIts end joins track that it meets in the same direction.", "track straight 0 0 200 0"),
             new("track curve", "X Y X2 Y2 X3 Y3 [--grid]", "Lay a bend of 90 degrees. The first line runs from X Y to X2 Y2 with the steps of track straight." +
                 "\nThe second line starts there at a right angle and reaches as far as X3 Y3, in the same steps. The track leaves along the first line and arrives along the second." +
@@ -90,7 +90,7 @@ internal static class CommandHelp
                 $"\nThe width is in metres, in steps of {railway.Rules.Step}. Without it the loop is as small as possible.", "track loop 200 0 200 10"),
             new("track circle", "X Y X2 Y2 [--grid]", $"Lay a circle through X Y with its opposite side near X2 Y2, in steps of {railway.Rules.Step} m. The smallest is {2 * railway.Rules.MinRadius} m across." +
                 "\nOn existing track it touches that track and lies on the side of X2 Y2. It consists of two halves, so track undo takes two steps." +
-                "\nWith --grid a start on track lies on a point of the grid if the track runs through one there.", "track circle 0 0 0 100"),
+                "\nWith --grid a start on track lies where that track meets the grid, as in track build.", "track circle 0 0 0 100"),
             new("track mirrors", "X Y", $"List the mirror images of the connections within {Railway.MirrorReach} m of X Y, with their ends. track build between both ends lays one." +
                 "\nThose that complete an X are listed even if they are not allowed, with the reason.", "track mirrors 100 5"),
             new("track crossings", "", $"List the places where tracks cross. They may cross at {Railway.CrossingDegrees} degrees or more and at the same height, but not in a freight yard. Trains cannot turn there."),

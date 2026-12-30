@@ -765,7 +765,7 @@ Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and 
 - A **one-way signal** is the same signal, but trains cannot pass it from the other side.
 - Track and signals can be changed [while trains run](#building-while-trains-run).
 - The player can [lay track beside other track](ROADMAP.md#track-beside-track) or two tracks at once. The result is ordinary track.
-- The player can keep new track on a [grid](../README.md#grid-and-snapping) of 10 m, approved on 2026-12-30. Showing the grid and snapping to it are separate switches, both on at the start. With snapping, straight and curved track runs along the grid or at 45 degrees, because only then does every piece end on a point of it. Places on existing track come first. The result is ordinary track, and saves know nothing about the grid.
+- The player can keep new track on a [grid](../README.md#grid-and-snapping) of 10 m, approved on 2026-12-30. Showing the grid and snapping to it are separate switches, both on at the start. With snapping, straight and curved track runs along the grid or at 45 degrees, because only then does every piece end on a point of it. A joint on existing track lies on that track and on the grid at once, as the owner asked on 2026-12-30: at a point of the grid, or else where the track crosses a line of it. Ends of track and junctions come first. The result is ordinary track, and saves know nothing about the grid.
 - Track and signals are the only building tools. Passing loops, turning loops and larger layouts are not separate objects. The player makes them from track and signals.
 
 ### Path signals

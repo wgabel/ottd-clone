@@ -698,7 +698,9 @@ public partial class Main : Node3D
         if (anchor is not { } from) { anchor = point; return; }
         if (laying == Laying.Free)
         {
-            if (Apply(["track", "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}", .. grid])) anchor = point;
+            // On the grid the end can lie a few metres from the pointer.
+            var last = railway.Preview(from, point, snapping).Path is { } laid ? laid.PointAt(laid.LengthMm) : new(point.X, point.Y, 0);
+            if (Apply(["track", "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}", .. grid])) anchor = new((int)Math.Round(last.X), (int)Math.Round(last.Y));
             return;
         }
         if (laying == Laying.Beside)
@@ -795,10 +797,11 @@ public partial class Main : Node3D
             string joins = proposal.CompletesX ? "   /   Completes the X" : proposal.Mirrored ? "   /   Mirrors the other track" : proposal.End != null ? "   /   Joins track" : "";
             return proposal.Error ?? $"{proposal.Path!.LengthMm / 1000.0:F1} m{Climb(proposal)}{InYards(proposal)}{joins}   /   Click to place";
         }
-        var place = railway.Locate(anchor ?? point);
-        overlay.ShowProposal(camera, railway, Pose(place, anchor ?? point), null, pixel, true, place != null);
         // The image whose ring is at the pointer.
         var here = mirrors.Where(p => Ends(p).Min(e => Off(from0, e)) <= railway.Rules.Snap).OrderBy(p => p.Valid ? 0 : 1).ThenBy(p => Ends(p).Min(e => Off(from0, e))).Select(p => (Proposal?)p).FirstOrDefault();
+        // A ring stays where it is, also off the grid.
+        var place = railway.Join(anchor ?? point, snapping && here == null);
+        overlay.ShowProposal(camera, railway, Pose(place, anchor ?? point), null, pixel, true, place != null);
         if (here is { Valid: false, Error: { } reason }) return $"No X can start here   /   {reason}";
         if (here is { } image) return anchor != null ? "Move to the other ring" : image.CompletesX ? "Click here, then at the other ring, to complete the X" : "Click here, then at the other ring, to mirror this track";
         if (anchor == null && allowed.Length > 0) return $"{(place != null ? "Click to join this track" : "Click to start")}   /   Dotted lines mirror the connection here. Start at a ring to repeat it";

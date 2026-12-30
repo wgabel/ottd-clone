@@ -127,11 +127,11 @@ public sealed partial class Railway
 
     // Checks a placement without changing anything. Either end may lie in open ground, at an end of track or anywhere
     // along it. Track in open ground may point in any direction. A mirror image that ends near the chosen place comes first.
-    // Otherwise the shortest track that fits all the rules wins. With the grid both ends in open ground move to its nearest point.
+    // Otherwise the shortest track that fits all the rules wins. With the grid both ends move to its nearest point, and on existing track to the nearest place where that meets the grid.
     public Proposal Preview(BuildPoint from, BuildPoint to, bool grid = false)
     {
         if (grid) (from, to) = (OnGrid(from), OnGrid(to));
-        TrackPoint? start = Locate(from), end = Locate(to);
+        TrackPoint? start = Join(from, grid), end = Join(to, grid);
         if (start is { } joint && Mirrored(joint, to).Select(p => (Proposal?)p).FirstOrDefault() is { } mirrored) return Weigh(mirrored);
         if (Opposite(from, to) is { } opposite) return Weigh(opposite);
         var a = start is { } s0 ? PoseAt(s0) : new RailPose(from.X, from.Y, 0);
@@ -190,7 +190,56 @@ public sealed partial class Railway
 
     private (double X, double Y) GridPoint(double x, double y) => (Math.Round(x / Rules.Step) * Rules.Step, Math.Round(y / Rules.Step) * Rules.Step);
 
-    // The nearest point of the grid. A place on existing track stays, because joining track comes first.
+    // Place on existing track where new track would join it, or null in open ground. With the grid it lies where the track meets the grid.
+    public TrackPoint? Join(BuildPoint point, bool grid) => Locate(point) is not { } at ? null : grid ? MeetGrid(at) ?? at : at;
+
+    // Where a track meets the grid close to a place on it. Ends and junctions stay where they are. A point of the grid comes first and
+    // then the nearest line of the grid that the track crosses. Null if there is neither.
+    private TrackPoint? MeetGrid(TrackPoint at)
+    {
+        if (Map.Sides(at) != null) return at;
+        var path = Tracks[at.Track].Path;
+        var pose = PoseAt(at);
+        var (gridX, gridY) = GridPoint(pose.X, pose.Y);
+        if (Locate(gridX, gridY, Miss) is { } point) return point;
+
+        // A line across the track is never farther away than this, unless the track ends or bends away first.
+        long reach = Rules.Step * 1000L;
+        const long stride = 250;
+        for (long away = 0; away < reach; away += stride)
+        {
+            long? ahead = Crossed(at.AtMm + away, at.AtMm + away + stride), behind = Crossed(at.AtMm - away, at.AtMm - away - stride);
+            if (ahead is { } a && (behind is not { } b || a - at.AtMm <= at.AtMm - b)) return RailMap.Resolve(Tracks, at with { AtMm = a });
+            if (behind is { } c) return RailMap.Resolve(Tracks, at with { AtMm = c });
+        }
+        return null;
+
+        // The millimetre between two places at which the track crosses a line of the grid, or null. The one closer to the first place counts.
+        long? Crossed(long near, long far)
+        {
+            (near, far) = (Math.Clamp(near, 0, path.LengthMm), Math.Clamp(far, 0, path.LengthMm));
+            RailPose a = path.PointAt(near), b = path.PointAt(far);
+            long? found = null;
+            foreach (bool across in new[] { true, false })
+            {
+                // A track that runs along a line does not cross it.
+                if (Math.Abs(across ? Math.Cos(a.Angle) : Math.Sin(a.Angle)) < 0.05) continue;
+                double Cell(RailPose p) => Math.Floor((across ? p.X : p.Y) / Rules.Step);
+                double cell = Cell(a);
+                if (cell == Cell(b)) continue;
+                long before = near, after = far;
+                while (Math.Abs(after - before) > 1)
+                {
+                    long middle = (before + after) / 2;
+                    if (Cell(path.PointAt(middle)) == cell) before = middle; else after = middle;
+                }
+                if (found is not { } f || Math.Abs(after - near) < Math.Abs(f - near)) found = after;
+            }
+            return found;
+        }
+    }
+
+    // The nearest point of the grid. A point near existing track stays, because Join finds its place there.
     public BuildPoint OnGrid(BuildPoint point)
     {
         if (Locate(point) != null) return point;
@@ -219,17 +268,12 @@ public sealed partial class Railway
     private const double LongestLine = 1e8;
 
     // Ends and junctions come first. Elsewhere on a track a start lies at a multiple of the step from its beginning,
-    // or with the grid at a point of the grid if the track runs through one there.
+    // or with the grid where the track meets the grid.
     private TrackPoint? Anchor(BuildPoint point, bool grid)
     {
         var found = Locate(point);
         if (found is not { } at || Map.Sides(at) != null) return found;
-        if (grid)
-        {
-            var pose = PoseAt(at);
-            var (x, y) = GridPoint(pose.X, pose.Y);
-            if (Locate(x, y, Miss) is { } there) return there;
-        }
+        if (grid && MeetGrid(at) is { } there) return there;
         long step = Rules.Step * 1000L;
         return RailMap.Resolve(Tracks, at with { AtMm = Math.Min(Tracks[at.Track].Path.LengthMm, (at.AtMm + step / 2) / step * step) });
     }
