@@ -265,7 +265,7 @@ Either end of new track can lie in open ground, at the end of other track or any
 
 ![A circle, a symmetrical junction and a bend with its guiding lines](docs/curves.jpg)
 
-The list above the **Track** button chooses how the track tool works:
+The column of pictures above the **Track** button chooses how the track tool works. Point at a picture to see its name and key:
 
 | Way | Clicks | Result |
 | --- | --- | --- |
