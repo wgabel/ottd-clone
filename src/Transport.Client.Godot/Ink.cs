@@ -52,7 +52,18 @@ internal static class Ink
     {
         land.SetShaderParameter("relief", relief == null ? 0 : Math.Max(1, relief.Ashen));
         // Haze would color it.
-        if (haze != null) haze.Visible = relief == null;
+        if (haze != null) haze.Visible = relief == null && !planned;
+    }
+
+    // Shows the land in flat colors for the plan view, without haze and dark corners.
+    private static bool planned;
+    public static void Plan(bool on)
+    {
+        planned = on;
+        land.SetShaderParameter("planned", on);
+        land.SetShaderParameter("plan", new[] { Palette.Paint(PlanColors.Land), Palette.Paint(PlanColors.Water), Palette.Paint(PlanColors.Rock) });
+        if (haze != null) haze.Visible = !on;
+        ShowCorners();
     }
 
     // The worn ground around actors: where each stands, how far it is turned and its kind.
@@ -105,6 +116,11 @@ internal static class Ink
     // Dust in the air, over ink and under lamps.
     public static MeshInstance3D Haze() => haze = Cover("haze", -2);
     private static MeshInstance3D? haze;
+    // Lines on the screen that lie over haze and under vehicles and lamps.
+    public static MeshInstance3D Lines(Mesh mesh) => new()
+    {
+        Mesh = mesh, ExtraCullMargin = 16384, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Material("lines", -1)
+    };
 
     private static MeshInstance3D Cover(string shader, int order) => new()
     {
@@ -160,6 +176,12 @@ internal static class Ink
         bool wanted = lines == 1 || lines == 0 && building;
         if (drawn != wanted) land.SetShaderParameter("contours", (drawn = wanted).Value);
     }
+    // Metres between the lines that show where track snaps to, or 0 for none. See gridded in ground.gdshader.
+    private static int grid;
+    public static void Grid(int step)
+    {
+        if (grid != step) land.SetShaderParameter("grid_step", (float)(grid = step));
+    }
     public static bool Regions { get; private set; } = true;
     public static void ToggleRegions() => land.SetShaderParameter("regions", Regions = !Regions);
 
@@ -180,7 +202,8 @@ internal static class Ink
 
     // Dark corners where surfaces meet.
     public static bool Corners { get; private set; } = true;
-    public static void ToggleCorners() => RenderingServer.GlobalShaderParameterSet("layer_contact", Corners = !Corners);
+    public static void ToggleCorners() { Corners = !Corners; ShowCorners(); }
+    private static void ShowCorners() => RenderingServer.GlobalShaderParameterSet("layer_contact", Corners && !planned);
 
     private static ShaderMaterial Material(string shader, int order, params (string Name, Variant Value)[] values) => Material(new(), shader, order, values);
 

@@ -1,0 +1,28 @@
+# Two parallel tracks with an X, a turning loop at their end and a circle. The land is flat and empty.
+world create --mountains flat --lakes none --craters none --hills none
+track straight 0 0 200 0
+track straight 0 10 200 10
+
+# One connection, then its mirror image exactly opposite. Both cross in the middle.
+track build 80 0 120 10
+track mirrors 100 5
+track build 80 10 120 0
+track crossings
+
+# Trains can change to the other track in both directions.
+route find 10 0 190 10
+route find 10 10 190 0
+
+# Path signals in front of the X on both sides. Two trains wait for each other only if they need the same track.
+signal add 50 0 --path --towards 200 0
+signal add 150 10 --path --towards 0 10
+
+# An even loop between both open ends. The train comes back on the other track.
+track preview loop 200 0 200 10 80
+track loop 200 0 200 10
+route find 190 0 190 10 --towards 200 0
+
+# A circle of its own, 100 m across.
+track circle 0 100 0 200
+track list
+map render 120 80 340

@@ -11,6 +11,8 @@ using Transport.World;
 internal partial class Places : Node3D
 {
     private const float Close = 330;
+    // Wider views show only names, because nothing else fits.
+    public const float Narrow = 900;
     private static readonly Color Calm = new("fff4cd"), Chosen = new("ffffff");
     private static readonly int Kinds = Enum.GetValues<ActorKind>().Length;
     // One picture for each kind of place, then smoke, then the city after each step of its growth.
@@ -86,7 +88,7 @@ internal partial class Places : Node3D
 
     public void Zoom(float metres)
     {
-        (far, narrow) = (metres > Close, metres < 900);
+        (far, narrow) = (metres > Close, metres < Narrow);
         Sharpen();
     }
 
@@ -124,9 +126,7 @@ internal partial class Places : Node3D
         }
         for (int i = 0; i < all.Length; i++)
         {
-            // Far away only the name fits.
-            string wants = Industry.RecipeOf(all[i].Kind) is { } recipe ? State(all[i], recipe) : railway.Industry.City is { } city ? State(city) : "";
-            Write(actorNames, i, (all[i].Kind == ActorKind.City && railway.Industry.City is { } now ? City.Stages[now.Stage].Title : all[i].Kind.Title()) + (narrow || all[i].Id == chosen ? wants : ""), actors[i].At + Vector3.Up * 46, all[i].Id == chosen);
+            Write(actorNames, i, NameOf(railway, all[i], narrow || all[i].Id == chosen), actors[i].At + Vector3.Up * 46, all[i].Id == chosen);
         }
         Hide(actorNames, all.Length);
         freight.Display(railway);
@@ -142,6 +142,16 @@ internal partial class Places : Node3D
         }
         ShowGoods(railway);
     }
+
+    // The name of a place, and what it has or needs in closer views. The plan view shows the same words.
+    public static string NameOf(Railway railway, ActorState a, bool all)
+    {
+        string name = a.Kind == ActorKind.City && railway.Industry.City is { } now ? City.Stages[now.Stage].Title : a.Kind.Title();
+        return !all ? name : name + (Industry.RecipeOf(a.Kind) is { } recipe ? State(a, recipe) : railway.Industry.City is { } city ? State(city) : "");
+    }
+
+    public static string NameOf(Railway railway, Yard yard, bool all) => $"{(railway.PlaceOf(yard) == null ? "Storage" : "Yard")} {yard.Id}" +
+        (all ? string.Concat(railway.GoodsAt(yard).Select((t, r) => (t, r)).Where(g => g.t > 0).Select(g => $"\n{g.t} t {((Resource)g.r).Name()}")) : "");
 
     // What a place has ready, or why it stands still.
     private static string State(ActorState a, Recipe recipe) => $"\n{Industry.Ready(a, recipe.Gives)} t {recipe.Gives.Name()}" + Industry.WorkOf(a) switch
@@ -159,8 +169,7 @@ internal partial class Places : Node3D
         foreach (var (id, at) in yards)
         {
             if (railway.YardWith(id) is not { } yard) continue;
-            var goods = narrow ? railway.GoodsAt(yard).Select((t, r) => (t, r)).Where(g => g.t > 0).Select(g => $"\n{g.t} t {((Resource)g.r).Name()}") : [];
-            Write(yardNames, shown++, $"{(railway.PlaceOf(yard) == null ? "Storage" : "Yard")} {id}{string.Concat(goods)}", at + Vector3.Up * 15, id == opened || Picking, Faded);
+            Write(yardNames, shown++, NameOf(railway, yard, narrow), at + Vector3.Up * 15, id == opened || Picking, Faded);
         }
         Hide(yardNames, shown);
     }

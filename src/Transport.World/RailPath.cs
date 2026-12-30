@@ -17,7 +17,12 @@ public readonly record struct RailSpan(RailPose Start, long LengthMm, double Cur
     public RailPose At(long mm)
     {
         if (mm < 0 || mm > LengthMm) throw new ArgumentOutOfRangeException(nameof(mm));
-        double length = mm / 1000d;
+        return AtMetres(mm / 1000d);
+    }
+
+    // Goes on in the same way beyond both ends.
+    public RailPose AtMetres(double length)
+    {
         double half = length * Curvature / 2;
         double chord = half == 0 ? length : length * Math.Sin(half) / half;
         return new(Start.X + chord * Math.Cos(Start.Angle + half),
@@ -56,6 +61,8 @@ public readonly record struct RailSpan(RailPose Start, long LengthMm, double Cur
 
 public sealed class RailPath
 {
+    // Metres and radians. Far more than rounding and far less than a millimetre.
+    private const double Rounding = 1e-6;
     public ImmutableArray<RailSpan> Spans { get; }
     [System.Text.Json.Serialization.JsonIgnore]
     public long LengthMm { get; }
@@ -65,7 +72,12 @@ public sealed class RailPath
         : this(spans.IsDefaultOrEmpty ? throw new ArgumentException("Empty path.") : spans[0].Start,
                spans.Select(s => (s.LengthMm, s.Curvature)).ToArray())
     {
-        if (!Spans.SequenceEqual(spans)) throw new ArgumentException("Disconnected alignment.");
+        // Sines differ in the last digit between operating systems, so a save from another computer never matches exactly. The saved
+        // places count, so that the world stays the same everywhere.
+        if (!Spans.Zip(spans).All(p => Near(p.First.Start, p.Second.Start))) throw new ArgumentException("Disconnected alignment.");
+        Spans = spans;
+
+        static bool Near(RailPose a, RailPose b) => Math.Abs(a.X - b.X) <= Rounding && Math.Abs(a.Y - b.Y) <= Rounding && Math.Abs(a.Angle - b.Angle) <= Rounding;
     }
 
     public RailPath(RailPose start, params (long LengthMm, double Curvature)[] pieces)

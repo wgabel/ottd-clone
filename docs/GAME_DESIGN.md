@@ -74,13 +74,32 @@ Approved by the project owner on 2026-12-25 and implemented.
 - The player chooses the height of the mountains when creating a world: flat, low, medium or tall. Medium is the default. Ranges stand at the same places in every height, and tall ones are meant to be hard.
 - **Green land can be built on and rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. On mountains of medium height that is about 63° at the foot and everything above 290 m. The walls of craters and ravines and the sides of hills on the plain are rock from 30° on. The two always look different.
 - Track may climb. The limit is 7% and is an option of the world. It may be tuned after playtests.
-- Track lies at most 6 m below or above the natural land. A cutting or bank appears by itself. Removing the track restores the land.
+- Track lies at most 6 m below the natural land. Up to 6 m above it is a bank, and higher track stands on a [bridge](#bridges). A cutting or bank appears by itself. Removing the track restores the land.
 - An end in open ground lies on the land and a joined end takes the height of the other track. Each piece climbs evenly.
-- Tracks at different heights may lie side by side. Crossing over other track is not possible.
+- Tracks at different heights may lie side by side, or pass over each other on a [bridge](#bridges).
 - Depots stand level. Distance is measured on the map.
 - Mountains can hide track. The player turns the camera.
 
-Later: tunnels. Not decided: bridges and rivers.
+Later: tunnels. Not decided: rivers.
+
+### Bridges
+
+Approved by the project owner on 2026-12-30 and implemented.
+
+- **Raise the end.** `Shift` and the wheel move the end of the piece being laid by 1 m a step, up or down. The height stands beside the pointer. The wheel alone zooms.
+- **The 7% limit stays.** The owner decided against steeper track.
+- Track up to 6 m above the land lies on a bank and higher track on a bridge with pillars.
+- Rock stops only track that would cut into it, so bridges pass the walls of ravines.
+- Track passes over other track if it is at least 5 m higher, which is an option of the world. The two share no block, junction or path.
+- They cross at 30 degrees or more, but not in a freight yard. A bridge can be built over a line in use.
+- Height costs the same energy as earthworks.
+
+These details came up while building it. The owner has not confirmed them yet:
+
+- Track over other track is a bridge at any height, for at least 7 m to each side of the lower track.
+- A depot may stand at a raised end of track.
+
+Not included: tunnels, bridges over lakes and choosing the look of a bridge.
 
 ### Shaping land
 
@@ -116,7 +135,7 @@ These details came up while building it. The owner has not confirmed them yet:
 - Smoothing looks at the land up to a quarter of the size of the brush away, but at least 12 m. It leaves bumps of 2 cm and less.
 - Trees and [scattered buildings](#outskirts) make way for shaped land and come back with the natural land. Buildings of a place stand on its protected ground, so only those at its very border can be affected.
 
-Not included: tunnels, bridges, making lakes and blasting rock.
+Not included: tunnels, making lakes and blasting rock.
 
 ### Gentle hills
 
@@ -180,7 +199,7 @@ Approved by the owner on 2026-12-26.
 - Swamps are a look, like forests. They lie on the lowest and [wettest](#vegetation) land, often beside lakes. They do not affect the game, and anything can be built there.
 - Open water always means that nobody can build there, and mud always means that everybody can.
 
-Not included: rivers, bridges, ships, fishing, water as a cargo and lakes in mountains.
+Not included: rivers, bridges over lakes, ships, fishing, water as a cargo and lakes in mountains.
 
 ### Vegetation
 
@@ -211,7 +230,7 @@ Approved by the owner on 2026-12-26, with the numbers the owner chose in the wor
 
 - Every new world has craters 65 to 400 m wide, close together on old battlefields and rare elsewhere. The player chooses none, few, medium or many. Medium is the default, few is half and many is one and a half times as many.
 - They lie where the workshop has them, but mountains, ravines and lakes take precedence. A crater runs out at the foot of a mountain, at a ravine and at a shore. It may lie between foothills. Pine Crossing has craters too, and its railway crosses them on banks and in cuttings.
-- They are real land, and building follows the same rules as on hills. Steep walls are rock, track climbs at most 7% and lies at most 6 m below or above the land.
+- They are real land, and building follows the same rules as on hills. Steep walls are rock, track climbs at most 7% and lies at most 6 m below the land.
 - Places stand on level ground.
 - Small craters of 4 to 36 m are painted on the ground and never affect the game.
 
@@ -235,11 +254,11 @@ Approved by the owner on 2026-12-29. The numbers may be tuned after playtests.
 - **Ravines never change a mountain.** They begin at its foot, where it is about 1.5 m high, and lead away from it. They end before the next one.
 - They wind for up to 3.6 km and are mostly 30 to 50 m deep. About half of them fork.
 - Grooves run down the walls and notch the rim, up to about 70 m back into the plain. The owner found the first edges too smooth on 2026-12-29. Rocks stand side by side along the walls. They and the steeper wall behind them are only a look, and both disappear near track and shaped land.
-- They are real land with the usual rules. Their walls are mostly rock, and track lies at most 6 m from the land, so it goes around the ends. Trees and ferns on the floor are only a look.
+- They are real land with the usual rules. Their walls are mostly rock, so track goes around the ends or over them on a [bridge](#bridges). Trees and ferns on the floor are only a look.
 - The player chooses none, few, medium or many. Medium is the default. A world with fewer has some of the same ravines and no others. Flat worlds and Pine Crossing have none.
 - They end before lakes. Craters and places keep clear of them. The check that every place [can be reached](#cells) sees them like any other land.
 
-Not included: bridges, water in ravines and a level way along the floor.
+Not included: water in ravines and a level way along the floor.
 
 ### Chasms and ravines
 
@@ -759,13 +778,67 @@ Approved by the project owner on 2026-12-24. Track, signals, blocks, depots and 
 ### Track, blocks and signals
 
 - **Track** is a map of connections between junctions, freight yards and depots. It changes only through construction. There is no stored list of every possible route, because the number of routes doubles with each passing loop in a row.
-- Junctions and ends divide track into parts. The player removes a whole part, or only a stretch of track. A signal or depot protects what it stands on, and [claimed track](#building-while-trains-run) cannot be changed.
-- A **block** is all connected track, including junctions, up to the nearest signals. It is either free or occupied. Track without signals is one block. A signal in the middle of a line divides it into two.
+- Junctions and ends divide track into parts. The player removes a whole part, or only a stretch of track. The signals on it go with it, also when the player undoes track, as approved on 2026-12-29. A depot protects what it stands on, and [claimed track](#building-while-trains-run) cannot be changed.
+- A **block** is all connected track, including junctions, up to the nearest signals. It is either free or occupied, and only [path signals](#path-signals) let trains share it. Track without signals is one block. A signal in the middle of a line divides it into two.
 - A **signal** is a boundary between blocks. It is green when the block behind it is free and red otherwise. It makes no decisions.
 - A **one-way signal** is the same signal, but trains cannot pass it from the other side.
 - Track and signals can be changed [while trains run](#building-while-trains-run).
 - The player can [lay track beside other track](ROADMAP.md#track-beside-track) or two tracks at once. The result is ordinary track.
+- The player can keep new track on a [grid](../README.md#grid-and-snapping) of 10 m, approved on 2026-12-30. Showing the grid and snapping to it are separate switches, both on at the start. With snapping, straight and curved track runs along the grid or at 45 degrees, because only then does every piece end on a point of it. A joint on existing track lies on that track and on the grid at once, as the owner asked on 2026-12-30: at a point of the grid, or else where the track crosses a line of it. Ends of track and junctions come first. The result is ordinary track, and saves know nothing about the grid.
 - Track and signals are the only building tools. Passing loops, turning loops and larger layouts are not separate objects. The player makes them from track and signals.
+
+### Path signals
+
+Approved by the owner on 2026-12-29. They follow OpenTTD.
+
+| Field | |
+| --- | --- |
+| Part of | Track |
+| Purpose | Let trains use separate tracks of one block at the same time |
+| Is | A signal that asks for a free path instead of a free block |
+| Begins | When the player places it, facing one direction |
+| Has | Its place, the direction it faces and whether it is one-way |
+| Does | Lets a train in when its whole path is free |
+| Player | Places, turns and removes it |
+| Ends | When the player removes it |
+
+1. A train takes the shortest way to its destination whose path is free. If there is none, it waits.
+2. A path leads to the next signal that faces the train, its stop in a yard or a depot. The train claims all of it or nothing.
+3. Two paths conflict if they share a piece of track or a junction, in any direction. Pieces end at junctions, crossings, signals and ends of yards.
+4. Each piece becomes free once the last wagon has left it.
+5. A train that goes on from a stop inside such a block claims the rest of its path in the same way.
+
+- Trains pass a path signal from behind as if it were not there, and their path leads on. They cannot pass a one-way path signal from behind.
+- A train that enters by an ordinary signal or from a depot needs the whole block empty and keeps all others out until it has left. A path signal just outside a depot helps.
+- A path signal is green only while a train has a path through it, until its last wagon has passed. Its board has a different shape.
+- A train that cannot brake in time passes it at red, as at any signal.
+- A train waits where its path ends, even across a junction. Where to place signals is up to the player.
+- Every path through a junction or over a [crossing](#crossings) conflicts with every other one there. Path signals help where tracks have separate junctions.
+- Entry, exit and combined signals, priorities and automatic placement are not part of this.
+
+### Crossings
+
+Approved by the owner on 2026-12-29.
+
+| Field | |
+| --- | --- |
+| Part of | Track |
+| Purpose | Let two tracks cross, for example in an X between parallel tracks |
+| Is | A place where one track runs over another at the same height |
+| Begins | When the player lays track across other track |
+| Player | Lays and removes the tracks |
+| Ends | When one of the tracks is removed |
+
+1. Trains go straight over and cannot change to the other track there.
+2. Both tracks belong to one block.
+3. Two paths over the same crossing conflict. A train waits at its path signal and goes once the last wagon of the other has passed everything they share.
+4. Trains that meet on a crossing crash.
+5. Tracks cross at 30 degrees or more and at the same height, but not in a freight yard, on a junction or at a signal.
+
+- The rule holds everywhere, not only in an X. The game finds crossings from the shapes of the tracks, also in older worlds.
+- Track that trains have claimed cannot be crossed, and track that crosses it cannot be removed, because this divides or joins its pieces.
+- On a junction or at a signal means closer than 1 m to it, or to the end of a track.
+- Track that passes at least 5 m above is a [bridge](#bridges) and no crossing.
 
 ### Building while trains run
 
@@ -774,7 +847,7 @@ Approved by the owner on 2026-12-27.
 A change is refused only if it touches track that a train has claimed, or if it would put two trains in the same block.
 
 - **Claimed track** is the track under a train and the track it has already committed to, up to a junction, a signal, a stop or an end of track. It consists of whole pieces between junctions, signals and ends of yards. The junctions and signals along it and at its ends belong to it. A line without any of them is claimed as a whole.
-- Trains still occupy whole blocks. Claimed track matters only for building.
+- Behind ordinary signals trains still occupy whole blocks, and claimed track matters only for building. Behind [path signals](#path-signals) it is the path.
 - The rule is the same for track, signals, freight yards and depots. A freight yard touches the track that crosses its short ends.
 - New track may join the far end of claimed track. This changes nothing that the train has claimed, and the player can build on for a train at a dead end. A signal or depot there still has to be removed first.
 - Removing a signal or laying track cannot join two blocks that different trains occupy.
@@ -789,7 +862,7 @@ Signals on claimed track are not part of this.
 
 A train knows its destination and the blocks it occupies. It knows nothing about other trains.
 
-1. It asks whether the block behind the next signal is free. If so, it occupies the block and continues. Otherwise it brakes to stop before the signal.
+1. It asks whether the block behind the next signal is free, or at a [path signal](#path-signals) whether a path is. If so, it occupies the block and continues. Otherwise it brakes to stop before the signal.
 2. At a junction it takes the shortest free way that leads to its destination, however long. If no way is free, it waits before the junction.
 3. It frees a block once its last wagon has left. A long train can occupy several blocks.
 4. It only moves forward and never reverses. Track must be laid so that trains can turn round. The simplest way is a turning loop at the end of the line.
@@ -831,9 +904,34 @@ Approved by the owner on 2026-12-29. It replaced a fixed loss of speed for each 
 | Steam engine, 5 | 37 km/h | 49 km/h | 12 km/h |
 | Heavy steam engine, 8 | 43 km/h | 55 km/h | 14 km/h |
 
+### Routes
+
+Approved by the owner on 2026-12-30.
+
+| Field | |
+| --- | --- |
+| Part of | Player |
+| Purpose | Give several trains the same orders and show what a line demands |
+| Is | A named list of stops that trains share |
+| Begins | When the player creates it |
+| Has | Its name and its stops with their orders |
+| Changes | The stops of its trains |
+| Player | Names it, changes its stops and moves trains to it |
+| Ends | When the player removes it |
+
+- It is called after its first and last stop, such as "City > Coal mine", until the player names it. A second one with the same name gets a number.
+- A change of its stops counts for all its trains at once.
+- *Unspecified* is a special route without any data. It only holds the trains that have no route, and new trains begin there.
+- When the player removes a route, all its trains become unspecified.
+- The player drags trains from one route to another. If a train cannot go to a route, a message says so and nothing changes. That is so if no way leads the train to the stop that it would head for, or if it has crashed.
+- An unspecified train brakes to a stop where it is. One on its way to a depot still goes there.
+- The window of a route shows its numbers, a graph of its slopes and its stops. The graph covers the whole round on the shortest way, back to the first stop, with the depots where trains turn round.
+
+Not included: measured travel times, the energy that a route uses and slopes on finished track.
+
 ### Orders
 
-- A train has a list of orders and can visit many freight yards. The player clicks a train to see and change its orders.
+- A train follows the list of orders of its [route](#routes) and can visit many freight yards.
 - An order says how much to load and how long to wait. The train can wait for a full load or for a set time.
 - Each stop has one of three ways to leave, approved on 2026-12-27. *When loaded* leaves after the usual time. *Full load* leaves once every wagon that can carry the chosen goods is full, other kinds do not count. It can wait forever and blocks the track. It needs something to load. *Set time* leaves after 10 to 300 seconds with what it has.
 - A train that waits goes on unloading and loading once a second.

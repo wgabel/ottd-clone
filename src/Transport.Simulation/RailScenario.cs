@@ -42,9 +42,12 @@ public sealed record RailScenario
     // How many ravines lead from the mountains into the plain. Track goes around them.
     public RavineAmount Ravines { get; init; }
     [JsonIgnore] public LandShape Land => new(Mountains, RockHeight, RockSlope, Lakes, Craters, Hills, Ravines);
-    // Steepest climb of track in percent, and how many metres track may lie below or above the land.
+    // Steepest climb of track in percent, and how many metres track may lie below the land. Up to as many above the land it lies on a
+    // bank, and higher than that on a bridge.
     public int MaxSlope { get; init; } = 7;
     public int MaxDigging { get; init; } = 6;
+    // Least height between the rails of two tracks when one passes over the other, in metres.
+    public int Headroom { get; init; } = 5;
 
     // Every locomotive and wagon takes up this much track.
     public int VehicleLength { get; init; } = 13;
@@ -76,6 +79,7 @@ public sealed record RailScenario
         if (Beside <= TrackSpacing) throw new ArgumentException($"Tracks beside each other must be more than {TrackSpacing} m apart, which is the clearance and a little more.");
         if (!Enum.IsDefined(Mountains) || RockHeight <= 0 || RockSlope <= 0 || MaxSlope < 0 || MaxDigging < 0)
             throw new ArgumentException("Expected positive rock limits and a nonnegative slope and digging limit.");
+        if (Headroom <= 0) throw new ArgumentException("Expected a positive headroom.");
         if (!Enum.IsDefined(Lakes)) throw new ArgumentException("Expected a known amount of lakes.");
         if (!Enum.IsDefined(Craters)) throw new ArgumentException("Expected a known amount of craters.");
         if (!Enum.IsDefined(Hills)) throw new ArgumentException("Expected a known amount of hills.");

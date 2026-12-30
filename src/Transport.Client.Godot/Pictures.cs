@@ -8,9 +8,9 @@ using Resource = Transport.Simulation.Resource;
 internal enum Picture
 {
     // Tools and what they build.
-    Track, Signal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Double, Land, Higher, Lower, Smooth, SmallBrush, MiddleBrush, LargeBrush,
+    Track, Signal, BlockSignal, PathSignal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Loop, Circle, Double, Grid, Snap, Land, Higher, Lower, Smooth, SmallBrush, MiddleBrush, LargeBrush,
     // Lists and views.
-    Train, View, Left, Right, Map, Home,
+    Train, View, Left, Right, Map, Home, Plan,
     // Time and the game.
     Pause, Play, Menu, New, Open, Save, Report, Options, Close, Test,
     // What is there and what is missing.
@@ -59,6 +59,20 @@ internal static class Pictures
             p.Box(p.Ink, 8, 1, 12, 17);
             p.Disc(p.Color("d8261c"), 14, 5.6f, 3.1f);
             p.Disc(p.Color("1f9c33"), 14, 13.2f, 3.1f);
+        }),
+        // One train between two posts.
+        [Picture.BlockSignal] = new(Salmon, p =>
+        {
+            p.Box(p.Ink, 2, 4, 3, 20);
+            p.Box(p.Ink, 23, 4, 3, 20);
+            p.Box(p.Color(Salmon), 8, 10, 12, 8);
+        }),
+        // Two paths beside each other behind one post.
+        [Picture.PathSignal] = new(Salmon, p =>
+        {
+            p.Box(p.Ink, 2, 4, 3, 20);
+            p.Line(p.Color(Salmon), 4, 8, 14, 15, 6, 26, 6);
+            p.Line(p.Ink, 4, 8, 22, 26, 22);
         }),
         // A hall with a round roof between two wings.
         [Picture.Buildings] = new(Yellow, p =>
@@ -137,6 +151,17 @@ internal static class Pictures
             p.Arc(p.Ink, 4, 29, 29, 15, 1.05f, 1.45f);
             Ends(p, 14.2f, 26.7f, 26.7f, 14.2f);
         }),
+        [Picture.Loop] = new(Track, p =>
+        {
+            p.Arc(p.Ink, 4, 14, 10, 7.5f, 0.75f, 2.25f);
+            p.Line(p.Ink, 4, 8.7f, 15.3f, 11, 19, 11, 26);
+            p.Line(p.Ink, 4, 19.3f, 15.3f, 17, 19, 17, 26);
+        }),
+        [Picture.Circle] = new(Track, p =>
+        {
+            p.Arc(p.Ink, 4, 14, 14, 10, 0, 2);
+            Ends(p, 14, 24, 14, 4);
+        }),
         // Two tracks with the way that trains take on each.
         [Picture.Double] = new(Track, p =>
         {
@@ -144,6 +169,24 @@ internal static class Pictures
             p.Fill(p.Ink, 8, 2, 13, 11, 3, 11);
             p.Line(p.Ink, 3.4f, 20, 2, 20, 18);
             p.Fill(p.Ink, 20, 26, 15, 17, 25, 17);
+        }),
+        [Picture.Grid] = new(Track, p =>
+        {
+            foreach (float at in new[] { 5f, 14, 23 })
+            {
+                p.Box(p.Ink, at - 1.1f, 1, 2.2f, 26);
+                p.Box(p.Ink, 1, at - 1.1f, 26, 2.2f);
+            }
+        }),
+        // A magnet with orange tips.
+        [Picture.Snap] = new(Track, p =>
+        {
+            p.Arc(p.Ink, 5.5f, 14, 17, 8, 0, 1);
+            foreach (float x in new[] { 3.25f, 19.25f })
+            {
+                p.Box(p.Ink, x, 8, 5.5f, 9.2f);
+                p.Box(p.Color(Orange), x, 2, 5.5f, 5);
+            }
         }),
         [Picture.Straight] = new(Track, p =>
         {
@@ -191,6 +234,14 @@ internal static class Pictures
             p.Fill(p.Ink, 10.2f, 2, 17.8f, 5, 17.8f, 26, 10.2f, 23);
             p.Fill(p.Ink, 19, 5, 27, 2, 27, 23, 19, 26);
             p.Line(p.Back, 2, 4, 20, 9, 15, 14, 17, 19, 11, 24, 8);
+        }),
+        // Two stops on one line, seen from above, with a signal between them.
+        [Picture.Plan] = new(Blue, p =>
+        {
+            p.Line(p.Ink, 3, 5, 22, 11, 22, 17, 6, 23, 6);
+            p.Disc(p.Ink, 5, 22, 4.6f);
+            p.Disc(p.Ink, 23, 6, 4.6f);
+            p.Fill(p.Color(Orange), 20, 13, 25, 18, 20, 23, 15, 18);
         }),
         [Picture.Home] = new(Blue, p =>
         {

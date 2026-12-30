@@ -270,6 +270,23 @@ internal static class Models
         return s.Both(true).Near;
     }
 
+    // The board of a path signal: a square plate on its corner in place of the arrow. The second plate means one-way.
+    public static ArrayMesh PathBoard(bool oneWay)
+    {
+        var s = new Sketch(6) { Wobble = 0.03f };
+        s.Box(1.4f, 4.2f, 0, 2, 0.8f, 0.8f, Cream, Stuff.Metal, width: 0.12f);
+        Plate(3.2f);
+        if (oneWay) Plate(5.6f);
+        return s.Both(true).Near;
+
+        void Plate(float x)
+        {
+            Vector3 a = new(x - 1.2f, 4.2f, 0.4f), b = new(x, 3, 0.4f), c = new(x + 1.2f, 4.2f, 0.4f), d = new(x, 5.4f, 0.4f), z = new(0, 0, -0.8f);
+            s.Faces([a, b, c, a, c, d, a + z, c + z, b + z, a + z, d + z, c + z,
+                a, a + z, b + z, a, b + z, b, b, b + z, c + z, b, c + z, c, c, c + z, d + z, c, d + z, d, d, d + z, a + z, d, a + z, a], Cream, Stuff.Metal, width: 0.13f);
+        }
+    }
+
     // Unit pieces that scenery scales. Strokes keep their width when a piece is stretched.
     public static Sketch Sleeper()
     {
@@ -282,6 +299,22 @@ internal static class Models
     {
         var s = new Sketch(8) { Wobble = 0 };
         s.Box(0, 0, 0, 1, 1, 1, p.Bed, Stuff.Bed, inked: 0);
+        return s;
+    }
+
+    // The deck of a bridge, one metre of it, and a pillar. Both are stretched to their size.
+    public static Sketch Deck(Palette p)
+    {
+        var s = new Sketch(10) { Wobble = 0 };
+        s.Box(0, 0, 0, 1, 1, 1, p.Concrete[2], Stuff.Plain, inked: 0);
+        foreach (int side in new[] { -1, 1 }) s.Stroke(new(-0.51f, 0.5f, side * 0.5f), new(0.51f, 0.5f, side * 0.5f), 0.1f, 3);
+        return s;
+    }
+
+    public static Sketch Pillar(Palette p)
+    {
+        var s = new Sketch(11) { Wobble = 0 };
+        s.Box(0, 0, 0, 1, 1, 1, p.Concrete[1], Stuff.Plain, 0.08f);
         return s;
     }
 

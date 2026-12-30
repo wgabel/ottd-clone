@@ -91,6 +91,12 @@ internal sealed class CommandLine
 
     private void Execute(string[] args)
     {
+        // Commands that change the game go to the session as they are.
+        string[] whole = args;
+        var (low, high) = Session.TakeHeights(ref args);
+        BuildPoint First(string x, string y) => Point(x, y) with { Up = low };
+        BuildPoint Last(string x, string y) => Point(x, y) with { Up = high };
+        bool grid = Session.TakeGrid(ref args);
         switch (args)
         {
             case ["help" or "--help" or "-h", ..]: CommandHelp.Print(args[1..], game.Railway); return;
@@ -113,27 +119,39 @@ internal sealed class CommandLine
             case ["world", "status"]: Views.Status(game); Views.Rules(game); return;
             case ["simulation", "run", var ticks]: game.Run(long.Parse(ticks)); break;
             case ["track", "preview", var ax, var ay, var bx, var by]:
-                Views.Proposal(game.Railway, game.Railway.Preview(Point(ax, ay), Point(bx, by)));
+                Views.Proposal(game.Railway, game.Railway.Preview(First(ax, ay), Last(bx, by), grid));
                 Views.Mirrored(game.Railway, Point(ax, ay));
                 return;
             case ["track", "preview", "straight", var ax, var ay, var bx, var by]:
-                Views.Proposal(game.Railway, game.Railway.PreviewStraight(Point(ax, ay), Point(bx, by)));
+                Views.Proposal(game.Railway, game.Railway.PreviewStraight(First(ax, ay), Last(bx, by), grid));
                 return;
             case ["track", "preview", "curve", var ax, var ay, var bx, var by, var cx, var cy]:
-                Views.Proposal(game.Railway, game.Railway.PreviewCurve(Point(ax, ay), Point(bx, by), Point(cx, cy)));
+                Views.Proposal(game.Railway, game.Railway.PreviewCurve(First(ax, ay), Point(bx, by), Last(cx, cy), grid));
                 return;
             case ["track", "preview", "beside", var ax, var ay, var bx, var by]:
                 Views.Plan(game.Railway, game.Railway.PlanBeside(Point(ax, ay), Point(bx, by)));
                 return;
             case ["track", "preview", "double", "straight", var ax, var ay, var bx, var by]:
-                Views.Plan(game.Railway, game.Railway.PlanDoubleStraight(Point(ax, ay), Point(bx, by)));
+                Views.Plan(game.Railway, game.Railway.PlanDoubleStraight(First(ax, ay), Last(bx, by), grid));
                 return;
             case ["track", "preview", "double", "curve", var ax, var ay, var bx, var by, var cx, var cy]:
-                Views.Plan(game.Railway, game.Railway.PlanDoubleCurve(Point(ax, ay), Point(bx, by), Point(cx, cy)));
+                Views.Plan(game.Railway, game.Railway.PlanDoubleCurve(First(ax, ay), Point(bx, by), Last(cx, cy), grid));
                 return;
             case ["land", "check", var brush, var x, var y]: Views.LandPlan(game.Railway, game.Railway.PreviewBrush(Session.BrushFrom(brush), Point(x, y))); return;
             case ["land", "check", var brush, var x, var y, var size]: Views.LandPlan(game.Railway, game.Railway.PreviewBrush(Session.BrushFrom(brush), Point(x, y), int.Parse(size))); return;
             case ["land", "show", var x, var y]: Views.Land(game.Railway, Point(x, y)); return;
+            case ["track", "preview", "loop", var ax, var ay, var bx, var by]:
+                Views.Proposal(game.Railway, game.Railway.PreviewLoop(Point(ax, ay), Point(bx, by)));
+                return;
+            case ["track", "preview", "loop", var ax, var ay, var bx, var by, var width]:
+                Views.Proposal(game.Railway, game.Railway.PreviewLoop(Point(ax, ay), Point(bx, by), int.Parse(width)));
+                return;
+            case ["track", "preview", "circle", var ax, var ay, var bx, var by]:
+                Views.Plan(game.Railway, game.Railway.PlanCircle(Point(ax, ay), Point(bx, by), grid));
+                return;
+            case ["track", "mirrors", var x, var y]: Views.MirrorsNear(game.Railway, Point(x, y)); return;
+            case ["track", "crossings"]: Views.Crossings(game.Railway); return;
+            case ["track", "bridges"]: Views.Bridges(game.Railway); return;
             case ["track", "list"]: Views.Tracks(game); return;
             case ["signal", "list"]: Views.Signals(game); return;
             case ["depot", "list"]: Views.Depots(game); return;
@@ -149,6 +167,8 @@ internal sealed class CommandLine
             case ["track", "check", var x, var y]: Views.Removal(game, game.Railway.PreviewRemoval(Point(x, y))); return;
             case ["track", "check", var ax, var ay, var bx, var by]: Views.Removal(game, game.Railway.PreviewRemoval(Point(ax, ay), Point(bx, by))); return;
             case ["block", "list"]: Views.Blocks(game); return;
+            case ["route", "list"]: Views.Routes(game); return;
+            case ["route", "show", var id]: Views.RouteData(game, int.Parse(id)); return;
             case ["route", "find", var ax, var ay, var bx, var by]:
                 Views.Route(game.Railway.FindRoute(Point(ax, ay), Point(bx, by))); return;
             case ["route", "find", var ax, var ay, var bx, var by, "--towards", var tx, var ty]:
@@ -159,7 +179,7 @@ internal sealed class CommandLine
             case ["map", "render"]: Views.Map(game, 0, 0, 1280); return;
             case ["map", "render", var x, var y, var width]:
                 Views.Map(game, int.Parse(x), int.Parse(y), int.Parse(width)); return;
-            default: game.Apply(args); break;
+            default: game.Apply(whole); break;
         }
         changed = true;
         Views.Status(game);

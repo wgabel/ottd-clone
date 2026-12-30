@@ -23,7 +23,7 @@ internal partial class SceneryTiles : Node3D
     private const int Bed = 0, Sleeper = 1, Rail = 2, Pine = 3, Leafy = Pine + Pines, Dead = Leafy + Leaves, Grass = Dead + 1, Fern = Grass + Grasses, Rock = Fern + 1,
         Flower = Rock + 1, Tuft = Flower + Flowers, Rubble = Tuft + Tufts, Reeds = Rubble + Rubbles, WaterReeds = Reeds + ReedKinds, Iris = WaterReeds + ReedKinds, Lily = Iris + 1, Built = Lily + LilyKinds;
     // Last come the buildings around places, in the order of Building, and the rocks of ravines, in the order of CliffPart.
-    private static readonly int Cliff = Built + Enum.GetValues<Building>().Length, Kinds = Cliff + Enum.GetValues<CliffPart>().Length;
+    private static readonly int Cliff = Built + Enum.GetValues<Building>().Length, Deck = Cliff + Enum.GetValues<CliffPart>().Length, Pillar = Deck + 1, Kinds = Pillar + 1;
     private sealed record Content(float[][] Batches, int Trees, LandTile Land)
     {
         public int Extras => Batches[Flower..Reeds].Sum(b => b.Length) / Batch.Stride;
@@ -131,7 +131,8 @@ internal partial class SceneryTiles : Node3D
             Each(1, _ => Make(Models.Irises(p), Lakeside, true, flower) with { Patch = true }),
             Each(LilyKinds, i => Make(Models.Lilies(p, i), Lakeside, false) with { Patch = true }),
             Enum.GetValues<Building>().Select(b => Make(ActorModels.Outskirt(p, b), 330, true)),
-            Cliffs.Rocks().Select(rock => new Piece(rock, null, float.PositiveInfinity, true))
+            Cliffs.Rocks().Select(rock => new Piece(rock, null, float.PositiveInfinity, true)),
+            Each(1, _ => Make(Models.Deck(p), 500, true)), Each(1, _ => Make(Models.Pillar(p), 500, true))
         ];
         return all.SelectMany(kind => kind);
     }
@@ -173,6 +174,14 @@ internal partial class SceneryTiles : Node3D
         Sharpen();
     }
 
+    // The plan view shows only the land, without rails, plants and buildings.
+    private bool bare;
+    public void Plan(bool on)
+    {
+        bare = on;
+        Sharpen();
+    }
+
     // Also needed when the kind of ground changes.
     public void Sharpen()
     {
@@ -182,7 +191,9 @@ internal partial class SceneryTiles : Node3D
     private void Sharpen(Node3D node)
     {
         foreach (var child in node.GetChildren().OfType<GeometryInstance3D>())
-            if (child.HasMeta("far")) child.Visible = width <= (float)child.GetMeta("far") && (!child.HasMeta("near") || width > (float)child.GetMeta("near"));
+            if (bare && child.HasMeta("piece")) child.Visible = false;
+            else if (!child.HasMeta("far")) child.Visible = true;
+            else child.Visible = width <= (float)child.GetMeta("far") && (!child.HasMeta("near") || width > (float)child.GetMeta("near"));
     }
 
     // Says what should be visible, and what of it is in the picture and not only throws shadows into it. Keeps every tile whose content is still right.
@@ -313,7 +324,7 @@ internal partial class SceneryTiles : Node3D
     private ImmutableArray<BuiltTrack> Near((long X, long Y) key)
     {
         // Cuttings and banks reach farther than track.
-        double reach = Size * 0.7072 + (relief.IsFlat ? Outskirts.Clearance + 1 : Earthworks.Notice + 2 * Relief.Cell);
+        double reach = Size * 0.7072 + (relief.IsFlat && built.All(t => t.StartHeightMm == 0 && t.EndHeightMm == 0) ? Outskirts.Clearance + 1 : Earthworks.Notice + 2 * Relief.Cell);
         double x = (key.X + 0.5) * Size, y = (key.Y + 0.5) * Size;
         return [.. built.Where(t => t.Path.Within(x, y, reach))];
     }
@@ -404,7 +415,23 @@ internal partial class SceneryTiles : Node3D
         Content Done()
         {
             foreach (var track in snapshot.Built.Where(t => t.Rails)) Track(batches, track, bounds);
+            foreach (var bridge in snapshot.Built.Where(t => t.Bridge)) Pillars(bridge);
             return new([.. batches.Select(b => b.ToArray())], count, new(shaped, bounds, detail));
+        }
+        // They stand on the land below, but never on other track. Each belongs to the tile where it stands.
+        void Pillars(BuiltTrack bridge)
+        {
+            long mm = bridge.Path.LengthMm, parts = Math.Max(1, (mm + 12_000) / 24_000);
+            for (long i = 0; i <= parts; i++)
+            {
+                long at = mm * i / parts;
+                var p = bridge.Path.PointAt(at);
+                if (p.X < bounds.Left || p.X >= bounds.Right || p.Y < bounds.Bottom || p.Y >= bounds.Top) continue;
+                if (snapshot.Built.Any(t => t.Rails && !t.Bridge && t.Path.Within(p.X, p.Y, 3.4) && t.Height(t.Path.Nearest(p.X, p.Y).Mm) < bridge.Height(at) - 2)) continue;
+                float top = (float)bridge.Height(at) - 0.7f, foot = Height(p.X, p.Y) - 1;
+                if (top - foot < 1.5f) continue;
+                batches[Pillar].Add(new(new Basis(Vector3.Up, -(float)p.Angle) * Basis.FromScale(new Vector3(1.4f, top - foot, 3.4f)), new((float)p.X, (top + foot) / 2, (float)p.Y)), Colors.White);
+            }
         }
         float Height(double x, double y) => (float)shaped.At(x, y).Height;
         // Low things lie along a slope.
@@ -430,7 +457,7 @@ internal partial class SceneryTiles : Node3D
             if (p.X < bounds.Left || p.X >= bounds.Right || p.Y < bounds.Bottom || p.Y >= bounds.Top) continue;
             var frame = new Transform3D(new Basis(Vector3.Up, -(float)p.Angle) * new Basis(Vector3.Back, MathF.Atan((float)track.Slope)), new Vector3((float)p.X, (float)track.Height((mm + end) / 2), (float)p.Y));
             float length = (end - mm) / 1000f;
-            Box(0.08f, 0, length + 0.05f, 0.2f, 5.6f, Bed);
+            if (track.Bridge) Box(-0.3f, 0, length + 0.05f, 0.9f, 5.2f, Deck); else Box(0.08f, 0, length + 0.05f, 0.2f, 5.6f, Bed);
             Box(0.26f, 0, 0.45f, 0.18f, 3.8f, Sleeper);
             Box(0.44f, -1, length + 0.025f, 0.2f, 0.22f, Rail);
             Box(0.44f, 1, length + 0.025f, 0.2f, 0.22f, Rail);

@@ -26,6 +26,22 @@ public partial class BuildOverlay : Node2D
     public bool Affordable => price.All(p => p.Enough);
     public void Tag(params (string Energy, bool Enough)[] lines) => price = [.. lines];
     private bool valid, snapped;
+    // How far above the land the end at the pointer lies, beside the pointer.
+    private string raised = "";
+    public string Raised => raised;
+    public void Raise(string text) => raised = text;
+
+    // How steep new track is, in percent, and how far it climbs from its start or falls. Null hides it. Uneven means several
+    // tracks one after another, of which the steepest counts.
+    private (double Percent, long ClimbMm, bool Uneven)? slope;
+    public void NoSlope() => slope = null;
+    public void Slope(double percent, long climbMm, bool uneven = false) => slope = (percent, climbMm, uneven);
+    // Track that climbs less than this many percent counts as level.
+    public const double Level = 0.5;
+    // From yellow to deep orange at the steepest climb that is allowed. Red stays for what cannot be built.
+    private static readonly Color Gentle = new("ffe45c"), Steep = new("e8590c");
+    private Color Steepness(double percent) => percent < Level ? Ui.Allowed :
+        Gentle.Lerp(Steep, (float)Math.Clamp((percent - Level) / Math.Max(0.1, railway.Rules.MaxSlope - Level), 0, 1));
 
     // Lines of the current blocks in world space. Projected again whenever the view moves.
     private RailMap? map;
@@ -66,7 +82,7 @@ public partial class BuildOverlay : Node2D
         brush = railway == null ? null : (Ring(size / 2f), Ring(size / 2f * 0.54f), allowed);
 
         Vector3[] Ring(float radius) =>
-            [.. Enumerable.Range(0, 65).Select(i => middle switch { var (x, y) => (X: x + radius * Math.Cos(i * Math.Tau / 64), Y: y + radius * Math.Sin(i * Math.Tau / 64)) })
+            [.. Enumerable.Range(0, 65).Select(i => (middle.X, middle.Y) switch { var (x, y) => (X: x + radius * Math.Cos(i * Math.Tau / 64), Y: y + radius * Math.Sin(i * Math.Tau / 64)) })
                 .Select(p => Lift(new(p.X, p.Y, 0), railway.Land.At(p.X, p.Y).Height))];
     }
     // How far from its middle the city takes goods out of storages.
@@ -81,8 +97,18 @@ public partial class BuildOverlay : Node2D
             .Select(p => Lift(new(p.X, p.Y, 0), railway.Land.At(p.X, p.Y).Height))];
     }
 
+    // The lines of blocks lie in the picture of the world, because trains cover them. Everything else lies over it.
+    private readonly ArrayMesh laid = new();
+    public override void _Ready()
+    {
+        var under = global::Ink.Lines(laid);
+        under.Visible = Visible;
+        AddChild(under);
+        VisibilityChanged += () => under.Visible = Visible;
+    }
+
     private Railway railway = null!;
-    private ImmutableArray<(Vector3[] Line, int Color)> lines = [];
+    private ImmutableArray<(Vector3[] Line, int Color, bool Forward, bool Backward)> lines = [];
     private ImmutableArray<(Vector3 At, Vector3 Ahead, RailSignal Signal)> signals = [];
     public int ColorsShown => lines.Select(l => l.Color).Distinct().Count();
 
@@ -110,19 +136,32 @@ public partial class BuildOverlay : Node2D
         QueueRedraw();
     }
 
-    // Below and to the right of the pointer, where it hides neither the new track nor its end.
+    // Below and to the right of the pointer, where it hides neither the new track nor its end. The slope comes first and the height above the land second.
     private void DrawPrice()
     {
-        if (price.IsEmpty) return;
+        if (price.IsEmpty && slope == null && raised == "") return;
         var font = ThemeDB.FallbackFont;
         const int row = 28, size = 20;
-        float wide = 46 + price.Max(p => font.GetStringSize(p.Amount, HorizontalAlignment.Left, -1, size).X);
+        string climb = slope is not var (percent, mm, uneven) ? "" : percent < Level ? "Level" :
+            uneven ? FormattableString.Invariant($"Up to {percent:F1}%, ends {Math.Abs(mm) / 1000.0:F1} m {(mm < 0 ? "lower" : "higher")}") :
+            FormattableString.Invariant($"{percent:F1}% {(mm < 0 ? "down, falls" : "up, climbs")} {Math.Abs(mm) / 1000.0:F1} m");
+        int height = slope == null ? 0 : 1, first = height + (raised == "" ? 0 : 1);
+        float wide = 46 + price.Select(p => p.Amount).Append(climb).Append(raised).Max(t => font.GetStringSize(t, HorizontalAlignment.Left, -1, size).X);
         var corner = cursor + new Vector2(22, 20);
         var box = Ui.Box(Ui.Panel, 0, 0);
-        DrawStyleBox(box, new(corner, new(wide, row * price.Length + 8)));
+        DrawStyleBox(box, new(corner, new(wide, row * (price.Length + first) + 8)));
+        if (slope is { } now)
+        {
+            var tint = now.Percent > railway.Rules.MaxSlope ? Ui.Refused : now.Percent < Level ? Ui.Text : Steepness(now.Percent);
+            var at = corner + new Vector2(20, 4 + row * 0.5f);
+            float lift = now.Percent < Level ? 0 : now.ClimbMm < 0 ? -5 : 5;
+            DrawLine(at + new Vector2(-9, lift), at + new Vector2(9, -lift), tint, 4, true);
+            DrawString(font, at + new Vector2(17, 7), climb, HorizontalAlignment.Left, -1, size, tint);
+        }
+        if (raised != "") DrawString(font, corner + new Vector2(37, 4 + row * (height + 0.5f) + 7), raised, HorizontalAlignment.Left, -1, size, Ui.Text);
         for (int i = 0; i < price.Length; i++)
         {
-            var at = corner + new Vector2(20, 4 + row * (i + 0.5f));
+            var at = corner + new Vector2(20, 4 + row * (first + i + 0.5f));
             Pictures.Draw(this, Picture.Energy, at, 22, Ui.Panel);
             DrawString(font, at + new Vector2(17, 7), price[i].Amount, HorizontalAlignment.Left, -1, size, price[i].Enough ? Ui.Text : Ui.Refused);
         }
@@ -134,7 +173,15 @@ public partial class BuildOverlay : Node2D
     {
         map = railway.Map;
         int[] colors = Colors(railway);
-        lines = [.. map.Pieces.Select(p => (Line(Scenery.Of(railway.Tracks[p.Track]), p.FromMm, p.ToMm), colors[p.Block]))];
+        // Pieces of one track that look the same are one line, so that chevrons run on evenly.
+        var runs = new List<(TrackPiece Piece, (bool Forward, bool Backward) Way)>();
+        foreach (var (piece, way) in map.Pieces.Zip(map.Ways))
+        {
+            if (runs.Count > 0 && runs[^1] is var last && last.Piece.Track == piece.Track && last.Piece.Block == piece.Block && last.Way == way)
+                runs[^1] = (last.Piece with { ToMm = piece.ToMm }, way);
+            else runs.Add((piece, way));
+        }
+        lines = [.. runs.Select(r => (Line(Scenery.Of(railway.Tracks[r.Piece.Track]), r.Piece.FromMm, r.Piece.ToMm), colors[r.Piece.Block], r.Way.Forward, r.Way.Backward))];
         signals = [.. railway.Signals.Select(s =>
         {
             var pose = railway.PoseAt(s.At);
@@ -173,7 +220,7 @@ public partial class BuildOverlay : Node2D
     }
 
     // Straights need only their ends, however long they are.
-    private static Vector3[] Line(BuiltTrack track, long from, long to)
+    internal static Vector3[] Line(BuiltTrack track, long from, long to, int stepMm = 2000)
     {
         var points = new List<Vector3>();
         long before = 0;
@@ -183,7 +230,7 @@ public partial class BuildOverlay : Node2D
             long first = Math.Max(from - before, 0), last = Math.Min(to - before, span.LengthMm);
             before += span.LengthMm;
             if (first >= last) continue;
-            long steps = span.Curvature == 0 ? 1 : Math.Clamp((last - first) / 2000 + 1, 1, 4096);
+            long steps = span.Curvature == 0 ? 1 : Math.Clamp((last - first) / stepMm + 1, 1, 4096);
             for (long i = points.Count == 0 ? 0 : 1; i <= steps; i++)
             {
                 long at = first + (last - first) * i / steps;
@@ -214,10 +261,17 @@ public partial class BuildOverlay : Node2D
     public override void _Draw()
     {
         if (camera == null) return;
-        var drawn = lines.Select(l => (Points: Flat(l.Line), l.Color)).Where(l => l.Points.Length > 1).ToArray();
-        // All outlines first, so that none covers the color of a joined track.
-        foreach (var (points, _) in drawn) DrawPolyline(points, Ink, 7, true);
-        foreach (var (points, color) in drawn) DrawPolyline(points, BlockColors[color], 4, true);
+        // Chevrons point where trains may go. Track that no train can pass has a thin line, and one without room for chevrons a wider one.
+        var chevrons = new Chevrons();
+        var view = GetViewportRect();
+        foreach (var (track, color, forward, backward) in lines)
+        {
+            var points = Flat(track);
+            if (points.Length < 2) continue;
+            bool passable = forward || backward;
+            if (!passable || !chevrons.Add(points, forward, backward, view, Ink, BlockColors[color])) chevrons.Plain(points, passable ? 4 : 2, view, Ink, BlockColors[color]);
+        }
+        chevrons.Fill(laid, view.Size);
         foreach (var (at, ahead, signal) in signals)
         {
             if (Behind(at) || Behind(ahead)) continue;
@@ -234,6 +288,15 @@ public partial class BuildOverlay : Node2D
             bool forward = signal.Way == SignalWay.Forward;
             if (!forward) along = -along;
             var across = along.Orthogonal();
+            // A path signal is a diamond with a bar on the side that it faces. One-way ones have a second bar.
+            if (signal.IsPath)
+            {
+                var light = Light(signal, forward);
+                DrawColoredPolygon([centre + along * 7, centre + across * 4.5f, centre - along * 4, centre - across * 4.5f], light);
+                DrawLine(centre - along * 7 - across * 5, centre - along * 7 + across * 5, light, 2.5f);
+                if (signal.Kind == SignalKind.OneWayPath) DrawLine(centre - along * 11 - across * 5, centre - along * 11 + across * 5, light, 2.5f);
+                continue;
+            }
             DrawColoredPolygon([centre + along * 7, centre - along * 4 + across * 5, centre - along * 4 - across * 5], Light(signal, forward));
         }
 
@@ -315,7 +378,7 @@ public partial class BuildOverlay : Node2D
             var laid = Flat(Line(candidate, 0, candidate.Path.LengthMm));
             if (laid.Length < 2) continue;
             DrawPolyline(laid, Ink, 9, true);
-            DrawPolyline(laid, line, 5, true);
+            DrawPolyline(laid, valid ? Steepness(Math.Abs(candidate.Slope) * 100) : line, 5, true);
             end = laid[^1];
         }
         if (paths.IsEmpty && !valid && !gone) DrawDashedLine(origin, end, line, 3, 7);
