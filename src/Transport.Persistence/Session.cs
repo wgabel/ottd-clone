@@ -11,7 +11,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 33;
+    public const int SaveVersion = 34;
     public uint Seed { get; }
     public Railway Railway { get; }
     // Roads of the old world. They are laid once and are no part of the railway.
@@ -217,7 +217,13 @@ public sealed class Session
             ["track", "remove", var x, var y, var u, var v] => Railway.RemoveTrack(Point(x, y), Point(u, v)),
             ["yard", "add", var x, var y] => Railway.AddYard(Point(x, y)),
             ["yard", "remove", var id] => Railway.RemoveYard(int.Parse(id)),
-            ["train", "route", var id, .. var yards] => Railway.RouteTrain(int.Parse(id), [.. yards.Select(StopFrom)]),
+            ["route", "create", .. var yards] => Railway.CreateRoute([.. yards.Select(StopFrom)]),
+            ["route", "stops", var id, .. var yards] => Railway.ChangeRoute(int.Parse(id), [.. yards.Select(StopFrom)]),
+            ["route", "name", var id] => Railway.RenameRoute(int.Parse(id), null),
+            ["route", "name", var id, var name] => Railway.RenameRoute(int.Parse(id), name),
+            ["route", "remove", var id] => Railway.RemoveRoute(int.Parse(id)),
+            ["train", "route", var id, "none"] => Railway.RouteTrain(int.Parse(id), null),
+            ["train", "route", var id, var route] => Railway.RouteTrain(int.Parse(id), int.Parse(route)),
             ["debug", "goods"] => Railway.AddTestGoods(),
             ["depot", "add", var x, var y] => Railway.AddDepot(Point(x, y)),
             ["depot", "remove", var id] => Railway.RemoveDepot(int.Parse(id)),

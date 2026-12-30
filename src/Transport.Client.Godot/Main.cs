@@ -74,6 +74,8 @@ public partial class Main : Node3D
     private const float SwingSeconds = 0.5f;
     private bool Plan => planned || swing > 0;
     private float Swung => Mathf.SmoothStep(0, 1, swing);
+    // Where the player points in the graph of a route.
+    private readonly RouteMark mark = new();
     private readonly PlanView plan = new() { Visible = false };
     // Whether perspective comes back after the plan view, which has none.
     private bool perspectiveLater;
@@ -163,6 +165,7 @@ public partial class Main : Node3D
         AddChild(Ink.Haze());
         AddChild(plan);
         AddChild(overlay);
+        AddChild(mark);
         AddChild(posts);
         AddChild(models);
         AddChild(places);
@@ -201,6 +204,10 @@ public partial class Main : Node3D
             var at = railway.PoseInTrain(id, 0) ?? (trains.FirstOrDefault(t => t.Id == id)?.Depot is { } depot ? railway.PoseAt(railway.Depots.First(d => d.Id == depot).At) : null);
             if (at is { } pose) { Face(pose.X, pose.Y); PositionCamera(); }
         };
+        bar.RouteChosen += id => { Take(null); inspector.Choose(new Inspector.Chosen(Route: id)); };
+        bar.RouteWanted += () => { Take(null); if (railway.Yards.Length < 2) Tell("A route needs at least two freight yards"); else inspector.Draft(); };
+        bar.TrainMoved += (id, route) => { if (trains.FirstOrDefault(t => t.Id == id) is { } train && train.RouteId != route) Apply("train", "route", $"{id}", route?.ToString() ?? "none"); };
+        inspector.PlaceWanted += at => { var pose = railway.PoseAt(at); Face(pose.X, pose.Y); PositionCamera(); };
         upper.PlanToggled += TogglePlan;
         inspector.Order = Apply;
         inspector.Models = models;
@@ -364,12 +371,13 @@ public partial class Main : Node3D
         if (Plan) plan.Display(camera, railway, trains, fraction, showRails, models, inspector);
         TellGrowth();
         inspector.Display(railway, trains, paused);
+        mark.Display(camera, railway, inspector.Pointed);
         pausePanel.Visible = paused && workshop == null;
         var size = GetViewport().GetVisibleRect().Size;
         minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(p => Ground(p, 0, true)).Select(p => new Vector2(p.X, p.Z))]);
         minimap.Avoid(bar);
         scale.Display(zoom / size.Y);
-        bar.Display(tool, laying, twice, gridded, snapping, paths, brush, Full, railway.Tracks.Length > 0, trains, planned);
+        bar.Display(tool, laying, twice, gridded, snapping, paths, brush, Full, railway.Tracks.Length > 0, railway, trains, planned);
         upper.Display(railway, game.Tick, paused, speed, planned);
         optionPanel.Display();
         if (!building) ShowStatus();
@@ -449,7 +457,7 @@ public partial class Main : Node3D
     private string? WriteReport()
     {
         string folder = Path.Combine(OS.GetUserDataDir(), "reports"), file = Path.Combine(folder, $"report-{DateTime.Now:yyyyMMdd-HHmmss}.json");
-        string? chosen = inspector.Train is { } t ? $"train {t}" : inspector.Depot is { } d ? $"depot {d}" : inspector.Actor is { } a ? $"actor {a}" : inspector.Yard is { } y ? $"yard {y}" : null;
+        string? chosen = inspector.Route is { } r ? $"route {r}" : inspector.Train is { } t ? $"train {t}" : inspector.Depot is { } d ? $"depot {d}" : inspector.Actor is { } a ? $"actor {a}" : inspector.Yard is { } y ? $"yard {y}" : null;
         try
         {
             Directory.CreateDirectory(folder);

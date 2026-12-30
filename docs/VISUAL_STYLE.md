@@ -150,6 +150,15 @@ Approved by the owner on 2026-12-30.
 - The first line beside the pointer tells the slope and the climb, with a short stroke that leans the same way.
 - Finished track shows no slope. The owner chose the graph of a route for that. `BuildOverlay.cs` has the colors.
 
+### Graph of a route
+
+Approved by the owner on 2026-12-30. `RouteGraph.cs` draws it on the paper of the window.
+
+- A thick line shows the height of the track. Uphill is red and downhill green, from pale to strong at the steepest climb that is allowed. Below 0.5% it has the color of the ink.
+- Dashed lines with names mark the stops and short strokes the depots. Words that would overlap are left out.
+- Less than 10 m of difference never fills the graph, so that nearly level track does not look like mountains.
+- The place under the pointer has a gold ring on the map, in the usual view and in the plan view.
+
 ### Plan view
 
 Approved by the owner on 2026-12-30, after the look of the railway signal lab, a web page that replays trains on a map.
