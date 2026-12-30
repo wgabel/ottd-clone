@@ -17,4 +17,7 @@ track straight -300 0 300 0
 track curve -100 0 0 0 0 100
 track straight 0 100 0 160
 track curve 100 0 0 0 0 100
+# With --grid track runs along the grid or diagonally, and every piece ends on one of its points.
+track straight 203 398 352 549 --grid
+track curve 350 550 400 600 350 650 --grid
 track list

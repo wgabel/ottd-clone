@@ -19,8 +19,8 @@ public readonly record struct Proposal(RailPath? Path, TrackPoint? Start, TrackP
     public (double Least, double Most)? Radii => Path?.Spans.Where(s => s.Curvature != 0).Select(s => Math.Abs(1 / s.Curvature)).ToArray() is { Length: > 0 } r ? (r.Min(), r.Max()) : null;
 }
 
-// The lines that guide straight and curved track, in whole steps. Side is positive if the curve turns toward greater angles.
-public readonly record struct Guide(TrackPoint? At, RailPose Start, int First, int Second = 0, int Side = 1)
+// The lines that guide straight and curved track, in metres. They are whole steps, or reach points of the grid. Side is positive if the curve turns toward greater angles.
+public readonly record struct Guide(TrackPoint? At, RailPose Start, double First, double Second = 0, int Side = 1)
 {
     public RailPose Corner => new(Start.X + First * Math.Cos(Start.Angle), Start.Y + First * Math.Sin(Start.Angle), Start.Angle);
     public RailPose End => Second == 0 ? Corner : Corner with
@@ -127,9 +127,10 @@ public sealed partial class Railway
 
     // Checks a placement without changing anything. Either end may lie in open ground, at an end of track or anywhere
     // along it. Track in open ground may point in any direction. A mirror image that ends near the chosen place comes first.
-    // Otherwise the shortest track that fits all the rules wins.
-    public Proposal Preview(BuildPoint from, BuildPoint to)
+    // Otherwise the shortest track that fits all the rules wins. With the grid both ends in open ground move to its nearest point.
+    public Proposal Preview(BuildPoint from, BuildPoint to, bool grid = false)
     {
+        if (grid) (from, to) = (OnGrid(from), OnGrid(to));
         TrackPoint? start = Locate(from), end = Locate(to);
         if (start is { } joint && Mirrored(joint, to).Select(p => (Proposal?)p).FirstOrDefault() is { } mirrored) return Weigh(mirrored);
         if (Opposite(from, to) is { } opposite) return Weigh(opposite);
@@ -146,11 +147,12 @@ public sealed partial class Railway
 
     // Where straight or curved track would run if the player points at these places. The same places always give whole steps.
     // The start snaps to track like any other. In open ground it lies on a multiple of the step and points in whole steps of the angle.
-    public Guide Aim(BuildPoint from, BuildPoint corner, BuildPoint? side = null)
+    // With the grid it runs along the grid or diagonally, and lines end on points of the grid or at an end of track that lies ahead.
+    public Guide Aim(BuildPoint from, BuildPoint corner, BuildPoint? side = null, bool grid = false)
     {
-        int Steps(double metres) => Math.Max(1, (int)Math.Round(Math.Min(metres, LongestLine) / Rules.Step)) * Rules.Step;
+        double Steps(double metres) => Math.Max(1, (int)Math.Round(Math.Min(metres, LongestLine) / Rules.Step)) * Rules.Step;
         double x = Math.Round((double)from.X / Rules.Step) * Rules.Step, y = Math.Round((double)from.Y / Rules.Step) * Rules.Step;
-        var at = Anchor(from) ?? Locate(x, y, Miss);
+        var at = Anchor(from, grid) ?? Locate(x, y, Miss);
         RailPose start;
         if (at is { } place)
         {
@@ -160,30 +162,80 @@ public sealed partial class Railway
         }
         else
         {
-            double angle = Rules.StepAngle * Math.PI / 180;
+            double angle = grid ? GridAngle : Rules.StepAngle * Math.PI / 180;
             start = new(x, y, corner.X == x && corner.Y == y ? 0 : Math.Round(Math.Atan2(corner.Y - y, corner.X - x) / angle) * angle);
         }
         var (sin, cos) = Math.SinCos(start.Angle);
-        var guide = new Guide(at, start, Steps((corner.X - start.X) * cos + (corner.Y - start.Y) * sin));
+        var guide = new Guide(at, start, Reach(start, corner));
         if (side is not { } p) return guide;
-        double off = (p.Y - start.Y) * cos - (p.X - start.X) * sin;
-        return guide with { Second = Steps(Math.Abs(off)), Side = off < 0 ? -1 : 1 };
+        int turn = (p.Y - start.Y) * cos - (p.X - start.X) * sin < 0 ? -1 : 1;
+        return guide with { Second = Reach(guide.Corner with { Angle = start.Angle + turn * Math.PI / 2 }, p), Side = turn };
+
+        // How long a line that leaves along a pose is if the player points at a place.
+        double Reach(RailPose line, BuildPoint to)
+        {
+            var (s, c) = Math.SinCos(line.Angle);
+            double Along(double toX, double toY) => (toX - line.X) * c + (toY - line.Y) * s;
+            double wanted = Along(to.X, to.Y);
+            if (!grid) return Steps(wanted);
+            // An end of track or a junction straight ahead comes before the grid, so that new track can always join it.
+            if (Locate(to) is { } joint && Map.Sides(joint) != null && PoseAt(joint) is var pose && Along(pose.X, pose.Y) is var ahead && ahead >= Rules.MinTrack &&
+                Math.Abs((pose.Y - line.Y) * c - (pose.X - line.X) * s) < Miss && Math.Abs(Math.Cos(pose.Angle - line.Angle)) > MissAngle) return ahead;
+            return AlongGrid(line, wanted) ?? Steps(wanted);
+        }
+    }
+
+    // The points of the grid lie on multiples of the step in both directions. Only lines along it and its diagonals meet a point every few metres.
+    private const double GridAngle = Math.PI / 4;
+
+    private (double X, double Y) GridPoint(double x, double y) => (Math.Round(x / Rules.Step) * Rules.Step, Math.Round(y / Rules.Step) * Rules.Step);
+
+    // The nearest point of the grid. A place on existing track stays, because joining track comes first.
+    public BuildPoint OnGrid(BuildPoint point)
+    {
+        if (Locate(point) != null) return point;
+        var (x, y) = GridPoint(point.X, point.Y);
+        return new((int)x, (int)y);
+    }
+
+    // Metres along a line to the point of the grid nearest to the wanted length, but no closer than the shortest track.
+    // Null if the line does not run through points of the grid.
+    private double? AlongGrid(RailPose line, double wanted)
+    {
+        double angle = Math.Round(line.Angle / GridAngle) * GridAngle;
+        if (Math.Abs(line.Angle - angle) > 0.001) return null;
+        // One of these is 0 along the grid. On a diagonal both are 1 or -1.
+        double dx = Math.Round(Math.Cos(angle)), dy = Math.Round(Math.Sin(angle)), unit = double.Hypot(dx, dy), step = Rules.Step;
+        var (x, y) = GridPoint(line.X, line.Y);
+        double first = dx != 0 ? (x - line.X) * dx : (y - line.Y) * dy;
+        var (atX, atY) = (line.X + first * dx, line.Y + first * dy);
+        (x, y) = GridPoint(atX, atY);
+        if (double.Hypot(x - atX, y - atY) > Miss) return null;
+        double fewest = Math.Ceiling((Rules.MinTrack / unit - first) / step), steps = Math.Round((Math.Min(wanted, LongestLine) / unit - first) / step);
+        return (first + Math.Max(fewest, steps) * step) * unit;
     }
 
     // Metres. Keeps every length within whole millimetres and steps, however far away a point lies.
     private const double LongestLine = 1e8;
 
-    // Ends and junctions come first. Elsewhere on a track a start lies at a multiple of the step from its beginning.
-    private TrackPoint? Anchor(BuildPoint point)
+    // Ends and junctions come first. Elsewhere on a track a start lies at a multiple of the step from its beginning,
+    // or with the grid at a point of the grid if the track runs through one there.
+    private TrackPoint? Anchor(BuildPoint point, bool grid)
     {
         var found = Locate(point);
         if (found is not { } at || Map.Sides(at) != null) return found;
+        if (grid)
+        {
+            var pose = PoseAt(at);
+            var (x, y) = GridPoint(pose.X, pose.Y);
+            if (Locate(x, y, Miss) is { } there) return there;
+        }
         long step = Rules.Step * 1000L;
         return RailMap.Resolve(Tracks, at with { AtMm = Math.Min(Tracks[at.Track].Path.LengthMm, (at.AtMm + step / 2) / step * step) });
     }
 
-    public Proposal PreviewStraight(BuildPoint from, BuildPoint to) => Weigh(Guided(Aim(from, to)));
-    public Proposal PreviewCurve(BuildPoint from, BuildPoint corner, BuildPoint side) => Weigh(Guided(Aim(from, corner, side)));
+    public Proposal PreviewStraight(BuildPoint from, BuildPoint to, bool grid = false) => Weigh(Guided(Aim(from, to, null, grid)));
+    public Proposal PreviewCurve(BuildPoint from, BuildPoint corner, BuildPoint side, bool grid = false) => Weigh(Guided(Aim(from, corner, side, grid)));
 
     // How far the end of guided track may miss other track that it joins, in metres and as the cosine of an angle.
     private const double Miss = 0.1, MissAngle = 1 - 1e-4;
@@ -202,10 +254,11 @@ public sealed partial class Railway
             if (ways.Length > 0) end = ways[0];
             else refusal = Along(pose) || Along(pose.Reversed) ? "Lay the track beyond this point first. Trains could not go on" : "Other track crosses here in another direction";
         }
-        double least = Math.Min(first, second) * (double)Math.Min(first, second) / Math.Max(first, second);
-        if (second > 0 && least < Rules.MinRadius) refusal ??= $"Minimum radius {Rules.MinRadius} m. Here it would be {Math.Floor(least)} m";
+        double least = Math.Min(first, second) * Math.Min(first, second) / Math.Max(first, second);
+        // Lines to points of the grid can miss whole metres by the rounding of the track before them.
+        if (second > 0 && least + 0.01 < Rules.MinRadius) refusal ??= $"Minimum radius {Rules.MinRadius} m. Here it would be {Math.Floor(least)} m";
         return Choose(guide.At, guide.Start, at, end, () => [second > 0 ? RailCurve.Bend(guide.Start, end, first, second) :
-            at != null ? RailCurve.Between(guide.Start, end) : new(guide.Start, (first * 1000L, 0))], refusal, 0.02);
+            at != null ? RailCurve.Between(guide.Start, end) : new(guide.Start, ((long)Math.Round(first * 1000), 0))], refusal, 0.02);
     }
 
     // Slack is the share by which arcs may be tighter than the rules, for shapes whose own radius was already checked.
@@ -393,9 +446,9 @@ public sealed partial class Railway
     private long WorthMm(RailTrack track) => track.Path.LengthMm + EarthworksMm(track);
 
     // Returns an explanation if nothing was placed.
-    public string? Place(BuildPoint from, BuildPoint to) => Place(Preview(from, to));
-    public string? PlaceStraight(BuildPoint from, BuildPoint to) => Place(PreviewStraight(from, to));
-    public string? PlaceCurve(BuildPoint from, BuildPoint corner, BuildPoint side) => Place(PreviewCurve(from, corner, side));
+    public string? Place(BuildPoint from, BuildPoint to, bool grid = false) => Place(Preview(from, to, grid));
+    public string? PlaceStraight(BuildPoint from, BuildPoint to, bool grid = false) => Place(PreviewStraight(from, to, grid));
+    public string? PlaceCurve(BuildPoint from, BuildPoint corner, BuildPoint side, bool grid = false) => Place(PreviewCurve(from, corner, side, grid));
 
     private string? Place(Proposal plan)
     {

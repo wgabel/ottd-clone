@@ -67,8 +67,8 @@ public sealed partial class Railway
     }
 
     // Straight or curved track as the player draws it, with a second one on its left. Trains that keep right use that one to come back.
-    public Plan PlanDoubleStraight(BuildPoint from, BuildPoint to) => PlanDouble(Aim(from, to));
-    public Plan PlanDoubleCurve(BuildPoint from, BuildPoint corner, BuildPoint side) => PlanDouble(Aim(from, corner, side));
+    public Plan PlanDoubleStraight(BuildPoint from, BuildPoint to, bool grid = false) => PlanDouble(Aim(from, to, null, grid));
+    public Plan PlanDoubleCurve(BuildPoint from, BuildPoint corner, BuildPoint side, bool grid = false) => PlanDouble(Aim(from, corner, side, grid));
 
     private Plan PlanDouble(Guide guide)
     {
@@ -180,8 +180,8 @@ public sealed partial class Railway
 
     // Return an explanation if nothing was placed.
     public string? PlaceBeside(BuildPoint from, BuildPoint to) => Place(PlanBeside(from, to));
-    public string? PlaceDoubleStraight(BuildPoint from, BuildPoint to) => Place(PlanDoubleStraight(from, to));
-    public string? PlaceDoubleCurve(BuildPoint from, BuildPoint corner, BuildPoint side) => Place(PlanDoubleCurve(from, corner, side));
+    public string? PlaceDoubleStraight(BuildPoint from, BuildPoint to, bool grid = false) => Place(PlanDoubleStraight(from, to, grid));
+    public string? PlaceDoubleCurve(BuildPoint from, BuildPoint corner, BuildPoint side, bool grid = false) => Place(PlanDoubleCurve(from, corner, side, grid));
 
     private string? Place(Plan plan)
     {

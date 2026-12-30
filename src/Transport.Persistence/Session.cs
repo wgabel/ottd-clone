@@ -177,21 +177,33 @@ public sealed class Session
     private static Resource ResourceFrom(string text) => Industry.Resources.Cast<Resource?>().FirstOrDefault(r => r!.Value.Word() == text) ?? throw new InvalidDataException($"Unknown goods '{text}'. Choose {string.Join(", ", Industry.Resources.Select(r => r.Word()))}.");
     private static EngineKind EngineFrom(string text) => Railway.EngineKinds.Cast<EngineKind?>().FirstOrDefault(e => e!.Value.Word() == text) ?? throw new InvalidDataException($"Unknown engine {text}. Choose {string.Join(", ", Railway.EngineKinds.Select(e => e.Word()))} or none.");
 
+    // Takes --grid from the end of a command that lays or checks track on the grid. Other commands do not know it.
+    public static bool TakeGrid(ref string[] args)
+    {
+        if (args is not ["track", .., "--grid"]) return false;
+        string[] way = args[1] == "preview" ? args[2..^1] : args[1..^1];
+        // A preview without a word before the points is one of track build.
+        bool known = way is ["build" or "straight" or "curve" or "circle" or "double", ..] || args[1] == "preview" && way is [var first, ..] && int.TryParse(first, out _);
+        if (known) args = args[..^1];
+        return known;
+    }
+
     private void Carry(string[] args)
     {
         static BuildPoint Point(string x, string y) => new(int.Parse(x), int.Parse(y));
         static int Count(string text) => int.Parse(text) is > 0 and var count ? count : throw new InvalidDataException("Give a positive number of wagons.");
+        bool grid = TakeGrid(ref args);
         string? error = args switch
         {
-            ["track", "build", var x, var y, var u, var v] => Railway.Place(Point(x, y), Point(u, v)),
-            ["track", "straight", var x, var y, var u, var v] => Railway.PlaceStraight(Point(x, y), Point(u, v)),
-            ["track", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceCurve(Point(x, y), Point(u, v), Point(s, t)),
+            ["track", "build", var x, var y, var u, var v] => Railway.Place(Point(x, y), Point(u, v), grid),
+            ["track", "straight", var x, var y, var u, var v] => Railway.PlaceStraight(Point(x, y), Point(u, v), grid),
+            ["track", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceCurve(Point(x, y), Point(u, v), Point(s, t), grid),
             ["track", "beside", var x, var y, var u, var v] => Railway.PlaceBeside(Point(x, y), Point(u, v)),
-            ["track", "double", "straight", var x, var y, var u, var v] => Railway.PlaceDoubleStraight(Point(x, y), Point(u, v)),
-            ["track", "double", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceDoubleCurve(Point(x, y), Point(u, v), Point(s, t)),
+            ["track", "double", "straight", var x, var y, var u, var v] => Railway.PlaceDoubleStraight(Point(x, y), Point(u, v), grid),
+            ["track", "double", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceDoubleCurve(Point(x, y), Point(u, v), Point(s, t), grid),
             ["track", "loop", var x, var y, var u, var v] => Railway.PlaceLoop(Point(x, y), Point(u, v)),
             ["track", "loop", var x, var y, var u, var v, var width] => Railway.PlaceLoop(Point(x, y), Point(u, v), int.Parse(width)),
-            ["track", "circle", var x, var y, var u, var v] => Railway.PlaceCircle(Point(x, y), Point(u, v)),
+            ["track", "circle", var x, var y, var u, var v] => Railway.PlaceCircle(Point(x, y), Point(u, v), grid),
             ["track", "undo"] => Railway.Undo(),
             ["land", "higher" or "lower" or "smooth", var x, var y] => Railway.Brush(BrushFrom(args[1]), Point(x, y)),
             ["land", "higher" or "lower" or "smooth", var x, var y, var size] => Railway.Brush(BrushFrom(args[1]), Point(x, y), int.Parse(size)),

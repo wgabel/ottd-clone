@@ -109,7 +109,7 @@ The whole game can be played with the mouse. Point at a button to see what it do
 
 | Buttons | What they do |
 | --- | --- |
-| Track | Takes the track tool. The list has [four ways to lay track](#lay-track), the switch for double track, the tool that removes track and undo. |
+| Track | Takes the track tool. The list has [four ways to lay track](#lay-track), the switches for double track, [the grid and snapping](#grid-and-snapping), the tool that removes track and undo. |
 | Signals | Takes the tool for signals. |
 | Land | [Raise, lower and smooth land](#shape-the-land) with a brush. |
 | Buildings | Freight yards and depots. |
@@ -159,6 +159,7 @@ The keys are shortcuts and never needed.
 | `P` | Perspective |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
+| `F3`, `F4` | The grid, snapping |
 | `F1` | The look: textures or comic book |
 | `R`, `L`, `F2`, `F5` to `F7`, `F9`, `F12` | The other options from top to bottom, except when contour lines show. `L` steps through versions of their look |
 
@@ -186,7 +187,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--hills`, `--ravines`, `--lakes` and `--craters` are `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
 | `report write FILE`, `report show FILE` | Write a report about a problem or read one. `world load` opens the game inside a report. |
-| `track build X Y X2 Y2` | Lay track in whole metres. From a junction it can [mirror the tracks](#lay-track) that join there. |
+| `track build X Y X2 Y2 [--grid]` | Lay track in whole metres, or between points of [the grid](#grid-and-snapping). From a junction it can [mirror the tracks](#lay-track) that join there. |
 | `track straight X Y X2 Y2` | Lay straight track in steps of 10 m. |
 | `track curve X Y X2 Y2 X3 Y3` | Lay a bend of 90 degrees along two guiding lines, from the start to the corner and from there to the end. |
 | `track beside X Y X2 Y2` | Lay track beside existing track, between two places next to it. |
@@ -263,7 +264,7 @@ The list above the **Track** button chooses how the track tool works:
 
 **Double** is a switch for straight and curved track. It lays a second track 10 m to the left of the one you draw. Start at the end of a pair and both go on.
 
-- Straight and curved track comes in steps of 10 m. In open ground it starts on a multiple of 10 m and leaves in steps of 15 degrees. On other track it follows that track and starts at an end, at a junction or every 10 m.
+- Without [snapping](#grid-and-snapping), straight and curved track comes in steps of 10 m. In open ground it starts on a multiple of 10 m and leaves in steps of 15 degrees. On other track it follows that track and starts at an end, at a junction or every 10 m.
 - Two lines of the same length give a perfect quarter circle. Four of them close a circle. Otherwise the bend is a quarter of an ellipse, sharpest beside the shorter line. Lines of 50 m and 80 m reach a radius of 31 m, which is almost the limit.
 - The next piece goes on where the last one ended. Right click goes back one step.
 - For a symmetrical junction of two bends, lay a bend from the line to the side and a short straight on from its end. Then lay the same bend from the other side to the same place.
@@ -309,6 +310,29 @@ These rules hold for all track:
 - A new signal can appear too close for a train to stop. The train then passes it at red.
 
 The limits are options of `world create`.
+
+### Grid and snapping
+
+Two switches in the list above the **Track** button. Both are on at the start, and each works without the other.
+
+**Grid** (`F3`) shows pale lines every 10 m and stronger ones every 100 m while you hold the track tool. Lines fade out in wide views.
+
+**Snap** (`F4`) keeps new track on the points of the grid, so that pieces laid far apart fit together:
+
+| Way | With snapping |
+| --- | --- |
+| Straight | Runs along the grid or diagonally and ends on a point of the grid |
+| Curved | Starts, turns and ends on points of the grid |
+| Free | Both ends jump to the nearest point |
+| Circle | Starts on a point of the grid |
+| Beside, Loop | No change, because they follow other track |
+
+- Track within 4 m comes before the grid. Straight and curved track also reaches an end of track or a junction straight ahead of it.
+- Track that starts on other track off the grid follows that track in steps of 10 m.
+- Of two diagonal tracks laid with **Double**, only the one you draw lies on the grid.
+- The rules for new track stay the same.
+
+In the terminal, add `--grid` to the end of `track build`, `straight`, `curve`, `double`, `circle` or their `track preview`.
 
 ## Build in hills and mountains
 
