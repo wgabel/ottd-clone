@@ -173,6 +173,14 @@ internal partial class SceneryTiles : Node3D
         Sharpen();
     }
 
+    // The plan view shows only the land, without rails, plants and buildings.
+    private bool bare;
+    public void Plan(bool on)
+    {
+        bare = on;
+        Sharpen();
+    }
+
     // Also needed when the kind of ground changes.
     public void Sharpen()
     {
@@ -182,7 +190,9 @@ internal partial class SceneryTiles : Node3D
     private void Sharpen(Node3D node)
     {
         foreach (var child in node.GetChildren().OfType<GeometryInstance3D>())
-            if (child.HasMeta("far")) child.Visible = width <= (float)child.GetMeta("far") && (!child.HasMeta("near") || width > (float)child.GetMeta("near"));
+            if (bare && child.HasMeta("piece")) child.Visible = false;
+            else if (!child.HasMeta("far")) child.Visible = true;
+            else child.Visible = width <= (float)child.GetMeta("far") && (!child.HasMeta("near") || width > (float)child.GetMeta("near"));
     }
 
     // Says what should be visible, and what of it is in the picture and not only throws shadows into it. Keeps every tile whose content is still right.

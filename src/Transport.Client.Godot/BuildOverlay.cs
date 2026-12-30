@@ -191,7 +191,7 @@ public partial class BuildOverlay : Node2D
     }
 
     // Straights need only their ends, however long they are.
-    private static Vector3[] Line(BuiltTrack track, long from, long to)
+    internal static Vector3[] Line(BuiltTrack track, long from, long to, int stepMm = 2000)
     {
         var points = new List<Vector3>();
         long before = 0;
@@ -201,7 +201,7 @@ public partial class BuildOverlay : Node2D
             long first = Math.Max(from - before, 0), last = Math.Min(to - before, span.LengthMm);
             before += span.LengthMm;
             if (first >= last) continue;
-            long steps = span.Curvature == 0 ? 1 : Math.Clamp((last - first) / 2000 + 1, 1, 4096);
+            long steps = span.Curvature == 0 ? 1 : Math.Clamp((last - first) / stepMm + 1, 1, 4096);
             for (long i = points.Count == 0 ? 0 : 1; i <= steps; i++)
             {
                 long at = first + (last - first) * i / steps;

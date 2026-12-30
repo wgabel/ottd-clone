@@ -37,6 +37,8 @@ internal partial class TrainModels : Node3D
     public float Highest => vehicles.Max(v => v.Middle.Y);
     public float Steepest => vehicles.Max(v => MathF.Abs(v.Along.Normalized().Y));
     public int Sheds => depots.Count;
+    // Where depots stand: the middle and the way from there to one end.
+    public IReadOnlyList<(int Id, Vector3 Middle, Vector3 Along)> Depots => depots;
 
     public TrainModels(Palette palette)
     {

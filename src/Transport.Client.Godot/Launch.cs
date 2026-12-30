@@ -74,6 +74,8 @@ public partial class Main
         if (view >= 0) Look(int.Parse(args[view + 1]), int.Parse(args[view + 2]), Number(args[view + 3]));
         // For pictures of a map of the land: --map NAME.
         if (After("--map") is { } map) scenery.Ground.ShowMap(map);
+        // For pictures of the plan view: --plan.
+        if (args.Contains("--plan")) { TogglePlan(); Swing(SwingSeconds); }
         // For pictures of a tool in the hand of the player: --tool NAME.
         if (After("--tool") is { } held) Take(Enum.Parse<Tool>(held, true));
     }

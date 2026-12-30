@@ -9,7 +9,7 @@ internal partial class TopBar : SlideBar
 {
     public const int Tall = 30;
     public static readonly int[] Speeds = [1, 2, 5, 10];
-    public event Action? PauseToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested, TestGoodsWanted, CityWanted;
+    public event Action? PauseToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested, TestGoodsWanted, CityWanted, PlanToggled;
     public event Action<int>? SpeedChosen;
     public event Action<string>? Asked;
     private readonly PopupWindow options;
@@ -73,6 +73,7 @@ internal partial class TopBar : SlideBar
             speeds[i] = Explain(pace.Add(speed == 1 ? Picture.Play : Picture.Faster, name, $"{i + 1}", $"{name} ({i + 1})", () => SpeedChosen?.Invoke(speed)), pace);
         }
 
+        Add(new IconButton(Picture.Plan, "", () => PlanToggled?.Invoke(), Shape.Row, 24));
         Add(new IconButton(Picture.Menu, "Saved games, options and reports", () => Slide(menu, this[Picture.Menu]), Shape.Row, 24));
         Add(menu, Picture.New, "New game", "", "New game on another map", AskForNew, true);
         Add(menu, Picture.Open, "Open", "Ctrl+O", "Open a saved game (Ctrl+O)", () => OpenRequested?.Invoke());
@@ -101,7 +102,7 @@ internal partial class TopBar : SlideBar
         Slide(stock, this[Pictures.Of(kind)]);
     }
 
-    public void Display(Railway railway, long tick, bool paused, int speed)
+    public void Display(Railway railway, long tick, bool paused, int speed, bool plan)
     {
         bool full = goods.Visible = this[Picture.People].Visible = railway.Rules.Industry;
         if (full) ShowGoods(railway); else stock.Close();
@@ -122,6 +123,8 @@ internal partial class TopBar : SlideBar
         this[Picture.Faster].Lit = pace.Visible;
         // No speed is marked while time stands still.
         for (int i = 0; i < speeds.Length; i++) speeds[i].Lit = !paused && Speeds[i] == speed;
+        this[Picture.Plan].Lit = plan;
+        this[Picture.Plan].Hint = plan ? "Back to the usual view (V)" : "Plan view from straight above (V)\nTrack, trains, signals and places as a simple drawing";
         this[Picture.New].Lit = askedUntil > Time.GetTicksMsec();
         this[Picture.Menu].Lit = menu.Visible || options.Visible;
         ShowHint();

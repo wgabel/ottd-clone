@@ -142,6 +142,20 @@ Approved by the owner on 2026-12-29, who gave a picture of the shape.
 - Trains cover them, as the owner asked on 2026-12-29. They lie over the land, trees and buildings.
 - `Chevrons.cs` makes them and `lines.gdshader` draws them around the marks that vehicles leave in `carried.gdshader`. `RailMap.Ways` says which ways are open, also for the CLI.
 
+### Plan view
+
+Approved by the owner on 2026-12-30, after the look of the railway signal lab, a web page that replays trains on a map.
+
+- The camera swings straight above the land in half a second. The view lies like the small map and does not turn. It is only another picture of the same game.
+- Land is plain beige without textures, plants, buildings, shadows, haze or glow. Lakes are flat pale blue and rock is flat gray, exactly where the rules forbid building.
+- Track is a thin dark line. Trains are thick bars of true length that bend with the track, with a dark dot at the front and their number. Their color is that of the goods most wagons are for, and gray without wagons.
+- Claimed track ahead of a train is blue. Signals are triangles, path signals diamonds. Only they use pure red and green.
+- Places are gray circles, freight yards and depots pale shapes. They have the same names and numbers as in the usual view.
+- It is only for looking. The owner decided on 2026-12-30 that nothing can be built or removed there for now, so its tools are switched off. Windows and orders for trains work as usual.
+- Where names would overlap, only the first shows: places, then freight yards, then depots.
+- A dark version and the time slider of the lab are not part of it.
+- `PlanView.cs` draws everything on the land, `planned` in `ground.gdshader` the land and `PlanColors` in `Palette.cs` holds the colors. The owner has not seen the colors of food, coal, iron and steel yet.
+
 ### Region lines
 
 Approved by the owner on 2026-12-28, who gave a picture of Humankind as the example.

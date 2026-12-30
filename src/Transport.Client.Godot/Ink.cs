@@ -52,7 +52,18 @@ internal static class Ink
     {
         land.SetShaderParameter("relief", relief == null ? 0 : Math.Max(1, relief.Ashen));
         // Haze would color it.
-        if (haze != null) haze.Visible = relief == null;
+        if (haze != null) haze.Visible = relief == null && !planned;
+    }
+
+    // Shows the land in flat colors for the plan view, without haze and dark corners.
+    private static bool planned;
+    public static void Plan(bool on)
+    {
+        planned = on;
+        land.SetShaderParameter("planned", on);
+        land.SetShaderParameter("plan", new[] { Palette.Paint(PlanColors.Land), Palette.Paint(PlanColors.Water), Palette.Paint(PlanColors.Rock) });
+        if (haze != null) haze.Visible = !on;
+        ShowCorners();
     }
 
     // The worn ground around actors: where each stands, how far it is turned and its kind.
@@ -191,7 +202,8 @@ internal static class Ink
 
     // Dark corners where surfaces meet.
     public static bool Corners { get; private set; } = true;
-    public static void ToggleCorners() => RenderingServer.GlobalShaderParameterSet("layer_contact", Corners = !Corners);
+    public static void ToggleCorners() { Corners = !Corners; ShowCorners(); }
+    private static void ShowCorners() => RenderingServer.GlobalShaderParameterSet("layer_contact", Corners && !planned);
 
     private static ShaderMaterial Material(string shader, int order, params (string Name, Variant Value)[] values) => Material(new(), shader, order, values);
 

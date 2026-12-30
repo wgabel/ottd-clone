@@ -115,8 +115,17 @@ internal partial class GameBar : SlideBar
         }
     }
 
-    public void Display(Tool? tool, Laying laying, bool twice, bool gridded, bool snapping, bool paths, int brush, bool full, bool undo, IReadOnlyList<TrainView> all)
+    public void Display(Tool? tool, Laying laying, bool twice, bool gridded, bool snapping, bool paths, int brush, bool full, bool undo, IReadOnlyList<TrainView> all, bool plan)
     {
+        // The plan view neither builds nor turns.
+        foreach (var icon in new[] { Picture.Track, Picture.Signal, Picture.Land, Picture.Buildings, Picture.Left, Picture.Right })
+        {
+            if (this[icon].Disabled == plan) continue;
+            this[icon].Disabled = plan;
+            this[icon].QueueRedraw();
+            if (!plan) continue;
+            foreach (var menu in new[] { track, signals, land, buildings }) menu.Close();
+        }
         if (tool != held)
         {
             held = tool;
