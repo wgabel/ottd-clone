@@ -131,7 +131,8 @@ Approved by the owner on 2026-12-29, who gave a picture of the shape.
 - While the player holds a tool, thick chevrons with pointed tips and narrow gaps run along the track. They have the color of the block and a thin dark edge, and never pure red or green.
 - They point where trains may go. On track that is open both ways they point each way in turn, with wider gaps. A thin plain line means that no train can pass.
 - They have the same size on the screen at every zoom, turn with the track and do not move. A stretch without room for them has a plain line.
-- `Chevrons.cs` draws them. `RailMap.Ways` says which ways are open, also for the CLI.
+- Trains cover them, as the owner asked on 2026-12-29. They lie over the land, trees and buildings.
+- `Chevrons.cs` makes them and `lines.gdshader` draws them around the marks that vehicles leave in `carried.gdshader`. `RailMap.Ways` says which ways are open, also for the CLI.
 
 ### Region lines
 
@@ -283,6 +284,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `shaders/ground.gdshader`, `land.gdshaderinc` | The painted ground |
 | `shaders/terrain.gdshaderinc`, `Terrain.cs`, `terrain/` | The land from textures |
 | `shaders/contact.gdshader`, `carried.gdshader` | Ambient occlusion of the map and of vehicles |
+| `shaders/lines.gdshader` | Lines and chevrons on track, below vehicles |
 | `shaders/brush.gdshaderinc` | Noise, paper grain and the light below clouds |
 | `shaders/haze.gdshader`, `wind.gdshaderinc` | Haze and wind |
 
@@ -290,7 +292,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 
 Random numbers in the painted shaders come from `hash` in `brush.gdshaderinc`, which takes whole numbers and calculates exactly. Never replace it with arithmetic on fractions. Graphics cards round those differently, and then the ground shows straight cuts.
 
-Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient occlusion of the map, ink, glints, haze, lamps. Lamps come last so that nothing hides a signal.
+Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient occlusion of the map, ink, glints, haze, lines on track, lamps. Lamps come last so that nothing hides a signal.
 
 ### Draw the land
 

@@ -105,6 +105,11 @@ internal static class Ink
     // Dust in the air, over ink and under lamps.
     public static MeshInstance3D Haze() => haze = Cover("haze", -2);
     private static MeshInstance3D? haze;
+    // Lines on the screen that lie over haze and under vehicles and lamps.
+    public static MeshInstance3D Lines(Mesh mesh) => new()
+    {
+        Mesh = mesh, ExtraCullMargin = 16384, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Material("lines", -1)
+    };
 
     private static MeshInstance3D Cover(string shader, int order) => new()
     {
