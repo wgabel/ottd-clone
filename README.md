@@ -511,7 +511,7 @@ The linework tool is a development tool for ornamental lines of the interface, s
 - **Mirror** draws every new line again on the other side of the axis through 0, 0. The images are lines of their own, so a later change to one leaves the others alone.
 - Every line is a layer. New lines go into the current layer, which has a bar in the accent color at its left. Click the empty part of the list to draw at the top level. Drag a layer onto another one to put it inside, and double-click its name to rename it. Layers inside a line or layer move with it.
 - Lines have a color or a gradient of two colors, a thickness, a border, a bevel, end dots and three kinds of ends and corners. A chosen empty layer passes style to all lines in it.
-- Drag the empty grid, or use the right button, to move the view. The wheel zooms. `Ctrl+Z` and `Ctrl+Y` undo and redo, `D` and `V` change tools, the arrow keys nudge and `Delete` deletes.
+- Right-click to deselect, or to cancel a line you have started. Drag the empty grid, or drag with the right button, to move the view. The wheel zooms. `Ctrl+Z` and `Ctrl+Y` undo and redo, `D` and `V` change tools, the arrow keys nudge and `Delete` deletes.
 
 ## Build around craters
 
