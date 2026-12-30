@@ -68,7 +68,7 @@ internal partial class GameBar : SlideBar
         foreach (var (way, icon, name, hint) in Ways) Add(track, icon, name, "", hint, () => LayingChosen?.Invoke(way), true);
         Add(track, Picture.Double, "Double", "", "Two tracks at once, straight or in a bend\nThe second runs on the left, so that trains can keep right.\nPlace one-way signals to make them do it", () => DoubleToggled?.Invoke(), true);
         Add(track, Picture.Grid, "Grid", "F3", "Show the grid while you lay track (F3)\nIt only helps to see. Snapping works without it too", () => GridToggled?.Invoke(), true);
-        Add(track, Picture.Snap, "Snap", "F4", "Keep new track on the grid (F4)\nStraight track and bends run along the grid or diagonally, and free track goes from point to point.\nPlaces on other track come first", () => SnapToggled?.Invoke(), true);
+        Add(track, Picture.Snap, "Snap", "F4", "Keep new track on the grid (F4)\nStraight track and bends run along the grid or diagonally, and free track goes from point to point.\nOn other track it starts where that track meets the grid", () => SnapToggled?.Invoke(), true);
         AddTool(track, Tool.Remove);
         Add(track, Picture.Undo, "Undo", "Z", "Undo (Z)\nRemoves the latest track", () => UndoRequested?.Invoke(), true);
 
