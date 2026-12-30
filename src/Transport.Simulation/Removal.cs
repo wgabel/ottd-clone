@@ -24,6 +24,7 @@ public static class Names
     public static string Name(this Resource resource) => resource.Title().ToLowerInvariant();
     // One word, for commands.
     public static string Word(this Resource resource) => resource.ToString().ToLowerInvariant();
+    public static string Word(this CardKind kind) => kind.ToString().ToLowerInvariant();
     public static string Word(this EngineKind kind) => kind.ToString().ToLowerInvariant();
 }
 

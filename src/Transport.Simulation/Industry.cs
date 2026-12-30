@@ -13,8 +13,9 @@ public sealed record Recipe(Resource Gives, ImmutableArray<(Resource Resource, i
     public bool Raw => Takes.IsEmpty;
 }
 
-// Stock is counted in parts of a tonne and listed by resource. Rate is what the place can make in a day, in parts as well.
-public sealed record ActorState(int Id, ActorKind Kind, int X, int Y, ImmutableArray<long> Stock, long Rate);
+// Stock is counted in parts of a tonne and listed by resource. Rate is what the place can make in a day of each of its goods, in parts as
+// well. Deeper counts cards that let it grow further, and Second says whether a card gave it a second good.
+public sealed record ActorState(int Id, ActorKind Kind, int X, int Y, ImmutableArray<long> Stock, long Rate, int Deeper = 0, bool Second = false);
 
 // Full: no room for more of what it makes. Missing: it waits for goods.
 public enum PlaceWork { Working, Full, Missing }
@@ -59,8 +60,23 @@ public sealed class Industry
         [ActorKind.BrickKiln] = new(Resource.Bricks, [(Resource.Clay, 2)]),
         [ActorKind.Steelworks] = new(Resource.Steel, [(Resource.Coal, 1), (Resource.Iron, 1)])
     }.ToImmutableDictionary();
+    // What a second good is. Mines find the other half of steel.
+    private static readonly ImmutableDictionary<ActorKind, Resource> SecondGoods = new Dictionary<ActorKind, Resource>
+    {
+        [ActorKind.CoalMine] = Resource.Iron,
+        [ActorKind.IronMine] = Resource.Coal,
+        [ActorKind.Quarry] = Resource.Coal,
+        [ActorKind.Farm] = Resource.Lumber,
+        [ActorKind.Sawmill] = Resource.Food
+    }.ToImmutableDictionary();
     // Null for the city, which makes nothing.
     public static Recipe? RecipeOf(ActorKind kind) => Recipes.GetValueOrDefault(kind);
+    // Null for places that a card cannot give one.
+    public static Resource? SecondOf(ActorKind kind) => SecondGoods.TryGetValue(kind, out var second) ? second : null;
+    // Everything that a place makes, its own good first.
+    public static ImmutableArray<Resource> GivesOf(ActorState actor) => RecipeOf(actor.Kind) is not { } recipe ? [] : actor.Second ? [recipe.Gives, SecondGoods[actor.Kind]] : [recipe.Gives];
+    // The most that a place which lives from its land can make in a day, in tonnes.
+    public static int MostOf(ActorState actor) => MostRaw + Railway.DeeperRate * actor.Deeper;
 
     private readonly uint seed;
     // The natural land. It changes only while a world is created.
@@ -93,7 +109,8 @@ public sealed class Industry
         {
             int before = actors.Count == 0 ? 0 : actors[^1].Id;
             Require(a != null && a.Id > before && Enum.IsDefined(a.Kind) && !a.Stock.IsDefault && a.Stock.Length == Resources.Length, $"actor after {before}");
-            Require(Resources.All(r => a!.Stock[(int)r] >= 0 && a.Stock[(int)r] <= (RecipeOf(a.Kind) is { } recipe && (recipe.Gives == r || recipe.Takes.Any(t => t.Resource == r)) ? MostStock : 0)) &&
+            Require(a!.Deeper >= 0 && a.Deeper <= Simulation.City.Checkpoints && (a.Deeper == 0 && !a.Second || RecipeOf(a.Kind) is { Raw: true }), $"actor {a.Id}");
+            Require(Resources.All(r => a!.Stock[(int)r] >= 0 && a.Stock[(int)r] <= (GivesOf(a).Contains(r) || Takes(a.Kind, r) ? MostStock : 0)) &&
                 (a!.Kind == ActorKind.City ? a.Rate == 0 : a.Rate >= LeastRate * Tonne && a.Rate <= MostStock), $"actor {a!.Id}");
             actors.Add(a);
         }
@@ -115,10 +132,10 @@ public sealed class Industry
 
     // The most of a resource that a place holds, in parts.
     public static long Holds(ActorState actor, Resource resource) => RecipeOf(actor.Kind) is not { } recipe ? 0 :
-        Math.Max(LeastHeld * Tonne, DaysHeld * actor.Rate) * (recipe.Gives == resource ? 1 : recipe.Takes.Where(t => t.Resource == resource).Sum(t => t.Tonnes));
+        Math.Max(LeastHeld * Tonne, DaysHeld * actor.Rate) * (GivesOf(actor).Contains(resource) ? 1 : recipe.Takes.Where(t => t.Resource == resource).Sum(t => t.Tonnes));
 
     // Whole tonnes that a train can load or unload here now.
-    public static int Ready(ActorState actor, Resource resource) => RecipeOf(actor.Kind)?.Gives == resource ? (int)(actor.Stock[(int)resource] / Tonne) : 0;
+    public static int Ready(ActorState actor, Resource resource) => GivesOf(actor).Contains(resource) ? (int)(actor.Stock[(int)resource] / Tonne) : 0;
     public static int Room(ActorState actor, Resource resource) => Takes(actor.Kind, resource) ? (int)Math.Max(0, (Holds(actor, resource) - actor.Stock[(int)resource]) / Tonne) : 0;
 
     // Adds tonnes, or takes them away if there are fewer than none.
@@ -128,10 +145,17 @@ public sealed class Industry
         Keep(a with { Stock = a.Stock.SetItem((int)resource, a.Stock[(int)resource] + tonnes * Tonne) });
     }
 
-    // Tonnes a day that a place can make, and what it does now.
+    // Uses a card on a place. Its rule was checked before.
+    internal void Improve(int id, CardKind card)
+    {
+        var a = Find(id)!;
+        Keep(card == CardKind.SecondGood ? a with { Second = true } : a with { Deeper = a.Deeper + 1 });
+    }
+
+    // Tonnes a day that a place can make of each good, and what it does now.
     public static decimal PerDay(ActorState actor) => actor.Rate / (decimal)Tonne;
     public static PlaceWork WorkOf(ActorState actor) => RecipeOf(actor.Kind) is not { } recipe ? PlaceWork.Working :
-        actor.Stock[(int)recipe.Gives] >= Holds(actor, recipe.Gives) ? PlaceWork.Full : Lacking(actor).Any() ? PlaceWork.Missing : PlaceWork.Working;
+        GivesOf(actor).All(r => actor.Stock[(int)r] >= Holds(actor, r)) ? PlaceWork.Full : Lacking(actor).Any() ? PlaceWork.Missing : PlaceWork.Working;
     // Goods without which it cannot go on.
     public static IEnumerable<Resource> Lacking(ActorState actor) => RecipeOf(actor.Kind) is { } recipe ? recipe.Takes.Where(t => actor.Stock[(int)t.Resource] < t.Tonnes).Select(t => t.Resource) : [];
 
@@ -161,24 +185,31 @@ public sealed class Industry
         for (int i = 0; i < actors.Count; i++) actors[i] = Work(actors[i]);
     }
 
-    // A place that works well and holds less than it makes in a day grows. One that is full shrinks slowly.
+    // A place that works well and holds less than it makes in a day grows. One that is full shrinks slowly. With two goods it makes as much of each,
+    // grows when trains take away one of them and shrinks only when it is full of both.
     private static ActorState Work(ActorState a)
     {
         if (RecipeOf(a.Kind) is not { } recipe) return a;
-        long most = a.Rate / StepsPerDay, holds = Holds(a, recipe.Gives), made = Math.Min(most, Math.Max(0, holds - a.Stock[(int)recipe.Gives]));
-        foreach (var (r, tonnes) in recipe.Takes) made = Math.Min(made, a.Stock[(int)r] / tonnes);
-        long left = a.Stock[(int)recipe.Gives] + made, rate = a.Rate;
-        if (made * 4 >= most * 3 && left < rate)
+        long most = a.Rate / StepsPerDay, rate = a.Rate, holds = Holds(a, recipe.Gives);
+        bool wanted = false, full = true, worked = false;
+        var stock = a.Stock.ToBuilder();
+        foreach (var good in GivesOf(a))
+        {
+            long made = Math.Min(most, Math.Max(0, holds - stock[(int)good]));
+            foreach (var (r, tonnes) in recipe.Takes) made = Math.Min(made, stock[(int)r] / tonnes);
+            long left = stock[(int)good] += made;
+            foreach (var (r, tonnes) in recipe.Takes) stock[(int)r] -= made * tonnes;
+            wanted |= made * 4 >= most * 3 && left < a.Rate;
+            full &= left >= holds / 100 * 98;
+            worked |= made > 0;
+        }
+        if (wanted)
         {
             // Square roots are exact in the same way on every machine.
             rate += (long)Math.Sqrt((double)(LeastRate * Tonne) * rate) * Growing / (100 * StepsPerDay);
-            if (recipe.Raw) rate = Math.Min(rate, Math.Max(a.Rate, MostRaw * Tonne));
+            if (recipe.Raw) rate = Math.Min(rate, Math.Max(a.Rate, MostOf(a) * Tonne));
         }
-        else if (left >= holds / 100 * 98) rate = Math.Max(LeastRate * Tonne, rate - rate * Fading / (100 * StepsPerDay));
-        if (made == 0 && rate == a.Rate) return a;
-        var stock = a.Stock.ToBuilder();
-        stock[(int)recipe.Gives] = left;
-        foreach (var (r, tonnes) in recipe.Takes) stock[(int)r] -= made * tonnes;
-        return a with { Stock = stock.MoveToImmutable(), Rate = rate };
+        else if (full) rate = Math.Max(LeastRate * Tonne, rate - rate * Fading / (100 * StepsPerDay));
+        return worked || rate != a.Rate ? a with { Stock = stock.MoveToImmutable(), Rate = rate } : a;
     }
 }

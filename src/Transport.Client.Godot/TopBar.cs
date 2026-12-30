@@ -155,9 +155,9 @@ internal partial class TopBar : SlideBar
         {
             double change = City.ChangePerDay(city);
             var stage = City.Stages[city.Stage];
-            plate.Show(stage.Title, city.Stage + 1, (float)City.Progress(city));
+            plate.Show(stage.Title, City.Level(city), (float)City.Progress(city));
             bool last = city.Stage + 1 == City.Stages.Length;
-            string next = last ? $"It cannot grow beyond {City.MostPeople:N0} people yet" : $"At {City.NextPeople(city):N0} people it becomes a {City.Stages[city.Stage + 1].Title.ToLowerInvariant()}, if it gets enough of everything";
+            string next = last ? $"It cannot grow beyond {City.MostPeople:N0} people yet" : $"At {City.NextPeople(city):N0} people it passes checkpoint {city.Stage + 1} of {City.Checkpoints} and gives you a card, if it gets enough of everything";
             this[Picture.People].Hint = $"{stage.Title} with {city.People / 1000:N0} people, {(change < 0 ? "\u2212" : "+")}{Math.Abs(change):0.0}% a day\n{next}\nClick to see what the city needs";
         }
         if (!stock.Visible) return;

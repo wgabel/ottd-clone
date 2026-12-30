@@ -28,10 +28,10 @@ public readonly record struct TrainLeg(int Track, long FromMm, long ToMm)
     public bool Whole { get; init; }
 }
 
-// One wagon. It carries only the goods it was made for.
-public sealed record WagonView(Resource Kind, int Tonnes)
+// One wagon and the most it holds. It carries only the goods it was made for.
+public sealed record WagonView(Resource Kind, int Tonnes, int Most)
 {
-    public int Room => Industry.WagonLoad - Tonnes;
+    public int Room => Most - Tonnes;
 }
 
 // What anyone may see of a train. WaitingBlock is the occupied block that keeps a standing train from moving, or the one
@@ -59,19 +59,23 @@ public sealed record TrainView(int Id, EngineKind? Engine, ImmutableArray<int> C
         get
         {
             if (Route.IsEmpty) return (0, 0);
-            return (Route[Next].Load.Sum(r => Cargo[(int)r]), Route[Next].Load.Sum(r => Cars[(int)r]) * Industry.WagonLoad);
+            return (Route[Next].Load.Sum(r => Cargo[(int)r]), Route[Next].Load.Sum(r => Cars[(int)r]) * WagonLoad);
         }
     }
     // Tonnes by resource.
     public ImmutableArray<int> Cargo { get; init; } = [];
+    // Tonnes that each wagon holds.
+    public required int WagonLoad { get; init; }
     // Cars counts wagons by resource.
     public int Wagons => Cars.Sum();
-    public int Capacity => Wagons * Industry.WagonLoad;
+    public int Capacity => Wagons * WagonLoad;
     // The wagons from front to back, in the order of their goods. A train knows only how much it carries of each resource, so they fill from the front.
     public ImmutableArray<WagonView> Contents => [.. Industry.Resources.SelectMany(r => Enumerable.Range(0, Cars[(int)r])
-        .Select(i => new WagonView(r, Math.Clamp(Cargo[(int)r] - i * Industry.WagonLoad, 0, Industry.WagonLoad))))];
+        .Select(i => new WagonView(r, Math.Clamp(Cargo[(int)r] - i * WagonLoad, 0, WagonLoad), WagonLoad)))];
     // Tonnes of the locomotive, the wagons and the load.
     public int Weight { get; init; }
+    // Kilowatts, or 0 without a locomotive.
+    public int Power { get; init; }
     // It is slow because there is no energy.
     public bool Crawls { get; init; }
     // How much higher the front is than the rear, in percent of the length. Negative on the way down.
@@ -112,8 +116,6 @@ public sealed partial class Railway
         // While the train stands at a yard, the tick at which it leaves.
         public long? LeavesAt;
         public readonly int[] Cargo = new int[Industry.Resources.Length];
-        // Tonnes that still fit into wagons for this resource.
-        public int Room(Resource resource) => Cars[(int)resource] * Industry.WagonLoad - Cargo[(int)resource];
 
         // Derived from the way and never saved.
         public int[] Blocks = [];
@@ -155,6 +157,9 @@ public sealed partial class Railway
     private static string NoTrain(int id) => $"There is no train {id}.";
     private static string NoDepot(int id) => $"There is no depot {id}.";
 
+    // Tonnes that still fit into the wagons of a train for this resource.
+    private int Room(Train t, Resource resource) => t.Cars[(int)resource] * WagonLoad - t.Cargo[(int)resource];
+
     private TrainView View(Train t)
     {
         int? block = null;
@@ -168,8 +173,8 @@ public sealed partial class Railway
             block, block != null ? now - t.WaitSince!.Value : 0)
         {
             WaitsForPath = path, RouteId = t.RouteId, Route = t.Route, NextYard = t.Route.IsEmpty ? null : t.Route[t.Next].Yard, Next = t.Next, AtYard = t.LeavesAt != null,
-            LeavesIn = t.LeavesAt is { } leaves ? Math.Max(0, leaves - now) : 0, Cargo = [.. t.Cargo],
-            Weight = WeightOf(t), Crawls = Crawling && t.Mode == TrainMode.Running, Slope = LengthOf(t) == 0 ? 0 : RiseMm(t) * 100.0 / (LengthOf(t) / Um)
+            LeavesIn = t.LeavesAt is { } leaves ? Math.Max(0, leaves - now) : 0, Cargo = [.. t.Cargo], WagonLoad = WagonLoad,
+            Weight = WeightOf(t), Power = t.Engine is { } engine ? PowerOf(engine) : 0, Crawls = Crawling && t.Mode == TrainMode.Running, Slope = LengthOf(t) == 0 ? 0 : RiseMm(t) * 100.0 / (LengthOf(t) / Um)
         };
     }
 
@@ -382,7 +387,7 @@ public sealed partial class Railway
         if (t.Wagons + (long)wagons > MaxWagons) return $"A train can have at most {MaxWagons} wagons.";
         t.Cars[(int)resource] += wagons;
         // What no longer fits is lost.
-        t.Cargo[(int)resource] = Math.Min(t.Cargo[(int)resource], t.Cars[(int)resource] * Industry.WagonLoad);
+        t.Cargo[(int)resource] = Math.Min(t.Cargo[(int)resource], t.Cars[(int)resource] * WagonLoad);
         return null;
     }
 
@@ -652,7 +657,7 @@ public sealed partial class Railway
             var stop = t.Route[t.Next];
             // A train that waits goes on loading and unloading once a second.
             if (stop.Leave != Departure.Loaded && now % GameTime.TicksPerSecond == 0) Trade(t, stop);
-            if (now < leaves || stop.Leave == Departure.Full && stop.Load.Any(r => t.Room(r) > 0)) return true;
+            if (now < leaves || stop.Leave == Departure.Full && stop.Load.Any(r => Room(t, r) > 0)) return true;
             (t.LeavesAt, t.Next) = (null, (t.Next + 1) % t.Route.Length);
         }
 

@@ -20,6 +20,8 @@ public sealed partial class Railway
         new("Heavy steam engine", 8, 100, 500, 200, 70, 30, 250, 5000)
     ];
     public static Engine EngineOf(EngineKind kind) => Engines[(int)kind];
+    // Kilowatts with the cards that were used.
+    public int PowerOf(EngineKind kind) => EngineOf(kind).Power * (100 + BoilerPercent * Cards.Boilers) / 100;
 
     // Tonnes of an empty wagon.
     public const int WagonWeight = 8;
@@ -55,7 +57,7 @@ public sealed partial class Railway
     private long SpeedUm(EngineKind kind, int tonnes, int slope)
     {
         if (speeds.TryGetValue((kind, tonnes, slope), out long known)) return known;
-        long speed = Math.Min(FastestUm, Balance(EngineOf(kind), tonnes, slope));
+        long speed = Math.Min(FastestUm, Balance(EngineOf(kind) with { Power = PowerOf(kind) }, tonnes, slope));
         if (slope < 0) speed = Math.Min(speed, SpeedUm(kind, tonnes, 0) * (100 + Downhill) / 100);
         if (speeds.Count > 50_000) speeds.Clear();
         return speeds[(kind, tonnes, slope)] = speed;
@@ -76,7 +78,7 @@ public sealed partial class Railway
 
     // Speed of an engine with so many wagons, all full or all empty, on a slope in percent.
     public long SpeedUm(EngineKind kind, int wagons, bool full, double slope) =>
-        SpeedUm(kind, EngineOf(kind).Tonnes + wagons * (WagonWeight + (full ? Industry.WagonLoad : 0)), (int)Math.Round(slope * SlopeSteps));
+        SpeedUm(kind, EngineOf(kind).Tonnes + wagons * (WagonWeight + (full ? WagonLoad : 0)), (int)Math.Round(slope * SlopeSteps));
 
     // Speed on new track of the best engine that the player can buy, with as many full wagons as it pulls well.
     private long FullTrainUm(double slope) => EngineKinds.Last(Unlocked) is var best ? SpeedUm(best, EngineOf(best).Wagons, true, slope) : 0;

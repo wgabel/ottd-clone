@@ -72,6 +72,8 @@ public partial class Main
             int number = int.Parse(args[window + 2]);
             if (args[window + 1] == "yard") inspector.Choose(null, null, null, number); else inspector.Choose(null, null, number);
         }
+        // For pictures of the choice of a card: --cards.
+        if (args.Contains("--cards")) { Refresh(); picker.Open(); }
         // For pictures of one place: --view X Z HEIGHT.
         int view = Array.IndexOf(args, "--view");
         if (view >= 0) Look(int.Parse(args[view + 1]), int.Parse(args[view + 2]), Number(args[view + 3]));
