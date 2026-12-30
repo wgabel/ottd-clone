@@ -333,6 +333,7 @@ Do not bring these back without asking the owner.
 | Blocks of pixels along the edges of models | Several versions did not reach the wanted look. The comic book replaced the idea |
 | Strong black outlines on everything | Too heavy. Ink in the color of the model looked best |
 | One brushed ground of olive and violet everywhere | Replaced by patches of different ground |
+| A city plate with thin lines, a ring and circles that float over the land, and wide gaps between its parts | It did not look good, and the land behind it has many colors. The owner asked for dark ground and a compact shape on 2026-12-30 |
 
 ## How it is made
 
@@ -373,7 +374,6 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 
 ### Draw the land
 
-- A city plate whose thin lines, ring and circles float over the land without dark ground, and one with wide gaps between its parts.
 - `Relief.cs` in Transport.World gives the height and how bare a place is. `Earthworks.cs` in Transport.Presentation adds cuttings and banks and makes the triangles of a tile. Land that can be built on has the same triangles as in the rules. Rock has smaller ones, every 2 m in close views and every 4 m in views wider than 500 m.
 - The numbers behind the mountains of the game are in `Ranges.cs` for the land and `RockPaint` in `Workshop.cs`. They are the design that the owner chose in [the mountain workshop](../README.md#try-other-mountains). The older kinds there use `Massifs.cs`, `MountainKinds.cs` and `GullyRecipe` in `Erosion.cs`. Spurs follow the slope in the way of `Erosion.cs`, but belong to the land. The owner found details that ignore the slope unnatural, so ridges, crags, grooves and ledges are gone. New land moves the mountains of every world, so raise the save version.
 - `Erosion.cs` in Transport.Presentation carves the gullies. It is a formula of the place, only for pictures, and the rules never read it. Small gullies fade where larger ones have their ridge or bed. The idea is explained in [an article about the erosion filter](https://blog.runevision.com/2026/03/fast-and-gorgeous-erosion-filter.html).
