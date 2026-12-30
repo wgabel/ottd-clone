@@ -125,7 +125,7 @@ Keep the following boundaries even when modules share an assembly.
 | Owner | Owns | Must work without |
 | --- | --- | --- |
 | World and network data | Stable IDs, alignments, terrain facts, topology and construction properties | A running clock, loaded view or graphics engine |
-| Simulation | Command validation, committed edits, time, occupancy, inventories and contracts | Presentation, renderer callbacks and visual assets |
+| Simulation | Command validation, committed edits, time, occupancy, inventories and the city | Presentation, renderer callbacks and visual assets |
 | Presentation and renderers | Camera, selection, interpolation, decorative instances, meshes and level of detail | Access to mutable world or simulation storage |
 
 - Core modules and persistence must have no direct or transitive dependency on presentation or renderers. Only the host wires clients to the command and snapshot interfaces. A headless host can omit every client, including text.
@@ -201,7 +201,7 @@ Keep three kinds of authoritative data. Save the facts needed for gameplay and r
 
 1. World definition including seed, generator version and any environment parameters. Preserve older generator implementations or explicitly migrate saves. Reject unknown versions.
 2. Persistent changes including built infrastructure, gameplay feature changes, ownership and local elevation edits.
-3. Active simulation state including transport, towns, industries, inventories, contracts and pending events.
+3. Active simulation state including transport, the city, places, inventories and pending events.
 
 Use integer world coordinates with explicit units. A sampling grid is a generation detail. No authoritative tile array, per-tile simulation or allocation proportional to empty area. Terrain providers can supply flat, procedural or imported heights, or empty space for headless tests. Store local terrain edits sparsely and consolidate dense edit histories into patches if profiling warrants it. Construction rules must query authoritative height and clearance independently of graphics.
 

@@ -59,7 +59,7 @@ internal partial class TopBar : SlideBar
         Add(new IconButton(Picture.Energy, "", () => Show(Resource.Coal), Shape.Row, 24, " ") { Disc = true }, into: goods);
         foreach (var r in Industry.Resources)
             Add(new IconButton(Pictures.Of(r), $"All {r.Name()} in your storages\nClick to see where it lies", () => Show(r), Shape.Row, 24, " ") { Disc = true }, into: goods);
-        // TODO: remove before the final game, see Testing.cs.
+        // TODO: remove before the final game, see Railway.TestGoods.
         Add(new IconButton(Picture.Test, $"Only for testing: adds {Railway.TestGoods} t of everything to your first storage", () => TestGoodsWanted?.Invoke(), Shape.Row, 24, "TEST"), into: goods);
         Row.AddChild(goods);
         Row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
