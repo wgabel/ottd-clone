@@ -11,6 +11,9 @@ uniform sampler2D shown : repeat_disable, filter_linear;
 uniform int show_map;
 // Above 0 the land is a gray relief, and mountains of this height are the brightest.
 uniform float relief;
+// The plan view: land that can be built on, water and rock in one flat color each.
+uniform bool planned = false;
+uniform vec3 plan[3];
 // The plain is drawn this far behind everything else, so that hollows show in front of it. The camera has no perspective, so it
 // looks the same there. 0 in worlds without land below the plain.
 global uniform float behind;
@@ -671,6 +674,26 @@ float bordered() {
 	return pixels;
 }
 
+// The grid that new track can snap to, while the player lays track. Metres between its lines, and 0 hides it. Every tenth line is
+// stronger. Lines lie on the land and are equally wide everywhere on the screen, like contour lines.
+uniform float grid_step = 0.0;
+const vec3 GRID_LINE = vec3(0.93, 0.95, 0.94);
+// Half of the width in pixels on a screen 1080 pixels high and how much of the land a line covers, first for thin lines.
+const vec2 GRID_HALF = vec2(0.6, 0.9), GRID_COVER = vec2(0.2, 0.4);
+
+// How much of the land the grid covers here.
+float gridded(float metres, float screen) {
+	vec2 spot = at.xz, right = dFdx(spot), down = dFdy(spot);
+	vec2 pixel = max(vec2(length(vec2(right.x, down.x)), length(vec2(right.y, down.y))), vec2(0.00001));
+	float sharp = max(1.0, screen / 1080.0), wide = grid_step * 10.0;
+	vec2 thin = abs(spot - round(spot / grid_step) * grid_step) / pixel, bold = abs(spot - round(spot / wide) * wide) / pixel;
+	vec2 line = clamp(GRID_HALF * sharp - vec2(min(thin.x, thin.y), min(bold.x, bold.y)) + 0.5, 0.0, 1.0) * GRID_COVER;
+	// Lines fade before they run into each other.
+	line.x *= 1.0 - smoothstep(0.07, 0.13, metres * sharp / grid_step);
+	line.y *= 1.0 - smoothstep(0.07, 0.13, metres * sharp / wide);
+	return max(line.x, line.y);
+}
+
 #include "terrain.gdshaderinc"
 
 void vertex() {
@@ -780,6 +803,7 @@ void fragment() {
 		float facing = max(dot(normalize(up), normalize(vec3(-1.0, 1.25, -1.0))), 0.0);
 		lit = shade = linear(vec3(0.44 * pow(facing / 0.662, 1.35) + 0.35 * pow(clamp(at.y / relief, 0.0, 1.0), 1.5) * facing));
 	}
+	if (planned && show_map == 0) lit = shade = linear(level > 0.0 ? plan[1] : bare.x > 1.0 && !dug ? plan[2] : plan[0]);
 	if (relief == 0.0 && contours && !rock && !dug) {
 		// The same color in light and shade.
 		float line = contoured(metres, VIEWPORT_SIZE.y) * contour_look.y;
@@ -787,7 +811,13 @@ void fragment() {
 		lit = mix(lit, pen, line);
 		shade = mix(shade, pen, line);
 	}
-	if (regions) {
+	if (relief == 0.0 && grid_step > 0.0) {
+		float line = gridded(metres, VIEWPORT_SIZE.y);
+		vec3 pale = linear(GRID_LINE);
+		lit = mix(lit, pale, line);
+		shade = mix(shade, pale, line);
+	}
+	if (regions && !planned) {
 		// A wide pale line that the land shows through. It crosses rock and water as well.
 		float line = clamp(REGION_HALF * max(1.0, VIEWPORT_SIZE.y / 1080.0) - bordered() + 0.5, 0.0, 1.0) * REGION_COVER;
 		vec3 pale = linear(REGION_LINE);

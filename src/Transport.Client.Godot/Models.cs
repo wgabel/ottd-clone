@@ -302,6 +302,22 @@ internal static class Models
         return s;
     }
 
+    // The deck of a bridge, one metre of it, and a pillar. Both are stretched to their size.
+    public static Sketch Deck(Palette p)
+    {
+        var s = new Sketch(10) { Wobble = 0 };
+        s.Box(0, 0, 0, 1, 1, 1, p.Concrete[2], Stuff.Plain, inked: 0);
+        foreach (int side in new[] { -1, 1 }) s.Stroke(new(-0.51f, 0.5f, side * 0.5f), new(0.51f, 0.5f, side * 0.5f), 0.1f, 3);
+        return s;
+    }
+
+    public static Sketch Pillar(Palette p)
+    {
+        var s = new Sketch(11) { Wobble = 0 };
+        s.Box(0, 0, 0, 1, 1, 1, p.Concrete[1], Stuff.Plain, 0.08f);
+        return s;
+    }
+
     public static Sketch Rail()
     {
         var s = new Sketch(9) { Wobble = 0 };

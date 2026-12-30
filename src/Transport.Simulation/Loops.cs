@@ -59,11 +59,15 @@ public sealed partial class Railway
         return Weigh(Choose(start, a, end, b.Reversed, () => meets ? [path] : [], null, 0.02));
     }
 
+    // Where a circle starts. In open ground that is always a point of the grid. The grid only moves a start on track.
+    public Guide AimCircle(BuildPoint from, BuildPoint opposite, bool grid = false) =>
+        Aim(from, opposite) is { At: null } open ? open : Aim(from, opposite, null, grid);
+
     // A circle through one place, as two halves. On track it touches that track and lies on the side of the second point.
     // In open ground that point is on its opposite side, in whole steps of the angle.
-    public Plan PlanCircle(BuildPoint from, BuildPoint opposite)
+    public Plan PlanCircle(BuildPoint from, BuildPoint opposite, bool grid = false)
     {
-        var guide = Aim(from, opposite);
+        var guide = AimCircle(from, opposite, grid);
         var pose = guide.At == null ? guide.Start with { Angle = guide.Start.Angle - Math.PI / 2 } : guide.Start;
         double off = guide.At == null ? guide.First : Apart(pose, new(opposite.X, opposite.Y, 0)), side = off < 0 ? -1 : 1;
         int wide = Math.Clamp((int)Math.Round(Math.Min(Math.Abs(off), WidestLoop) / Rules.Step) * Rules.Step, WholeSteps(2 * Rules.MinRadius), WidestLoop);
@@ -75,9 +79,10 @@ public sealed partial class Railway
         var back = new RailPath(middle, bends);
 
         // The far side can touch other track too. A train has to be able to reach it from the circle and to go on.
-        var (far, farError) = Meeting(middle);
-        if (far != null && Meeting(middle.Reversed) is (null, var other)) farError ??= other;
-        long near = guide.At is { } at ? HeightMm(at) : Land.HeightMm(pose.X, pose.Y), high = far is { } f ? HeightMm(f) : Land.HeightMm(middle.X, middle.Y);
+        long level = Land.HeightMm(middle.X, middle.Y);
+        var (far, farError) = Meeting(middle, level);
+        if (far != null && Meeting(middle.Reversed, level) is (null, var other)) farError ??= other;
+        long near = guide.At is { } at ? HeightMm(at) : Land.HeightMm(pose.X, pose.Y), high = far is { } f ? HeightMm(f) : level;
         string? error = farError ?? Barred(guide.At) ?? Barred(far);
         var parts = new List<Proposal>();
         foreach (var (path, start, end, low, top) in new[] { (there, guide.At, far, near, high), (back, far, guide.At, high, near) })
@@ -88,10 +93,10 @@ public sealed partial class Railway
             parts.Add(parts.Count == 0 ? new(path, start, end, null, low, top, cut, fill) :
                 new(path, start ?? new(Tracks.Length, there.LengthMm), end ?? new(Tracks.Length, 0), null, low, top, cut, fill));
         }
-        return Weigh(new Plan([.. parts], error ?? Meet(BlocksReached([there, back], guide.At, far))));
+        return Weigh(new Plan([.. parts], error ?? Meet(BlocksReached([(there, near, high), (back, high, near)], guide.At, far))));
     }
 
     // Return an explanation if nothing was placed.
     public string? PlaceLoop(BuildPoint first, BuildPoint second, int? width = null) => Place(PreviewLoop(first, second, width));
-    public string? PlaceCircle(BuildPoint from, BuildPoint opposite) => Place(PlanCircle(from, opposite));
+    public string? PlaceCircle(BuildPoint from, BuildPoint opposite, bool grid = false) => Place(PlanCircle(from, opposite, grid));
 }

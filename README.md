@@ -24,8 +24,8 @@ You start with a village in the middle of the land. About 300 m of old track pas
 2. Take the **track** tool in the bar at the bottom and lay track from the old line across the ground of the closest coal mine. Each kind of place has ground of its own color. The energy that the track uses in a day stands beside the pointer.
 3. Click **Buildings** and take the **freight yard** tool. Yellow lines show how far the ground of each place reaches, and the white circle how far the city reaches. Point beside the track on the ground of the mine, on the side where the goods should lie, and click. The preview shows the tracks where trains will stop. Track and freight yards may stand on the outer buildings of a place, which make room for free, but not on its middle.
 4. Take the **depot** tool from the same list and place a depot at the far end of the line. Trains turn round there.
-5. Right click to put the tool down. Click your train and press **Create route**. Then click the freight yards on the map in the order of the trip. **Cargo** shows what the train unloads and loads at a stop and lets you change that.
-6. Press **Save and run**. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
+5. Right click to put the tool down. Click your train and press **New route**. Then click the freight yards on the map in the order of the trip. **Cargo** shows what the train unloads and loads at a stop and lets you change that.
+6. Press **Save for train 1**. The train follows the route at once. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
 7. Do the same with a farm. Click a depot to add a second train, buy its locomotive and give it food wagons.
 
 ### Energy
@@ -94,12 +94,17 @@ The window of a train shows it from the side, with the locomotive at the left. U
 
 A train visits its stops one after another and then starts again at the first. It never reverses, so it needs a depot or a turning loop at each end of its line.
 
-- **Edit route** opens the stops. Click a freight yard on the map or choose it from the list to add it. Drag a stop to move it.
+- A route is a list of stops that trains share. **Trains** in the bar at the bottom lists all routes with their trains below them.
+- **New route** there or in the window of a train opens the stops. Click a freight yard on the map or choose it from the list to add it. Drag a stop to move it.
+- Drag a train to another route in the list, or choose a route in the window of the train. If no way leads there, a message says so and nothing changes.
+- **Unspecified** at the end of the list holds the trains without a route. A train that you drag there brakes to a stop, unless it is on its way to a depot. If you remove a route, all its trains go there.
+- Click a route to open its window. It shows the length of a whole round, how far it climbs, how fast each full train gets up the steepest part, the slopes and the stops. **Rename** gives it a name of its own. **Edit stops** changes them for all its trains.
+- In the graph the round runs from left to right and the line is the height of the track. Red goes uphill and green downhill, the stronger the steeper. Point at it to see a ring at that place on the map, and click to go there. It shows the shortest way. A train takes another one while that is blocked.
 - Without other orders a train loads what a place makes, unloads what a place needs and unloads everything at a storage. What does not fit stays on the train.
 - **When loaded**: the train takes what is there and goes on after a few seconds.
 - **Full load**: it waits until every wagon for the goods it loads there is full. It can wait forever, and other trains cannot pass it. A new order sends it on.
 - **Set time**: it goes on loading for 10 to 300 seconds and leaves with what it has.
-- **The last order wins.** **Go to depot** puts the route on hold and the train parks when it arrives. **Resume route** or a new route forgets the depot. The train keeps heading for the same yard if the new route has it, and otherwise starts from the first.
+- **The last order wins.** **Go to depot** puts the route on hold and the train parks when it arrives. **Resume route** or another route forgets the depot. The train keeps heading for the same yard if the new route has it, and otherwise starts from the first.
 
 ## Use the bars
 
@@ -109,11 +114,11 @@ The whole game can be played with the mouse. Point at a button to see what it do
 
 | Buttons | What they do |
 | --- | --- |
-| Track | Takes the track tool. The list has [four ways to lay track](#lay-track), the switch for double track, the tool that removes track and undo. |
+| Track | Takes the track tool. The list has [four ways to lay track](#lay-track), the switches for double track, [the grid and snapping](#grid-and-snapping), the tool that removes track and undo. |
 | Signals | Takes the tool for signals. |
 | Land | [Raise, lower and smooth land](#shape-the-land) with a brush. |
 | Buildings | Freight yards and depots. |
-| Trains | All your trains and what they do. Click one to go there and open it. |
+| Trains | All your [routes](#routes) with their trains and what they do. Click one to open it, or drag a train to another route. |
 | View | Rotate left and right, whole map and home. Hold a button to keep rotating. |
 
 Click a tool again or right click the land to put it down. While you hold a tool, chevrons on the track show [where trains may go](#divide-track-into-blocks), in a color for each block.
@@ -125,6 +130,7 @@ Click a tool again or right click the land to put it down. While you hold a tool
 | People | The people of the city and how that changes in a day. Click it to open the city. |
 | Day and time | A day lasts one minute at normal speed. |
 | Play or pause, speed | Control time. |
+| Plan view | Shows the railway as a [simple drawing from straight above](#plan-view). |
 | Menu | New game, open, save, report a problem and options. |
 
 | In the lists | What it does |
@@ -146,6 +152,7 @@ Click a tool again or right click the land to put it down. While you hold a tool
 | Right drag | Move the view, with or without a tool. Dragging with the left button does the same without a tool. |
 | Middle drag | Sideways rotates the view. Up lowers the camera and down raises it, by at most 10° from the angle that belongs to the zoom. Home and whole map undo that. |
 | Wheel | Zoom towards the pointer. The camera sinks as it gets closer, from 48° above the land in wide views to 30° in the closest. The scale at the lower left shows how long 10 m, 200 m or 1 km is at this zoom. It is exact from left to right. The view is tilted, so distances up and down the screen look a quarter shorter in wide views and half as long in the closest. |
+| `Shift` + wheel | While laying track, raise or lower the end you are placing by 1 m, see [bridges](#bridges) |
 | Click on the small map | Look at that part of the land. |
 
 The keys are shortcuts and never needed.
@@ -157,14 +164,28 @@ The keys are shortcuts and never needed.
 | `C` | The city |
 | `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
 | `P` | Perspective |
+| `V` | Plan view |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
+| `F3`, `F4` | The grid, snapping |
 | `F1` | The look: textures or comic book |
 | `R`, `L`, `F2`, `F5` to `F7`, `F9`, `F12` | The other options from top to bottom, except when contour lines show. `L` steps through versions of their look |
 
 The meter in the lower left corner shows frames per second, the time for one frame and the time the graphics card needs for it.
 
 Each lamp on a signal hangs on the side of the block it describes. Green means free. The number above a train turns orange while it waits and red after a crash or when it has no way.
+
+### Plan view
+
+The camera moves straight above the land and the picture becomes a drawing. The game goes on as before, and nothing about the view is saved. Click the button again or press `V` to go back.
+
+- Trains are bars of their true length in the color of the goods that most of their wagons are for. A dark dot marks the front. A locomotive without wagons is gray.
+- A blue line is the track that a train has claimed ahead. `train list` in the terminal shows the same as `claimed_ahead`.
+- Signals are triangles, and path signals are diamonds. They stand on the right for the trains that they let pass and point their way.
+- Gray circles are places. Pale shapes are freight yards and depots, whose numbers begin with D.
+- Nothing can be built on blue water and gray rock.
+
+The view is only for looking. Nothing can be built or removed there, and the tools are switched off until you go back. You can still open places, freight yards, depots and trains and give trains their orders. The view has the same direction as the small map and does not turn. Region lines and perspective wait until you go back.
 
 ## Play from the terminal
 
@@ -176,6 +197,7 @@ dotnet run --project src/Transport.CLI -- --script examples/turning-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/two-trains.rail
 dotnet run --project src/Transport.CLI -- --script examples/curves.rail
 dotnet run --project src/Transport.CLI -- --script examples/double-track.rail
+dotnet run --project src/Transport.CLI -- --script examples/track-lab.rail
 dotnet run --project src/Transport.CLI -- --session demo.rail.json shell
 ```
 
@@ -186,7 +208,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--hills`, `--ravines`, `--lakes` and `--craters` are `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
 | `report write FILE`, `report show FILE` | Write a report about a problem or read one. `world load` opens the game inside a report. |
-| `track build X Y X2 Y2` | Lay track in whole metres. From a junction it can [mirror the tracks](#lay-track) that join there. |
+| `track build X Y X2 Y2 [--grid]` | Lay track in whole metres, or between points of [the grid](#grid-and-snapping). From a junction it can [mirror the tracks](#lay-track) that join there. |
 | `track straight X Y X2 Y2` | Lay straight track in steps of 10 m. |
 | `track curve X Y X2 Y2 X3 Y3` | Lay a bend of 90 degrees along two guiding lines, from the start to the corner and from there to the end. |
 | `track beside X Y X2 Y2` | Lay track beside existing track, between two places next to it. |
@@ -220,7 +242,11 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `train create DEPOT` | Create an empty train in a depot. |
 | `train engine N oldsteam\|steam\|heavysteam\|none` | Buy, replace or sell the locomotive of a train parked in a depot. |
 | `train attach N GOODS [COUNT]`, `train detach N GOODS [COUNT]` | Add or take off wagons for a resource, for example `train attach 1 coal 3`. |
-| `train route N [STOP STOP ...]` | Give a train the stops it visits again and again. `2-food+coal` unloads food and loads coal at yard 2, and `2` alone means its usual orders. `@full` at the end waits for a full load and `@30` for 30 seconds. The train starts at once. Without stops the route is deleted. |
+| `route create STOP STOP ...` | Create a route that trains visit again and again. `2-food+coal` unloads food and loads coal at yard 2, and `2` alone means the usual orders. `@full` at the end waits for a full load and `@30` for 30 seconds. |
+| `route stops N STOP STOP ...`, `route name N [NAME]` | Change the stops for all trains on the route, or its name. |
+| `route remove N` | Remove a route. Its trains become unspecified and stop. |
+| `route list`, `route show N` | List routes with their trains, or show the slopes, stops and numbers of a whole round. |
+| `train route N ROUTE\|none` | Put a train on a route or take it off. It starts at once. Refused if no way leads there. |
 | `train send N DEPOT` | Send a train to a depot. Its route is on hold. |
 | `train stop N`, `train start N` | Brake to a stop, or start and continue. A train that was sent to a depot goes back to its route. |
 | `train remove N` | Take a train off the map. |
@@ -231,7 +257,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `map render [X Y WIDTH]` | Draw the map. Old roads are drawn with `-`, also where they have faded. |
 | `map buildable [X Y WIDTH]` | Draw [how easy the land is to build on](#see-where-you-can-build), from 0 for rock and water to 9 for level land. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 33. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 35. Older formats are rejected while the game is in early development.
 
 ## Freight yards
 
@@ -250,7 +276,7 @@ Either end of new track can lie in open ground, at the end of other track or any
 
 ![A circle, a symmetrical junction and a bend with its guiding lines](docs/curves.jpg)
 
-The list above the **Track** button chooses how the track tool works:
+The column of pictures above the **Track** button chooses how the track tool works. Point at a picture to see its name and key:
 
 | Way | Clicks | Result |
 | --- | --- | --- |
@@ -263,7 +289,7 @@ The list above the **Track** button chooses how the track tool works:
 
 **Double** is a switch for straight and curved track. It lays a second track 10 m to the left of the one you draw. Start at the end of a pair and both go on.
 
-- Straight and curved track comes in steps of 10 m. In open ground it starts on a multiple of 10 m and leaves in steps of 15 degrees. On other track it follows that track and starts at an end, at a junction or every 10 m.
+- Without [snapping](#grid-and-snapping), straight and curved track comes in steps of 10 m. In open ground it starts on a multiple of 10 m and leaves in steps of 15 degrees. On other track it follows that track and starts at an end, at a junction or every 10 m.
 - Two lines of the same length give a perfect quarter circle. Four of them close a circle. Otherwise the bend is a quarter of an ellipse, sharpest beside the shorter line. Lines of 50 m and 80 m reach a radius of 31 m, which is almost the limit.
 - The next piece goes on where the last one ended. Right click goes back one step.
 - For a symmetrical junction of two bends, lay a bend from the line to the side and a short straight on from its end. Then lay the same bend from the other side to the same place.
@@ -310,6 +336,30 @@ These rules hold for all track:
 
 The limits are options of `world create`.
 
+### Grid and snapping
+
+Two switches in the list above the **Track** button. Both are on at the start, and each works without the other.
+
+**Grid** (`F3`) shows pale lines every 10 m and stronger ones every 100 m while you hold the track tool. Lines fade out in wide views.
+
+**Snap** (`F4`) keeps new track on the points of the grid, so that pieces laid far apart fit together:
+
+| Way | With snapping |
+| --- | --- |
+| Straight | Runs along the grid or diagonally and ends on a point of the grid |
+| Curved | Starts, turns and ends on points of the grid |
+| Free | Both ends jump to the nearest point |
+| Circle | Starts on a point of the grid |
+| Beside, Loop | No change, because they follow other track |
+
+- Within 4 m of other track, new track joins it. The joint lies on that track and on the grid too: at a point of the grid if the track runs through one there, and otherwise where the track crosses the nearest line of the grid. Ends of track and junctions come first.
+- Straight and curved track also reaches an end of track or a junction straight ahead of it.
+- Straight and curved track that starts on track off the grid follows that track in steps of 10 m from there.
+- Of two diagonal tracks laid with **Double**, only the one you draw lies on the grid.
+- The rules for new track stay the same.
+
+In the terminal, add `--grid` to the end of `track build`, `straight`, `curve`, `double`, `circle` or their `track preview`.
+
 ## Build in hills and mountains
 
 ![Mountains in the comic look, with colors of older versions](docs/mountains.jpg)
@@ -336,15 +386,37 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 
 - Track climbs at most 7%, which is 7 m on 100 m. It climbs evenly from one end of a piece to the other.
 - An end in open ground lies on the land. An end that joins other track takes the height of that track.
-- Between its ends, track may lie at most 6 m below or above the land. The cutting or bank appears by itself, and the land comes back when you remove the track.
+- Between its ends, track may lie at most 6 m below or above the land. The cutting or bank appears by itself, and the land comes back when you remove the track. Higher track stands on a [bridge](#bridges).
 - Short pieces follow the land more closely than one long piece.
 - **Digging costs energy.** Every metre of depth or height adds 50% to the energy that the track uses every day, and the first metre is free. 100 m of track 3 m deep use as much as 200 m on level land.
 - **Climbing slows trains**, and heavy trains with a weak locomotive most of all. It never drops below 1 m/s. Downhill a train is up to one and a half times as fast as on level land and needs longer to brake. The slope is measured from the front to the rear of the train, so a long train hardly notices a short bump.
-- While you build, the text at the lower left shows the climb, how fast a full train is there and how much track the earthworks count as. The panel of a train shows its speed and slope.
+- While you lay track, its color shows how steep it is, from yellow to deep orange at the limit. Green is level, and red cannot be built. A label beside the pointer tells the slope and how far the track climbs or falls.
+- The text at the lower left shows the climb too, how fast a full train is there and how much track the earthworks count as. The panel of a train shows its speed and slope.
 - A depot stands level and costs nothing.
-- Track can cross other track only at the same height. There are no tunnels or bridges yet.
+- Track can cross other track at the same height, or pass at least 5 m above or below it. There are no tunnels yet.
 
-Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--rock-slope`. The last two are the height above which mountains of medium height are bare and the steepest green slope at their foot.
+Change the limits with `--max-slope`, `--max-digging`, `--headroom`, `--rock-height` and `--rock-slope`. The last two are the height above which mountains of medium height are bare and the steepest green slope at their foot.
+
+### Bridges
+
+Hold `Shift` and turn the wheel while you lay track. Each step raises the end you are placing by 1 m, and the height stands beside the pointer. Turn it the other way to go below the land, into a cutting. The wheel alone still zooms.
+
+- Up to 6 m above the land track lies on a bank, and higher up it stands on a bridge with pillars. Track over other track is always a bridge.
+- Track passes over other track if it is at least 5 m higher. The two share no junction and no block, so no train waits for the other line.
+- The 7% limit stays. A climb of 5 m needs at least 72 m of track.
+- A bridge crosses a ravine if its ends stand high enough to clear the rock at the rim, mostly 1 to 3 m.
+- The two tracks cross at 30 degrees or more, but not in a freight yard. You can build a bridge over a line in use.
+- Height costs the same energy as a bank. Bridges over lakes are not possible.
+
+In the terminal, `--height M` raises the end and `--start-height M` the start, in metres above the land:
+
+```sh
+track straight 0 0 150 0 --height 8
+track straight 150 0 300 0
+track bridges
+```
+
+`track bridges` lists all bridges. The [track lab](docs/TRACK_LAB.md) shows them in 32 crossings, junctions and stations.
 
 ### See where you can build
 
@@ -518,7 +590,7 @@ The linework tool is a development tool for ornamental lines of the interface, s
 
 ## Build around craters
 
-Every new world has the craters of the workshop, close together on old battlefields. Large ones are real hollows with a raised rim. **Track can cross a shallow crater but not a deep one**, because it may lie at most 6 m above the land. Steep walls are rock. Small craters are only painted. The small map shows hollows dark and the terminal shows them as `,`.
+Every new world has the craters of the workshop, close together on old battlefields. Large ones are real hollows with a raised rim. **Track can cross a shallow crater but not a deep one**, unless it stands on a [bridge](#bridges). Steep walls are rock. Small craters are only painted. The small map shows hollows dark and the terminal shows them as `,`.
 
 Choose how many a new world has with `world create --craters none`, `few`, `medium` or `many`, or start with `Play.cmd --craters many`. Without the option a new world has a medium amount. Mountains, ravines and lakes have none.
 
@@ -526,7 +598,7 @@ Choose how many a new world has with `world create --craters none`, `few`, `medi
 
 ![A lake with reeds and water lilies in the comic look, with colors of older versions](docs/lakes.jpg)
 
-Lakes lie in gentle hollows of the plain, away from the mountains. **Nothing can be built on water.** Lay track around it, right up to the shore. There are no bridges yet. The small map shows lakes in blue and the terminal shows them as `~`. The water is clear near the shore, and waves roll to it. The wind option stops them. Reeds, irises and water lilies grow along some shores and disappear when you zoom out. All of this only changes the look.
+Lakes lie in gentle hollows of the plain, away from the mountains. **Nothing can be built on water.** Lay track around it, right up to the shore. Bridges cannot cross them. The small map shows lakes in blue and the terminal shows them as `~`. The water is clear near the shore, and waves roll to it. The wind option stops them. Reeds, irises and water lilies grow along some shores and disappear when you zoom out. All of this only changes the look.
 
 Choose how much water a new world has with `world create --lakes none`, `few`, `medium` or `many`. That is about 0, 2, 5 or 10% of the plain. Without the option a new world has a medium amount. Pine Crossing has none.
 

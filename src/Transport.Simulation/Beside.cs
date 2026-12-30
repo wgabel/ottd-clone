@@ -67,8 +67,8 @@ public sealed partial class Railway
     }
 
     // Straight or curved track as the player draws it, with a second one on its left. Trains that keep right use that one to come back.
-    public Plan PlanDoubleStraight(BuildPoint from, BuildPoint to) => PlanDouble(Aim(from, to));
-    public Plan PlanDoubleCurve(BuildPoint from, BuildPoint corner, BuildPoint side) => PlanDouble(Aim(from, corner, side));
+    public Plan PlanDoubleStraight(BuildPoint from, BuildPoint to, bool grid = false) => PlanDouble(Aim(from, to, null, grid));
+    public Plan PlanDoubleCurve(BuildPoint from, BuildPoint corner, BuildPoint side, bool grid = false) => PlanDouble(Aim(from, corner, side, grid));
 
     private Plan PlanDouble(Guide guide)
     {
@@ -76,11 +76,11 @@ public sealed partial class Railway
         if (drawn.Path is not { } path) return new([], drawn.Error, true);
         // The second track is on the left, unless only the right continues a pair.
         double offset = -Rules.Beside;
-        if (guide.At != null && Meeting(guide.Start.Offset(offset)).At == null && Meeting(guide.Start.Offset(-offset)).At != null) offset = -offset;
+        if (guide.At != null && Meeting(guide.Start.Offset(offset), drawn.StartHeightMm).At == null && Meeting(guide.Start.Offset(-offset), drawn.StartHeightMm).At != null) offset = -offset;
         var second = Settle([(path, drawn.StartHeightMm, drawn.EndHeightMm)], offset);
         // Together both tracks can join blocks that neither of them joins alone.
         string? error = drawn.Error ?? second.Error ?? (second.Parts.IsEmpty ? null :
-            Meet(BlocksReached([path], drawn.Start, drawn.End), BlocksReached(second.Parts.Select(p => p.Path!), second.Parts[0].Start, second.Parts[^1].End)));
+            Meet(BlocksReached([(path, drawn.StartHeightMm, drawn.EndHeightMm)], drawn.Start, drawn.End), BlocksReached(second.Parts.Select(p => (p.Path!, p.StartHeightMm, p.EndHeightMm)), second.Parts[0].Start, second.Parts[^1].End)));
         return Weigh(new Plan([drawn with { Error = null }, .. second.Parts], error, true));
     }
 
@@ -117,8 +117,9 @@ public sealed partial class Railway
     }
 
     // The track that new track leaving along a pose would join there. Track that lies there in another way is an error.
-    private (TrackPoint? At, string? Error) Meeting(RailPose leaving) =>
-        Locate(leaving.X, leaving.Y, Miss) is not { } at ? (null, null) :
+    // Track far above or below the height of the new track does not count.
+    private (TrackPoint? At, string? Error) Meeting(RailPose leaving, long height) =>
+        Locate(leaving.X, leaving.Y, Miss, height) is not { } at ? (null, null) :
         Headings(at).Any(h => RailCurve.Meets(h, leaving)) ? (at, null) : (null, "Track overlap");
 
     // Applies the rules for new track to a line moved sideways. Each piece comes with the heights of its neighbour at both ends.
@@ -131,9 +132,9 @@ public sealed partial class Railway
         if (paths.Any(p => p == null)) return new([], error ?? "No smooth curve fits here");
 
         var (first, last) = (paths[0]!.PointAt(0), paths[^1]!.PointAt(paths[^1]!.LengthMm));
-        var (start, startError) = Meeting(first);
-        var (end, endError) = Meeting(last.Reversed);
-        error ??= startError ?? endError ?? Barred(start) ?? Barred(end) ?? Meet(BlocksReached(paths.Select(p => p!), start, end)) ?? (Inside(first.X, first.Y) && Inside(last.X, last.Y) ? null : "Outside build area");
+        var (start, startError) = Meeting(first, line[0].From);
+        var (end, endError) = Meeting(last.Reversed, line[^1].To);
+        error ??= startError ?? endError ?? Barred(start) ?? Barred(end) ?? Meet(BlocksReached(paths.Select((p, i) => (p!, line[i].From, line[i].To)), start, end)) ?? (Inside(first.X, first.Y) && Inside(last.X, last.Y) ? null : "Outside build area");
         var parts = ImmutableArray.CreateBuilder<Proposal>();
         for (int i = 0; i < paths.Length; i++)
         {
@@ -180,8 +181,8 @@ public sealed partial class Railway
 
     // Return an explanation if nothing was placed.
     public string? PlaceBeside(BuildPoint from, BuildPoint to) => Place(PlanBeside(from, to));
-    public string? PlaceDoubleStraight(BuildPoint from, BuildPoint to) => Place(PlanDoubleStraight(from, to));
-    public string? PlaceDoubleCurve(BuildPoint from, BuildPoint corner, BuildPoint side) => Place(PlanDoubleCurve(from, corner, side));
+    public string? PlaceDoubleStraight(BuildPoint from, BuildPoint to, bool grid = false) => Place(PlanDoubleStraight(from, to, grid));
+    public string? PlaceDoubleCurve(BuildPoint from, BuildPoint corner, BuildPoint side, bool grid = false) => Place(PlanDoubleCurve(from, corner, side, grid));
 
     private string? Place(Plan plan)
     {

@@ -12,7 +12,7 @@ Color is a budget and the player's attention is what it buys. Every strong color
 2. **Few hue families.** A map uses one family for land, one cooler family for shade and one small accent. A new object picks from the palette. A new hue needs a reason.
 3. **About 70% quiet ground, 25% supporting objects, 5% accents.** A screen full of accents has failed.
 4. **Saturation follows importance.** From weakest to strongest: land, scenery, buildings, trains, things that need attention, signals.
-5. **One color, one meaning.** Red is stop or impossible, green is go or allowed, amber is waiting. This holds everywhere, also while building. Nothing in the scenery may look like a signal.
+5. **One color, one meaning.** Red is stop or impossible, green is go or allowed, amber is waiting. This holds everywhere, also while building. The one exception is the graph of a [route](GAME_DESIGN.md#routes), where red is uphill and green downhill, approved on 2026-12-30. Nothing in the scenery may look like a signal.
 6. **Never color alone.** Each state also needs a shape, icon or position.
 7. **Remove before you add.** If something is hard to see, first quiet what surrounds it.
 8. **Shade is another color, not a darker one.** It is always cooler than the sunlit side.

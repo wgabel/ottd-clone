@@ -124,6 +124,14 @@ Approved by the owner on 2026-12-26.
 - Wide views lose the thin lines first. Thin lines also fade where they would run into each other.
 - They show only while the player holds a tool, and in workshops. The owner approved this on 2026-12-28. The options also keep them on or off. `contoured` in `ground.gdshader` draws them from the height of the land.
 
+### Grid for track
+
+Approved by the owner on 2026-12-30, as thin and quiet lines every 10 m and stronger ones every 100 m.
+
+- It shows only while the player holds the track tool. `F3` and the list of the tool switch it.
+- Lines follow the relief of the land and are always equally wide on the screen. They are pale, unlike the gray contour lines, and thinner than region lines. Both kinds fade before they run into each other.
+- The strength and color are a first version that the owner has not seen yet. `gridded` in `ground.gdshader` draws them.
+
 ### Chevrons on track
 
 Approved by the owner on 2026-12-29, who gave a picture of the shape.
@@ -131,7 +139,39 @@ Approved by the owner on 2026-12-29, who gave a picture of the shape.
 - While the player holds a tool, thick chevrons with pointed tips and narrow gaps run along the track. They have the color of the block and a thin dark edge, and never pure red or green.
 - They point where trains may go. On track that is open both ways they point each way in turn, with wider gaps. A thin plain line means that no train can pass.
 - They have the same size on the screen at every zoom, turn with the track and do not move. A stretch without room for them has a plain line.
-- `Chevrons.cs` draws them. `RailMap.Ways` says which ways are open, also for the CLI.
+- Trains cover them, as the owner asked on 2026-12-29. They lie over the land, trees and buildings.
+- `Chevrons.cs` makes them and `lines.gdshader` draws them around the marks that vehicles leave in `carried.gdshader`. `RailMap.Ways` says which ways are open, also for the CLI.
+
+### Slope of new track
+
+Approved by the owner on 2026-12-30.
+
+- New track goes from yellow to deep orange, which is the steepest climb that the world allows. Below 0.5% it counts as level and stays green. Red means only that it cannot be built.
+- The first line beside the pointer tells the slope and the climb, with a short stroke that leans the same way.
+- Finished track shows no slope. The owner chose the graph of a route for that. `BuildOverlay.cs` has the colors.
+
+### Graph of a route
+
+Approved by the owner on 2026-12-30. `RouteGraph.cs` draws it on the paper of the window.
+
+- A thick line shows the height of the track. Uphill is red and downhill green, from pale to strong at the steepest climb that is allowed. Below 0.5% it has the color of the ink.
+- Dashed lines with names mark the stops and short strokes the depots. Words that would overlap are left out.
+- Less than 10 m of difference never fills the graph, so that nearly level track does not look like mountains.
+- The place under the pointer has a gold ring on the map, in the usual view and in the plan view.
+
+### Plan view
+
+Approved by the owner on 2026-12-30, after the look of the railway signal lab, a web page that replays trains on a map.
+
+- The camera swings straight above the land in half a second. The view lies like the small map and does not turn. It is only another picture of the same game.
+- Land is plain beige without textures, plants, buildings, shadows, haze or glow. Lakes are flat pale blue and rock is flat gray, exactly where the rules forbid building.
+- Track is a thin dark line. Trains are thick bars of true length that bend with the track, with a dark dot at the front and their number. Their color is that of the goods most wagons are for, and gray without wagons.
+- Claimed track ahead of a train is blue. Signals are triangles, path signals diamonds. Only they use pure red and green.
+- Places are gray circles, freight yards and depots pale shapes. They have the same names and numbers as in the usual view.
+- It is only for looking. The owner decided on 2026-12-30 that nothing can be built or removed there for now, so its tools are switched off. Windows and orders for trains work as usual.
+- Where names would overlap, only the first shows: places, then freight yards, then depots.
+- A dark version and the time slider of the lab are not part of it.
+- `PlanView.cs` draws everything on the land, `planned` in `ground.gdshader` the land and `PlanColors` in `Palette.cs` holds the colors. The owner has not seen the colors of food, coal, iron and steel yet.
 
 ### Region lines
 
@@ -234,7 +274,7 @@ How it is built:
 - `RouteList.cs` draws the line of a route and the blocks of its stops. `Ui.Choice` is one of several answers, and `Ui.Strip` the background of what matters most in a window. A window folds its picture away with `ShowsPicture` while the player chooses something on the map.
 - `TrainStrip.cs` draws a train from the side in its window. It uses the models of the map in a small world with a sun of its own, and draws them again only when something changes. It shows only what is not scrolled away, because a train can be very long.
 - `ScaleBar.cs` shows a round distance in metres or kilometres at the lower left. It follows the zoom. The owner asked for it on 2026-12-28.
-- `SlideMenu` is a vertical list of small buttons. A menu with tools stays open while the player holds one of them.
+- `SlideMenu` is a vertical list of small buttons. The one for track is a narrow column of pictures without words and with little mist around it, because the owner asked on 2026-12-30 that it hides less of the map. The hint of each button begins with its name and key. A menu with tools stays open while the player holds one of them.
 - `SlideBar` is a bar whose buttons slide out menus. It shows one hint where it covers no button.
 - `LoadingScreen.cs` covers everything while a world is prepared, at the start, for a new game and for a save. Each step has a line with the time it took and a total stands below them. It closes by itself and writes the times to the log of the game. The owner approved this on 2026-12-27. Pictures made with `--write-movie` skip it.
 - Fonts are Barlow Condensed and Alegreya, both under the SIL Open Font License, which lies beside them in `fonts/`. Fonts and pictures are read as plain files. An exported game must include both folders.
@@ -283,6 +323,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 | `shaders/ground.gdshader`, `land.gdshaderinc` | The painted ground |
 | `shaders/terrain.gdshaderinc`, `Terrain.cs`, `terrain/` | The land from textures |
 | `shaders/contact.gdshader`, `carried.gdshader` | Ambient occlusion of the map and of vehicles |
+| `shaders/lines.gdshader` | Lines and chevrons on track, below vehicles |
 | `shaders/brush.gdshaderinc` | Noise, paper grain and the light below clouds |
 | `shaders/haze.gdshader`, `wind.gdshaderinc` | Haze and wind |
 
@@ -290,7 +331,7 @@ All files are in `src/Transport.Client.Godot`. The simulation knows nothing abou
 
 Random numbers in the painted shaders come from `hash` in `brush.gdshaderinc`, which takes whole numbers and calculates exactly. Never replace it with arithmetic on fractions. Graphics cards round those differently, and then the ground shows straight cuts.
 
-Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient occlusion of the map, ink, glints, haze, lamps. Lamps come last so that nothing hides a signal.
+Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient occlusion of the map, ink, glints, haze, lines on track, lamps. Lamps come last so that nothing hides a signal.
 
 ### Draw the land
 

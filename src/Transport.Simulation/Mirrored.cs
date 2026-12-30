@@ -66,7 +66,7 @@ public sealed partial class Railway
         if (Math.Cos(a.Angle - b.Angle) <= MissAngle || Math.Abs(apart) < Rules.TrackSpacing) return null;
         var image = new RailPath(a.Offset(apart), [.. path.Spans.Select(s => (s.LengthMm, -s.Curvature))]);
         RailPose first = image.PointAt(0), last = image.PointAt(image.LengthMm);
-        if (Locate(first.X, first.Y, Miss) is not { } start || Locate(last.X, last.Y, Miss) is not { } end) return null;
+        if (Locate(first.X, first.Y, Miss, Tracks[track].StartHeightMm) is not { } start || Locate(last.X, last.Y, Miss, Tracks[track].EndHeightMm) is not { } end) return null;
         if (Tracks.Any(t => t.Start == start && t.End == end || t.Start == end && t.End == start)) return null;
         RailPose? Along(IEnumerable<RailPose> ways, RailPose wanted) => ways.Where(h => Math.Cos(h.Angle - wanted.Angle) > MissAngle).Select(h => (RailPose?)h).FirstOrDefault();
         if (Along(Headings(start), first) is not { } from || Along(Headings(end).Select(h => h.Reversed), last) is not { } to) return null;
@@ -96,7 +96,7 @@ public sealed partial class Railway
                     var end = path.PointAt(path.LengthMm);
                     double distance = goal is { } g ? double.Hypot(end.X - g.X, end.Y - g.Y) : 0;
                     if (distance > Rules.Snap || ends.Any(e => double.Hypot(e.X - end.X, e.Y - end.Y) < Miss)) continue;
-                    if (Locate(end.X, end.Y, Miss) is not { } at) continue;
+                    if (Locate(end.X, end.Y, Miss, HeightMm(joint)) is not { } at) continue;
                     var ways = Headings(at).Select(h => h.Reversed).Where(h => Math.Cos(h.Angle - end.Angle) > MissAngle).ToArray();
                     if (ways.Length == 0) continue;
                     // Other track is rarely placed to the millimetre. Then the curve is fitted to its true place.

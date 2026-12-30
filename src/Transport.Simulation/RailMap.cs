@@ -119,7 +119,8 @@ public sealed class RailMap
             for (int j = i + 1; j < tracks.Length; j++)
                 if (!Apart(i, j)) foreach (var (a, b, _) in RailCrossing.Between(tracks[i].Path, tracks[j].Path))
                 {
-                    if (!Inside(a, tracks[i].Path) || !Inside(b, tracks[j].Path)) continue;
+                    // One of them passes over the other on a bridge.
+                    if (!Inside(a, tracks[i].Path) || !Inside(b, tracks[j].Path) || Math.Abs(tracks[i].HeightMm(a) - tracks[j].HeightMm(b)) > Railway.CrossingGapMm) continue;
                     cuts[i].Add(a);
                     cuts[j].Add(b);
                     TrackPoint first = new(i, a), second = new(j, b);
@@ -496,9 +497,10 @@ public sealed class RailMap
     // Shortest way from one of the given states to one of the goals, with how the train takes each piece. Ties resolve by
     // the order of pieces. Start says how it takes the first one. Free decides about each piece of a path and about the
     // first piece behind a block signal that ends the rest of its own block. Without free everything is.
-    // A train that enters a depot can come out again the other way round. Such a way is returned only up to the depot.
+    // A train that enters a depot can come out again the other way round. Such a way is returned only up to the depot,
+    // unless the whole of it is wanted.
     internal List<(int State, Claim Claim)>? FindWay(List<int> from, IReadOnlySet<int> goals, IEnumerable<TrackPoint> depots,
-        Claim start = Claim.None, Func<int, Claim, bool>? free = null)
+        Claim start = Claim.None, Func<int, Claim, bool>? free = null, bool whole = false)
     {
         var turns = depots.Select(d => nodes[d]).ToHashSet();
         // Each state counts once for every claim.
@@ -526,7 +528,7 @@ public sealed class RailMap
                 for (; key >= 0; key = previous[key]) way.Add((key / 4, (Claim)(key % 4)));
                 way.Reverse();
                 int turn = Enumerable.Range(1, way.Count - 1).FirstOrDefault(i => way[i].State == (way[i - 1].State ^ 1));
-                return turn == 0 ? way : way[..turn];
+                return turn == 0 || whole ? way : way[..turn];
             }
             var (node, _) = FarEnd(state);
             if (turns.Contains(node)) Visit(state ^ 1, Claim.None, false, order.Item1, key);
