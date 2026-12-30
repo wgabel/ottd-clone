@@ -103,6 +103,8 @@ h2{font-size:20px;font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
    <div class="r"><label for="color2">Second color</label><input class="one" id="color2" type="color" data-k="color2"></div>
    <div class="r"><label for="dir">Direction</label><select id="dir" data-k="dir"><option value="along">Start to end</option><option value="x">Left to right</option><option value="y">Top to bottom</option><option value="edge">Edge to middle</option></select></div>
   </div>
+  <div class="r" id="gFill" title="Only closed shapes are filled"><label for="fill">Fill</label><input class="one" id="fill" type="checkbox" data-k="fill"></div>
+  <div class="r" id="gFcolor"><label for="fcolor">Fill color</label><input class="one" id="fcolor" type="color" data-k="fcolor"></div>
   <div class="r"><label for="width">Thickness</label><input id="width" type="range" min="1" max="60" data-k="width"><input type="number" min="0.5" max="500" step="any" data-k="width" aria-label="Thickness"></div>
   <div class="r"><label for="border">Border</label><input id="border" type="range" min="0" max="20" step=".5" data-k="border"><input type="number" min="0" max="200" step="any" data-k="border" aria-label="Border thickness"></div>
   <div class="r" id="gBorder"><label for="bcolor">Border color</label><input class="one" id="bcolor" type="color" data-k="bcolor"></div>
@@ -114,7 +116,6 @@ h2{font-size:20px;font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
   <div class="r" id="gDot"><label for="dot">Dot size</label><input id="dot" type="range" min="1" max="40" step=".5" data-k="dot"><input type="number" min="0.5" max="250" step="any" data-k="dot" aria-label="Dot size"></div>
   <div class="sub" id="gLine">
    <div class="r"><label for="closed">Closed shape</label><input class="one" id="closed" type="checkbox"></div>
-   <div class="r" id="gFill"><label for="fill">Filled</label><input class="one" id="fill" type="checkbox" data-k="fill"></div>
    <div class="r" id="gPt"><span>Point</span><span class="one"><label>X <input id="px" type="number" step="any"></label> <label>Y <input id="py" type="number" step="any"></label></span></div>
    <div class="acts"><button id="straight">Make straight</button><button id="delPt">Delete point</button></div>
   </div>
@@ -137,7 +138,7 @@ const SEL='#5fd0f5';
    to the point, or null when that side is straight. Lists run back to front. */
 let doc={layers:[]};
 let set={snap:true,grid:20,mx:false,my:false,scale:'2',
- style:{color:'#b5765f',grad:false,color2:'#f3cdb4',dir:'along',width:2,border:0,bcolor:'#1a0f0b',bevel:0,depth:60,cap:'butt',join:'miter',dots:'none',dot:4,fill:false}};
+ style:{color:'#b5765f',grad:false,color2:'#f3cdb4',dir:'along',width:2,border:0,bcolor:'#1a0f0b',bevel:0,depth:60,cap:'butt',join:'miter',dots:'none',dot:4,fill:false,fcolor:'#b5765f'}};
 try{
  const s=JSON.parse(localStorage.getItem(KEY)||'null');
  if(Array.isArray(s?.doc?.layers)){doc=s.doc;set={...set,...s.set,style:{...set.style,...s.set?.style}}}
@@ -331,7 +332,7 @@ function drawLine(g,l,px){
  const disc=(m,c)=>{g.fillStyle=c;for(const p of spots){g.beginPath();g.arc(p.x,p.y,l.dot/2+m,0,7);g.fill()}};
  if(l.border>0)disc(l.border,l.bcolor);
  trace(g,l,f);
- if(l.fill&&isLoop(l)){g.fillStyle=l.grad&&l.dir==='edge'?l.color2:paint(g,l,f,0);g.fill()}
+ if(l.fill&&isLoop(l)){g.fillStyle=l.fcolor||l.color;g.fill()}
  if(l.grad&&l.dir==='edge'){
   const n=Math.max(2,Math.min(32,Math.ceil(l.width/px/2))),a=rgb(l.color),b=rgb(l.color2);
   for(let k=0;k<n;k++){g.lineWidth=l.width*(1-k/n);g.strokeStyle=css(mix(a,b,k/(n-1)));g.stroke()}
@@ -650,10 +651,11 @@ function syncStyle(){
  const t=targets(),n=sel.size===1?find([...sel][0])?.n:null,s=t[0]?.line||set.style;
  $('what').textContent=n?n.name:t.length?t.length+' lines':'New lines';
  $('rName').hidden=!n;if(n)$('name').value=n.name;
- for(const e of inputs)if(e!==document.activeElement||e.type!=='number')e.type==='checkbox'?e.checked=!!s[e.dataset.k]:e.value=s[e.dataset.k];
+ for(const e of inputs)if(e!==document.activeElement||e.type!=='number')e.type==='checkbox'?e.checked=!!s[e.dataset.k]:e.value=s[e.dataset.k]??s.color;
+ const fills=!t.length||t.some(k=>isLoop(k.line));$('gFill').hidden=!fills;$('gFcolor').hidden=!fills||!s.fill;
  $('gGrad').hidden=!s.grad;$('gBorder').hidden=!(s.border>0);$('gBevel').hidden=!(s.bevel>0);$('gDot').hidden=s.dots==='none';
  const o=single();$('gLine').hidden=!o;
- if(o){$('closed').checked=isLoop(o.line);$('closed').disabled=o.line.pts.length<3;$('closed').title=o.line.pts.length<3?'A shape needs at least three points. Double-click the line to add one':'';$('gFill').hidden=!isLoop(o.line)}
+ if(o){$('closed').checked=isLoop(o.line);$('closed').disabled=o.line.pts.length<3;$('closed').title=o.line.pts.length<3?'A shape needs at least three points. Double-click the line to add one':'';}
  syncPoint();
 }
 function syncPoint(){
