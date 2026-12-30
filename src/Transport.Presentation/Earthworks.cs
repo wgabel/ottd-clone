@@ -3,8 +3,9 @@ using Transport.World;
 
 namespace Transport.Presentation;
 
-// Track as clients draw it. A bare path lies on the plain. Without rails it is only a strip of level ground without plants.
-public readonly record struct BuiltTrack(RailPath Path, long StartHeightMm = 0, long EndHeightMm = 0, bool Rails = true)
+// Track as clients draw it. A bare path lies on the plain. Without rails it is only a strip of level ground without plants. On a bridge it
+// leaves the land below as it is.
+public readonly record struct BuiltTrack(RailPath Path, long StartHeightMm = 0, long EndHeightMm = 0, bool Rails = true, bool Bridge = false)
 {
     public static implicit operator BuiltTrack(RailPath path) => new(path);
     // Height of the rails in metres.
@@ -18,15 +19,18 @@ public readonly record struct Shaped(double Height, double Bare, bool Dug, bool 
 // The land as it looks around track and places, with cuttings, banks and terraces. The rules of the game never read it. They use
 // the land that the player has shaped, which looks like any other land.
 // Only one thread may use an instance.
-public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, GullyRecipe? gullies = null, Surroundings? places = null)
+public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> tracks, GullyRecipe? gullies = null, Surroundings? places = null)
 {
+    private readonly ImmutableArray<BuiltTrack> built = tracks.Any(t => t.Bridge) ? [.. tracks.Where(t => !t.Bridge)] : tracks;
+    // Whether nothing here rises or sinks, neither the land nor track on it.
+    public bool IsFlat { get; } = land.IsFlat && tracks.All(t => t.Bridge || t.StartHeightMm == 0 && t.EndHeightMm == 0);
     // The ground is level this far from the middle of track. Then it leans until it meets the land, and after Steep metres
     // it becomes a wall, so that it always meets the land within Reach.
     private const double Shoulder = 4, Lean = 0.8, Steep = 10, Wall = 20;
     public const double Reach = Shoulder + Steep + 4;
     // How far away track can still change the picture, because rocks of cliffs keep away from it.
     public const double Notice = CliffLand.Clear;
-    public CliffLand Cliffs { get; } = new(land, built);
+    public CliffLand Cliffs { get; } = new(land, tracks.Any(t => t.Bridge) ? [.. tracks.Where(t => !t.Bridge)] : tracks);
     public Relief Land { get; } = land;
     // Gullies would tear the low walls of a crater and the edges of a chasm apart, so both have none.
     // Neither do ravines, where rocks stand.
@@ -56,7 +60,7 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> built, Gu
             small = new(small.Across * share, small.Down * share);
         }
         if (!natural.Water && Land.Fall(x, y) != 0) natural = natural with { Height = Cliffs.Height(x, y, natural.Height) };
-        if (Land.IsFlat) return new(natural.Height, natural.Bare, false);
+        if (IsFlat) return new(natural.Height, natural.Bare, false);
         var (wall, stepped) = (false, false);
         if (terraces != null && !natural.Rock && !natural.Water)
         {
@@ -130,7 +134,7 @@ public sealed class LandMesh
     public LandMesh(Earthworks ground, Window w, int rock = 2)
     {
         (this.ground, window) = (ground, w);
-        if (ground.Land.IsFlat) return;
+        if (ground.IsFlat) return;
         var land = ground.Land;
         // Slope and depth at every corner of the land here.
         int wide = (w.Right - w.Left) / Cell + 2;

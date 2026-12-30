@@ -91,6 +91,10 @@ Approved on 2026-12-27. Implemented in the CLI with `train show` and in the Godo
 
 Approved on 2026-12-27. Implemented headlessly, in the CLI with `road list` and `map render`, and in the Godot client, but not tested yet. [Old roads](GAME_DESIGN.md#old-roads) join the places of a new world and are only a look. Saves changed to format 24. Trucks, repairs, a road tool, bridges and traffic are not included.
 
+### Bridges and the track lab
+
+Approved on 2026-12-30. Implemented headlessly, in the CLI with `--height`, `--start-height` and `track bridges`, and in the Godot client with `Shift` and the wheel. The [rules](GAME_DESIGN.md#bridges) were checked in the CLI. Placing a raised end with the mouse was tried once in the client. Saves changed to format 35. The [track lab](TRACK_LAB.md) is a map with 32 layouts for heavy traffic. Tunnels and bridges over lakes are not included.
+
 ### Sprint 1
 
 Approved on 2026-12-25. Implemented headlessly, in the CLI and in the Godot client. [Sprint 2](#sprint-2) replaced its trade, contracts and goal. It asked whether it is fun to connect places and choose cards that let you connect more. Build a line, deliver, choose a card, build further.

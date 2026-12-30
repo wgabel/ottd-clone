@@ -26,6 +26,10 @@ public partial class BuildOverlay : Node2D
     public bool Affordable => price.All(p => p.Enough);
     public void Tag(params (string Energy, bool Enough)[] lines) => price = [.. lines];
     private bool valid, snapped;
+    // How far above the land the end at the pointer lies, beside the pointer.
+    private string raised = "";
+    public string Raised => raised;
+    public void Raise(string text) => raised = text;
 
     // How steep new track is, in percent, and how far it climbs from its start or falls. Null hides it. Uneven means several
     // tracks one after another, of which the steepest counts.
@@ -78,7 +82,7 @@ public partial class BuildOverlay : Node2D
         brush = railway == null ? null : (Ring(size / 2f), Ring(size / 2f * 0.54f), allowed);
 
         Vector3[] Ring(float radius) =>
-            [.. Enumerable.Range(0, 65).Select(i => middle switch { var (x, y) => (X: x + radius * Math.Cos(i * Math.Tau / 64), Y: y + radius * Math.Sin(i * Math.Tau / 64)) })
+            [.. Enumerable.Range(0, 65).Select(i => (middle.X, middle.Y) switch { var (x, y) => (X: x + radius * Math.Cos(i * Math.Tau / 64), Y: y + radius * Math.Sin(i * Math.Tau / 64)) })
                 .Select(p => Lift(new(p.X, p.Y, 0), railway.Land.At(p.X, p.Y).Height))];
     }
     // How far from its middle the city takes goods out of storages.
@@ -132,17 +136,17 @@ public partial class BuildOverlay : Node2D
         QueueRedraw();
     }
 
-    // Below and to the right of the pointer, where it hides neither the new track nor its end. The slope comes first.
+    // Below and to the right of the pointer, where it hides neither the new track nor its end. The slope comes first and the height above the land second.
     private void DrawPrice()
     {
-        if (price.IsEmpty && slope == null) return;
+        if (price.IsEmpty && slope == null && raised == "") return;
         var font = ThemeDB.FallbackFont;
         const int row = 28, size = 20;
         string climb = slope is not var (percent, mm, uneven) ? "" : percent < Level ? "Level" :
             uneven ? FormattableString.Invariant($"Up to {percent:F1}%, ends {Math.Abs(mm) / 1000.0:F1} m {(mm < 0 ? "lower" : "higher")}") :
             FormattableString.Invariant($"{percent:F1}% {(mm < 0 ? "down, falls" : "up, climbs")} {Math.Abs(mm) / 1000.0:F1} m");
-        int first = slope == null ? 0 : 1;
-        float wide = 46 + price.Select(p => p.Amount).Append(climb).Max(t => font.GetStringSize(t, HorizontalAlignment.Left, -1, size).X);
+        int height = slope == null ? 0 : 1, first = height + (raised == "" ? 0 : 1);
+        float wide = 46 + price.Select(p => p.Amount).Append(climb).Append(raised).Max(t => font.GetStringSize(t, HorizontalAlignment.Left, -1, size).X);
         var corner = cursor + new Vector2(22, 20);
         var box = Ui.Box(Ui.Panel, 0, 0);
         DrawStyleBox(box, new(corner, new(wide, row * (price.Length + first) + 8)));
@@ -154,6 +158,7 @@ public partial class BuildOverlay : Node2D
             DrawLine(at + new Vector2(-9, lift), at + new Vector2(9, -lift), tint, 4, true);
             DrawString(font, at + new Vector2(17, 7), climb, HorizontalAlignment.Left, -1, size, tint);
         }
+        if (raised != "") DrawString(font, corner + new Vector2(37, 4 + row * (height + 0.5f) + 7), raised, HorizontalAlignment.Left, -1, size, Ui.Text);
         for (int i = 0; i < price.Length; i++)
         {
             var at = corner + new Vector2(20, 4 + row * (first + i + 0.5f));

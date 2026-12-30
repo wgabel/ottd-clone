@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using Godot;
 using System.Linq;
 using Transport.Presentation;
@@ -63,7 +65,28 @@ internal sealed class LandTile
 internal static class Scenery
 {
     public static BuiltTrack Of(Transport.Simulation.RailTrack track) => new(track.Path, track.StartHeightMm, track.EndHeightMm);
-    // All track, and the level ground of freight yards.
-    public static IEnumerable<BuiltTrack> Of(Transport.Simulation.Railway railway) => railway.Tracks.Select(Of)
+    // All track, and the level ground of freight yards. Stretches on bridges are tracks of their own. Stays the same until track, yards or land change.
+    private static (Transport.Simulation.RailMap Map, Relief Land, ImmutableArray<BuiltTrack> All)? known;
+    public static ImmutableArray<BuiltTrack> Of(Transport.Simulation.Railway railway)
+    {
+        if (known is not { } last || !ReferenceEquals(last.Map, railway.Map) || !ReferenceEquals(last.Land, railway.Land)) known = last = (railway.Map, railway.Land, [.. Divided(railway)]);
+        return last.All;
+    }
+
+    private static IEnumerable<BuiltTrack> Divided(Transport.Simulation.Railway railway) => railway.Tracks.SelectMany((track, i) =>
+        {
+            var bridges = railway.BridgesOf(i);
+            if (bridges.Count == 0) return [Of(track)];
+            var parts = new List<BuiltTrack>();
+            long done = 0;
+            void Add(long to, bool bridge)
+            {
+                if (to > done) parts.Add(new(track.Path.Part(done, to), track.HeightMm(done), track.HeightMm(to), Bridge: bridge));
+                done = Math.Max(done, to);
+            }
+            foreach (var (from, to) in bridges) { Add(from, false); Add(to, true); }
+            Add(track.Path.LengthMm, false);
+            return parts;
+        })
         .Concat(railway.Yards.SelectMany(y => y.Ground.Select(line => new BuiltTrack(line, y.HeightMm, y.HeightMm, false))));
 }

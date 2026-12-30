@@ -33,7 +33,7 @@ internal static class CommandHelp
                 $"\n--min-track M ({Defaults.MinTrack}), --min-radius M ({Defaults.MinRadius}), --snap M ({Defaults.Snap}), --clearance M ({Defaults.Clearance})." +
                 $"\n--step M ({Defaults.Step}), --step-angle DEGREES ({Defaults.StepAngle}), the steps of straight and curved track. The angle divides 90." +
                 $"\n--beside M ({Defaults.Beside}), the distance between tracks laid with track beside and track double. It is greater than the clearance." +
-                $"\n--max-slope PERCENT ({Defaults.MaxSlope}), the steepest climb of track. --max-digging M ({Defaults.MaxDigging}), how far track may lie below or above the land." +
+                $"\n--max-slope PERCENT ({Defaults.MaxSlope}), the steepest climb of track. --max-digging M ({Defaults.MaxDigging}), how far track may lie below the land. Higher than that above it track stands on a bridge. --headroom M ({Defaults.Headroom}), the least height between two tracks when one passes over the other." +
                 $"\n--rock-height M ({Defaults.RockHeight}), --rock-slope PERCENT ({Defaults.RockSlope}). Nobody can build on rock. Land turns to rock where it is too steep, and sooner the higher it is. On mountains of medium height that is this slope low down, and from this height on everything is rock. Low and tall mountains turn to rock lower down and higher up, by their height." +
                 $"\n--vehicle-length M ({Defaults.VehicleLength}), --speed M/S ({Defaults.Speed}, with --game {Game.Speed}) that no train exceeds, --acceleration CM/S2 ({Defaults.Acceleration}), --braking CM/S2 ({Defaults.Braking})." +
                 "\nPositive integers. Snap, slope and digging may be zero.", "world create --seed 12345"),
@@ -58,7 +58,7 @@ internal static class CommandHelp
             new("road list", "", $"List the roads of the old world, which --game lays between the places. They are only a picture: they block nothing and nothing uses them yet.\nEach runs from a place or junction to the next. sections holds the condition in percent of every {Road.Section} m from its start. 0 cannot be seen, but the road is still there.")
         ]),
         ("Track", [
-            new("track build", "X Y X2 Y2 [--grid]", Points +
+            new("track build", "X Y X2 Y2 [--grid] [--start-height M] [--height M]", Points +
                 $"\nEither end may be in open ground or within {railway.Rules.Snap} m of existing track, at its end or anywhere along it." +
                 $"\nWith --grid each end in open ground moves to the nearest point of the grid, whose points are multiples of {railway.Rules.Step} m. On existing track it moves to where that track runs through such a point or else crosses the nearest line of the grid." +
                 "\nJoining track makes a junction. The new track curves to meet it smoothly." +
@@ -66,7 +66,9 @@ internal static class CommandHelp
                 $"\nMinimum length {railway.Rules.MinTrack} m, radius {railway.Rules.MinRadius} m. Keep {railway.Rules.TrackSpacing} m from other track." +
                 "\nJoined tracks may run close together from their junction until they have separated. Then they keep apart." +
                 "\nTrack in open ground starts and ends on the land and joined track has the height of the other track. Between its ends it climbs evenly." +
-                $"\nIt climbs at most {railway.Rules.MaxSlope}% and lies at most {railway.Rules.MaxDigging} m below or above the land. It cannot cross mountain rock or water." +
+                $"\nIt climbs at most {railway.Rules.MaxSlope}% and lies at most {railway.Rules.MaxDigging} m below the land. It can pass above rock but not through it, and it cannot cross water." +
+                $"\n--start-height M and --height M put the start and the end M metres above the land, or below it with a negative number. Ends that join track keep its height. Also for track straight, curve and double." +
+                $"\nMore than {railway.Rules.MaxDigging} m above the land it stands on a bridge. It passes over other track {railway.Rules.Headroom} m or more above it, and then the two have no block and no path in common." +
                 $"\nIn the complete game laying track is free, but every kilometre uses {Railway.TrackTenths / 10m} energy a day. Track counts as 50% longer for every metre that it lies below or above the land, but the first metre is free.", "track build -180 200 180 200"),
             new("track straight", "X Y X2 Y2 [--grid]", $"Lay straight track towards X2 Y2, in steps of {railway.Rules.Step} m." +
                 $"\nIn open ground it starts on a multiple of {railway.Rules.Step} m and its direction is a multiple of {railway.Rules.StepAngle} degrees." +
@@ -93,7 +95,8 @@ internal static class CommandHelp
                 "\nWith --grid a start on track lies where that track meets the grid, as in track build.", "track circle 0 0 0 100"),
             new("track mirrors", "X Y", $"List the mirror images of the connections within {Railway.MirrorReach} m of X Y, with their ends. track build between both ends lays one." +
                 "\nThose that complete an X are listed even if they are not allowed, with the reason.", "track mirrors 100 5"),
-            new("track crossings", "", $"List the places where tracks cross. They may cross at {Railway.CrossingDegrees} degrees or more and at the same height, but not in a freight yard. Trains cannot turn there."),
+            new("track crossings", "", $"List the places where tracks cross. They may cross at {Railway.CrossingDegrees} degrees or more and at the same height, but not in a freight yard. Trains cannot turn there. Tracks that pass over each other on a bridge are not in this list."),
+            new("track bridges", "", $"List the bridges, which appear by themselves where track lies more than {railway.Rules.MaxDigging} m above the land or passes over other track."),
             new("track list", "", "List tracks with their ends, heights, length and the tracks they join."),
             new("track undo", "", "Remove the latest track, or the last piece of it that is left, with the signals on it. Remove a depot on it first."),
             new("track remove", "X Y [X2 Y2]", $"Remove the part of track within {railway.Rules.Snap} m of X Y, up to the nearest junction or end on each side." +

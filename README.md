@@ -152,6 +152,7 @@ Click a tool again or right click the land to put it down. While you hold a tool
 | Right drag | Move the view, with or without a tool. Dragging with the left button does the same without a tool. |
 | Middle drag | Sideways rotates the view. Up lowers the camera and down raises it, by at most 10° from the angle that belongs to the zoom. Home and whole map undo that. |
 | Wheel | Zoom towards the pointer. The camera sinks as it gets closer, from 48° above the land in wide views to 30° in the closest. The scale at the lower left shows how long 10 m, 200 m or 1 km is at this zoom. It is exact from left to right. The view is tilted, so distances up and down the screen look a quarter shorter in wide views and half as long in the closest. |
+| `Shift` + wheel | While laying track, raise or lower the end you are placing by 1 m, see [bridges](#bridges) |
 | Click on the small map | Look at that part of the land. |
 
 The keys are shortcuts and never needed.
@@ -196,6 +197,7 @@ dotnet run --project src/Transport.CLI -- --script examples/turning-loop.rail
 dotnet run --project src/Transport.CLI -- --script examples/two-trains.rail
 dotnet run --project src/Transport.CLI -- --script examples/curves.rail
 dotnet run --project src/Transport.CLI -- --script examples/double-track.rail
+dotnet run --project src/Transport.CLI -- --script examples/track-lab.rail
 dotnet run --project src/Transport.CLI -- --session demo.rail.json shell
 ```
 
@@ -255,7 +257,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `map render [X Y WIDTH]` | Draw the map. Old roads are drawn with `-`, also where they have faded. |
 | `map buildable [X Y WIDTH]` | Draw [how easy the land is to build on](#see-where-you-can-build), from 0 for rock and water to 9 for level land. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 34. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 35. Older formats are rejected while the game is in early development.
 
 ## Freight yards
 
@@ -384,16 +386,37 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 
 - Track climbs at most 7%, which is 7 m on 100 m. It climbs evenly from one end of a piece to the other.
 - An end in open ground lies on the land. An end that joins other track takes the height of that track.
-- Between its ends, track may lie at most 6 m below or above the land. The cutting or bank appears by itself, and the land comes back when you remove the track.
+- Between its ends, track may lie at most 6 m below or above the land. The cutting or bank appears by itself, and the land comes back when you remove the track. Higher track stands on a [bridge](#bridges).
 - Short pieces follow the land more closely than one long piece.
 - **Digging costs energy.** Every metre of depth or height adds 50% to the energy that the track uses every day, and the first metre is free. 100 m of track 3 m deep use as much as 200 m on level land.
 - **Climbing slows trains**, and heavy trains with a weak locomotive most of all. It never drops below 1 m/s. Downhill a train is up to one and a half times as fast as on level land and needs longer to brake. The slope is measured from the front to the rear of the train, so a long train hardly notices a short bump.
 - While you lay track, its color shows how steep it is, from yellow to deep orange at the limit. Green is level, and red cannot be built. A label beside the pointer tells the slope and how far the track climbs or falls.
 - The text at the lower left shows the climb too, how fast a full train is there and how much track the earthworks count as. The panel of a train shows its speed and slope.
 - A depot stands level and costs nothing.
-- Track can cross other track only at the same height. There are no tunnels or bridges yet.
+- Track can cross other track at the same height, or pass at least 5 m above or below it. There are no tunnels yet.
 
-Change the limits with `--max-slope`, `--max-digging`, `--rock-height` and `--rock-slope`. The last two are the height above which mountains of medium height are bare and the steepest green slope at their foot.
+Change the limits with `--max-slope`, `--max-digging`, `--headroom`, `--rock-height` and `--rock-slope`. The last two are the height above which mountains of medium height are bare and the steepest green slope at their foot.
+
+### Bridges
+
+Hold `Shift` and turn the wheel while you lay track. Each step raises the end you are placing by 1 m, and the height stands beside the pointer. Turn it the other way to go below the land, into a cutting. The wheel alone still zooms.
+
+- Up to 6 m above the land track lies on a bank, and higher up it stands on a bridge with pillars. Track over other track is always a bridge.
+- Track passes over other track if it is at least 5 m higher. The two share no junction and no block, so no train waits for the other line.
+- The 7% limit stays. A climb of 5 m needs at least 72 m of track.
+- A bridge crosses a ravine if its ends stand high enough to clear the rock at the rim, mostly 1 to 3 m.
+- The two tracks cross at 30 degrees or more, but not in a freight yard. You can build a bridge over a line in use.
+- Height costs the same energy as a bank. Bridges over lakes are not possible.
+
+In the terminal, `--height M` raises the end and `--start-height M` the start, in metres above the land:
+
+```sh
+track straight 0 0 150 0 --height 8
+track straight 150 0 300 0
+track bridges
+```
+
+`track bridges` lists all bridges. The [track lab](docs/TRACK_LAB.md) shows them in 32 crossings, junctions and stations.
 
 ### See where you can build
 
@@ -550,7 +573,7 @@ Use full paths for both files. Agents build whole models this way with [the skil
 
 ## Build around craters
 
-Every new world has the craters of the workshop, close together on old battlefields. Large ones are real hollows with a raised rim. **Track can cross a shallow crater but not a deep one**, because it may lie at most 6 m above the land. Steep walls are rock. Small craters are only painted. The small map shows hollows dark and the terminal shows them as `,`.
+Every new world has the craters of the workshop, close together on old battlefields. Large ones are real hollows with a raised rim. **Track can cross a shallow crater but not a deep one**, unless it stands on a [bridge](#bridges). Steep walls are rock. Small craters are only painted. The small map shows hollows dark and the terminal shows them as `,`.
 
 Choose how many a new world has with `world create --craters none`, `few`, `medium` or `many`, or start with `Play.cmd --craters many`. Without the option a new world has a medium amount. Mountains, ravines and lakes have none.
 
@@ -558,7 +581,7 @@ Choose how many a new world has with `world create --craters none`, `few`, `medi
 
 ![A lake with reeds and water lilies in the comic look, with colors of older versions](docs/lakes.jpg)
 
-Lakes lie in gentle hollows of the plain, away from the mountains. **Nothing can be built on water.** Lay track around it, right up to the shore. There are no bridges yet. The small map shows lakes in blue and the terminal shows them as `~`. The water is clear near the shore, and waves roll to it. The wind option stops them. Reeds, irises and water lilies grow along some shores and disappear when you zoom out. All of this only changes the look.
+Lakes lie in gentle hollows of the plain, away from the mountains. **Nothing can be built on water.** Lay track around it, right up to the shore. Bridges cannot cross them. The small map shows lakes in blue and the terminal shows them as `~`. The water is clear near the shore, and waves roll to it. The wind option stops them. Reeds, irises and water lilies grow along some shores and disappear when you zoom out. All of this only changes the look.
 
 Choose how much water a new world has with `world create --lakes none`, `few`, `medium` or `many`. That is about 0, 2, 5 or 10% of the plain. Without the option a new world has a medium amount. Pine Crossing has none.
 
