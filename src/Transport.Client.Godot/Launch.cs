@@ -23,6 +23,8 @@ public partial class Main
         uint? seed = After("--seed") is { } given ? uint.Parse(given) : null;
         // What new worlds are like: --mountains flat, low, medium or tall, and none, few, medium or many for the others.
         (mountains, hills, ravines, lakes, craters) = (After("--mountains") ?? mountains, After("--hills") ?? hills, After("--ravines") ?? ravines, After("--lakes") ?? lakes, After("--craters") ?? craters);
+        // How high all land is and how much of a slope trains feel, both in percent.
+        tuned = [.. new[] { "--land-height", "--slope-weight" }.Where(name => After(name) != null).SelectMany(name => new[] { name, After(name)! })];
 
         // For pictures of ravines: --cliffs and limestone, basalt, slate, oxide or plain. The view opens at one of them.
         if (After("--cliffs") is { } rocks) Cliffs.Texture = rocks;

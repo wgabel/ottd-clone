@@ -33,6 +33,8 @@ public sealed record RailScenario
     public Mountains Mountains { get; init; }
     public int RockHeight { get; init; } = LandShape.DefaultRockHeight;
     public int RockSlope { get; init; } = LandShape.DefaultRockSlope;
+    // How high all land is in percent of its design: mountains, hills, the plain, craters and ravines alike.
+    public int LandHeight { get; init; } = 200;
     // How much of the plain lakes cover. Nobody can build on them.
     public Lakes Lakes { get; init; }
     // How many craters the land has. Track may cross them within the limits below.
@@ -41,7 +43,7 @@ public sealed record RailScenario
     public HillAmount Hills { get; init; }
     // How many ravines lead from the mountains into the plain. Track goes around them.
     public RavineAmount Ravines { get; init; }
-    [JsonIgnore] public LandShape Land => new(Mountains, RockHeight, RockSlope, Lakes, Craters, Hills, Ravines);
+    [JsonIgnore] public LandShape Land => new(Mountains, RockHeight, RockSlope, Lakes, Craters, Hills, Ravines, LandHeight);
     // Steepest climb of track in percent, and how many metres track may lie below the land. Up to as many above the land it lies on a
     // bank, and higher than that on a bridge.
     public int MaxSlope { get; init; } = 7;
@@ -55,6 +57,8 @@ public sealed record RailScenario
     public int Speed { get; init; } = 10;
     public int Acceleration { get; init; } = 50;
     public int Braking { get; init; } = 100;
+    // How much of a slope a train feels, in percent. At 100 weight pulls it back as in nature.
+    public int SlopeWeight { get; init; } = 33;
 
     // Whether places and a city stand on the map. Only then is there energy, which engines, storages and track use.
     public bool Industry { get; init; }
@@ -77,8 +81,8 @@ public sealed record RailScenario
         if (Width is <= 0 || Height is <= 0 || MinTrack <= 0 || MinRadius <= 0 || Snap < 0 || Step <= 0 || StepAngle is <= 0 or > 90 || 90 % StepAngle != 0 || Clearance <= 0)
             throw new ArgumentException("Expected positive dimensions and track parameters, a nonnegative snap and a step angle that divides 90 degrees.");
         if (Beside <= TrackSpacing) throw new ArgumentException($"Tracks beside each other must be more than {TrackSpacing} m apart, which is the clearance and a little more.");
-        if (!Enum.IsDefined(Mountains) || RockHeight <= 0 || RockSlope <= 0 || MaxSlope < 0 || MaxDigging < 0)
-            throw new ArgumentException("Expected positive rock limits and a nonnegative slope and digging limit.");
+        if (!Enum.IsDefined(Mountains) || RockHeight <= 0 || RockSlope <= 0 || LandHeight is < 1 or > 1000 || SlopeWeight < 0 || MaxSlope < 0 || MaxDigging < 0)
+            throw new ArgumentException("Expected positive rock limits, a land height from 1 to 1000% and a nonnegative slope weight, slope and digging limit.");
         if (Headroom <= 0) throw new ArgumentException("Expected a positive headroom.");
         if (!Enum.IsDefined(Lakes)) throw new ArgumentException("Expected a known amount of lakes.");
         if (!Enum.IsDefined(Craters)) throw new ArgumentException("Expected a known amount of craters.");

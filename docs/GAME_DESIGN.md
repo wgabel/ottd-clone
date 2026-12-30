@@ -65,6 +65,18 @@ Procedural geography is combined with authored discoveries (e.g. a ruined dam, l
 
 Discovery, survey knowledge, territorial permission, physical accessibility, security and railway connectivity are independent. Radio restoration, surveys, recovered maps, contacts and contracts may reveal regions or grant rights. Bridges, tunnels and engineering capabilities can constrain actual access. Campaign milestones describe meaningful world changes within an open-ended sandbox, not mandatory levels.
 
+### Land height
+
+Asked for by the owner on 2026-12-30, because the game was too flat. An experiment: the number will be adjusted after playing.
+
+- All land is twice as high as it was designed: mountains, foothills, hills, the plain, craters and ravines. The highest summits now reach about 680, 1,220 and 1,940 m with low, medium and tall mountains, hills 60 m, and the plain rises by up to 100 m.
+- It is one option of the world in percent, `--land-height`. 200 is the default and 100 the land as it was designed. **All other heights and depths in this document are those at 100**, unless they are limits.
+- Everything stays at its place on the map. Lakes stay at 0 m.
+- Slopes are twice as steep, and the slopes at which land turns to rock stay. So there is more rock on steep mountains and on the walls of craters and ravines. The height above which all is rock is stretched too.
+- Limits stay as they were: track climbs 7% and lies 6 m deep, and places, passes and shaped land keep their numbers. More places need level ground made for them, and more cells can become wild land.
+- The same plants grow as before, because they are worked out from the land at 100. Trees still keep away from steeper land.
+- The workshops show land at 100.
+
 ### Hills and mountains
 
 Approved by the project owner on 2026-12-25 and implemented.
@@ -165,7 +177,7 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
 Approved by the owner on 2026-12-29.
 
 - The plain rises from the lakes towards the mountains, by up to 50 m. Lakes and their shores stay at 0 m.
-- It climbs about 1% on average and about 4% at most, so track can follow it. A full train loses 10% of its speed for each 1%, so many lines are slower uphill than on level land.
+- It climbs about 1% on average and about 4% at most, so track can follow it. At a [land height](#land-height) of 200 it is twice as steep.
 - Hills, mountains, craters and ravines keep their shape and stand on this ground. Rules that ask how high a hill or mountain is count from it.
 - Worlds without mountains and Pine Crossing have none.
 
@@ -892,6 +904,7 @@ Approved by the owner on 2026-12-29. It replaced a fixed loss of speed for each 
 | Ends | When the train stops |
 
 - A train goes as fast as its locomotive can pull it: its pull equals the rolling resistance, the slope and the drag of the air.
+- **Trains feel only a third of a slope.** The owner found on 2026-12-30 that they reacted too strongly. This share is an option of the world in percent, `--slope-weight`. 33 is the default, and at 100 a slope pulls as in nature. It will be adjusted after playing.
 - The slope is the height difference between front and rear, divided by the length of the train.
 - Downhill a train is at most one and a half times as fast as on level land. An empty train needs up to 260 m to brake there, so signals that are closer together can be passed at red.
 - A train that is too heavy still moves at 1 m/s, so it never gets stuck.
@@ -900,9 +913,9 @@ Approved by the owner on 2026-12-29. It replaced a fixed loss of speed for each 
 
 | Locomotive with its wagons | Full | Empty | Full, 3% uphill |
 | --- | ---: | ---: | ---: |
-| Old steam engine, 3 | 31 km/h | 39 km/h | 11 km/h |
-| Steam engine, 5 | 37 km/h | 49 km/h | 12 km/h |
-| Heavy steam engine, 8 | 43 km/h | 55 km/h | 14 km/h |
+| Old steam engine, 3 | 31 km/h | 39 km/h | 20 km/h |
+| Steam engine, 5 | 37 km/h | 49 km/h | 23 km/h |
+| Heavy steam engine, 8 | 43 km/h | 55 km/h | 27 km/h |
 
 ### Routes
 

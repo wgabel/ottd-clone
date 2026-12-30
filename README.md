@@ -12,7 +12,7 @@ See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved ru
 
 On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once and starts a [new game](#rebuild-the-land) on a random map. **New game** in the menu at the top right starts another one, and `Play.cmd --seed 12345` opens a certain map. While a map is prepared, a loading screen lists each step and how long it took.
 
-Choose what the land is like with one option, for example `Play.cmd --hills many`. `--hills`, `--ravines`, `--lakes` and `--craters` take `none`, `few`, `medium` or `many`, and `--mountains` takes `flat`, `low`, `medium` or `tall`. `Play.cmd --pine` opens a line in a forest, without a goal or cargo.
+Choose what the land is like with one option, for example `Play.cmd --hills many`. `--hills`, `--ravines`, `--lakes` and `--craters` take `none`, `few`, `medium` or `many`, and `--mountains` takes `flat`, `low`, `medium` or `tall`. `--land-height` takes a number in percent, 200 by default, that stretches all land up and down, and `--slope-weight` how much of a slope trains feel, 33 by default. `Play.cmd --pine` opens a line in a forest, without a goal or cargo.
 
 ## Rebuild the land
 
@@ -80,9 +80,9 @@ The city takes what it needs from storages within 800 m of its middle. Click it,
 
 | Locomotive | Price | From | Energy a day | Pulls well | Full | Empty | Full, 3% uphill |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Old steam engine | 40 | the start | 1.2 | 3 wagons | 31 km/h | 39 km/h | 11 km/h |
-| Steam engine | 120 | 1,000 people | 1.8 | 5 wagons | 37 km/h | 49 km/h | 12 km/h |
-| Heavy steam engine | 250 | 5,000 people | 3 | 8 wagons | 43 km/h | 55 km/h | 14 km/h |
+| Old steam engine | 40 | the start | 1.2 | 3 wagons | 31 km/h | 39 km/h | 20 km/h |
+| Steam engine | 120 | 1,000 people | 1.8 | 5 wagons | 37 km/h | 49 km/h | 23 km/h |
+| Heavy steam engine | 250 | 5,000 people | 3 | 8 wagons | 43 km/h | 55 km/h | 27 km/h |
 
 - **Every good has a wagon of its own.** Wagons are free, hold 20 t and weigh 8 t when empty.
 - There is no limit on wagons, but weight slows a train, above all uphill. One that is far too heavy barely moves.
@@ -258,7 +258,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `map render [X Y WIDTH]` | Draw the map. Old roads are drawn with `-`, also where they have faded. |
 | `map buildable [X Y WIDTH]` | Draw [how easy the land is to build on](#see-where-you-can-build), from 0 for rock and water to 9 for level land. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 35. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 36. Older formats are rejected while the game is in early development.
 
 ## Freight yards
 
@@ -367,13 +367,13 @@ In the terminal, add `--grid` to the end of `track build`, `straight`, `curve`, 
 
 The shape of the land is the puzzle of every line. **A short steep line is cheap but slow. A level one costs energy every day or a detour.**
 
-Gentle hills up to 30 m high lie on the plain, and the level land between them makes natural routes. Choose how many a new world has with `world create --hills none`, `few`, `medium` or `many`. About 100, 65, 40 or 12% of the plain stays level. Without the option a new world has a medium amount. Lakes lie on the level land.
+Gentle hills up to 60 m high lie on the plain, and the level land between them makes natural routes. Choose how many a new world has with `world create --hills none`, `few`, `medium` or `many`. About 100, 65, 40 or 12% of the plain stays level. Without the option a new world has a medium amount. Lakes lie on the level land.
 
-Mountains stand in long ranges with crooked crests, side ridges and single extinct volcanoes. Gaps and passes lead through them, and green foothills lie around them. About 40% of the land has neither. Choose the height with `world create --mountains flat`, `low`, `medium` or `tall`. The highest summits reach about 340, 610 or 970 m. Without the option a new world has medium mountains. Tall ones make track much harder. The plain rises gently from the lakes towards the mountains, by up to 50 m. A world without mountains and Pine Crossing have level plains.
+Mountains stand in long ranges with crooked crests, side ridges and single extinct volcanoes. Gaps and passes lead through them, and green foothills lie around them. About 40% of the land has neither. Choose the height with `world create --mountains flat`, `low`, `medium` or `tall`. The highest summits reach about 680, 1,220 or 1,940 m. Without the option a new world has medium mountains. Tall ones make track much harder. The plain rises gently from the lakes towards the mountains, by up to 100 m. A world without mountains and Pine Crossing have level plains.
 
 ![A ravine with rocks along its walls and trees on its floor](docs/ravine.jpg)
 
-**Ravines** lead from the foot of the mountains out into the plain, up to 3.6 km long and about 45 m deep. Rocks stand side by side along their walls and trees fill the floor. The rocks are only a look, and they disappear near track and land that you shape. `Play.cmd --cliffs` opens the view at a ravine. **Track goes around their ends**, like around a lake. They never cut into a mountain, and lakes, craters and places keep clear of them. Choose how many a new world has with `world create --ravines none`, `few`, `medium` or `many`. Without the option a new world has a medium amount. Flat worlds have none.
+**Ravines** lead from the foot of the mountains out into the plain, up to 3.6 km long and about 90 m deep. Rocks stand side by side along their walls and trees fill the floor. The rocks are only a look, and they disappear near track and land that you shape. `Play.cmd --cliffs` opens the view at a ravine. **Track goes around their ends**, like around a lake. They never cut into a mountain, and lakes, craters and places keep clear of them. Choose how many a new world has with `world create --ravines none`, `few`, `medium` or `many`. Without the option a new world has a medium amount. Flat worlds have none.
 
 You can see where you can build. **Grass can be built on and bare rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. Most slopes are green, so a line can climb them where they are gentle enough. Steep crests and high summits are bare.
 
@@ -390,11 +390,13 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 - Between its ends, track may lie at most 6 m below or above the land. The cutting or bank appears by itself, and the land comes back when you remove the track. Higher track stands on a [bridge](#bridges).
 - Short pieces follow the land more closely than one long piece.
 - **Digging costs energy.** Every metre of depth or height adds 50% to the energy that the track uses every day, and the first metre is free. 100 m of track 3 m deep use as much as 200 m on level land.
-- **Climbing slows trains**, and heavy trains with a weak locomotive most of all. It never drops below 1 m/s. Downhill a train is up to one and a half times as fast as on level land and needs longer to brake. The slope is measured from the front to the rear of the train, so a long train hardly notices a short bump.
+- **Climbing slows trains**, and heavy trains with a weak locomotive most of all. It never drops below 1 m/s. Downhill a train is up to one and a half times as fast as on level land and needs longer to brake. The slope is measured from the front to the rear of the train, so a long train hardly notices a short bump. Trains feel only a third of it.
 - While you lay track, its color shows how steep it is, from yellow to deep orange at the limit. Green is level, and red cannot be built. A label beside the pointer tells the slope and how far the track climbs or falls.
 - The text at the lower left shows the climb too, how fast a full train is there and how much track the earthworks count as. The panel of a train shows its speed and slope.
 - A depot stands level and costs nothing.
 - Track can cross other track at the same height, or pass at least 5 m above or below it. There are no tunnels yet.
+
+`world create --land-height 100` makes all land half as high as usual, and `--slope-weight 100` lets trains feel all of a slope. Both are percentages, 200 and 33 without the options.
 
 Change the limits with `--max-slope`, `--max-digging`, `--headroom`, `--rock-height` and `--rock-slope`. The last two are the height above which mountains of medium height are bare and the steepest green slope at their foot.
 

@@ -55,16 +55,17 @@ public sealed partial class Railway
     private long SpeedUm(EngineKind kind, int tonnes, int slope)
     {
         if (speeds.TryGetValue((kind, tonnes, slope), out long known)) return known;
-        long speed = Math.Min(FastestUm, Balance(EngineOf(kind), tonnes, slope));
+        long speed = Math.Min(FastestUm, Balance(EngineOf(kind), tonnes, slope, Rules.SlopeWeight));
         if (slope < 0) speed = Math.Min(speed, SpeedUm(kind, tonnes, 0) * (100 + Downhill) / 100);
         if (speeds.Count > 50_000) speeds.Clear();
         return speeds[(kind, tonnes, slope)] = speed;
     }
 
-    private static long Balance(Engine engine, int tonnes, int slope)
+    private static long Balance(Engine engine, int tonnes, int slope, int weight)
     {
-        // Newtons. The slope gives as many kilograms for each tonne as it has tenths of a percent.
-        double steady = tonnes * 9.81 * (Rolling + slope * 10.0 / SlopeSteps), low = 0, high = 200;
+        // Newtons. The slope gives as many kilograms for each tonne as it has tenths of a percent, or the share of that
+        // which trains feel in this world.
+        double steady = tonnes * 9.81 * (Rolling + slope * 10.0 / SlopeSteps * weight / 100), low = 0, high = 200;
         // Only basic arithmetic, so every machine gets the same.
         for (int i = 0; i < 40; i++)
         {
