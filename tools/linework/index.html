@@ -746,7 +746,14 @@ function cutPoints(){
  sel=new Set(ids);pt=null;commit();refresh();
 }
 function remove(){
- for(const n of tops()){const f=find(n.id);f.list.splice(f.i,1)}
+ const gone=tops(),twins=new Set(images([...new Set(gone.flatMap(under))]).map(v=>v.b));
+ const drop=n=>{const f=find(n.id);if(f)f.list.splice(f.i,1);return f?.parent};
+ gone.forEach(drop);
+ // Mirror images go too. Layers inside an image stay, and layers that only held images do not
+ for(const n of twins){
+  if(n.kids.length){n.line=null;continue}
+  let up=drop(n);while(up&&!up.line&&!up.kids.length)up=drop(up);
+ }
  sel.clear();pt=null;if(!find(cur))cur=null;commit();refresh();
 }
 function newImage(){
