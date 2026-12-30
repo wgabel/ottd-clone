@@ -67,10 +67,6 @@ h2{font-size:20px;font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
 <body>
 <header>
  <div>
-  <button id="tDraw" title="Draw lines (D)"><svg viewBox="0 0 20 20"><path d="M4 16C5 7 13 13 16 4"/><path d="M2.5 14.500h3v3h-3zM14.500 2.500h3v3h-3z" fill="currentColor"/></svg><span>Draw</span></button>
-  <button id="tSel" title="Select and move (V)"><svg viewBox="0 0 20 20"><path d="M5 2.500l10 8-5 .8 2.800 5-2.300 1.200-2.700-5L5 16z"/></svg><span>Select</span></button>
- </div>
- <div>
   <button id="undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 20 20"><path d="M7 4L3 8l4 4M3 8h9a4.500 4.500 0 010 9H8"/></svg><span>Undo</span></button>
   <button id="redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 20 20"><path d="M13 4l4 4-4 4M17 8H8a4.500 4.500 0 000 9h4"/></svg><span>Redo</span></button>
  </div>
@@ -137,7 +133,7 @@ const SEL='#5fd0f5';
    A line is {style..., closed, pts:[{x,y,i,o}]}. i and o are handles relative
    to the point, or null when that side is straight. Lists run back to front. */
 let doc={layers:[]};
-let set={tool:'draw',snap:true,grid:20,mx:false,my:false,scale:'2',
+let set={snap:true,grid:20,mx:false,my:false,scale:'2',
  style:{color:'#b5765f',grad:false,color2:'#f3cdb4',dir:'along',width:2,border:0,bcolor:'#1a0f0b',bevel:0,depth:60,cap:'butt',join:'miter',dots:'none',dot:4,fill:false}};
 try{
  const s=JSON.parse(localStorage.getItem(KEY)||'null');
@@ -345,14 +341,16 @@ function frame(){
 
  const one=single();
  if(one)for(const h of handles(one.line)){
-  if(set.tool==='draw'&&h.k!=='p')continue;
   const s=toS(h),on=pt&&pt.i===h.i&&pt.k===h.k;
   g.fillStyle=on?'#fff':h.k==='p'?SEL:h.real?'#17333d':'#10141f';g.strokeStyle=h.k==='p'?'#10252d':SEL;g.lineWidth=1.5;
   if(h.k!=='p'){const a=toS(one.line.pts[h.i]);g.beginPath();g.moveTo(a.x,a.y);g.lineTo(s.x,s.y);g.globalAlpha=h.real?1:.35;g.stroke();g.globalAlpha=1}
   g.beginPath();h.k==='p'?g.rect(s.x-5,s.y-5,10,10):g.arc(s.x,s.y,h.real?5:4,0,7);g.fill();g.stroke();
  }
- if(set.tool==='draw'&&mouse){
-  for(const p of start?[start,target()]:[target()]){const s=toS(p);g.beginPath();g.arc(s.x,s.y,4.5,0,7);g.fillStyle=SEL;g.strokeStyle='#10252d';g.lineWidth=1.5;g.fill();g.stroke()}
+ // Where a line would start or end. Not shown where a press would do something else
+ const at0=mouse&&!start&&!drag?probe(mouse.w):null;
+ cv.style.cursor=!at0?(drag&&drag.t!=='draw'?'move':'crosshair'):at0.t==='handle'||at0.t==='point'&&chosen(at0)?'move':at0.t==='line'?'pointer':'crosshair';
+ if(mouse&&(start||at0&&(at0.t==='empty'||at0.t==='point'&&!chosen(at0)))){
+  for(const p of start?[start,target()]:[at0.t==='point'?at0.n.line.pts[at0.i]:target()]){const s=toS(p);g.beginPath();g.arc(s.x,s.y,at0?.t==='point'?7:4.5,0,7);g.fillStyle=SEL;g.strokeStyle='#10252d';g.lineWidth=1.5;g.fill();g.stroke()}
  }
  hint();
 }
@@ -364,12 +362,12 @@ function handles(l){
 }
 const num=v=>String(Math.round(v*100)/100);
 function hint(){
- const p=mouse&&(set.tool==='draw'?target():snapped(mouse.w,mouse.alt));
- let t;
- if(set.tool==='draw')t=start?'Click where the line ends. Shift keeps it at 45° steps, Esc cancels':'Click where the line starts';
- else if(single())t='Drag points or the line. Double-click the line to add a point. Ctrl-drag copies';
- else if(sel.size)t='Drag to move. Ctrl-drag copies';
- else t='Click a line to select it. Drag the empty grid to move the view';
+ const p=mouse&&target(),h=mouse&&!start&&probe(mouse.w);let t;
+ if(start)t='Click where the line ends. Shift keeps it at 45° steps, a right click cancels';
+ else if(h&&h.t==='point')t=chosen(h)?'Drag to move the point':'Click to select the point. Drag to draw a line from it';
+ else if(h&&h.t==='handle')t='Drag to bend the line';
+ else if(h&&h.t==='line')t=sel.has(h.n.id)?'Drag to move. Ctrl-drag copies. Double-click adds a point':'Click to select. Drag to move, Ctrl-drag to copy';
+ else t='Click where a line starts. A right click deselects, a right drag moves the view';
  $('hint').textContent=(p?num(p.x)+', '+num(p.y)+'   ':'')+t;
 }
 function resize(){
@@ -391,7 +389,12 @@ function fit(){
 const grid1=v=>Math.round(v/set.grid)*set.grid||0;
 const snapped=(p,free)=>set.snap&&!free?P(grid1(p.x),grid1(p.y)):P(p.x,p.y);
 function target(){
- const p=snapped(mouse.w,mouse.alt);if(!start||!mouse.shift)return p;
+ let p=snapped(mouse.w,mouse.alt);
+ if(set.snap&&!mouse.alt&&!(start&&mouse.shift)){
+  // Points of lines that lie off the grid attract too, when they are closer than the grid
+  const a=anchorAt(mouse.w,8);if(a){const q=a.n.line.pts[a.i],d=k=>Math.hypot(k.x-mouse.w.x,k.y-mouse.w.y);if(d(q)<=d(p))p=P(q.x,q.y)}
+ }
+ if(!start||!mouse.shift)return p;
  const dx=mouse.w.x-start.x,dy=mouse.w.y-start.y,ax=Math.abs(dx),ay=Math.abs(dy);
  if(ay<ax*.414)return P(p.x,start.y);
  if(ax<ay*.414)return P(start.x,p.y);
@@ -402,13 +405,28 @@ const make=(a,b)=>({...set.style,closed:false,pts:[{x:a.x,y:a.y,i:null,o:null},{
 function lineName(){let m=0;walk(n=>{const r=/^Line (\d+)$/.exec(n.name);if(r)m=Math.max(m,+r[1])});return'Line '+(m+1)}
 // hits from front to back
 function hits(p){
- const a=[],on=l=>{
-  if(nearest(l,p).d<=Math.max(l.width/2+l.border,7/view.z))return true;
-  if(isLoop(l)&&l.fill){cx.save();cx.setTransform(1,0,0,1,0,0);trace(cx,l,flat(l));const r=cx.isPointInPath(p.x,p.y);cx.restore();return r}
-  return false;
- };
- walk((n,off)=>{if(n.line&&!off&&on(n.line))a.unshift(n)});return a;
+ const a=[];walk((n,off)=>{if(n.line&&!off&&nearest(n.line,p).d<=Math.max(n.line.width/2+n.line.border,7/view.z))a.unshift(n)});return a;
 }
+// The closest point of any visible line. The front one wins between equals
+function anchorAt(p,reach){
+ let best=null,bd=reach/view.z;
+ walk((n,off)=>{if(n.line&&!off)n.line.pts.forEach((q,i)=>{const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<=bd){bd=d;best={n,i}}})});
+ return best;
+}
+// What a press at p would touch
+function probe(p){
+ const h=handleAt(p);if(h)return h.k==='p'?{t:'point',n:single(),i:h.i}:{t:'handle',h};
+ const a=anchorAt(p,10);if(a)return{t:'point',...a};
+ const l=hits(p)[0];return l?{t:'line',n:l}:{t:'empty'};
+}
+const chosen=h=>!!pt&&pt.k==='p'&&pt.i===h.i&&single()===h.n;
+function begin(p){sel.clear();pt=null;start=P(p.x,p.y)}
+function finish(p){
+ const list=curList(),ids=[];
+ for(const l of withMirrors(make(start,p))){const n=layer(lineName(),l);list.push(n);ids.push(n.id)}
+ sel=new Set([ids[0]]);pt=null;start=null;commit();
+}
+const away=p=>p.x!==start.x||p.y!==start.y;
 function handleAt(p){
  const n=single();if(!n)return null;
  let best=null,bd=10/view.z;
@@ -421,20 +439,14 @@ cv.addEventListener('pointerdown',e=>{
  cv.setPointerCapture(e.pointerId);note(e);const w=mouse.w,pan={t:'pan',sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y,moved:false};
  if(e.button===2&&start){e.preventDefault();start=null;return refresh()}
  if(e.button){e.preventDefault();drag={...pan,clear:e.button===2};return}
- if(set.tool==='draw'){
-  const p=target();
-  if(!start)start=p;
-  else if(p.x!==start.x||p.y!==start.y){
-   const list=curList(),ids=[];
-   for(const l of withMirrors(make(start,p))){const n=layer(lineName(),l);list.push(n);ids.push(n.id)}
-   sel=new Set([ids[0]]);pt=null;start=null;commit();
-  }
-  return refresh();
- }
- const copy=e.ctrlKey||e.metaKey,h=!copy&&!e.shiftKey&&handleAt(w);
- if(h){pt={i:h.i,k:h.k};drag={t:'pt',n:single(),sx:e.clientX,sy:e.clientY,moved:false};return refresh()}
+ // While a line is drawn, nothing can be selected
+ if(start){const p=target();if(away(p))finish(p);return refresh()}
+ const copy=e.ctrlKey||e.metaKey,at1={sx:e.clientX,sy:e.clientY,moved:false},h=!copy&&!e.shiftKey?probe(w):null;
+ if(h&&(h.t==='handle'||h.t==='point'&&chosen(h))){if(h.t==='handle')pt={i:h.h.i,k:h.h.k};drag={t:'pt',n:single(),...at1};return refresh()}
+ // A click selects this point and a drag draws a line from it
+ if(h&&h.t==='point'){drag={t:'pick',pick:h,...at1};return}
  const under1=hits(w);
- if(!under1.length){drag={...pan,clear:!e.shiftKey};return}
+ if(!under1.length){begin(target());drag={t:'draw',...at1};return refresh()}
  if(e.shiftKey){choose(under1[0].id,true);return refresh()}
  // A chosen line below others stays the one that is dragged. A click without a drag takes the front one
  const mine=new Set(tops().flatMap(under)),held=under1.find(n=>mine.has(n));
@@ -444,16 +456,19 @@ cv.addEventListener('pointerdown',e=>{
 });
 cv.addEventListener('pointermove',e=>{
  note(e);const d=drag;
+ if(d&&d.t==='draw'&&e.button===2){drag=null;start=null;return refresh()}
  if(!d){redraw();return}
  if(!d.moved){
   if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<4)return;
   d.moved=true;
+  if(d.t==='pick'){begin(d.pick.n.line.pts[d.pick.i]);d.t='draw';return refresh()}
   if(d.t==='move'){
    if(d.copy)copyDragged(d);
    d.items=[...new Set(tops().flatMap(under))].flatMap(n=>n.line.pts.map(p=>({p,x:p.x,y:p.y})));
    d.ref=P(d.grab.line.pts[0].x,d.grab.line.pts[0].y);
   }
  }
+ if(d.t==='draw')return redraw();
  if(d.t==='pan'){view.x=d.vx+e.clientX-d.sx;view.y=d.vy+e.clientY-d.sy;return redraw()}
  if(d.t==='pt'){movePoint(d.n.line,snapped(mouse.w,mouse.alt),e.shiftKey);syncPoint();return redraw()}
  const q=snapped(P(d.ref.x+mouse.w.x-d.from.x,d.ref.y+mouse.w.y-d.from.y),mouse.alt),dx=q.x-d.ref.x,dy=q.y-d.ref.y;
@@ -469,8 +484,19 @@ function copyDragged(d){
  }
  sel=new Set(ids);
 }
-function endDrag(){
+function endDrag(e){
  const d=drag;if(!d)return;drag=null;
+ if(d.t==='draw'||d.t==='pick'){
+  if(e.type==='pointercancel')start=null;
+  else{
+   note(e);
+   const p=start&&target(),far=Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>=10;
+   if(start&&d.moved&&away(p)&&(far||d.pick))finish(p);
+   else if(d.pick){start=null;sel=new Set();choose(d.pick.n.id);pt={i:d.pick.i,k:'p'}}
+   // Otherwise it was a click on the empty grid, and the next click ends the line
+  }
+  return refresh();
+ }
  if(!d.moved){if(d.t==='move'&&!d.copy)choose(d.front.id);if(d.clear){sel.clear();pt=null}}
  commit();refresh();
 }
@@ -479,7 +505,7 @@ cv.addEventListener('pointerleave',()=>{if(!drag){mouse=null;redraw()}});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoomTo(view.z*Math.exp(-Math.max(-120,Math.min(120,e.deltaY*(e.deltaMode?30:1)))*.0018),e.clientX-r.left,e.clientY-r.top)},{passive:false});
 cv.addEventListener('dblclick',e=>{
- const n=single(),w=toW(e);if(set.tool!=='select'||!n||e.button||handleAt(w))return;
+ const n=single(),w=toW(e);if(start||!n||e.button||handleAt(w))return;
  const l=n.line,q=nearest(l,w);if(q.d>Math.max(l.width/2+l.border,7/view.z))return;
  const s=seg(l,q.k),a=s.a,b=s.b;let p;
  if(s.line){
@@ -518,7 +544,6 @@ function addLayer(child){
  if(!f)doc.layers.push(n);else if(child){f.n.kids.push(n);f.n.folded=false}else f.list.splice(f.i+1,0,n);
  choose(n.id);commit();refresh();
 }
-function tool(t){set.tool=t;start=null;store();refresh()}
 let toastT;function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,5000)}
 const hosted=window.claude?.use?window.claude.use('downloads').catch(()=>null):null;
 async function savePng(){
@@ -545,8 +570,8 @@ async function savePng(){
 const refresh=()=>{buttons();syncStyle();rows();redraw()};
 function buttons(){
  $('undo').disabled=!at&&!start;$('redo').disabled=at>=hist.length-1;
- for(const[i,v]of[['tDraw',set.tool==='draw'],['tSel',set.tool==='select'],['mx',set.mx],['my',set.my],['snap',set.snap]])$(i).setAttribute('aria-pressed',!!v);
- cv.style.cursor=set.tool==='draw'?'crosshair':'default';$('delL').disabled=!sel.size;
+ for(const[i,v]of[['mx',set.mx],['my',set.my],['snap',set.snap]])$(i).setAttribute('aria-pressed',!!v);
+ $('delL').disabled=!sel.size;
 }
 const inputs=[...document.querySelectorAll('[data-k]')];
 function syncStyle(){
@@ -645,7 +670,6 @@ L.addEventListener('drop',e=>{
 });
 L.addEventListener('dragend',()=>{held=drop=null;unmark()});
 
-$('tDraw').onclick=()=>tool('draw');$('tSel').onclick=()=>tool('select');
 $('undo').onclick=()=>go(-1);$('redo').onclick=()=>go(1);
 for(const k of['mx','my','snap'])$(k).onclick=()=>{set[k]=!set[k];store();buttons();redraw()};
 $('grid').value=set.grid;$('grid').addEventListener('change',()=>{set.grid=Math.max(1,Math.min(500,+$('grid').value||20));$('grid').value=set.grid;store();redraw()});
@@ -661,8 +685,6 @@ addEventListener('keydown',e=>{
  if(c&&k==='y'){e.preventDefault();return go(1)}
  if(c&&k==='a'){e.preventDefault();sel=new Set(doc.layers.map(n=>n.id));pt=null;return refresh()}
  if(c||e.altKey||drag)return;
- if(k==='d')return tool('draw');
- if(k==='v')return tool('select');
  if(k==='escape'){if(start)start=null;else{sel.clear();pt=null}return refresh()}
  if(k==='delete'||k==='backspace'){e.preventDefault();const n=single();if(pt&&n&&(pt.k!=='p'||n.line.pts.length>2))return deletePoint();return remove()}
  const a={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[k];
