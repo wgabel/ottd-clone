@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Linework tool</title>
+<meta name="claude:search" content="A drawing tool for ornamental linework such as art deco frames and interface borders. Draw Bézier lines on a snapping grid with two clicks, mirror them, arrange them in nested layers, style them with gradients, borders and bevels, and save a transparent PNG. Navy canvas with copper highlights. Also: vector line editor, pen tool, frame maker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--panel:#0b0e17;--raise:#1e2433;--ink:#efe6e0;--soft:#a3a5b0;--accent:#d0917a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--panel);color:var(--ink);font:500 16px/1.3 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.02em;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 300px;overflow:hidden}
+[hidden]{display:none!important}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 18px;padding:8px 12px;align-items:center}
+header>div{display:flex;gap:4px;align-items:center}
+header>.end{margin-left:auto}
+button,select,input{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;height:36px;padding:0 10px;display:inline-flex;gap:7px;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap}
+button:hover{background:var(--raise)}
+button[aria-pressed=true],button.main{background:var(--accent);color:#1a0f0b}
+button:disabled{opacity:.35;cursor:default;background:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;flex:none}
+select,input[type=number],input[type=text]{background:var(--raise);border:0;height:32px;padding:0 8px;border-radius:0}
+input[type=number]{width:64px}
+input[type=color]{width:52px;height:32px;padding:0;border:0;background:none;cursor:pointer}
+input[type=range],input[type=checkbox]{accent-color:var(--accent)}
+input[type=checkbox]{width:18px;height:18px;margin:0}
+main{position:relative;overflow:hidden;background:#10141f}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hint{position:absolute;left:14px;bottom:12px;pointer-events:none;color:var(--ink);text-shadow:0 1px 3px #000,0 0 6px #000}
+#toast{position:absolute;left:50%;top:16px;transform:translateX(-50%);background:var(--panel);padding:10px 16px;max-width:90%}
+aside{display:grid;grid-template-rows:minmax(0,58fr) minmax(0,42fr);overflow:hidden}
+section{display:flex;flex-direction:column;overflow:hidden;padding:12px 14px}
+#style{overflow-y:auto;display:block}
+h2{font-size:20px;font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
+.r{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:36px}
+.r select,.r input[type=text]{grid-column:2/-1;width:100%}
+.r input[type=range]{width:100%}
+.r .one{grid-column:2/-1;justify-self:start}
+.sub{margin-top:10px;padding-top:6px;background:linear-gradient(var(--raise),var(--raise)) top/100% 1px no-repeat}
+.acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+#layers{background:#080a11}
+#in{color:var(--soft);margin-bottom:6px}
+#list{flex:1;overflow-y:auto;margin:0 -14px;user-select:none}
+.row{display:flex;align-items:center;height:34px;padding-right:8px;gap:4px;cursor:pointer}
+.row:hover{background:#151a27}
+.row.cur{box-shadow:inset 3px 0 var(--accent)}
+.row.sel{background:#4d342b}
+.row.off .nm{opacity:.4}
+.row.above{box-shadow:inset 0 2px var(--accent)}
+.row.below{box-shadow:inset 0 -2px var(--accent)}
+.row.inside{outline:2px solid var(--accent);outline-offset:-2px}
+.row button{width:28px;height:30px;padding:0;flex:none}
+.row svg{width:17px;height:17px}
+.row .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row input{flex:1;height:28px}
+.sw{width:20px;height:5px;flex:none;margin:0 5px}
+@media(max-width:760px){
+ body{grid-template:auto minmax(0,1fr) 42%/minmax(0,1fr)}
+ aside{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}
+ header{gap:4px 8px}header>.end{margin-left:0}header button span{display:none}header .main span{display:inline}
+}
+</style>
+</head>
+<body>
+<header>
+ <div>
+  <button id="tDraw" title="Draw lines (D)"><svg viewBox="0 0 20 20"><path d="M4 16C5 7 13 13 16 4"/><path d="M2.5 14.500h3v3h-3zM14.500 2.500h3v3h-3z" fill="currentColor"/></svg><span>Draw</span></button>
+  <button id="tSel" title="Select and move (V)"><svg viewBox="0 0 20 20"><path d="M5 2.500l10 8-5 .8 2.800 5-2.300 1.200-2.700-5L5 16z"/></svg><span>Select</span></button>
+ </div>
+ <div>
+  <button id="undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 20 20"><path d="M7 4L3 8l4 4M3 8h9a4.500 4.500 0 010 9H8"/></svg><span>Undo</span></button>
+  <button id="redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 20 20"><path d="M13 4l4 4-4 4M17 8H8a4.500 4.500 0 000 9h4"/></svg><span>Redo</span></button>
+ </div>
+ <div>
+  <button id="mx" title="Also draw each line mirrored left to right"><svg viewBox="0 0 20 20"><path d="M10 2v16" stroke-dasharray="2.500 2"/><path d="M7 5v10H2zM13 5v10h5z"/></svg><span>Mirror left–right</span></button>
+  <button id="my" title="Also draw each line mirrored top to bottom"><svg viewBox="0 0 20 20"><path d="M2 10h16" stroke-dasharray="2.500 2"/><path d="M5 7h10V2zM5 13h10v5z"/></svg><span>Mirror top–bottom</span></button>
+ </div>
+ <div>
+  <button id="snap" title="Snap to the grid. Hold Alt to place freely"><svg viewBox="0 0 20 20"><path d="M3 7h14M3 13h14M7 3v14M13 3v14"/></svg><span>Snap</span></button>
+  <label>Grid <input id="grid" type="number" min="1" max="500" value="20"></label>
+ </div>
+ <div>
+  <button id="zout" title="Zoom out" aria-label="Zoom out">−</button>
+  <button id="zoom" title="Back to 100%">100%</button>
+  <button id="zin" title="Zoom in" aria-label="Zoom in">+</button>
+  <button id="fit" title="Show the whole drawing">Fit</button>
+ </div>
+ <div class="end">
+  <select id="scale" aria-label="PNG size" title="Pixels for each unit of the grid"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+  <button id="png" class="main"><span>Save PNG</span></button>
+ </div>
+</header>
+<main><canvas id="c"></canvas><div id="hint"></div><div id="toast" role="status" hidden></div></main>
+<aside>
+ <section id="style">
+  <h2 id="what">New lines</h2>
+  <div class="r" id="rName"><label for="name">Name</label><input id="name" type="text"></div>
+  <div class="r"><label for="color">Color</label><input class="one" id="color" type="color" data-k="color"></div>
+  <div class="r"><label for="grad">Gradient</label><input class="one" id="grad" type="checkbox" data-k="grad"></div>
+  <div id="gGrad">
+   <div class="r"><label for="color2">Second color</label><input class="one" id="color2" type="color" data-k="color2"></div>
+   <div class="r"><label for="dir">Direction</label><select id="dir" data-k="dir"><option value="along">Start to end</option><option value="x">Left to right</option><option value="y">Top to bottom</option><option value="edge">Edge to middle</option></select></div>
+  </div>
+  <div class="r"><label for="width">Thickness</label><input id="width" type="range" min="1" max="60" data-k="width"><input type="number" min="0.5" max="500" step="any" data-k="width" aria-label="Thickness"></div>
+  <div class="r"><label for="border">Border</label><input id="border" type="range" min="0" max="20" step=".5" data-k="border"><input type="number" min="0" max="200" step="any" data-k="border" aria-label="Border thickness"></div>
+  <div class="r" id="gBorder"><label for="bcolor">Border color</label><input class="one" id="bcolor" type="color" data-k="bcolor"></div>
+  <div class="r"><label for="bevel">Bevel</label><input id="bevel" type="range" min="0" max="30" step=".5" data-k="bevel"><input type="number" min="0" max="250" step="any" data-k="bevel" aria-label="Bevel size"></div>
+  <div class="r" id="gBevel"><label for="depth">Bevel depth</label><input id="depth" type="range" min="5" max="100" data-k="depth"><input type="number" min="0" max="100" data-k="depth" aria-label="Bevel depth"></div>
+  <div class="r"><label for="cap">Ends</label><select id="cap" data-k="cap"><option value="butt">Flat</option><option value="square">Flat, longer by half</option><option value="round">Round</option></select></div>
+  <div class="r"><label for="join">Corners</label><select id="join" data-k="join"><option value="miter">Sharp</option><option value="bevel">Cut</option><option value="round">Round</option></select></div>
+  <div class="r"><label for="dots">End dots</label><select id="dots" data-k="dots"><option value="none">None</option><option value="start">At the start</option><option value="end">At the end</option><option value="both">At both ends</option></select></div>
+  <div class="r" id="gDot"><label for="dot">Dot size</label><input id="dot" type="range" min="1" max="40" step=".5" data-k="dot"><input type="number" min="0.5" max="250" step="any" data-k="dot" aria-label="Dot size"></div>
+  <div class="sub" id="gLine">
+   <div class="r"><label for="closed">Closed shape</label><input class="one" id="closed" type="checkbox"></div>
+   <div class="r" id="gFill"><label for="fill">Filled</label><input class="one" id="fill" type="checkbox" data-k="fill"></div>
+   <div class="r" id="gPt"><span>Point</span><span class="one"><label>X <input id="px" type="number" step="any"></label> <label>Y <input id="py" type="number" step="any"></label></span></div>
+   <div class="acts"><button id="straight">Make straight</button><button id="delPt">Delete point</button></div>
+  </div>
+ </section>
+ <section id="layers">
+  <h2>Layers</h2>
+  <div id="in"></div>
+  <div id="list"></div>
+  <div class="acts"><button id="addL" title="New empty layer">New layer</button><button id="addC" title="New empty layer inside the chosen one">New child</button><button id="delL">Delete</button></div>
+ </section>
+</aside>
+<script>
+{
+const $=i=>document.getElementById(i), cv=$('c'), cx=cv.getContext('2d'), KEY='linework-v1';
+const SEL='#5fd0f5';
+
+/* ---------- state ----------
+   A layer is {id,name,hidden,folded,line,kids}. An empty layer has line null.
+   A line is {style..., closed, pts:[{x,y,i,o}]}. i and o are handles relative
+   to the point, or null when that side is straight. Lists run back to front. */
+let doc={layers:[]};
+let set={tool:'draw',snap:true,grid:20,mx:false,my:false,scale:'2',
+ style:{color:'#b5765f',grad:false,color2:'#f3cdb4',dir:'along',width:2,border:0,bcolor:'#1a0f0b',bevel:0,depth:60,cap:'butt',join:'miter',dots:'none',dot:4,fill:false}};
+try{
+ const s=JSON.parse(localStorage.getItem(KEY)||'null');
+ if(Array.isArray(s?.doc?.layers)){doc=s.doc;set={...set,...s.set,style:{...set.style,...s.set?.style}}}
+}catch{}
+let sel=new Set(), cur=null, pt=null, start=null, mouse=null, drag=null, editing=null;
+let view={z:1,x:0,y:0}, W=0, H=0;
+let hist=[JSON.stringify(doc)], at=0;
+
+const walk=(fn,list=doc.layers,off=false)=>{for(const n of list){const h=off||!!n.hidden;fn(n,h);walk(fn,n.kids,h)}};
+function find(id,list=doc.layers,parent=null){
+ for(let i=0;i<list.length;i++){
+  if(list[i].id===id)return{n:list[i],list,i,parent};
+  const f=find(id,list[i].kids,list[i]);if(f)return f;
+ }
+ return null;
+}
+const newId=()=>{let m=0;walk(n=>m=Math.max(m,n.id));return m+1};
+const layer=(name,line=null)=>({id:newId(),name,hidden:false,folded:false,line,kids:[]});
+const under=n=>{const a=[];walk(k=>k.line&&a.push(k),[n]);return a};
+// Chosen layers whose parents are not chosen too
+const tops=()=>{const a=[];(function go(l){for(const n of l)sel.has(n.id)?a.push(n):go(n.kids)})(doc.layers);return a};
+// Style goes to the chosen lines. A chosen empty layer stands for all lines in it
+const targets=()=>{const s=new Set();for(const id of sel){const n=find(id)?.n;if(n)(n.line?[n]:under(n)).forEach(k=>s.add(k))}return[...s]};
+const single=()=>{if(sel.size!==1)return null;const n=find([...sel][0])?.n;return n?.line?n:null};
+const curList=()=>find(cur)?.n.kids||doc.layers;
+
+function store(){try{localStorage.setItem(KEY,JSON.stringify({doc,set}))}catch{}}
+function commit(){
+ const s=JSON.stringify(doc);
+ if(s!==hist[at]){hist.length=at+1;hist.push(s);if(hist.length>300)hist.shift();at=hist.length-1}
+ store();buttons();
+}
+function go(step){
+ if(drag)return;
+ if(start){start=null;return refresh()}
+ if(!hist[at+step])return;
+ at+=step;doc=JSON.parse(hist[at]);
+ sel=new Set([...sel].filter(i=>find(i)));if(!find(cur))cur=null;pt=null;
+ store();refresh();
+}
+function choose(id,add){
+ if(add){sel.has(id)?sel.delete(id):sel.add(id)}else sel=new Set([id]);
+ const f=find(id);cur=f.n.line?(f.parent?.id??null):id;pt=null;
+}
+
+/* ---------- geometry ---------- */
+const lerp=(a,b,t)=>a+(b-a)*t, P=(x,y)=>({x,y}), mixP=(a,b,t)=>P(lerp(a.x,b.x,t),lerp(a.y,b.y,t));
+const segs=l=>l.closed&&l.pts.length>2?l.pts.length:l.pts.length-1;
+function seg(l,k){
+ const a=l.pts[k],b=l.pts[(k+1)%l.pts.length];
+ return{a,b,line:!a.o&&!b.i,c:a.o?P(a.x+a.o.x,a.y+a.o.y):mixP(a,b,1/3),d:b.i?P(b.x+b.i.x,b.y+b.i.y):mixP(a,b,2/3)};
+}
+const bez=(s,t)=>{const u=1-t,A=u*u*u,B=3*u*u*t,C=3*u*t*t,D=t*t*t;return P(A*s.a.x+B*s.c.x+C*s.d.x+D*s.b.x,A*s.a.y+B*s.c.y+C*s.d.y+D*s.b.y)};
+function flat(l){
+ const r=[P(l.pts[0].x,l.pts[0].y)],put=p=>{const q=r[r.length-1];if(Math.hypot(p.x-q.x,p.y-q.y)>1e-4)r.push(p)};
+ for(let k=0;k<segs(l);k++){const s=seg(l,k),n=s.line?1:48;for(let j=1;j<=n;j++)put(bez(s,j/n))}
+ if(isLoop(l)&&r.length>1){const a=r[0],b=r[r.length-1];if(Math.hypot(a.x-b.x,a.y-b.y)<1e-4)r.pop()}
+ return r;
+}
+const isLoop=l=>!!l.closed&&l.pts.length>2;
+function nearest(l,p){
+ let best={d:1/0};
+ for(let k=0;k<segs(l);k++){
+  const s=seg(l,k),n=s.line?1:48;let a=bez(s,0);
+  for(let j=1;j<=n;j++){
+   const b=bez(s,j/n),dx=b.x-a.x,dy=b.y-a.y,q=dx*dx+dy*dy;
+   const u=q?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/q)):0;
+   const d=Math.hypot(p.x-a.x-dx*u,p.y-a.y-dy*u);
+   if(d<best.d)best={d,k,t:(j-1+u)/n};
+   a=b;
+  }
+ }
+ return best;
+}
+function mirrored(l,x,y){
+ const m=JSON.parse(JSON.stringify(l)),f=p=>{if(p){if(x)p.x=-p.x||0;if(y)p.y=-p.y||0}};
+ for(const p of m.pts){f(p);f(p.i);f(p.o)}
+ if(x&&m.dir==='x'||y&&m.dir==='y')[m.color,m.color2]=m.grad?[m.color2,m.color]:[m.color,m.color2];
+ return m;
+}
+// The line and its mirror images, without images that lie exactly on another one
+function withMirrors(l){
+ const a=[l],key=k=>[k.pts[0],k.pts[k.pts.length-1]].map(p=>p.x+','+p.y).sort().join(';'),seen=new Set([key(l)]);
+ for(const[x,y]of[[1,0],[0,1],[1,1]])if((!x||set.mx)&&(!y||set.my)){const m=mirrored(l,x,y),k=key(m);if(!seen.has(k)){seen.add(k);a.push(m)}}
+ return a;
+}
+
+/* ---------- drawing a line ---------- */
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const css=c=>`rgb(${c.map(Math.round).join()})`;
+const mix=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t));
+const lit=(c,d)=>mix(c,d>0?[255,255,255]:[0,0,0],Math.abs(d));
+function box(f,m=0){let a=1/0,b=1/0,c=-1/0,d=-1/0;for(const p of f){a=Math.min(a,p.x);b=Math.min(b,p.y);c=Math.max(c,p.x);d=Math.max(d,p.y)}return[a-m,b-m,c+m,d+m]}
+function paint(g,l,f,d){
+ const a=lit(rgb(l.color),d);
+ if(!l.grad||l.dir==='edge')return css(a);
+ const b=box(f,l.width/2),s=f[0],e=f[f.length-1];
+ const v=l.dir==='y'?[0,b[1],0,b[3]]:l.dir==='along'&&!isLoop(l)&&Math.hypot(s.x-e.x,s.y-e.y)>1e-3?[s.x,s.y,e.x,e.y]:[b[0],0,b[2],0];
+ const r=g.createLinearGradient(...v);r.addColorStop(0,css(a));r.addColorStop(1,css(lit(rgb(l.color2),d)));return r;
+}
+// Traces the path. ext makes both ends longer
+function trace(g,l,f,ext=0){
+ g.beginPath();
+ const e=(p,q)=>{const n=Math.hypot(p.x-q.x,p.y-q.y)||1;return[p.x+(p.x-q.x)/n*ext,p.y+(p.y-q.y)/n*ext]};
+ const loop=isLoop(l);
+ if(ext&&!loop){g.moveTo(...e(f[0],f[1]));g.lineTo(f[0].x,f[0].y)}else g.moveTo(l.pts[0].x,l.pts[0].y);
+ for(let k=0;k<segs(l);k++){const s=seg(l,k);s.line?g.lineTo(s.b.x,s.b.y):g.bezierCurveTo(s.c.x,s.c.y,s.d.x,s.d.y,s.b.x,s.b.y)}
+ if(loop)g.closePath();else if(ext)g.lineTo(...e(f[f.length-1],f[f.length-2]));
+}
+/* One side of the bevel, walked along the path. Every corner has a place on the
+   outer edge, one on the inner edge and the way the face after it looks. */
+function side(p,loop,h,b,l){
+ const n=p.length,T=[],r=[],E=loop?n:n-1;
+ for(let k=0;k<E;k++){const a=p[k],q=p[(k+1)%n],s=Math.hypot(q.x-a.x,q.y-a.y);T.push(P((q.x-a.x)/s,(q.y-a.y)/s))}
+ const nor=t=>P(t.y,-t.x);
+ const put=(c,m,face,back)=>r.push({o:P(c.x+m.x*h,c.y+m.y*h),i:P(c.x+m.x*(h-b)+(back?back.x*b:0),c.y+m.y*(h-b)+(back?back.y*b:0)),n:face});
+ for(let k=0;k<n;k++){
+  const c=p[k],a=k?T[k-1]:loop?T[n-1]:null,z=k<E?T[k]:null,round=l.cap==='round';
+  if(!a){put(c,nor(z),nor(z),round?null:z);continue}
+  const m1=nor(a);
+  if(!z){
+   if(!round){put(c,m1,a,P(-a.x,-a.y));continue}
+   const R=16,dir=u=>P(m1.x*Math.cos(u)+a.x*Math.sin(u),m1.y*Math.cos(u)+a.y*Math.sin(u));
+   for(let j=0;j<R;j++)put(c,dir(Math.PI*j/R),dir(Math.PI*(j+.5)/R));
+   continue;
+  }
+  const m2=nor(z),dot=m1.x*m2.x+m1.y*m2.y,outer=z.x*m1.x+z.y*m1.y<0,ratio=1/Math.sqrt(Math.max(1e-6,(1+dot)/2));
+  if(dot>.97||!outer||l.join==='miter'&&ratio<=4){
+   const q=Math.max(.125,1+dot);put(c,P((m1.x+m2.x)/q,(m1.y+m2.y)/q),m2);
+  }else{
+   const R=l.join==='round'?10:1,ang=Math.atan2(m1.x*m2.y-m1.y*m2.x,dot);
+   const dir=u=>P(m1.x*Math.cos(u)-m1.y*Math.sin(u),m1.x*Math.sin(u)+m1.y*Math.cos(u));
+   for(let j=0;j<=R;j++)put(c,dir(ang*j/R),j===R?m2:dir(ang*(j+.5)/R));
+  }
+ }
+ return r;
+}
+function drawBevel(g,l,f,px){
+ const h=l.width/2,b=Math.min(l.bevel,h),loop=isLoop(l);let p=f;
+ if(!loop&&l.cap==='square'){
+  const e=(a,q)=>{const s=Math.hypot(a.x-q.x,a.y-q.y);return P(a.x+(a.x-q.x)/s*h,a.y+(a.y-q.y)/s*h)};
+  p=[e(f[0],f[1]),...f.slice(1,-1),e(f[f.length-1],f[f.length-2])];
+ }
+ const back=[...p].reverse(),A=side(p,loop,h,b,l),B=side(back,loop,h,b,l);
+ g.lineWidth=.5*px;g.lineJoin='round';
+ for(const r of loop?[A,B]:[[...A,...B]])r.forEach((v,k)=>{
+  const w=r[(k+1)%r.length],d=(v.n.x*-.55+v.n.y*-.835)*l.depth/100*.8;
+  g.fillStyle=g.strokeStyle=paint(g,l,f,d);
+  g.beginPath();g.moveTo(v.o.x,v.o.y);g.lineTo(w.o.x,w.o.y);g.lineTo(w.i.x,w.i.y);g.lineTo(v.i.x,v.i.y);g.closePath();g.fill();g.stroke();
+ });
+}
+function drawLine(g,l,px){
+ const f=flat(l);if(f.length<2)return;
+ g.lineCap=l.cap;g.lineJoin=l.join;g.miterLimit=4;
+ if(l.border>0){trace(g,l,f,l.cap==='butt'?l.border:0);g.lineWidth=l.width+2*l.border;g.strokeStyle=l.bcolor;g.stroke()}
+ // Dots are as wide as their size, on open lines only
+ const spots=isLoop(l)||l.dots==='none'?[]:[...(l.dots!=='end'?[f[0]]:[]),...(l.dots!=='start'?[f[f.length-1]]:[])];
+ const disc=(m,c)=>{g.fillStyle=c;for(const p of spots){g.beginPath();g.arc(p.x,p.y,l.dot/2+m,0,7);g.fill()}};
+ if(l.border>0)disc(l.border,l.bcolor);
+ trace(g,l,f);
+ if(l.fill&&isLoop(l)){g.fillStyle=l.grad&&l.dir==='edge'?l.color2:paint(g,l,f,0);g.fill()}
+ if(l.grad&&l.dir==='edge'){
+  const n=Math.max(2,Math.min(32,Math.ceil(l.width/px/2))),a=rgb(l.color),b=rgb(l.color2);
+  for(let k=0;k<n;k++){g.lineWidth=l.width*(1-k/n);g.strokeStyle=css(mix(a,b,k/(n-1)));g.stroke()}
+ }else{g.lineWidth=l.width;g.strokeStyle=paint(g,l,f,0);g.stroke()}
+ if(l.bevel>0)drawBevel(g,l,f,px);
+ disc(0,paint(g,l,f,0));
+}
+const drawAll=(g,px)=>walk((n,off)=>{if(n.line&&!off)drawLine(g,n.line,px)});
+function extent(){
+ let r=null;
+ walk((n,off)=>{if(!n.line||off)return;const l=n.line,b=box(flat(l),l.width*2+l.border*4+l.dot/2+1);
+  r=r?[Math.min(r[0],b[0]),Math.min(r[1],b[1]),Math.max(r[2],b[2]),Math.max(r[3],b[3])]:b});
+ return r;
+}
+
+/* ---------- picture on the screen ---------- */
+const toW=e=>{const r=cv.getBoundingClientRect();return P((e.clientX-r.left-view.x)/view.z,(e.clientY-r.top-view.y)/view.z)};
+const toS=p=>P(p.x*view.z+view.x,p.y*view.z+view.y);
+let queued=false;
+const redraw=()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;frame()})}};
+function frame(){
+ const R=devicePixelRatio||1,g=cx;
+ g.setTransform(R,0,0,R,0,0);g.clearRect(0,0,W,H);g.setLineDash([]);
+ let s=set.grid;while(s*view.z<7)s*=5;
+ const rule=(step,c)=>{
+  g.beginPath();g.strokeStyle=c;g.lineWidth=1;
+  for(let x=Math.ceil(-view.x/view.z/step)*step;x*view.z+view.x<=W;x+=step){const v=Math.round(x*view.z+view.x)+.5;g.moveTo(v,0);g.lineTo(v,H)}
+  for(let y=Math.ceil(-view.y/view.z/step)*step;y*view.z+view.y<=H;y+=step){const v=Math.round(y*view.z+view.y)+.5;g.moveTo(0,v);g.lineTo(W,v)}
+  g.stroke();
+ };
+ rule(s,'#1a2030');rule(s*5,'#273048');
+ const axis=(on,a)=>{g.beginPath();g.strokeStyle=on?SEL:'#465274';g.lineWidth=on?1.5:1;g.setLineDash(on?[8,5]:[]);
+  if(a==='x'){const v=Math.round(view.x)+.5;g.moveTo(v,0);g.lineTo(v,H)}else{const v=Math.round(view.y)+.5;g.moveTo(0,v);g.lineTo(W,v)}g.stroke();g.setLineDash([])};
+ axis(set.mx,'x');axis(set.my,'y');
+
+ g.save();g.translate(view.x,view.y);g.scale(view.z,view.z);
+ drawAll(g,1/view.z);
+ if(start&&mouse){const e=target();if(e.x!==start.x||e.y!==start.y){g.globalAlpha=.75;for(const l of withMirrors(make(start,e)))drawLine(g,l,1/view.z);g.globalAlpha=1}}
+ g.lineCap='butt';g.lineJoin='round';g.lineWidth=1.5/view.z;g.strokeStyle=SEL;
+ const seen=new Set();for(const n of tops())for(const k of under(n))seen.add(k);
+ for(const k of seen){const f=flat(k.line);if(f.length>1){trace(g,k.line,f);g.stroke()}}
+ g.restore();
+
+ const one=single();
+ if(one)for(const h of handles(one.line)){
+  if(set.tool==='draw'&&h.k!=='p')continue;
+  const s=toS(h),on=pt&&pt.i===h.i&&pt.k===h.k;
+  g.fillStyle=on?'#fff':h.k==='p'?SEL:h.real?'#17333d':'#10141f';g.strokeStyle=h.k==='p'?'#10252d':SEL;g.lineWidth=1.5;
+  if(h.k!=='p'){const a=toS(one.line.pts[h.i]);g.beginPath();g.moveTo(a.x,a.y);g.lineTo(s.x,s.y);g.globalAlpha=h.real?1:.35;g.stroke();g.globalAlpha=1}
+  g.beginPath();h.k==='p'?g.rect(s.x-5,s.y-5,10,10):g.arc(s.x,s.y,h.real?5:4,0,7);g.fill();g.stroke();
+ }
+ if(set.tool==='draw'&&mouse){
+  for(const p of start?[start,target()]:[target()]){const s=toS(p);g.beginPath();g.arc(s.x,s.y,4.5,0,7);g.fillStyle=SEL;g.strokeStyle='#10252d';g.lineWidth=1.5;g.fill();g.stroke()}
+ }
+ hint();
+}
+function handles(l){
+ const a=[],loop=isLoop(l),n=l.pts.length;
+ for(let k=0;k<segs(l);k++){const s=seg(l,k),b=(k+1)%n;a.push({...s.c,i:k,k:'o',real:!!l.pts[k].o},{...s.d,i:b,k:'i',real:!!l.pts[b].i})}
+ l.pts.forEach((p,i)=>a.push({x:p.x,y:p.y,i,k:'p',real:true}));
+ return a;
+}
+const num=v=>String(Math.round(v*100)/100);
+function hint(){
+ const p=mouse&&(set.tool==='draw'?target():snapped(mouse.w,mouse.alt));
+ let t;
+ if(set.tool==='draw')t=start?'Click where the line ends. Shift keeps it at 45° steps, Esc cancels':'Click where the line starts';
+ else if(single())t='Drag points or the line. Double-click the line to add a point. Ctrl-drag copies';
+ else if(sel.size)t='Drag to move. Ctrl-drag copies';
+ else t='Click a line to select it. Drag the empty grid to move the view';
+ $('hint').textContent=(p?num(p.x)+', '+num(p.y)+'   ':'')+t;
+}
+function resize(){
+ const r=cv.getBoundingClientRect(),R=devicePixelRatio||1;
+ view.x+=(r.width-W)/2;view.y+=(r.height-H)/2;W=r.width;H=r.height;
+ cv.width=Math.round(W*R);cv.height=Math.round(H*R);redraw();
+}
+function zoomTo(z,sx=W/2,sy=H/2){
+ z=Math.max(.05,Math.min(32,z));view.x=sx-(sx-view.x)*z/view.z;view.y=sy-(sy-view.y)*z/view.z;view.z=z;
+ $('zoom').textContent=Math.round(z*100)+'%';redraw();
+}
+function fit(){
+ const b=extent();if(!b){view.x=W/2;view.y=H/2;return zoomTo(1)}
+ zoomTo(Math.min((W-60)/(b[2]-b[0]),(H-60)/(b[3]-b[1]),8));
+ view.x=W/2-(b[0]+b[2])/2*view.z;view.y=H/2-(b[1]+b[3])/2*view.z;redraw();
+}
+
+/* ---------- pointer ---------- */
+const grid1=v=>Math.round(v/set.grid)*set.grid||0;
+const snapped=(p,free)=>set.snap&&!free?P(grid1(p.x),grid1(p.y)):P(p.x,p.y);
+function target(){
+ const p=snapped(mouse.w,mouse.alt);if(!start||!mouse.shift)return p;
+ const dx=mouse.w.x-start.x,dy=mouse.w.y-start.y,ax=Math.abs(dx),ay=Math.abs(dy);
+ if(ay<ax*.414)return P(p.x,start.y);
+ if(ax<ay*.414)return P(start.x,p.y);
+ let d=Math.max(ax,ay);if(set.snap&&!mouse.alt)d=grid1(d);
+ return P(start.x+Math.sign(dx)*d,start.y+Math.sign(dy)*d);
+}
+const make=(a,b)=>({...set.style,closed:false,pts:[{x:a.x,y:a.y,i:null,o:null},{x:b.x,y:b.y,i:null,o:null}]});
+function lineName(){let m=0;walk(n=>{const r=/^Line (\d+)$/.exec(n.name);if(r)m=Math.max(m,+r[1])});return'Line '+(m+1)}
+// hits from front to back
+function hits(p){
+ const a=[],on=l=>{
+  if(nearest(l,p).d<=Math.max(l.width/2+l.border,7/view.z))return true;
+  if(isLoop(l)&&l.fill){cx.save();cx.setTransform(1,0,0,1,0,0);trace(cx,l,flat(l));const r=cx.isPointInPath(p.x,p.y);cx.restore();return r}
+  return false;
+ };
+ walk((n,off)=>{if(n.line&&!off&&on(n.line))a.unshift(n)});return a;
+}
+function handleAt(p){
+ const n=single();if(!n)return null;
+ let best=null,bd=10/view.z;
+ for(const h of handles(n.line)){const d=Math.hypot(h.x-p.x,h.y-p.y)-(h.k==='p'?2/view.z:0);if(d<bd){bd=d;best=h}}
+ return best;
+}
+const note=e=>{mouse={w:toW(e),alt:e.altKey,shift:e.shiftKey}};
+cv.addEventListener('pointerdown',e=>{
+ document.activeElement?.blur?.();if(drag)return;
+ cv.setPointerCapture(e.pointerId);note(e);const w=mouse.w,pan={t:'pan',sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y,moved:false};
+ if(e.button){e.preventDefault();drag=pan;return}
+ if(set.tool==='draw'){
+  const p=target();
+  if(!start)start=p;
+  else if(p.x!==start.x||p.y!==start.y){
+   const list=curList(),ids=[];
+   for(const l of withMirrors(make(start,p))){const n=layer(lineName(),l);list.push(n);ids.push(n.id)}
+   sel=new Set([ids[0]]);pt=null;start=null;commit();
+  }
+  return refresh();
+ }
+ const copy=e.ctrlKey||e.metaKey,h=!copy&&!e.shiftKey&&handleAt(w);
+ if(h){pt={i:h.i,k:h.k};drag={t:'pt',n:single(),sx:e.clientX,sy:e.clientY,moved:false};return refresh()}
+ const under1=hits(w);
+ if(!under1.length){drag={...pan,clear:!e.shiftKey};return}
+ if(e.shiftKey){choose(under1[0].id,true);return refresh()}
+ // A chosen line below others stays the one that is dragged. A click without a drag takes the front one
+ const mine=new Set(tops().flatMap(under)),held=under1.find(n=>mine.has(n));
+ if(!held)choose(under1[0].id);
+ drag={t:'move',grab:held||under1[0],front:under1[0],from:w,sx:e.clientX,sy:e.clientY,copy,moved:false};
+ refresh();
+});
+cv.addEventListener('pointermove',e=>{
+ note(e);const d=drag;
+ if(!d){redraw();return}
+ if(!d.moved){
+  if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<4)return;
+  d.moved=true;
+  if(d.t==='move'){
+   if(d.copy)copyDragged(d);
+   d.items=[...new Set(tops().flatMap(under))].flatMap(n=>n.line.pts.map(p=>({p,x:p.x,y:p.y})));
+   d.ref=P(d.grab.line.pts[0].x,d.grab.line.pts[0].y);
+  }
+ }
+ if(d.t==='pan'){view.x=d.vx+e.clientX-d.sx;view.y=d.vy+e.clientY-d.sy;return redraw()}
+ if(d.t==='pt'){movePoint(d.n.line,snapped(mouse.w,mouse.alt),e.shiftKey);syncPoint();return redraw()}
+ const q=snapped(P(d.ref.x+mouse.w.x-d.from.x,d.ref.y+mouse.w.y-d.from.y),mouse.alt),dx=q.x-d.ref.x,dy=q.y-d.ref.y;
+ for(const i of d.items){i.p.x=i.x+dx;i.p.y=i.y+dy}
+ redraw();
+});
+function copyDragged(d){
+ const ids=[];
+ for(const n of tops()){
+  const c=JSON.parse(JSON.stringify(n)),f=find(n.id);let id=newId();
+  let k=null;(function go(a,b){if(a===d.grab)k=b;a.kids.forEach((v,i)=>go(v,b.kids[i]))})(n,c);
+  walk(v=>v.id=id++,[c]);f.list.splice(f.i+1,0,c);ids.push(c.id);if(k)d.grab=k;
+ }
+ sel=new Set(ids);
+}
+function endDrag(){
+ const d=drag;if(!d)return;drag=null;
+ if(!d.moved){if(d.t==='move'&&!d.copy)choose(d.front.id);if(d.clear){sel.clear();pt=null}}
+ commit();refresh();
+}
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+cv.addEventListener('pointerleave',()=>{if(!drag){mouse=null;redraw()}});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoomTo(view.z*Math.exp(-Math.max(-120,Math.min(120,e.deltaY*(e.deltaMode?30:1)))*.0018),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+cv.addEventListener('dblclick',e=>{
+ const n=single(),w=toW(e);if(set.tool!=='select'||!n||e.button||handleAt(w))return;
+ const l=n.line,q=nearest(l,w);if(q.d>Math.max(l.width/2+l.border,7/view.z))return;
+ const s=seg(l,q.k),a=s.a,b=s.b;let p;
+ if(s.line){
+  p={...bez(s,q.t),i:null,o:null};
+  const g=snapped(p);if(nearest(l,g).d<1e-6)Object.assign(p,g);
+ }else{
+  // Split the curve so that its shape stays the same
+  const t=q.t,ab=mixP(a,s.c,t),bc=mixP(s.c,s.d,t),cd=mixP(s.d,b,t),x=mixP(ab,bc,t),y=mixP(bc,cd,t),m=mixP(x,y,t),rel=(u,v)=>P(u.x-v.x,u.y-v.y);
+  a.o=rel(ab,a);b.i=rel(cd,b);p={...m,i:rel(x,m),o:rel(y,m)};
+ }
+ l.pts.splice(q.k+1,0,p);pt={i:q.k+1,k:'p'};commit();refresh();
+});
+function movePoint(l,p,smooth){
+ const a=l.pts[pt.i];
+ if(pt.k==='p'){a.x=p.x;a.y=p.y;return}
+ a[pt.k]=P(p.x-a.x,p.y-a.y);
+ if(smooth)a[pt.k==='i'?'o':'i']=P(a.x-p.x,a.y-p.y);
+}
+const pointAt=l=>{const a=l.pts[pt.i];return pt.k==='p'?a:handles(l).find(h=>h.i===pt.i&&h.k===pt.k)||a};
+
+/* ---------- actions ---------- */
+function deletePoint(){
+ const n=single();if(!n||!pt)return;const l=n.line;
+ if(pt.k!=='p')l.pts[pt.i][pt.k]=null;
+ else if(l.pts.length>2){l.pts.splice(pt.i,1);if(l.pts.length<3)l.closed=false}
+ else return;
+ pt=null;commit();refresh();
+}
+function remove(){
+ for(const n of tops()){const f=find(n.id);f.list.splice(f.i,1)}
+ sel.clear();pt=null;if(!find(cur))cur=null;commit();refresh();
+}
+function addLayer(child){
+ let m=0;walk(n=>{const r=/^Layer (\d+)$/.exec(n.name);if(r)m=Math.max(m,+r[1])});
+ const n=layer('Layer '+(m+1)),f=find([...sel].pop()??cur);
+ if(!f)doc.layers.push(n);else if(child){f.n.kids.push(n);f.n.folded=false}else f.list.splice(f.i+1,0,n);
+ choose(n.id);commit();refresh();
+}
+function tool(t){set.tool=t;start=null;store();refresh()}
+let toastT;function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,5000)}
+const hosted=window.claude?.use?window.claude.use('downloads').catch(()=>null):null;
+async function savePng(){
+ const b=extent(),k=+set.scale;if(!b)return toast('There is nothing to save yet. Draw a line first.');
+ const w=Math.ceil((b[2]-b[0])*k),h=Math.ceil((b[3]-b[1])*k);
+ if(w>16000||h>16000||w*h>1e8)return toast(`The picture would be ${w} × ${h} pixels, which is too large. Choose a smaller size.`);
+ try{
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d',{willReadFrequently:true});g.scale(k,k);g.translate(-b[0],-b[1]);drawAll(g,1/k);
+  // Cut away the empty edge
+  const d=new Uint32Array(g.getImageData(0,0,w,h).data.buffer);let x0=w,y0=h,x1=-1,y1=-1;
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)if(d[i]){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;y1=y}
+  const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,-x0,-y0);
+  const blob=await new Promise(r=>o.toBlob(r,'image/png'));if(!blob)throw Error('the browser made no picture');
+  if(hosted){
+   const s=await hosted;if(!s)return toast('Saving is not available in this view. Open the page itself on claude.ai.');
+   await s.save({filename:'linework.png',data:blob});
+  }else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='linework.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+  toast(`Saved linework.png, ${o.width} × ${o.height} pixels.`);
+ }catch(e){toast('The picture was not saved: '+(e?.message||e))}
+}
+
+/* ---------- panels ---------- */
+const refresh=()=>{buttons();syncStyle();rows();redraw()};
+function buttons(){
+ $('undo').disabled=!at&&!start;$('redo').disabled=at>=hist.length-1;
+ for(const[i,v]of[['tDraw',set.tool==='draw'],['tSel',set.tool==='select'],['mx',set.mx],['my',set.my],['snap',set.snap]])$(i).setAttribute('aria-pressed',!!v);
+ cv.style.cursor=set.tool==='draw'?'crosshair':'default';$('delL').disabled=!sel.size;
+}
+const inputs=[...document.querySelectorAll('[data-k]')];
+function syncStyle(){
+ const t=targets(),n=sel.size===1?find([...sel][0])?.n:null,s=t[0]?.line||set.style;
+ $('what').textContent=n?n.name:t.length?t.length+' lines':'New lines';
+ $('rName').hidden=!n;if(n)$('name').value=n.name;
+ for(const e of inputs)if(e!==document.activeElement||e.type!=='number')e.type==='checkbox'?e.checked=!!s[e.dataset.k]:e.value=s[e.dataset.k];
+ $('gGrad').hidden=!s.grad;$('gBorder').hidden=!(s.border>0);$('gBevel').hidden=!(s.bevel>0);$('gDot').hidden=s.dots==='none';
+ const o=single();$('gLine').hidden=!o;
+ if(o){$('closed').checked=isLoop(o.line);$('closed').disabled=o.line.pts.length<3;$('closed').title=o.line.pts.length<3?'A shape needs at least three points. Double-click the line to add one':'';$('gFill').hidden=!isLoop(o.line)}
+ syncPoint();
+}
+function syncPoint(){
+ const o=single(),on=!!(o&&pt);$('gPt').hidden=$('delPt').hidden=!on;if(!on)return;
+ const p=pointAt(o.line);if(document.activeElement!==$('px'))$('px').value=num(p.x);if(document.activeElement!==$('py'))$('py').value=num(p.y);
+ $('delPt').disabled=pt.k==='p'&&o.line.pts.length<3;$('delPt').textContent=pt.k==='p'?'Delete point':'Reset handle';
+}
+for(const e of inputs){
+ e.addEventListener('input',()=>{
+  let v=e.type==='checkbox'?e.checked:e.value;
+  if(e.type==='number'||e.type==='range'){if(e.value===''||!isFinite(v=+e.value))return;v=Math.max(+e.min,Math.min(+e.max,v))}
+  const k=e.dataset.k;set.style[k]=v;for(const n of targets())n.line[k]=v;
+  syncStyle();redraw();
+ });
+ e.addEventListener('change',()=>{commit();if(e.type==='number')e.blur();refresh()});
+}
+$('name').addEventListener('change',()=>{const n=sel.size===1&&find([...sel][0])?.n,v=$('name').value.trim();if(n&&v)n.name=v;commit();refresh()});
+$('closed').addEventListener('change',()=>{const n=single();if(n)n.line.closed=$('closed').checked;pt=null;commit();refresh()});
+for(const i of['px','py'])$(i).addEventListener('change',()=>{
+ const n=single();if(!n||!pt||$(i).value==='')return syncPoint();
+ const p=pointAt(n.line);movePoint(n.line,i==='px'?P(+$(i).value,p.y):P(p.x,+$(i).value));commit();refresh();
+});
+$('straight').onclick=()=>{const n=single();if(!n)return;for(const p of n.line.pts)p.i=p.o=null;pt=null;commit();refresh()};
+$('delPt').onclick=deletePoint;
+
+const ICON={
+ open:'<path d="M5 8l5 5 5-5"/>',shut:'<path d="M8 5l5 5-5 5"/>',folder:'<path d="M2.5 5h5l2 2h8v9h-15z"/>',
+ eye:'<path d="M2 10c4-6 12-6 16 0-4 6-12 6-16 0z"/><circle cx="10" cy="10" r="2.200"/>',no:'<path d="M2 9c4 5 12 5 16 0M5 12l-1.500 2M10 13v3M15 12l1.500 2"/>'};
+const icon=k=>`<svg viewBox="0 0 20 20">${ICON[k]}</svg>`;
+function rows(){
+ const out=[];
+ (function go(list,depth,off){
+  for(let i=list.length-1;i>=0;i--){
+   const n=list[i],h=off||n.hidden,r=document.createElement('div');
+   r.className='row'+(sel.has(n.id)?' sel':'')+(cur===n.id?' cur':'')+(h?' off':'');r.dataset.id=n.id;r.draggable=editing!==n.id;r.style.paddingLeft=6+depth*16+'px';
+   const f=document.createElement('button');f.dataset.a='fold';f.setAttribute('aria-label',n.folded?'Unfold':'Fold');
+   if(n.kids.length)f.innerHTML=icon(n.folded?'shut':'open');else f.style.visibility='hidden';
+   r.append(f);
+   if(n.line){const s=document.createElement('span');s.className='sw';s.style.background=n.line.grad?`linear-gradient(90deg,${n.line.color},${n.line.color2})`:n.line.color;r.append(s)}
+   else r.insertAdjacentHTML('beforeend',icon('folder'));
+   r.append(editing===n.id?nameInput(n):nameText(n));
+   const e=document.createElement('button');e.dataset.a='eye';e.setAttribute('aria-label',n.hidden?'Show':'Hide');e.innerHTML=icon(n.hidden?'no':'eye');r.append(e);
+   out.push(r);if(!n.folded)go(n.kids,depth+1,h);
+  }
+ })(doc.layers,0,false);
+ $('list').replaceChildren(...out);
+ const c=find(cur);$('in').textContent=c?'New lines go into '+c.n.name:doc.layers.length?'New lines go to the top level':'Draw a line, or make an empty layer';
+ $('list').querySelector('input')?.select();
+}
+function nameText(n){const s=document.createElement('span');s.className='nm';s.textContent=n.name;s.title='Double-click to rename';return s}
+function nameInput(n){
+ const i=document.createElement('input');i.type='text';i.value=n.name;i.setAttribute('aria-label','Layer name');
+ const done=keep=>{if(editing!==n.id)return;editing=null;const v=i.value.trim();if(keep&&v)n.name=v;i.parentNode.draggable=true;i.replaceWith(nameText(n));commit();syncStyle()};
+ i.addEventListener('blur',()=>done(true));
+ i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')done(true);if(e.key==='Escape')done(false)});
+ return i;
+}
+const L=$('list'),rowOf=e=>e.target.closest?.('.row');
+L.addEventListener('click',e=>{
+ const r=rowOf(e);
+ if(!r){sel.clear();cur=null;pt=null;return refresh()}
+ if(e.target.closest('input'))return;
+ const n=find(+r.dataset.id).n,a=e.target.closest('button')?.dataset.a;
+ if(a==='fold')n.folded=!n.folded;
+ else if(a==='eye')n.hidden=!n.hidden;
+ else if(e.detail===2){editing=n.id;return rows()}
+ else choose(n.id,e.shiftKey||e.ctrlKey||e.metaKey);
+ commit();refresh();
+});
+let held=null,drop=null;
+const unmark=()=>{for(const r of L.querySelectorAll('.above,.below,.inside'))r.classList.remove('above','below','inside')};
+L.addEventListener('dragstart',e=>{const r=rowOf(e);if(!r)return;held=+r.dataset.id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',r.dataset.id)});
+L.addEventListener('dragover',e=>{
+ if(held===null)return;unmark();drop=null;const r=rowOf(e);
+ if(!r){e.preventDefault();drop={id:null};return}
+ const id=+r.dataset.id;if(find(id,[find(held).n]))return;
+ e.preventDefault();const b=r.getBoundingClientRect(),y=(e.clientY-b.top)/b.height,w=y<.28?'above':y>.72?'below':'inside';
+ r.classList.add(w);drop={id,w};
+});
+L.addEventListener('drop',e=>{
+ e.preventDefault();if(held===null||!drop)return;
+ const f=find(held);f.list.splice(f.i,1);
+ if(drop.id===null)doc.layers.unshift(f.n);
+ else{const t=find(drop.id);if(drop.w==='inside'){t.n.kids.push(f.n);t.n.folded=false}else t.list.splice(drop.w==='above'?t.i+1:t.i,0,f.n)}
+ choose(f.n.id);commit();refresh();
+});
+L.addEventListener('dragend',()=>{held=drop=null;unmark()});
+
+$('tDraw').onclick=()=>tool('draw');$('tSel').onclick=()=>tool('select');
+$('undo').onclick=()=>go(-1);$('redo').onclick=()=>go(1);
+for(const k of['mx','my','snap'])$(k).onclick=()=>{set[k]=!set[k];store();buttons();redraw()};
+$('grid').value=set.grid;$('grid').addEventListener('change',()=>{set.grid=Math.max(1,Math.min(500,+$('grid').value||20));$('grid').value=set.grid;store();redraw()});
+$('scale').value=set.scale;$('scale').onchange=()=>{set.scale=$('scale').value;store()};
+$('zin').onclick=()=>zoomTo(view.z*1.25);$('zout').onclick=()=>zoomTo(view.z/1.25);$('zoom').onclick=()=>zoomTo(1);$('fit').onclick=fit;
+$('png').onclick=savePng;$('addL').onclick=()=>addLayer(false);$('addC').onclick=()=>addLayer(true);$('delL').onclick=remove;
+
+addEventListener('keydown',e=>{
+ if(mouse&&(e.key==='Shift'||e.key==='Alt')){if(e.key==='Alt')e.preventDefault();mouse[e.key.toLowerCase()]=true;redraw()}
+ const t=e.target;if(t.matches?.('input[type=text],input[type=number]'))return;
+ const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+ if(c&&k==='z'){e.preventDefault();return go(e.shiftKey?1:-1)}
+ if(c&&k==='y'){e.preventDefault();return go(1)}
+ if(c&&k==='a'){e.preventDefault();sel=new Set(doc.layers.map(n=>n.id));pt=null;return refresh()}
+ if(c||e.altKey||drag)return;
+ if(k==='d')return tool('draw');
+ if(k==='v')return tool('select');
+ if(k==='escape'){if(start)start=null;else{sel.clear();pt=null}return refresh()}
+ if(k==='delete'||k==='backspace'){e.preventDefault();const n=single();if(pt&&n&&(pt.k!=='p'||n.line.pts.length>2))return deletePoint();return remove()}
+ const a={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[k];
+ if(a&&sel.size&&!t.matches?.('input,select')){
+  e.preventDefault();const s=set.snap?set.grid:1,n=single();
+  if(n&&pt){const p=pointAt(n.line);movePoint(n.line,P(p.x+a[0]*s,p.y+a[1]*s))}
+  else for(const v of new Set(tops().flatMap(under)))for(const p of v.line.pts){p.x+=a[0]*s;p.y+=a[1]*s}
+  commit();refresh();
+ }
+});
+addEventListener('keyup',e=>{if(mouse&&(e.key==='Shift'||e.key==='Alt')){mouse[e.key.toLowerCase()]=false;redraw()}});
+
+const ro=new ResizeObserver(resize);ro.observe(cv);
+resize();if(extent())fit();refresh();
+}
+</script>
+</body>
+</html>

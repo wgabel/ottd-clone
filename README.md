@@ -499,6 +499,20 @@ godot --path src/Transport.Client.Godot res://ModelsConceptTool.tscn -- --design
 
 Use full paths for both files. Agents build whole models this way with [the skill for the models concept tool](.agents/skills/transport-models-concept-tool/SKILL.md). Numbers have the names and ranges of the sliders in `Concept.cs`, everything left out has its usual value, and `Unit` is the side of the initial cube in metres. Each layer needs its own `Id`.
 
+### Draw linework
+
+The linework tool is a development tool for ornamental lines of the interface, such as art deco frames and dividers. It runs in a browser and the game never reads it. Open `tools/linework/index.html`. The drawing stays in that browser until you clear its data, and there is no other way to save it than as a picture.
+
+1. Take **Draw**. Click where a line starts and click again where it ends. It snaps to the grid, whose size you choose. Hold `Alt` to place freely and `Shift` for steps of 45°.
+2. Take **Select** and click a line. Drag it to move it, drag it with `Ctrl` to copy it and drag its points to change it. The round handles bend it. Hold `Shift` to bend both sides of a point evenly.
+3. Double-click a chosen line to add a point. A line with three or more points can be a **Closed shape** and **Filled**.
+4. **Save PNG** saves everything that is visible with a transparent background, cut to the size of the drawing.
+
+- **Mirror** draws every new line again on the other side of the axis through 0, 0. The images are lines of their own, so a later change to one leaves the others alone.
+- Every line is a layer. New lines go into the current layer, which has a bar in the accent color at its left. Click the empty part of the list to draw at the top level. Drag a layer onto another one to put it inside, and double-click its name to rename it. Layers inside a line or layer move with it.
+- Lines have a color or a gradient of two colors, a thickness, a border, a bevel, end dots and three kinds of ends and corners. A chosen empty layer passes style to all lines in it.
+- Drag the empty grid, or use the right button, to move the view. The wheel zooms. `Ctrl+Z` and `Ctrl+Y` undo and redo, `D` and `V` change tools, the arrow keys nudge and `Delete` deletes.
+
 ## Build around craters
 
 Every new world has the craters of the workshop, close together on old battlefields. Large ones are real hollows with a raised rim. **Track can cross a shallow crater but not a deep one**, because it may lie at most 6 m above the land. Steep walls are rock. Small craters are only painted. The small map shows hollows dark and the terminal shows them as `,`.
