@@ -29,8 +29,16 @@ internal static class RegionLines
         var middles = all.SelectMany(c => new[] { c.X, c.Y, c.Use == CellUse.Rim ? 1f : 0f, 0f }).ToArray();
         Ink.RegionCells(Texture(all.Length, 1, middles));
 
+        var (tiles, frame) = Tiles([.. all.Select(c => new Vector2(c.X, c.Y))], Pitch);
+        Ink.RegionTiles(tiles);
+        Ink.RegionFrame(frame);
+    }
+
+    // Which cells are close to each place on the land: a picture with the numbers of up to four in every tile, and its corner and pitch.
+    public static (ImageTexture Tiles, Vector3 Frame) Tiles(Vector2[] all, int least)
+    {
         float left = all.Min(c => c.X), bottom = all.Min(c => c.Y), size = Math.Max(all.Max(c => c.X) - left, all.Max(c => c.Y) - bottom);
-        float pitch = Math.Max(Pitch, size / MostTiles);
+        float pitch = Math.Max(least, size / MostTiles);
         int side = (int)MathF.Ceiling(size / pitch) + 1;
         // Two distances change by at most twice the way from the middle of a tile.
         double slack = 2 * (pitch * Math.Sqrt(0.5) + Reach);
@@ -39,27 +47,26 @@ internal static class RegionLines
         var away = new double[all.Length];
         for (int t = 0; t < side * side; t++)
         {
-            double x = left + (t % side + 0.5) * pitch, y = bottom + (t / side + 0.5) * pitch, least = double.PositiveInfinity;
+            double x = left + (t % side + 0.5) * pitch, y = bottom + (t / side + 0.5) * pitch, closest = double.PositiveInfinity;
             for (int i = 0; i < all.Length; i++)
             {
                 double dx = all[i].X - x, dy = all[i].Y - y;
-                least = Math.Min(least, away[i] = Math.Sqrt(dx * dx + dy * dy));
+                closest = Math.Min(closest, away[i] = Math.Sqrt(dx * dx + dy * dy));
             }
             // The closest four. More never meet in one tile, because middles are far apart.
             for (int n = 0; n < 4; n++)
             {
                 int next = 0;
                 for (int i = 1; i < all.Length; i++) if (away[i] < away[next]) next = i;
-                if (away[next] > least + slack) break;
+                if (away[next] > closest + slack) break;
                 tiles[t * 4 + n] = next;
                 away[next] = double.PositiveInfinity;
             }
         }
-        Ink.RegionTiles(Texture(side, side, tiles));
-        Ink.RegionFrame(new(left, bottom, pitch));
+        return (Texture(side, side, tiles), new(left, bottom, pitch));
     }
 
-    private static ImageTexture Texture(int width, int height, float[] values)
+    public static ImageTexture Texture(int width, int height, float[] values)
     {
         var bytes = new byte[values.Length * sizeof(float)];
         Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);

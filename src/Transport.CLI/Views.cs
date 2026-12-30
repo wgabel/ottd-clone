@@ -37,10 +37,25 @@ internal static class Views
         var stage = CityRules.Stages[c.Stage];
         bool last = c.Stage + 1 == CityRules.Stages.Length;
         Console.WriteLine($"city=\"{stage.Title}\" at={at.X},{at.Y} people={c.People / 1000} most_ever={c.Top / 1000} never_below={stage.People} level={c.Stage + 1} next_checkpoint={CityRules.NextPeople(c)} progress_percent={(int)(CityRules.Progress(c) * 100)} " +
-            $"supplied_percent={CityRules.Supplied(c) * 100:F0} change_percent_per_day={CityRules.ChangePerDay(c):F2} storages_in_reach={Listed(s.Railway.Storages.Where(s.Railway.InRange).Select(y => $"yard{y.Id}"))}");
+            $"supplied_percent={CityRules.Supplied(c) * 100:F0} change_percent_per_day={CityRules.ChangePerDay(c):F2} fields={Math.Min(CityRules.FieldsOf(c), s.Railway.Industry.Fields!.Homes.Length)} fields_at_checkpoint={CityRules.FieldsNext(c)} reach_m={s.Railway.StorageRange} storages_in_reach={Listed(s.Railway.Storages.Where(s.Railway.InRange).Select(y => $"yard{y.Id}"))}");
         foreach (var (resource, percent) in stage.Needs)
             Console.WriteLine($"needs={resource.Word()} per_day_t={CityRules.TonnesPerDay(c, percent):F1} gets_percent={CityRules.CoverOf(c, resource) * 100:F0}");
         if (!last) Console.WriteLine($"next=\"{CityRules.Stages[c.Stage + 1].Title}\" needs={Listed(CityRules.Stages[c.Stage + 1].Needs.Select(n => n.Resource.Word()))} waits_for={Listed(CityRules.Blocking(c).Select(r => r.Word()))}");
+    }
+
+    // The land of the city in the order in which it grows. A park follows the houses of its district.
+    internal static void CityFields(Session s)
+    {
+        if (s.Railway.Industry is not { City: { } c, Fields: { } fields }) { Console.WriteLine("city=none"); return; }
+        int own = CityRules.FieldsOf(c), next = CityRules.FieldsNext(c);
+        bool filling = c.People % (CityRules.InField * 1000L) != 0;
+        for (int i = 0; i < fields.Homes.Length; i++)
+        {
+            var f = fields.Homes[i];
+            Console.WriteLine($"field={i + 1} at={f.X},{f.Y} district={f.District + 1} kind={Transport.World.CityFields.KindOf(f.District)} state={(i == own - 1 && filling ? "filling" : i < own ? "city" : i < next ? "checkpoint" : "later")}");
+        }
+        foreach (var f in fields.Parks) Console.WriteLine($"park at={f.X},{f.Y} district={f.District + 1}");
+        if (fields.Homes.Length < CityRules.MostPeople / CityRules.InField) Console.WriteLine($"no_more_land=true fields={fields.Homes.Length}");
     }
 
     // Every cell with the place that stands in it.

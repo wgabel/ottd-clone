@@ -674,6 +674,54 @@ float bordered() {
 	return pixels;
 }
 
+// Lines around the fields of a city, see FieldLines.cs. They hide in close views. Tiles and cells are as for regions, but a cell
+// holds what becomes of it: 0 for land that the city leaves alone, 1 for its own, 2 for what it takes before its next checkpoint,
+// 3 for the district that grows now and 4 for a park.
+uniform vec3 field_frame = vec3(0.0);
+uniform sampler2D field_tiles : repeat_disable, filter_nearest;
+uniform sampler2D field_cells : repeat_disable, filter_nearest;
+const vec3 FIELD_GROWING = vec3(0.98, 0.82, 0.36), FIELD_PARK = vec3(0.56, 0.74, 0.46);
+// Half of the width in pixels on a screen 1080 pixels high, how much of the land lines cover, and how much a tint covers.
+const float FIELD_HALF = 0.8, FIELD_COVER = 0.34, FIELD_BOLD = 1.7, FIELD_STRONG = 0.75, FIELD_TINT = 0.16;
+
+// The color of a line or tint here and how much of the land it covers.
+vec4 fielded(float metres, float screen) {
+	vec2 spot = at.xz, right = dFdx(spot), down = dFdy(spot);
+	float sharp = max(1.0, screen / 1080.0), seen = smoothstep(0.35, 0.8, metres * sharp);
+	if (field_frame.z <= 0.0 || seen <= 0.0) return vec4(0.0);
+	ivec2 tile = ivec2(floor((spot - field_frame.xy) / field_frame.z));
+	if (any(lessThan(tile, ivec2(0))) || any(greaterThanEqual(tile, textureSize(field_tiles, 0)))) return vec4(0.0);
+	vec4 close = texelFetch(field_tiles, tile, 0);
+	vec4 cells[4];
+	int count = 0, own = 0;
+	float least = 0.0;
+	for (int i = 0; i < 4; i++) {
+		if (close[i] < 0.0) break;
+		cells[i] = texelFetch(field_cells, ivec2(int(close[i] + 0.5), 0), 0);
+		float away = distance(cells[i].xy, spot);
+		if (i == 0 || away < least) {
+			least = away;
+			own = i;
+		}
+		count++;
+	}
+	if (count == 0) return vec4(0.0);
+	int use = int(cells[own].z + 0.5);
+	vec4 found = use == 3 ? vec4(FIELD_GROWING, FIELD_TINT) : use == 4 ? vec4(FIELD_PARK, FIELD_TINT) : vec4(0.0);
+	for (int i = 0; i < count; i++) {
+		if (i == own) continue;
+		int other = int(cells[i].z + 0.5);
+		if (use == 0 && other == 0) continue;
+		// The stronger of both fields decides how their line looks.
+		bool bold = use == 3 || other == 3, park = !bold && (use == 4 || other == 4);
+		vec2 way = normalize(cells[i].xy - cells[own].xy);
+		float pixels = dot((cells[i].xy + cells[own].xy) * 0.5 - spot, way) / max(length(vec2(dot(right, way), dot(down, way))), 0.00001);
+		float line = clamp((bold ? FIELD_BOLD : FIELD_HALF) * sharp - pixels + 0.5, 0.0, 1.0) * (bold ? FIELD_STRONG : FIELD_COVER);
+		if (line > found.a) found = vec4(bold ? FIELD_GROWING : park ? FIELD_PARK : REGION_LINE, line);
+	}
+	return vec4(found.rgb, found.a * seen);
+}
+
 // The grid that new track can snap to, while the player lays track. Metres between its lines, and 0 hides it. Every tenth line is
 // stronger. Lines lie on the land and are equally wide everywhere on the screen, like contour lines.
 uniform float grid_step = 0.0;
@@ -818,6 +866,10 @@ void fragment() {
 		shade = mix(shade, pale, line);
 	}
 	if (regions && !planned) {
+		vec4 field = fielded(metres, VIEWPORT_SIZE.y);
+		vec3 tint = linear(field.rgb);
+		lit = mix(lit, tint, field.a);
+		shade = mix(shade, tint, field.a);
 		// A wide pale line that the land shows through. It crosses rock and water as well.
 		float line = clamp(REGION_HALF * max(1.0, VIEWPORT_SIZE.y / 1080.0) - bordered() + 0.5, 0.0, 1.0) * REGION_COVER;
 		vec3 pale = linear(REGION_LINE);

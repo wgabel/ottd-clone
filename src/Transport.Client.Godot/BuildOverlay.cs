@@ -87,13 +87,13 @@ public partial class BuildOverlay : Node2D
     }
     // How far from its middle the city takes goods out of storages.
     private Vector3[]? reach;
-    private Relief? reached;
+    private (Relief? Land, int Range) reached;
     public void Reach(Railway? railway)
     {
         if (railway?.Industry.CityPlace is not { } city) { reach = null; return; }
-        if (reach != null && ReferenceEquals(reached, railway.Land)) return;
-        reached = railway.Land;
-        reach = [.. Enumerable.Range(0, 181).Select(i => (X: city.X + Railway.StorageRange * Math.Cos(i * Math.Tau / 180), Y: city.Y + Railway.StorageRange * Math.Sin(i * Math.Tau / 180)))
+        if (reach != null && reached == (railway.Land, railway.StorageRange)) return;
+        reached = (railway.Land, railway.StorageRange);
+        reach = [.. Enumerable.Range(0, 181).Select(i => (X: city.X + railway.StorageRange * Math.Cos(i * Math.Tau / 180), Y: city.Y + railway.StorageRange * Math.Sin(i * Math.Tau / 180)))
             .Select(p => Lift(new(p.X, p.Y, 0), railway.Land.At(p.X, p.Y).Height))];
     }
 

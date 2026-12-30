@@ -49,7 +49,7 @@ A [freight yard](#freight-yards) on the ground of a place loads and unloads ther
 
 ### The city
 
-The city takes what it needs from storages within 800 m of its middle. Click it, or the round plate at the top of the screen, to see what it gets.
+The city takes what it needs from storages within 800 m of its middle. That grows to 1,000 m at 1,000 people and to 1,400 m at 5,000. Click it, or the round plate at the top of the screen, to see what it gets.
 
 | People | It needs | Tonnes a day, all goods together |
 | --- | --- | --- |
@@ -237,6 +237,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `road list` | List the [old roads](docs/GAME_DESIGN.md#old-roads) with their ends, length and condition. |
 | `debug goods` | Only for testing: put 100 t of every resource into your first storage. The **Test** button in the bar at the top does the same. |
 | `cell list` | Show all cells of the world with their corners. |
+| `city fields` | List the land that the city takes as it grows, its districts and its parks. |
 | `place list` | Show what every place makes and takes, what lies there and why it stands there. |
 | `city show` | Show the people of the city, what it needs and gets, and what the next checkpoint waits for. |
 | `engine list` | Show the locomotives with their power, speed, price and the people they need. |

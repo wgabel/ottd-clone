@@ -11,7 +11,9 @@ public sealed partial class Railway
 {
     // Parts of one unit of energy, which is a tonne of coal.
     private const long Unit = Industry.Tonne;
-    public const int StoragePrice = 200, StorageHolds = 1000, StorageRange = 800;
+    public const int StoragePrice = 200, StorageHolds = 1000;
+    // Metres from the middle of the city within which it takes goods out of storages. It grows with every checkpoint.
+    public int StorageRange => City.Stages[Industry.City?.Stage ?? 0].Reach;
     // Tenths of energy that a kilometre of track uses in a day.
     public const int TrackTenths = 2;
     // Track may lie this far from the land for nothing. Every further metre makes it count as so many percent more track.

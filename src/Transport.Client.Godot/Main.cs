@@ -417,7 +417,7 @@ public partial class Main : Node3D
         // A game that was just opened tells nothing.
         if (!ReferenceEquals(before.Game, game) || before.Stage == stage) return;
         var (last, now) = (City.Stages[before.Stage], City.Stages[stage]);
-        Tell($"{now.People:N0} people! The city is now a {now.Title.ToLowerInvariant()} and needs {string.Join(" and ", now.Needs.Where(n => last.Needs.All(o => o.Resource != n.Resource)).Select(n => n.Resource.Name()))} too");
+        Tell($"{now.People:N0} people! The city is now a {now.Title.ToLowerInvariant()} and needs {string.Join(" and ", now.Needs.Where(n => last.Needs.All(o => o.Resource != n.Resource)).Select(n => n.Resource.Name()))} too. It now takes goods from storages within {now.Reach:N0} m");
     }
 
     private void Tell(string message)

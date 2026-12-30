@@ -24,7 +24,8 @@ public enum PlaceWork { Working, Full, Missing }
 public sealed record CityState(long People, long Top, int Stage, ImmutableArray<long> Cover);
 
 // A checkpoint of the city. Percent are shares of all the goods that people need.
-public sealed record CityStage(int People, string Title, ImmutableArray<(Resource Resource, int Percent)> Needs);
+// Reach is how many metres from its middle it takes goods out of storages.
+public sealed record CityStage(int People, string Title, int Reach, ImmutableArray<(Resource Resource, int Percent)> Needs);
 
 public sealed record IndustryState(ImmutableArray<ActorState> Actors, CityState? City);
 
@@ -72,6 +73,9 @@ public sealed class Industry
     public ImmutableArray<ActorState> Actors => [.. actors];
     public CityState? City { get; internal set; }
     public ActorState? CityPlace => actors.Find(a => a.Kind == ActorKind.City);
+    // The land that the city takes as it grows, or null without a city. It follows from the seed and the natural land.
+    private CityFields? fields;
+    public CityFields? Fields => fields ??= CityPlace is { } at ? new(seed, land, at.X, at.Y, actors.Where(a => a.Id != at.Id).Select(GroundOf), Simulation.City.MostPeople / Simulation.City.InField) : null;
 
     internal Industry(uint seed, Relief land) => (this.seed, this.land) = (seed, land);
 
@@ -81,6 +85,7 @@ public sealed class Industry
         this.land = land;
         actors.Clear();
         grounds.Clear();
+        fields = null;
         actors.AddRange(places);
         City = new(Simulation.City.Stages[0].People * 1000L, Simulation.City.Stages[0].People * 1000L, 0, [.. Resources.Select(_ => 0L)]);
     }

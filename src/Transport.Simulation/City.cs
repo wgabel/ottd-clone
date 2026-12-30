@@ -17,10 +17,16 @@ public static class City
 
     public static readonly ImmutableArray<CityStage> Stages =
     [
-        new(200, "Village", [(Resource.Food, 100)]),
-        new(1000, "Town", [(Resource.Food, 60), (Resource.Lumber, 20), (Resource.Bricks, 20)]),
-        new(5000, "Industrial town", [(Resource.Food, 45), (Resource.Lumber, 15), (Resource.Bricks, 15), (Resource.Steel, 25)])
+        new(200, "Village", 800, [(Resource.Food, 100)]),
+        new(1000, "Town", 1000, [(Resource.Food, 60), (Resource.Lumber, 20), (Resource.Bricks, 20)]),
+        new(5000, "Industrial town", 1400, [(Resource.Food, 45), (Resource.Lumber, 15), (Resource.Bricks, 15), (Resource.Steel, 25)])
     ];
+
+    // People in a full field, see CityFields.cs. The last field that the city has begun fills while it grows.
+    public const int InField = 200;
+    public static int FieldsOf(CityState city) => (int)((city.People + InField * 1000L - 1) / (InField * 1000L));
+    // Fields that the city has at its next checkpoint, or at its largest size.
+    public static int FieldsNext(CityState city) => NextPeople(city) / InField;
 
     // Tonnes of all goods together that so many people need in a day. Between two entries it follows a straight line.
     private static readonly (int People, int Tonnes)[] Needs = [(200, 15), (1000, 50), (5000, 200), (MostPeople, 500)];

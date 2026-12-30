@@ -183,6 +183,15 @@ Approved by the owner on 2026-12-28, who gave a picture of Humankind as the exam
 - They are pale cream, the same in light and shade. Unlike contour lines they also cross rock, water, cuttings and banks. Track, trains and signals lie over them.
 - They are on at the start. `F12` and the options switch them. `bordered` in `ground.gdshader` draws them and `RegionLines.cs` tells it where cells are.
 
+### Fields of the city
+
+Approved by the owner on 2026-12-30. The strength and colors are a first version that the owner has not seen yet.
+
+- Thin pale lines run around the [fields](GAME_DESIGN.md#land-of-the-city) of the city and around those it takes before its next checkpoint.
+- The fields of the district that grows now have a bold yellow outline and a weak yellow tint. Parks have a weak muted green, never the pure green of signals.
+- Lines show in wide views and fade when the player zooms in. `F12` switches them together with [region lines](#region-lines).
+- `FieldLines.cs` says what becomes of each field and `fielded` in `ground.gdshader` draws it.
+
 ### Lakes and swamps
 
 ![Lakes in the comic look](lakes.jpg)

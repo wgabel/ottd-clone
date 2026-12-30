@@ -650,6 +650,37 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 - About a quarter of the trees and plants on it are left.
 - Grounds never meet, because places are at least 800 m apart.
 
+### Land of the city
+
+Approved by the owner on 2026-12-30 with three pictures of a study made outside the game. All numbers may be tuned after playtests.
+
+| Field | |
+| --- | --- |
+| Name | Land of the city |
+| Part of | Actor, only the city |
+| Purpose | Make the city really grow, and show where it will grow |
+| Is | Fields around the city that it takes one after another |
+| Begins | With the world, from its seed, the natural land and the places |
+| Has | Nothing that is saved. The number of people says how many fields are taken |
+| Changes | Nothing. It is only a look so far |
+| Player | Sees where the city will grow and builds anywhere on it, as before |
+| Ends | With the city |
+
+- **A field holds 200 people** and is about 155 m wide. Fields are uneven, like the large cells of the map. 20,000 people need 100 of them, which is about 2 km across.
+- **Five fields make a district** of 1,000 people. The village is the first field of the centre.
+- A new district begins right beside the city. It takes the closest land, but land that is hard to cross seems farther away, so the city gets arms and bays.
+- **Each district after the centre leaves a park beside it.** No houses ever stand there.
+- Fields leave out rock, water and the ground of other places. They can cross the sides of the large cells.
+- A district has one main kind: centre, old town, brick quarter, garden suburb, industry or flats. The game chooses them in a fixed order. Industry is the first one that begins at 5,000 people. It makes and needs nothing.
+- If the city shrinks, it gives up its last fields first.
+- [Lines on the land](VISUAL_STYLE.md#fields-of-the-city) show all of this.
+
+Next step, approved together with this: buildings in the fields. The centre has the tallest ones, crooked towers of stacked boxes up to 250 m high, and grows upwards with the whole city. Joined houses, long tenements, flats, halls with chimneys and garden houses belong to the other kinds. About a quarter to a third of the blocks in a district come from other kinds or are small green squares. Buildings are about 70% as large as today. Main roads join the districts. Buildings make room for track and may hide trains.
+
+Not included: districts that make or need goods, more than 20,000 people, a choice of districts by the player and losing people to track.
+
+Chosen while building, for the owner to review: a city without enough free land keeps the fields it has, and further people need none.
+
 ### Old roads
 
 Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
@@ -712,13 +743,13 @@ Approved by the project owner on 2026-12-29 and implemented as [sprint 4](ROADMA
 
 **Storages.** A [freight yard](#freight-yards) on the ground of a place only loads and unloads there and is free. Anywhere else, also on the ground of the city, it is a storage. That costs 200 energy and holds up to 1,000 t of every good.
 
-**The city** takes what it needs from storages within 800 m of its middle, each good from the one that has the most.
+**The city** takes what it needs from storages in its reach, each good from the one that has the most. The reach is measured from the middle of the city and grows at each checkpoint, by a decision of the owner on 2026-12-30.
 
-| Checkpoint | People | Needs |
-| --- | ---: | --- |
-| Village | 200 | 100% food |
-| Town | 1,000 | 60% food, 20% lumber, 20% bricks |
-| Industrial town | 5,000 | 45% food, 15% lumber, 15% bricks, 25% steel |
+| Checkpoint | People | Reach | Needs |
+| --- | ---: | ---: | --- |
+| Village | 200 | 800 m | 100% food |
+| Town | 1,000 | 1,000 m | 60% food, 20% lumber, 20% bricks |
+| Industrial town | 5,000 | 1,400 m | 45% food, 15% lumber, 15% bricks, 25% steel |
 
 - All needs together are 15, 50, 200 and 500 t a day for 200, 1,000, 5,000 and 20,000 people.
 - The city grows if it gets more than 70% of everything together, by up to 5% a day, and shrinks by up to 3% a day if it gets less. Supplies are averaged over 5 days.

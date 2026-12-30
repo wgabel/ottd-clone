@@ -169,11 +169,13 @@ internal partial class Inspector : PopupWindow
         (Title, Image) = (stage.Title, "city");
         Live("People", () => $"{City().People / 1000:N0}");
         Live("Change in a day", () => $"{Transport.Simulation.City.ChangePerDay(City()):+0.0;\u22120.0;0}%");
+        if (railway.Industry.Fields is { } fields)
+            Live("Fields", () => $"{Math.Min(Transport.Simulation.City.FieldsOf(City()), fields.Homes.Length)}");
         Live("Gets of all it needs", () => $"{Transport.Simulation.City.Supplied(City()) * 100:F0}%");
         Body.AddChild(Ui.Rule());
         foreach (var (resource, percent) in stage.Needs)
         {
-            string hint = $"The city takes it from storages within {Railway.StorageRange} m of its middle. The bar shows the last {Transport.Simulation.City.Days} days";
+            string hint = $"The city takes it from storages within {railway.StorageRange} m of its middle. The bar shows the last {Transport.Simulation.City.Days} days";
             Gauge(resource, 100, hint, _ => $"{Transport.Simulation.City.CoverOf(City(), resource) * 100:F0}%", _ => $"{Transport.Simulation.City.TonnesPerDay(City(), percent):0.#} t/day",
                 _ => Transport.Simulation.City.CoverOf(City(), resource) * 100);
         }
@@ -239,7 +241,7 @@ internal partial class Inspector : PopupWindow
         Body.AddChild(Ui.Label(Ui.Note, tracks));
         if (place != null) Button(Row(), $"Open the {place.Kind.Title().ToLowerInvariant()}", "Show what the place makes and needs", () => Choose(null, null, place.Id));
         else if (railway.Rules.Industry)
-            Body.AddChild(Ui.Label(Ui.Note, railway.InRange(yard) ? "The city takes what it needs from here" : $"Too far from the city, which takes goods only within {Railway.StorageRange} m"));
+            Body.AddChild(Ui.Label(Ui.Note, railway.InRange(yard) ? "The city takes what it needs from here" : $"Too far from the city, which takes goods only within {railway.StorageRange} m"));
         if (goods.All(t => t == 0)) { status.Text = "Empty"; return; }
         status.Hide();
         foreach (var r in Industry.Resources)

@@ -162,6 +162,7 @@ internal sealed class CommandLine
             case ["road", "list"]: Views.Roads(game); return;
             case ["place", "list"]: Views.Places(game); return;
             case ["city", "show"]: Views.City(game); return;
+            case ["city", "fields"]: Views.CityFields(game); return;
             case ["cell", "list"]: Views.Cells(game); return;
             case ["engine", "list"]: Views.Engines(game); return;
             case ["track", "check", var x, var y]: Views.Removal(game, game.Railway.PreviewRemoval(Point(x, y))); return;
