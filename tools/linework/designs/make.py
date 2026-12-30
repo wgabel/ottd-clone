@@ -201,6 +201,36 @@ def frame():
     save("window-frame", group("Border", notched("Outer", 0, 22), notched("Inner", 7, 23, width=1)), both(corner), both(bottom), top, foot)
 
 
+def goods(kind, x, y):
+    """A small picture of a good, about 16 units wide."""
+    def at(*pts):
+        return [(x + a, y + b) for a, b in pts]
+
+    def full(name, *pts, color=LIGHT):
+        return solid(name, *at(*pts), color=color, join="round")
+
+    def box(name, a, b, w, h, color=LIGHT):
+        return full(name, (a, b), (a + w, b), (a + w, b + h), (a, b + h), color=color)
+
+    parts = {
+        "Food": lambda: [line("Stalk", *at((0, 8), (0, -4)), width=1.5, color=LIGHT), full("Tip", (0, -9), (2, -6), (0, -3), (-2, -6)),
+                         *[full(f"Grain {k}{s}", (s * 1, b), (s * 5.5, b - 4.5), (s * 5, b - .5), (s * 1, b + 3)) for k, b in enumerate([-2, 2.5]) for s in (-1, 1)]],
+        "Lumber": lambda: [c for k, (a, b) in enumerate([(-4.4, 3.4), (4.4, 3.4), (0, -4.2)])
+                           for c in (circle(f"Log {k + 1}", x + a, y + b, 3.7, width=1.5, color=LIGHT), circle(f"Heart {k + 1}", x + a, y + b, 1, fill=True, width=.5, color=LIGHT))],
+        "Clay": lambda: [full("Top layer", (-3, -5), (3, -5), (5, -1.5), (-5, -1.5)), full("Middle layer", (-5.8, 0), (5.8, 0), (7.2, 3), (-7.2, 3), color=COPPER),
+                         full("Bottom layer", (-7.8, 4.5), (7.8, 4.5), (8.6, 7), (-8.6, 7))],
+        "Coal": lambda: [shape("Lump", *at((-7, 1), (-4, -6), (3, -7), (8, -1), (5, 6), (-4, 7)), width=1.5, color=LIGHT, join="round"),
+                         full("Lit face", (-4, -6), (3, -7), (1, -1), (-7, 1)), line("Edge 1", *at((1, -1), (8, -1)), width=1, color=LIGHT), line("Edge 2", *at((1, -1), (-4, 7)), width=1, color=LIGHT)],
+        "Iron": lambda: [full("Middle crystal", (-2.5, 7), (-2.5, -5), (0, -9), (2.5, -5), (2.5, 7)),
+                         *[full(f"Crystal {s}", (s * 4, 7), (s * 4, -1), (s * 6.5, -3.5), (s * 8.5, 0), (s * 7, 7), color=COPPER) for s in (-1, 1)]],
+        "Bricks": lambda: [box("Brick 1", -7.5, -6.5, 7, 3.5), box("Brick 2", 1, -6.5, 6.5, 3.5, COPPER), box("Brick 3", -7.5, -1.5, 3, 3.5, COPPER),
+                           box("Brick 4", -3, -1.5, 6.5, 3.5), box("Brick 5", 5, -1.5, 2.5, 3.5, COPPER), box("Brick 6", -7.5, 3.5, 7, 3.5, COPPER), box("Brick 7", 1, 3.5, 6.5, 3.5)],
+        "Steel": lambda: [full("Beam", (-7, -7), (7, -7), (7, -4), (2, -3), (2, 3), (7, 4), (7, 7), (-7, 7), (-7, 4), (-2, 3), (-2, -3), (-7, -4))],
+        "Energy": lambda: [full("Bolt", (2, -9), (-5.5, 1.5), (-.5, 1.5), (-2, 9), (5.5, -2), (.5, -2))],
+    }
+    return group(kind, *parts[kind]())
+
+
 def city():
     """The city at the top of the screen. The game would write its name on the plate and its level under it.
 
@@ -236,7 +266,17 @@ def city():
                  line("Upper rail", (128, m - 8), (176, m - 8), dots="end", dot=4, width=1), line("Lower rail", (128, m + 8), (176, m + 8), dots="end", dot=4, width=1),
                  solid("Diamond", *diamond(146, m, 5, 5)),
                  line("Bow", *arc(0, 0, orbit, 90 - 17 * 2 - 7, 12), dots="end", dot=5, width=1.5))
-    save("city-indicator", both(side), progress, group("Medallion", disc, rays, skyline), name, group("Levels", *beads))
+    # The bars with goods, behind the disc. The game writes the amount to the right of each picture
+    high, low, start, end = -60, -34, 64, 414
+    middle = (high + low) / 2
+    rail = group("Goods bar", shape("Bar", (0, high), (end, high), (end + 13, middle), (end, low), (0, low), fill=True, fcolor=plate, width=1.5),
+                 line("Bar line", (end - 1, high + 4), (end + 7.5, middle), (end - 1, low - 4), width=1, color=dim),
+                 solid("Bar tip", *diamond(end + 20, middle, 4, 4)))
+    left = group("Basic goods", *[goods(k, -end + 70 * n + 14, middle) for n, k in enumerate(["Food", "Lumber", "Clay", "Coal", "Iron"])],
+                 *[line(f"Divider {n}", (-end + 70 * n, high + 6), (-end + 70 * n, low - 6), width=1, color=dim) for n in range(1, 5)])
+    right = group("Made goods and energy", *[goods(k, start + x + 14, middle) for k, x in (("Bricks", 6), ("Steel", 98), ("Energy", 190))],
+                  *[line(f"Divider {n + 1}", (start + x, high + 6), (start + x, low - 6), width=1, color=dim) for n, x in enumerate((92, 184))])
+    save("city-indicator", both(rail), left, right, both(side), progress, group("Medallion", disc, rays, skyline), name, group("Levels", *beads))
 
 
 for design in (fan, hexagon, sunrise, chevron, frame, city):
