@@ -39,7 +39,7 @@ internal partial class GameBar : SlideBar
     public static string Title(Tool tool) => Of(tool).Name;
     private static (Tool Tool, Picture Icon, string Name, string Key, string Hint) Of(Tool tool) => Tools.First(t => t.Tool == tool);
 
-    public event Action? UndoRequested, MapRequested, HomeRequested, DoubleToggled;
+    public event Action? UndoRequested, MapRequested, HomeRequested, DoubleToggled, GridToggled, SnapToggled;
     // How wide the brush for land is, in metres.
     public event Action<int>? BrushChosen;
     // Whether the next signal is a path signal.
@@ -67,6 +67,8 @@ internal partial class GameBar : SlideBar
         Large(Picture.Track, "Track", Of(Tool.Track).Hint, () => ToolChosen?.Invoke(Tool.Track));
         foreach (var (way, icon, name, hint) in Ways) Add(track, icon, name, "", hint, () => LayingChosen?.Invoke(way), true);
         Add(track, Picture.Double, "Double", "", "Two tracks at once, straight or in a bend\nThe second runs on the left, so that trains can keep right.\nPlace one-way signals to make them do it", () => DoubleToggled?.Invoke(), true);
+        Add(track, Picture.Grid, "Grid", "F3", "Show the grid while you lay track (F3)\nIt only helps to see. Snapping works without it too", () => GridToggled?.Invoke(), true);
+        Add(track, Picture.Snap, "Snap", "F4", "Keep new track on the grid (F4)\nStraight track and bends run along the grid or diagonally, and free track goes from point to point.\nPlaces on other track come first", () => SnapToggled?.Invoke(), true);
         AddTool(track, Tool.Remove);
         Add(track, Picture.Undo, "Undo", "Z", "Undo (Z)\nRemoves the latest track", () => UndoRequested?.Invoke(), true);
 
@@ -111,7 +113,7 @@ internal partial class GameBar : SlideBar
         }
     }
 
-    public void Display(Tool? tool, Laying laying, bool twice, bool paths, int brush, bool full, bool undo, IReadOnlyList<TrainView> all)
+    public void Display(Tool? tool, Laying laying, bool twice, bool gridded, bool snapping, bool paths, int brush, bool full, bool undo, IReadOnlyList<TrainView> all)
     {
         if (tool != held)
         {
@@ -129,6 +131,8 @@ internal partial class GameBar : SlideBar
         // Only straight and curved track can be double.
         bool pairs = laying is Laying.Straight or Laying.Curved;
         this[Picture.Double].Lit = twice && pairs && tool == Tool.Track;
+        this[Picture.Grid].Lit = gridded;
+        this[Picture.Snap].Lit = snapping;
         if (this[Picture.Double].Disabled == pairs)
         {
             this[Picture.Double].Disabled = !pairs;

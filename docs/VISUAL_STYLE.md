@@ -124,6 +124,14 @@ Approved by the owner on 2026-12-26.
 - Wide views lose the thin lines first. Thin lines also fade where they would run into each other.
 - They show only while the player holds a tool, and in workshops. The owner approved this on 2026-12-28. The options also keep them on or off. `contoured` in `ground.gdshader` draws them from the height of the land.
 
+### Grid for track
+
+Approved by the owner on 2026-12-30, as thin and quiet lines every 10 m and stronger ones every 100 m.
+
+- It shows only while the player holds the track tool. `F3` and the list of the tool switch it.
+- Lines follow the relief of the land and are always equally wide on the screen. They are pale, unlike the gray contour lines, and thinner than region lines. Both kinds fade before they run into each other.
+- The strength and color are a first version that the owner has not seen yet. `gridded` in `ground.gdshader` draws them.
+
 ### Chevrons on track
 
 Approved by the owner on 2026-12-29, who gave a picture of the shape.

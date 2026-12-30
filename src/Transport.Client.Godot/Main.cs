@@ -45,6 +45,8 @@ public partial class Main : Node3D
     private Laying laying = Laying.Free;
     // Whether straight and curved track comes in pairs.
     private bool twice;
+    // Whether new track in open ground keeps to the grid, and whether the grid shows while the player lays track.
+    private bool snapping = true, gridded = true;
     // Whether the tool for signals places path signals.
     private bool paths;
     private Vector2? lastCursor;
@@ -173,6 +175,8 @@ public partial class Main : Node3D
         bar.ToolChosen += Hold;
         bar.LayingChosen += Lay;
         bar.DoubleToggled += () => { twice = !twice; Lay(laying, this.corner); };
+        bar.GridToggled += ToggleGrid;
+        bar.SnapToggled += ToggleSnapping;
         bar.PathsChosen += chosen => { (paths, lastCursor) = (chosen, null); Refresh(); };
         bar.UndoRequested += Undo;
         bar.BrushChosen += size => { brush = size; lastCursor = null; };
@@ -348,7 +352,7 @@ public partial class Main : Node3D
         minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(p => Ground(p, 0, true)).Select(p => new Vector2(p.X, p.Z))]);
         minimap.Avoid(bar);
         scale.Display(zoom / size.Y);
-        bar.Display(tool, laying, twice, paths, brush, Full, railway.Tracks.Length > 0, trains);
+        bar.Display(tool, laying, twice, gridded, snapping, paths, brush, Full, railway.Tracks.Length > 0, trains);
         upper.Display(railway, game.Tick, paused, speed);
         optionPanel.Display();
         if (!building) ShowStatus();
@@ -613,12 +617,12 @@ public partial class Main : Node3D
     };
 
     private Proposal Guided(BuildPoint from, BuildPoint to) =>
-        laying == Laying.Straight ? railway.PreviewStraight(from, to) : railway.PreviewCurve(from, corner!.Value, to);
+        laying == Laying.Straight ? railway.PreviewStraight(from, to, snapping) : railway.PreviewCurve(from, corner!.Value, to, snapping);
 
     private string PreviewGuided(BuildPoint point, Vector2 pixel)
     {
         (RailPose, double) At(RailPose p) => (p, railway.Land.At(p.X, p.Y).Height);
-        var guide = railway.Aim(anchor ?? point, corner ?? point, laying == Laying.Curved && corner != null ? point : null);
+        var guide = railway.Aim(anchor ?? point, corner ?? point, laying == Laying.Curved && corner != null ? point : null, snapping);
         var start = guide.At is { } place ? On(place) : At(guide.Start);
         if (anchor is not { } from)
         {
@@ -630,9 +634,9 @@ public partial class Main : Node3D
         if (laying == Laying.Curved && corner == null)
         {
             overlay.ShowProposal(camera, railway, start, null, pixel, true, guide.At != null);
-            return $"{guide.First} m   /   Click to fix the first line. The track leaves along it";
+            return $"{guide.First:0.#} m   /   Click to fix the first line. The track leaves along it";
         }
-        string lines = laying == Laying.Straight ? $"{guide.First} m" : $"{guide.First} m, then {guide.Second} m";
+        string lines = laying == Laying.Straight ? $"{guide.First:0.#} m" : $"{guide.First:0.#} m, then {guide.Second:0.#} m";
         if (twice)
         {
             var pair = Pair(from, point);
@@ -645,16 +649,16 @@ public partial class Main : Node3D
         string radius = plan.Radii is not { } r ? "" : r.Most - r.Least < 0.5 ? $"   /   Circle of {r.Least:F0} m" : $"   /   Radius {r.Least:F0} to {r.Most:F0} m";
         return $"{lines}{(plan.Error is { } error ? $"   /   {error}" : $"{radius}{Climb(plan)}{InYards(plan)}{(plan.End != null ? "   /   Joins track" : "")}   /   Click to place")}";
 
-        (RailPose, double)[] Line(RailPose a, RailPose b, int length)
+        (RailPose, double)[] Line(RailPose a, RailPose b, double length)
         {
             // More steps than the screen can show would only cost time.
-            int steps = Math.Clamp(length / railway.Rules.Step, 1, 400);
+            int steps = (int)Math.Clamp(length / railway.Rules.Step, 1, 400);
             return [.. Enumerable.Range(0, steps + 1).Select(i => At(new(a.X + (b.X - a.X) * i / steps, a.Y + (b.Y - a.Y) * i / steps, a.Angle)))];
         }
     }
 
     private Plan Pair(BuildPoint from, BuildPoint to) =>
-        laying == Laying.Straight ? railway.PlanDoubleStraight(from, to) : railway.PlanDoubleCurve(from, corner!.Value, to);
+        laying == Laying.Straight ? railway.PlanDoubleStraight(from, to, snapping) : railway.PlanDoubleCurve(from, corner!.Value, to, snapping);
 
     private string PreviewBeside(BuildPoint point, Vector2 pixel)
     {
@@ -689,10 +693,12 @@ public partial class Main : Node3D
     // The next piece goes on where this one ends.
     private void ClickTrack(BuildPoint point)
     {
+        if (laying == Laying.Free && snapping) point = railway.OnGrid(point);
+        string[] grid = snapping ? ["--grid"] : [];
         if (anchor is not { } from) { anchor = point; return; }
         if (laying == Laying.Free)
         {
-            if (Apply("track", "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}")) anchor = point;
+            if (Apply(["track", "build", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}", .. grid])) anchor = point;
             return;
         }
         if (laying == Laying.Beside)
@@ -708,14 +714,14 @@ public partial class Main : Node3D
         }
         if (laying == Laying.Circle)
         {
-            if (Apply("track", "circle", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}")) anchor = null;
+            if (Apply(["track", "circle", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}", .. grid])) anchor = null;
             return;
         }
         if (laying == Laying.Curved && corner == null) { corner = point; return; }
         var end = Guided(from, point).Path is { } path ? path.PointAt(path.LengthMm) : new(0, 0, 0);
         string[] order = corner is { } c ? ["curve", $"{from.X}", $"{from.Y}", $"{c.X}", $"{c.Y}", $"{point.X}", $"{point.Y}"] :
             ["straight", $"{from.X}", $"{from.Y}", $"{point.X}", $"{point.Y}"];
-        if (!Apply(twice ? ["track", "double", .. order] : ["track", .. order])) return;
+        if (!Apply(twice ? ["track", "double", .. order, .. grid] : ["track", .. order, .. grid])) return;
         (anchor, corner) = (new((int)Math.Round(end.X), (int)Math.Round(end.Y)), null);
     }
 
@@ -753,20 +759,21 @@ public partial class Main : Node3D
 
     private string PreviewCircle(BuildPoint point, Vector2 pixel)
     {
-        var guide = railway.Aim(anchor ?? point, point);
+        var guide = railway.AimCircle(anchor ?? point, point, snapping);
         var start = guide.At is { } place ? On(place) : (guide.Start, railway.Land.At(guide.Start.X, guide.Start.Y).Height);
         if (anchor is not { } from || from == point)
         {
             overlay.ShowProposal(camera, railway, start, null, pixel, true, guide.At != null);
             return anchor != null ? "Move to the opposite side" : guide.At != null ? "Click to touch this track" : "Click to start";
         }
-        var plan = railway.PlanCircle(from, point);
+        var plan = railway.PlanCircle(from, point, snapping);
         Show(plan, start, pixel, guide.At != null);
         return plan.Error ?? $"Circle {2 * plan.Parts[0].Radii!.Value.Most:F0} m across{Climb(plan)}{InYards([.. plan.Parts])}   /   Click to place";
     }
 
     private string PreviewFree(BuildPoint point, Vector2 pixel)
     {
+        if (snapping) point = railway.OnGrid(point);
         // Mirror images of the connections nearby, dotted every 2 m with a ring at both ends. Once a piece has begun, only those that start there.
         static double Off(BuildPoint at, RailPose p) => double.Hypot(p.X - at.X, p.Y - at.Y);
         RailPose[] Ends(Proposal p) => [p.Path!.PointAt(0), p.Path.PointAt(p.Path.LengthMm)];
@@ -782,7 +789,7 @@ public partial class Main : Node3D
         }));
         if (anchor is { } from && from != point)
         {
-            var proposal = railway.Preview(from, point);
+            var proposal = railway.Preview(from, point, snapping);
             Tag(proposal);
             overlay.ShowProposal(camera, railway, Pose(proposal.Start, from), Track(proposal), pixel, proposal.Valid, proposal.Start != null);
             string joins = proposal.CompletesX ? "   /   Completes the X" : proposal.Mirrored ? "   /   Mirrors the other track" : proposal.End != null ? "   /   Joins track" : "";
@@ -987,6 +994,23 @@ public partial class Main : Node3D
         PreviewBuild(GetViewport().GetMousePosition());
     }
 
+    private void ToggleGrid()
+    {
+        gridded = !gridded;
+        Tell($"Grid: {(gridded ? "on" : "off")}");
+        lastCursor = null;
+        Refresh();
+    }
+
+    // A piece that was begun goes on.
+    private void ToggleSnapping()
+    {
+        snapping = !snapping;
+        Tell($"Snapping: {(snapping ? "on" : "off")}");
+        lastCursor = null;
+        Refresh();
+    }
+
     private void Undo()
     {
         (anchor, corner, cut, lastCursor, notice) = (null, null, null, null, null);
@@ -998,6 +1022,8 @@ public partial class Main : Node3D
         if (input is InputEventKey { Pressed: true, Echo: false } key)
         {
             if (key.Keycode == Key.Z) { Undo(); return true; }
+            if (key.Keycode == Key.F3) { ToggleGrid(); return true; }
+            if (key.Keycode == Key.F4 && !key.AltPressed) { ToggleSnapping(); return true; }
             if (key.Keycode == Key.C && Full) { ShowCity(); return true; }
             if (key.Keycode == Key.Escape && building) { PutDown(); return true; }
             Tool? chosen = key.Keycode switch { Key.B => Tool.Track, Key.S => Tool.Signals, Key.D => Tool.Depots, Key.T => Tool.Yards, Key.X => Tool.Remove, Key.G => Tool.Higher, Key.H => Tool.Lower, Key.J => Tool.Smooth, _ => null };
@@ -1286,6 +1312,7 @@ public partial class Main : Node3D
         Elapse(elapsed);
         ShowScenery();
         Ink.Contour(building || workshop != null);
+        Ink.Grid(gridded && tool == Tool.Track ? railway.Rules.Step : 0);
         Paint(delta);
         if (building) PreviewBuild(GetViewport().GetMousePosition());
         int turn = (Input.IsKeyPressed(Key.E) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) ? 1 : 0) + bar.Turning;

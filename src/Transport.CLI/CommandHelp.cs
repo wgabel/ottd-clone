@@ -58,8 +58,9 @@ internal static class CommandHelp
             new("road list", "", $"List the roads of the old world, which --game lays between the places. They are only a picture: they block nothing and nothing uses them yet.\nEach runs from a place or junction to the next. sections holds the condition in percent of every {Road.Section} m from its start. 0 cannot be seen, but the road is still there.")
         ]),
         ("Track", [
-            new("track build", "X Y X2 Y2", Points +
+            new("track build", "X Y X2 Y2 [--grid]", Points +
                 $"\nEither end may be in open ground or within {railway.Rules.Snap} m of existing track, at its end or anywhere along it." +
+                $"\nWith --grid each end in open ground moves to the nearest point of the grid, whose points are multiples of {railway.Rules.Step} m." +
                 "\nJoining track makes a junction. The new track curves to meet it smoothly." +
                 $"\nTrack that starts at a junction can repeat the shape of the tracks that join there, mirrored across or along the line. It does so if X2 Y2 is within {railway.Rules.Snap} m of where such a track would end on other track. track preview lists these places." +
                 $"\nMinimum length {railway.Rules.MinTrack} m, radius {railway.Rules.MinRadius} m. Keep {railway.Rules.TrackSpacing} m from other track." +
@@ -67,25 +68,29 @@ internal static class CommandHelp
                 "\nTrack in open ground starts and ends on the land and joined track has the height of the other track. Between its ends it climbs evenly." +
                 $"\nIt climbs at most {railway.Rules.MaxSlope}% and lies at most {railway.Rules.MaxDigging} m below or above the land. It cannot cross mountain rock or water." +
                 $"\nIn the complete game laying track is free, but every kilometre uses {Railway.TrackTenths / 10m} energy a day. Track counts as 50% longer for every metre that it lies below or above the land, but the first metre is free.", "track build -180 200 180 200"),
-            new("track straight", "X Y X2 Y2", $"Lay straight track towards X2 Y2, in steps of {railway.Rules.Step} m." +
+            new("track straight", "X Y X2 Y2 [--grid]", $"Lay straight track towards X2 Y2, in steps of {railway.Rules.Step} m." +
                 $"\nIn open ground it starts on a multiple of {railway.Rules.Step} m and its direction is a multiple of {railway.Rules.StepAngle} degrees." +
                 $"\nOn existing track it starts at an end, at a junction or every {railway.Rules.Step} m, and leaves in the direction of that track." +
+                "\nWith --grid it runs along the grid or diagonally and ends on a point of the grid, or at an end of track or a junction straight ahead near X2 Y2. Track that starts off the grid keeps to the usual steps." +
                 "\nIts end joins track that it meets in the same direction.", "track straight 0 0 200 0"),
-            new("track curve", "X Y X2 Y2 X3 Y3", "Lay a bend of 90 degrees. The first line runs from X Y to X2 Y2 with the steps of track straight." +
+            new("track curve", "X Y X2 Y2 X3 Y3 [--grid]", "Lay a bend of 90 degrees. The first line runs from X Y to X2 Y2 with the steps of track straight." +
                 "\nThe second line starts there at a right angle and reaches as far as X3 Y3, in the same steps. The track leaves along the first line and arrives along the second." +
+                "\nWith --grid both lines end on points of the grid, as in track straight." +
                 "\nEqual lines give a quarter circle. Otherwise the track is a quarter of an ellipse and bends most beside the shorter line.", "track curve 0 0 50 0 50 50"),
             new("track beside", "X Y X2 Y2", $"Lay track {railway.Rules.Beside} m beside existing track, from the place next to X Y to the place next to X2 Y2." +
                 $"\nBoth points lie within {railway.BesideReach} m of the track to follow. The new track runs on the side of X Y and follows every bend, also across several tracks." +
                 $"\nIts ends lie at an end of the followed track or every {railway.Rules.Step} m along it. A point within {railway.Rules.Snap} m of the open end of track that already runs beside it continues that track." +
                 "\nIt has the height of the followed track. On slopes it becomes one track for each that it follows.", "track beside 0 10 200 10"),
-            new("track double", "straight|curve X Y X2 Y2 [X3 Y3]", $"Lay two tracks {railway.Rules.Beside} m apart. The points work as in track straight and track curve and describe the first track." +
+            new("track double", "straight|curve X Y X2 Y2 [X3 Y3] [--grid]", $"Lay two tracks {railway.Rules.Beside} m apart. The points work as in track straight and track curve and describe the first track." +
                 "\nThe second runs on its left, seen in the direction of building. It runs on the right if only there it continues track, so that a pair goes on from either end." +
+                "\nWith --grid only the first track keeps to the grid. The second stays beside it, so on diagonals it runs between the points." +
                 "\nBoth are placed or none. Signals are yours to place. In a bend the inner track needs the minimum radius too.", "track double straight 0 0 200 0"),
-            new("track preview", "[beside|loop|circle|[double] straight|curve] X Y X2 Y2 [X3 Y3|WIDTH]", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs, how fast a full train goes up, how deep it cuts into the land, how much energy it would use every day and its tightest and widest radius.\nWithout a word before the points it also lists the mirror images that track build could lay from X Y.", "track preview -180 200 180 200"),
+            new("track preview", "[beside|loop|circle|[double] straight|curve] X Y X2 Y2 [X3 Y3|WIDTH] [--grid]", "Check track from X Y to X2 Y2 without placing it. Shows how far it climbs, how fast a full train goes up, how deep it cuts into the land, how much energy it would use every day and its tightest and widest radius.\nWithout a word before the points it also lists the mirror images that track build could lay from X Y.", "track preview -180 200 180 200"),
             new("track loop", "X Y X2 Y2 [WIDTH]", $"Lay an even turning loop between the open ends of two parallel tracks. Both ends lie within {railway.Rules.Snap} m of the points." +
                 $"\nThe width is in metres, in steps of {railway.Rules.Step}. Without it the loop is as small as possible.", "track loop 200 0 200 10"),
-            new("track circle", "X Y X2 Y2", $"Lay a circle through X Y with its opposite side near X2 Y2, in steps of {railway.Rules.Step} m. The smallest is {2 * railway.Rules.MinRadius} m across." +
-                "\nOn existing track it touches that track and lies on the side of X2 Y2. It consists of two halves, so track undo takes two steps.", "track circle 0 0 0 100"),
+            new("track circle", "X Y X2 Y2 [--grid]", $"Lay a circle through X Y with its opposite side near X2 Y2, in steps of {railway.Rules.Step} m. The smallest is {2 * railway.Rules.MinRadius} m across." +
+                "\nOn existing track it touches that track and lies on the side of X2 Y2. It consists of two halves, so track undo takes two steps." +
+                "\nWith --grid a start on track lies on a point of the grid if the track runs through one there.", "track circle 0 0 0 100"),
             new("track mirrors", "X Y", $"List the mirror images of the connections within {Railway.MirrorReach} m of X Y, with their ends. track build between both ends lays one." +
                 "\nThose that complete an X are listed even if they are not allowed, with the reason.", "track mirrors 100 5"),
             new("track crossings", "", $"List the places where tracks cross. They may cross at {Railway.CrossingDegrees} degrees or more and at the same height, but not in a freight yard. Trains cannot turn there."),

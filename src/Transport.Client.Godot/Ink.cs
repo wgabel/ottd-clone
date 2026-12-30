@@ -165,6 +165,12 @@ internal static class Ink
         bool wanted = lines == 1 || lines == 0 && building;
         if (drawn != wanted) land.SetShaderParameter("contours", (drawn = wanted).Value);
     }
+    // Metres between the lines that show where track snaps to, or 0 for none. See gridded in ground.gdshader.
+    private static int grid;
+    public static void Grid(int step)
+    {
+        if (grid != step) land.SetShaderParameter("grid_step", (float)(grid = step));
+    }
     public static bool Regions { get; private set; } = true;
     public static void ToggleRegions() => land.SetShaderParameter("regions", Regions = !Regions);
 
