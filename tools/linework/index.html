@@ -71,8 +71,8 @@ h2{font-size:20px;font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
   <button id="redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 20 20"><path d="M13 4l4 4-4 4M17 8H8a4.500 4.500 0 000 9h4"/></svg><span>Redo</span></button>
  </div>
  <div>
-  <button id="mx" title="Also draw each line mirrored left to right"><svg viewBox="0 0 20 20"><path d="M10 2v16" stroke-dasharray="2.500 2"/><path d="M7 5v10H2zM13 5v10h5z"/></svg><span>Mirror left–right</span></button>
-  <button id="my" title="Also draw each line mirrored top to bottom"><svg viewBox="0 0 20 20"><path d="M2 10h16" stroke-dasharray="2.500 2"/><path d="M5 7h10V2zM5 13h10v5z"/></svg><span>Mirror top–bottom</span></button>
+  <button id="mx" title="Draw and edit lines mirrored left to right"><svg viewBox="0 0 20 20"><path d="M10 2v16" stroke-dasharray="2.500 2"/><path d="M7 5v10H2zM13 5v10h5z"/></svg><span>Mirror left–right</span></button>
+  <button id="my" title="Draw and edit lines mirrored top to bottom"><svg viewBox="0 0 20 20"><path d="M2 10h16" stroke-dasharray="2.500 2"/><path d="M5 7h10V2zM5 13h10v5z"/></svg><span>Mirror top–bottom</span></button>
  </div>
  <div>
   <button id="snap" title="Snap to the grid. Hold Alt to place freely"><svg viewBox="0 0 20 20"><path d="M3 7h14M3 13h14M7 3v14M13 3v14"/></svg><span>Snap</span></button>
@@ -229,6 +229,32 @@ function withMirrors(l){
  return a;
 }
 
+/* While a mirror is on, edits also reach the mirror image of a line. An image is a
+   line whose points lie where the mirror puts them. Its handles may differ, and
+   the closest one is taken when there are several. */
+function images(nodes){
+ const out=[],own=new Set(nodes);
+ for(const a of nodes)for(const[x,y]of[[1,0],[0,1],[1,1]]){
+  if(x&&!set.mx||y&&!set.my)continue;
+  const m=mirrored(a.line,x,y).pts;let best=null,bd=1/0;
+  walk(b=>{
+   if(!b.line||own.has(b)||b.line.pts.length!==m.length)return;
+   let d=0;
+   for(let i=0;i<m.length;i++){
+    const q=b.line.pts[i],w=m[i];if(Math.hypot(q.x-w.x,q.y-w.y)>1e-6)return;
+    for(const k of['i','o'])d+=Math.hypot((q[k]?.x||0)-(w[k]?.x||0),(q[k]?.y||0)-(w[k]?.y||0));
+   }
+   if(d<bd){bd=d;best=b}
+  });
+  if(best)out.push({a,b:best,x,y});
+ }
+ return out;
+}
+const reshape=list=>{for(const{a,b,x,y}of list){const m=mirrored(a.line,x,y);b.line.pts=m.pts;b.line.closed=m.closed}};
+const restyle=list=>{for(const{a,b,x,y}of list)b.line={...mirrored(a.line,x,y),pts:b.line.pts,closed:b.line.closed}};
+// Finds the images first, because they are not found any more once the line has changed
+function edit(nodes,change){const list=images(nodes);change();reshape(list)}
+
 /* ---------- drawing a line ---------- */
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const css=c=>`rgb(${c.map(Math.round).join()})`;
@@ -347,6 +373,11 @@ function frame(){
  g.lineCap='butt';g.lineJoin='round';g.lineWidth=1.5/view.z;g.strokeStyle=SEL;
  const seen=new Set();for(const n of tops())for(const k of under(n))seen.add(k);
  for(const k of seen){const f=flat(k.line);if(f.length>1){trace(g,k.line,f);g.stroke()}}
+ if(!drag||drag.t==='pt'||drag.t==='move'){
+  g.globalAlpha=.6;g.setLineDash([5/view.z,4/view.z]);
+  for(const{b}of images([...seen])){const f=flat(b.line);if(f.length>1){trace(g,b.line,f);g.stroke()}}
+  g.globalAlpha=1;g.setLineDash([]);
+ }
  g.restore();
 
  const one=single();
@@ -482,17 +513,22 @@ cv.addEventListener('pointermove',e=>{
   if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<4)return;
   d.moved=true;
   if(d.t==='pick'){begin(d.pick.n.line.pts[d.pick.i]);d.t='draw';return refresh()}
+  if(d.t==='pt')d.images=images([d.n]);
   if(d.t==='move'){
    if(d.copy)copyDragged(d);
-   d.items=[...new Set(tops().flatMap(under))].flatMap(n=>n.line.pts.map(p=>({p,x:p.x,y:p.y})));
+   const moving=[...new Set(tops().flatMap(under))];
+   // A copy still lies on its original here, whose image must stay
+   d.images=d.copy?[]:images(moving);
+   d.items=moving.flatMap(n=>n.line.pts.map(p=>({p,x:p.x,y:p.y})));
    d.ref=P(d.grab.line.pts[0].x,d.grab.line.pts[0].y);
   }
  }
  if(d.t==='draw')return redraw();
  if(d.t==='pan'){view.x=d.vx+e.clientX-d.sx;view.y=d.vy+e.clientY-d.sy;return redraw()}
- if(d.t==='pt'){movePoint(d.n.line,snapped(mouse.w,mouse.alt),e.shiftKey);syncPoint();return redraw()}
+ if(d.t==='pt'){movePoint(d.n.line,snapped(mouse.w,mouse.alt),e.shiftKey);reshape(d.images);syncPoint();return redraw()}
  const q=snapped(P(d.ref.x+mouse.w.x-d.from.x,d.ref.y+mouse.w.y-d.from.y),mouse.alt),dx=q.x-d.ref.x,dy=q.y-d.ref.y;
  for(const i of d.items){i.p.x=i.x+dx;i.p.y=i.y+dy}
+ reshape(d.images);
  redraw();
 });
 function copyDragged(d){
@@ -527,7 +563,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientR
 cv.addEventListener('dblclick',e=>{
  const n=single(),w=toW(e);if(start||!n||e.button||handleAt(w))return;
  const l=n.line,q=nearest(l,w);if(q.d>Math.max(l.width/2+l.border,7/view.z))return;
- const s=seg(l,q.k),a=s.a,b=s.b;let p;
+ const twins=images([n]),s=seg(l,q.k),a=s.a,b=s.b;let p;
  if(s.line){
   p={...bez(s,q.t),i:null,o:null};
   const g=snapped(p);if(nearest(l,g).d<1e-6)Object.assign(p,g);
@@ -536,7 +572,7 @@ cv.addEventListener('dblclick',e=>{
   const t=q.t,ab=mixP(a,s.c,t),bc=mixP(s.c,s.d,t),cd=mixP(s.d,b,t),x=mixP(ab,bc,t),y=mixP(bc,cd,t),m=mixP(x,y,t),rel=(u,v)=>P(u.x-v.x,u.y-v.y);
   a.o=rel(ab,a);b.i=rel(cd,b);p={...m,i:rel(x,m),o:rel(y,m)};
  }
- l.pts.splice(q.k+1,0,p);pt={i:q.k+1,k:'p'};commit();refresh();
+ l.pts.splice(q.k+1,0,p);reshape(twins);pt={i:q.k+1,k:'p'};commit();refresh();
 });
 function movePoint(l,p,smooth){
  const a=l.pts[pt.i];
@@ -548,11 +584,11 @@ const pointAt=l=>{const a=l.pts[pt.i];return pt.k==='p'?a:handles(l).find(h=>h.i
 
 /* ---------- actions ---------- */
 function deletePoint(){
- const n=single();if(!n||!pt)return;const l=n.line;
+ const n=single();if(!n||!pt)return;const l=n.line,twins=images([n]);
  if(pt.k!=='p')l.pts[pt.i][pt.k]=null;
  else if(l.pts.length>2){l.pts.splice(pt.i,1);if(l.pts.length<3)l.closed=false}
  else return;
- pt=null;commit();refresh();
+ reshape(twins);pt=null;commit();refresh();
 }
 function remove(){
  for(const n of tops()){const f=find(n.id);f.list.splice(f.i,1)}
@@ -613,18 +649,18 @@ for(const e of inputs){
  e.addEventListener('input',()=>{
   let v=e.type==='checkbox'?e.checked:e.value;
   if(e.type==='number'||e.type==='range'){if(e.value===''||!isFinite(v=+e.value))return;v=Math.max(+e.min,Math.min(+e.max,v))}
-  const k=e.dataset.k;set.style[k]=v;for(const n of targets())n.line[k]=v;
+  const k=e.dataset.k;set.style[k]=v;const t=targets();for(const n of t)n.line[k]=v;restyle(images(t));
   syncStyle();redraw();
  });
  e.addEventListener('change',()=>{commit();if(e.type==='number')e.blur();refresh()});
 }
 $('name').addEventListener('change',()=>{const n=sel.size===1&&find([...sel][0])?.n,v=$('name').value.trim();if(n&&v)n.name=v;commit();refresh()});
-$('closed').addEventListener('change',()=>{const n=single();if(n)n.line.closed=$('closed').checked;pt=null;commit();refresh()});
+$('closed').addEventListener('change',()=>{const n=single();if(n)edit([n],()=>n.line.closed=$('closed').checked);pt=null;commit();refresh()});
 for(const i of['px','py'])$(i).addEventListener('change',()=>{
  const n=single();if(!n||!pt||$(i).value==='')return syncPoint();
- const p=pointAt(n.line);movePoint(n.line,i==='px'?P(+$(i).value,p.y):P(p.x,+$(i).value));commit();refresh();
+ const p=pointAt(n.line);edit([n],()=>movePoint(n.line,i==='px'?P(+$(i).value,p.y):P(p.x,+$(i).value)));commit();refresh();
 });
-$('straight').onclick=()=>{const n=single();if(!n)return;for(const p of n.line.pts)p.i=p.o=null;pt=null;commit();refresh()};
+$('straight').onclick=()=>{const n=single();if(!n)return;edit([n],()=>{for(const p of n.line.pts)p.i=p.o=null});pt=null;commit();refresh()};
 $('delPt').onclick=deletePoint;
 
 const ICON={
@@ -711,8 +747,8 @@ addEventListener('keydown',e=>{
  const a={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[k];
  if(a&&sel.size&&!t.matches?.('input,select')){
   e.preventDefault();const s=set.snap?set.grid:1,n=single();
-  if(n&&pt){const p=pointAt(n.line);movePoint(n.line,P(p.x+a[0]*s,p.y+a[1]*s))}
-  else for(const v of new Set(tops().flatMap(under)))for(const p of v.line.pts){p.x+=a[0]*s;p.y+=a[1]*s}
+  if(n&&pt){const p=pointAt(n.line);edit([n],()=>movePoint(n.line,P(p.x+a[0]*s,p.y+a[1]*s)))}
+  else{const all=[...new Set(tops().flatMap(under))];edit(all,()=>{for(const v of all)for(const p of v.line.pts){p.x+=a[0]*s;p.y+=a[1]*s}})}
   commit();refresh();
  }
 });

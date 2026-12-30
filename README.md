@@ -508,7 +508,7 @@ The linework tool is a development tool for ornamental lines of the interface, s
 3. Double-click a chosen line to add a point. A line with three or more points can be a **Closed shape** and **Filled**.
 4. **Save PNG** saves everything that is visible with a transparent background, cut to the size of the drawing.
 
-- **Mirror** draws every new line again on the other side of the axis through 0, 0. The images are lines of their own, so a later change to one leaves the others alone.
+- **Mirror** draws every new line again on the other side of the axis through 0, 0. While it is on, changing the shape, place or style of a line also changes its image, which has a dashed outline. Turn it off to change one line alone. An image is found by its points, so it is no longer linked once its points were moved without the mirror. Copying and deleting never reach the image.
 - Every line is a layer. New lines go into the current layer, which has a bar in the accent color at its left. Click the empty part of the list to draw at the top level. Drag a layer onto another one to put it inside, and double-click its name to rename it. Layers inside a line or layer move with it.
 - Lines have a color or a gradient of two colors, a thickness, a border, a bevel, end dots and three kinds of ends and corners. A chosen empty layer passes style to all lines in it.
 - Right-click to deselect. Drag with the right or middle button to move the view. The wheel zooms. `Ctrl+Z` and `Ctrl+Y` undo and redo, the arrow keys nudge and `Delete` deletes.
