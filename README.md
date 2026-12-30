@@ -645,4 +645,4 @@ dotnet run -c Release --no-build --project src/Transport.CLI -- 12345
 
 On Linux, `tools/setup-linux.sh` installs what is needed. The project has no automated tests, by decision of the owner.
 
-See [the roadmap](docs/ROADMAP.md), [the visual style](docs/VISUAL_STYLE.md) and [architecture](AGENTS.md).
+See [the direction of the game](docs/ECONOMY_PLAN.md), [the roadmap](docs/ROADMAP.md), [the visual style](docs/VISUAL_STYLE.md) and [architecture](AGENTS.md).

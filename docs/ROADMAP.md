@@ -1,6 +1,8 @@
 # Transport implementation roadmap
 
-**First playable goal** — Build a freight line between a sawmill and a depot. Dispatch two trains, see why one waits, add a passing loop and observe whether the extra goods repay the materials spent on construction. Reload mid-trip and get the same outcome. This is a proposed test of the game design, not a commitment to a specific industry or balance.
+Read [the direction of the game](ECONOMY_PLAN.md) first. It says what the owner wants, what comes next and what is open.
+
+**First playable goal** (from before sprint 1, kept as background) — Build a freight line between a sawmill and a depot. Dispatch two trains, see why one waits, add a passing loop and observe whether the extra goods repay the materials spent on construction. Reload mid-trip and get the same outcome. This is a proposed test of the game design, not a commitment to a specific industry or balance.
 
 ## Scenario independence
 
@@ -173,7 +175,7 @@ These things came up while building and wait for the owner's opinion:
 
 ### Sprint 4
 
-Approved on 2026-12-29. Implemented headlessly, in the CLI and in the Godot client. **The owner has not played it yet.** Steel was first too scarce and then worthless, and nothing asked for a larger railway. The owner reworked the economy in a laboratory in the browser. Now coal is [energy](GAME_DESIGN.md#energy-storages-and-the-city) that trains and track use every day, and a city grows with what it gets. Trade, contracts, cards, steel as payment, the homestead, places of the player and Rifts are gone from the code. Saves changed to format 32.
+Approved on 2026-12-29. Implemented headlessly, in the CLI and in the Godot client. The owner began to play it the same day, see [what they reported](ECONOMY_PLAN.md#what-the-owner-reported). Steel was first too scarce and then worthless, and nothing asked for a larger railway. The owner reworked the economy in a laboratory in the browser. Now coal is [energy](GAME_DESIGN.md#energy-storages-and-the-city) that trains and track use every day, and a city grows with what it gets. Trade, contracts, cards, steel as payment, the homestead, places of the player and Rifts are gone from the code. Saves changed to format 32.
 
 A simple automatic player, which is not in the repository, played about 30 random maps. A day lasts one minute at normal speed.
 
@@ -188,13 +190,7 @@ A simple automatic player, which is not in the repository, played about 30 rando
 - On one map it ran out of energy after its coal trains got lost.
 - Six games of 110 days were the same after saving and loading, and still 3,000 ticks later.
 
-Planned next, each with its own approved description:
-
-1. Power plants, diesel and electric locomotives, supplies for places and more industry.
-2. Land of the city: districts that take land and get in the way of track.
-3. Rifts again, with exotic fuel.
-
-Cards and upgrades return later. What they give and cost is not decided.
+The next steps are in [the direction of the game](ECONOMY_PLAN.md#steps): power and industry, land of the city, and Rifts. Each needs its own approved description.
 
 ## Workshops
 
@@ -260,6 +256,8 @@ Open: the shape and length of the fade, and whether it can be switched off. The 
 Follow the [ownership rules](../AGENTS.md#dependency-and-ownership-rules) and [separation checks](../AGENTS.md#separation-checks). Keep world records independent of the simulation clock. The simulation validates commands and publishes immutable state. Clients independently derive text, 2D and 3D views. Verify each gameplay step with no client attached before adding presentation.
 
 ## Sequence and decisions
+
+This is the original engineering plan. Steps 2, 3, 4, 7 and 8 were overtaken by the [sprints](#sprints), which decide what is built next. Step 5 is still open.
 
 | Step | Working result | Experiment and decision |
 | --- | --- | --- |
