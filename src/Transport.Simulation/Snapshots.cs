@@ -7,7 +7,7 @@ namespace Transport.Simulation;
 // Blocks and connections follow from track and signals. Works are part of the natural land, and Land has only the corners that the player moved.
 public sealed record RailState(RailScenario Rules, ImmutableArray<RailTrack> Tracks, ImmutableArray<RailSignal> Signals,
     ImmutableArray<Depot> Depots, int NextDepot, ImmutableArray<Yard> Yards, int NextYard, ImmutableArray<TrainRoute> Routes, int NextRoute, ImmutableArray<TrainState> Trains, int NextTrain,
-    IndustryState Industry, ImmutableArray<Groundwork> Works, ImmutableArray<MovedCorner> Land, ImmutableArray<Cell> Cells, bool Crawling, long Brought, long BroughtBefore);
+    IndustryState Industry, ImmutableArray<Groundwork> Works, ImmutableArray<MovedCorner> Land, ImmutableArray<Cell> Cells, bool Crawling, long Brought, long BroughtBefore, CardState Cards);
 
 // FrontUm runs along Way. A train inside a depot has no way. WaitSince and LeavesAt are ticks. Route is the number of a route and Next a position in it.
 // Cars counts wagons by resource.
@@ -19,7 +19,7 @@ public sealed partial class Railway
 {
     public RailState Capture() => new(Rules, Tracks, Signals, Depots, nextDepot, Yards, nextYard, Routes, nextRoute, [.. trains.Select(t => new TrainState(t.Id, t.Engine,
         [.. t.Cars], t.Mode, t.Depot, t.Destination, t.Speed, t.Front, t.WaitSince, [.. t.Way.Select(l => l.Part)],
-        t.RouteId, t.Next, t.LeavesAt, [.. t.Cargo]))], nextTrain, Industry.Capture(), Land.Works, [.. Land.Moved], Cells.All, Crawling, brought, broughtBefore);
+        t.RouteId, t.Next, t.LeavesAt, [.. t.Cargo]))], nextTrain, Industry.Capture(), Land.Works, [.. Land.Moved], Cells.All, Crawling, brought, broughtBefore, Cards);
 
     // Rebuilds the exact railway. Placement rules are not applied again, so changing them never invalidates a saved line.
     // Checks only what the simulation relies on and reports the damaged part.
@@ -87,13 +87,19 @@ public sealed partial class Railway
         railway.Cells = new(cells);
         Require(state.Brought is >= 0 and <= Industry.MostStock && state.BroughtBefore is >= 0 and <= Industry.MostStock, "energy");
         (railway.Crawling, railway.brought, railway.broughtBefore) = (state.Crawling, state.Brought, state.BroughtBefore);
+        // Every checkpoint gives one card.
+        int most = City.Checkpoints;
+        Require(state.Cards is { Hand.IsDefault: false } cards && cards.Chosen >= 0 && cards.Chosen <= (state.Industry!.City?.Stage ?? 0) && cards.Hand.All(Enum.IsDefined) &&
+            cards.Hand.Length <= most && cards.Boilers >= 0 && cards.Boilers <= most && cards.Wagons >= 0 && cards.Wagons <= most, "cards");
+        railway.Cards = state.Cards!;
         Require(!state.Yards.IsDefault, "yard list");
         int last = 0;
         foreach (var yard in state.Yards)
         {
             Require(yard != null && yard.Id > last && Math.Abs(yard.X) <= int.MaxValue && Math.Abs(yard.Y) <= int.MaxValue &&
                 double.IsFinite(yard.Angle) && Math.Abs(yard.HeightMm) <= int.MaxValue &&
-                !yard.Stock.IsDefault && yard.Stock.Length == Industry.Resources.Length && yard.Stock.All(s => s is >= 0 and <= Industry.MostStock), $"yard after {last}");
+                !yard.Stock.IsDefault && yard.Stock.Length == Industry.Resources.Length && yard.Stock.All(s => s is >= 0 and <= Industry.MostStock) &&
+                yard.Bigger >= 0 && yard.Bigger <= most && yard.Farther >= 0 && yard.Farther <= most, $"yard after {last}");
             last = yard!.Id;
         }
         Require(state.NextYard > last, "yard number");
@@ -143,10 +149,10 @@ public sealed partial class Railway
             saved.Cars.CopyTo(train.Cars);
             var route = railway.RouteWith(saved.Route);
             Require((saved.Route == null) == (route == null) && saved.Next >= 0 && saved.Next < (route?.Stops.Length ?? 1) &&
-                !saved.Cargo.IsDefault && saved.Cargo.Length == train.Cargo.Length && saved.Cargo.All(c => c is >= 0 and <= MaxWagons * Industry.WagonLoad), name);
+                !saved.Cargo.IsDefault && saved.Cargo.Length == train.Cargo.Length && saved.Cargo.All(c => c >= 0 && c <= MaxWagons * railway.WagonLoad), name);
             (train.RouteId, train.Route, train.Next, train.LeavesAt) = (saved.Route, route?.Stops ?? [], saved.Next, saved.LeavesAt);
             saved.Cargo.CopyTo(train.Cargo);
-            Require(Industry.Resources.All(k => train.Room(k) >= 0), name);
+            Require(Industry.Resources.All(k => railway.Room(train, k) >= 0), name);
             bool running = saved.Mode == TrainMode.Running, inside = saved.Depot != null;
             Require(Enum.IsDefined(saved.Mode) && inside == saved.Way.IsEmpty &&
                 saved.SpeedUm >= 0 && saved.SpeedUm <= railway.FastestUm && (saved.Engine is not { } engine || Enum.IsDefined(engine)) && saved.FrontUm >= 0 &&

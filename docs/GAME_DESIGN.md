@@ -10,7 +10,7 @@ A railway logistics and civilization reconstruction game in a grimdark post-coll
 - Reconstruction: enable settlements and industries to recover through material deliveries and investment.
 - Discovery: uncover geography, survivors, lost infrastructure and knowledge.
 - Autonomy: the world evolves independently of player actions.
-- Emergent progression: productive capacity, access and knowledge replace XP. Cards and upgrades will return with a purpose that is not decided.
+- Emergent progression: productive capacity, access and knowledge replace XP. [Cards](#checkpoints-and-cards) from a growing city improve the railway.
 - Risk: disruptions, scarcity and hostile actors make logistics consequential.
 
 Short feedback loops include loading, deliveries and visible production; medium loops include repairs, trade and new routes; long loops include regional recovery and industrial specialization. These are design hypotheses to playtest, not claims about measured dopamine. Avoid daily rewards, compulsory mission chains and unnecessary micromanagement.
@@ -61,7 +61,7 @@ A scenario configures a common simulation, not a separate rules implementation. 
 
 The introductory reconstruction scenario starts with one known inhabited city, a small visible area, an old locomotive, wagons and basic player-owned resources sufficient for a viable opening. Nearby known opportunities might be a coal mine and a ruined settlement. The player inspects the city's actual condition, production and needs, chooses a first connection and gradually improves the region. Other scenarios can begin with different cities, multiple settlements, existing networks or severe shortages. No city is inherently the starting city in engine rules.
 
-Procedural geography is combined with authored discoveries (e.g. a ruined dam, locomotive works or sealed depot). [Actors are placed](#how-actors-are-generated) where the land suits them. Nothing guarantees a farm or mine near a city, because connecting distant places is the game. Unseen actors continue evolving; discovery must not reset or create their economic history. Sparse deterministic generation and scheduled aggregate simulation are preferred; the world has a limited region and a set of actors chosen when the scenario starts. It [changes slowly](#how-the-set-of-actors-changes), so autonomous simulation keeps a known cost. Any future coarse simulation must preserve defined outcomes independently of camera and discovery order.
+Procedural geography is combined with authored discoveries (e.g. a ruined dam, locomotive works or sealed depot). [Actors are placed](#why-a-place-is-where-it-is) where the land suits them. The first place of every kind stands close to the city and the others [spread out](#cells), because connecting distant places is the game. Unseen actors continue evolving; discovery must not reset or create their economic history. Sparse deterministic generation and scheduled aggregate simulation are preferred; the world has a limited region and a set of actors chosen when the scenario starts. It [changes slowly](#how-the-set-of-actors-changes), so autonomous simulation keeps a known cost. Any future coarse simulation must preserve defined outcomes independently of camera and discovery order.
 
 Discovery, survey knowledge, territorial permission, physical accessibility, security and railway connectivity are independent. Radio restoration, surveys, recovered maps, contacts and contracts may reveal regions or grant rights. Bridges, tunnels and engineering capabilities can constrain actual access. Campaign milestones describe meaningful world changes within an open-ended sandbox, not mandatory levels.
 
@@ -151,7 +151,7 @@ Not included: tunnels, making lakes and blasting rock.
 
 ### Gentle hills
 
-Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [earthworks](#earthworks). The shape of the land is the main puzzle when laying track. A short steep line is cheap but slow, and a level line costs steel or distance. All numbers may be tuned after playtests.
+Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [earthworks](#earthworks). The shape of the land is the main puzzle when laying track. A short steep line is cheap but slow, and a level line costs energy or distance. All numbers may be tuned after playtests.
 
 | Field | |
 | --- | --- |
@@ -177,7 +177,7 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
 Approved by the owner on 2026-12-29.
 
 - The plain rises from the lakes towards the mountains, by up to 50 m. Lakes and their shores stay at 0 m.
-- It climbs about 1% on average and about 4% at most, so track can follow it. At a [land height](#land-height) of 200 it is twice as steep.
+- It climbs about 1% on average and about 4% at most, so track can follow it. At a [land height](#land-height) of 200 it is twice as steep. [Climbing](#climbing) slows a train, so many lines are slower uphill than on level land.
 - Hills, mountains, craters and ravines keep their shape and stand on this ground. Rules that ask how high a hill or mountain is count from it.
 - Worlds without mountains and Pine Crossing have none.
 
@@ -382,7 +382,7 @@ Approved by the owner on 2026-12-28. All numbers may be tuned after playtests.
 - The grid is an estimate. Some cells still need a clever track.
 - Chosen while building, for the owner to review: no spot lies more than 70 m above the plain, the limits of a pass, and that the search for an [old road](#old-roads) gives up after a fixed number of steps. A place can stay without an old road because of that.
 
-Not included: bridges, tunnels and moving a place later.
+Not included: tunnels and moving a place later. Making a world does not count on [bridges](#bridges), which came later.
 
 #### Places of the player
 
@@ -660,7 +660,7 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 - It never leads across rock or water and bends around them.
 - Every kind of place has its own paint. It gets thinner towards the border and ends there without a line. The freight yard tool shows the exact border.
 - About a quarter of the trees and plants on it are left.
-- Grounds never meet, because places are at least 800 m apart.
+- Grounds never meet, because places are at least 520 m apart. The middles of their [cells](#cells) are at least 800 m apart.
 
 ### Old roads
 
@@ -678,7 +678,7 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 | Player | Looks at it and builds over it |
 | Ends | Never |
 
-- Roads join all places except scrap piles and wrecks, which are 10 in a full game with your homestead. They form the shortest network that joins them all, with about 3 more links that make loops.
+- Roads join all places. They form the shortest network that joins them all, with about 3 more links that make loops.
 - A road takes the easiest way over [buildable land](#buildable-land) and avoids going up and down. It never crosses rock or water. A place that cannot be reached has no road.
 - Existing road is cheaper than new road, so roads merge and part at junctions.
 - Roads are 6 m wide, bend with a radius of at least 15 m and climb at most 12%. They begin where the dirt tracks of a place end.
@@ -724,13 +724,14 @@ Approved by the project owner on 2026-12-29 and implemented as [sprint 4](ROADMA
 
 **Storages.** A [freight yard](#freight-yards) on the ground of a place only loads and unloads there and is free. Anywhere else, also on the ground of the city, it is a storage. That costs 200 energy and holds up to 1,000 t of every good.
 
-**The city** takes what it needs from storages within 800 m of its middle, each good from the one that has the most.
+**The city** takes what it needs from storages within 800 m of its middle, each good from the one that has the most. It grows through twelve [checkpoints](#checkpoints-and-cards).
 
-| Checkpoint | People | Needs |
-| --- | ---: | --- |
-| Village | 200 | 100% food |
-| Town | 1,000 | 60% food, 20% lumber, 20% bricks |
-| Industrial town | 5,000 | 45% food, 15% lumber, 15% bricks, 25% steel |
+| From people | Name | Needs |
+| ---: | --- | --- |
+| 200 | Village | 100% food |
+| 450 | Village | 80% food, 20% lumber |
+| 1,000 | Town | 60% food, 20% lumber, 20% bricks |
+| 5,000 | Industrial town | 45% food, 15% lumber, 15% bricks, 25% steel |
 
 - All needs together are 15, 50, 200 and 500 t a day for 200, 1,000, 5,000 and 20,000 people.
 - The city grows if it gets more than 70% of everything together, by up to 5% a day, and shrinks by up to 3% a day if it gets less. Supplies are averaged over 5 days.
@@ -746,7 +747,7 @@ Approved by the project owner on 2026-12-29 and implemented as [sprint 4](ROADMA
 | Steel mill | 1 t of steel | 1 t of coal and 1 t of iron ore |
 
 - Goods are free to take. A place makes 40 t a day at first and holds what it makes in four days.
-- It grows while it works and trains take its goods away, by 5% a day at first and more slowly the larger it is. One that is full stops and slowly shrinks, down to 40 t. A place that takes from the land makes at most 100 t a day. The others have no limit besides the goods they get.
+- It grows while it works and trains take its goods away, by 5% a day at first and more slowly the larger it is. One that is full stops and slowly shrinks, down to 40 t. A place that takes from the land makes at most 100 t a day, or more with cards. The others have no limit besides the goods they get.
 
 **Locomotives** differ in weight, power and price. [Their speed](#climbing) follows from that and from the weight of the train.
 
@@ -769,6 +770,49 @@ Chosen while building, for the owner to review:
 - The first place of every kind stands close to the city and the others spread out.
 - Nobody can build in empty cells.
 - For testing, a button adds 100 t of everything to the first storage. It must be removed before the final game.
+
+### Checkpoints and cards
+
+Approved by the project owner on 2026-12-30. The numbers may be tuned after playtests.
+
+| Field | |
+| --- | --- |
+| Part of | World |
+| Purpose | Always have a next goal close by, and make each one a decision |
+| Is | A card that the player chooses when the city passes a checkpoint and uses on the railway |
+| Begins | When the city passes a checkpoint |
+| Has | A kind |
+| Changes | Nothing until it is used |
+| Player | Chooses one of three cards and drops it on a place, a storage or a train |
+| Takes | Nothing |
+| Gives | An improvement that stays |
+| Ends | When it is used |
+
+**Checkpoints** are at 300, 450, 700, 1,000, 1,500, 2,200, 3,300, 5,000, 7,000, 10,000, 14,000 and 20,000 people. The city passes one only if it gets 80% of every good that it needed so far, and never falls below it again. So every checkpoint gives exactly one card, also when the city shrinks and grows again.
+
+**Choosing.** Three different cards are offered. They follow from the seed and the number of the checkpoint, so opening a save again never changes them. The choice can wait. If several wait, the oldest comes first.
+
+**Using.** A card is gone when it is used and its effect stays. The same card can be used again and adds up. There is no limit on cards that wait and they never expire.
+
+| Card | Used on | Effect |
+| --- | --- | --- |
+| Deeper shaft | A mine, farm, sawmill or quarry | It can grow by 100 t a day more |
+| Second good | A mine, farm, sawmill or quarry | It makes another good too |
+| Bigger storage | A storage | It holds 1,000 t more of every good |
+| Longer reach | A storage | The city takes goods from it 400 m farther away |
+| Better boilers | Any train | All locomotives get 10% more power |
+| Bigger wagons | Any train | All wagons hold 2 t more |
+
+**The second good** is iron ore for a coal mine, coal for an iron mine or a quarry, lumber for a farm and food for a sawmill. The owner confirmed this on 2026-12-30.
+
+In the desktop game a window in the middle of the screen offers the cards and time stands still while it is open. It waits until the player has put down a tool. [Cards lie at the right edge](VISUAL_STYLE.md#interface).
+
+Chosen while building, for the owner to review:
+
+- A place can have only one second good, and makes as much of it as of its own. It grows while trains take one of them away and shrinks only when it is full of both.
+- Removing a storage loses the cards that were used on it.
+- Percent of power count from the original locomotive, so ten cards double it.
+- The plan view hides the cards, because it only shows the railway.
 
 The next steps, with what is decided and what was only tried in the lab, are in [the direction of the game](ECONOMY_PLAN.md#steps).
 
@@ -1073,7 +1117,7 @@ Operations are load, unload, transfer, consume, produce and lose. Each needs phy
 
 When a warehouse is full, the train unloads what fits. The rest stays aboard and the train leaves with it (*proposed*), so one full warehouse does not block a yard. Production slows or stops when its output does not fit. Nothing is silently thrown away. A capacity reduction must say what happens to the excess.
 
-Example: the player loads 100 t of coal at a mine that agreed to it. The coal is now the player's. They unload 80 t into a city that needs it for a contract. Those 80 t now belong to the city. The other 20 t stay aboard and can go to the player's warehouse, to another city that accepts coal or to a project.
+Example: the player loads 100 t of coal at a mine. The coal is now the player's. They unload 80 t at a steel mill that has no room for more. Those 80 t now belong to the mill. The other 20 t stay aboard and can go to a storage of the player.
 
 Stock, capacity, production and consumption rates, forecast depletion, accepted cargo and what an actor offers for trade must be inspectable.
 
@@ -1184,7 +1228,7 @@ Capabilities arise from operational infrastructure, knowledge, installed equipme
 
 ### Upgrades and cards
 
-**Older ideas, not in the game since 2026-12-29.** The owner wants cards and upgrades back later, with other effects that are not decided.
+**Older ideas, not in the game since 2026-12-29.** The [cards of today](#checkpoints-and-cards) come from checkpoints of the city and have other effects.
 
 Approved by the project owner on 2026-12-25 as a first version to iterate on. On 2026-12-26 the owner made cards rarer. They then came only from contracts and cities. Numbers are starting values and have not been tested.
 
@@ -1281,11 +1325,15 @@ Defense options include armor, security wagons, escorts, safer routes, local sec
 
 ## 13. Player experience and progression
 
+**Older ideas.** Where this section speaks of contracts, barter, trade or cards, it is not in the game since 2026-12-29. [Energy, storages and the city](#energy-storages-and-the-city) decides how the game works now, and [the direction of the game](ECONOMY_PLAN.md) what comes next.
+
 The map is the main interface. Regional views show actors, trade, shortages, threats and opportunities; local views show stockpiles, facilities, freight and visible reconstruction; entity inspection explains rates, bottlenecks, accepted cargo, contract terms and available actions. Show why a train waits, a factory stops or a contract cannot progress. Avoid requiring a spreadsheet to understand the world.
 
 A player may follow contracts or independently identify opportunities, trade, construct, distribute resources and observe consequences. Both are valid. Progress naturally moves from salvage to sustainable production, regional integration and advanced reconstruction, with different regions at different stages. Campaign milestones may include first connection, restored services, new territory, second settlement, sustainable manufacturing and a major infrastructure restoration. They are illustrative, not mandatory gates. Late-game constraints arise from finite production, storage, transport capacity and competing investments rather than artificial scaling.
 
 ## 14. Implementation boundaries and approach
+
+**Older ideas.** Where this section speaks of contracts, barter, trade or cards, it is not in the game since 2026-12-29. [Energy, storages and the city](#energy-storages-and-the-city) decides how the game works now, and [the direction of the game](ECONOMY_PLAN.md) what comes next.
 
 The selected approach is a shared autonomous simulation with optional contracts layered over it. A mission-only economy would undermine sandbox freedom; a global inventory/currency would undermine physical logistics; separate bespoke production systems would increase solo-development cost. Use composable data-driven processes and actor policies, without committing to a particular class hierarchy or ECS.
 
@@ -1294,6 +1342,8 @@ Keep the existing deterministic C# headless engine, CLI-first workflow, immutabl
 The existing roadmap remains an engineering sequence, not evidence that these gameplay systems exist. Before implementation, update affected architecture/roadmap details explicitly.
 
 ## 15. Incremental validation scope
+
+**Older ideas.** Where this section speaks of contracts, barter, trade or cards, it is not in the game since 2026-12-29. [Energy, storages and the city](#energy-storages-and-the-city) decides how the game works now, and [the direction of the game](ECONOMY_PLAN.md) what comes next.
 
 1. Generic actors and finite inventories: freight yards, loading and unloading, ownership by place, permission to unload, capacity, conservation.
 2. Unified processes: baseline/enhanced mine, food depletion, steel transformation, finite salvage and local energy; people and animals as passengers.
@@ -1307,6 +1357,8 @@ The existing roadmap remains an engineering sequence, not evidence that these ga
 Each gameplay increment must expose configurable CLI commands and read-only queries before Godot integration. Test invalid inputs, alternate scenarios, nonzero-tick save/load, split advances, deterministic replay and headless execution. Required cases include full output storage, exhausted food, several takers for the last tonne, conservation of people, multiple-source 80 t procurement, refused unloading, no access to goods after delivery, a transportation contract completed with replacement cargo, a failed contract with its penalty, reward exactly once, no-contract play, unseen actor evolution, and damage without premature block release. Use the repository verification commands when implementing code.
 
 ## 16. Open decisions and scope limits
+
+**Older ideas.** Where this section speaks of contracts, barter, trade or cards, it is not in the game since 2026-12-29. [Energy, storages and the city](#energy-storages-and-the-city) decides how the game works now, and [the direction of the game](ECONOMY_PLAN.md) what comes next.
 
 Confirmed direction: grimdark reconstruction; autonomous scenario-independent world; hybrid railway ownership/municipal investment; barter without universal currency; actors that live at a base level without supplies; deposits that run out; industries built by the player with a card; basic, advanced and complex chains with fluids; dormant salvage sites; upgrades without limits and only through cards; procedural world plus authored discoveries; material/time construction; sandbox milestones; optional contracts; unified operational supply; ownership decided by place; no reserved goods; lost cargo is the player's loss and does not reduce the contract; penalties for failed contracts; people and animals as passengers; people as a city resource; capped upgradeable stockpiles; basic starting resources; events and roaming threats with damage/defense.
 

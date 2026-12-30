@@ -11,7 +11,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 36;
+    public const int SaveVersion = 37;
     public uint Seed { get; }
     public Railway Railway { get; }
     // Roads of the old world. They are laid once and are no part of the railway.
@@ -178,6 +178,7 @@ public sealed class Session
     };
 
     private static Resource ResourceFrom(string text) => Industry.Resources.Cast<Resource?>().FirstOrDefault(r => r!.Value.Word() == text) ?? throw new InvalidDataException($"Unknown goods '{text}'. Choose {string.Join(", ", Industry.Resources.Select(r => r.Word()))}.");
+    public static CardKind CardFrom(string text) => Railway.CardKinds.Cast<CardKind?>().FirstOrDefault(c => c!.Value.Word() == text) ?? throw new InvalidDataException($"Unknown card {text}. Choose {string.Join(", ", Railway.CardKinds.Select(c => c.Word()))}.");
     private static EngineKind EngineFrom(string text) => Railway.EngineKinds.Cast<EngineKind?>().FirstOrDefault(e => e!.Value.Word() == text) ?? throw new InvalidDataException($"Unknown engine {text}. Choose {string.Join(", ", Railway.EngineKinds.Select(e => e.Word()))} or none.");
 
     // Takes --grid from the end of a command that lays or checks track on the grid. Other commands do not know it.
@@ -250,6 +251,9 @@ public sealed class Session
             ["route", "remove", var id] => Railway.RemoveRoute(int.Parse(id)),
             ["train", "route", var id, "none"] => Railway.RouteTrain(int.Parse(id), null),
             ["train", "route", var id, var route] => Railway.RouteTrain(int.Parse(id), int.Parse(route)),
+            ["card", "choose", var card] => Railway.ChooseCard(CardFrom(card)),
+            ["card", "use", var card] => Railway.UseCard(CardFrom(card), null),
+            ["card", "use", var card, var target] => Railway.UseCard(CardFrom(card), int.Parse(target)),
             ["debug", "goods"] => Railway.AddTestGoods(),
             ["depot", "add", var x, var y] => Railway.AddDepot(Point(x, y)),
             ["depot", "remove", var id] => Railway.RemoveDepot(int.Parse(id)),
