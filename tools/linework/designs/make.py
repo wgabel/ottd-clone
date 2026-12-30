@@ -201,5 +201,43 @@ def frame():
     save("window-frame", group("Border", notched("Outer", 0, 22), notched("Inner", 7, 23, width=1)), both(corner), both(bottom), top, foot)
 
 
-for design in (fan, hexagon, sunrise, chevron, frame):
+def city():
+    """The city at the top of the screen. The game would write its name on the plate and its level under it.
+
+    Layers that show a state stand alone: "Progress" runs from left to right, and each level has a "Lit" layer.
+    """
+    dark, plate, dim = "#10141f", "#1b2233", "#5a4038"
+    r, ring, orbit, share, level = 62, 76, 99, .65, 2
+    top, bottom = -28, 0
+    disc = [circle("Disc", 0, 0, r, fill=True, fcolor=dark, width=3), circle("Inner rim", 0, 0, r - 5, width=1)]
+    rays = group("Rays", *[line(f"Ray {a}", polar(0, 0, 38, 270 + a), polar(0, 0, r - 8, 270 + a), width=1, color=dim) for a in range(-48, 49, 8)])
+    towers = []
+    for k, (a, b, y) in enumerate([(25, 34, -37), (16, 25, -43), (7, 16, -48)]):
+        towers.append(solid(f"Tower {k + 1}", (a, top), (a, y), (b, y), (b, top), color=dark, fcolor=COPPER))
+    skyline = group("Skyline", both(group("Towers", towers)),
+                    solid("Main tower", (-7, top), (-7, -50), (-3, -50), (0, -56), (3, -50), (7, -50), (7, top), color=dark, fcolor=LIGHT))
+    base = arc(0, 0, ring, 180, 0)
+    done = arc(0, 0, ring, 180, 180 - 180 * share)
+    progress = group("Progress ring", line("Track edge", *base, width=11), line("Track", *base, width=8, color=dark),
+                     line("Progress", *done, width=6, color=COPPER, grad=True, color2="#f3cdb4", dir="along"),
+                     *[line(f"Mark {n}", polar(0, 0, ring - 4, a), polar(0, 0, ring + 4, a), width=1) for n, a in ((25, 135), (50, 90), (75, 45))])
+    beads = []
+    for k in range(5):
+        x, y = polar(0, 0, orbit, 90 + 17 * (2 - k))
+        lit = circle("Lit", x, y, 3.5, fill=True, width=1, color=LIGHT)
+        beads.append(group(f"Level {k + 1}", circle("Rim", x, y, 6.5, fill=True, fcolor=dark, width=1.5), lit if k < level else {**lit, "hidden": True}))
+    name = group("Name plate",
+                 shape("Plate", (-118, top), (118, top), (132, (top + bottom) / 2), (118, bottom), (-118, bottom), (-132, (top + bottom) / 2),
+                       fill=True, fcolor=plate),
+                 shape("Plate line", (-116, top + 4), (116, top + 4), (126, (top + bottom) / 2), (116, bottom - 4), (-116, bottom - 4), (-126, (top + bottom) / 2),
+                       width=1, color=dim))
+    m = (top + bottom) / 2
+    side = group("Wing", line("Axis", (132, m), (196, m), dots="end", dot=6),
+                 line("Upper rail", (128, m - 8), (176, m - 8), dots="end", dot=4, width=1), line("Lower rail", (128, m + 8), (176, m + 8), dots="end", dot=4, width=1),
+                 solid("Diamond", *diamond(146, m, 5, 5)),
+                 line("Bow", *arc(0, 0, orbit, 90 - 17 * 2 - 7, 12), dots="end", dot=5, width=1.5))
+    save("city-indicator", both(side), progress, group("Medallion", disc, rays, skyline), name, group("Levels", *beads))
+
+
+for design in (fan, hexagon, sunrise, chevron, frame, city):
     design()
