@@ -25,14 +25,14 @@ internal partial class GameBar : SlideBar
         (Tool.Lower, Picture.Lower, "Lower", "H", "Lower the land (H)\nHold the left button over the land"),
         (Tool.Smooth, Picture.Smooth, "Smooth", "J", "Smooth the land (J)\nHold the left button to take out bumps and hollows")
     ];
-    private static readonly (Laying Way, Picture Icon, string Name, string Hint)[] Ways =
+    private static readonly (Laying Way, Picture Icon, string Hint)[] Ways =
     [
-        (Laying.Straight, Picture.Straight, "Straight", "Straight track in steps\nClick where it starts, then where it ends"),
-        (Laying.Curved, Picture.Curved, "Bend", "Bend of 90 degrees in steps\nClick the start, the corner and the end. Equal lines give a circle"),
-        (Laying.Free, Picture.Free, "Free", "Free track\nClick where it starts and ends. The shortest smooth shape is chosen.\nNear a connection, dotted lines show it mirrored. Start at a ring to repeat it or to complete an X"),
-        (Laying.Beside, Picture.Beside, "Beside", "Track beside other track\nClick next to a track, then farther along it. The new track follows every bend"),
-        (Laying.Loop, Picture.Loop, "Loop", "Turning loop at the end of two parallel tracks\nClick both open ends. Then move away to make it larger and click again"),
-        (Laying.Circle, Picture.Circle, "Circle", "Circle, for example for a roundabout\nClick where it starts, then its opposite side. On track it touches that track")
+        (Laying.Straight, Picture.Straight, "Straight\nTrack in steps. Click where it starts, then where it ends"),
+        (Laying.Curved, Picture.Curved, "Bend\nIt turns by 90 degrees, in steps. Click the start, the corner and the end. Equal lines give a circle"),
+        (Laying.Free, Picture.Free, "Free\nTrack without steps. Click where it starts and ends. The shortest smooth shape is chosen.\nNear a connection, dotted lines show it mirrored. Start at a ring to repeat it or to complete an X"),
+        (Laying.Beside, Picture.Beside, "Beside\nTrack beside other track. Click next to a track, then farther along it. The new track follows every bend"),
+        (Laying.Loop, Picture.Loop, "Loop\nA turning loop at the end of two parallel tracks. Click both open ends. Then move away to make it larger and click again"),
+        (Laying.Circle, Picture.Circle, "Circle\nFor example for a roundabout. Click where it starts, then its opposite side. On track it touches that track")
     ];
     private static readonly (int Size, Picture Icon, string Name)[] Brushes = [.. Railway.BrushSizes.Zip([Picture.SmallBrush, Picture.MiddleBrush, Picture.LargeBrush], ["Small", "Medium", "Large"])];
     public static bool Shapes(Tool? tool) => tool is Tool.Higher or Tool.Lower or Tool.Smooth;
@@ -63,14 +63,15 @@ internal partial class GameBar : SlideBar
         Row.AddThemeConstantOverride("separation", 26);
         AddThemeStyleboxOverride("panel", Ui.Mist(new(Ui.Panel, 0.92f), 90, 20, 2, 150));
         (track, signals, land, buildings, trains, view) = (Menu(), Menu(), Menu(), Menu(), Menu(), Menu());
+        track.Slim();
 
         Large(Picture.Track, "Track", Of(Tool.Track).Hint, () => ToolChosen?.Invoke(Tool.Track));
-        foreach (var (way, icon, name, hint) in Ways) Add(track, icon, name, "", hint, () => LayingChosen?.Invoke(way), true);
-        Add(track, Picture.Double, "Double", "", "Two tracks at once, straight or in a bend\nThe second runs on the left, so that trains can keep right.\nPlace one-way signals to make them do it", () => DoubleToggled?.Invoke(), true);
-        Add(track, Picture.Grid, "Grid", "F3", "Show the grid while you lay track (F3)\nIt only helps to see. Snapping works without it too", () => GridToggled?.Invoke(), true);
-        Add(track, Picture.Snap, "Snap", "F4", "Keep new track on the grid (F4)\nStraight track and bends run along the grid or diagonally, and free track goes from point to point.\nOn other track it starts where that track meets the grid", () => SnapToggled?.Invoke(), true);
+        foreach (var (way, icon, hint) in Ways) Add(track, icon, "", "", hint, () => LayingChosen?.Invoke(way), true);
+        Add(track, Picture.Double, "", "", "Double\nTwo tracks at once, straight or in a bend.\nThe second runs on the left, so that trains can keep right.\nPlace one-way signals to make them do it", () => DoubleToggled?.Invoke(), true);
+        Add(track, Picture.Grid, "", "", "Grid (F3)\nShows the grid while you lay track. It only helps to see. Snapping works without it too", () => GridToggled?.Invoke(), true);
+        Add(track, Picture.Snap, "", "", "Snap (F4)\nKeeps new track on the grid.\nStraight track and bends run along the grid or diagonally, and free track goes from point to point.\nOn other track it starts where that track meets the grid", () => SnapToggled?.Invoke(), true);
         AddTool(track, Tool.Remove);
-        Add(track, Picture.Undo, "Undo", "Z", "Undo (Z)\nRemoves the latest track", () => UndoRequested?.Invoke(), true);
+        Add(track, Picture.Undo, "", "", "Undo (Z)\nRemoves the latest track", () => UndoRequested?.Invoke(), true);
 
         Large(Picture.Signal, "Signals", Of(Tool.Signals).Hint, () => ToolChosen?.Invoke(Tool.Signals));
         Add(signals, Picture.BlockSignal, "Block", "", "Block signals\nOne train at a time in the block behind them", () => PathsChosen?.Invoke(false), true);
@@ -99,7 +100,8 @@ internal partial class GameBar : SlideBar
         void AddTool(SlideMenu menu, Tool tool)
         {
             var (_, icon, name, key, hint) = Of(tool);
-            Add(menu, icon, name, key, hint, () => ToolChosen?.Invoke(tool), true);
+            // The menu for track has only pictures. Its hints begin with the name and the key.
+            Add(menu, icon, menu == track ? "" : name, menu == track ? "" : key, hint, () => ToolChosen?.Invoke(tool), true);
         }
     }
 
@@ -125,7 +127,7 @@ internal partial class GameBar : SlideBar
             if (tool is Tool.Yards or Tool.Depots) buildings.OpenAt(this[Picture.Buildings], true); else buildings.Close();
         }
         foreach (var (each, icon, _, _, _) in Tools) this[icon].Lit = each == tool || each == Tool.Track && track.Visible;
-        foreach (var (way, icon, _, _) in Ways) this[icon].Lit = way == laying && tool == Tool.Track;
+        foreach (var (way, icon, _) in Ways) this[icon].Lit = way == laying && tool == Tool.Track;
         this[Picture.BlockSignal].Lit = !paths;
         this[Picture.PathSignal].Lit = paths;
         // Only straight and curved track can be double.

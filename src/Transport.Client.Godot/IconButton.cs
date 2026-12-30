@@ -66,7 +66,8 @@ internal partial class IconButton : Button
         bool down = mode is DrawMode.Pressed or DrawMode.HoverPressed;
         Color back = shape == Shape.Row ? Ground : down || lit && !Disabled ? Ui.LitFill : mode == DrawMode.Hover ? Ui.Hover : Under;
         float side = CustomMinimumSize.Y;
-        var middle = shape == Shape.Row ? new Vector2(side / 2 + 2, Size.Y / 2) : Size / 2;
+        // Without words the picture stands in the middle.
+        var middle = shape == Shape.Row && Text != "" ? new Vector2(side / 2 + 2, Size.Y / 2) : Size / 2;
         if (Disc)
         {
             back = Ui.Dark;
