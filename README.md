@@ -537,7 +537,7 @@ A passing loop needs a signal at both ends of both tracks, as in the [example](e
 
 ### Path signals
 
-A path signal lets a train in as soon as a path through the block is free, even if other trains are in it. Use them in front of yards and between double tracks, where one block has several junctions. The [example](examples/path-signals.rail) has two trains in one block.
+A path signal lets a train in as soon as a path through the block is free, even if other trains are in it. Use them in front of yards and between double tracks, where one block has several junctions. The [example](examples/path-signals.rail) has two trains in one block. The [signal lab](docs/labs/signals/README.md) replays a railway with four sets of signals and shows which of them jam.
 
 - The path leads to the next signal that faces the train, its stop or a depot. It must not share a piece of track, a junction or a crossing with the path of another train.
 - A train waits where its path ends. Do not place a signal where a waiting train would stand across a junction.

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Railway signal lab</title>
+<meta name="claude:search" content="An interactive lab about train signals. It replays four versions of the same railway on a map: no way back, two-way signals on shared track, ordinary signals and path signals. The reader plays, scrubs, zooms and follows trains to see why they jam, then reads where to put each signal. A railway signalling simulator and tutorial, like an OpenTTD path signal guide.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf7ea,#17211f);--ink:light-dark(#1c2624,#f1ecdc);--soft:light-dark(#5a625c,#b3b8ab);--land:light-dark(#e6dfc4,#22302d);--rail:light-dark(#4b4a42,#8f9b92);--claim:light-dark(#1287c9,#4fbcf5);--brick:light-dark(#b0481f,#ee8350);--clay:light-dark(#7a4b9a,#c29be0);--lumber:light-dark(#8a6400,#e3b93c);--go:light-dark(#0a9a3c,#35d46d);--stop:light-dark(#d9201a,#ff5348);--yard:light-dark(#fffdf4,#34463f);--deep:light-dark(#24403c,#0e1614)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,44px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 8px;font-weight:800}h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 16px;font-weight:800}h3{font-size:19px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:68ch}
+.top{padding-bottom:16px}
+button{font-family:inherit;font-size:16px;font-weight:600;line-height:1.2;color:var(--ink);background:var(--bg);border:2px solid var(--ink);min-height:44px;padding:8px 14px;cursor:pointer;border-radius:4px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--claim);outline-offset:2px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}.tabs button{text-align:left}
+.stage{background:var(--land);position:relative}
+canvas{display:block;width:100%;height:clamp(360px,58vh,620px);touch-action:pan-y;cursor:grab}
+.cams{position:absolute;left:max(4vw,16px);top:12px;display:flex;gap:6px;flex-wrap:wrap;right:16px}
+.cams button{min-height:44px;padding:6px 12px;font-size:15px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px max(4vw,16px);background:var(--deep);color:#f6f0df}
+.bar button{background:transparent;color:inherit;border-color:currentColor}.bar input{flex:1 1 180px;height:44px;accent-color:#f3c04d}.bar output{min-width:15ch;font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+#trains{list-style:none;margin:0;padding:0}#trains button{width:100%;display:grid;grid-template-columns:14px 6.5em minmax(0,1fr);gap:10px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--soft);border-radius:0;font-weight:400;font-size:15px}
+#trains i{width:14px;height:14px;border-radius:3px}#trains b{font-weight:600}
+.wait{color:var(--stop);font-weight:600}
+.keys{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:15px;color:var(--soft);margin-top:10px}.keys span{display:flex;align-items:center;gap:7px}.keys svg{flex:none}
+.dark{background:var(--deep);color:#f6f0df}
+ol{margin:0;padding-left:1.3em}li{margin-bottom:12px;max-width:66ch}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,40px)}
+.figs{display:grid;gap:12px}.fig{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:12px;align-items:center}.fig div{height:26px;background:var(--brick)}.fig b{font-size:22px}
+@media(max-width:800px){.two,.three{grid-template-columns:minmax(0,1fr)}.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig{grid-template-columns:minmax(0,8em) minmax(0,1fr) 5em}}
+</style></head><body>
+<header class="band top"><div class="in"><h1>Railway signal lab</h1>
+<p>Yes, your brick trains can share one track in both directions. They need a way back at each end, no signals on the shared track, and path signals where they wait. This is your own railway, recorded in the game with four setups.</p>
+<div class="tabs" id="tabs"></div></div></header>
+<div class="stage"><canvas id="map" aria-label="Map of the railway with moving trains"></canvas><div class="cams" id="cams"></div></div>
+<div class="bar"><button id="play">Pause</button><button id="speed">Speed 20×</button><button id="key">Show the key moment</button><input id="seek" type="range" min="0" value="0" aria-label="Time"><output id="time"></output></div>
+<section class="band"><div class="in">
+<div class="two"><div><h2 id="head"></h2><p id="what"></p><p id="why"></p></div><div><h3>Trains, tap one to follow it</h3><ul id="trains"></ul></div></div>
+<div class="keys" id="keys"></div></div></section>
+<section class="band dark"><div class="in"><h2>Bricks delivered in four hours</h2><div class="figs" id="figs"></div>
+<p style="margin-top:16px">Two brick trains with 160 t each, measured in the game on your map. The two extra signals stand on the return track at the city, just before and after the crossing. Without them the way back is often taken for a moment, and the train then chooses the next free way: all the way to the sawmill and back.</p></div></section>
+<section class="band"><div class="in"><h2>What each signal does</h2><div class="three">
+<div><h3>Ordinary signal</h3><p>Lets a train in when the whole block behind it is empty. A block is all connected track up to the next signals. Use it on plain one-way line, where it lets trains follow each other.</p></div>
+<div><h3>Path signal</h3><p>Lets a train in when its own path is free up to the next signal that faces it. Others can use the rest of the block. Use it in front of junctions, crossings and shared track.</p></div>
+<div><h3>One-way</h3><p>Nobody may pass from behind. Use it on every line that has only one direction, so trains never look for a way against the traffic.</p></div></div></div></section>
+<section class="band" style="background:var(--land)"><div class="in"><h2>How to build it</h2><div class="two">
+<ol><li><b>Add a way back at each end.</b> Trains never reverse. At the city, a branch leaves the loop after the yard, crosses the sawmill track and joins the shared track. At the quarry, a branch leaves the shared track and joins the loop after the yard.</li>
+<li><b>Make both branches longer than a train.</b> Each end then has one track for arriving and one for leaving. A train waits there and nobody is stuck behind it.</li>
+<li><b>Remove every signal between the two branches.</b> A signal there invites a train to stop on the shared track, and a train from the other side does the same.</li></ol>
+<ol start="4"><li><b>Put a one-way path signal on each leaving track,</b> just before it meets the shared track. It opens only when the whole shared track is free.</li>
+<li><b>Put a one-way path signal on each arriving track,</b> just before it meets the loop. The train waits there, already off the shared track.</li>
+<li><b>Use path signals around the junctions of both loops:</b> at the yard exits and before each place where tracks split, join or cross. Leave room for a second waiting train on the return track. If the short way is taken, a train goes any other free way, however long.</li>
+<li><b>Divide long one-way line with ordinary signals.</b> The way from the kiln back to the quarry was 3.2 km without one, so only one train fitted. Eight signals cut the longest wait from 11 minutes to 3.</li></ol></div></div></section>
+<section class="band"><div class="in"><div class="two"><div><h2>How to remember it</h2><p>Before you place a signal, ask: may a train stand here for ten minutes without blocking anyone? If so, it is a good place. If not, leave it out and let the signal before it wait for the whole path.</p></div>
+<div><h2>Where it stops working</h2><p>The shared track carries one train at a time and takes a few minutes to cross. Two brick trains delivered 2,332 t in four hours and three only 2,443 t, so a third one is hardly worth it. For more, lay a second track beside it and give each track one direction.</p><p>Do not tell brick trains to wait for a full load at the kiln. Two of them would fill both yard tracks, and the clay they wait for could not get in.</p></div></div></div></section>
+<script>{
+const $=i=>document.getElementById(i),R=[
+{t:'1 No way back',h:'The brick train is stranded in the city',a:'Train 20 brings its bricks and looks for a way to the kiln. The yard leads only to the sawmill loop, so it stops for good.',b:'It stands on the track that lumber trains share. Soon they all wait behind it. More signals cannot help here, only track can.',cam:'City end',key:d=>first(d,20,'found no way')},
+{t:'2 Signals on shared track',h:'Two trains meet head-on',a:'The way back exists now, but the old two-way signals still stand along the shared track.',b:'Each signal sees only the next stretch. Both trains enter, meet at one signal and wait for each other forever. Trains know nothing about each other and cannot reverse.',cam:'Shared track',key:d=>first(d,20,'waits',21)},
+{t:'3 Ordinary signals',h:'One waiting train closes a whole junction',a:'The shared track is clear of signals now and trains wait beside it. But all signals are ordinary ones.',b:'The junctions north of the city form one block. One train inside closes it for everybody, even for trains that would never touch its path. In the end a brick train and a lumber train each hold a block that the other one needs.',cam:'City end',key:d=>first(d,21,'waits',15)},
+{t:'4 Path signals',h:'Everybody keeps moving',a:'Same track as in setup 3, but with path signals at the junctions and two more on the return track beside the crossing. The blue line is the path that a train has claimed.',b:'A brick train waits beside the shared track until all of it is free. Meanwhile lumber and clay trains pass through the same block on other paths.',cam:'City end',key:d=>first(d,21,'waits',20,'path')}];
+// First frame from which a train says something, and another one if given stands for long too.
+function first(d,id,word,other,also){const say=i=>d.trains.find(t=>t.id==i).say;const long=(s,w)=>s.map((x,k)=>[x[0],(s[k+1]?.[0]??d.frames)-x[0],x[1]]).filter(x=>x[2].includes(w)&&(!also||x[2].includes(also)));
+ let a=long(say(id),word);if(!a.length)return 0;const best=a.reduce((p,q)=>q[1]>p[1]?q:p);if(!other||also)return best[0];const b=long(say(other),'waits');return b.length?Math.max(best[0],b.reduce((p,q)=>q[1]>p[1]?q:p)[0]):best[0]}
+const kind=i=>i<17?'lumber':i<20?'clay':'brick',cams={'City end':[330,-190,760],'Quarry end':[2110,40,720],'Shared track':[1230,-160,2500],'Everything':[2050,-120,4300]};
+const cv=$('map'),cx=cv.getContext('2d'),runs=[];let cur=3,run=null,f=0,on=!matchMedia('(prefers-reduced-motion:reduce)').matches,spd=20,cam=[...cams['City end']],follow=null,camName='City end',lit=[],last=0,lastSay='';
+const css=n=>{const e=css.e??=document.body.appendChild(Object.assign(document.createElement('i'),{hidden:true}));e.style.color=`var(--${n})`;return getComputedStyle(e).color};let col={};
+const paint=()=>{for(const n of['rail','claim','brick','clay','lumber','go','stop','yard','ink','land','soft'])col[n]=css(n)};
+const pose=(s,m)=>{const h=m*s[4]/2,c=h?m*Math.sin(h)/h:m;return[s[0]+c*Math.cos(s[2]+h),s[1]+c*Math.sin(s[2]+h)]};
+const on1=(tr,m)=>{for(const s of tr){if(m<=s[3]||s===tr[tr.length-1])return pose(s,Math.max(0,Math.min(m,s[3])));m-=s[3]}};
+// Recordings are scripts, because browsers do not let a page opened from disk read other files.
+const load=n=>new Promise((done,fail)=>{const e=document.createElement('script');e.src=`run${n}.js`;e.onload=()=>done(window['run'+n]);e.onerror=fail;document.head.append(e)});
+function prepare(d){d.lines=d.tracks.map(t=>{const p=[];for(const s of t){const n=s[4]?Math.max(2,Math.ceil(s[3]/8)):1;for(let i=p.length?1:0;i<=n;i++)p.push(pose(s,s[3]*i/n))}return p});
+ for(const t of d.trains){for(const k of['pos','end']){let s=0;t[k]=t[k].map(v=>s+=v)}let s=0;t.at=t.legs.map(l=>{const a=s;s+=Math.abs(l[2]-l[1]);return a});t.sum=s}return d}
+function along(t,m){let a=0,b=t.at.length-1;while(a<b){const c=(a+b+1)>>1;t.at[c]<=m?a=c:b=c-1}const l=t.legs[a],o=m-t.at[a];return on1(run.tracks[l[0]],l[1]<l[2]?l[1]+o:l[1]-o)}
+const latest=(a,k)=>{let v=null;for(const x of a){if(x[0]>k)break;v=x[1]}return v};
+function lights(k){lit=[];for(const[a,i,v]of run.lights){if(a>k)break;lit[i]=v}}
+function front(t){const k=Math.floor(f),a=t.pos[k],b=t.pos[Math.min(k+1,run.frames-1)];if(a<0)return null;return(b<0?a:a+(b-a)*(f-k))/10}
+function draw(){if(!run)return;const W=cv.clientWidth,H=cv.clientHeight,q=devicePixelRatio||1;if(cv.width!=W*q||cv.height!=H*q){cv.width=W*q;cv.height=H*q}
+ if(follow){const t=run.trains.find(t=>t.id==follow),m=t&&front(t);if(m!=null){const p=along(t,m);cam[0]=p[0];cam[1]=p[1]}}
+ const z=W/cam[2],X=x=>(x-cam[0])*z+W/2,Y=y=>(y-cam[1])*z+H/2,seen=(p,m=60)=>X(p[0])>-m&&X(p[0])<W+m&&Y(p[1])>-m&&Y(p[1])<H+m;
+ cx.setTransform(q,0,0,q,0,0);cx.fillStyle=col.land;cx.fillRect(0,0,W,H);cx.lineJoin='round';cx.lineCap='round';
+ const line=(p,c,w)=>{cx.beginPath();p.forEach((a,i)=>i?cx.lineTo(X(a[0]),Y(a[1])):cx.moveTo(X(a[0]),Y(a[1])));cx.strokeStyle=c;cx.lineWidth=w;cx.stroke()};
+ for(const y of run.yards){cx.beginPath();y.c.forEach((a,i)=>i?cx.lineTo(X(a[0]),Y(a[1])):cx.moveTo(X(a[0]),Y(a[1])));cx.closePath();cx.fillStyle=col.yard;cx.fill()}
+ for(const l of run.lines)line(l,col.rail,Math.max(1.5,Math.min(4,2.2*z)));
+ cx.font='600 15px Overpass,sans-serif';cx.textAlign='center';const names={City:'City',Quarry:'Clay quarry',BrickKiln:'Brick kiln',IronMine:'Iron mine'};
+ for(const p of run.places)if(names[p.k]&&seen([p.x,p.y])){cx.beginPath();cx.arc(X(p.x),Y(p.y),Math.max(7,26*z),0,7);cx.fillStyle=col.soft;cx.globalAlpha=.35;cx.fill();cx.globalAlpha=1;cx.fillStyle=col.ink;cx.fillText(names[p.k],X(p.x),Y(p.y)+Math.max(7,26*z)+17)}
+ const k=Math.floor(f),bodies=[];
+ for(const t of run.trains){const m=front(t);if(m==null)continue;const e=t.end[k]/10,c=[];for(let a=m;a<e;a+=8)c.push(along(t,a));c.push(along(t,Math.min(e,t.sum)));if(c.length>1){cx.globalAlpha=.75;line(c,col.claim,Math.max(3.5,5*z));cx.globalAlpha=1}bodies.push([t,m])}
+ const r=Math.max(4,Math.min(9,7*z));run.signals.forEach((s,i)=>{if(!seen(s))return;const v=lit[i]??0,x=X(s[0]),y=Y(s[1]);const one=(a,g)=>{const nx=-Math.sin(a),ny=Math.cos(a),bx=x+nx*r*1.9,by=y+ny*r*1.9;cx.beginPath();cx.moveTo(x,y);cx.lineTo(bx,by);cx.strokeStyle=col.ink;cx.lineWidth=1.5;cx.stroke();
+   cx.beginPath();if(s[4])for(const o of[0,Math.PI*.5,Math.PI,Math.PI*1.5])cx.lineTo(bx+Math.cos(a+o)*r*1.35,by+Math.sin(a+o)*r*1.35);else for(const o of[0,2.4,-2.4])cx.lineTo(bx+Math.cos(a+o)*r*1.2,by+Math.sin(a+o)*r*1.2);cx.closePath();cx.fillStyle=g?col.go:col.stop;cx.fill();cx.lineWidth=1.2;cx.stroke()};
+  if(s[3]!=2)one(s[2],v&1);if(s[3]!=1)one(s[2]+Math.PI,v&2)});
+ for(const[t,m]of bodies){const w=Math.max(6,5.5*z),c=[];for(let a=Math.max(0,m-t.len);a<m;a+=6)c.push(along(t,a));c.push(along(t,m));cx.lineCap='butt';line(c,col.ink,w+3);line(c,col[kind(t.id)],w);cx.lineCap='round';const p=c[c.length-1];if(!seen(p))continue;cx.beginPath();cx.arc(X(p[0]),Y(p[1]),w*.8,0,7);cx.fillStyle=col.ink;cx.fill();
+  cx.font='800 15px Overpass,sans-serif';cx.lineWidth=4;cx.strokeStyle=col.land;cx.strokeText(t.id,X(p[0])+w+9,Y(p[1])-w-3);cx.fillStyle=col[kind(t.id)];cx.fillText(t.id,X(p[0])+w+9,Y(p[1])-w-3)}}
+function panel(force){const k=Math.floor(f),s=run.trains.map(t=>({id:t.id,s:latest(t.say,k)||'',c:latest(t.cargo,k)||0}));const key=JSON.stringify(s)+follow;$('time').textContent=`${Math.floor(k*2/60)} min, ${run.delivered.filter(d=>d[0]<=k).reduce((a,d)=>a+d[1],0)} t bricks`;$('seek').value=k;if(key==lastSay&&!force)return;lastSay=key;
+ const rows=$('trains').children;s.forEach((t,i)=>{const b=rows[i].firstChild;b.setAttribute('aria-pressed',follow==t.id);b.children[2].textContent=t.s+(t.c?`, ${t.c} t`:'');b.children[2].className=/waits for (a path|block)|found no/.test(t.s)&&follow!=t.id?'wait':''})}
+function look(n){follow=null;camName=n;cam=[...cams[n]];if(cv.clientWidth<600&&n!='Everything'&&n!='Shared track')cam[2]*=.8;marks()}
+function marks(){[...$('cams').children].forEach(b=>b.setAttribute('aria-pressed',!follow&&b.textContent==camName));[...$('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',i==cur))}
+async function open(i,start){cur=i;marks();const r=R[i];$('head').textContent=r.h;$('what').textContent=r.a;$('why').textContent=r.b;
+ try{runs[i]??=prepare(await load(i+1))}catch(e){$('what').textContent='The recording did not load. Reload the page to try again.';return}
+ if(cur!=i)return;run=runs[i];$('seek').max=run.frames-1;look(r.cam);f=start?Math.max(0,r.key(run)-90):0;lights(f);panel(true);draw()}
+$('tabs').innerHTML=R.map(r=>`<button>${r.t}</button>`).join('');[...$('tabs').children].forEach((b,i)=>b.onclick=()=>open(i,true));
+$('cams').innerHTML=[...Object.keys(cams),'+','−'].map(n=>`<button${n=='+'?' aria-label="Zoom in"':n=='−'?' aria-label="Zoom out"':''}>${n}</button>`).join('');[...$('cams').children].forEach(b=>b.onclick=()=>{const n=b.textContent;if(n=='+')cam[2]=Math.max(200,cam[2]/1.4);else if(n=='−')cam[2]=Math.min(9000,cam[2]*1.4);else look(n);draw()});
+$('trains').innerHTML=[14,15,16,18,19,20,21].map(i=>`<li><button><i style="background:var(--${kind(i)})"></i><b>${i} ${kind(i)}</b><span></span></button></li>`).join('');[...$('trains').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>{const id=[14,15,16,18,19,20,21][i];follow=follow==id?null:id;if(follow)cam[2]=700;marks();panel(true);draw()});
+const sv=(p,c)=>`<svg width="22" height="22" viewBox="-11 -11 22 22"><path d="${p}" fill="var(--${c})" stroke="var(--ink)"/></svg>`,tri='M9 0L-6 7L-6 -7Z',dia='M9 0L0 9L-9 0L0 -9Z';
+$('keys').innerHTML=`<span>${sv(tri,'go')}ordinary signal, open</span><span>${sv(tri,'stop')}ordinary signal, closed</span><span>${sv(dia,'go')}path signal with a path</span><span>${sv(dia,'stop')}path signal, no path yet</span><span>${sv('M-10 -2H10V2H-10Z','claim')}claimed track ahead</span>`;
+$('figs').innerHTML=[['No way back',160],['Signals on shared track',160],['Ordinary signals',160],['Ordinary, two extra',1600],['Path signals',1920],['Path signals, two extra',2332]].map(([n,v])=>`<div class="fig"><span>${n}</span><div style="width:${v/23.32}%"></div><b>${v.toLocaleString('en')} t</b></div>`).join('');
+$('play').onclick=()=>{on=!on;if(on&&run&&f>=run.frames-1){f=0}$('play').textContent=on?'Pause':'Play'};$('play').textContent=on?'Pause':'Play';
+$('speed').onclick=()=>{spd={10:20,20:60,60:10}[spd];$('speed').textContent=`Speed ${spd}×`};
+$('seek').oninput=e=>{f=+e.target.value;lights(f);panel();draw()};$('key').onclick=()=>{if(!run)return;look(R[cur].cam);f=R[cur].key(run);lights(f);panel();draw()};
+let drag=null;cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(!drag)return;follow=null;camName='';const z=cv.clientWidth/cam[2];cam[0]-=(e.clientX-drag[0])/z;if(e.pointerType!='touch')cam[1]-=(e.clientY-drag[1])/z;drag=[e.clientX,e.clientY];marks();draw()};cv.onpointerup=cv.onpointercancel=()=>drag=null;
+const themed=new MutationObserver(()=>{paint();draw()});themed.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{paint();draw()});const sized=new ResizeObserver(draw);sized.observe(cv);
+paint();open(3,true);
+function tick(t){const dt=Math.min(.1,(t-last)/1000);last=t;if(on&&run&&f<run.frames-1){f=Math.min(run.frames-1,f+dt*spd/run.every);lights(f);panel();draw()}requestAnimationFrame(tick)}requestAnimationFrame(tick);
+}</script></body></html>
