@@ -144,14 +144,21 @@ internal static class CommandHelp
                 $"\nEach vehicle takes up {railway.Rules.VehicleLength} m. COUNT defaults to 1.", "train attach 1 coal 4"),
             new("train detach", "N GOODS [COUNT]", "Take wagons off a train parked in a depot. Cargo that no longer fits is lost.", "train detach 1 coal"),
             new("train send", "N DEPOT", "Send a train to a depot, where it parks. Its route is on hold until train start. A parked train leaves when the first block is free.", "train send 1 2"),
-            new("train route", "N [STOP STOP ...]", "Give a train the yards that it visits again and again. Omit them to clear the route." +
+            new("route create", "STOP STOP ...", "Create a route, a list of yards that its trains visit again and again. Routes are numbered from 1." +
                 "\nA STOP is the number of a yard with what to unload and load there, for example 2-food+coal." +
                 "\nThe number alone unloads what the place takes and loads what it makes, or unloads everything at a storage. 2+ does neither." +
                 "\nWhat has no room at the place or storage stays on the train." +
                 $"\nThe train leaves when it is loaded. @full at the end lets it wait until its wagons for these goods are full, and @30 for 30 seconds, from {Stop.LeastSeconds} to {Stop.MostSeconds}." +
                 "\nA waiting train goes on loading and unloading once a second. It blocks the track and can wait forever. A new order sends it on." +
-                "\nThe last order wins. The train starts at once, even if it was sent to a depot, and keeps heading for the same yard if the new route has it." +
-                "\nWithout a locomotive it only remembers the route. It turns round in depots on its way.", "train route 1 1 2+coal@full"),
+                "\nA route is called after its first and last stop until it gets a name.", "route create 1 2+coal@full"),
+            new("route stops", "N STOP STOP ...", "Change the stops of a route for all its trains. Each keeps heading for the same yard if the route still has it, and otherwise for the first.", "route stops 1 1 2+coal@30"),
+            new("route name", "N [NAME]", $"Name a route, with up to {Railway.LongestName} characters. Without NAME it is called after its stops again.", "route name 1 \"Coal line\""),
+            new("route remove", "N", "Remove a route. Its trains become unspecified: they have no stops and brake to a stop, unless they are on their way to a depot.", "route remove 1"),
+            new("route list", "", "List routes with their stops and trains, and then the unspecified trains."),
+            new("route show", "N", "Show a whole round of a route on the shortest way: its length, how far it climbs, its slopes, stops and the depots where trains turn round.\nslope_percent is negative on the way down. slowest_when_full_kmh is the speed of a train on its steepest climb with all wagons full.", "route show 1"),
+            new("train route", "N ROUTE|none", "Put a train on a route. It starts at once, even if it was sent to a depot, and keeps heading for the same yard if the route has it." +
+                "\nRefused if no way leads to that stop. It turns round in depots on its way. Without a locomotive it only remembers the route." +
+                "\nnone makes it unspecified. Then it brakes to a stop, unless it is on its way to a depot.", "train route 1 1"),
             new("train stop", "N", "Brake to a stop. The train keeps the blocks it occupies and uses no energy.", "train stop 1"),
             new("train start", "N", "Start a train that was stopped or found no way. A train that was sent to a depot goes back to its route.", "train start 1"),
             new("train remove", "N", "Take a train off the map wherever it is. The price of its locomotive comes back.", "train remove 1"),

@@ -188,11 +188,15 @@ internal partial class SlideMenu : PopupWindow
     // Hides as little of the map as possible, for a menu that stays open while the player builds.
     public void Slim() => AddThemeStyleboxOverride("panel", Ui.Mist(Ui.Panel, 16, 4, 4));
 
-    // The menu closes after a click, unless it stays for the next one.
-    public IconButton Add(Picture picture, string text, string key, string hint, Action action, bool stays = false)
+    // The menu closes after a click, unless it stays for the next one. Inset moves a row to the right, below the one that it belongs to.
+    public IconButton Add(Picture picture, string text, string key, string hint, Action action, bool stays = false, int inset = 0)
     {
         var row = new IconButton(picture, hint, () => { if (!stays) Close(); action(); }, Shape.Row, 32, text, key);
-        Body.AddChild(row);
+        if (inset == 0) { Body.AddChild(row); return row; }
+        var moved = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+        moved.AddThemeConstantOverride("margin_left", inset);
+        moved.AddChild(row);
+        Body.AddChild(moved);
         return row;
     }
 

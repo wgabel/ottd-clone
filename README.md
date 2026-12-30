@@ -24,8 +24,8 @@ You start with a village in the middle of the land. About 300 m of old track pas
 2. Take the **track** tool in the bar at the bottom and lay track from the old line across the ground of the closest coal mine. Each kind of place has ground of its own color. The energy that the track uses in a day stands beside the pointer.
 3. Click **Buildings** and take the **freight yard** tool. Yellow lines show how far the ground of each place reaches, and the white circle how far the city reaches. Point beside the track on the ground of the mine, on the side where the goods should lie, and click. The preview shows the tracks where trains will stop. Track and freight yards may stand on the outer buildings of a place, which make room for free, but not on its middle.
 4. Take the **depot** tool from the same list and place a depot at the far end of the line. Trains turn round there.
-5. Right click to put the tool down. Click your train and press **Create route**. Then click the freight yards on the map in the order of the trip. **Cargo** shows what the train unloads and loads at a stop and lets you change that.
-6. Press **Save and run**. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
+5. Right click to put the tool down. Click your train and press **New route**. Then click the freight yards on the map in the order of the trip. **Cargo** shows what the train unloads and loads at a stop and lets you change that.
+6. Press **Save for train 1**. The train follows the route at once. Click the play button to let time run. A new game starts paused, and a yellow sign says so.
 7. Do the same with a farm. Click a depot to add a second train, buy its locomotive and give it food wagons.
 
 ### Energy
@@ -94,12 +94,17 @@ The window of a train shows it from the side, with the locomotive at the left. U
 
 A train visits its stops one after another and then starts again at the first. It never reverses, so it needs a depot or a turning loop at each end of its line.
 
-- **Edit route** opens the stops. Click a freight yard on the map or choose it from the list to add it. Drag a stop to move it.
+- A route is a list of stops that trains share. **Trains** in the bar at the bottom lists all routes with their trains below them.
+- **New route** there or in the window of a train opens the stops. Click a freight yard on the map or choose it from the list to add it. Drag a stop to move it.
+- Drag a train to another route in the list, or choose a route in the window of the train. If no way leads there, a message says so and nothing changes.
+- **Unspecified** at the end of the list holds the trains without a route. A train that you drag there brakes to a stop, unless it is on its way to a depot. If you remove a route, all its trains go there.
+- Click a route to open its window. It shows the length of a whole round, how far it climbs, how fast each full train gets up the steepest part, the slopes and the stops. **Rename** gives it a name of its own. **Edit stops** changes them for all its trains.
+- In the graph the round runs from left to right and the line is the height of the track. Red goes uphill and green downhill, the stronger the steeper. Point at it to see a ring at that place on the map, and click to go there. It shows the shortest way. A train takes another one while that is blocked.
 - Without other orders a train loads what a place makes, unloads what a place needs and unloads everything at a storage. What does not fit stays on the train.
 - **When loaded**: the train takes what is there and goes on after a few seconds.
 - **Full load**: it waits until every wagon for the goods it loads there is full. It can wait forever, and other trains cannot pass it. A new order sends it on.
 - **Set time**: it goes on loading for 10 to 300 seconds and leaves with what it has.
-- **The last order wins.** **Go to depot** puts the route on hold and the train parks when it arrives. **Resume route** or a new route forgets the depot. The train keeps heading for the same yard if the new route has it, and otherwise starts from the first.
+- **The last order wins.** **Go to depot** puts the route on hold and the train parks when it arrives. **Resume route** or another route forgets the depot. The train keeps heading for the same yard if the new route has it, and otherwise starts from the first.
 
 ## Use the bars
 
@@ -113,7 +118,7 @@ The whole game can be played with the mouse. Point at a button to see what it do
 | Signals | Takes the tool for signals. |
 | Land | [Raise, lower and smooth land](#shape-the-land) with a brush. |
 | Buildings | Freight yards and depots. |
-| Trains | All your trains and what they do. Click one to go there and open it. |
+| Trains | All your [routes](#routes) with their trains and what they do. Click one to open it, or drag a train to another route. |
 | View | Rotate left and right, whole map and home. Hold a button to keep rotating. |
 
 Click a tool again or right click the land to put it down. While you hold a tool, chevrons on the track show [where trains may go](#divide-track-into-blocks), in a color for each block.
@@ -235,7 +240,11 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `train create DEPOT` | Create an empty train in a depot. |
 | `train engine N oldsteam\|steam\|heavysteam\|none` | Buy, replace or sell the locomotive of a train parked in a depot. |
 | `train attach N GOODS [COUNT]`, `train detach N GOODS [COUNT]` | Add or take off wagons for a resource, for example `train attach 1 coal 3`. |
-| `train route N [STOP STOP ...]` | Give a train the stops it visits again and again. `2-food+coal` unloads food and loads coal at yard 2, and `2` alone means its usual orders. `@full` at the end waits for a full load and `@30` for 30 seconds. The train starts at once. Without stops the route is deleted. |
+| `route create STOP STOP ...` | Create a route that trains visit again and again. `2-food+coal` unloads food and loads coal at yard 2, and `2` alone means the usual orders. `@full` at the end waits for a full load and `@30` for 30 seconds. |
+| `route stops N STOP STOP ...`, `route name N [NAME]` | Change the stops for all trains on the route, or its name. |
+| `route remove N` | Remove a route. Its trains become unspecified and stop. |
+| `route list`, `route show N` | List routes with their trains, or show the slopes, stops and numbers of a whole round. |
+| `train route N ROUTE\|none` | Put a train on a route or take it off. It starts at once. Refused if no way leads there. |
 | `train send N DEPOT` | Send a train to a depot. Its route is on hold. |
 | `train stop N`, `train start N` | Brake to a stop, or start and continue. A train that was sent to a depot goes back to its route. |
 | `train remove N` | Take a train off the map. |
@@ -246,7 +255,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `map render [X Y WIDTH]` | Draw the map. Old roads are drawn with `-`, also where they have faded. |
 | `map buildable [X Y WIDTH]` | Draw [how easy the land is to build on](#see-where-you-can-build), from 0 for rock and water to 9 for level land. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 33. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 34. Older formats are rejected while the game is in early development.
 
 ## Freight yards
 
@@ -379,7 +388,8 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 - Short pieces follow the land more closely than one long piece.
 - **Digging costs energy.** Every metre of depth or height adds 50% to the energy that the track uses every day, and the first metre is free. 100 m of track 3 m deep use as much as 200 m on level land.
 - **Climbing slows trains**, and heavy trains with a weak locomotive most of all. It never drops below 1 m/s. Downhill a train is up to one and a half times as fast as on level land and needs longer to brake. The slope is measured from the front to the rear of the train, so a long train hardly notices a short bump.
-- While you build, the text at the lower left shows the climb, how fast a full train is there and how much track the earthworks count as. The panel of a train shows its speed and slope.
+- While you lay track, its color shows how steep it is, from yellow to deep orange at the limit. Green is level, and red cannot be built. A label beside the pointer tells the slope and how far the track climbs or falls.
+- The text at the lower left shows the climb too, how fast a full train is there and how much track the earthworks count as. The panel of a train shows its speed and slope.
 - A depot stands level and costs nothing.
 - Track can cross other track only at the same height. There are no tunnels or bridges yet.
 

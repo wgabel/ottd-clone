@@ -46,10 +46,15 @@ internal partial class GameBar : SlideBar
     public event Action<bool>? PathsChosen;
     public event Action<Tool>? ToolChosen;
     public event Action<Laying>? LayingChosen;
-    public event Action<int>? TrainChosen;
+    public event Action<int>? TrainChosen, RouteChosen;
+    public event Action? RouteWanted;
+    // A train was dropped on a route, or on the unspecified one.
+    public event Action<int, int?>? TrainMoved;
     private SlideMenu track = null!, signals = null!, land = null!, buildings = null!, trains = null!, view = null!;
-    // The trains in their menu. The rows stay in place while only their words change, so that a click never misses.
+    // The routes and trains in their menu, and what they were built for. The rows stay in place while only their words change, so that a click never misses.
+    private readonly List<(int? Id, IconButton Row)> heads = [];
     private readonly List<(int Id, IconButton Row)> listed = [];
+    private string built = "";
     private Tool? held;
 
     public GameBar() : base(true) { }
@@ -85,7 +90,7 @@ internal partial class GameBar : SlideBar
         AddTool(buildings, Tool.Yards);
         AddTool(buildings, Tool.Depots);
 
-        Large(Picture.Train, "Trains", "All your trains", () => Slide(trains, this[Picture.Train]));
+        Large(Picture.Train, "Trains", "All your routes and their trains", () => Slide(trains, this[Picture.Train]));
 
         Large(Picture.View, "View", "Turn and move the view", () => Slide(view, this[Picture.View]));
         // These two work as long as they are held down.
@@ -105,6 +110,9 @@ internal partial class GameBar : SlideBar
         }
     }
 
+    // For pictures.
+    public void ShowTrains() => trains.OpenAt(this[Picture.Train], true);
+
     // A line with a ring at each end of the bar.
     public override void _Draw()
     {
@@ -115,7 +123,7 @@ internal partial class GameBar : SlideBar
         }
     }
 
-    public void Display(Tool? tool, Laying laying, bool twice, bool gridded, bool snapping, bool paths, int brush, bool full, bool undo, IReadOnlyList<TrainView> all, bool plan)
+    public void Display(Tool? tool, Laying laying, bool twice, bool gridded, bool snapping, bool paths, int brush, bool full, bool undo, Railway railway, IReadOnlyList<TrainView> all, bool plan)
     {
         // The plan view neither builds nor turns.
         foreach (var icon in new[] { Picture.Track, Picture.Signal, Picture.Land, Picture.Buildings, Picture.Left, Picture.Right })
@@ -160,21 +168,51 @@ internal partial class GameBar : SlideBar
             this[Picture.Undo].Disabled = !undo;
             this[Picture.Undo].QueueRedraw();
         }
-        if (trains.Visible) List(all);
+        if (trains.Visible) List(railway, all);
         ShowHint();
     }
 
-    private void List(IReadOnlyList<TrainView> all)
+    // Routes with their trains below them, and at the end the trains without a route. A train can be dragged to another route.
+    private void List(Railway railway, IReadOnlyList<TrainView> all)
     {
-        if (all.Count == 0 || !listed.Select(l => l.Id).SequenceEqual(all.Select(t => t.Id)))
+        string wanted = string.Join(';', railway.Routes.Select(r => (int?)r.Id).Append(null).Select(id => $"{id}:{string.Join(',', On(id).Select(t => t.Id))}"));
+        // The row that the player drags must stay.
+        if (built != wanted && !GetViewport().GuiIsDragging())
         {
+            built = wanted;
             trains.Clear();
+            heads.Clear();
             listed.Clear();
-            if (all.Count == 0) trains.Note("No trains yet. Create one in a depot");
-            foreach (int id in all.Select(t => t.Id))
-                listed.Add((id, Explain(trains.Add(Picture.Train, "", "", "Show this train", () => TrainChosen?.Invoke(id)), trains)));
+            Explain(trains.Add(Picture.New, "New route", "", "Choose the stops of a new route", () => RouteWanted?.Invoke()), trains);
+            foreach (int? id in railway.Routes.Select(r => (int?)r.Id).Append(null))
+            {
+                var head = Explain(trains.Add(Picture.Plan, "", "", id == null ? "Trains without a route.\nDrag a train here to take it off its route. It brakes to a stop" : "Open this route.\nDrag a train here to put it on the route",
+                    () => { if (id is { } route) RouteChosen?.Invoke(route); }, id == null), trains);
+                head.SetDragForwarding(new Callable(), Accepts(id), Drops(id));
+                heads.Add((id, head));
+                foreach (int train in On(id).Select(t => t.Id))
+                {
+                    var row = Explain(trains.Add(Picture.Train, "", "", "Show this train, or drag it to another route", () => TrainChosen?.Invoke(train), inset: 26), trains);
+                    row.SetDragForwarding(Callable.From<Vector2, Variant>(_ =>
+                    {
+                        var shown = new PanelContainer { Theme = Ui.Theme };
+                        shown.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Dark, 12, 6, edge: Ui.Lit));
+                        shown.AddChild(new Label { Text = $"Train {train}" });
+                        row.SetDragPreview(shown);
+                        return train;
+                    }), Accepts(id), Drops(id));
+                    listed.Add((train, row));
+                }
+            }
         }
-        foreach (var (train, (_, row)) in all.Zip(listed)) row.Words = $"Train {train.Id}   {State(train)}";
+        foreach (var (id, row) in heads)
+            row.Words = id == null ? all.Count == 0 ? "Unspecified   no trains yet, create one in a depot" : "Unspecified" : railway.RouteWith(id) is { } route ? railway.NameOf(route) : "";
+        foreach (var (id, row) in listed) if (all.FirstOrDefault(t => t.Id == id) is { } train) row.Words = $"Train {id}   {State(train)}";
+
+        IEnumerable<TrainView> On(int? route) => all.Where(t => t.RouteId == route);
+        // Whether the train may go there is a rule of the game, so it is asked only when the player lets go.
+        Callable Accepts(int? route) => Callable.From<Vector2, Variant, bool>((_, data) => data.VariantType == Variant.Type.Int && listed.Exists(l => l.Id == data.AsInt32()));
+        Callable Drops(int? route) => Callable.From<Vector2, Variant>((_, data) => TrainMoved?.Invoke(data.AsInt32(), route));
     }
 
     private static string State(TrainView t) => t switch

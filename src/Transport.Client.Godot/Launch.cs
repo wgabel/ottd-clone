@@ -62,6 +62,9 @@ public partial class Main
         }
         // For pictures of the window of a train: --train N.
         if (After("--train") is { } shown) inspector.Choose(int.Parse(shown), null);
+        // For pictures of the window of a route and of the list of routes: --route N and --routes.
+        if (After("--route") is { } line) inspector.Choose(new Inspector.Chosen(Route: int.Parse(line)));
+        if (args.Contains("--routes")) { Refresh(); bar.ShowTrains(); }
         // For pictures of other windows: --window actor or yard and its number.
         int window = Array.IndexOf(args, "--window");
         if (window >= 0)

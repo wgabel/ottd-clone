@@ -885,9 +885,34 @@ Approved by the owner on 2026-12-29. It replaced a fixed loss of speed for each 
 | Steam engine, 5 | 37 km/h | 49 km/h | 12 km/h |
 | Heavy steam engine, 8 | 43 km/h | 55 km/h | 14 km/h |
 
+### Routes
+
+Approved by the owner on 2026-12-30.
+
+| Field | |
+| --- | --- |
+| Part of | Player |
+| Purpose | Give several trains the same orders and show what a line demands |
+| Is | A named list of stops that trains share |
+| Begins | When the player creates it |
+| Has | Its name and its stops with their orders |
+| Changes | The stops of its trains |
+| Player | Names it, changes its stops and moves trains to it |
+| Ends | When the player removes it |
+
+- It is called after its first and last stop, such as "City > Coal mine", until the player names it. A second one with the same name gets a number.
+- A change of its stops counts for all its trains at once.
+- *Unspecified* is a special route without any data. It only holds the trains that have no route, and new trains begin there.
+- When the player removes a route, all its trains become unspecified.
+- The player drags trains from one route to another. If a train cannot go to a route, a message says so and nothing changes. That is so if no way leads the train to the stop that it would head for, or if it has crashed.
+- An unspecified train brakes to a stop where it is. One on its way to a depot still goes there.
+- The window of a route shows its numbers, a graph of its slopes and its stops. The graph covers the whole round on the shortest way, back to the first stop, with the depots where trains turn round.
+
+Not included: measured travel times, the energy that a route uses and slopes on finished track.
+
 ### Orders
 
-- A train has a list of orders and can visit many freight yards. The player clicks a train to see and change its orders.
+- A train follows the list of orders of its [route](#routes) and can visit many freight yards.
 - An order says how much to load and how long to wait. The train can wait for a full load or for a set time.
 - Each stop has one of three ways to leave, approved on 2026-12-27. *When loaded* leaves after the usual time. *Full load* leaves once every wagon that can carry the chosen goods is full, other kinds do not count. It can wait forever and blocks the track. It needs something to load. *Set time* leaves after 10 to 300 seconds with what it has.
 - A train that waits goes on unloading and loading once a second.

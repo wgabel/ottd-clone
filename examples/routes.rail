@@ -1,0 +1,39 @@
+# A route that trains share, the slopes of a whole round, and what happens to its trains when it is removed.
+world create --seed 12345 --mountains flat --craters none --hills none --lakes none
+
+# A low hill in the middle of the line. Track climbs it on one side and comes down on the other.
+land higher 460 0 120
+land higher 460 0 120
+land higher 460 0 120
+track build 0 0 400 0
+track build 400 0 460 0
+track build 460 0 520 0
+track build 520 0 920 0
+
+# Trains turn round in the depots at both ends.
+depot add 0 0
+depot add 920 0
+yard add 200 10
+yard add 720 10
+
+# The route is called after its first and last stop until it gets a name.
+route create 1 2
+route name 1 "Over the hill"
+route show 1
+
+train create 1
+train engine 1 oldsteam
+train attach 1 coal 3
+train create 1
+train engine 2 oldsteam
+train route 1 1
+train route 2 1
+route list
+simulation run 600
+train list
+
+# Its trains become unspecified and brake to a stop.
+route remove 1
+simulation run 200
+route list
+train list

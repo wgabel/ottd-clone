@@ -250,7 +250,7 @@ internal static class Views
             string height = s.Railway.PlaceInTrain(t.Id, 0) is { } place ? $" height_m={Metres(place.HeightMm)}" : "";
             string wait = t.WaitingBlock is not { } block ? "" : $" waiting_for_block={block + 1}{(t.WaitsForPath ? " waiting_for=path" : "")} held_by_train={Holders(trains, block)}" +
                 $" waiting_s={t.WaitTicks / (decimal)GameTime.TicksPerSecond:F1}";
-            string route = t.Route.IsEmpty && t.Cargo.Sum() == 0 && !s.Railway.Rules.Industry ? "" : $" route={Listed(t.Route.Select(Session.TextOf))} next_yard={t.NextYard?.ToString() ?? "none"} cargo_t={Goods(t.Cargo)} capacity_t={t.Capacity}{(t.Crawls ? " without_energy=True" : "")}";
+            string route = t.Route.IsEmpty && t.Cargo.Sum() == 0 && !s.Railway.Rules.Industry ? "" : $" route={t.RouteId?.ToString() ?? "unspecified"} stops={Listed(t.Route.Select(Session.TextOf))} next_yard={t.NextYard?.ToString() ?? "none"} cargo_t={Goods(t.Cargo)} capacity_t={t.Capacity}{(t.Crawls ? " without_energy=True" : "")}";
             string leaves = !t.AtYard ? "" : t.Route[t.Next].Leave switch
             {
                 Departure.Full => $" waits_for=full_load loaded_t={t.Load.Filled}/{t.Load.Most}",
@@ -294,6 +294,31 @@ internal static class Views
         foreach (var block in s.Railway.Map.Pieces.Select((p, i) => (Piece: p, Way: Way(i))).GroupBy(p => p.Piece.Block).OrderBy(g => g.Key))
             Console.WriteLine($"block={block.Key + 1} length_m={Metres(block.Sum(p => p.Piece.LengthMm))} parts={string.Join(' ', block.Select(p => $"track{p.Piece.Track + 1}:{Metres(p.Piece.FromMm)}-{Metres(p.Piece.ToMm)}:{p.Way}"))} occupied_by={(Holders(trains, block.Key) is { Length: > 0 } held ? $"train{held}" : "none")}");
         if (s.Railway.Map.BlockCount == 0) Console.WriteLine("blocks=0");
+    }
+
+    internal static void Routes(Session s)
+    {
+        var trains = s.Railway.Trains;
+        foreach (var r in s.Railway.Routes)
+            Console.WriteLine($"route={r.Id} name=\"{s.Railway.NameOf(r)}\" stops={string.Join(',', r.Stops.Select(Session.TextOf))} trains={On(r.Id)}");
+        Console.WriteLine($"route=unspecified trains={On(null)}");
+
+        string On(int? id) => trains.Where(t => t.RouteId == id).Select(t => $"{t.Id}").ToArray() is { Length: > 0 } on ? string.Join(',', on) : "none";
+    }
+
+    // What the window of a route shows: its numbers, its trains and the slopes of a whole round.
+    internal static void RouteData(Session s, int id)
+    {
+        var route = s.Railway.RouteWith(id) ?? throw new InvalidDataException($"There is no route {id}.");
+        var profile = s.Railway.ProfileOf(route);
+        Console.WriteLine($"route={id} name=\"{s.Railway.NameOf(route)}\" stops={string.Join(',', route.Stops.Select(Session.TextOf))}" + (profile.Problem is { } problem ? $" problem=\"{problem}\"" :
+            $" round_m={Metres(profile.LengthMm)} climb_m={Metres(profile.ClimbMm)} steepest_percent={profile.Steepest?.Slope ?? 0:F1}"));
+        foreach (var t in s.Railway.Trains.Where(t => t.RouteId == id))
+            Console.WriteLine($"train={t.Id} slowest_when_full_kmh={(profile.Problem == null && s.Railway.FullSpeedUm(t, profile) is { } speed ? Kmh(speed) : "none")}");
+        foreach (var (at, stop) in profile.Stops) Console.WriteLine($"stop={stop + 1} at_m={Metres(at)} yard={route.Stops[stop].Yard} place=\"{s.Railway.PlaceName(route.Stops[stop].Yard)}\"");
+        foreach (var (at, depot) in profile.Depots) Console.WriteLine($"depot={depot} at_m={Metres(at)}");
+        foreach (var p in profile.Parts)
+            Console.WriteLine($"part at_m={Metres(p.AtMm)} length_m={Metres(p.LengthMm)} track={p.Track + 1} height_m={Metres(p.StartHeightMm)} to_height_m={Metres(p.EndHeightMm)} slope_percent={p.Slope:F1}");
     }
 
     internal static void Route((RailRoute? Route, string? Error) found)
