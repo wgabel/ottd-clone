@@ -419,6 +419,7 @@ const note=e=>{mouse={w:toW(e),alt:e.altKey,shift:e.shiftKey}};
 cv.addEventListener('pointerdown',e=>{
  document.activeElement?.blur?.();if(drag)return;
  cv.setPointerCapture(e.pointerId);note(e);const w=mouse.w,pan={t:'pan',sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y,moved:false};
+ if(e.button===2&&start){e.preventDefault();start=null;return refresh()}
  if(e.button){e.preventDefault();drag={...pan,clear:e.button===2};return}
  if(set.tool==='draw'){
   const p=target();
@@ -470,7 +471,7 @@ function copyDragged(d){
 }
 function endDrag(){
  const d=drag;if(!d)return;drag=null;
- if(!d.moved){if(d.t==='move'&&!d.copy)choose(d.front.id);if(d.clear){if(start)start=null;else{sel.clear();pt=null}}}
+ if(!d.moved){if(d.t==='move'&&!d.copy)choose(d.front.id);if(d.clear){sel.clear();pt=null}}
  commit();refresh();
 }
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
