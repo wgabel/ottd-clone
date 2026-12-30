@@ -93,8 +93,8 @@ internal partial class CityPlate : Control
         });
         if (title == "") return;
         bool over = city.IsHovered();
-        Write(title.ToUpperInvariant(), Placed("Title"), Ui.Wide, 17, over ? Ui.Lit : Ui.Text);
-        Write($"{level}", Placed("Level"), Ui.Narrow, 34, over ? Ui.Lit : Ui.Copper);
+        Write(title.ToUpperInvariant(), Placed("Title"), Ui.Wide, 15, over ? Ui.Lit : Ui.Text);
+        Write($"{level}", Placed("Level"), Ui.Narrow, 27, over ? Ui.Lit : Ui.Copper);
     }
 
     private void Write(string text, Rect2 place, Font font, int size, Color color)

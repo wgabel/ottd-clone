@@ -281,6 +281,42 @@ How it is built:
 - `LoadingScreen.cs` covers everything while a world is prepared, at the start, for a new game and for a save. Each step has a line with the time it took and a total stands below them. It closes by itself and writes the times to the log of the game. The owner approved this on 2026-12-27. Pictures made with `--write-movie` skip it.
 - Fonts are Barlow Condensed and Alegreya, both under the SIL Open Font License, which lies beside them in `fonts/`. Fonts and pictures are read as plain files. An exported game must include both folders, and `linework/`.
 
+### Guide for agents: art deco interface
+
+The owner asked for this guide on 2026-12-30. The city plate at the top of the screen is the example to follow. Whether the other bars and windows change to this style is not decided, so ask before you restyle one.
+
+What the owner decided:
+
+- Linework is copper on dark navy: straight lines, half circles, diamonds, stepped shapes and small dots at the ends of lines. Both sides mirror each other.
+- **Dark ground behind everything.** The land can have any color, so no line, dot or number may float over it.
+- **One connected piece.** What belongs together touches. A thin dark bar joins two parts that would otherwise stand apart.
+- **Compact.** The interface covers as little of the map as possible. Make parts smaller before you add another one.
+- The plate names what the city is, such as a village, and not a name of its own.
+
+How to make a new part:
+
+1. Describe it to the owner and wait for approval, as for every feature.
+2. Draw it as a file of the [linework tool](../tools/linework/index.html). Write the file with a function in `tools/linework/designs/make.py`, which mirrors halves for you, and save it with `folder=GAME` if the game draws it. [FORMAT.md](../tools/linework/FORMAT.md) describes the files.
+3. Show the owner a picture before you write code for the game. Put it over green, sand, red earth and nearly white land, with the longest words and largest numbers that can appear. `node tools/linework/render.cjs file.json picture.png 4` makes the picture of the lines. Say that it is a mockup.
+4. Load it in the client with `LineArt`. Use only what `LineArt` can draw: lines, curves, fills, dots and gradients along a line. Extend it if a design needs more.
+5. Give a layer that shows a state a name of its own, like `Progress` or `Lit`, and choose in `LineArt.Draw` how much of it shows. Draw it complete in the file.
+6. Add hidden layers in a group `Places` for words and buttons and read them with `LineArt.Bounds`. Never write coordinates of the drawing into C#.
+7. Write words with the fonts of `Ui.cs` and use `IconButton` for everything that can be clicked, with a hint. A row with an `Inset` or the shape `Bare` leaves the look to the drawing. Clicks beside the drawing must reach the map.
+8. Redraw only after a value has changed. Rules and numbers come from the engine, and the terminal shows them too.
+
+Colors of drawings:
+
+| Role | Color |
+| --- | --- |
+| Lines | `#b5765f` |
+| Icons, numbers and what is lit | `#e3ac8f` |
+| Dark ground | `#10141f` |
+| Plates with words | `#1b2233` |
+| Empty part of a ring or circle | `#2c3448` |
+| Quiet lines between or inside parts | `#5a4038` |
+
+Words are `Ui.Text`, and gold `Ui.Lit` marks what is open or under the pointer. Pure red and green stay for stop and go.
+
 ## Tried and rejected
 
 Do not bring these back without asking the owner.
@@ -337,6 +373,7 @@ Layers are drawn in this order: paint, ambient occlusion of vehicles, ambient oc
 
 ### Draw the land
 
+- A city plate whose thin lines, ring and circles float over the land without dark ground, and one with wide gaps between its parts.
 - `Relief.cs` in Transport.World gives the height and how bare a place is. `Earthworks.cs` in Transport.Presentation adds cuttings and banks and makes the triangles of a tile. Land that can be built on has the same triangles as in the rules. Rock has smaller ones, every 2 m in close views and every 4 m in views wider than 500 m.
 - The numbers behind the mountains of the game are in `Ranges.cs` for the land and `RockPaint` in `Workshop.cs`. They are the design that the owner chose in [the mountain workshop](../README.md#try-other-mountains). The older kinds there use `Massifs.cs`, `MountainKinds.cs` and `GullyRecipe` in `Erosion.cs`. Spurs follow the slope in the way of `Erosion.cs`, but belong to the land. The owner found details that ignore the slope unnatural, so ridges, crags, grooves and ledges are gone. New land moves the mountains of every world, so raise the save version.
 - `Erosion.cs` in Transport.Presentation carves the gullies. It is a formula of the place, only for pictures, and the rules never read it. Small gullies fade where larger ones have their ridge or bed. The idea is explained in [an article about the erosion filter](https://blog.runevision.com/2026/03/fast-and-gorgeous-erosion-filter.html).

@@ -242,54 +242,52 @@ def city():
     """
     dark, plate, dim, empty = "#10141f", "#1b2233", "#5a4038", "#2c3448"
     # The middle of all circles lies on the lower edge of the plate, so the ring is exactly one half.
-    cy, r, ring, orbit, back, level = -9, 53, 58, 71, 80, 2
+    cy, dome, r, ring, orbit, back, level = -13, 48, 38, 42.5, 52.3, 59, 2
     top, bottom = -35, cy
     m = (top + bottom) / 2
     # Everything stands on dark ground, because the land behind it can have any color.
     ground = shape("Ground", *arc(0, cy, back, 0, 180), fill=True, fcolor=dark, width=2)
-    disc = [circle("Disc", 0, cy, r, fill=True, fcolor=dark, width=3), circle("Inner rim", 0, cy, r - 4.5, width=1)]
-    rays = group("Rays", *[line(f"Ray {a}", polar(0, cy, 32, 270 + a), polar(0, cy, r - 7, 270 + a), width=1, color=dim) for a in range(-48, 49, 12)])
+    roof = [circle("Dome", 0, cy, dome, fill=True, fcolor=dark, width=2.5), circle("Inner rim", 0, cy, dome - 4, width=1)]
+    rays = group("Rays", *[line(f"Ray {a}", polar(0, cy, 30, 270 + a), polar(0, cy, dome - 6.5, 270 + a), width=1, color=dim) for a in range(-48, 49, 12)])
     towers = []
-    for k, (a, b, y) in enumerate([(21, 29, -41), (13, 21, -45), (5.5, 13, -49)]):
+    for k, (a, b, y) in enumerate([(19, 26, -40), (12, 19, -44), (5, 12, -48)]):
         towers.append(solid(f"Tower {k + 1}", (a, top), (a, y), (b, y), (b, top), color=dark, fcolor=COPPER))
     skyline = group("Skyline", both(group("Towers", towers)),
-                    solid("Main tower", (-5.5, top), (-5.5, -51), (-2.5, -51), (0, -56), (2.5, -51), (5.5, -51), (5.5, top), color=dark, fcolor=LIGHT))
+                    solid("Main tower", (-5, top), (-5, -50), (-2.5, -50), (0, -55), (2.5, -50), (5, -50), (5, top), color=dark, fcolor=LIGHT))
     base = arc(0, cy, ring, 180, 0)
-    progress = group("Progress ring", line("Track", *base, width=7.5, color=empty),
-                     line("Progress", *base, width=7.5, color=LIGHT, grad=True, color2="#fbe6d6", dir="along"),
-                     *[line(f"Mark {n}", polar(0, cy, ring - 4, a), polar(0, cy, ring + 4, a), width=1.5, color=dark) for n, a in ((25, 135), (50, 90), (75, 45))],
-                     line("Track edge", *arc(0, cy, ring + 4.5, 180, 0), width=1.5))
+    progress = group("Progress ring", line("City rim", *arc(0, cy, r, 180, 0), width=2.5), line("Track", *base, width=6.5, color=empty),
+                     line("Progress", *base, width=6.5, color=LIGHT, grad=True, color2="#fbe6d6", dir="along"),
+                     *[line(f"Mark {n}", polar(0, cy, ring - 3.2, a), polar(0, cy, ring + 3.2, a), width=1.5, color=dark) for n, a in ((25, 135), (50, 90), (75, 45))],
+                     line("Track edge", *arc(0, cy, ring + 3.9, 180, 0), width=1.5))
     beads = []
     for k in range(5):
-        x, y = polar(0, cy, orbit, 90 + 21 * (2 - k))
+        x, y = polar(0, cy, orbit, 90 + 22 * (2 - k))
         # The file shows level 2 as an example.
-        lit = circle("Lit", x, y, 3, fill=True, width=1, color=LIGHT)
-        beads.append(group(f"Level {k + 1}", circle("Rim", x, y, 5.2, fill=True, fcolor=empty, width=1.5), lit if k < level else {**lit, "hidden": True}))
+        lit = circle("Lit", x, y, 2.2, fill=True, width=1, color=LIGHT)
+        beads.append(group(f"Level {k + 1}", circle("Rim", x, y, 4, fill=True, fcolor=empty, width=1.5), lit if k < level else {**lit, "hidden": True}))
     name = group("Name plate",
-                 shape("Plate", (-118, top), (118, top), (131, m), (118, bottom), (-118, bottom), (-131, m), fill=True, fcolor=plate),
-                 shape("Plate line", (-116, top + 4), (116, top + 4), (125, m), (116, bottom - 4), (-116, bottom - 4), (-125, m), width=1, color=dim))
+                 shape("Plate", (-92, top), (92, top), (103, m), (92, bottom), (-92, bottom), (-103, m), fill=True, fcolor=plate),
+                 shape("Plate line", (-90, top + 3), (90, top + 3), (98, m), (90, bottom - 3), (-90, bottom - 3), (-98, m), width=1, color=dim))
     # A thin dark bar joins the plate with the bar at the top.
-    side = group("Wing", shape("Wing ground", (110, top), (262, top), (249, m), (110, m), fill=True, fcolor=dark, width=1.5),
-                 line("Axis", (131, top + 6.5), (240, top + 6.5), dots="end", dot=5, width=1.5),
-                 solid("Diamond", *diamond(146, top + 6.5, 4, 4)),
-                 solid("End diamond", *diamond(*polar(0, cy, orbit, 26), 3.5, 3.5)))
+    side = group("Wing", shape("Wing ground", (88, top), (188, top), (177, m), (88, m), fill=True, fcolor=dark, width=1.5),
+                 line("Axis", (102, top + 5.5), (170, top + 5.5), dots="end", dot=4, width=1.5), solid("Diamond", *diamond(116, top + 5.5, 3.5, 3.5)))
     # The bars with goods, behind the disc. The game writes the amount to the right of each picture
-    high, low, start, end = -61, -35, 58, 383
+    high, low, start, end = -61, -35, 50, 370
     middle = (high + low) / 2
     rail = group("Goods bar", shape("Bar", (0, high), (end, high), (end + 13, middle), (end, low), (0, low), fill=True, fcolor=plate, width=1.5),
                  line("Bar line", (end - 1, high + 4), (end + 7.5, middle), (end - 1, low - 4), width=1, color=dim),
                  solid("Bar tip", *diamond(end + 20, middle, 4, 4)))
-    left = group("Basic goods", *[goods(k, -end + 65 * n + 14, middle) for n, k in enumerate(["Food", "Lumber", "Clay", "Coal", "Iron"])],
-                 *[line(f"Divider {n}", (-end + 65 * n, high + 6), (-end + 65 * n, low - 6), width=1, color=dim) for n in range(1, 5)])
+    left = group("Basic goods", *[goods(k, -end + 64 * n + 14, middle) for n, k in enumerate(["Food", "Lumber", "Clay", "Coal", "Iron"])],
+                 *[line(f"Divider {n}", (-end + 64 * n, high + 6), (-end + 64 * n, low - 6), width=1, color=dim) for n in range(1, 5)])
     right = group("Made goods and energy", *[goods(k, start + x + 14, middle) for k, x in (("Bricks", 0), ("Steel", 68), ("Energy", 136))],
                   *[line(f"Divider {n + 1}", (start + x, high + 6), (start + x, low - 6), width=1, color=dim) for n, x in enumerate((68, 136))])
     def place(name, x0, y0, x1, y1):
         return {**shape(name, (x0, y0), (x1, y0), (x1, y1), (x0, y1), width=1, color="#5fd0f5"), "hidden": True}
 
-    places = group("Places", *[place(k, -end + 65 * n, high + 1, -end + 65 * n + 65, low - 1) for n, k in enumerate(["Food", "Lumber", "Clay", "Coal", "Iron"])],
+    places = group("Places", *[place(k, -end + 64 * n, high + 1, -end + 64 * n + 64, low - 1) for n, k in enumerate(["Food", "Lumber", "Clay", "Coal", "Iron"])],
                    *[place(k, start + a, high + 1, start + b, low - 1) for k, a, b in (("Bricks", 0, 68), ("Steel", 68, 136), ("Energy", 136, end - start))],
-                   place("Title", -118, top, 118, bottom), place("Level", -40, bottom, 40, cy + r - 6), place("City", -back, cy - back, back, cy + back))
-    save("city-indicator", ground, both(rail), left, right, both(side), group("Medallion", disc, rays, skyline), progress, name, group("Levels", *beads), places, folder=GAME)
+                   place("Title", -92, top, 92, bottom), place("Level", -30, bottom, 30, cy + r - 5), place("City", -back, cy - back, back, cy + back))
+    save("city-indicator", both(rail), left, right, both(side), group("Dome", roof, rays, skyline), ground, progress, name, group("Levels", *beads), places, folder=GAME)
 
 
 for design in (fan, hexagon, sunrise, chevron, frame, city):
