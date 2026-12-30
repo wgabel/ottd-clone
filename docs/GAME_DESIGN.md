@@ -791,12 +791,13 @@ Approved by the project owner on 2026-12-30. The numbers may be tuned after play
 | Better boilers | Any train | All locomotives get 10% more power |
 | Bigger wagons | Any train | All wagons hold 2 t more |
 
+**The second good** is iron ore for a coal mine, coal for an iron mine or a quarry, lumber for a farm and food for a sawmill. The owner confirmed this on 2026-12-30.
+
 In the desktop game a window in the middle of the screen offers the cards and time stands still while it is open. It waits until the player has put down a tool. [Cards lie at the right edge](VISUAL_STYLE.md#interface).
 
 Chosen while building, for the owner to review:
 
-- The second good is iron ore for a coal mine, coal for an iron mine or a quarry, lumber for a farm and food for a sawmill. A place can have only one.
-- A place with two goods makes as much of each. It grows while trains take one of them away and shrinks only when it is full of both.
+- A place can have only one second good, and makes as much of it as of its own. It grows while trains take one of them away and shrinks only when it is full of both.
 - Removing a storage loses the cards that were used on it.
 - Percent of power count from the original locomotive, so ten cards double it.
 - The plan view hides the cards, because it only shows the railway.
