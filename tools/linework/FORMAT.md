@@ -1,6 +1,6 @@
 # Drawing files of the linework tool
 
-A drawing is a JSON file. The [linework tool](index.html) writes it with **Save drawing** and reads it with **Open**. Everything but `format`, `version`, `layers` and the points of a line can be left out. A file with a mistake is refused with a message that names the layer, and the open drawing stays as it is.
+A drawing is a JSON file. The [linework tool](index.html) writes it with **Save drawing** and reads it with **Open**. Everything but `format`, `version`, `layers` and the points of a line can be left out. The same text can be pasted into the tool with `Ctrl+V`, where a click places it. A file with a mistake is refused with a message that names the layer, and the open drawing stays as it is.
 
 ```json
 {
@@ -20,7 +20,7 @@ A drawing is a JSON file. The [linework tool](index.html) writes it with **Save 
 ```
 
 - X grows to the right and Y **down**. The mirror axes of the tool cross at 0, 0. One unit is one pixel at 1×.
-- `style` holds settings for all lines that do not have their own. The tool writes every setting to each line when it saves.
+- `style` holds settings for all lines that do not have their own. When the tool saves, it leaves out settings that have their default.
 - Layers run from the back to the front, the other way round than in the list of the tool.
 
 | Layer | |

@@ -49,7 +49,7 @@ A [freight yard](#freight-yards) on the ground of a place loads and unloads ther
 
 ### The city
 
-The city takes what it needs from storages within 800 m of its middle. Click it, or its people in the bar at the top, to see what it gets.
+The city takes what it needs from storages within 800 m of its middle. Click it, or the round plate at the top of the screen, to see what it gets.
 
 | People | It needs | Tonnes a day, all goods together |
 | --- | --- | --- |
@@ -125,9 +125,9 @@ Click a tool again or right click the land to put it down. While you hold a tool
 
 | In the bar at the top | What it does |
 | --- | --- |
-| Energy | Your energy and what you use of it in a day. |
-| Goods | What all your storages hold together. Click one to see where it lies. |
-| People | The people of the city and how that changes in a day. Click it to open the city. |
+| Goods | What all your storages hold together: goods from the land on the left, bricks and steel on the right. Click one to see where it lies. |
+| Energy | The bolt on the right: your energy and what you use of it in a day. |
+| City | The round plate in the middle says what the city is, for example a village, with its level as a number and in small circles. There are three levels so far. The half ring fills while the city grows to the next one. Point at it to see its people and click it to open the city. |
 | Day and time | A day lasts one minute at normal speed. |
 | Play or pause, speed | Control time. |
 | Plan view | Shows the railway as a [simple drawing from straight above](#plan-view). |
@@ -576,18 +576,23 @@ Use full paths for both files. Agents build whole models this way with [the skil
 
 The linework tool is a development tool for ornamental lines of the interface, such as art deco frames and dividers. It runs in a browser and the game never reads it. Choose **Linework tool** in the menu at the top right of the game, or open `tools/linework/index.html`. An exported game does not have it. It keeps one drawing in that browser until you click **New image** or clear its data. **Save drawing** writes a file that **Open** brings back with all its lines and layers.
 
-1. Click the empty grid where a line starts and click again for each further point. Points are hard turns until you bend them. **Right-click to end the line**, or click its last point again. Click its first point to close the shape. `Ctrl+Z` takes back the last point. Points snap to the grid and to points of other lines. The grid has the size you choose at 100% zoom. It gets finer as you zoom in and coarser as you zoom out, and the number beside it is its size now. Hold `Alt` to place freely and `Shift` for steps of 45°. While you draw a line, nothing can be selected.
+1. Take **Straight line**. Click the empty grid where a line starts and click again for each further point. Points are hard turns until you bend them. **Right-click to end the line**, or click its last point again. Click its first point to close the shape. `Ctrl+Z` takes back the last point. Points snap to the grid and to points of other lines. The grid has the size you choose at 100% zoom. It gets finer as you zoom in and coarser as you zoom out, and the number beside it is its size now. Hold `Alt` to place freely and `Shift` for steps of 45°. While you draw a line, nothing can be selected.
+   Or take **Circle**, press where its center is, drag to its edge and let go. The center and the size snap to the grid. A circle can start on top of a line that is not selected, and a click selects that line instead. A finished circle is a closed line with four points.
 2. Click a line to select it. Drag it to move it and drag it with `Ctrl` to copy it. Drag a point of the selected line to move it. **Dragging a point of a line that is not selected draws a new line from it**, and clicking it selects the point with its line. Right-click first to draw from a point of the selected line. The round handles of a selected line bend it. Hold `Shift` to bend both sides of a point evenly.
 3. Double-click a chosen line to add a point. A line with three or more points can be a **Closed shape**, and closed shapes can have a **Fill** with a color of its own.
 4. To make one line of several, select them with `Shift` and a click, on the drawing or in the list of layers, and click **Join lines**. Their ends must meet. Lines that make a loop become a closed shape, which can have a fill. Red circles show where a gap or a fork is in the way. The joined line gets the style of the line that you selected first.
-5. **Save PNG** saves everything that is visible with a transparent background, cut to the size of the drawing.
+5. To take a line apart, select it, select one or more of its points with `Shift` and a click, and click **Cut out**. The points go away with the pieces beside them. What is left on each side becomes a line of its own, and a circle without one of its points is a half circle. **Delete point** instead connects the points beside it. A single point that would be left over disappears.
+6. To select several lines, take **Select** and drag a box over them. It selects every line that it touches. With the other tools, hold `Shift` while you drag. Drag a corner of the frame around the selection to scale it up or down, or type a percentage at **Scale**. The opposite corner stays in place, except that what lies evenly around the axis of a mirror stays even. Lines keep their thickness unless **Thickness too** is on.
+7. **Save PNG** saves everything that is visible with a transparent background, cut to the size of the drawing.
 
-- **Mirror** draws every new line again on the other side of the axis through 0, 0. While it is on, changing the shape, place or style of a line also changes its image, which has a dashed outline. Turn it off to change one line alone. An image is found by its points, so it is no longer linked once its points were moved without the mirror. Copying and deleting never reach the image.
+- **Menu** at the top left has files, **Save PNG**, undo, the mirrors, **Snap** and the size of the grid. The tools and the zoom are on the bar.
+- `Ctrl+C` copies what is selected as text, in the format of the drawing files, and `Ctrl+X` also deletes it. `Ctrl+V` hangs a shape on the pointer until a click places it. The text can come from anywhere, for example from an agent that was asked for a shape, and words around it do not matter. **Paste data** in the menu has a field for it. While a mirror is on, a pasted shape gets its images too.
+- **Mirror** draws every new line again on the other side of the axis through 0, 0. While it is on, changing the shape, place or style of a line also changes its image, which has a dashed outline, and deleting the line deletes both. Turn it off to change one line alone. An image is found by its points, so it is no longer linked once its points were moved without the mirror. A copy made with `Ctrl` and a drag has no image.
 - Every line is a layer. New lines go into the current layer, which has a bar in the accent color at its left. Click the empty part of the list to draw at the top level. Drag a layer onto another one to put it inside, and double-click its name to rename it. Layers inside a line or layer move with it.
 - Lines have a color or a gradient of two colors, a thickness, a border, a bevel, end dots and three kinds of ends and corners. A chosen empty layer passes style to all lines in it.
-- [Its file format](tools/linework/FORMAT.md) is plain text, so designs can also be written by a script. `tools/linework/designs` has examples and the script that makes them. `node tools/linework/render.cjs my.json my.png 2` makes a picture without the window, at 2 pixels for each unit. It needs Playwright.
+- [Its file format](tools/linework/FORMAT.md) is plain text, so designs can also be written by a script. `tools/linework/designs` has examples and the script that makes them. The game draws `src/Transport.Client.Godot/linework/city-indicator.json` itself. The script writes that one too, so running it again replaces what you changed there by hand. `node tools/linework/render.cjs my.json my.png 2` makes a picture without the window, at 2 pixels for each unit. It needs Playwright.
 - **New image** starts with an empty drawing and keeps the style and the grid. Undo brings the old drawing back until you close or reload the page.
-- Right-click to deselect. Drag with the right or middle button to move the view. The wheel zooms. `Ctrl+Z` and `Ctrl+Y` undo and redo, the arrow keys nudge and `Delete` deletes.
+- Right-click to deselect. Drag with the right or middle button to move the view. The wheel zooms. `Ctrl+Z` and `Ctrl+Y` undo and redo, `V`, `L` and `C` take the tools, `X` cuts out the selected points, the arrow keys nudge and `Delete` deletes.
 
 ## Build around craters
 
