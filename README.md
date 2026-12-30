@@ -131,13 +131,14 @@ Click a tool again or right click the land to put it down. While you hold a tool
 | Day and time | A day lasts one minute at normal speed. |
 | Play or pause, speed | Control time. |
 | Plan view | Shows the railway as a [simple drawing from straight above](#plan-view). |
-| Menu | New game, open, save, report a problem and options. |
+| Menu | New game, open, save, report a problem, options and the linework tool. |
 
 | In the lists | What it does |
 | --- | --- |
 | Undo | Removes the latest track, or the last piece of it that is left, with the signals on it. Remove a depot on it first. |
 | New, open, save | A new game asks for a second click. The terminal uses the same files. |
 | Report a problem | Writes a file with your game, why each train stands, your last 200 actions and errors of the program, and opens its folder. Nothing is sent. Folder names are left out. Send the file to whoever looks into the problem. |
+| Linework tool | Opens the [drawing tool](#draw-linework) for lines and frames in your browser. The game goes on. |
 | Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. **Look** switches between textures, which are the default, and the comic book with ink, brush marks, paper grain and drawn highlights. **Perspective** is a trial that makes far things look smaller. |
 
 | Mouse | Action |
@@ -573,7 +574,7 @@ Use full paths for both files. Agents build whole models this way with [the skil
 
 ### Draw linework
 
-The linework tool is a development tool for ornamental lines of the interface, such as art deco frames and dividers. It runs in a browser and the game never reads it. Open `tools/linework/index.html`. It keeps one drawing in that browser until you click **New image** or clear its data. **Save drawing** writes a file that **Open** brings back with all its lines and layers.
+The linework tool is a development tool for ornamental lines of the interface, such as art deco frames and dividers. It runs in a browser and the game never reads it. Choose **Linework tool** in the menu at the top right of the game, or open `tools/linework/index.html`. An exported game does not have it. It keeps one drawing in that browser until you click **New image** or clear its data. **Save drawing** writes a file that **Open** brings back with all its lines and layers.
 
 1. Click the empty grid where a line starts and click again for each further point. Points are hard turns until you bend them. **Right-click to end the line**, or click its last point again. Click its first point to close the shape. `Ctrl+Z` takes back the last point. Points snap to the grid and to points of other lines. The grid has the size you choose at 100% zoom. It gets finer as you zoom in and coarser as you zoom out, and the number beside it is its size now. Hold `Alt` to place freely and `Shift` for steps of 45°. While you draw a line, nothing can be selected.
 2. Click a line to select it. Drag it to move it and drag it with `Ctrl` to copy it. Drag a point of the selected line to move it. **Dragging a point of a line that is not selected draws a new line from it**, and clicking it selects the point with its line. Right-click first to draw from a point of the selected line. The round handles of a selected line bend it. Hold `Shift` to bend both sides of a point evenly.
