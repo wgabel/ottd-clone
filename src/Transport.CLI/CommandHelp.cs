@@ -155,7 +155,7 @@ internal static class CommandHelp
             new("train stop", "N", "Brake to a stop. The train keeps the blocks it occupies and uses no energy.", "train stop 1"),
             new("train start", "N", "Start a train that was stopped or found no way. A train that was sent to a depot goes back to its route.", "train start 1"),
             new("train remove", "N", "Take a train off the map wherever it is. The price of its locomotive comes back.", "train remove 1"),
-            new("train list", "", "List trains with their position, speed, blocks and what they wait for."),
+            new("train list", "", "List trains with their position, speed, blocks and what they wait for.\nclaimed_ahead is the track that a train has claimed in front of it, in metres along each track in the order of travel."),
             new("train show", "N", "Show each vehicle of a train from front to back: the locomotive and the goods in each wagon.\nWagons for the same goods fill from the front.", "train show 1")
         ]),
         ("Time", [

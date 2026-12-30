@@ -265,9 +265,11 @@ internal static class Views
             };
             Console.WriteLine($"train={t.Id} state={state} at={at}{height} destination={(t.Destination is { } goal ? $"depot{goal}" : "none")} engine={t.Engine?.Word() ?? "none"} wagons={Goods(t.Cars)}" +
                 $" length_m={Metres(t.LengthMm)} weight_t={t.Weight} speed_kmh={Kmh(t.SpeedUm)} slope_percent={t.Slope:F1}" +
-                $" blocks={(t.Blocks.IsEmpty ? "none" : string.Join(',', t.Blocks.Select(b => b + 1)))}{route}{leaves}{wait}{reason}");
+                $" blocks={(t.Blocks.IsEmpty ? "none" : string.Join(',', t.Blocks.Select(b => b + 1)))} claimed_ahead={Claimed(t.Id)}{route}{leaves}{wait}{reason}");
         }
         if (trains.IsEmpty) Console.WriteLine("trains=0");
+
+        string Claimed(int id) => s.Railway.ClaimedAhead(id) is { IsEmpty: false } legs ? string.Join(',', legs.Select(l => $"track{l.Track + 1}:{Metres(l.FromMm)}-{Metres(l.ToMm)}")) : "none";
     }
 
     // Each vehicle of one train from front to back, with what is in it.

@@ -192,6 +192,23 @@ public sealed partial class Railway
         };
     }
 
+    // The track that a train has claimed ahead of its front, in the order of travel. It ends where the next decision is due.
+    public ImmutableArray<TrainLeg> ClaimedAhead(int id)
+    {
+        if (Find(id) is not { } t) return [];
+        var ahead = ImmutableArray.CreateBuilder<TrainLeg>();
+        long at = Math.Max(0, t.Front / Um);
+        foreach (var leg in t.Way)
+        {
+            var (track, from, to) = leg.Part;
+            long length = Math.Abs(to - from);
+            if (at >= length) { at -= length; continue; }
+            ahead.Add(leg.Part with { FromMm = from < to ? from + at : from - at });
+            at = 0;
+        }
+        return ahead.ToImmutable();
+    }
+
     // Point on the track under a train, measured back from its front, or null inside a depot. Faces the direction of travel.
     // Just behind the last wagon the track may no longer be known, so it continues straight.
     public RailPose? PoseInTrain(int id, long behindMm) => PlaceInTrain(id, behindMm)?.Pose;

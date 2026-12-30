@@ -10,7 +10,7 @@ internal enum Picture
     // Tools and what they build.
     Track, Signal, BlockSignal, PathSignal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Loop, Circle, Double, Grid, Snap, Land, Higher, Lower, Smooth, SmallBrush, MiddleBrush, LargeBrush,
     // Lists and views.
-    Train, View, Left, Right, Map, Home,
+    Train, View, Left, Right, Map, Home, Plan,
     // Time and the game.
     Pause, Play, Menu, New, Open, Save, Report, Options, Close, Test,
     // What is there and what is missing.
@@ -234,6 +234,14 @@ internal static class Pictures
             p.Fill(p.Ink, 10.2f, 2, 17.8f, 5, 17.8f, 26, 10.2f, 23);
             p.Fill(p.Ink, 19, 5, 27, 2, 27, 23, 19, 26);
             p.Line(p.Back, 2, 4, 20, 9, 15, 14, 17, 19, 11, 24, 8);
+        }),
+        // Two stops on one line, seen from above, with a signal between them.
+        [Picture.Plan] = new(Blue, p =>
+        {
+            p.Line(p.Ink, 3, 5, 22, 11, 22, 17, 6, 23, 6);
+            p.Disc(p.Ink, 5, 22, 4.6f);
+            p.Disc(p.Ink, 23, 6, 4.6f);
+            p.Fill(p.Color(Orange), 20, 13, 25, 18, 20, 23, 15, 18);
         }),
         [Picture.Home] = new(Blue, p =>
         {

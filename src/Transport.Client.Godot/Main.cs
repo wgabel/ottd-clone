@@ -64,8 +64,19 @@ public partial class Main : Node3D
     // The camera looks down steeply at wide views and sinks towards the land in close ones. Angles are in radians and views in metres.
     private const float Closest = 24, SteepFrom = 400;
     private static readonly float Steep = MathF.Atan2(140, 124), Shallow = Mathf.DegToRad(30), MostLean = Mathf.DegToRad(10);
-    private float Pitch => Mathf.Lerp(Shallow, Steep, Mathf.Clamp(MathF.Log(zoom / Closest) / MathF.Log(SteepFrom / Closest), 0, 1)) + lean;
+    private float Pitch => Mathf.Lerp(Usual, Mathf.Pi / 2, Swung);
+    private float Usual => Mathf.Lerp(Shallow, Steep, Mathf.Clamp(MathF.Log(zoom / Closest) / MathF.Log(SteepFrom / Closest), 0, 1)) + lean;
     private Vector3 focus;
+    // The plan view shows the railway as a flat drawing from straight above, always the same way round as the small map. Swing goes
+    // from 0 in the usual view to 1, and the drawing shows as long as the camera is not back.
+    private bool planned;
+    private float swing;
+    private const float SwingSeconds = 0.5f;
+    private bool Plan => planned || swing > 0;
+    private float Swung => Mathf.SmoothStep(0, 1, swing);
+    private readonly PlanView plan = new() { Visible = false };
+    // Whether perspective comes back after the plan view, which has none.
+    private bool perspectiveLater;
     // A trial. With perspective far things look smaller. The angle from the top to the bottom of the picture is 30 degrees, so its top
     // still looks down in the lowest view.
     private bool perspective;
@@ -150,6 +161,7 @@ public partial class Main : Node3D
         Lens.Light(picture, posts);
         AddChild(Ink.Contact());
         AddChild(Ink.Haze());
+        AddChild(plan);
         AddChild(overlay);
         AddChild(posts);
         AddChild(models);
@@ -189,6 +201,7 @@ public partial class Main : Node3D
             var at = railway.PoseInTrain(id, 0) ?? (trains.FirstOrDefault(t => t.Id == id)?.Depot is { } depot ? railway.PoseAt(railway.Depots.First(d => d.Id == depot).At) : null);
             if (at is { } pose) { Face(pose.X, pose.Y); PositionCamera(); }
         };
+        upper.PlanToggled += TogglePlan;
         inspector.Order = Apply;
         inspector.Models = models;
         inspector.Created += () => inspector.Choose(trains[^1].Id, null);
@@ -343,8 +356,12 @@ public partial class Main : Node3D
         (models.Picking, models.Faded) = (inspector.PicksDepot, inspector.PicksYards);
         (places.Picking, places.Faded) = (inspector.PicksYards, inspector.PicksDepot);
         models.Display(railway, trains, fraction, inspector.Train, inspector.Depot);
-        posts.Visible = models.Visible = showRails;
+        posts.Visible = models.Visible = showRails && !Plan;
+        places.Visible = !Plan;
+        plan.Visible = Plan;
+        picture.GlowEnabled = Lens.Soft && !Plan;
         places.Display(railway, inspector.Actor, inspector.Yard);
+        if (Plan) plan.Display(camera, railway, trains, fraction, showRails, building, models, inspector);
         TellGrowth();
         inspector.Display(railway, trains, paused);
         pausePanel.Visible = paused && workshop == null;
@@ -353,7 +370,7 @@ public partial class Main : Node3D
         minimap.Avoid(bar);
         scale.Display(zoom / size.Y);
         bar.Display(tool, laying, twice, gridded, snapping, paths, brush, Full, railway.Tracks.Length > 0, trains);
-        upper.Display(railway, game.Tick, paused, speed);
+        upper.Display(railway, game.Tick, paused, speed, planned);
         optionPanel.Display();
         if (!building) ShowStatus();
     }
@@ -501,7 +518,7 @@ public partial class Main : Node3D
     }
 
     // The direction from the middle of the picture to the camera, and how far that is sideways for every metre of height.
-    private Vector3 Away => new Vector3(0, MathF.Sin(Pitch), MathF.Cos(Pitch)).Rotated(Vector3.Up, yaw);
+    private Vector3 Away => new Vector3(0, MathF.Sin(Pitch), MathF.Cos(Pitch)).Rotated(Vector3.Up, Mathf.LerpAngle(yaw, 0, Swung));
     private Vector2 Toward => new Vector2(Away.X, Away.Z) / Away.Y;
     private Skyline? skyline;
     // The highest land around the view when the camera was placed last.
@@ -522,14 +539,16 @@ public partial class Main : Node3D
     private void PlaceCamera()
     {
         (top, low) = (scenery.Top, scenery.Low);
-        sun.ShadowEnabled = zoom <= 800;
+        sun.ShadowEnabled = zoom <= 800 && !Plan;
         if (perspective) { PlaceNear(); return; }
         (camera.Projection, sun.DirectionalShadowMode) = (Camera3D.ProjectionType.Orthogonal, DirectionalLight3D.ShadowMode.Orthogonal);
         // Back away at wide orthographic zoom so the near plane stays above the ground and the mountains.
         // The lower the camera, the farther away it has to stand. Things up to 30 m high fit below the near plane.
         float half = zoom * 0.51f / MathF.Tan(Pitch), rise = top / Away.Y, things = 30 / Away.Y;
         camera.Position = focus + Away * Mathf.Max(187, half + rise + things + 20);
-        camera.LookAt(focus);
+        // Also works from straight above, where a point to look at does not tell which way is up.
+        var right = Vector3.Right.Rotated(Vector3.Up, Mathf.LerpAngle(yaw, 0, Swung));
+        camera.Basis = new(right, Away.Cross(right), Away);
         // Shadows keep their shape only when the map behind them is fine. For this kind of camera Godot stretches the
         // map from the near to the far plane, so both stay close to the tallest things and the ground in the picture.
         float away = camera.Position.DistanceTo(focus), far = away + half + 10 - low / Away.Y;
@@ -575,6 +594,39 @@ public partial class Main : Node3D
         foreach (var label in FindChildren("*", nameof(Label3D), true, false).OfType<Label3D>()) if (label.FixedSize) label.PixelSize *= times;
     }
 
+    private void TogglePlan()
+    {
+        if (workshop != null) return;
+        planned = !planned;
+        if (planned && perspective) { TogglePerspective(); perspectiveLater = true; }
+        if (planned) DrawPlan(true);
+        Tell($"Plan view: {(planned ? "on" : "off")}");
+        Refresh();
+    }
+
+    private void DrawPlan(bool on)
+    {
+        Ink.Plan(on);
+        scenery.Plan(on);
+        PositionCamera();
+    }
+
+    // Moves the camera between the usual and the plan view. The land in the middle of the picture stays there.
+    private void Swing(double delta)
+    {
+        float goal = planned ? 1 : 0;
+        if (swing == goal) return;
+        var at = Middle;
+        swing = Mathf.MoveToward(swing, goal, (float)delta / SwingSeconds);
+        Centre(at.X, at.Y);
+        PositionCamera();
+        if (Plan) return;
+        DrawPlan(false);
+        if (!perspectiveLater) return;
+        perspectiveLater = false;
+        TogglePerspective();
+    }
+
     private BuildPoint GroundPoint(Vector2 pixel)
     {
         var p = OnLand(pixel);
@@ -604,7 +656,7 @@ public partial class Main : Node3D
             Tool.Higher or Tool.Lower or Tool.Smooth => PreviewBrush(point, pixel),
             _ => PreviewTrack(point, pixel)
         };
-        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(corner != null ? "goes back one step" : anchor != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the right button to move the view and with the middle one to turn it.";
+        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(corner != null ? "goes back one step" : anchor != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the right button to move the view{(planned ? "" : " and with the middle one to turn it")}.";
     }
 
     // A place on track with its height in metres.
@@ -1148,6 +1200,7 @@ public partial class Main : Node3D
     {
         if (key.CtrlPressed && key.Keycode is (Key.S or Key.O)) AskForFile(key.Keycode == Key.S);
         else if (key.Keycode == Key.Space) paused = !paused;
+        else if (key.Keycode == Key.V) TogglePlan();
         else if (key.Keycode is >= Key.Key1 and <= Key.Key4)
         {
             speed = TopBar.Speeds[key.Keycode - Key.Key1];
@@ -1175,7 +1228,8 @@ public partial class Main : Node3D
             new("Anti-aliasing", Key.F7, "Smooth edges", () => Lens.Edges, () => Lens.NextSmoothing(GetViewport())),
             new("Map of the land", Key.F9, "Paints the ground by one map, for example where the land can be built on", () => scenery.Ground.MapName, () => scenery.Ground.NextMap()),
             new("Regions", Key.F12, "Lines between the regions of the land. Each place has a region of its own", () => Is(Ink.Regions), Ink.ToggleRegions),
-            new("Perspective", Key.P, "A trial. Far things look smaller. The scale is then right only across the middle of the picture", () => Is(perspective), TogglePerspective)
+            new("Perspective", Key.P, "A trial. Far things look smaller. The scale is then right only across the middle of the picture", () => Is(perspective || perspectiveLater),
+                () => { if (Plan) perspectiveLater = !perspectiveLater; else TogglePerspective(); })
         ];
     }
 
@@ -1261,6 +1315,8 @@ public partial class Main : Node3D
     // Turns and raises the camera around a place, which stays in the middle of the picture.
     private void Turn(float turn, float raise, Vector2 at)
     {
+        // The plan view does not turn.
+        if (planned) return;
         yaw += turn;
         lean = Mathf.Clamp(lean + raise, -MostLean, MostLean);
         Centre(at.X, at.Y);
@@ -1312,6 +1368,7 @@ public partial class Main : Node3D
         Sky.Drift((float)delta);
         double elapsed = clock.Elapsed.TotalSeconds;
         clock.Restart();
+        Swing(delta);
         Elapse(elapsed);
         ShowScenery();
         Ink.Contour(building || workshop != null);

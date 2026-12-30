@@ -125,6 +125,7 @@ Click a tool again or right click the land to put it down. While you hold a tool
 | People | The people of the city and how that changes in a day. Click it to open the city. |
 | Day and time | A day lasts one minute at normal speed. |
 | Play or pause, speed | Control time. |
+| Plan view | Shows the railway as a [simple drawing from straight above](#plan-view). |
 | Menu | New game, open, save, report a problem and options. |
 
 | In the lists | What it does |
@@ -157,11 +158,24 @@ The keys are shortcuts and never needed.
 | `C` | The city |
 | `Q`, `E`, `M`, `Home` | Rotate left, rotate right, whole map, home |
 | `P` | Perspective |
+| `V` | Plan view |
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
 | `F3`, `F4` | The grid, snapping |
 | `F1` | The look: textures or comic book |
 | `R`, `L`, `F2`, `F5` to `F7`, `F9`, `F12` | The other options from top to bottom, except when contour lines show. `L` steps through versions of their look |
+
+### Plan view
+
+The camera moves straight above the land and the picture becomes a drawing. The game goes on as before, and nothing about the view is saved. Click the button again or press `V` to go back.
+
+- Trains are bars of their true length in the color of the goods that most of their wagons are for. A dark dot marks the front. A locomotive without wagons is gray.
+- A blue line is the track that a train has claimed ahead. `train list` in the terminal shows the same as `claimed_ahead`.
+- Signals are triangles, and path signals are diamonds. They stand on the right for the trains that they let pass and point their way.
+- Gray circles are places. Pale shapes are freight yards and depots, whose numbers begin with D.
+- Nothing can be built on blue water and gray rock.
+
+All tools and clicks work as usual. The view has the same direction as the small map and does not turn. Region lines and perspective wait until you go back.
 
 The meter in the lower left corner shows frames per second, the time for one frame and the time the graphics card needs for it.
 

@@ -11,6 +11,9 @@ uniform sampler2D shown : repeat_disable, filter_linear;
 uniform int show_map;
 // Above 0 the land is a gray relief, and mountains of this height are the brightest.
 uniform float relief;
+// The plan view: land that can be built on, water and rock in one flat color each.
+uniform bool planned = false;
+uniform vec3 plan[3];
 // The plain is drawn this far behind everything else, so that hollows show in front of it. The camera has no perspective, so it
 // looks the same there. 0 in worlds without land below the plain.
 global uniform float behind;
@@ -800,6 +803,7 @@ void fragment() {
 		float facing = max(dot(normalize(up), normalize(vec3(-1.0, 1.25, -1.0))), 0.0);
 		lit = shade = linear(vec3(0.44 * pow(facing / 0.662, 1.35) + 0.35 * pow(clamp(at.y / relief, 0.0, 1.0), 1.5) * facing));
 	}
+	if (planned && show_map == 0) lit = shade = linear(level > 0.0 ? plan[1] : bare.x > 1.0 && !dug ? plan[2] : plan[0]);
 	if (relief == 0.0 && contours && !rock && !dug) {
 		// The same color in light and shade.
 		float line = contoured(metres, VIEWPORT_SIZE.y) * contour_look.y;
@@ -809,11 +813,12 @@ void fragment() {
 	}
 	if (relief == 0.0 && grid_step > 0.0) {
 		float line = gridded(metres, VIEWPORT_SIZE.y);
-		vec3 pale = linear(GRID_LINE);
+		// Pale lines would be lost on the pale land of the plan view.
+		vec3 pale = linear(planned ? vec3(0.3) : GRID_LINE);
 		lit = mix(lit, pale, line);
 		shade = mix(shade, pale, line);
 	}
-	if (regions) {
+	if (regions && !planned) {
 		// A wide pale line that the land shows through. It crosses rock and water as well.
 		float line = clamp(REGION_HALF * max(1.0, VIEWPORT_SIZE.y / 1080.0) - bordered() + 0.5, 0.0, 1.0) * REGION_COVER;
 		vec3 pale = linear(REGION_LINE);

@@ -1,6 +1,17 @@
 using Godot;
 using System.Linq;
 
+// The plan view, a flat drawing of the railway. Go and stop are the only pure green and red in it.
+internal static class PlanColors
+{
+    public const string Land = "e6dfc4", Water = "b4ced6", Rock = "bbb6aa";
+    public static readonly Color Ground = new(Land), Ink = new("1c2624"), Soft = new("5a625c"), Rail = new("4b4a42"), Claim = new("1287c9"), Floor = new("fffdf4"),
+        Go = new("0a9a3c"), Stop = new("d9201a"), Empty = new("85867f");
+    // Dark enough for pale land. In the order of Resource: food, lumber, clay, coal, iron, bricks and steel.
+    private static readonly Color[] goods = [new("cf8f00"), new("8a6400"), new("7a4b9a"), new("3b4a5c"), new("7d2e4e"), new("b0481f"), new("2b7886")];
+    public static Color Of(Transport.Simulation.Resource resource) => goods[(int)resource];
+}
+
 // The colors of the world by role. Signals, trains, rails, labels and tools are not here.
 internal sealed record Palette
 {
