@@ -813,8 +813,7 @@ void fragment() {
 	}
 	if (relief == 0.0 && grid_step > 0.0) {
 		float line = gridded(metres, VIEWPORT_SIZE.y);
-		// Pale lines would be lost on the pale land of the plan view.
-		vec3 pale = linear(planned ? vec3(0.3) : GRID_LINE);
+		vec3 pale = linear(GRID_LINE);
 		lit = mix(lit, pale, line);
 		shade = mix(shade, pale, line);
 	}

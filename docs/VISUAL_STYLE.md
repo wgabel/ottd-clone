@@ -151,7 +151,8 @@ Approved by the owner on 2026-12-30, after the look of the railway signal lab, a
 - Track is a thin dark line. Trains are thick bars of true length that bend with the track, with a dark dot at the front and their number. Their color is that of the goods most wagons are for, and gray without wagons.
 - Claimed track ahead of a train is blue. Signals are triangles, path signals diamonds. Only they use pure red and green.
 - Places are gray circles, freight yards and depots pale shapes. They have the same names and numbers as in the usual view.
-- While the player holds a tool, contour lines, the grid and chevrons show as usual. Chevrons take the place of the track lines, and the grid is dark, because pale lines would be lost.
+- It is only for looking. The owner decided on 2026-12-30 that nothing can be built or removed there for now, so its tools are switched off. Windows and orders for trains work as usual.
+- Where names would overlap, only the first shows: places, then freight yards, then depots.
 - A dark version and the time slider of the lab are not part of it.
 - `PlanView.cs` draws everything on the land, `planned` in `ground.gdshader` the land and `PlanColors` in `Palette.cs` holds the colors. The owner has not seen the colors of food, coal, iron and steel yet.
 

@@ -179,7 +179,7 @@ The camera moves straight above the land and the picture becomes a drawing. The 
 - Gray circles are places. Pale shapes are freight yards and depots, whose numbers begin with D.
 - Nothing can be built on blue water and gray rock.
 
-All tools and clicks work as usual. The view has the same direction as the small map and does not turn. Region lines and perspective wait until you go back.
+The view is only for looking. Nothing can be built or removed there, and the tools are switched off until you go back. You can still open places, freight yards, depots and trains and give trains their orders. The view has the same direction as the small map and does not turn. Region lines and perspective wait until you go back.
 
 ## Play from the terminal
 

@@ -361,7 +361,7 @@ public partial class Main : Node3D
         plan.Visible = Plan;
         picture.GlowEnabled = Lens.Soft && !Plan;
         places.Display(railway, inspector.Actor, inspector.Yard);
-        if (Plan) plan.Display(camera, railway, trains, fraction, showRails, building, models, inspector);
+        if (Plan) plan.Display(camera, railway, trains, fraction, showRails, models, inspector);
         TellGrowth();
         inspector.Display(railway, trains, paused);
         pausePanel.Visible = paused && workshop == null;
@@ -369,7 +369,7 @@ public partial class Main : Node3D
         minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(p => Ground(p, 0, true)).Select(p => new Vector2(p.X, p.Z))]);
         minimap.Avoid(bar);
         scale.Display(zoom / size.Y);
-        bar.Display(tool, laying, twice, gridded, snapping, paths, brush, Full, railway.Tracks.Length > 0, trains);
+        bar.Display(tool, laying, twice, gridded, snapping, paths, brush, Full, railway.Tracks.Length > 0, trains, planned);
         upper.Display(railway, game.Tick, paused, speed, planned);
         optionPanel.Display();
         if (!building) ShowStatus();
@@ -380,6 +380,7 @@ public partial class Main : Node3D
         if (!showRails) return "The railway is hidden. The options of the picture show it again";
         if (inspector.PicksYards) return PickYard;
         if (inspector.PicksDepot) return PickDepot;
+        if (planned) return "The plan view only shows the railway. Click a place, a depot or a train to open it";
         if (!Full) return railway.Depots.IsEmpty ? "Lay track and place a depot with the tools below" : "Click a depot or a train to open it";
         if (railway.Crawling) return "No energy is left, so trains crawl. Bring coal to a storage";
         return railway.Yards.Length < 2 ? "Lay track from the village to the coal mine and place a freight yard there" : "Click a place, a depot or a train to open it";
@@ -597,11 +598,20 @@ public partial class Main : Node3D
     private void TogglePlan()
     {
         if (workshop != null) return;
+        // The plan view only shows the railway, so the tool goes down.
+        Take(null);
         planned = !planned;
         if (planned && perspective) { TogglePerspective(); perspectiveLater = true; }
         if (planned) DrawPlan(true);
         Tell($"Plan view: {(planned ? "on" : "off")}");
         Refresh();
+    }
+
+    // Nothing is built or removed in the plan view, by a decision of the owner.
+    private bool OnlyShows()
+    {
+        if (planned) Tell("The plan view only shows the railway. Go back with V to build");
+        return planned;
     }
 
     private void DrawPlan(bool on)
@@ -656,7 +666,7 @@ public partial class Main : Node3D
             Tool.Higher or Tool.Lower or Tool.Smooth => PreviewBrush(point, pixel),
             _ => PreviewTrack(point, pixel)
         };
-        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(corner != null ? "goes back one step" : anchor != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the right button to move the view{(planned ? "" : " and with the middle one to turn it")}.";
+        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(corner != null ? "goes back one step" : anchor != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the right button to move the view and with the middle one to turn it.";
     }
 
     // A place on track with its height in metres.
@@ -784,6 +794,7 @@ public partial class Main : Node3D
     // A piece that was begun goes on, except between track beside other track and the other ways, whose start means another place.
     private void Lay(Laying way, BuildPoint? kept)
     {
+        if (OnlyShows()) return;
         if (way != laying && (Alone(way) || Alone(laying))) anchor = null;
         if (tool != Tool.Track) Take(Tool.Track);
         (laying, corner, lastCursor, notice) = (way, kept, null, null);
@@ -1027,7 +1038,7 @@ public partial class Main : Node3D
 
     private void Take(Tool? wanted)
     {
-        if (wanted == Tool.Yards && !Full) return;
+        if (wanted == Tool.Yards && !Full || wanted != null && OnlyShows()) return;
         if (tool == null && wanted != null) inspector.Choose(null, null);
         (tool, anchor, corner, cut, lastCursor, notice, captionDue) = (wanted, null, null, null, null, null, 0);
         if (grip?.Button == MouseButton.Left) grip = null;
@@ -1068,6 +1079,7 @@ public partial class Main : Node3D
 
     private void Undo()
     {
+        if (OnlyShows()) return;
         (anchor, corner, cut, lastCursor, notice) = (null, null, null, null, null);
         Apply("track", "undo");
     }

@@ -8,7 +8,7 @@ using Transport.Simulation;
 using Transport.World;
 
 // Draws the railway as a simple picture over the plain land of the plan view. Reads the game and holds only lines. Names and
-// clicks are the same as in the usual view.
+// clicks are the same as in the usual view, but nothing can be built.
 internal partial class PlanView : Node2D
 {
     private const int CurveStepMm = 8000, Letters = 19;
@@ -20,14 +20,14 @@ internal partial class PlanView : Node2D
     private TrainModels models = null!;
     private Inspector chosen = null!;
     private double fraction;
-    private bool rails, chevrons;
+    private bool rails;
 
     // Made again only when the track or the trains have changed.
     private RailMap? map;
     private (Vector3[] Line, Rect2 Bounds)[] tracks = [];
     private readonly List<Vector3[]> claims = [];
 
-    public void Display(Camera3D camera, Railway railway, ImmutableArray<TrainView> trains, double fraction, bool rails, bool building, TrainModels models, Inspector chosen)
+    public void Display(Camera3D camera, Railway railway, ImmutableArray<TrainView> trains, double fraction, bool rails, TrainModels models, Inspector chosen)
     {
         if (!ReferenceEquals(map, railway.Map))
         {
@@ -42,8 +42,6 @@ internal partial class PlanView : Node2D
             foreach (var t in trains) if (Claim(railway, t.Id) is { Length: > 1 } line) claims.Add(line);
         }
         (this.camera, this.railway, this.trains, this.fraction, this.rails, this.models, this.chosen) = (camera, railway, trains, fraction, rails, models, chosen);
-        // Chevrons show the track while the player holds a tool.
-        chevrons = building;
         QueueRedraw();
     }
 
@@ -84,9 +82,13 @@ internal partial class PlanView : Node2D
         var screen = new Rect2(Vector2.Zero, size).Grow(80);
         bool Seen(Vector2 p) => screen.HasPoint(p);
         bool close = camera.Size < Places.Narrow;
+        // Words lie over everything else, so that no track runs through them. Where two would overlap, only the first shows: places come
+        // before yards and yards before depots.
+        float body = Math.Max(6, 5.5f * metre);
+        var words = new List<(int Order, Vector2 Top, string Text, float Strength)>();
 
         if (rails) DrawYards();
-        if (rails && !chevrons)
+        if (rails)
         {
             // The part of the world in the picture, with room for land above and below the plain while the camera swings.
             float half = (size.X + size.Y) / metre, far = eye.Y / camera.Basis.Z.Y, x = eye.X - camera.Basis.Z.X * far, y = eye.Z - camera.Basis.Z.Z * far, wide = Math.Clamp(2.2f * metre, 1.5f, 4);
@@ -94,11 +96,24 @@ internal partial class PlanView : Node2D
             foreach (var (line, bounds) in tracks) if (window.Intersects(bounds, true)) DrawPolyline(Flat(line), PlanColors.Rail, wide, true);
         }
         DrawPlaces();
-        if (!rails) return;
-        foreach (var line in claims) DrawPolyline(Flat(line), new(PlanColors.Claim, 0.75f), Math.Max(3.5f, 5 * metre), true);
-        DrawDepots();
-        DrawSignals();
-        DrawTrains();
+        if (rails) DrawRailway();
+        var written = new List<Rect2>();
+        foreach (var (_, top, text, strength) in words.OrderBy(w => w.Order)) Write(top, text, strength);
+
+        void DrawRailway()
+        {
+            foreach (var line in claims) DrawPolyline(Flat(line), new(PlanColors.Claim, 0.75f), Math.Max(3.5f, 5 * metre), true);
+            DrawDepots();
+            DrawSignals();
+            DrawTrains();
+        }
+
+        // A shape with smooth edges.
+        void Fill(Vector2[] corners, Color color)
+        {
+            DrawColoredPolygon(corners, color);
+            DrawPolyline([.. corners, corners[0]], color, 1, true);
+        }
 
         void DrawYards()
         {
@@ -107,9 +122,9 @@ internal partial class PlanView : Node2D
                 Vector2[] corners = [.. yard.Corners.Select(c => On(new((float)c.X, yard.HeightMm / 1000f, (float)c.Y)))];
                 if (!corners.Any(Seen)) continue;
                 float faded = chosen.PicksDepot ? 0.3f : 1;
-                DrawColoredPolygon(corners, new(PlanColors.Floor, faded));
+                Fill(corners, new(PlanColors.Floor, faded));
                 if (Edge(chosen.PicksYards, yard.Id == chosen.Yard) is { } edge) DrawPolyline([.. corners, corners[0]], edge, 2.5f, true);
-                Write(new(corners.Average(c => c.X), corners.Max(c => c.Y) + 4), Places.NameOf(railway, yard, close), PlanColors.Ink, faded);
+                words.Add((1, new(corners.Average(c => c.X), corners.Max(c => c.Y) + 4), Places.NameOf(railway, yard, close), faded));
             }
         }
 
@@ -123,7 +138,7 @@ internal partial class PlanView : Node2D
                 bool open = a.Id == chosen.Actor;
                 DrawCircle(at, radius, new(PlanColors.Soft, 0.35f), true, -1, true);
                 if (open) DrawArc(at, radius, 0, Mathf.Tau, 48, PlanColors.Ink, 2.5f, true);
-                Write(at + new Vector2(0, radius + 2), Places.NameOf(railway, a, close || open), PlanColors.Ink, 1);
+                words.Add((0, at + new Vector2(0, radius + 2), Places.NameOf(railway, a, close || open), 1));
             }
         }
 
@@ -138,9 +153,9 @@ internal partial class PlanView : Node2D
                 var side = way.Orthogonal().Normalized() * Math.Max(5, 4 * metre);
                 Vector2[] corners = [at + way + side, at + way - side, at - way - side, at - way + side];
                 float faded = chosen.PicksYards ? 0.3f : 1;
-                DrawColoredPolygon(corners, new(PlanColors.Floor, faded));
+                Fill(corners, new(PlanColors.Floor, faded));
                 DrawPolyline([.. corners, corners[0]], Edge(chosen.PicksDepot, id == chosen.Depot) ?? new(PlanColors.Rail, faded), 2, true);
-                Write(new(at.X, corners.Max(c => c.Y) + 2), $"D{id}", PlanColors.Ink, faded);
+                words.Add((2, new(at.X, corners.Max(c => c.Y) + 2), $"D{id}", faded));
             }
         }
 
@@ -149,7 +164,8 @@ internal partial class PlanView : Node2D
 
         void DrawSignals()
         {
-            float r = Math.Clamp(7 * metre, 4, 9);
+            // Beside a train on the same track, never below it.
+            float r = Math.Clamp(7 * metre, 4, 9), aside = Math.Max(r * 1.9f, body / 2 + r * 1.4f + 2);
             foreach (var signal in railway.Signals)
             {
                 var pose = railway.PoseAt(signal.At);
@@ -164,7 +180,7 @@ internal partial class PlanView : Node2D
                 void Board(Vector2 way, bool go)
                 {
                     var side = new Vector2(-way.Y, way.X);
-                    var middle = at + side * r * 1.9f;
+                    var middle = at + side * aside;
                     DrawLine(at, middle, PlanColors.Ink, 1.5f, true);
                     Vector2[] shape = signal.IsPath ? [middle + way * r * 1.35f, middle + side * r * 1.35f, middle - way * r * 1.35f, middle - side * r * 1.35f] :
                         [middle + way * r * 1.2f, middle + way.Rotated(2.4f) * r * 1.2f, middle + way.Rotated(-2.4f) * r * 1.2f];
@@ -176,7 +192,7 @@ internal partial class PlanView : Node2D
 
         void DrawTrains()
         {
-            float wide = Math.Max(6, 5.5f * metre);
+            float wide = body;
             var names = new List<(Vector2 At, string Text, Color Color, bool Open)>();
             foreach (var t in trains)
             {
@@ -186,14 +202,14 @@ internal partial class PlanView : Node2D
                 Vector2? Place(long mm) => railway.PlaceInTrain(t.Id, behind + mm) is var (pose, height) ? On(new((float)pose.X, height / 1000f, (float)pose.Y)) : null;
                 var front = Place(0);
                 if (front is { } tip && !screen.Grow(t.LengthMm / 1000f * metre).HasPoint(tip)) continue;
-                var body = new List<Vector2>();
+                var points = new List<Vector2>();
                 // What is inside a depot is out of sight.
-                for (long mm = 0; mm < t.LengthMm; mm += TrainStepMm) if (Place(mm) is { } p) body.Add(p);
-                if (Place(t.LengthMm) is { } end) body.Add(end);
-                if (body.Count < 2) continue;
+                for (long mm = 0; mm < t.LengthMm; mm += TrainStepMm) if (Place(mm) is { } p) points.Add(p);
+                if (Place(t.LengthMm) is { } end) points.Add(end);
+                if (points.Count < 2) continue;
                 var color = Goods(t);
                 bool open = t.Id == chosen.Train;
-                Vector2[] line = [.. body];
+                Vector2[] line = [.. points];
                 DrawPolyline(line, PlanColors.Ink, wide + (open ? 7 : 3), true);
                 DrawPolyline(line, color, wide, true);
                 if (front != null) DrawCircle(line[0], wide * 0.8f, PlanColors.Ink, true, -1, true);
@@ -210,14 +226,18 @@ internal partial class PlanView : Node2D
         }
 
         // Lines of words below a point.
-        void Write(Vector2 top, string text, Color color, float strength)
+        void Write(Vector2 top, string text, float strength)
         {
-            float row = top.Y + Letters * 0.8f;
-            foreach (string line in text.Split('\n'))
+            string[] lines = text.Split('\n');
+            float widest = lines.Max(l => Ui.Narrow.GetStringSize(l, HorizontalAlignment.Left, -1, Letters).X), row = top.Y + Letters * 0.8f;
+            var box = new Rect2(top.X - widest / 2, top.Y, widest, Letters * lines.Length);
+            if (written.Any(w => w.Intersects(box))) return;
+            written.Add(box);
+            foreach (string line in lines)
             {
                 var at = new Vector2(top.X - Ui.Narrow.GetStringSize(line, HorizontalAlignment.Left, -1, Letters).X / 2, row);
                 DrawStringOutline(Ui.Narrow, at, line, HorizontalAlignment.Left, -1, Letters, 6, new(PlanColors.Ground, strength));
-                DrawString(Ui.Narrow, at, line, HorizontalAlignment.Left, -1, Letters, new(color, strength));
+                DrawString(Ui.Narrow, at, line, HorizontalAlignment.Left, -1, Letters, new(PlanColors.Ink, strength));
                 row += Letters;
             }
         }
