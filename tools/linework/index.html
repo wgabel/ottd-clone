@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Linework tool</title>
-<meta name="claude:search" content="A drawing tool for ornamental linework such as art deco frames and interface borders. Draw Bézier lines on a snapping grid with two clicks, mirror them, arrange them in nested layers, style them with gradients, borders and bevels, and save a transparent PNG. Navy canvas with copper highlights. Also: vector line editor, pen tool, frame maker.">
+<meta name="claude:search" content="A drawing tool for ornamental linework such as art deco frames and interface borders. Draw Bézier lines on a snapping grid click by click, mirror them, arrange them in nested layers, style them with gradients, borders and bevels, and save a transparent PNG. Navy canvas with copper highlights. Also: vector line editor, pen tool, frame maker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&display=swap">
 <style>
@@ -139,7 +139,8 @@ try{
  const s=JSON.parse(localStorage.getItem(KEY)||'null');
  if(Array.isArray(s?.doc?.layers)){doc=s.doc;set={...set,...s.set,style:{...set.style,...s.set?.style}}}
 }catch{}
-let sel=new Set(), cur=null, pt=null, start=null, mouse=null, drag=null, editing=null;
+// path holds the points of the line that is being drawn, and start is the last of them
+let sel=new Set(), cur=null, pt=null, path=null, start=null, mouse=null, drag=null, editing=null;
 let view={z:1,x:0,y:0}, W=0, H=0;
 let hist=[JSON.stringify(doc)], at=0;
 
@@ -169,7 +170,11 @@ function commit(){
 }
 function go(step){
  if(drag)return;
- if(start){start=null;return refresh()}
+ if(path){
+  // Undo takes back the last point of a line that is being drawn
+  if(step<0){path.pop();start=path[path.length-1]||null;if(!start)path=null}
+  return refresh();
+ }
  if(!hist[at+step])return;
  at+=step;doc=JSON.parse(hist[at]);
  sel=new Set([...sel].filter(i=>find(i)));if(!find(cur))cur=null;pt=null;
@@ -217,7 +222,9 @@ function mirrored(l,x,y){
 }
 // The line and its mirror images, without images that lie exactly on another one
 function withMirrors(l){
- const a=[l],key=k=>[k.pts[0],k.pts[k.pts.length-1]].map(p=>p.x+','+p.y).sort().join(';'),seen=new Set([key(l)]);
+ // Two lines are the same when they have the same pieces, whichever way they run
+ const key=k=>Array.from({length:segs(k)},(_,j)=>[k.pts[j],k.pts[(j+1)%k.pts.length]].map(p=>p.x+','+p.y).sort().join(' ')).sort().join(';');
+ const a=[l],seen=new Set([key(l)]);
  for(const[x,y]of[[1,0],[0,1],[1,1]])if((!x||set.mx)&&(!y||set.my)){const m=mirrored(l,x,y),k=key(m);if(!seen.has(k)){seen.add(k);a.push(m)}}
  return a;
 }
@@ -333,7 +340,10 @@ function frame(){
 
  g.save();g.translate(view.x,view.y);g.scale(view.z,view.z);
  drawAll(g,1/view.z);
- if(start&&mouse){const e=target();if(e.x!==start.x||e.y!==start.y){g.globalAlpha=.75;for(const l of withMirrors(make(start,e)))drawLine(g,l,1/view.z);g.globalAlpha=1}}
+ if(path){
+  const e=mouse&&target(),l=!e||!away(e)?make(path):closes(e)?make(path,true):make([...path,e]);
+  if(l.pts.length>1){g.globalAlpha=.75;for(const k of withMirrors(l))drawLine(g,k,1/view.z);g.globalAlpha=1}
+ }
  g.lineCap='butt';g.lineJoin='round';g.lineWidth=1.5/view.z;g.strokeStyle=SEL;
  const seen=new Set();for(const n of tops())for(const k of under(n))seen.add(k);
  for(const k of seen){const f=flat(k.line);if(f.length>1){trace(g,k.line,f);g.stroke()}}
@@ -349,8 +359,8 @@ function frame(){
  // Where a line would start or end. Not shown where a press would do something else
  const at0=mouse&&!start&&!drag?probe(mouse.w):null;
  cv.style.cursor=!at0?(drag&&drag.t!=='draw'?'move':'crosshair'):at0.t==='handle'||at0.t==='point'&&chosen(at0)?'move':at0.t==='line'?'pointer':'crosshair';
- if(mouse&&(start||at0&&(at0.t==='empty'||at0.t==='point'&&!chosen(at0)))){
-  for(const p of start?[start,target()]:[at0.t==='point'?at0.n.line.pts[at0.i]:target()]){const s=toS(p);g.beginPath();g.arc(s.x,s.y,at0?.t==='point'?7:4.5,0,7);g.fillStyle=SEL;g.strokeStyle='#10252d';g.lineWidth=1.5;g.fill();g.stroke()}
+ if(path||mouse&&(at0&&(at0.t==='empty'||at0.t==='point'&&!chosen(at0)))){
+  for(const p of path?[...path,...(mouse?[target()]:[])]:[at0.t==='point'?at0.n.line.pts[at0.i]:target()]){const s=toS(p);g.beginPath();g.arc(s.x,s.y,at0?.t==='point'?7:4.5,0,7);g.fillStyle=SEL;g.strokeStyle='#10252d';g.lineWidth=1.5;g.fill();g.stroke()}
  }
  hint();
 }
@@ -363,7 +373,7 @@ function handles(l){
 const num=v=>String(Math.round(v*100)/100);
 function hint(){
  const p=mouse&&target(),h=mouse&&!start&&probe(mouse.w);let t;
- if(start)t='Click where the line ends. Shift keeps it at 45° steps, a right click cancels';
+ if(path)t=p&&closes(p)?'Click to close the shape':path.length>1?'Click to add a point. A right click ends the line':'Click to add a point. Shift keeps it at 45° steps, a right click cancels';
  else if(h&&h.t==='point')t=chosen(h)?'Drag to move the point':'Click to select the point. Drag to draw a line from it';
  else if(h&&h.t==='handle')t='Drag to bend the line';
  else if(h&&h.t==='line')t=sel.has(h.n.id)?'Drag to move. Ctrl-drag copies. Double-click adds a point':'Click to select. Drag to move, Ctrl-drag to copy';
@@ -389,6 +399,7 @@ function fit(){
 const grid1=v=>Math.round(v/set.grid)*set.grid||0;
 const snapped=(p,free)=>set.snap&&!free?P(grid1(p.x),grid1(p.y)):P(p.x,p.y);
 function target(){
+ if(path?.length>2&&Math.hypot(path[0].x-mouse.w.x,path[0].y-mouse.w.y)<=8/view.z)return P(path[0].x,path[0].y);
  let p=snapped(mouse.w,mouse.alt);
  if(set.snap&&!mouse.alt&&!(start&&mouse.shift)){
   // Points of lines that lie off the grid attract too, when they are closer than the grid
@@ -401,7 +412,7 @@ function target(){
  let d=Math.max(ax,ay);if(set.snap&&!mouse.alt)d=grid1(d);
  return P(start.x+Math.sign(dx)*d,start.y+Math.sign(dy)*d);
 }
-const make=(a,b)=>({...set.style,closed:false,pts:[{x:a.x,y:a.y,i:null,o:null},{x:b.x,y:b.y,i:null,o:null}]});
+const make=(p,closed=false)=>({...set.style,closed,pts:p.map(a=>({x:a.x,y:a.y,i:null,o:null}))});
 function lineName(){let m=0;walk(n=>{const r=/^Line (\d+)$/.exec(n.name);if(r)m=Math.max(m,+r[1])});return'Line '+(m+1)}
 // hits from front to back
 function hits(p){
@@ -420,12 +431,21 @@ function probe(p){
  const l=hits(p)[0];return l?{t:'line',n:l}:{t:'empty'};
 }
 const chosen=h=>!!pt&&pt.k==='p'&&pt.i===h.i&&single()===h.n;
-function begin(p){sel.clear();pt=null;start=P(p.x,p.y)}
-function finish(p){
- const list=curList(),ids=[];
- for(const l of withMirrors(make(start,p))){const n=layer(lineName(),l);list.push(n);ids.push(n.id)}
- sel=new Set([ids[0]]);pt=null;start=null;commit();
+function begin(p){sel.clear();pt=null;start=P(p.x,p.y);path=[start]}
+// A click on the last point ends the line and one on the first point closes it
+function add(p){
+ if(!away(p))return path.length>1&&stop();
+ if(closes(p))return stop(true);
+ start=P(p.x,p.y);path.push(start);
 }
+// Ends the line with the points it has. A single point is no line and disappears
+function stop(closed=false){
+ const l=path;path=start=null;if(!l||l.length<2)return;
+ const list=curList(),ids=[];
+ for(const k of withMirrors(make(l,closed))){const n=layer(lineName(),k);list.push(n);ids.push(n.id)}
+ sel=new Set([ids[0]]);pt=null;commit();
+}
+const closes=p=>path.length>2&&p.x===path[0].x&&p.y===path[0].y;
 const away=p=>p.x!==start.x||p.y!==start.y;
 function handleAt(p){
  const n=single();if(!n)return null;
@@ -437,10 +457,10 @@ const note=e=>{mouse={w:toW(e),alt:e.altKey,shift:e.shiftKey}};
 cv.addEventListener('pointerdown',e=>{
  document.activeElement?.blur?.();if(drag)return;
  cv.setPointerCapture(e.pointerId);note(e);const w=mouse.w,pan={t:'pan',sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y,moved:false};
- if(e.button===2&&start){e.preventDefault();start=null;return refresh()}
+ if(e.button===2&&path){e.preventDefault();stop();return refresh()}
  if(e.button){e.preventDefault();drag={...pan,clear:e.button===2};return}
  // While a line is drawn, nothing can be selected
- if(start){const p=target();if(away(p))finish(p);return refresh()}
+ if(path){add(target());return refresh()}
  const copy=e.ctrlKey||e.metaKey,at1={sx:e.clientX,sy:e.clientY,moved:false},h=!copy&&!e.shiftKey?probe(w):null;
  if(h&&(h.t==='handle'||h.t==='point'&&chosen(h))){if(h.t==='handle')pt={i:h.h.i,k:h.h.k};drag={t:'pt',n:single(),...at1};return refresh()}
  // A click selects this point and a drag draws a line from it
@@ -456,7 +476,7 @@ cv.addEventListener('pointerdown',e=>{
 });
 cv.addEventListener('pointermove',e=>{
  note(e);const d=drag;
- if(d&&d.t==='draw'&&e.button===2){drag=null;start=null;return refresh()}
+ if(d&&d.t==='draw'&&e.button===2){drag=null;stop();return refresh()}
  if(!d){redraw();return}
  if(!d.moved){
   if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<4)return;
@@ -487,13 +507,13 @@ function copyDragged(d){
 function endDrag(e){
  const d=drag;if(!d)return;drag=null;
  if(d.t==='draw'||d.t==='pick'){
-  if(e.type==='pointercancel')start=null;
+  if(e.type==='pointercancel')stop();
   else{
    note(e);
    const p=start&&target(),far=Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>=10;
-   if(start&&d.moved&&away(p)&&(far||d.pick))finish(p);
-   else if(d.pick){start=null;sel=new Set();choose(d.pick.n.id);pt={i:d.pick.i,k:'p'}}
-   // Otherwise it was a click on the empty grid, and the next click ends the line
+   if(start&&d.moved&&away(p)&&(far||d.pick))add(p);
+   else if(d.pick){path=start=null;sel=new Set();choose(d.pick.n.id);pt={i:d.pick.i,k:'p'}}
+   // Otherwise it was a click on the empty grid, and the next click adds a point
   }
   return refresh();
  }
@@ -569,7 +589,7 @@ async function savePng(){
 /* ---------- panels ---------- */
 const refresh=()=>{buttons();syncStyle();rows();redraw()};
 function buttons(){
- $('undo').disabled=!at&&!start;$('redo').disabled=at>=hist.length-1;
+ $('undo').disabled=!at&&!start;$('redo').disabled=!!path||at>=hist.length-1;
  for(const[i,v]of[['mx',set.mx],['my',set.my],['snap',set.snap]])$(i).setAttribute('aria-pressed',!!v);
  $('delL').disabled=!sel.size;
 }
@@ -685,7 +705,8 @@ addEventListener('keydown',e=>{
  if(c&&k==='y'){e.preventDefault();return go(1)}
  if(c&&k==='a'){e.preventDefault();sel=new Set(doc.layers.map(n=>n.id));pt=null;return refresh()}
  if(c||e.altKey||drag)return;
- if(k==='escape'){if(start)start=null;else{sel.clear();pt=null}return refresh()}
+ if(path){if(k==='escape'||k==='enter'){e.preventDefault();stop();return refresh()}if(k==='delete'||k==='backspace'){e.preventDefault();return go(-1)}}
+ if(k==='escape'){sel.clear();pt=null;return refresh()}
  if(k==='delete'||k==='backspace'){e.preventDefault();const n=single();if(pt&&n&&(pt.k!=='p'||n.line.pts.length>2))return deletePoint();return remove()}
  const a={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[k];
  if(a&&sel.size&&!t.matches?.('input,select')){

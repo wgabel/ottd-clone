@@ -503,7 +503,7 @@ Use full paths for both files. Agents build whole models this way with [the skil
 
 The linework tool is a development tool for ornamental lines of the interface, such as art deco frames and dividers. It runs in a browser and the game never reads it. Open `tools/linework/index.html`. The drawing stays in that browser until you clear its data, and there is no other way to save it than as a picture.
 
-1. Click the empty grid where a line starts and click again where it ends, or drag from one place to the other. It snaps to the grid, whose size you choose, and to points of other lines. Hold `Alt` to place freely and `Shift` for steps of 45°. While you draw a line, nothing can be selected.
+1. Click the empty grid where a line starts and click again for each further point. Points are hard turns until you bend them. **Right-click to end the line**, or click its last point again. Click its first point to close the shape. `Ctrl+Z` takes back the last point. Points snap to the grid, whose size you choose, and to points of other lines. Hold `Alt` to place freely and `Shift` for steps of 45°. While you draw a line, nothing can be selected.
 2. Click a line to select it. Drag it to move it and drag it with `Ctrl` to copy it. Click a point to select it with its line, and then drag it to move it. **Dragging a point that is not selected draws a new line from it.** The round handles of a selected line bend it. Hold `Shift` to bend both sides of a point evenly.
 3. Double-click a chosen line to add a point. A line with three or more points can be a **Closed shape** and **Filled**.
 4. **Save PNG** saves everything that is visible with a transparent background, cut to the size of the drawing.
@@ -511,7 +511,7 @@ The linework tool is a development tool for ornamental lines of the interface, s
 - **Mirror** draws every new line again on the other side of the axis through 0, 0. The images are lines of their own, so a later change to one leaves the others alone.
 - Every line is a layer. New lines go into the current layer, which has a bar in the accent color at its left. Click the empty part of the list to draw at the top level. Drag a layer onto another one to put it inside, and double-click its name to rename it. Layers inside a line or layer move with it.
 - Lines have a color or a gradient of two colors, a thickness, a border, a bevel, end dots and three kinds of ends and corners. A chosen empty layer passes style to all lines in it.
-- Right-click to deselect, or to cancel a line you have started. Drag with the right or middle button to move the view. The wheel zooms. `Ctrl+Z` and `Ctrl+Y` undo and redo, the arrow keys nudge and `Delete` deletes.
+- Right-click to deselect. Drag with the right or middle button to move the view. The wheel zooms. `Ctrl+Z` and `Ctrl+Y` undo and redo, the arrow keys nudge and `Delete` deletes.
 
 ## Build around craters
 
