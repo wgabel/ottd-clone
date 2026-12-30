@@ -121,7 +121,7 @@ internal static class CommandHelp
                 "\nThe train may start to either side, or only to the side of X3 Y3 with --towards.", "route find -100 200 100 200")
         ]),
         ("City, places and energy", [
-            new("city show", "", $"Show how many people the city has, what it needs, how much of that it gets and what the next checkpoint waits for.\nIt grows while it gets more than 70% of its needs and shrinks with less, but never below the last checkpoint. A checkpoint needs at least 80% of every single thing. There are {City.Checkpoints}, and each gives a card."),
+            new("city show", "", $"Show the level of the city, how many people it has, how far it is to the next checkpoint, what it needs, how much of that it gets and what the next checkpoint waits for.\nIt grows while it gets more than 70% of its needs and shrinks with less, but never below the last checkpoint. A checkpoint needs at least 80% of every single thing. There are {City.Checkpoints}, and each gives a card."),
             new("card list", "", $"List the {Railway.CardsOffered} cards to choose from when the city has passed a checkpoint, and the cards that you can use."),
             new("card choose", "CARD", $"Choose one of the offered cards. It waits until you use it. If several checkpoints wait, the oldest comes first.\nCARD is {string.Join(", ", Railway.CardKinds.Select(c => c.Word()))}.", "card choose betterboilers"),
             new("card use", "CARD [N]", $"Use a card. It is gone and what it does stays. Several of the same kind add up.{string.Concat(Railway.CardKinds.Select(c => $"\n{c.Word()}: {Railway.CardOf(c).Text}."))}" +

@@ -8,7 +8,7 @@ using Resource = Transport.Simulation.Resource;
 // The bar at the top: energy, the goods in all storages, the city, time and the menu of the game. Holds no game state.
 internal partial class TopBar : SlideBar
 {
-    public const int Tall = 30;
+    public const int Tall = 32;
     public static readonly int[] Speeds = [1, 2, 5, 10];
     public event Action? PauseToggled, OpenRequested, SaveRequested, NewRequested, ReportRequested, TestGoodsWanted, CityWanted, PlanToggled, LineworkWanted;
     // Exported games do not have this file.
@@ -22,7 +22,7 @@ internal partial class TopBar : SlideBar
     private readonly IconButton kind;
     private Resource shown;
     private string built = "";
-    private readonly HBoxContainer goods = new();
+    private CityPlate plate = null!;
     private readonly Label day = new(), hour = new() { CustomMinimumSize = new(46, 0) };
     private readonly IconButton[] speeds = new IconButton[Speeds.Length];
     private SlideMenu pace = null!, menu = null!;
@@ -55,16 +55,6 @@ internal partial class TopBar : SlideBar
         stock.Body.AddChild(row);
         AddChild(stock);
 
-        goods.AddThemeConstantOverride("separation", 6);
-        Add(new IconButton(Picture.Energy, "", () => Show(Resource.Coal), Shape.Row, 24, " ") { Disc = true }, into: goods);
-        foreach (var r in Industry.Resources)
-            Add(new IconButton(Pictures.Of(r), $"All {r.Name()} in your storages\nClick to see where it lies", () => Show(r), Shape.Row, 24, " ") { Disc = true }, into: goods);
-        // TODO: remove before the final game, see Railway.TestGoods.
-        Add(new IconButton(Picture.Test, $"Only for testing: adds {Railway.TestGoods} t of everything to your first storage", () => TestGoodsWanted?.Invoke(), Shape.Row, 24, "TEST"), into: goods);
-        Row.AddChild(goods);
-        Row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        Add(new IconButton(Picture.People, "", () => CityWanted?.Invoke(), Shape.Row, 24, " "));
-        Row.AddChild(new Control { CustomMinimumSize = new(8, 0) });
         foreach (var label in new[] { day, hour }) { label.MouseFilter = MouseFilterEnum.Pass; label.AddThemeFontSizeOverride("font_size", 15); Row.AddChild(label); }
 
         Add(new IconButton(Picture.Pause, "", () => PauseToggled?.Invoke(), Shape.Row, 24));
@@ -76,6 +66,9 @@ internal partial class TopBar : SlideBar
             speeds[i] = Explain(pace.Add(speed == 1 ? Picture.Play : Picture.Faster, name, $"{i + 1}", $"{name} ({i + 1})", () => SpeedChosen?.Invoke(speed)), pace);
         }
 
+        Row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        // TODO: remove before the final game, see Testing.cs.
+        Add(new IconButton(Picture.Test, $"Only for testing: adds {Railway.TestGoods} t of everything to your first storage", () => TestGoodsWanted?.Invoke(), Shape.Row, 24, "TEST"));
         Add(new IconButton(Picture.Plan, "", () => PlanToggled?.Invoke(), Shape.Row, 24));
         Add(new IconButton(Picture.Menu, "Saved games, options and reports", () => Slide(menu, this[Picture.Menu]), Shape.Row, 24));
         Add(menu, Picture.New, "New game", "", "New game on another map", AskForNew, true);
@@ -85,6 +78,14 @@ internal partial class TopBar : SlideBar
         Add(menu, Picture.Options, "Options", "", "How the picture looks", options.Toggle);
         // A development tool that only a copy of the repository has.
         if (File.Exists(Linework)) Add(menu, Picture.Linework, "Linework tool", "", "Draw lines and frames for the interface, in your browser", () => LineworkWanted?.Invoke());
+
+        var city = new CityButton(() => CityWanted?.Invoke());
+        Know(city);
+        plate = new(city);
+        plate.Put(Know(new IconButton(Picture.Energy, "", () => Show(Resource.Coal), Shape.Row, 24, " ")), "Energy");
+        foreach (var r in Industry.Resources)
+            plate.Put(Know(new IconButton(Pictures.Of(r), $"All {r.Name()} in your storages\nClick to see where it lies", () => Show(r), Shape.Row, 24, " ")), $"{r}");
+        AddChild(plate);
     }
 
     // Asked twice, because the current game is lost.
@@ -109,7 +110,7 @@ internal partial class TopBar : SlideBar
 
     public void Display(Railway railway, long tick, bool paused, int speed, bool plan)
     {
-        bool full = goods.Visible = this[Picture.People].Visible = railway.Rules.Industry;
+        bool full = plate.Visible = this[Picture.Test].Visible = railway.Rules.Industry;
         if (full) ShowGoods(railway); else stock.Close();
         // The clock only tells the ticks of the game in another way. It moves in steps of ten minutes, because a day is short.
         long steps = tick % Industry.TicksPerDay * 144 / Industry.TicksPerDay, seconds = tick / GameTime.TicksPerSecond;
@@ -153,8 +154,11 @@ internal partial class TopBar : SlideBar
         if (railway.Industry.City is { } city)
         {
             double change = City.ChangePerDay(city);
-            this[Picture.People].Words = $"{city.People / 1000:N0}  {(change < 0 ? "\u2212" : "+")}{Math.Abs(change):0.0}%";
-            this[Picture.People].Hint = $"{City.Stages[city.Stage].Title} with {city.People / 1000:N0} people, and how that changes in a day\nClick to see what the city needs";
+            var stage = City.Stages[city.Stage];
+            plate.Show(stage.Title, City.Level(city), (float)City.Progress(city));
+            bool last = city.Stage + 1 == City.Stages.Length;
+            string next = last ? $"It cannot grow beyond {City.MostPeople:N0} people yet" : $"At {City.NextPeople(city):N0} people it passes checkpoint {city.Stage + 1} of {City.Checkpoints} and gives you a card, if it gets enough of everything";
+            this[Picture.People].Hint = $"{stage.Title} with {city.People / 1000:N0} people, {(change < 0 ? "\u2212" : "+")}{Math.Abs(change):0.0}% a day\n{next}\nClick to see what the city needs";
         }
         if (!stock.Visible) return;
         (string Name, string Amount)[] parts = [.. yards.Where(y => y.Goods[(int)shown] > 0).Select(y => ($"Storage {y.Yard.Id}", $"{y.Goods[(int)shown]:N0} t"))];

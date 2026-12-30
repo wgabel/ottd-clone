@@ -15,6 +15,8 @@ internal static class Ui
     public static readonly Color Text = new("f4efe6"), Quiet = new("b9b3a9"), Dim = new("77746f"), Line = new("c4bdb3");
     // What is chosen, open or switched on.
     public static readonly Color Lit = new("ffcf6b"), LitFill = new("4b4129");
+    // Numbers in the drawings of the linework tool, which bring their other colors with them.
+    public static readonly Color Copper = new("e3ac8f");
     // The line of a route. Darker than the red that means stop.
     public static readonly Color Route = new("a83c2c");
     // Numbers that wait for the player.

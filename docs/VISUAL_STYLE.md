@@ -260,7 +260,8 @@ The owner asked for one uniform interface on 2026-12-26, gave mockups for it and
 - A window is light paper that fades into the land until nothing is left. It has a large picture at the left and its words at the right. It does not follow the place it is about.
 - Text in windows has distinct kinds: a large serif name, a spaced narrow line below it, narrow text for facts and serif italics for remarks.
 - The panel of a place that makes goods has little text: a block for production and one for what it needs. Each good has its amount, its change in a day and a bar. The numbers of places are not shown. The owner asked for this on 2026-12-28.
-- The bar at the top is a light gray strip with small icons and small text. The one at the bottom is dark mist without an edge.
+- The middle of the bar at the top is art deco linework in copper on navy: bars with goods on both sides of a round plate for the city, with its title, its level, a half ring for its growth and five small circles for levels. All of it stands on dark ground that hangs from the bar, because the land behind it can have any color. The owner designed it in steps on 2026-12-30 and rejected a first version with thin lines and circles that floated over the land.
+- The rest of the bar at the top is a light gray strip with small icons and small text. The one at the bottom is dark mist without an edge.
 - The pictures of windows in `pictures/` are placeholders, cut from the mockups. Animated smoke is paused.
 
 How it is built:
@@ -270,6 +271,7 @@ How it is built:
 - `Pictures.cs` holds every icon, also those of goods. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars. Icons are made for the dark, so on paper they stand on a dark disc, and goods also in the bar at the top.
 - The icons of goods are the owner's line icons, chosen on 2026-12-28. They lie in `pictures/` as white files named `goods-*.webp`, and `Pictures.cs` gives each its tint. Lumber, clay and bricks have none yet and are drawn in `Pictures.cs`, as the bolt for energy is.
 - `IconButton.cs` is the only button with an icon: round in bars, square in windows and a row in menus and in the bar at the top. What is chosen or open is gold.
+- `LineArt.cs` draws files of the [linework tool](../tools/linework/FORMAT.md) from `linework/` with their curves, so that they are sharp at every size. It leaves out borders, bevels and shapes of ends and corners. `CityPlate.cs` puts the goods and the city on such a drawing. Hidden layers of the file say where words and buttons go, so the layout can be changed in the tool. Keep the names of the layers. The icons in it are part of the drawing.
 - `PopupWindow` is every window, menu and message. Set `Title`, `Subtitle` and `Image` and fill `Body`. Paper windows open at the same place, one at a time. Menus and messages are dark mist. All of them fit their content and scroll when they are too tall.
 - `RouteList.cs` draws the line of a route and the blocks of its stops. `Ui.Choice` is one of several answers, and `Ui.Strip` the background of what matters most in a window. A window folds its picture away with `ShowsPicture` while the player chooses something on the map.
 - `TrainStrip.cs` draws a train from the side in its window. It uses the models of the map in a small world with a sun of its own, and draws them again only when something changes. It shows only what is not scrolled away, because a train can be very long.
@@ -277,7 +279,43 @@ How it is built:
 - `SlideMenu` is a vertical list of small buttons. The one for track is a horizontal row of pictures without words, just above the bar and with little mist around it. The owner asked for this on 2026-12-30, after a vertical one, so that it hides less of the map. The hint of each button begins with its name and key. A menu with tools stays open while the player holds one of them.
 - `SlideBar` is a bar whose buttons slide out menus. It shows one hint where it covers no button.
 - `LoadingScreen.cs` covers everything while a world is prepared, at the start, for a new game and for a save. Each step has a line with the time it took and a total stands below them. It closes by itself and writes the times to the log of the game. The owner approved this on 2026-12-27. Pictures made with `--write-movie` skip it.
-- Fonts are Barlow Condensed and Alegreya, both under the SIL Open Font License, which lies beside them in `fonts/`. Fonts and pictures are read as plain files. An exported game must include both folders.
+- Fonts are Barlow Condensed and Alegreya, both under the SIL Open Font License, which lies beside them in `fonts/`. Fonts and pictures are read as plain files. An exported game must include both folders, and `linework/`.
+
+### Guide for agents: art deco interface
+
+The owner asked for this guide on 2026-12-30. The city plate at the top of the screen is the example to follow. Whether the other bars and windows change to this style is not decided, so ask before you restyle one.
+
+What the owner decided:
+
+- Linework is copper on dark navy: straight lines, half circles, diamonds, stepped shapes and small dots at the ends of lines. Both sides mirror each other.
+- **Dark ground behind everything.** The land can have any color, so no line, dot or number may float over it.
+- **One connected piece.** What belongs together touches. A thin dark bar joins two parts that would otherwise stand apart.
+- **Compact.** The interface covers as little of the map as possible. Make parts smaller before you add another one.
+- The plate names what the city is, such as a village, and not a name of its own.
+
+How to make a new part:
+
+1. Describe it to the owner and wait for approval, as for every feature.
+2. Draw it as a file of the [linework tool](../tools/linework/index.html). Write the file with a function in `tools/linework/designs/make.py`, which mirrors halves for you, and save it with `folder=GAME` if the game draws it. [FORMAT.md](../tools/linework/FORMAT.md) describes the files.
+3. Show the owner a picture before you write code for the game. Put it over green, sand, red earth and nearly white land, with the longest words and largest numbers that can appear. `node tools/linework/render.cjs file.json picture.png 4` makes the picture of the lines. Say that it is a mockup.
+4. Load it in the client with `LineArt`. Use only what `LineArt` can draw: lines, curves, fills, dots and gradients along a line. Extend it if a design needs more.
+5. Give a layer that shows a state a name of its own, like `Progress` or `Lit`, and choose in `LineArt.Draw` how much of it shows. Draw it complete in the file.
+6. Add hidden layers in a group `Places` for words and buttons and read them with `LineArt.Bounds`. Never write coordinates of the drawing into C#.
+7. Write words with the fonts of `Ui.cs` and use `IconButton` for everything that can be clicked, with a hint. A row with an `Inset` or the shape `Bare` leaves the look to the drawing. Clicks beside the drawing must reach the map.
+8. Redraw only after a value has changed. Rules and numbers come from the engine, and the terminal shows them too.
+
+Colors of drawings:
+
+| Role | Color |
+| --- | --- |
+| Lines | `#b5765f` |
+| Icons, numbers and what is lit | `#e3ac8f` |
+| Dark ground | `#10141f` |
+| Plates with words | `#1b2233` |
+| Empty part of a ring or circle | `#2c3448` |
+| Quiet lines between or inside parts | `#5a4038` |
+
+Words are `Ui.Text`, and gold `Ui.Lit` marks what is open or under the pointer. Pure red and green stay for stop and go.
 
 **Cards.** Approved by the owner on 2026-12-30. The cards of the city lie at the middle of the right edge with a fifth of each in view, a little tilted and one over the other. A band at the left of a card has its color and its picture, so that this part is enough to tell it. The card below the pointer slides out. On its way over the map it is small, and everything that it fits gets a gold ring. `Cards.cs` in the client draws them.
 
@@ -297,6 +335,7 @@ Do not bring these back without asking the owner.
 | Blocks of pixels along the edges of models | Several versions did not reach the wanted look. The comic book replaced the idea |
 | Strong black outlines on everything | Too heavy. Ink in the color of the model looked best |
 | One brushed ground of olive and violet everywhere | Replaced by patches of different ground |
+| A city plate with thin lines, a ring and circles that float over the land, and wide gaps between its parts | It did not look good, and the land behind it has many colors. The owner asked for dark ground and a compact shape on 2026-12-30 |
 
 ## How it is made
 

@@ -67,6 +67,17 @@ public static class City
         return got >= enough ? (got - enough) * Growing / (100 - Enough) : -((enough - got) * Shrinking / Enough);
     }
 
+    // How many kinds of city it has been, from 1 for a village. Several checkpoints share a level.
+    public static int Level(CityState city) => Stages.Take(city.Stage + 1).Select(s => s.Title).Distinct().Count();
+    // People at the next checkpoint, or the most there can be after the last one.
+    public static int NextPeople(CityState city) => city.Stage + 1 < Stages.Length ? Stages[city.Stage + 1].People : MostPeople;
+    // How far the city has come from its last checkpoint to there, from 0 to 1. It is 1 after the last one.
+    public static double Progress(CityState city)
+    {
+        long from = Stages[city.Stage].People * 1000L, to = NextPeople(city) * 1000L;
+        return to == from ? 1 : Math.Clamp((city.People - from) / (double)(to - from), 0, 1);
+    }
+
     // What the next checkpoint waits for.
     public static ImmutableArray<Resource> Blocking(CityState city) => [.. Stages[city.Stage].Needs.Where(n => city.Cover[(int)n.Resource] < Whole / 100 * Passing).Select(n => n.Resource)];
 
