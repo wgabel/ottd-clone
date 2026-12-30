@@ -33,9 +33,9 @@ internal abstract partial class SlideBar : PanelContainer
         AddChild(hintPanel);
     }
 
-    protected SlideMenu Menu()
+    protected SlideMenu Menu(bool flat = false)
     {
-        var menu = new SlideMenu { TopLevel = true };
+        var menu = new SlideMenu(flat) { TopLevel = true };
         AddChild(menu);
         return menu;
     }
@@ -82,7 +82,12 @@ internal abstract partial class SlideBar : PanelContainer
         hintPanel.Size = hintPanel.GetCombinedMinimumSize();
         var (at, size, screen) = (button.GetGlobalRect(), hintPanel.Size, GetViewport().GetVisibleRect().Size);
         Vector2 place;
-        if (menu != null)
+        if (menu is { Flat: true })
+        {
+            var row = menu.GetGlobalRect();
+            place = new(at.GetCenter().X - size.X / 2, upwards ? row.Position.Y - 8 - size.Y : row.End.Y + 8);
+        }
+        else if (menu != null)
         {
             var beside = menu.GetGlobalRect();
             place = new(beside.End.X + 8 + size.X > screen.X ? beside.Position.X - 8 - size.X : beside.End.X + 8, at.GetCenter().Y - size.Y / 2);

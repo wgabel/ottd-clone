@@ -177,22 +177,36 @@ internal partial class PopupWindow : PanelContainer
     public override void _Process(double delta) { if (Visible) Place(); }
 }
 
-// A vertical list of small buttons that slides out of a larger one. A click on the land closes it.
+// A list of small buttons that slides out of a larger one. It is vertical, or one row of pictures if it is flat. A click on the land closes it.
 internal partial class SlideMenu : PopupWindow
 {
-    // All tools for track fit without scrolling unless the window is very low.
     protected override float Tallest => Mathf.Min(400, base.Tallest);
+    private readonly HBoxContainer? flat;
+    public bool Flat => flat != null;
 
-    public SlideMenu() : base(closable: false, dark: true) => Body.AddThemeConstantOverride("separation", 0);
+    // A flat menu hides as little of the map as possible, because it stays open while the player builds.
+    public SlideMenu(bool wide = false) : base(closable: false, dark: true)
+    {
+        Body.AddThemeConstantOverride("separation", 0);
+        if (!wide) return;
+        AddThemeStyleboxOverride("panel", Ui.Mist(Ui.Panel, 16, 4, 4));
+        flat = new();
+        flat.AddThemeConstantOverride("separation", 0);
+        Body.AddChild(flat);
+    }
 
-    // Hides as little of the map as possible, for a menu that stays open while the player builds.
-    public void Slim() => AddThemeStyleboxOverride("panel", Ui.Mist(Ui.Panel, 16, 4, 4));
+    // A flat menu stands above the middle of the bar. Beside its button it could cover the text at the lower left.
+    protected override Vector2 PlaceAt(Rect2 button, Vector2 screen, bool upwards)
+    {
+        var place = base.PlaceAt(button, screen, upwards);
+        return Flat ? place with { X = Mathf.Max(8, (screen.X - Size.X) / 2) } : place;
+    }
 
     // The menu closes after a click, unless it stays for the next one. Inset moves a row to the right, below the one that it belongs to.
     public IconButton Add(Picture picture, string text, string key, string hint, Action action, bool stays = false, int inset = 0)
     {
         var row = new IconButton(picture, hint, () => { if (!stays) Close(); action(); }, Shape.Row, 32, text, key);
-        if (inset == 0) { Body.AddChild(row); return row; }
+        if (inset == 0) { ((Container?)flat ?? Body).AddChild(row); return row; }
         var moved = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
         moved.AddThemeConstantOverride("margin_left", inset);
         moved.AddChild(row);

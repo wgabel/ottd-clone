@@ -67,8 +67,7 @@ internal partial class GameBar : SlideBar
         base._Ready();
         Row.AddThemeConstantOverride("separation", 26);
         AddThemeStyleboxOverride("panel", Ui.Mist(new(Ui.Panel, 0.92f), 90, 20, 2, 150));
-        (track, signals, land, buildings, trains, view) = (Menu(), Menu(), Menu(), Menu(), Menu(), Menu());
-        track.Slim();
+        (track, signals, land, buildings, trains, view) = (Menu(true), Menu(), Menu(), Menu(), Menu(), Menu());
 
         Large(Picture.Track, "Track", Of(Tool.Track).Hint, () => ToolChosen?.Invoke(Tool.Track));
         foreach (var (way, icon, hint) in Ways) Add(track, icon, "", "", hint, () => LayingChosen?.Invoke(way), true);
