@@ -60,6 +60,13 @@ internal abstract partial class SlideBar : PanelContainer
         return button;
     }
 
+    // For a button that stands on a drawing instead of in the row.
+    protected IconButton Know(IconButton button)
+    {
+        icons[button.Shown] = button;
+        return Explain(button, null);
+    }
+
     protected IconButton Add(SlideMenu menu, Picture picture, string text, string key, string hint, Action action, bool stays = false) =>
         icons[picture] = Explain(menu.Add(picture, text, key, hint, action, stays), menu);
 
@@ -92,7 +99,7 @@ internal abstract partial class SlideBar : PanelContainer
             var beside = menu.GetGlobalRect();
             place = new(beside.End.X + 8 + size.X > screen.X ? beside.Position.X - 8 - size.X : beside.End.X + 8, at.GetCenter().Y - size.Y / 2);
         }
-        else place = new(at.GetCenter().X - size.X / 2, upwards ? GlobalPosition.Y - 8 - size.Y : GetGlobalRect().End.Y + 8);
+        else place = new(at.GetCenter().X - size.X / 2, upwards ? GlobalPosition.Y - 8 - size.Y : Mathf.Max(GetGlobalRect().End.Y, at.End.Y) + 8);
         hintPanel.Position = place.Clamp(new Vector2(8, 8), new Vector2(Mathf.Max(8, screen.X - 8 - size.X), Mathf.Max(8, screen.Y - 8 - size.Y)));
     }
 }

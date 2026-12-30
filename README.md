@@ -49,7 +49,7 @@ A [freight yard](#freight-yards) on the ground of a place loads and unloads ther
 
 ### The city
 
-The city takes what it needs from storages within 800 m of its middle. Click it, or its people in the bar at the top, to see what it gets.
+The city takes what it needs from storages within 800 m of its middle. Click it, or the round plate at the top of the screen, to see what it gets.
 
 | People | It needs | Tonnes a day, all goods together |
 | --- | --- | --- |
@@ -125,9 +125,9 @@ Click a tool again or right click the land to put it down. While you hold a tool
 
 | In the bar at the top | What it does |
 | --- | --- |
-| Energy | Your energy and what you use of it in a day. |
-| Goods | What all your storages hold together. Click one to see where it lies. |
-| People | The people of the city and how that changes in a day. Click it to open the city. |
+| Goods | What all your storages hold together: goods from the land on the left, bricks and steel on the right. Click one to see where it lies. |
+| Energy | The bolt on the right: your energy and what you use of it in a day. |
+| City | The round plate in the middle says what the city is, for example a village, with its level as a number and in small circles. There are three levels so far. The half ring fills while the city grows to the next one. Point at it to see its people and click it to open the city. |
 | Day and time | A day lasts one minute at normal speed. |
 | Play or pause, speed | Control time. |
 | Plan view | Shows the railway as a [simple drawing from straight above](#plan-view). |
@@ -590,7 +590,7 @@ The linework tool is a development tool for ornamental lines of the interface, s
 - **Mirror** draws every new line again on the other side of the axis through 0, 0. While it is on, changing the shape, place or style of a line also changes its image, which has a dashed outline, and deleting the line deletes both. Turn it off to change one line alone. An image is found by its points, so it is no longer linked once its points were moved without the mirror. A copy made with `Ctrl` and a drag has no image.
 - Every line is a layer. New lines go into the current layer, which has a bar in the accent color at its left. Click the empty part of the list to draw at the top level. Drag a layer onto another one to put it inside, and double-click its name to rename it. Layers inside a line or layer move with it.
 - Lines have a color or a gradient of two colors, a thickness, a border, a bevel, end dots and three kinds of ends and corners. A chosen empty layer passes style to all lines in it.
-- [Its file format](tools/linework/FORMAT.md) is plain text, so designs can also be written by a script. `tools/linework/designs` has examples and the script that makes them. `node tools/linework/render.cjs my.json my.png 2` makes a picture without the window, at 2 pixels for each unit. It needs Playwright.
+- [Its file format](tools/linework/FORMAT.md) is plain text, so designs can also be written by a script. `tools/linework/designs` has examples and the script that makes them. The game draws `src/Transport.Client.Godot/linework/city-indicator.json` itself. The script writes that one too, so running it again replaces what you changed there by hand. `node tools/linework/render.cjs my.json my.png 2` makes a picture without the window, at 2 pixels for each unit. It needs Playwright.
 - **New image** starts with an empty drawing and keeps the style and the grid. Undo brings the old drawing back until you close or reload the page.
 - Right-click to deselect. Drag with the right or middle button to move the view. The wheel zooms. `Ctrl+Z` and `Ctrl+Y` undo and redo, `V`, `L` and `C` take the tools, `X` cuts out the selected points, the arrow keys nudge and `Delete` deletes.
 

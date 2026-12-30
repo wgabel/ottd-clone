@@ -260,7 +260,8 @@ The owner asked for one uniform interface on 2026-12-26, gave mockups for it and
 - A window is light paper that fades into the land until nothing is left. It has a large picture at the left and its words at the right. It does not follow the place it is about.
 - Text in windows has distinct kinds: a large serif name, a spaced narrow line below it, narrow text for facts and serif italics for remarks.
 - The panel of a place that makes goods has little text: a block for production and one for what it needs. Each good has its amount, its change in a day and a bar. The numbers of places are not shown. The owner asked for this on 2026-12-28.
-- The bar at the top is a light gray strip with small icons and small text. The one at the bottom is dark mist without an edge.
+- The middle of the bar at the top is art deco linework in copper on navy: bars with goods on both sides of a round plate for the city, with its title, its level, a half ring for its growth and five small circles for levels. The owner designed it in steps and asked for it on 2026-12-30.
+- The rest of the bar at the top is a light gray strip with small icons and small text. The one at the bottom is dark mist without an edge.
 - The pictures of windows in `pictures/` are placeholders, cut from the mockups. Animated smoke is paused.
 
 How it is built:
@@ -270,6 +271,7 @@ How it is built:
 - `Pictures.cs` holds every icon, also those of goods. Name a new one in `Picture` and draw it there. Its tint is also the color of its bars. Icons are made for the dark, so on paper they stand on a dark disc, and goods also in the bar at the top.
 - The icons of goods are the owner's line icons, chosen on 2026-12-28. They lie in `pictures/` as white files named `goods-*.webp`, and `Pictures.cs` gives each its tint. Lumber, clay and bricks have none yet and are drawn in `Pictures.cs`, as the bolt for energy is.
 - `IconButton.cs` is the only button with an icon: round in bars, square in windows and a row in menus and in the bar at the top. What is chosen or open is gold.
+- `LineArt.cs` draws files of the [linework tool](../tools/linework/FORMAT.md) from `linework/` with their curves, so that they are sharp at every size. It leaves out borders, bevels and shapes of ends and corners. `CityPlate.cs` puts the goods and the city on such a drawing. Hidden layers of the file say where words and buttons go, so the layout can be changed in the tool. Keep the names of the layers. The icons in it are part of the drawing.
 - `PopupWindow` is every window, menu and message. Set `Title`, `Subtitle` and `Image` and fill `Body`. Paper windows open at the same place, one at a time. Menus and messages are dark mist. All of them fit their content and scroll when they are too tall.
 - `RouteList.cs` draws the line of a route and the blocks of its stops. `Ui.Choice` is one of several answers, and `Ui.Strip` the background of what matters most in a window. A window folds its picture away with `ShowsPicture` while the player chooses something on the map.
 - `TrainStrip.cs` draws a train from the side in its window. It uses the models of the map in a small world with a sun of its own, and draws them again only when something changes. It shows only what is not scrolled away, because a train can be very long.
@@ -277,7 +279,7 @@ How it is built:
 - `SlideMenu` is a vertical list of small buttons. The one for track is a horizontal row of pictures without words, just above the bar and with little mist around it. The owner asked for this on 2026-12-30, after a vertical one, so that it hides less of the map. The hint of each button begins with its name and key. A menu with tools stays open while the player holds one of them.
 - `SlideBar` is a bar whose buttons slide out menus. It shows one hint where it covers no button.
 - `LoadingScreen.cs` covers everything while a world is prepared, at the start, for a new game and for a save. Each step has a line with the time it took and a total stands below them. It closes by itself and writes the times to the log of the game. The owner approved this on 2026-12-27. Pictures made with `--write-movie` skip it.
-- Fonts are Barlow Condensed and Alegreya, both under the SIL Open Font License, which lies beside them in `fonts/`. Fonts and pictures are read as plain files. An exported game must include both folders.
+- Fonts are Barlow Condensed and Alegreya, both under the SIL Open Font License, which lies beside them in `fonts/`. Fonts and pictures are read as plain files. An exported game must include both folders, and `linework/`.
 
 ## Tried and rejected
 
