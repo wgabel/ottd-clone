@@ -279,6 +279,8 @@ How it is built:
 - `LoadingScreen.cs` covers everything while a world is prepared, at the start, for a new game and for a save. Each step has a line with the time it took and a total stands below them. It closes by itself and writes the times to the log of the game. The owner approved this on 2026-12-27. Pictures made with `--write-movie` skip it.
 - Fonts are Barlow Condensed and Alegreya, both under the SIL Open Font License, which lies beside them in `fonts/`. Fonts and pictures are read as plain files. An exported game must include both folders.
 
+**Cards.** Approved by the owner on 2026-12-30. The cards of the city lie at the middle of the right edge with a fifth of each in view, a little tilted and one over the other. A band at the left of a card has its color and its picture, so that this part is enough to tell it. The card below the pointer slides out. On its way over the map it is small, and everything that it fits gets a gold ring. `Cards.cs` in the client draws them.
+
 ## Tried and rejected
 
 Do not bring these back without asking the owner.

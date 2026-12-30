@@ -15,12 +15,28 @@ public static class City
     // The city cannot grow beyond this yet.
     public const int MostPeople = 20_000;
 
+    // One new good at a time.
+    private static readonly ImmutableArray<(Resource, int)> OnlyFood = [(Resource.Food, 100)], AndLumber = [(Resource.Food, 80), (Resource.Lumber, 20)],
+        AndBricks = [(Resource.Food, 60), (Resource.Lumber, 20), (Resource.Bricks, 20)], AndSteel = [(Resource.Food, 45), (Resource.Lumber, 15), (Resource.Bricks, 15), (Resource.Steel, 25)];
+
     public static readonly ImmutableArray<CityStage> Stages =
     [
-        new(200, "Village", [(Resource.Food, 100)]),
-        new(1000, "Town", [(Resource.Food, 60), (Resource.Lumber, 20), (Resource.Bricks, 20)]),
-        new(5000, "Industrial town", [(Resource.Food, 45), (Resource.Lumber, 15), (Resource.Bricks, 15), (Resource.Steel, 25)])
+        new(200, "Village", OnlyFood),
+        new(300, "Village", OnlyFood),
+        new(450, "Village", AndLumber),
+        new(700, "Village", AndLumber),
+        new(1000, "Town", AndBricks),
+        new(1500, "Town", AndBricks),
+        new(2200, "Town", AndBricks),
+        new(3300, "Town", AndBricks),
+        new(5000, "Industrial town", AndSteel),
+        new(7000, "Industrial town", AndSteel),
+        new(10_000, "Industrial town", AndSteel),
+        new(14_000, "Industrial town", AndSteel),
+        new(MostPeople, "Industrial town", AndSteel)
     ];
+    // The first entry is the start and no checkpoint.
+    public static int Checkpoints => Stages.Length - 1;
 
     // Tonnes of all goods together that so many people need in a day. Between two entries it follows a straight line.
     private static readonly (int People, int Tonnes)[] Needs = [(200, 15), (1000, 50), (5000, 200), (MostPeople, 500)];

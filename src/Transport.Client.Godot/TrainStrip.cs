@@ -107,7 +107,7 @@ internal partial class TrainStrip : VBoxContainer
         if (WagonAt(index) is not { } wagon)
         {
             var engine = Railway.EngineOf(train!.Engine!.Value);
-            return (engine.Title, $"{engine.Power} kW, pulls {engine.Wagons} full wagons well{(usesEnergy ? $", uses {engine.UseTenths / 10m} energy a day" : "")}\n{(train.SpeedUm > 0 ? $"Runs {Goods.Speed(train)}" : "Stands still")}, the train weighs {train.Weight} t");
+            return (engine.Title, $"{train.Power} kW, pulls {engine.Wagons} full wagons well{(usesEnergy ? $", uses {engine.UseTenths / 10m} energy a day" : "")}\n{(train.SpeedUm > 0 ? $"Runs {Goods.Speed(train)}" : "Stands still")}, the train weighs {train.Weight} t");
         }
         int number = Enumerable.Range(0, index - Engines + 1).Count(i => wagons[i].Kind == wagon.Kind);
         return ($"{wagon.Kind.Title()} wagon {number}", $"{(wagon.Tonnes == 0 ? "Empty" : $"{wagon.Tonnes} t of {wagon.Kind.Name()}")}, {(wagon.Room == 0 ? "full" : $"room for {wagon.Room} t")}");
@@ -150,8 +150,8 @@ internal partial class TrainStrip : VBoxContainer
                 if (owner.WagonAt(i) is { } wagon)
                 {
                     Icon(middle, Pictures.Of(wagon.Kind));
-                    Gauge(x, wagon.Kind, wagon.Tonnes, Industry.WagonLoad);
-                    Word(x, $"{wagon.Tonnes}/{Industry.WagonLoad} t");
+                    Gauge(x, wagon.Kind, wagon.Tonnes, wagon.Most);
+                    Word(x, $"{wagon.Tonnes}/{wagon.Most} t");
                 }
                 else if (owner.usesEnergy)
                 {

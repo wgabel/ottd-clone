@@ -18,6 +18,8 @@ internal enum Picture
     // Six dots on what can be dragged.
     Grip,
     Faster, People,
+    // A choice that waits, and the cards of the city.
+    Cards, DeeperShaft, SecondGood, BiggerStorage, LongerReach, BetterBoilers, BiggerWagons,
     // What pays for everything.
     Energy,
     // Goods.
@@ -45,6 +47,64 @@ internal static class Pictures
                 p.Line(color, width, 5, 6, 23, 23);
                 p.Line(color, width, 23, 6, 5, 23);
             }
+        }),
+        [Picture.Cards] = new(Yellow, p =>
+        {
+            p.Fill(p.Color(Orange), 2, 7, 14, 3, 20, 21, 8, 25);
+            p.Fill(p.Back, 9, 3, 24, 5, 21, 27, 6, 25);
+            p.Fill(p.Ink, 11, 5, 24, 7, 21.5f, 25, 8.5f, 23);
+        }),
+        // A shaft below a winding tower.
+        [Picture.DeeperShaft] = new(Earth, p =>
+        {
+            p.Line(p.Ink, 2.4f, 6, 14, 14, 2, 22, 14);
+            p.Disc(p.Color(Orange), 14, 5, 3.4f);
+            p.Box(p.Ink, 1, 13, 9, 2.6f);
+            p.Box(p.Ink, 18, 13, 9, 2.6f);
+            p.Box(p.Ink, 12.6f, 11, 2.8f, 9);
+            p.Fill(p.Ink, 14, 27, 7.5f, 19, 20.5f, 19);
+        }),
+        // Two heaps and a plus.
+        [Picture.SecondGood] = new(Track, p =>
+        {
+            p.Fill(p.Ink, 0, 26, 6, 14, 10, 14, 16, 26);
+            p.Fill(p.Back, 11, 28, 17.5f, 12, 21, 12, 28, 28);
+            p.Fill(p.Color(Orange), 13.5f, 26, 18.5f, 15, 21.5f, 15, 27, 26);
+            p.Box(p.Ink, 11.8f, 1, 3, 11);
+            p.Box(p.Ink, 7.8f, 5, 11, 3);
+        }),
+        // A crate that grows to all sides.
+        [Picture.BiggerStorage] = new(Orange, p =>
+        {
+            p.Box(p.Ink, 8, 9, 12, 11);
+            p.Line(p.Back, 1.6f, 8, 9, 20, 20);
+            p.Line(p.Back, 1.6f, 20, 9, 8, 20);
+            foreach (float x in new[] { 1f, 27 })
+                foreach (float y in new[] { 2f, 27 }) p.Line(p.Ink, 2.6f, x, y + (y < 14 ? 7 : -7), x, y, x + (x < 14 ? 7 : -7), y);
+        }),
+        // Rings around a store.
+        [Picture.LongerReach] = new(Blue, p =>
+        {
+            p.Box(p.Color(Orange), 10, 18, 8, 7);
+            p.Arc(p.Ink, 2.6f, 14, 22, 8.5f, 1, 2);
+            p.Arc(p.Ink, 2.6f, 14, 22, 13.5f, 1, 2);
+            p.Arc(p.Ink, 2.2f, 14, 22, 19, 1.2f, 1.8f);
+        }),
+        // A boiler above its fire.
+        [Picture.BetterBoilers] = new(Salmon, p =>
+        {
+            p.Box(p.Ink, 1, 8, 23, 10);
+            p.Disc(p.Ink, 23, 13, 5);
+            p.Box(p.Ink, 17, 1, 5, 8);
+            foreach (float x in new[] { 6f, 12 }) p.Box(p.Back, x, 8, 1.6f, 10);
+            foreach (float x in new[] { 3f, 10, 17 }) p.Fill(p.Color(Yellow), x, 27, x + 3, 19.5f, x + 6, 27);
+        }),
+        // A wagon with a heap that is higher than its sides.
+        [Picture.BiggerWagons] = new(Lilac, p =>
+        {
+            p.Fill(p.Color(Orange), 4, 13, 10, 4, 18, 3, 24, 13);
+            p.Fill(p.Ink, 1, 12, 27, 12, 24, 22, 4, 22);
+            foreach (float x in new[] { 8f, 20 }) p.Disc(p.Ink, x, 24, 3.4f);
         }),
         // Only for the button that adds goods for testing.
         [Picture.Test] = new(Orange, p =>

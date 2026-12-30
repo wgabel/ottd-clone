@@ -121,7 +121,7 @@ internal partial class TrainModels : Node3D
 
     // The goods that show on a wagon, longer the more there are. Nobody sees into the covered wagon for food.
     public static Transform3D? Heap(WagonView wagon, Transform3D pose) => wagon.Kind == Resource.Food || wagon.Tonnes == 0 ? null :
-        pose * new Transform3D(Basis.FromScale(new(1, 0.55f + 0.45f * wagon.Tonnes / Industry.WagonLoad, 1)), new(0, 0.65f * (1 - (float)wagon.Tonnes / Industry.WagonLoad), 0));
+        pose * new Transform3D(Basis.FromScale(new(1, 0.55f + 0.45f * wagon.Tonnes / wagon.Most, 1)), new(0, 0.65f * (1 - (float)wagon.Tonnes / wagon.Most), 0));
 
     // Depots stand out while the player chooses one, and fade while the player chooses a yard.
     public bool Picking { get; set; }

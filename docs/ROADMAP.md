@@ -192,6 +192,10 @@ A simple automatic player, which is not in the repository, played about 30 rando
 
 The next steps are in [the direction of the game](ECONOMY_PLAN.md#steps): power and industry, land of the city, and Rifts. Each needs its own approved description.
 
+### Checkpoints and cards
+
+Approved on 2026-12-30. Implemented headlessly, in the CLI with `card` and in the Godot client. The [rules](GAME_DESIGN.md#checkpoints-and-cards) give the city twelve checkpoints instead of two, and each gives one of three cards. All commands, saving and continuing a save were tried by hand in the CLI, and the window and the cards at the edge in the Godot client. Nobody has played a whole game with them, so how fast cards come and which ones are worth choosing is not known. **The owner has not played it yet.**
+
 ## Workshops
 
 Development tools for trying land and models. Each needs a separate decision by the owner before it changes a game.

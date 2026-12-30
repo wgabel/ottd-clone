@@ -13,7 +13,7 @@ internal static class Views
     private static string Game(Session s)
     {
         var r = s.Railway;
-        return r.Industry.City is not { } c ? "" : $" day={s.Tick / Industry.TicksPerDay} yards={r.Yards.Length} energy={r.Energy:F1} uses_per_day={r.TrainsUse + r.TrackUse:F1} brought_last_day={r.BroughtLastDay:F0} people={c.People / 1000} city=\"{CityRules.Stages[c.Stage].Title}\"";
+        return r.Industry.City is not { } c ? "" : $" day={s.Tick / Industry.TicksPerDay} yards={r.Yards.Length} energy={r.Energy:F1} uses_per_day={r.TrainsUse + r.TrackUse:F1} brought_last_day={r.BroughtLastDay:F0} people={c.People / 1000} city=\"{CityRules.Stages[c.Stage].Title}\" cards={r.Cards.Hand.Length} cards_to_choose={r.CardsToChoose}";
     }
 
     private static string Listed(IEnumerable<string> words) => string.Join(',', words) is { Length: > 0 } text ? text : "none";
@@ -25,7 +25,7 @@ internal static class Views
         foreach (var a in s.Railway.Industry.Actors)
         {
             string line = $"place={a.Id} kind=\"{a.Kind.Title()}\" at={a.X},{a.Y}";
-            Console.WriteLine(Industry.RecipeOf(a.Kind) is not { } recipe ? line : $"{line} makes={recipe.Gives.Word()} takes={Listed(recipe.Takes.Select(t => $"{t.Tonnes}{t.Resource.Word()}"))} per_day_t={Industry.PerDay(a):0.#} " +
+            Console.WriteLine(Industry.RecipeOf(a.Kind) is not { } recipe ? line : $"{line} makes={Listed(Industry.GivesOf(a).Select(r => r.Word()))} takes={Listed(recipe.Takes.Select(t => $"{t.Tonnes}{t.Resource.Word()}"))} per_day_t={Industry.PerDay(a):0.#}{(recipe.Raw ? $" at_most_t={Industry.MostOf(a)}" : "")} " +
                 $"state={Industry.WorkOf(a).ToString().ToLowerInvariant()} stock_t={Goods(a.Stock.Select((parts, r) => ((Resource)r, decimal.Floor(parts * 10m / Industry.Tonne) / 10)))} room_t={Goods(Industry.Resources.Select(r => (r, (decimal)(Industry.Holds(a, r) / Industry.Tonne))))} stands_on=\"{s.Railway.Industry.ReasonFor(a) ?? "none"}\"");
         }
         if (s.Railway.Industry.Actors.IsEmpty) Console.WriteLine("places=0");
@@ -36,12 +36,26 @@ internal static class Views
         if (s.Railway.Industry is not { City: { } c, CityPlace: { } at }) { Console.WriteLine("city=none"); return; }
         var stage = CityRules.Stages[c.Stage];
         bool last = c.Stage + 1 == CityRules.Stages.Length;
-        Console.WriteLine($"city=\"{stage.Title}\" at={at.X},{at.Y} people={c.People / 1000} most_ever={c.Top / 1000} never_below={stage.People} next_checkpoint={(last ? CityRules.MostPeople : CityRules.Stages[c.Stage + 1].People)} " +
+        Console.WriteLine($"city=\"{stage.Title}\" at={at.X},{at.Y} people={c.People / 1000} most_ever={c.Top / 1000} never_below={stage.People} checkpoint={c.Stage} of={CityRules.Checkpoints} next_checkpoint={(last ? CityRules.MostPeople : CityRules.Stages[c.Stage + 1].People)} " +
             $"supplied_percent={CityRules.Supplied(c) * 100:F0} change_percent_per_day={CityRules.ChangePerDay(c):F2} storages_in_reach={Listed(s.Railway.Storages.Where(s.Railway.InRange).Select(y => $"yard{y.Id}"))}");
         foreach (var (resource, percent) in stage.Needs)
             Console.WriteLine($"needs={resource.Word()} per_day_t={CityRules.TonnesPerDay(c, percent):F1} gets_percent={CityRules.CoverOf(c, resource) * 100:F0}");
         if (!last) Console.WriteLine($"next=\"{CityRules.Stages[c.Stage + 1].Title}\" needs={Listed(CityRules.Stages[c.Stage + 1].Needs.Select(n => n.Resource.Word()))} waits_for={Listed(CityRules.Blocking(c).Select(r => r.Word()))}");
     }
+
+    // The cards to choose from, those that wait to be used and what the used ones for trains do.
+    internal static void Cards(Session s)
+    {
+        var r = s.Railway;
+        Console.WriteLine($"cards={r.Cards.Hand.Length} cards_to_choose={r.CardsToChoose} locomotive_power_percent={100 + Railway.BoilerPercent * r.Cards.Boilers} wagon_holds_t={r.WagonLoad}");
+        foreach (var kind in r.Offer) Show("offer", kind);
+        foreach (var kind in r.Cards.Hand) Show("card", kind);
+
+        static void Show(string what, CardKind kind) => Console.WriteLine($"{what}={kind.Word()} title=\"{Railway.CardOf(kind).Title}\" for={Railway.CardOf(kind).Target.ToString().ToLowerInvariant()} effect=\"{Railway.CardOf(kind).Text}\"");
+    }
+
+    internal static void CardCheck(Session s, CardKind kind, int? target) =>
+        Console.WriteLine($"valid={s.Railway.WhyNotCard(kind, target) == null} reason=\"{s.Railway.WhyNotCard(kind, target) ?? "none"}\"");
 
     // Every cell with the place that stands in it.
     internal static void Cells(Session s)
@@ -61,7 +75,7 @@ internal static class Views
         {
             var e = Railway.EngineOf(kind);
             string Speed(bool full, double slope) => Kmh(s.Railway.SpeedUm(kind, e.Wagons, full, slope));
-            Console.WriteLine($"engine={kind.Word()} title=\"{e.Title}\" available={s.Railway.Unlocked(kind)} from_people={e.People} price={e.Price} energy_per_day={e.UseTenths / 10m} weight_t={e.Tonnes} power_kw={e.Power} pull_kn={e.Pull} usual_wagons={e.Wagons} full_kmh={Speed(true, 0)} empty_kmh={Speed(false, 0)} full_up_3_percent_kmh={Speed(true, 3)}");
+            Console.WriteLine($"engine={kind.Word()} title=\"{e.Title}\" available={s.Railway.Unlocked(kind)} from_people={e.People} price={e.Price} energy_per_day={e.UseTenths / 10m} weight_t={e.Tonnes} power_kw={s.Railway.PowerOf(kind)} pull_kn={e.Pull} usual_wagons={e.Wagons} full_kmh={Speed(true, 0)} empty_kmh={Speed(false, 0)} full_up_3_percent_kmh={Speed(true, 3)}");
         }
     }
 
@@ -93,7 +107,7 @@ internal static class Views
         foreach (var yard in s.Railway.Yards)
         {
             var place = s.Railway.PlaceOf(yard);
-            Console.WriteLine($"yard={yard.Id} {Place(yard)} kind=\"{place?.Kind.Title() ?? "Storage"}\"{(place != null ? $" place={place.Id}" : s.Railway.Rules.Industry ? $" serves_city={s.Railway.InRange(yard)}" : "")} goods_t={Goods(s.Railway.GoodsAt(yard))} stop_tracks={s.Railway.Map.YardTracks.Count(t => t.Yard == yard.Id)}");
+            Console.WriteLine($"yard={yard.Id} {Place(yard)} kind=\"{place?.Kind.Title() ?? "Storage"}\"{(place != null ? $" place={place.Id}" : s.Railway.Rules.Industry ? $" serves_city={s.Railway.InRange(yard)} holds_t={yard.Capacity} reach_m={yard.Reach}" : "")} goods_t={Goods(s.Railway.GoodsAt(yard))} stop_tracks={s.Railway.Map.YardTracks.Count(t => t.Yard == yard.Id)}");
             YardTracks(s.Railway.Map, s.Railway.Map.YardTracks.Concat(s.Railway.Map.UnservedTracks).Where(t => t.Yard == yard.Id));
         }
         if (s.Railway.Yards.IsEmpty) Console.WriteLine("yards=0");

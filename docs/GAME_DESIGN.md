@@ -10,7 +10,7 @@ A railway logistics and civilization reconstruction game in a grimdark post-coll
 - Reconstruction: enable settlements and industries to recover through material deliveries and investment.
 - Discovery: uncover geography, survivors, lost infrastructure and knowledge.
 - Autonomy: the world evolves independently of player actions.
-- Emergent progression: productive capacity, access and knowledge replace XP. Cards and upgrades will return with a purpose that is not decided.
+- Emergent progression: productive capacity, access and knowledge replace XP. [Cards](#checkpoints-and-cards) from a growing city improve the railway.
 - Risk: disruptions, scarcity and hostile actors make logistics consequential.
 
 Short feedback loops include loading, deliveries and visible production; medium loops include repairs, trade and new routes; long loops include regional recovery and industrial specialization. These are design hypotheses to playtest, not claims about measured dopamine. Avoid daily rewards, compulsory mission chains and unnecessary micromanagement.
@@ -712,13 +712,14 @@ Approved by the project owner on 2026-12-29 and implemented as [sprint 4](ROADMA
 
 **Storages.** A [freight yard](#freight-yards) on the ground of a place only loads and unloads there and is free. Anywhere else, also on the ground of the city, it is a storage. That costs 200 energy and holds up to 1,000 t of every good.
 
-**The city** takes what it needs from storages within 800 m of its middle, each good from the one that has the most.
+**The city** takes what it needs from storages within 800 m of its middle, each good from the one that has the most. It grows through twelve [checkpoints](#checkpoints-and-cards).
 
-| Checkpoint | People | Needs |
-| --- | ---: | --- |
-| Village | 200 | 100% food |
-| Town | 1,000 | 60% food, 20% lumber, 20% bricks |
-| Industrial town | 5,000 | 45% food, 15% lumber, 15% bricks, 25% steel |
+| From people | Name | Needs |
+| ---: | --- | --- |
+| 200 | Village | 100% food |
+| 450 | Village | 80% food, 20% lumber |
+| 1,000 | Town | 60% food, 20% lumber, 20% bricks |
+| 5,000 | Industrial town | 45% food, 15% lumber, 15% bricks, 25% steel |
 
 - All needs together are 15, 50, 200 and 500 t a day for 200, 1,000, 5,000 and 20,000 people.
 - The city grows if it gets more than 70% of everything together, by up to 5% a day, and shrinks by up to 3% a day if it gets less. Supplies are averaged over 5 days.
@@ -734,7 +735,7 @@ Approved by the project owner on 2026-12-29 and implemented as [sprint 4](ROADMA
 | Steel mill | 1 t of steel | 1 t of coal and 1 t of iron ore |
 
 - Goods are free to take. A place makes 40 t a day at first and holds what it makes in four days.
-- It grows while it works and trains take its goods away, by 5% a day at first and more slowly the larger it is. One that is full stops and slowly shrinks, down to 40 t. A place that takes from the land makes at most 100 t a day. The others have no limit besides the goods they get.
+- It grows while it works and trains take its goods away, by 5% a day at first and more slowly the larger it is. One that is full stops and slowly shrinks, down to 40 t. A place that takes from the land makes at most 100 t a day, or more with cards. The others have no limit besides the goods they get.
 
 **Locomotives** differ in weight, power and price. [Their speed](#climbing) follows from that and from the weight of the train.
 
@@ -757,6 +758,48 @@ Chosen while building, for the owner to review:
 - The first place of every kind stands close to the city and the others spread out.
 - Nobody can build in empty cells.
 - For testing, a button adds 100 t of everything to the first storage. It must be removed before the final game.
+
+### Checkpoints and cards
+
+Approved by the project owner on 2026-12-30. The numbers may be tuned after playtests.
+
+| Field | |
+| --- | --- |
+| Part of | World |
+| Purpose | Always have a next goal close by, and make each one a decision |
+| Is | A card that the player chooses when the city passes a checkpoint and uses on the railway |
+| Begins | When the city passes a checkpoint |
+| Has | A kind |
+| Changes | Nothing until it is used |
+| Player | Chooses one of three cards and drops it on a place, a storage or a train |
+| Takes | Nothing |
+| Gives | An improvement that stays |
+| Ends | When it is used |
+
+**Checkpoints** are at 300, 450, 700, 1,000, 1,500, 2,200, 3,300, 5,000, 7,000, 10,000, 14,000 and 20,000 people. The city passes one only if it gets 80% of every good that it needed so far, and never falls below it again. So every checkpoint gives exactly one card, also when the city shrinks and grows again.
+
+**Choosing.** Three different cards are offered. They follow from the seed and the number of the checkpoint, so opening a save again never changes them. The choice can wait. If several wait, the oldest comes first.
+
+**Using.** A card is gone when it is used and its effect stays. The same card can be used again and adds up. There is no limit on cards that wait and they never expire.
+
+| Card | Used on | Effect |
+| --- | --- | --- |
+| Deeper shaft | A mine, farm, sawmill or quarry | It can grow by 100 t a day more |
+| Second good | A mine, farm, sawmill or quarry | It makes another good too |
+| Bigger storage | A storage | It holds 1,000 t more of every good |
+| Longer reach | A storage | The city takes goods from it 400 m farther away |
+| Better boilers | Any train | All locomotives get 10% more power |
+| Bigger wagons | Any train | All wagons hold 2 t more |
+
+In the desktop game a window in the middle of the screen offers the cards and time stands still while it is open. It waits until the player has put down a tool. [Cards lie at the right edge](VISUAL_STYLE.md#interface).
+
+Chosen while building, for the owner to review:
+
+- The second good is iron ore for a coal mine, coal for an iron mine or a quarry, lumber for a farm and food for a sawmill. A place can have only one.
+- A place with two goods makes as much of each. It grows while trains take one of them away and shrinks only when it is full of both.
+- Removing a storage loses the cards that were used on it.
+- Percent of power count from the original locomotive, so ten cards double it.
+- The plan view hides the cards, because it only shows the railway.
 
 The next steps, with what is decided and what was only tried in the lab, are in [the direction of the game](ECONOMY_PLAN.md#steps).
 
@@ -1171,7 +1214,7 @@ Capabilities arise from operational infrastructure, knowledge, installed equipme
 
 ### Upgrades and cards
 
-**Older ideas, not in the game since 2026-12-29.** The owner wants cards and upgrades back later, with other effects that are not decided.
+**Older ideas, not in the game since 2026-12-29.** The [cards of today](#checkpoints-and-cards) come from checkpoints of the city and have other effects.
 
 Approved by the project owner on 2026-12-25 as a first version to iterate on. On 2026-12-26 the owner made cards rarer. They then came only from contracts and cities. Numbers are starting values and have not been tested.
 

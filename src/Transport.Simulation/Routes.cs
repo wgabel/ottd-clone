@@ -79,7 +79,7 @@ public sealed partial class Railway
 
     // What a train usually does at a yard. It brings what the place takes and fetches what the place makes. At a storage it leaves everything.
     public Stop UsualStop(int yard) => YardWith(yard) is not { } y ? new(yard, [], []) : PlaceOf(y) is { } place && Industry.RecipeOf(place.Kind) is { } recipe
-        ? new(yard, [.. recipe.Takes.Select(t => t.Resource)], [recipe.Gives]) : new(yard, Industry.Resources, []);
+        ? new(yard, [.. recipe.Takes.Select(t => t.Resource)], Industry.GivesOf(place)) : new(yard, Industry.Resources, []);
 
     // Why these stops cannot be a route, or null.
     public static string? WhyNotRoute(IReadOnlyList<Stop> stops)

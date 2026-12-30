@@ -16,7 +16,7 @@ Choose what the land is like with one option, for example `Play.cmd --hills many
 
 ## Rebuild the land
 
-Let the village grow. There is no other goal yet. It becomes a town at 1,000 people and an industrial town at 5,000, and stops at 20,000.
+Let the village grow. There is no other goal yet. It becomes a town at 1,000 people and an industrial town at 5,000, and stops at 20,000. On the way it passes twelve checkpoints, and each gives you a [card](#cards).
 
 You start with a village in the middle of the land. About 300 m of old track pass it, with a storage at the village and a depot at each end. The storage holds 100 t of coal, and your old steam engine with three coal wagons stands in one of the depots.
 
@@ -53,12 +53,30 @@ The city takes what it needs from storages within 800 m of its middle. Click it,
 
 | People | It needs | Tonnes a day, all goods together |
 | --- | --- | --- |
-| From 200 | Food | 15 to 50 |
+| From 200 | Food | 15 to 26 |
+| From 450 | 80% food, 20% lumber | 26 to 50 |
 | From 1,000 | 60% food, 20% lumber, 20% bricks | 50 to 200 |
 | From 5,000 | 45% food, 15% lumber, 15% bricks, 25% steel | 200 to 500 |
 
 - It grows by up to 5% a day if it gets more than 70% of everything together. With less it shrinks by up to 3% a day. What counts is about the last 5 days.
-- To pass 1,000 or 5,000 people it must get at least 80% of every single good. Once it has passed one of them it never falls below it again.
+- It has twelve checkpoints, at 300, 450, 700, 1,000, 1,500, 2,200, 3,300, 5,000, 7,000, 10,000, 14,000 and 20,000 people. To pass one it must get at least 80% of every single good. Then it never falls below it again.
+
+### Cards
+
+Every checkpoint gives you one card. A window shows three, and time stands still until you choose. **Decide later** keeps the choice at the right edge of the screen.
+
+Your cards lie at the right edge. Point at one to read it and drag it onto the map. Everything that it fits gets a gold ring. A used card is gone and its effect stays. Cards never expire, and the same card can be used several times.
+
+| Card | Drop it on | Effect |
+| --- | --- | --- |
+| Deeper shaft | A mine, farm, sawmill or quarry | It can grow by 100 t a day more |
+| Second good | A mine, farm, sawmill or quarry | Coal mines also make iron ore, iron mines and quarries coal, farms lumber and sawmills food |
+| Bigger storage | A storage | It holds 1,000 t more of every good |
+| Longer reach | A storage | The city takes goods from it 400 m farther away |
+| Better boilers | Any train | All locomotives get 10% more power |
+| Bigger wagons | Any train | All wagons hold 2 t more |
+
+If you remove a storage, the cards that you used on it are lost.
 
 ### Places
 
@@ -73,7 +91,7 @@ The city takes what it needs from storages within 800 m of its middle. Click it,
 | Steel mill | 1 t of steel | 1 t of coal and 1 t of iron ore |
 
 - Goods are free to take. A place makes 40 t a day at first, and a day lasts one minute.
-- **It grows while your trains take its goods away.** When it is full it stops, and slowly shrinks. Mines, farms, sawmills and quarries make at most 100 t a day. Kilns and steel mills go on growing as long as they get enough.
+- **It grows while your trains take its goods away.** When it is full it stops, and slowly shrinks. Mines, farms, sawmills and quarries make at most 100 t a day, or more with [cards](#cards). Kilns and steel mills go on growing as long as they get enough.
 - The label of a place shows what lies there and what it is waiting for. Click it for more, also for the reason why it stands there.
 
 ### Locomotives and wagons
@@ -239,6 +257,9 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `cell list` | Show all cells of the world with their corners. |
 | `place list` | Show what every place makes and takes, what lies there and why it stands there. |
 | `city show` | Show the people of the city, what it needs and gets, and what the next checkpoint waits for. |
+| `card list` | Show the three cards to choose from, and the cards that you can use. |
+| `card choose CARD` | Choose one of the three, for example `card choose betterboilers`. |
+| `card use CARD [N]`, `card check CARD [N]` | Use a [card](#cards) on place or storage N, or only show whether that works. Cards for trains need no number. |
 | `engine list` | Show the locomotives with their power, speed, price and the people they need. |
 | `train create DEPOT` | Create an empty train in a depot. |
 | `train engine N oldsteam\|steam\|heavysteam\|none` | Buy, replace or sell the locomotive of a train parked in a depot. |
@@ -258,7 +279,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `map render [X Y WIDTH]` | Draw the map. Old roads are drawn with `-`, also where they have faded. |
 | `map buildable [X Y WIDTH]` | Draw [how easy the land is to build on](#see-where-you-can-build), from 0 for rock and water to 9 for level land. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 35. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 36. Older formats are rejected while the game is in early development.
 
 ## Freight yards
 
