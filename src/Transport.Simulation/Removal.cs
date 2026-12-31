@@ -148,8 +148,8 @@ public sealed partial class Railway
         {
             var t = old[i];
             if (i != cut) { Add(t); continue; }
-            if (before) Add(t with { Path = t.Path.Part(0, from), End = null, EndHeightMm = t.HeightMm(from) });
-            if (after) Add(t with { Path = t.Path.Part(to, t.Path.LengthMm), Start = null, StartHeightMm = t.HeightMm(to) });
+            if (before) Add(t.Part(0, from) with { Start = t.Start });
+            if (after) Add(t.Part(to, t.Path.LengthMm) with { End = t.End });
         }
         Depots = [.. Depots.Select(d => d with { At = Kept(d.At) })];
         foreach (var t in trains)

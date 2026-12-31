@@ -39,7 +39,7 @@ internal partial class GameBar : SlideBar
     public static string Title(Tool tool) => Of(tool).Name;
     private static (Tool Tool, Picture Icon, string Name, string Key, string Hint) Of(Tool tool) => Tools.First(t => t.Tool == tool);
 
-    public event Action? UndoRequested, MapRequested, HomeRequested, DoubleToggled, GridToggled, SnapToggled;
+    public event Action? UndoRequested, MapRequested, HomeRequested, DoubleToggled, GridToggled, SnapToggled, FollowToggled;
     // How wide the brush for land is, in metres.
     public event Action<int>? BrushChosen;
     // Whether the next signal is a path signal.
@@ -74,6 +74,7 @@ internal partial class GameBar : SlideBar
         Add(track, Picture.Double, "", "", "Double\nTwo tracks at once, straight or in a bend.\nThe second runs on the left, so that trains can keep right.\nPlace one-way signals to make them do it", () => DoubleToggled?.Invoke(), true);
         Add(track, Picture.Grid, "", "", "Grid (F3)\nShows the grid while you lay track. It only helps to see. Snapping works without it too", () => GridToggled?.Invoke(), true);
         Add(track, Picture.Snap, "", "", "Snap (F4)\nKeeps new track on the grid.\nStraight track and bends run along the grid or diagonally, and free track goes from point to point.\nOn other track it starts where that track meets the grid", () => SnapToggled?.Invoke(), true);
+        Add(track, Picture.Follow, "", "", "Follow land (F8)\nNew track goes up and down with the hills, as far as it can climb.\nTurn it off for one even slope from end to end, for example on a bridge or a main line", () => FollowToggled?.Invoke(), true);
         AddTool(track, Tool.Remove);
         Add(track, Picture.Undo, "", "", "Undo (Z)\nRemoves the latest track", () => UndoRequested?.Invoke(), true);
 
@@ -122,7 +123,7 @@ internal partial class GameBar : SlideBar
         }
     }
 
-    public void Display(Tool? tool, Laying laying, bool twice, bool gridded, bool snapping, bool paths, int brush, bool full, bool undo, Railway railway, IReadOnlyList<TrainView> all, bool plan)
+    public void Display(Tool? tool, Laying laying, bool twice, bool gridded, bool snapping, bool following, bool paths, int brush, bool full, bool undo, Railway railway, IReadOnlyList<TrainView> all, bool plan)
     {
         // The plan view neither builds nor turns.
         foreach (var icon in new[] { Picture.Track, Picture.Signal, Picture.Land, Picture.Buildings, Picture.Left, Picture.Right })
@@ -151,6 +152,7 @@ internal partial class GameBar : SlideBar
         this[Picture.Double].Lit = twice && pairs && tool == Tool.Track;
         this[Picture.Grid].Lit = gridded;
         this[Picture.Snap].Lit = snapping;
+        this[Picture.Follow].Lit = following;
         if (this[Picture.Double].Disabled == pairs)
         {
             this[Picture.Double].Disabled = !pairs;

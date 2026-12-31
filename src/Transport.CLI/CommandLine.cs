@@ -96,7 +96,7 @@ internal sealed class CommandLine
         var (low, high) = Session.TakeHeights(ref args);
         BuildPoint First(string x, string y) => Point(x, y) with { Up = low };
         BuildPoint Last(string x, string y) => Point(x, y) with { Up = high };
-        bool grid = Session.TakeGrid(ref args);
+        var (grid, follow) = Session.TakeSwitches(ref args);
         switch (args)
         {
             case ["help" or "--help" or "-h", ..]: CommandHelp.Print(args[1..], game.Railway); return;
@@ -119,23 +119,23 @@ internal sealed class CommandLine
             case ["world", "status"]: Views.Status(game); Views.Rules(game); return;
             case ["simulation", "run", var ticks]: game.Run(long.Parse(ticks)); break;
             case ["track", "preview", var ax, var ay, var bx, var by]:
-                Views.Proposal(game.Railway, game.Railway.Preview(First(ax, ay), Last(bx, by), grid));
-                Views.Mirrored(game.Railway, Point(ax, ay));
+                Views.Proposal(game.Railway, game.Railway.Preview(First(ax, ay), Last(bx, by), grid, follow));
+                Views.Mirrored(game.Railway, Point(ax, ay), follow);
                 return;
             case ["track", "preview", "straight", var ax, var ay, var bx, var by]:
-                Views.Proposal(game.Railway, game.Railway.PreviewStraight(First(ax, ay), Last(bx, by), grid));
+                Views.Proposal(game.Railway, game.Railway.PreviewStraight(First(ax, ay), Last(bx, by), grid, follow));
                 return;
             case ["track", "preview", "curve", var ax, var ay, var bx, var by, var cx, var cy]:
-                Views.Proposal(game.Railway, game.Railway.PreviewCurve(First(ax, ay), Point(bx, by), Last(cx, cy), grid));
+                Views.Proposal(game.Railway, game.Railway.PreviewCurve(First(ax, ay), Point(bx, by), Last(cx, cy), grid, follow));
                 return;
             case ["track", "preview", "beside", var ax, var ay, var bx, var by]:
                 Views.Plan(game.Railway, game.Railway.PlanBeside(Point(ax, ay), Point(bx, by)));
                 return;
             case ["track", "preview", "double", "straight", var ax, var ay, var bx, var by]:
-                Views.Plan(game.Railway, game.Railway.PlanDoubleStraight(First(ax, ay), Last(bx, by), grid));
+                Views.Plan(game.Railway, game.Railway.PlanDoubleStraight(First(ax, ay), Last(bx, by), grid, follow));
                 return;
             case ["track", "preview", "double", "curve", var ax, var ay, var bx, var by, var cx, var cy]:
-                Views.Plan(game.Railway, game.Railway.PlanDoubleCurve(First(ax, ay), Point(bx, by), Last(cx, cy), grid));
+                Views.Plan(game.Railway, game.Railway.PlanDoubleCurve(First(ax, ay), Point(bx, by), Last(cx, cy), grid, follow));
                 return;
             case ["land", "check", var brush, var x, var y]: Views.LandPlan(game.Railway, game.Railway.PreviewBrush(Session.BrushFrom(brush), Point(x, y))); return;
             case ["land", "check", var brush, var x, var y, var size]: Views.LandPlan(game.Railway, game.Railway.PreviewBrush(Session.BrushFrom(brush), Point(x, y), int.Parse(size))); return;

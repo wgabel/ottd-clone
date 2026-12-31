@@ -74,7 +74,7 @@ Asked for by the owner on 2026-12-30, because the game was too flat. An experime
 - Craters keep the depth they were designed with. The owner excluded them on 2026-12-31.
 - Everything stays at its place on the map. Lakes stay at 0 m.
 - All other slopes are twice as steep, and the slopes at which land turns to rock stay. So there is more rock on steep mountains and on the walls of ravines. The height above which all is rock is stretched too.
-- The limits of track doubled with the land, because with the old ones hardly any track could be laid. Track climbs 14% and lies 12 m deep, shaped land may differ by 12 m, and passes climb 10% and are up to 70 m deep. The owner approved this on 2026-12-31.
+- The limits of track doubled with the land, because with the old ones hardly any track could be laid. Track lies up to 12 m deep, shaped land may differ by 12 m, and passes are up to 70 m deep. Track climbed 14% at first. The owner approved this on 2026-12-31 and raised the climb to 20% the same day. The steepest pass follows from that limit and is now 14%.
 - Places keep their limits. More of them need level ground made for them, and more cells can become wild land.
 - The same plants grow as before, because they are worked out from the land at 100. Trees still keep away from steeper land.
 - The workshops show land at 100.
@@ -87,21 +87,39 @@ Approved by the project owner on 2026-12-25 and implemented.
 - They come only from layered noise. One map, `ranges`, says how close the nearest range is, and everything else that needs to know where mountains are asks for it. The numbers are the owner's from [the mountain workshop](../README.md#try-other-mountains). The highest summits reach about 340, 610 and 970 m with low, medium and tall mountains. Single volcanoes stand among them and are extinct.
 - The player chooses the height of the mountains when creating a world: flat, low, medium or tall. Medium is the default. Ranges stand at the same places in every height, and tall ones are meant to be hard.
 - **Green land can be built on and rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. On mountains of medium height that is about 63° at the foot and everything above 290 m. The walls of craters and ravines and the sides of hills on the plain are rock from 30° on. The two always look different.
-- Track may climb. The limit is 14% and is an option of the world. It was 7% until the [land became twice as high](#land-height). It may be tuned after playtests.
+- Track may climb. The limit is 20% and is an option of the world. It was 7% until the [land became twice as high](#land-height), then 14%. It may be tuned after playtests.
 - Track lies at most 12 m below the natural land. Up to 12 m above it is a bank, and higher track stands on a [bridge](#bridges). A cutting or bank appears by itself. Removing the track restores the land.
-- An end in open ground lies on the land and a joined end takes the height of the other track. Each piece climbs evenly.
+- An end in open ground lies on the land and a joined end takes the height of the other track. Between its ends track [follows the land](#track-that-follows-the-land) or climbs evenly.
 - Tracks at different heights may lie side by side, or pass over each other on a [bridge](#bridges).
 - Depots stand level. Distance is measured on the map.
 - Mountains can hide track. The player turns the camera.
 
 Later: tunnels. Not decided: rivers.
 
+### Track that follows the land
+
+Approved by the project owner on 2026-12-31 and implemented. Track climbed evenly from end to end before, so it lay on high banks although it may climb steeply.
+
+- **Follow land** is a switch for straight, curved, free and double track, on at the start. Without it a piece climbs evenly, for example for a bridge or a gentle main line.
+- The track has the height of the land every 40 m and climbs evenly in between. It cuts or fills only where the land is steeper than the limit or uneven within those 40 m.
+- An end that joins other track keeps its height. Near a raised end the track leaves the land only as far as it needs to.
+- Less digging costs less [energy](#earthworks), but more ups and downs slow trains. So the player chooses between a cheap line and a fast one.
+- One drawn line stays one track, and undo takes all of it back. Saves keep the heights along it.
+- Not included: track that already lies, loops, circles and track beside other track. The last takes the heights of its neighbour.
+
+These details came up while building it. The owner has not confirmed them yet:
+
+- Where the land is too steep, the track cuts into the top as deep as it fills the foot.
+- Two tracks in a bend climb a little less, because the inner one is shorter.
+- The track goes down into ravines, and rock then stops it.
+- The speed of a full train that new track shows is measured over the length of that train.
+
 ### Bridges
 
 Approved by the project owner on 2026-12-30 and implemented.
 
 - **Raise the end.** `Shift` and the wheel move the end of the piece being laid by 1 m a step, up or down. The height stands beside the pointer. The wheel alone zooms.
-- **Bridges climb no steeper than other track.** The owner first kept the limit at 7% and raised it to 14% for all track on 2026-12-31, together with the [land](#land-height).
+- **Bridges climb no steeper than other track.** The owner first kept the limit at 7% and raised it to 14% and then 20% for all track on 2026-12-31, together with the [land](#land-height).
 - Track up to 12 m above the land lies on a bank and higher track on a bridge with pillars.
 - Rock stops only track that would cut into it, so bridges pass the walls of ravines.
 - Track passes over other track if it is at least 5 m higher, which is an option of the world. The two share no block, junction or path.
@@ -171,7 +189,7 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
   - They stand in groups, alone or joined by low saddles into short ridges. The land between the groups is level, for lines and places.
   - Small valleys run down their sides.
   - Many are too steep for track to climb straight. It goes around, cuts into a saddle or bridges a gap. They are hardly ever steep enough to be rock.
-- The player chooses none, few, medium or many. At a [land height](#land-height) of 200, about 100, 50, 33 or 17% of the plain is nearly level, which means below 3%. About 0, 10, 25 or 40% is steeper than track can climb. These are estimates from the sketch, without mountains, ravines and craters. Medium is the default.
+- The player chooses none, few, medium or many. At a [land height](#land-height) of 200, about 100, 50, 33 or 17% of the plain is nearly level, which means below 3%. About 0, 10, 25 or 40% is steeper than 14%, which was the limit of track then. These are estimates from the sketch, without mountains, ravines and craters. Medium is the default.
 - Hills run out before shores and go over into the foothills of the ranges. Craters and ravines are cut into them.
 - Places stand on the plain or on hills. The land below their middle may differ by 9 m, and [is made level](#a-spot-in-every-cell) when the world is created. [The buildings around it](#outskirts) follow the hill.
 - Hills, mountains, ravines, lakes and craters may all lie between the first places of a new game. The owner approved this on 2026-12-28, and ravines on 2026-12-29.
@@ -247,7 +265,7 @@ Approved by the owner on 2026-12-26, with the numbers the owner chose in the wor
 
 - Every new world has craters 65 to 400 m wide, close together on old battlefields and rare elsewhere. The player chooses none, few, medium or many. Medium is the default, few is half and many is one and a half times as many.
 - They lie where the workshop has them, but mountains, ravines and lakes take precedence. A crater runs out at the foot of a mountain, at a ravine and at a shore. It may lie between foothills. Pine Crossing has craters too, and its railway crosses them on banks and in cuttings.
-- They are real land, and building follows the same rules as on hills. Steep walls are rock, track climbs at most 14% and lies at most 12 m below the land.
+- They are real land, and building follows the same rules as on hills. Steep walls are rock, track climbs at most 20% and lies at most 12 m below the land.
 - Places stand on level ground.
 - Small craters of 4 to 36 m are painted on the ground and never affect the game.
 
@@ -378,7 +396,7 @@ Approved by the owner on 2026-12-28. All numbers may be tuned after playtests.
 - **The spot can be anywhere in the cell**, at least 100 m from its sides. The spots of two cells are at least 520 m apart, so the grounds of two places never meet.
 - The world tries random spots. The city takes the first good one and every other cell the one [that the land suits best](#why-a-place-is-where-it-is). A good one differs by at most 9 m over the 90 m below the middle of a place and has nearly level land for a freight yard beside it.
 - **A cell without a good spot is repaired.** The land is made level where that moves the least earth, for a place and one yard.
-- **Every spot can be reached from the city.** The world checks that on a grid of 40 m for all cells at once. Where no track could climb, it makes a pass: a gentle valley along the easiest way, at most 10% steep, 70 m deep and 3 km long. Steepness and depth follow from the limits of track.
+- **Every spot can be reached from the city.** The world checks that on a grid of 40 m for all cells at once. Where no track could climb, it makes a pass: a gentle valley along the easiest way, at most 14% steep, 70 m deep and 3 km long. Steepness and depth follow from the limits of track.
 - The ground below every place is level. The hill is cut on its high side and filled on its low side, and eases into the land around it.
 - **Nothing shows that land was moved.** Outlines and slopes are uneven, never a circle or a square. Grass, trees and colors stay as they were. There is no brown earth.
 - It is real land. Track, freight yards and the picture all read it. Spots are ready from the start, so land never moves below track.
@@ -1001,18 +1019,18 @@ Approved by the owner on 2026-12-29. It replaced a fixed loss of speed for each 
 | Ends | When the train stops |
 
 - A train goes as fast as its locomotive can pull it: its pull equals the rolling resistance, the slope and the drag of the air.
-- **Trains feel only a third of a slope.** The owner found on 2026-12-30 that they reacted too strongly. This share is an option of the world in percent, `--slope-weight`. 33 is the default, and at 100 a slope pulls as in nature. It will be adjusted after playing.
+- **Trains feel only 15% of a slope.** The owner found on 2026-12-30 that they reacted too strongly and asked for even less on 2026-12-31, when it was a third. This share is an option of the world in percent, `--slope-weight`. 15 is the default, chosen by an agent, and at 100 a slope pulls as in nature. It will be adjusted after playing.
 - The slope is the height difference between front and rear, divided by the length of the train.
 - Downhill a train is at most one and a half times as fast as on level land. An empty train needs up to 260 m to brake there, so signals that are closer together can be passed at red.
 - A train that is too heavy still moves at 1 m/s, so it never gets stuck.
 - Without energy it goes at a quarter of its speed.
 - Speed changes gradually, at the rate the train accelerates.
 
-| Locomotive with its wagons | Full | Empty | Full, 3% uphill |
-| --- | ---: | ---: | ---: |
-| Old steam engine, 3 | 31 km/h | 39 km/h | 20 km/h |
-| Steam engine, 5 | 37 km/h | 49 km/h | 23 km/h |
-| Heavy steam engine, 8 | 43 km/h | 55 km/h | 27 km/h |
+| Locomotive with its wagons | Full | Empty | Full, 5% uphill | Full, 20% uphill |
+| --- | ---: | ---: | ---: | ---: |
+| Old steam engine, 3 | 31 km/h | 39 km/h | 22 km/h | 11 km/h |
+| Steam engine, 5 | 37 km/h | 49 km/h | 25 km/h | 12 km/h |
+| Heavy steam engine, 8 | 43 km/h | 55 km/h | 30 km/h | 14 km/h |
 
 ### Routes
 

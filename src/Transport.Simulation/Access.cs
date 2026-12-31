@@ -36,7 +36,7 @@ internal sealed class Access
 
     public Access(RailScenario rules, Relief land, int cx, int cy)
     {
-        // At limits of 7% and 6 m these are 6%, 5%, 5 m and 35 m.
+        // At limits of 7% and 6 m these are 6%, 5%, 5 m and 35 m, and at 20% and 12 m about 17%, 14%, 10 m and 70 m.
         (steepest, passSlope) = (rules.MaxSlope * 6 / 700.0, rules.MaxSlope * 5 / 700.0);
         (digging, deepest) = (rules.MaxDigging * 5 / 6.0, rules.MaxDigging * 35 / 6.0);
         this.land = land;

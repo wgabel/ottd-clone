@@ -222,7 +222,7 @@ public sealed partial class Railway
         return Depots.FirstOrDefault(d => d.At == end);
     }
 
-    // Pieces that follow each other on one track become one part, because it climbs evenly.
+    // Pieces that follow each other on one track become one part where it climbs evenly.
     private RouteProfile Measure(List<int> way, IEnumerable<(int Pieces, int Stop)> stops)
     {
         var parts = ImmutableArray.CreateBuilder<ProfilePart>();
@@ -233,9 +233,16 @@ public sealed partial class Railway
             var piece = Map.Pieces[state / 2];
             var (from, to) = state % 2 == 0 ? (piece.FromMm, piece.ToMm) : (piece.ToMm, piece.FromMm);
             var track = Tracks[piece.Track];
-            if (parts.Count > 0 && parts[^1] is var last && last.Track == piece.Track && last.ToMm == from && last.ToMm > last.FromMm == to > from)
-                parts[^1] = last with { ToMm = to, EndHeightMm = track.HeightMm(to) };
-            else parts.Add(new(piece.Track, from, to, ends[^1], track.HeightMm(from), track.HeightMm(to)));
+            var bends = track.Bends.Select(b => b.AtMm).Where(at => at >= piece.FromMm && at <= piece.ToMm).ToArray();
+            var inside = bends.Where(at => at > piece.FromMm && at < piece.ToMm);
+            long done = from;
+            foreach (long next in (to > from ? inside : inside.Reverse()).Append(to))
+            {
+                if (parts.Count > 0 && parts[^1] is var last && last.Track == piece.Track && last.ToMm == done && last.ToMm > last.FromMm == next > done && !bends.Contains(done))
+                    parts[^1] = last with { ToMm = next, EndHeightMm = track.HeightMm(next) };
+                else parts.Add(new(piece.Track, done, next, parts.Count == 0 ? 0 : parts[^1].EndMm, track.HeightMm(done), track.HeightMm(next)));
+                done = next;
+            }
             ends.Add(parts[^1].EndMm);
             if (DepotAfter(state) is { } depot) depots.Add((ends[^1], depot.Id));
         }

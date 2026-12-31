@@ -47,7 +47,7 @@ public sealed record RailScenario
     [JsonIgnore] public LandShape Land => new(Mountains, RockHeight, RockSlope, Lakes, Craters, Hills, Ravines, LandHeight);
     // Steepest climb of track in percent, and how many metres track may lie below the land. Up to as many above the land it lies on a
     // bank, and higher than that on a bridge.
-    public int MaxSlope { get; init; } = 14;
+    public int MaxSlope { get; init; } = 20;
     public int MaxDigging { get; init; } = 12;
     // Least height between the rails of two tracks when one passes over the other, in metres.
     public int Headroom { get; init; } = 5;
@@ -59,7 +59,7 @@ public sealed record RailScenario
     public int Acceleration { get; init; } = 50;
     public int Braking { get; init; } = 100;
     // How much of a slope a train feels, in percent. At 100 weight pulls it back as in nature.
-    public int SlopeWeight { get; init; } = 33;
+    public int SlopeWeight { get; init; } = 15;
 
     // Whether places and a city stand on the map. Only then is there energy, which engines, storages and track use.
     public bool Industry { get; init; }

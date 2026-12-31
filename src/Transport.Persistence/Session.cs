@@ -11,7 +11,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 39;
+    public const int SaveVersion = 40;
     public uint Seed { get; }
     public Railway Railway { get; }
     // Roads of the old world. They are laid once and are no part of the railway.
@@ -194,7 +194,7 @@ public sealed class Session
     private static EngineKind EngineFrom(string text) => Railway.EngineKinds.Cast<EngineKind?>().FirstOrDefault(e => e!.Value.Word() == text) ?? throw new InvalidDataException($"Unknown engine {text}. Choose {string.Join(", ", Railway.EngineKinds.Select(e => e.Word()))} or none.");
 
     // Takes --grid from the end of a command that lays or checks track on the grid. Other commands do not know it.
-    public static bool TakeGrid(ref string[] args)
+    private static bool TakeGrid(ref string[] args)
     {
         if (args is not ["track", .., "--grid"]) return false;
         string[] way = args[1] == "preview" ? args[2..^1] : args[1..^1];
@@ -202,6 +202,23 @@ public sealed class Session
         bool known = way is ["build" or "straight" or "curve" or "circle" or "double", ..] || args[1] == "preview" && way is [var first, ..] && int.TryParse(first, out _);
         if (known) args = args[..^1];
         return known;
+    }
+
+    // Takes --follow from the end of a command that lays or checks track of its own shape. Other commands do not know it.
+    private static bool TakeFollow(ref string[] args)
+    {
+        if (args is not ["track", .., "--follow"]) return false;
+        string[] way = args[1] == "preview" ? args[2..^1] : args[1..^1];
+        bool known = way is ["build" or "straight" or "curve" or "double", ..] || args[1] == "preview" && way is [var first, ..] && int.TryParse(first, out _);
+        if (known) args = args[..^1];
+        return known;
+    }
+
+    // Takes --grid and --follow in either order.
+    public static (bool Grid, bool Follow) TakeSwitches(ref string[] args)
+    {
+        bool follow = TakeFollow(ref args), grid = TakeGrid(ref args);
+        return (grid, follow || TakeFollow(ref args));
     }
 
     // Takes --start-height M and --height M from a command that lays or checks track of its own shape. They tell how far above the land its ends
@@ -231,15 +248,15 @@ public sealed class Session
         var (low, high) = TakeHeights(ref args);
         BuildPoint First(string x, string y) => Point(x, y) with { Up = low };
         BuildPoint Last(string x, string y) => Point(x, y) with { Up = high };
-        bool grid = TakeGrid(ref args);
+        var (grid, follow) = TakeSwitches(ref args);
         string? error = args switch
         {
-            ["track", "build", var x, var y, var u, var v] => Railway.Place(First(x, y), Last(u, v), grid),
-            ["track", "straight", var x, var y, var u, var v] => Railway.PlaceStraight(First(x, y), Last(u, v), grid),
-            ["track", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceCurve(First(x, y), Point(u, v), Last(s, t), grid),
+            ["track", "build", var x, var y, var u, var v] => Railway.Place(First(x, y), Last(u, v), grid, follow),
+            ["track", "straight", var x, var y, var u, var v] => Railway.PlaceStraight(First(x, y), Last(u, v), grid, follow),
+            ["track", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceCurve(First(x, y), Point(u, v), Last(s, t), grid, follow),
             ["track", "beside", var x, var y, var u, var v] => Railway.PlaceBeside(Point(x, y), Point(u, v)),
-            ["track", "double", "straight", var x, var y, var u, var v] => Railway.PlaceDoubleStraight(First(x, y), Last(u, v), grid),
-            ["track", "double", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceDoubleCurve(First(x, y), Point(u, v), Last(s, t), grid),
+            ["track", "double", "straight", var x, var y, var u, var v] => Railway.PlaceDoubleStraight(First(x, y), Last(u, v), grid, follow),
+            ["track", "double", "curve", var x, var y, var u, var v, var s, var t] => Railway.PlaceDoubleCurve(First(x, y), Point(u, v), Last(s, t), grid, follow),
             ["track", "loop", var x, var y, var u, var v] => Railway.PlaceLoop(Point(x, y), Point(u, v)),
             ["track", "loop", var x, var y, var u, var v, var width] => Railway.PlaceLoop(Point(x, y), Point(u, v), int.Parse(width)),
             ["track", "circle", var x, var y, var u, var v] => Railway.PlaceCircle(Point(x, y), Point(u, v), grid),

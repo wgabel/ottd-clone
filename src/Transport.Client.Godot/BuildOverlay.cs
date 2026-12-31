@@ -118,10 +118,10 @@ public partial class BuildOverlay : Node2D
     public void Guide(IEnumerable<IEnumerable<(RailPose Pose, double Height)>> along) => guides = [.. along.Select(l => l.Select(p => Lift(p.Pose, p.Height)).ToArray())];
 
     // Start is null when there is nothing to point at yet.
-    public void ShowProposal(Camera3D view, Railway railway, (RailPose Pose, double Height)? from, BuiltTrack? candidate,
+    public void ShowProposal(Camera3D view, Railway railway, (RailPose Pose, double Height)? from, ImmutableArray<BuiltTrack>? candidate,
         Vector2 mouse, bool allowed, bool attached)
     {
-        ShowTracks(view, railway, from, candidate is { } track ? [track] : [], mouse, allowed, attached);
+        ShowTracks(view, railway, from, candidate ?? [], mouse, allowed, attached);
     }
 
     // The same with several tracks, for example those a stretch would be removed from. The pointer is at the end of the last one.
@@ -181,7 +181,7 @@ public partial class BuildOverlay : Node2D
                 runs[^1] = (last.Piece with { ToMm = piece.ToMm }, way);
             else runs.Add((piece, way));
         }
-        lines = [.. runs.Select(r => (Line(Scenery.Of(railway.Tracks[r.Piece.Track]), r.Piece.FromMm, r.Piece.ToMm), colors[r.Piece.Block], r.Way.Forward, r.Way.Backward))];
+        lines = [.. runs.Select(r => (Line(railway.Tracks[r.Piece.Track], r.Piece.FromMm, r.Piece.ToMm), colors[r.Piece.Block], r.Way.Forward, r.Way.Backward))];
         signals = [.. railway.Signals.Select(s =>
         {
             var pose = railway.PoseAt(s.At);
@@ -219,23 +219,24 @@ public partial class BuildOverlay : Node2D
         return colors;
     }
 
-    // Straights need only their ends, however long they are.
-    internal static Vector3[] Line(BuiltTrack track, long from, long to, int stepMm = 2000)
+    internal static Vector3[] Line(RailTrack track, long from, long to, int stepMm = 2000) =>
+        Line(track.Path, at => track.HeightMm(at) / 1000d, [.. track.Bends.Select(b => b.AtMm)], from, to, stepMm);
+
+    // Straights need only their ends and the places where the slope changes, however long they are.
+    private static Vector3[] Line(RailPath path, Func<long, double> height, long[] bends, long from, long to, int stepMm = 2000)
     {
         var points = new List<Vector3>();
         long before = 0;
-        foreach (var span in track.Path.Spans)
+        foreach (var span in path.Spans)
         {
             long start = before;
             long first = Math.Max(from - before, 0), last = Math.Min(to - before, span.LengthMm);
             before += span.LengthMm;
             if (first >= last) continue;
             long steps = span.Curvature == 0 ? 1 : Math.Clamp((last - first) / stepMm + 1, 1, 4096);
-            for (long i = points.Count == 0 ? 0 : 1; i <= steps; i++)
-            {
-                long at = first + (last - first) * i / steps;
-                points.Add(Lift(span.At(at), track.Height(start + at)));
-            }
+            var places = Enumerable.Range(0, (int)steps + 1).Select(i => first + (last - first) * i / steps);
+            if (bends.Length > 0) places = places.Concat(bends.Select(b => b - start).Where(b => b > first && b < last)).Distinct().Order();
+            foreach (long at in places.Skip(points.Count == 0 ? 0 : 1)) points.Add(Lift(span.At(at), height(start + at)));
         }
         return [.. points];
     }
@@ -373,12 +374,12 @@ public partial class BuildOverlay : Node2D
         bool gone = Behind(Lift(anchor.Pose, anchor.Height));
         var origin = camera.UnprojectPosition(Lift(anchor.Pose, anchor.Height));
         var end = cursor;
-        foreach (var candidate in paths)
+        // All edges come first, because each slope is a line of its own.
+        var shown = paths.Select(c => (Laid: Flat(Line(c.Path, c.Height, [], 0, c.Path.LengthMm)), Slope: Math.Abs(c.Slope) * 100)).Where(c => c.Laid.Length > 1).ToArray();
+        foreach (var (laid, _) in shown) DrawPolyline(laid, Ink, 9, true);
+        foreach (var (laid, percent) in shown)
         {
-            var laid = Flat(Line(candidate, 0, candidate.Path.LengthMm));
-            if (laid.Length < 2) continue;
-            DrawPolyline(laid, Ink, 9, true);
-            DrawPolyline(laid, valid ? Steepness(Math.Abs(candidate.Slope) * 100) : line, 5, true);
+            DrawPolyline(laid, valid ? Steepness(percent) : line, 5, true);
             end = laid[^1];
         }
         if (paths.IsEmpty && !valid && !gone) DrawDashedLine(origin, end, line, 3, 7);
