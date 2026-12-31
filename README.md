@@ -645,7 +645,7 @@ Use full paths for both files. Agents build whole models this way with [the skil
 
 ### Try noise nodes
 
-The noise node lab is a development tool for greyscale height maps. **The game never reads it.** Open `tools/noise-lab/index.html` in a browser. It keeps your work in that browser.
+The noise node lab is a development tool for greyscale height maps. **The game never reads it.** Open `tools/noise-lab/index.html` in a browser. It keeps your work in that browser. **The button at the top left opens the menu** with all commands.
 
 1. **Add node**, or double-click or right-click the empty canvas, and choose a noise: Perlin as in our land, simplex, value, cells, cell edges or today's land of the [detail lab](#try-procedural-detail). Its sliders are scale, octaves, persistence, lacunarity and seed. **Drag its preview** to see other samples.
 2. Drag from a round dot to another one to connect two nodes, or click one and then the other. Drop the wire on the empty canvas to add a node there. Click a wire to remove it.
