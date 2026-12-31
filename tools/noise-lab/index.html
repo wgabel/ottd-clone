@@ -178,7 +178,7 @@ function clean(r){
   const old=r.nodes.slice(0,80),nodes=old.map(o=>{if(!has(plain,o?.type))throw Error('A node has an unknown type');
     const n=node(o.type,num(o.x,0,-1e5,1e5),num(o.y,0,-1e5,1e5)),p=o.p??{},q=n.p;if(sizes.includes(o.res))n.res=o.res;ids.set(o.id,n.id);
     if(o.type=='noise'){if(!has(kinds,p.kind))throw Error('A node has an unknown kind of noise');q.kind=p.kind;q.scale=num(p.scale,2000,1,1e6);q.octaves=Math.round(num(p.octaves,1,1,10));q.persistence=num(p.persistence,.5,0,2);q.lacunarity=num(p.lacunarity,2,1,8);q.seed=Math.round(num(p.seed,777,0,4294967295));q.ox=num(p.ox,0,-1e7,1e7);q.oy=num(p.oy,0,-1e7,1e7)}
-    if(o.type=='one'){if(has(one,p.how))q.how=p.how;q.by=num(p.by,one[q.how][3]??0,-1000,1000);q.to=num(p.to,0,-1000,1000)}
+    if(o.type=='one'){if(has(one,p.how))q.how=p.how;q.by=num(p.by,one[q.how][3]??0,-1e9,1e9);q.to=num(p.to,0,-1e9,1e9)}
     if(o.type=='two'){if(has(two,p.how))q.how=p.how;q.amount=num(p.amount,1,-100,100)}
     if(o.type=='bend')q.far=num(p.far,600,-1e5,1e5);
     return n});
@@ -211,14 +211,15 @@ function ask(){turn++;const now=copy(state.nodes);quick({nodes:now,turn,sizes:wa
 const span=a=>{let l=Infinity,h=-Infinity;for(const v of a){if(v<l)l=v;if(v>h)h=v}return[l,h]};
 function paint(c,a){const n=Math.sqrt(a.length),[l,h]=span(a),k=255/((h-l)||1);c.width=c.height=n;const x=c.getContext('2d'),im=x.createImageData(n,n);
   for(let i=0,p=0;i<a.length;i++,p+=4){im.data[p]=im.data[p+1]=im.data[p+2]=(a[i]-l)*k;im.data[p+3]=255}x.putImageData(im,0,0)}
-const short=v=>v.toFixed(2).replace(/^-(0\.00)$/,'$1');
+// Three decimals, or three digits where a value is so small that they would all be 0.
+const short=v=>v==0?'0':Math.abs(v)>=.1?v.toFixed(3):Math.abs(v)<1e-9?v.toExponential(2):v.toFixed(Math.min(12,2-Math.floor(Math.log10(Math.abs(v)))));
 const final=()=>state.nodes.find(n=>n.type=='out');
 // The value under the pointer, beside it. It reads the numbers behind the picture and not its greys. Draw calls it too, because the value can change
 // while the pointer rests.
 let over=null;
 function point(){const t=$('tip'),c=over&&document.elementFromPoint(...over),id=c?.dataset?.pic??(c?.id=='pin0'?state.pins[0]:c?.id=='pin1'?state.pins[1]:null),a=id==null?null:pictures[id]?.a;
   t.hidden=!a;if(!a)return;const r=c.getBoundingClientRect(),n=Math.sqrt(a.length),at=v=>Math.min(n-1,Math.max(0,Math.floor(v*n)));
-  t.textContent=a[at((over[1]-r.top)/r.height)*n+at((over[0]-r.left)/r.width)].toFixed(3).replace(/^-(0\.000)$/,'$1');
+  t.textContent=short(a[at((over[1]-r.top)/r.height)*n+at((over[0]-r.left)/r.width)]);
   const w=t.offsetWidth,h=t.offsetHeight;t.style.left=(over[0]+18+w>innerWidth?over[0]-w-10:over[0]+18)+'px';t.style.top=(over[1]+18+h>innerHeight?over[1]-h-10:over[1]+18)+'px'}
 for(const k of['pointermove','pointerdown'])addEventListener(k,e=>{over=[e.clientX,e.clientY];point()});
 document.documentElement.addEventListener('pointerleave',()=>{over=null;point()});
@@ -355,7 +356,7 @@ function take(text){state=clean(JSON.parse(text));sel=null;changed();fit()}
 $('png').onclick=()=>{const f=final(),size=Math.max(1024,f.res);$('say').textContent=`Making a picture with ${size} × ${size} pixels…`;
   const m={nodes:copy(state.nodes),turn:'save'+ ++saves,sizes:{[f.id]:size}};saving={turn:m.turn,then:async a=>{try{const[l,h]=span(a),blob=await png(a,size,l,h),name=fileName()+'.png';
     await give(name,blob);
-    $('say').textContent=`Saved. Black is ${l.toFixed(3)} and white is ${h.toFixed(3)}`}catch{$('say').textContent='The picture was not saved'}}};saver(m)};
+    $('say').textContent=`Saved. Black is ${short(l)} and white is ${short(h)}`}catch{$('say').textContent='The picture was not saved'}}};saver(m)};
 $('recipe').onclick=()=>{$('text').value=asFile();$('wrong').textContent='';$('box').showModal()};
 $('close').onclick=()=>$('box').close();
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('text').value);$('wrong').textContent='Copied'}catch{$('text').select();$('wrong').textContent='Press Ctrl+C to copy the selected text'}};
