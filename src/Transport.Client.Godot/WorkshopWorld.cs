@@ -29,10 +29,9 @@ public partial class Main
         workshop.Head(seed, height);
         workshop.PlaceRequested += NextPlace;
         workshop.SeedRequested += NextSeed;
-        workshop.OpenRequested += () => AskForFile(false);
-        workshop.SaveRequested += () => AskForFile(true);
-        files.Filters = [$"*.{kind.Extension};{kind.Title} designs"];
-        files.CurrentFile = "";
+        workshop.OpenRequested += () => files.Ask(false);
+        workshop.SaveRequested += () => files.Ask(true);
+        files.Expect("design", $"my.{kind.Extension}", $"*.{kind.Extension};{kind.Title} designs");
         workshop.Changed += Reshape;
         workshop.GrayRequested += ToggleGray;
         Reshape();
@@ -47,8 +46,7 @@ public partial class Main
         workshop.QueueFree();
         (workshop, shown.Shaped, tear, gray) = (null, null, null, false);
         Ink.Relief(null);
-        files.Filters = gameFiles;
-        files.CurrentFile = "";
+        ExpectGames();
         bar.Show();
         upper.Show();
     }
