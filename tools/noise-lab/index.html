@@ -32,7 +32,7 @@ svg{position:absolute;overflow:visible;left:0;top:0;width:1px;height:1px}
 .top svg,#pins svg{position:static;width:15px;height:15px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 [data-pin][aria-pressed=true]{color:#111;border-color:transparent}[data-pin="0"][aria-pressed=true]{background:var(--p0)}[data-pin="1"][aria-pressed=true]{background:var(--p1)}
 #pins{background:var(--panel);width:min(42vw,calc(50vh - 96px));min-width:220px;display:grid;grid-template-rows:1fr 1fr;gap:10px;padding:10px 12px;border-left:1px solid var(--line)}
-#pins figure{margin:0;display:flex;flex-direction:column;gap:5px}#pins figcaption{display:flex;align-items:center;gap:7px;min-height:30px;font-size:14px}#pins figcaption span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pins[hidden]{display:none}#pins figure{margin:0;display:flex;flex-direction:column;gap:5px}#pins figcaption{display:flex;align-items:center;gap:7px;min-height:30px;font-size:14px}#pins figcaption span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pins figcaption button{min-height:28px;padding:0 8px;font-size:13px}#pins small{color:var(--soft);font-size:13px;white-space:nowrap}
 #pins canvas,#pins .none{width:100%;aspect-ratio:1;display:block;background:#000;outline:3px solid var(--p0)}#pins figure+figure canvas,#pins figure+figure .none{outline-color:var(--p1)}
 #pins .none{background:none;outline-style:dashed;outline-width:1px;display:grid;place-content:center;text-align:center;color:var(--soft);padding:20px;font-size:14px}
@@ -56,7 +56,7 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 .node.text{width:320px}.node.text textarea{display:block;height:auto;min-height:70px;padding:10px 12px;border:0;border-radius:0 0 8px 8px;resize:none;overflow:hidden;font-family:inherit;font-size:16px;line-height:23px}
 dialog p{color:var(--soft);font-size:14px;margin:8px 0}dialog::backdrop{background:#000a}textarea{width:100%;height:46vh;background:var(--bg);border:1px solid var(--line);font:13px/1.4 ui-monospace,Consolas,monospace;padding:8px}
 </style></head><body>
-<header><h1>Noise node lab</h1><button id="add">Add node</button><button id="shelf">Examples</button><button id="fit">Show all</button><button id="undo" title="Ctrl+Z">Undo</button><button id="redo" title="Ctrl+Y">Redo</button><input id="name" maxlength="60" aria-label="Name of this noise" title="Name of this noise"><button id="keep">Save noise</button><button id="open">Open</button><input type="file" id="file" accept=".json,application/json" hidden><button id="recipe">As text</button><button id="png">Save PNG</button></header>
+<header><h1>Noise node lab</h1><button id="add">Add node</button><button id="shelf">Examples</button><button id="fit">Show all</button><button id="side" aria-controls="pins">Hide pins</button><button id="undo" title="Ctrl+Z">Undo</button><button id="redo" title="Ctrl+Y">Redo</button><input id="name" maxlength="60" aria-label="Name of this noise" title="Name of this noise"><button id="keep">Save noise</button><button id="open">Open</button><input type="file" id="file" accept=".json,application/json" hidden><button id="recipe">As text</button><button id="png">Save PNG</button></header>
 <div id="desk"><div id="world"><svg id="wires" aria-hidden="true"></svg><div id="nodes"></div></div></div>
 <aside id="pins" aria-label="Pinned nodes"></aside>
 <p id="say" role="status">Drawing…</p>
@@ -257,7 +257,11 @@ const icon={pin:'<svg viewBox="0 0 16 16"><path d="M5.5 1.5h5M6.5 1.5v5L4 9.5h8L
 const label=n=>n.type=='noise'?kinds[n.p.kind]:n.type=='one'?one[n.p.how][0]:n.type=='two'?two[n.p.how]:title(n);
 function note(i){const n=byId(state.pins[i]),t=$('size'+i),d=n&&pictures[n.id];if(t)t.textContent=d?.turn==turn&&d.a.length==n.res**2?n.res+' px':'Drawing…'}
 function inspect(){$('pins').innerHTML=[0,1].map(i=>{const n=byId(state.pins[i]);return`<figure><figcaption>${icon.pin}<b>${i+1}</b>${n?`<span title="${esc(label(n))}">${esc(label(n))}</span><small id="size${i}"></small><button data-off="${i}">Unpin</button>`:''}</figcaption>${n?`<canvas id="pin${i}" width="96" height="96" aria-label="Output of pinned node ${i+1}"></canvas>`:`<div class="none">Click pin ${i+1} at the top right of a node to show it here</div>`}</figure>`}).join('');for(const i of[0,1])note(i)}
-const pin=(id,i)=>{const p=state.pins,had=p[i]==id;if(p[1-i]==id)p[1-i]=null;p[i]=had?null:id;changed()};
+// The inspector can be hidden, which leaves more room on a phone. This browser remembers it.
+const side=on=>{$('pins').hidden=!on;$('side').textContent=on?'Hide pins':'Show pins';$('side').setAttribute('aria-expanded',on);try{localStorage.setItem(KEY+'-pins',on?'shown':'hidden')}catch{}};
+let away=null;try{away=localStorage.getItem(KEY+'-pins')}catch{}
+side(away!='hidden');$('side').onclick=()=>side($('pins').hidden);
+const pin=(id,i)=>{const p=state.pins,had=p[i]==id;if(p[1-i]==id)p[1-i]=null;p[i]=had?null:id;if(!had)side(true);changed()};
 $('pins').onclick=e=>{const i=e.target.dataset.off;if(i!=null)pin(state.pins[i],+i)};
 
 const slide=(n,k,label,min,max,step,o={})=>{const v=n.p[k],id=`n${n.id}-${k}`,d=o.off?' disabled':'';
