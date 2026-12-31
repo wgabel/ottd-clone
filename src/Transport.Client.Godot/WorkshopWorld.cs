@@ -59,7 +59,7 @@ public partial class Main
         var recipe = workshop!.Land;
         if (shown.Shaped == null || shown.Shaped.Recipe != recipe) shown.Shaped = new(game.Seed, railway.Rules.Land, recipe);
         // The camera must see down to the lowest land.
-        PlaceCamera();
+        worldCamera.Place();
         Ink.Rock(workshop.Rock, Land);
         Ink.Relief(gray ? Land : null);
         if (workshop.Design is TearDesign design && design.Shown != tear)

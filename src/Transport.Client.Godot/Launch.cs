@@ -9,12 +9,7 @@ using Transport.World;
 // Options for starting the client. Maps are random, so none of them expects anything at an exact place.
 public partial class Main
 {
-    private void Look(int x, int z, float size, float turn = -0.24f)
-    {
-        (zoom, yaw) = (size, turn);
-        Face(x, z);
-        PositionCamera();
-    }
+    private void Look(int x, int z, float size) => worldCamera.Show(x, z, size, -0.24f);
 
     private async Task RunArguments(string[] args)
     {
@@ -50,7 +45,7 @@ public partial class Main
         // Nothing has colors yet if the file could not be opened.
         await Dress();
         // The game starts with perspective. Workshops do not.
-        if (workshop == null) TogglePerspective();
+        if (workshop == null) planSwitch.TogglePerspective();
         // For pictures of the old look: --look comic.
         if (After("--look") == "comic") { textured = false; Tint(); }
         if (args.Contains("--overview")) ShowAll();
@@ -84,7 +79,7 @@ public partial class Main
         // For pictures of a map of the land: --map NAME.
         if (After("--map") is { } map) scenery.Ground.ShowMap(map);
         // For pictures of the plan view: --plan.
-        if (args.Contains("--plan")) { TogglePlan(); Swing(SwingSeconds); }
+        if (args.Contains("--plan")) { TogglePlan(); planSwitch.Advance(PlanSwitch.Seconds); }
         // For pictures of a tool in the hand of the player: --tool NAME.
         if (After("--tool") is { } held) Take(Enum.Parse<Tool>(held, true));
     }
