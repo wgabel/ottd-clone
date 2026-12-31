@@ -142,7 +142,7 @@ public partial class Main
             if (ready == all) break;
             await Frame();
         }
-        if (top != scenery.Top || low != scenery.Low) PlaceCamera();
+        worldCamera.Refit();
     }
 
     // The paint and the models that every world needs. Only once, when the client starts.

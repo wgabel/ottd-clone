@@ -1,6 +1,6 @@
 # Split Main.cs
 
-Status on 2026-12-31: **the owner approved all six steps and rejected the checks. Steps 1 and 2 are built and untested.**
+Status on 2026-12-31: **the owner approved all six steps and rejected the checks. Steps 1 to 3 are built and untested.**
 
 ## What it is for
 
@@ -20,9 +20,11 @@ Each part becomes a class of its own in the Godot client. `Main` creates them, c
 | `CityLook` | Plans how the city looks as it grows | The game, `ShownRoads` | `Planned`, `growing` |
 | `ShownRoads` | Holds the roads that can be seen | The game | `roads` |
 | `ShownPlaces` | Gathers what stands on the land | The game, the land in the picture, `ShownRoads`, `CityLook` | `Around`, `plots` |
-| `WorldCamera` | Places the camera | `ShownLand`, the highest and lowest land from `SceneryTiles` | `zoom`, `yaw`, `lean`, `focus`, `perspective`, `PositionCamera`, `ZoomAt`, `Turn` |
+| `WorldCamera` | Places the camera | `ShownLand`, the highest and lowest land from `SceneryTiles` | `zoom`, `yaw`, `lean`, `focus`, `perspective`, `PositionCamera`, `Face` |
+| `CameraSteering` | Moves the camera the way the player drags | `WorldCamera`, `Pointing`, `ShownLand`, `PlanSwitch` | `pivot`, `grabbed`, `DragCamera`, `ZoomAt`, `Turn` |
+| `Sunlight` | Fits the shadows of the sun to the picture | `WorldCamera` | `sun` |
 | `Pointing` | Finds what is under a point on the screen | `WorldCamera`, `ShownLand`, track | `Ground`, `Sight`, `OnLand`, `OnRails`, `GroundPoint` |
-| `PlanSwitch` | Moves between the usual view and the plan view | `WorldCamera` | `planned`, `swing`, `perspectiveLater`, `TogglePlan`, `Swing` |
+| `PlanSwitch` | Moves between the usual view and the plan view | `WorldCamera`, `Pointing` | `planned`, `swing`, `perspectiveLater`, `TogglePlan`, `Swing` |
 | `TrackPiece` | Remembers the piece of track that was begun | Nothing | `anchor`, `corner`, `raised`, `laying`, `twice`, `snapping`, `following` |
 | `TrackPreview` | Shows how a piece would lie | `TrackPiece`, `Railway` to read, `BuildOverlay` | All previews of track |
 | `TrackOrders` | Turns clicks into orders for track | `TrackPiece`, `Railway` to read, `Apply` | `ClickTrack` |
@@ -43,7 +45,7 @@ The owner approved on 2026-12-31 that no class mixes jobs. The first version of 
 - No new class knows `Main` or another tool window. What they need comes in through the constructor or a method.
 - The game changes when another one is opened, so classes ask for it each time and never keep a `Railway`.
 - Only `Apply` in `Main` sends orders. It still calls `Session.Apply`.
-- `WorldCamera` raises `Moved` when the camera was placed. `Main` tells the scenery, the models and the builder, in the order of today.
+- `WorldCamera` raises `Moved` before the camera is placed and `Placed` after it. `Main` tells the scenery, the models, the preview of the tool and `Sunlight`, in the order of today.
 - `ToolHand.Renew()` replaces the 20 places that touch `lastCursor`. It says that the preview has to be drawn again.
 - There are no interfaces and no framework for passing dependencies. Each class has only one version, so they would add text and no use.
 
@@ -55,7 +57,7 @@ Each step is one pull request that builds and leaves a working game. They go fro
 
 1. **Time, messages and one rule.** Add `Playback` and `Notices`. Add `Railway.FreeEnds`, the open ends of track without a depot, which `Main.cs` works out in two places today. Print them in the CLI with `depot ends`, because each query needs one there.
 2. **The land, roads, the city and places.** Add `ShownLand`, `ShownRoads`, `CityLook` with the worker that plans the next look of the city, and `ShownPlaces`. The first version had all of this in `ShownLand`. The owner rejected that on 2026-12-31, because the land must not control actors.
-3. **The camera.** Add `WorldCamera`, `Pointing` and `PlanSwitch`. This is the riskiest step for the picture, because the plan view, perspective and shadows depend on each other.
+3. **The camera.** Add `WorldCamera`, `Pointing`, `CameraSteering`, `PlanSwitch` and `Sunlight`. The review of responsibilities added `CameraSteering` and `Sunlight` to the approved list. This is the riskiest step for the picture, because the plan view, perspective and shadows depend on each other.
 4. **Track.** Add `TrackPiece`, `TrackPreview` and `TrackOrders`, still called from `Main`.
 5. **The other tools.** Add `ToolHand` and one class for each tool. This is the riskiest step for input.
 6. **Files.** Add `FileWindow`, `GameStore` and `ReportWriter`. Update the numbers in [the coding standards](../../CODING_STANDARDS.md) and the list of files in AGENTS.md.
