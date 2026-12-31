@@ -30,8 +30,13 @@ public static class OldRoads
     // Short enough to follow the tightest bend, and a whole part of a section.
     private const long Piece = Road.Section * 1000L / 4;
 
-    public static ImmutableArray<RoadPiece> Pieces(IEnumerable<Road> roads)
+    // How good main roads of a city are, from 0 to 1.
+    private const double Used = 0.85;
+
+    // The city keeps the old roads around it in order, so they can be seen there, and has main roads of its own.
+    public static ImmutableArray<RoadPiece> Pieces(IEnumerable<Road> roads, CityRoads? city = null)
     {
+        double Kept(double x, double y) => city == null ? 0 : city.SeenAt(x, y) * Used;
         var pieces = ImmutableArray.CreateBuilder<RoadPiece>();
         foreach (var road in roads)
         {
@@ -40,8 +45,22 @@ public static class OldRoads
             {
                 long end = Math.Min(mm + Piece, road.Path.LengthMm);
                 var to = road.Path.PointAt(end);
-                if (road.Condition[(int)(mm / (Road.Section * 1000L))] > 0) pieces.Add(new(from.X, from.Y, to.X, to.Y, road.ConditionAt(mm) / 100, road.ConditionAt(end) / 100, mm / 1000d, (road.Path.LengthMm - end) / 1000d));
+                double first = Kept(from.X, from.Y), last = Kept(to.X, to.Y);
+                bool left = road.Condition[(int)(mm / (Road.Section * 1000L))] > 0;
+                if (left || first > 0) pieces.Add(new(from.X, from.Y, to.X, to.Y, Math.Max(first, left ? road.ConditionAt(mm) / 100 : 0), Math.Max(last, left ? road.ConditionAt(end) / 100 : 0), mm / 1000d, (road.Path.LengthMm - end) / 1000d));
                 from = to;
+            }
+        }
+        foreach (var line in city?.Lines ?? [])
+        {
+            double Long(int i) => double.Hypot(line[i + 1].X - line[i].X, line[i + 1].Y - line[i].Y);
+            double start = 0, rest = Enumerable.Range(0, line.Length - 1).Sum(Long);
+            for (int i = 0; i + 1 < line.Length; i++)
+            {
+                var (a, b) = (line[i], line[i + 1]);
+                rest -= Long(i);
+                if (Kept(a.X, a.Y) > 0) pieces.Add(new(a.X, a.Y, b.X, b.Y, Kept(a.X, a.Y), Kept(b.X, b.Y), start, Math.Max(0, rest)));
+                start += Long(i);
             }
         }
         return pieces.ToImmutable();

@@ -9,9 +9,9 @@ public enum DistrictKind { Centre, OldTown, BrickQuarter, GardenSuburb, Industry
 public readonly record struct CityField(int Cell, int X, int Y, int District, bool Park);
 
 // The land around a city is divided into small cells, which are its fields. The city takes them in a fixed order that follows from
-// the seed and the natural land, so nothing about them is saved and anybody can see beforehand where the city will grow.
+// its main roads, the seed and the natural land, so nothing about them is saved and anybody can see beforehand where the city will grow.
 //
-// It starts in the field around its middle and always takes land beside its own. A district is a group of fields next to each
+// It starts in the field around its middle and always takes land beside its own, first along its main roads. A district is a group of fields next to each
 // other. Every one after the centre leaves a park beside it. Rock, water and the ground of other places stay free, and the city bends around them.
 // Track changes nothing. A city that finds no more land keeps the fields it has.
 public sealed class CityFields
@@ -26,6 +26,8 @@ public sealed class CityFields
     public const int InDistrict = 5;
     // Land that is hard to cross seems farther away by this share, which gives a city arms and bays.
     private const double Rough = 0.9;
+    // Land at a main road seems closer by up to this share. Half of that is left at so many metres from the road.
+    private const double Drawn = 0.45, Beside = 90;
 
     // The kinds after the centre, over and over again. Industry is the first district that begins at 5,000 people.
     private static readonly DistrictKind[] Mix = [DistrictKind.OldTown, DistrictKind.BrickQuarter, DistrictKind.GardenSuburb, DistrictKind.OldTown, DistrictKind.Industry,
@@ -36,6 +38,7 @@ public sealed class CityFields
     private readonly ImmutableArray<PlaceGround> others;
     private readonly bool?[] free;
 
+    public CityRoads Roads { get; }
     // All cells around the city, also those that it never takes.
     public Cells Cells { get; }
     // Fields for houses in the order in which the city takes them.
@@ -44,9 +47,9 @@ public sealed class CityFields
     public ImmutableArray<CityField> Parks { get; }
 
     // Others are the grounds of all other places.
-    public CityFields(uint seed, Relief natural, int x, int y, IEnumerable<PlaceGround> others, int most)
+    public CityFields(uint seed, Relief natural, CityRoads roads, int x, int y, ImmutableArray<PlaceGround> others, int most)
     {
-        (land, this.others) = (natural, [.. others]);
+        (land, this.others, Roads) = (natural, others, roads);
         const int across = 2 * Columns + 1, middle = Rows * across + Columns;
         var all = ImmutableArray.CreateBuilder<Cell>();
         for (int j = -Rows; j <= Rows; j++)
@@ -63,7 +66,11 @@ public sealed class CityFields
 
         var neighbours = new int[]?[all.Count];
         var scores = new double[all.Count];
-        for (int i = 0; i < all.Count; i++) scores[i] = Away(i, middle) * (1 + Rough * WorldMaps.Footing.At(seed, all[i].X, all[i].Y));
+        for (int i = 0; i < all.Count; i++)
+        {
+            double far = roads.Away(all[i].X, all[i].Y) / Beside, near = 1 / (1 + far * far * far * far);
+            scores[i] = Away(i, middle) * (1 - Drawn * near) * (1 + Rough * WorldMaps.Footing.At(seed, all[i].X, all[i].Y));
+        }
         var homes = ImmutableArray.CreateBuilder<CityField>();
         var parks = ImmutableArray.CreateBuilder<CityField>();
         // Free fields beside the city. Sorted, so that the lowest number counts among equals.
@@ -76,7 +83,7 @@ public sealed class CityFields
             for (int n = 0; n < InDistrict && homes.Count < most && edge.Count > 0; n++)
             {
                 // Closed in by rock or its neighbours, a district goes on at the closest other place.
-                int next = (beside.Count > 0 ? beside : edge).MinBy(c => Away(c, start) + scores[c] / 2);
+                int next = (beside.Count > 0 ? beside : edge).MinBy(c => Away(c, start) / 2 + scores[c]);
                 Take(next);
                 homes.Add(Field(next, district, false));
                 foreach (int c in Neighbours(next)) if (edge.Contains(c)) beside.Add(c);

@@ -192,6 +192,10 @@ Approved by the owner on 2026-12-30. The strength and colors are a first version
 - Lines show in wide views and fade when the player zooms in. `F12` switches them together with [region lines](#region-lines).
 - `FieldLines.cs` says what becomes of each field and `fielded` in `ground.gdshader` draws it.
 
+### Main roads of the city
+
+The [main roads](GAME_DESIGN.md#land-of-the-city) are painted like [old roads](#old-roads), but in good order. They fade over the last 300 m. `OldRoads.Pieces` puts both into one picture.
+
 ### Lakes and swamps
 
 ![Lakes in the comic look](lakes.jpg)

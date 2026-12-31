@@ -256,6 +256,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `debug goods` | Only for testing: put 100 t of every resource into your first storage. The **Test** button in the bar at the top does the same. |
 | `cell list` | Show all cells of the world with their corners. |
 | `city fields` | List the land that the city takes as it grows, its districts and its parks. |
+| `city roads` | List the main roads of the city. |
 | `place list` | Show what every place makes and takes, what lies there and why it stands there. |
 | `city show` | Show the people of the city, what it needs and gets, and what the next checkpoint waits for. |
 | `card list` | Show the three cards to choose from, and the cards that you can use. |

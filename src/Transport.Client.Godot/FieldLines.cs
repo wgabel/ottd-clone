@@ -14,21 +14,21 @@ internal static class FieldLines
     // The fields of the city and all cells beside them. Only these are drawn.
     private static int[] cells = [];
 
-    public static void Display(Industry industry)
+    public static void Display(CityState? now, CityFields? all)
     {
-        if (industry is not { City: { } city, Fields: { } fields })
+        if (now is not { } city || all is not { } fields)
         {
             if (known.Fields != null) Ink.FieldFrame(Vector3.Zero);
             known = default;
             return;
         }
-        var now = (fields, City.FieldsOf(city), City.FieldsNext(city));
-        if (known == now) return;
+        var state = (fields, City.FieldsOf(city), City.FieldsNext(city));
+        if (known == state) return;
         bool moved = known.Fields != fields;
-        known = now;
+        known = state;
         if (moved) cells = [.. fields.Homes.Concat(fields.Parks).SelectMany(f => fields.NeighboursOf(f.Cell).Append(f.Cell)).Distinct().Order()];
 
-        var (_, own, next) = now;
+        var (_, own, next) = state;
         var uses = new Use[fields.Cells.All.Length];
         // The next field tells which district grows. All parks of districts that the city begins before its checkpoint show.
         int growing = own < fields.Homes.Length ? fields.Homes[own].District : -1, last = fields.Homes[System.Math.Min(next, fields.Homes.Length) - 1].District;

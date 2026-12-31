@@ -103,7 +103,6 @@ internal partial class Places : Node3D
         opened = yard;
         var all = railway.Industry.Actors;
         RegionLines.Display(railway.Cells);
-        FieldLines.Display(railway.Industry);
         int Size(ActorState a) => railway.Industry.SizeOf(a);
         // The city grows.
         if (!ReferenceEquals(land, railway.Natural) || !looks.SequenceEqual(all.Select(a => (LookOf(a, Size(a)), a.X, a.Y))))

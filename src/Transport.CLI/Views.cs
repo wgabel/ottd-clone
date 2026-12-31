@@ -37,16 +37,24 @@ internal static class Views
         var stage = CityRules.Stages[c.Stage];
         bool last = c.Stage + 1 == CityRules.Stages.Length;
         Console.WriteLine($"city=\"{stage.Title}\" at={at.X},{at.Y} people={c.People / 1000} most_ever={c.Top / 1000} never_below={stage.People} level={CityRules.Level(c)} checkpoint={c.Stage} of={CityRules.Checkpoints} next_checkpoint={CityRules.NextPeople(c)} progress_percent={(int)(CityRules.Progress(c) * 100)} " +
-            $"supplied_percent={CityRules.Supplied(c) * 100:F0} change_percent_per_day={CityRules.ChangePerDay(c):F2} fields={Math.Min(CityRules.FieldsOf(c), s.Railway.Industry.Fields!.Homes.Length)} fields_at_checkpoint={CityRules.FieldsNext(c)} reach_m={s.Railway.StorageRange} storages_in_reach={Listed(s.Railway.Storages.Where(s.Railway.InRange).Select(y => $"yard{y.Id}"))}");
+            $"supplied_percent={CityRules.Supplied(c) * 100:F0} change_percent_per_day={CityRules.ChangePerDay(c):F2} fields={Math.Min(CityRules.FieldsOf(c), s.CityFields!.Homes.Length)} fields_at_checkpoint={CityRules.FieldsNext(c)} reach_m={s.Railway.StorageRange} storages_in_reach={Listed(s.Railway.Storages.Where(s.Railway.InRange).Select(y => $"yard{y.Id}"))}");
         foreach (var (resource, percent) in stage.Needs)
             Console.WriteLine($"needs={resource.Word()} per_day_t={CityRules.TonnesPerDay(c, percent):F1} gets_percent={CityRules.CoverOf(c, resource) * 100:F0}");
         if (!last) Console.WriteLine($"next=\"{CityRules.Stages[c.Stage + 1].Title}\" needs={Listed(CityRules.Stages[c.Stage + 1].Needs.Select(n => n.Resource.Word()))} waits_for={Listed(CityRules.Blocking(c).Select(r => r.Word()))}");
     }
 
+    // Main roads that the city has besides the old ones.
+    internal static void CityRoads(Session s)
+    {
+        if (s.CityFields is not { } fields) { Console.WriteLine("city=none"); return; }
+        foreach (var line in fields.Roads.Lines)
+            Console.WriteLine($"main_road from={line[0].X:F0},{line[0].Y:F0} to={line[^1].X:F0},{line[^1].Y:F0} length_m={line.Zip(line.Skip(1), (a, b) => double.Hypot(b.X - a.X, b.Y - a.Y)).Sum():F0} points={Listed(line.Where((_, i) => i % 10 == 0).Select(p => $"{p.X:F0}:{p.Y:F0}"))}");
+    }
+
     // The land of the city in the order in which it grows. A park follows the houses of its district.
     internal static void CityFields(Session s)
     {
-        if (s.Railway.Industry is not { City: { } c, Fields: { } fields }) { Console.WriteLine("city=none"); return; }
+        if (s.Railway.Industry.City is not { } c || s.CityFields is not { } fields) { Console.WriteLine("city=none"); return; }
         int own = CityRules.FieldsOf(c), next = CityRules.FieldsNext(c);
         bool filling = c.People % (CityRules.InField * 1000L) != 0;
         for (int i = 0; i < fields.Homes.Length; i++)
@@ -422,11 +430,12 @@ internal static class Views
             var window = new Window(Clip(x - half), Clip(y - half), Clip(x + half), Clip(y + half));
             var scene = Preview.World(s.Seed, s.Railway.Rules.PineForest, [.. s.Railway.Tracks.Select(t => new BuiltTrack(t.Path)), .. s.Railway.Yards.SelectMany(y => y.Ground).Select(line => new BuiltTrack(line, Rails: false))], s.Railway.Rules.Land,
                 Surroundings.Of(s.Seed, s.Railway.Land, s.Railway.Industry.Actors.Where(a => Math.Abs((long)a.X - x) < half + PlaceGround.Farthest && Math.Abs((long)a.Y - y) < half + PlaceGround.Farthest)
-                    .Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, s.Railway.Industry.SizeOf(a), s.Railway.Industry.GroundOf(a))), Industry.Footprint, OldRoads.Pieces(s.Roads)));
+                    .Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, s.Railway.Industry.SizeOf(a), s.Railway.Industry.GroundOf(a))), Industry.Footprint, OldRoads.Pieces(s.Roads, s.CityFields?.Roads)));
             foreach (var tree in ForestGenerator.Sample(scene, window, s.Railway.Land))
                 Put(tree.X, tree.Y, '^');
             foreach (var plot in scene.Places.Standing(scene.Built)) if (!plot.Between) Put(plot.X, plot.Y, 'h');
         }
+        foreach (var line in s.CityFields?.Roads.Lines ?? []) foreach (var p in line) Put(p.X, p.Y, '-');
         foreach (var road in s.Roads) Draw(road.Path, '-');
         foreach (var track in s.Railway.Tracks) Draw(track.Path, '=');
         foreach (var signal in s.Railway.Signals)

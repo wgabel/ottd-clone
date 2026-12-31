@@ -669,7 +669,7 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 
 ### Land of the city
 
-Approved by the owner on 2026-12-30 with three pictures of a study made outside the game. All numbers may be tuned after playtests.
+Approved by the owner on 2026-12-30 with three pictures of a study made outside the game. On 2026-12-31 the owner chose a newer study, in which the city grows along main roads as on maps of real cities. All numbers may be tuned after playtests.
 
 | Field | |
 | --- | --- |
@@ -677,7 +677,7 @@ Approved by the owner on 2026-12-30 with three pictures of a study made outside 
 | Part of | Actor, only the city |
 | Purpose | Make the city really grow, and show where it will grow |
 | Is | Fields around the city that it takes one after another |
-| Begins | With the world, from its seed, the natural land and the places |
+| Begins | With the world, from its seed, the natural land, the places and the old roads |
 | Has | Nothing that is saved. The number of people says how many fields are taken |
 | Changes | Nothing. It is only a look so far |
 | Player | Sees where the city will grow and builds anywhere on it, as before |
@@ -685,18 +685,23 @@ Approved by the owner on 2026-12-30 with three pictures of a study made outside 
 
 - **A field holds 200 people** and is about 155 m wide. Fields are uneven, like the large cells of the map. 20,000 people need 100 of them, which is about 2 km across.
 - **Five fields make a district** of 1,000 people. The village is the first field of the centre.
-- A new district begins right beside the city. It takes the closest land, but land that is hard to cross seems farther away, so the city gets arms and bays.
+- **Main roads come first.** They leave the city in about eight directions, wander, fork, and pieces of rings join them. All of them can be seen from the start and end 1,400 m from the middle.
+- **The city grows along its main roads**, in arms with open land between them. A new district begins right beside the city. It takes the closest land, where land at a main road seems closer and land that is hard to cross farther away.
+- Main roads lead around rock, water and the ground of other places and climb at most 12%. Like [old roads](#old-roads) they block nothing, and track ignores them. Trees and outer buildings keep off them.
 - **Each district after the centre leaves a park beside it.** No houses ever stand there.
 - Fields leave out rock, water and the ground of other places. They can cross the sides of the large cells.
 - A district has one main kind: centre, old town, brick quarter, garden suburb, industry or flats. The game chooses them in a fixed order. Industry is the first one that begins at 5,000 people. It makes and needs nothing.
 - If the city shrinks, it gives up its last fields first.
 - [Lines on the land](VISUAL_STYLE.md#fields-of-the-city) show all of this.
 
-Next step, approved together with this: buildings in the fields. The centre has the tallest ones, crooked towers of stacked boxes up to 250 m high, and grows upwards with the whole city. Joined houses, long tenements, flats, halls with chimneys and garden houses belong to the other kinds. About a quarter to a third of the blocks in a district come from other kinds or are small green squares. Buildings are about 70% as large as today. Main roads join the districts. Buildings make room for track and may hide trains.
+Next step, approved together with this: buildings in the fields. The centre has the tallest ones, crooked towers of stacked boxes up to 250 m high, and grows upwards with the whole city. Joined houses, long tenements, flats, halls with chimneys and garden houses belong to the other kinds. About a quarter to a third of the blocks in a district come from other kinds or are small green squares. Buildings are about 70% as large as today. Every quarter has small streets of its own that follow the closest main road. Buildings get sparse towards the edge. Small villages farther out are only a look, have no people of their own, and the city swallows them. Buildings make room for track and may hide trains.
 
 Not included: districts that make or need goods, more than 20,000 people, a choice of districts by the player and losing people to track.
 
-Chosen while building, for the owner to review: a city without enough free land keeps the fields it has, and further people need none.
+Chosen while building, for the owner to review:
+
+- A city without enough free land keeps the fields it has, and further people need none.
+- Old roads close to the city are its first main roads and stay in good order there. New ones leave only in directions that have none.
 
 ### Old roads
 

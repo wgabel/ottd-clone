@@ -17,6 +17,10 @@ public sealed class Session
     // Roads of the old world. They are laid once and are no part of the railway.
     public ImmutableArray<Road> Roads { get; }
     public long Tick { get; private set; }
+    // The land that the city takes as it grows and its main roads, or null without a city. Never saved, because it follows from the
+    // seed, the natural land, the places and the old roads. It takes a moment, so clients ask for it before they show a world.
+    public CityFields? CityFields => fields ??= FindFields();
+    private CityFields? fields;
     private sealed record Save(int Version, uint Seed, long Tick, RailState Railway, ImmutableArray<Road> Roads);
     internal static readonly JsonSerializerOptions Options = new()
     {
@@ -38,6 +42,14 @@ public sealed class Session
     {
         if (roads == null && !railway.Industry.Actors.IsEmpty) began?.Invoke(WorldStep.Roads);
         (Seed, Railway, Roads, Tick) = (seed, railway, roads ?? Simulation.Roads.Lay(seed, railway.Land, railway.Rules, railway.Industry.Actors), tick);
+    }
+
+    private CityFields? FindFields()
+    {
+        var industry = Railway.Industry;
+        if (industry.CityPlace is not { } at) return null;
+        ImmutableArray<PlaceGround> others = [.. industry.Actors.Where(a => a.Id != at.Id).Select(industry.GroundOf)];
+        return new(Seed, Railway.Natural, new(Seed, Railway.Natural, at.Id, at.X, at.Y, others, Roads), at.X, at.Y, others, City.MostPeople / City.InField);
     }
 
     // Began hears about each part of the work when it starts, on the thread that calls this.

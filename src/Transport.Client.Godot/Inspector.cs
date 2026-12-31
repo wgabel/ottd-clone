@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using Transport.Persistence;
 using Transport.Simulation;
+using Transport.World;
 using Resource = Transport.Simulation.Resource;
 
 // Shows the chosen depot, train, route, place or yard and sends the player's orders. Every order is a command of the game.
@@ -25,6 +26,7 @@ internal partial class Inspector : PopupWindow
     // What follows a place while its window is open.
     private readonly List<Action<ActorState>> live = [];
     private Railway railway = null!;
+    private CityFields? cityFields;
 
     private Label status = new(), doing = new(), detail = new();
     private PanelContainer strip = new();
@@ -89,9 +91,9 @@ internal partial class Inspector : PopupWindow
         if (Order(["train", "send", $"{Train}", $"{depot}"])) StopPicking();
     }
 
-    public void Display(Railway railway, IReadOnlyList<TrainView> trains, bool paused)
+    public void Display(Railway railway, CityFields? cityFields, IReadOnlyList<TrainView> trains, bool paused)
     {
-        this.railway = railway;
+        (this.railway, this.cityFields) = (railway, cityFields);
         if (Route != null || drafting) { DisplayRoute(trains); return; }
         if (Train is { } id)
         {
@@ -169,7 +171,7 @@ internal partial class Inspector : PopupWindow
         (Title, Image) = (stage.Title, "city");
         Live("People", () => $"{City().People / 1000:N0}");
         Live("Change in a day", () => $"{Transport.Simulation.City.ChangePerDay(City()):+0.0;\u22120.0;0}%");
-        if (railway.Industry.Fields is { } fields)
+        if (cityFields is { } fields)
             Live("Fields", () => $"{Math.Min(Transport.Simulation.City.FieldsOf(City()), fields.Homes.Length)}");
         Live("Gets of all it needs", () => $"{Transport.Simulation.City.Supplied(City()) * 100:F0}%");
         Body.AddChild(Ui.Rule());
