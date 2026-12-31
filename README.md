@@ -187,6 +187,7 @@ The keys are shortcuts and never needed.
 | `Space`, `1` to `4` | Play or pause, the speeds |
 | `Ctrl+O`, `Ctrl+S` | Open, save |
 | `F3`, `F4` | The grid, snapping |
+| `F8` | Follow land |
 | `F1` | The look: textures or comic book |
 | `R`, `L`, `F2`, `F5` to `F7`, `F9`, `F12` | The other options from top to bottom, except when contour lines show. `L` steps through versions of their look |
 
@@ -227,7 +228,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `world create [--seed N] [OPTIONS]`, `world status` | Start again at tick zero or inspect the world. `--pine-crossing` starts with a railway through a forest. `--mountains` is `flat`, `low`, `medium` or `tall`, and `--hills`, `--ravines`, `--lakes` and `--craters` are `none`, `few`, `medium` or `many`. `--game` starts the [complete game](#rebuild-the-land), and `help world create` lists its options. |
 | `world save FILE`, `world load FILE` | Write or restore the current state as versioned JSON. |
 | `report write FILE`, `report show FILE` | Write a report about a problem or read one. `world load` opens the game inside a report. |
-| `track build X Y X2 Y2 [--grid]` | Lay track in whole metres, or between points of [the grid](#grid-and-snapping). From a junction it can [mirror the tracks](#lay-track) that join there. |
+| `track build X Y X2 Y2 [--grid] [--follow]` | Lay track in whole metres, or between points of [the grid](#grid-and-snapping). With `--follow` it [goes up and down with the land](#follow-land). From a junction it can [mirror the tracks](#lay-track) that join there. |
 | `track straight X Y X2 Y2` | Lay straight track in steps of 10 m. |
 | `track curve X Y X2 Y2 X3 Y3` | Lay a bend of 90 degrees along two guiding lines, from the start to the corner and from there to the end. |
 | `track beside X Y X2 Y2` | Lay track beside existing track, between two places next to it. |
@@ -384,6 +385,18 @@ Two switches in the list above the **Track** button. Both are on at the start, a
 
 In the terminal, add `--grid` to the end of `track build`, `straight`, `curve`, `double`, `circle` or their `track preview`.
 
+### Follow land
+
+**Follow land** (`F8`) is another switch above the **Track** button and on at the start. Straight, curved, free and double track then goes up and down with the hills:
+
+- It has the height of the land about every 40 m and climbs evenly in between. It cuts into the land or lies on a bank only where the land is steeper than 20% or uneven within those 40 m.
+- An end that joins other track keeps the height of that track. If you raise an end with `Shift` and the wheel, the track leaves the land only as far as it needs to get there.
+- It saves the energy of [cuttings and banks](#build-in-hills-and-mountains), but trains go up and down more.
+- Turn it off for one even slope from end to end: on a bridge over a ravine, because track that follows the land goes down into it, or for a gentle main line.
+- Beside, Loop and Circle do not change. Track that already lies keeps its height.
+
+In the terminal, add `--follow` to `track build`, `straight`, `curve`, `double` or their `track preview`. Without it track climbs evenly. [An example](examples/follow-land.rail) shows both.
+
 ## Build in hills and mountains
 
 ![Mountains in the comic look, with colors of older versions](docs/mountains.jpg)
@@ -408,18 +421,17 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 
 ![A train on a line over a hill, with cuttings and banks](docs/hills.jpg)
 
-- Track climbs at most 20%, which is 20 m on 100 m. Full trains hardly move on such a slope. It climbs evenly from one end of a piece to the other.
+- Track climbs at most 20%, which is 20 m on 100 m. On a long slope like that full trains go 11 to 14 km/h. It [follows the land](#follow-land), or climbs evenly from one end of a piece to the other.
 - An end in open ground lies on the land. An end that joins other track takes the height of that track.
 - Between its ends, track may lie at most 12 m below or above the land. The cutting or bank appears by itself, and the land comes back when you remove the track. Higher track stands on a [bridge](#bridges).
-- Short pieces follow the land more closely than one long piece.
 - **Digging costs energy.** Every metre of depth or height adds 50% to the energy that the track uses every day, and the first metre is free. 100 m of track 3 m deep use as much as 200 m on level land.
-- **Climbing slows trains**, and heavy trains with a weak locomotive most of all. It never drops below 1 m/s. Downhill a train is up to one and a half times as fast as on level land and needs longer to brake. The slope is measured from the front to the rear of the train, so a long train hardly notices a short bump. Trains feel only a third of it.
+- **Climbing slows trains**, and heavy trains with a weak locomotive most of all. It never drops below 1 m/s. Downhill a train is up to one and a half times as fast as on level land and needs longer to brake. The slope is measured from the front to the rear of the train, so a long train hardly notices a short bump. Trains feel only 15% of it.
 - While you lay track, its color shows how steep it is, from yellow to deep orange at the limit. Green is level, and red cannot be built. A label beside the pointer tells the slope and how far the track climbs or falls.
 - The text at the lower left shows the climb too, how fast a full train is there and how much track the earthworks count as. The panel of a train shows its speed and slope.
 - A depot stands level and costs nothing.
 - Track can cross other track at the same height, or pass at least 5 m above or below it. There are no tunnels yet.
 
-`world create --land-height 100` makes all land except craters half as high as usual, and `--slope-weight 100` lets trains feel all of a slope. Both are percentages, 200 and 33 without the options.
+`world create --land-height 100` makes all land except craters half as high as usual, and `--slope-weight 100` lets trains feel all of a slope. Both are percentages, 200 and 15 without the options.
 
 Change the limits with `--max-slope`, `--max-digging`, `--headroom`, `--rock-height` and `--rock-slope`. The last two are the height above which mountains of medium height are bare and the steepest green slope at their foot.
 
@@ -430,7 +442,7 @@ Hold `Shift` and turn the wheel while you lay track. Each step raises the end yo
 - Up to 12 m above the land track lies on a bank, and higher up it stands on a bridge with pillars. Track over other track is always a bridge.
 - Track passes over other track if it is at least 5 m higher. The two share no junction and no block, so no train waits for the other line.
 - Bridges climb at most 20% too. A climb of 5 m needs at least 25 m of track.
-- A bridge crosses a ravine if its ends stand high enough to clear the rock at the rim, mostly 1 to 3 m.
+- Turn off [Follow land](#follow-land) first. A bridge crosses a ravine if its ends stand high enough to clear the rock at the rim, mostly 1 to 3 m.
 - The two tracks cross at 30 degrees or more, but not in a freight yard. You can build a bridge over a line in use.
 - Height costs the same energy as a bank. Bridges over lakes are not possible.
 

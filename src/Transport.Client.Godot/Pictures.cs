@@ -8,7 +8,7 @@ using Resource = Transport.Simulation.Resource;
 internal enum Picture
 {
     // Tools and what they build.
-    Track, Signal, BlockSignal, PathSignal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Loop, Circle, Double, Grid, Snap, Land, Higher, Lower, Smooth, SmallBrush, MiddleBrush, LargeBrush,
+    Track, Signal, BlockSignal, PathSignal, Buildings, Yard, Depot, Remove, Undo, Straight, Curved, Free, Beside, Loop, Circle, Double, Grid, Snap, Follow, Land, Higher, Lower, Smooth, SmallBrush, MiddleBrush, LargeBrush,
     // Lists and views.
     Train, View, Left, Right, Map, Home, Plan,
     // Time and the game.
@@ -237,6 +237,12 @@ internal static class Pictures
                 p.Box(p.Ink, at - 1.1f, 1, 2.2f, 26);
                 p.Box(p.Ink, 1, at - 1.1f, 26, 2.2f);
             }
+        }),
+        // Track over a hill.
+        [Picture.Follow] = new(Track, p =>
+        {
+            p.Fill(p.Color(Orange), 2, 26, 6, 23, 10, 16, 14, 13, 18, 16, 22, 23, 26, 26);
+            p.Line(p.Ink, 4, 2, 19, 5, 17, 9, 9.5f, 14, 6, 19, 9.5f, 23, 17, 26, 19);
         }),
         // A magnet with orange tips.
         [Picture.Snap] = new(Track, p =>

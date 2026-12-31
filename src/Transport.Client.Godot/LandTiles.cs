@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using Godot;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Transport.Presentation;
 using Transport.World;
 
@@ -64,8 +65,9 @@ internal sealed class LandTile
 
 internal static class Scenery
 {
-    public static BuiltTrack Of(Transport.Simulation.RailTrack track) => new(track.Path, track.StartHeightMm, track.EndHeightMm);
-    // All track, and the level ground of freight yards. Stretches on bridges are tracks of their own. Stays the same until track, yards or land change.
+    // Each stretch that climbs evenly is a track of its own.
+    public static ImmutableArray<BuiltTrack> Of(Transport.Simulation.RailTrack track) => Divided(track, []);
+    // All track, and the level ground of freight yards. Stretches on bridges are tracks of their own too. Stays the same until track, yards or land change.
     private static (Transport.Simulation.RailMap Map, Relief Land, ImmutableArray<BuiltTrack> All)? known;
     public static ImmutableArray<BuiltTrack> Of(Transport.Simulation.Railway railway)
     {
@@ -73,19 +75,36 @@ internal static class Scenery
         return last.All;
     }
 
+    // The stretches of each track stay the same objects until its bridges change, so that only the land near an edit is drawn again.
+    private static readonly ConditionalWeakTable<Transport.Simulation.RailTrack, Tuple<(long, long)[], ImmutableArray<BuiltTrack>>> divided = [];
+
+    private static ImmutableArray<BuiltTrack> Divided(Transport.Simulation.RailTrack track, IReadOnlyList<(long From, long To)> bridges)
+    {
+        if (bridges.Count == 0 && track.Bends.IsEmpty) return [new(track.Path, track.StartHeightMm, track.EndHeightMm)];
+        var parts = ImmutableArray.CreateBuilder<BuiltTrack>();
+        long done = 0;
+        int bend = 0;
+        void Add(long to, bool bridge)
+        {
+            while (done < to)
+            {
+                while (bend < track.Bends.Length && track.Bends[bend].AtMm <= done) bend++;
+                long next = bend < track.Bends.Length ? Math.Min(to, track.Bends[bend].AtMm) : to;
+                parts.Add(new(track.Path.Part(done, next), track.HeightMm(done), track.HeightMm(next), Bridge: bridge));
+                done = next;
+            }
+        }
+        foreach (var (from, to) in bridges) { Add(from, false); Add(to, true); }
+        Add(track.Path.LengthMm, false);
+        return parts.ToImmutable();
+    }
+
     private static IEnumerable<BuiltTrack> Divided(Transport.Simulation.Railway railway) => railway.Tracks.SelectMany((track, i) =>
         {
-            var bridges = railway.BridgesOf(i);
-            if (bridges.Count == 0) return [Of(track)];
-            var parts = new List<BuiltTrack>();
-            long done = 0;
-            void Add(long to, bool bridge)
-            {
-                if (to > done) parts.Add(new(track.Path.Part(done, to), track.HeightMm(done), track.HeightMm(to), Bridge: bridge));
-                done = Math.Max(done, to);
-            }
-            foreach (var (from, to) in bridges) { Add(from, false); Add(to, true); }
-            Add(track.Path.LengthMm, false);
+            (long, long)[] bridges = [.. railway.BridgesOf(i)];
+            if (divided.TryGetValue(track, out var known) && known.Item1.SequenceEqual(bridges)) return known.Item2;
+            var parts = Divided(track, bridges);
+            divided.AddOrUpdate(track, new(bridges, parts));
             return parts;
         })
         .Concat(railway.Yards.SelectMany(y => y.Ground.Select(line => new BuiltTrack(line, y.HeightMm, y.HeightMm, false))));

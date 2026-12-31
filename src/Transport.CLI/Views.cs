@@ -195,9 +195,9 @@ internal static class Views
     }
 
     // Free track from this place that would repeat the shape of a track that joins there.
-    internal static void Mirrored(Railway railway, BuildPoint from)
+    internal static void Mirrored(Railway railway, BuildPoint from, bool follow)
     {
-        foreach (var p in railway.Mirrored(from)) Console.WriteLine($"mirrored_track length_m={Metres(p.Path!.LengthMm)} joins_end={Joint(p.End)}{Shape(p)}");
+        foreach (var p in railway.Mirrored(from, follow)) Console.WriteLine($"mirrored_track length_m={Metres(p.Path!.LengthMm)} joins_end={Joint(p.End)}{Shape(p)}");
     }
 
     internal static void MirrorsNear(Railway railway, BuildPoint point)
@@ -214,7 +214,7 @@ internal static class Views
         if (railway.Map.Crossings.IsEmpty) Console.WriteLine("crossings=0");
     }
 
-    private static long OnBridge(Railway railway, Proposal p) => p.Path == null ? 0 : railway.BridgesOf(new RailTrack(p.Path, null, null, p.StartHeightMm, p.EndHeightMm)).Sum(b => b.ToMm - b.FromMm);
+    private static long OnBridge(Railway railway, Proposal p) => p.Path == null ? 0 : railway.BridgesOf(p.Laid).Sum(b => b.ToMm - b.FromMm);
 
     internal static void Bridges(Railway railway)
     {
@@ -238,13 +238,16 @@ internal static class Views
 
     // Tightest and widest radius, and where the track begins and ends.
     private static string Shape(Proposal p) => p.Path == null ? "" :
-        $" start={Point(p.Path.PointAt(0))} end={Point(p.Path.PointAt(p.Path.LengthMm))} radius_m={(p.Radii is { } r ? $"{r.Least:F1}-{r.Most:F1}" : "straight")}";
+        $" start={Point(p.Path.PointAt(0))} end={Point(p.Path.PointAt(p.Path.LengthMm))} radius_m={(p.Radii is { } r ? $"{r.Least:F1}-{r.Most:F1}" : "straight")} slope_changes={p.Bends.Length}";
 
     internal static void Tracks(Session s)
     {
         int id = 0;
-        foreach (var (path, start, end, startHeight, endHeight) in s.Railway.Tracks)
-            Console.WriteLine($"track={++id} start={Point(path.PointAt(0))} end={Point(path.PointAt(path.LengthMm))} length_m={Metres(path.LengthMm)} joins_start={Joint(start)} joins_end={Joint(end)} heights_m={Metres(startHeight)},{Metres(endHeight)}");
+        foreach (var track in s.Railway.Tracks)
+        {
+            var (path, start, end, startHeight, endHeight) = track;
+            Console.WriteLine($"track={++id} start={Point(path.PointAt(0))} end={Point(path.PointAt(path.LengthMm))} length_m={Metres(path.LengthMm)} joins_start={Joint(start)} joins_end={Joint(end)} heights_m={Metres(startHeight)},{Metres(endHeight)}{(track.Bends.IsEmpty ? "" : $" slope_changes_m={string.Join(',', track.Bends.Select(b => $"{Metres(b.AtMm)}:{Metres(b.HeightMm)}"))}")}");
+        }
         if (id == 0) Console.WriteLine("tracks=0");
     }
 

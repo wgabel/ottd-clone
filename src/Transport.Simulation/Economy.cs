@@ -95,7 +95,7 @@ public sealed partial class Railway
     private long EarthMm => moved * CornerArea / (EarthPerKilometre / 1000);
 
     // Track says how much energy it will use. Refused track has no earthworks.
-    private Proposal Weigh(Proposal p) => p.Path is null || p.Error != null ? p : p with { EarthworksMm = EarthworksMm(new(p.Path, p.Start, p.End, p.StartHeightMm, p.EndHeightMm)) };
+    private Proposal Weigh(Proposal p) => p.Path is null || p.Error != null ? p : p with { EarthworksMm = EarthworksMm(p.Laid) };
     private Plan Weigh(Plan plan) => plan.Error != null ? plan : plan with { Parts = [.. plan.Parts.Select(Weigh)] };
 
     // Time ------------------------------------------------------------------------------------------------------------

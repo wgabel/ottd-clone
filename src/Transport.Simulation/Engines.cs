@@ -82,8 +82,10 @@ public sealed partial class Railway
         SpeedUm(kind, EngineOf(kind).Tonnes + wagons * (WagonWeight + (full ? WagonLoad : 0)), (int)Math.Round(slope * SlopeSteps));
 
     // Speed on new track of the best engine that the player can buy, with as many full wagons as it pulls well.
-    private long FullTrainUm(double slope) => EngineKinds.Last(Unlocked) is var best ? SpeedUm(best, EngineOf(best).Wagons, true, slope) : 0;
-    public long FullTrainUm(Proposal p) => FullTrainUm(p.Slope);
+    // The slope is measured over its length.
+    private long FullTrainUm(IEnumerable<RailTrack> tracks) => EngineKinds.Last(Unlocked) is var best && EngineOf(best).Wagons is var wagons
+        ? SpeedUm(best, wagons, true, tracks.Select(t => t.SteepestFor((wagons + 1) * Rules.VehicleLength * 1000L)).DefaultIfEmpty().Max()) : 0;
+    public long FullTrainUm(Proposal p) => FullTrainUm(p.Path == null ? [] : [p.Laid]);
     // The slowest of several tracks.
-    public long FullTrainUm(Plan plan) => FullTrainUm(plan.Slope);
+    public long FullTrainUm(Plan plan) => FullTrainUm(plan.Parts.Select(p => p.Laid));
 }

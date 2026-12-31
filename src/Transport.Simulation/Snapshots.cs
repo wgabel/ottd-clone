@@ -52,6 +52,12 @@ public sealed partial class Railway
             var (path, start, end, startHeight, endHeight) = state.Tracks[i];
             // Leaves room for arithmetic with heights anywhere.
             Require(Math.Abs(startHeight) <= int.MaxValue && Math.Abs(endHeight) <= int.MaxValue, name);
+            long before = 0;
+            foreach (var bend in state.Tracks[i].Bends)
+            {
+                Require(bend.AtMm > before && bend.AtMm < path.LengthMm && Math.Abs(bend.HeightMm) <= int.MaxValue, name);
+                before = bend.AtMm;
+            }
             foreach (var (pose, joint, height) in new[] { (path.PointAt(0), start, startHeight), (path.PointAt(path.LengthMm), end, endHeight) })
             {
                 if (joint is { } at)

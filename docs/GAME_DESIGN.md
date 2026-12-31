@@ -89,12 +89,30 @@ Approved by the project owner on 2026-12-25 and implemented.
 - **Green land can be built on and rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. On mountains of medium height that is about 63° at the foot and everything above 290 m. The walls of craters and ravines and the sides of hills on the plain are rock from 30° on. The two always look different.
 - Track may climb. The limit is 20% and is an option of the world. It was 7% until the [land became twice as high](#land-height), then 14%. It may be tuned after playtests.
 - Track lies at most 12 m below the natural land. Up to 12 m above it is a bank, and higher track stands on a [bridge](#bridges). A cutting or bank appears by itself. Removing the track restores the land.
-- An end in open ground lies on the land and a joined end takes the height of the other track. Each piece climbs evenly.
+- An end in open ground lies on the land and a joined end takes the height of the other track. Between its ends track [follows the land](#track-that-follows-the-land) or climbs evenly.
 - Tracks at different heights may lie side by side, or pass over each other on a [bridge](#bridges).
 - Depots stand level. Distance is measured on the map.
 - Mountains can hide track. The player turns the camera.
 
 Later: tunnels. Not decided: rivers.
+
+### Track that follows the land
+
+Approved by the project owner on 2026-12-31 and implemented. Track climbed evenly from end to end before, so it lay on high banks although it may climb steeply.
+
+- **Follow land** is a switch for straight, curved, free and double track, on at the start. Without it a piece climbs evenly, for example for a bridge or a gentle main line.
+- The track has the height of the land every 40 m and climbs evenly in between. It cuts or fills only where the land is steeper than the limit or uneven within those 40 m.
+- An end that joins other track keeps its height. Near a raised end the track leaves the land only as far as it needs to.
+- Less digging costs less [energy](#earthworks), but more ups and downs slow trains. So the player chooses between a cheap line and a fast one.
+- One drawn line stays one track, and undo takes all of it back. Saves keep the heights along it.
+- Not included: track that already lies, loops, circles and track beside other track. The last takes the heights of its neighbour.
+
+These details came up while building it. The owner has not confirmed them yet:
+
+- Where the land is too steep, the track cuts into the top as deep as it fills the foot.
+- Two tracks in a bend climb a little less, because the inner one is shorter.
+- The track goes down into ravines, and rock then stops it.
+- The speed of a full train that new track shows is measured over the length of that train.
 
 ### Bridges
 
@@ -989,18 +1007,18 @@ Approved by the owner on 2026-12-29. It replaced a fixed loss of speed for each 
 | Ends | When the train stops |
 
 - A train goes as fast as its locomotive can pull it: its pull equals the rolling resistance, the slope and the drag of the air.
-- **Trains feel only a third of a slope.** The owner found on 2026-12-30 that they reacted too strongly. This share is an option of the world in percent, `--slope-weight`. 33 is the default, and at 100 a slope pulls as in nature. It will be adjusted after playing.
+- **Trains feel only 15% of a slope.** The owner found on 2026-12-30 that they reacted too strongly and asked for even less on 2026-12-31, when it was a third. This share is an option of the world in percent, `--slope-weight`. 15 is the default, chosen by an agent, and at 100 a slope pulls as in nature. It will be adjusted after playing.
 - The slope is the height difference between front and rear, divided by the length of the train.
 - Downhill a train is at most one and a half times as fast as on level land. An empty train needs up to 260 m to brake there, so signals that are closer together can be passed at red.
 - A train that is too heavy still moves at 1 m/s, so it never gets stuck.
 - Without energy it goes at a quarter of its speed.
 - Speed changes gradually, at the rate the train accelerates.
 
-| Locomotive with its wagons | Full | Empty | Full, 3% uphill |
-| --- | ---: | ---: | ---: |
-| Old steam engine, 3 | 31 km/h | 39 km/h | 20 km/h |
-| Steam engine, 5 | 37 km/h | 49 km/h | 23 km/h |
-| Heavy steam engine, 8 | 43 km/h | 55 km/h | 27 km/h |
+| Locomotive with its wagons | Full | Empty | Full, 5% uphill | Full, 20% uphill |
+| --- | ---: | ---: | ---: | ---: |
+| Old steam engine, 3 | 31 km/h | 39 km/h | 22 km/h | 11 km/h |
+| Steam engine, 5 | 37 km/h | 49 km/h | 25 km/h | 12 km/h |
+| Heavy steam engine, 8 | 43 km/h | 55 km/h | 30 km/h | 14 km/h |
 
 ### Routes
 

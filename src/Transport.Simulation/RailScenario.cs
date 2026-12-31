@@ -59,7 +59,7 @@ public sealed record RailScenario
     public int Acceleration { get; init; } = 50;
     public int Braking { get; init; } = 100;
     // How much of a slope a train feels, in percent. At 100 weight pulls it back as in nature.
-    public int SlopeWeight { get; init; } = 33;
+    public int SlopeWeight { get; init; } = 15;
 
     // Whether places and a city stand on the map. Only then is there energy, which engines, storages and track use.
     public bool Industry { get; init; }

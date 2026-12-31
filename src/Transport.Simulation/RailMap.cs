@@ -6,11 +6,68 @@ namespace Transport.Simulation;
 // Track numbers are zero-based positions in Railway.Tracks. Distances run from the start of the track.
 public readonly record struct TrackPoint(int Track, long AtMm);
 
+// Height of the rails at a distance from the start of a track.
+public readonly record struct HeightPoint(long AtMm, long HeightMm);
+
 // Start and End name the earlier track that this one joins there, or null.
-// Heights are those of the rails at both ends. Between them track climbs evenly.
+// Heights are those of the rails at both ends. Bends are the places between them, in order, where the slope changes. From one of
+// all these places to the next track climbs evenly.
 public sealed record RailTrack(RailPath Path, TrackPoint? Start, TrackPoint? End, long StartHeightMm = 0, long EndHeightMm = 0)
 {
-    public long HeightMm(long at) => StartHeightMm + (long)Math.Round((decimal)(EndHeightMm - StartHeightMm) * at / Path.LengthMm);
+    public ImmutableArray<HeightPoint> Bends { get; init => field = value.IsDefault ? [] : value; } = [];
+
+    public long HeightMm(long at)
+    {
+        HeightPoint from = new(0, StartHeightMm), to = new(Path.LengthMm, EndHeightMm);
+        if (!Bends.IsEmpty)
+        {
+            // The first bend that does not lie before this place.
+            int low = 0, high = Bends.Length;
+            while (low < high)
+            {
+                int middle = (low + high) / 2;
+                if (Bends[middle].AtMm < at) low = middle + 1; else high = middle;
+            }
+            if (low > 0) from = Bends[low - 1];
+            if (low < Bends.Length) to = Bends[low];
+        }
+        return from.HeightMm + (long)Math.Round((decimal)(to.HeightMm - from.HeightMm) * (at - from.AtMm) / (to.AtMm - from.AtMm));
+    }
+
+    // The even slopes from the start to the end.
+    public IEnumerable<(HeightPoint From, HeightPoint To)> Slopes()
+    {
+        var from = new HeightPoint(0, StartHeightMm);
+        foreach (var bend in Bends)
+        {
+            yield return (from, bend);
+            from = bend;
+        }
+        yield return (from, new(Path.LengthMm, EndHeightMm));
+    }
+
+    // In percent, always positive.
+    public double Steepest() => Slopes().Max(s => Math.Abs(s.To.HeightMm - s.From.HeightMm) * 100d / (s.To.AtMm - s.From.AtMm));
+    // The same for a train of this length, whose slope is measured from its front to its rear.
+    public double SteepestFor(long trainMm)
+    {
+        if (Bends.IsEmpty) return Steepest();
+        long mm = Path.LengthMm;
+        if (mm <= trainMm) return Math.Abs(EndHeightMm - StartHeightMm) * 100d / mm;
+        // The most is reached where one end of the train stands on a place where the slope changes.
+        return Slopes().SelectMany(s => new[] { Math.Min(s.From.AtMm, mm - trainMm), Math.Max(0, s.To.AtMm - trainMm) }).Max(at => Math.Abs(HeightMm(at + trainMm) - HeightMm(at))) * 100d / trainMm;
+    }
+    public long HighestMm() => Bends.Select(b => b.HeightMm).Append(StartHeightMm).Append(EndHeightMm).Max();
+    public long LowestMm() => Bends.Select(b => b.HeightMm).Append(StartHeightMm).Append(EndHeightMm).Min();
+
+    // A stretch of this track, which joins nothing.
+    public RailTrack Part(long from, long to) => new(Path.Part(from, to), null, null, HeightMm(from), HeightMm(to))
+        { Bends = [.. Bends.Where(b => b.AtMm > from && b.AtMm < to).Select(b => b with { AtMm = b.AtMm - from })] };
+    // The same track laid from its end, which joins nothing.
+    public RailTrack Reversed() => new(Path.Reversed(), null, null, EndHeightMm, StartHeightMm) { Bends = [.. Bends.Reverse().Select(b => b with { AtMm = Path.LengthMm - b.AtMm })] };
+    // Another shape beside this one with the same heights. Places on the inside of a bend are closer together.
+    public RailTrack Along(RailPath path) => new(path, null, null, StartHeightMm, EndHeightMm)
+        { Bends = [.. Bends.Select(b => b with { AtMm = (long)Math.Round((decimal)b.AtMm * path.LengthMm / Path.LengthMm) })] };
 }
 
 // Which way trains may pass, relative to the direction in which the track was built.
@@ -225,7 +282,7 @@ public sealed class RailMap
                 if (yard.Holds(p.X, p.Y)) continue;
                 return way.Count == 1 && i == 0 ? null : (way, "Track must leave the yard at the other end");
             }
-            if (Math.Max(Math.Abs(track.HeightMm(piece.FromMm) - yard.HeightMm), Math.Abs(track.HeightMm(piece.ToMm) - yard.HeightMm)) > Yard.LevelMm)
+            if (new[] { track.HeightMm(piece.FromMm), track.HeightMm(piece.ToMm) }.Concat(track.Bends.Where(b => b.AtMm > piece.FromMm && b.AtMm < piece.ToMm).Select(b => b.HeightMm)).Any(h => Math.Abs(h - yard.HeightMm) > Yard.LevelMm))
                 return (way, "Track must lie on the ground of the yard");
             var (node, after) = FarEnd(state);
             if (to.Contains(node)) return (way, null);

@@ -88,12 +88,12 @@ public sealed partial class Railway
         foreach (var (path, start, end, low, top) in new[] { (there, guide.At, far, near, high), (back, far, guide.At, high, near) })
         {
             long cut = 0, fill = 0;
-            error ??= Obstacle(path, start, end, low, top) ?? Terrain(new(path, null, null, low, top), out cut, out fill);
+            error ??= Obstacle(new(path, start, end, low, top)) ?? Terrain(new(path, null, null, low, top), out cut, out fill);
             // The second half joins the first one, which will be the latest track by then.
             parts.Add(parts.Count == 0 ? new(path, start, end, null, low, top, cut, fill) :
                 new(path, start ?? new(Tracks.Length, there.LengthMm), end ?? new(Tracks.Length, 0), null, low, top, cut, fill));
         }
-        return Weigh(new Plan([.. parts], error ?? Meet(BlocksReached([(there, near, high), (back, high, near)], guide.At, far))));
+        return Weigh(new Plan([.. parts], error ?? Meet(BlocksReached([new(there, null, null, near, high), new(back, null, null, high, near)], guide.At, far))));
     }
 
     // Return an explanation if nothing was placed.

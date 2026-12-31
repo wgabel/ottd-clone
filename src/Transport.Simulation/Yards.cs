@@ -208,7 +208,7 @@ public sealed partial class Railway
         foreach (var p in plan)
         {
             if (!p.Valid) return ([], null, Map);
-            added.Add(new(p.Path!, p.Start, p.End, p.StartHeightMm, p.EndHeightMm));
+            added.Add(p.Laid);
         }
         // Half of the diagonal of a yard, measured from the middle of all of it.
         double reach = double.Hypot(Yard.Length, Yard.Width) / 2;

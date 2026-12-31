@@ -1,0 +1,20 @@
+# Track that follows the land beside track with one even slope. The hill is made with the brush. Without the complete game earth costs nothing.
+world create --seed 12345 --mountains flat --craters none --hills none --lakes none
+
+# A hill of a few metres in the middle of the line.
+land higher 0 0 120
+land higher 0 0 120
+land higher 0 0 120
+land higher 0 0 120
+land higher 0 0 120
+land higher 0 0 120
+land show 0 0
+
+# One even slope cuts through the hill, and track that follows the land climbs over it.
+track preview straight -200 0 200 0
+track preview straight -200 0 200 0 --follow
+track straight -200 0 200 0 --follow
+track list
+
+# The whole line is one track, so one step takes it back.
+track undo

@@ -32,7 +32,7 @@ internal partial class PlanView : Node2D
         if (!ReferenceEquals(map, railway.Map))
         {
             map = railway.Map;
-            tracks = [.. railway.Tracks.Select(t => BuildOverlay.Line(Scenery.Of(t), 0, t.Path.LengthMm, CurveStepMm)).Where(l => l.Length > 1).Select(l => (l, Around(l)))];
+            tracks = [.. railway.Tracks.Select(t => BuildOverlay.Line(t, 0, t.Path.LengthMm, CurveStepMm)).Where(l => l.Length > 1).Select(l => (l, Around(l)))];
             this.trains = [];
             claims.Clear();
         }
@@ -58,7 +58,7 @@ internal partial class PlanView : Node2D
         var points = new List<Vector3>();
         foreach (var leg in railway.ClaimedAhead(id))
         {
-            var line = BuildOverlay.Line(Scenery.Of(railway.Tracks[leg.Track]), Math.Min(leg.FromMm, leg.ToMm), Math.Max(leg.FromMm, leg.ToMm), CurveStepMm);
+            var line = BuildOverlay.Line(railway.Tracks[leg.Track], Math.Min(leg.FromMm, leg.ToMm), Math.Max(leg.FromMm, leg.ToMm), CurveStepMm);
             if (leg.FromMm > leg.ToMm) Array.Reverse(line);
             points.AddRange(points.Count == 0 ? line : line.Skip(1));
         }
