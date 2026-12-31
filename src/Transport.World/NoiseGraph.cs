@@ -78,6 +78,8 @@ public sealed class NoiseGraph
                 case "noise":
                     return Source.Of(Text("kind"), p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("octaves").GetInt32(), 1, MostOctaves),
                         new(Number("scale"), Number("persistence"), Number("lacunarity"), Number("ox"), Number("oy")));
+                case "one" when Text("how") == "norm":
+                    return new Normal(Input(node, 0));
                 case "one" when Text("how") == "share":
                     return new Lowest(Input(node, 0), Number("by"));
                 case "one":
@@ -139,6 +141,34 @@ public sealed class NoiseGraph
     private sealed record Changed(Node? From, Func<double, double> How) : Node
     {
         public override double At(double x, double y) => From == null ? 0 : Safe(How(From.At(x, y)));
+    }
+
+    // The lowest value of the map of the lab becomes 0 and its highest 1. Places outside of that map can be lower or higher and are cut off.
+    private sealed record Normal(Node? From) : Node
+    {
+        private const int Side = 256;
+        private const double Wide = 8192;
+        private readonly Lazy<(double Low, double High)> ends = new(() => Measure(From));
+
+        public override double At(double x, double y)
+        {
+            if (From == null) return 0;
+            var (low, high) = ends.Value;
+            return high > low ? Safe(Math.Clamp((From.At(x, y) - low) / (high - low), 0, 1)) : 0;
+        }
+
+        private static (double, double) Measure(Node? from)
+        {
+            double low = double.PositiveInfinity, high = double.NegativeInfinity;
+            for (var row = 0; row < Side; row++)
+                for (var column = 0; column < Side; column++)
+                {
+                    var value = from?.At(((column + .5) / Side - .5) * Wide, ((row + .5) / Side - .5) * Wide) ?? 0;
+                    low = Math.Min(low, value);
+                    high = Math.Max(high, value);
+                }
+            return (low, high);
+        }
     }
 
     // The lowest part of the map becomes 0, and the rest is as high as it lies above that. The map is the one of the lab, so places outside of it

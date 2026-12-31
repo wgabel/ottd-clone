@@ -123,7 +123,7 @@ function engine(){
       if(p.kind=='today'){a[k]=today(p.seed,x,y)/1000;continue}
       let sum=0,high=1,w=p.scale;for(let o=0;o<p.octaves;o++){sum+=f(keys[o],x/w,y/w,o,p.seed)*high;high*=p.persistence;w/=p.lacunarity}a[k]=sum}
     return a}
-  const one={abs:v=>Math.abs(v),invert:v=>-v,times:(v,b)=>v*b,plus:(v,b)=>v+b,power:(v,b)=>Math.sign(v)*Math.abs(v)**b,cut:(v,b,to)=>v<b?to:v,step:(v,from,to)=>from==to?+(v>=from):step((v-from)/(to-from)),share:(v,level)=>Math.max(0,v-level),
+  const one={abs:v=>Math.abs(v),invert:v=>-v,times:(v,b)=>v*b,plus:(v,b)=>v+b,power:(v,b)=>Math.sign(v)*Math.abs(v)**b,cut:(v,b,to)=>v<b?to:v,step:(v,from,to)=>from==to?+(v>=from):step((v-from)/(to-from)),norm:(v,low,high)=>high>low?Math.min(1,Math.max(0,(v-low)/(high-low))):0,share:(v,level)=>Math.max(0,v-level),
     root:v=>Math.sign(v)*Math.sqrt(Math.abs(v)),sine:(v,b)=>Math.sin(2*Math.PI*v*b),cosine:(v,b)=>Math.cos(2*Math.PI*v*b),tangent:(v,b)=>Math.tan(2*Math.PI*v*b),
     asin:v=>Math.asin(Math.min(1,Math.max(-1,v)))*2/Math.PI,atan:(v,b)=>Math.atan(v*b)*2/Math.PI,exp:(v,b)=>Math.exp(v*b),over:(v,b)=>b/v,floor:(v,b)=>Math.floor(v/b)*b,rest:(v,b)=>v-Math.floor(v/b)*b};
   const two={add:(a,b)=>a+b,sub:(a,b)=>a-b,mul:(a,b)=>a*b,max:Math.max,min:Math.min,diff:(a,b)=>Math.abs(a-b),mix:(a,b)=>b,
@@ -132,6 +132,8 @@ function engine(){
   const safe=v=>Math.abs(v)<3e38?v:0;
   // The value that so many percent of the map lie below. It is always measured on the same points of the whole map, 64 m apart, so that it does not
   // change with the resolution of a node.
+  // The lowest and the highest value of the map.
+  const ends=a=>{let low=1/0,high=-1/0;for(const v of a){if(v<low)low=v;if(v>high)high=v}return[low,high]};
   const lowest=(a,percent)=>{const all=a.slice().sort(),at=Math.min(1,Math.max(0,percent/100))*(all.length-1),i=Math.floor(at);return all[i]+((all[i+1]??all[i])-all[i])*(at-i)};
   // Land as the sun lights it from one of eight sides, 45 degrees high. 0 is dark, and level land is 0.71. Places are always a square grid here.
   const sun={n:[0,-1],ne:[D,-D],e:[1,0],se:[D,D],s:[0,1],sw:[-D,D],w:[-1,0],nw:[-D,-D]};
@@ -149,7 +151,7 @@ function engine(){
     const name=n=>{if(!n)return'';let t=names.get(n.id);if(!t){const own=JSON.stringify([n.type,n.p,n.in.map(i=>name(all.get(i)))]);if(!(t=short.get(own)))short.set(own,t='#'+short.size);names.set(n.id,t)}return t};
     const run=(n,at)=>keep(at.key+name(n),()=>{const[a,b]=n.in.map(i=>all.get(i)),p=n.p,zero=()=>new Float32Array(at.x.length);
       if(n.type=='noise')return noise(p,at);
-      if(n.type=='one'){if(!a)return zero();const f=one[p.how],by=p.how=='share'?lowest(run(a,square(128)),p.by):p.by;return run(a,at).map(v=>safe(f(v,by,p.to)))}
+      if(n.type=='one'){if(!a)return zero();const f=one[p.how],[by,to]=p.how=='share'?[lowest(run(a,square(128)),p.by)]:p.how=='norm'?ends(run(a,square(256))):[p.by,p.to];return run(a,at).map(v=>safe(f(v,by,to)))}
       if(n.type=='two'){if(!a||!b)return a||b?run(a||b,at).slice():zero();const u=run(a,at),v=run(b,at),f=two[p.how];return u.map((x,i)=>safe(x+(f(x,v[i])-x)*p.amount))}
       if(n.type=='bend'){if(!a)return zero();if(!b)return run(a,at).slice();
         // The second noise moves the places where the first one is read. Another sample of it moves them the other way.
@@ -198,7 +200,7 @@ function engine(){
 const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),copy=o=>JSON.parse(JSON.stringify(o));
 const WIDE=8192,kinds={perlin:'Perlin',simplex:'Simplex',value:'Value',cells:'Cells (Worley)',edges:'Cell edges (Worley)',today:"Today's land"};
 // How long the slider is, and the value it starts with.
-const one={abs:['ABS'],invert:['Invert (× −1)'],times:['Multiply by number',-5,5,2],plus:['Add number',-1,1,.2],power:['Power',.1,6,2],cut:['Cut below',-1,1,0],step:['Smooth step',-1,1,0,.5],share:['Lowest share',0,100,5],
+const one={norm:['Normalize (0 to 1)'],abs:['ABS'],invert:['Invert (× −1)'],times:['Multiply by number',-5,5,2],plus:['Add number',-1,1,.2],power:['Power',.1,6,2],cut:['Cut below',-1,1,0],step:['Smooth step',-1,1,0,.5],share:['Lowest share',0,100,5],
   root:['Square root'],sine:['Sine',.1,20,2],cosine:['Cosine',.1,20,2],tangent:['Tangent',.1,5,.3],asin:['Arcsine'],atan:['Arctangent',.1,20,3],exp:['Exponential',-10,10,2],over:['Number ÷ noise',-1,1,.1],floor:['Round down to steps',.01,1,.1],rest:['Remainder',.01,1,.1]};
 const two={add:'Add',sub:'Subtract (A − B)',mul:'Multiply',max:'Keep higher',min:'Keep lower',diff:'Difference',mix:'Mix',div:'Divide (A ÷ B)',pow:'Power (A to the B)',rest:'Remainder of A ÷ B',hypot:'Length √(A² + B²)',angle:'Angle of A and B'};
 const lights={nw:'Light from top left',n:'Light from top',ne:'Light from top right',e:'Light from right',se:'Light from bottom right',s:'Light from bottom',sw:'Light from bottom left',w:'Light from left'};
