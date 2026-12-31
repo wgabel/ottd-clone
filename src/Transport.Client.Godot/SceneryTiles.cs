@@ -23,7 +23,7 @@ internal partial class SceneryTiles : Node3D
     private const int Bed = 0, Sleeper = 1, Rail = 2, Pine = 3, Leafy = Pine + Pines, Dead = Leafy + Leaves, Grass = Dead + 1, Fern = Grass + Grasses, Rock = Fern + 1,
         Flower = Rock + 1, Tuft = Flower + Flowers, Rubble = Tuft + Tufts, Reeds = Rubble + Rubbles, WaterReeds = Reeds + ReedKinds, Iris = WaterReeds + ReedKinds, Lily = Iris + 1, Built = Lily + LilyKinds;
     // Last come the buildings around places, in the order of Building, and the rocks of ravines, in the order of CliffPart.
-    private static readonly int Cliff = Built + Enum.GetValues<Building>().Length, Deck = Cliff + Enum.GetValues<CliffPart>().Length, Pillar = Deck + 1, Kinds = Pillar + 1;
+    private static readonly int Cliff = Built + Enum.GetValues<Building>().Length, Deck = Cliff + Enum.GetValues<CliffPart>().Length, Pillar = Deck + 1, Towns = Pillar + 1, Kinds = Towns + TownModels.Count;
     private sealed record Content(float[][] Batches, int Trees, LandTile Land)
     {
         public int Extras => Batches[Flower..Reeds].Sum(b => b.Length) / Batch.Stride;
@@ -132,7 +132,9 @@ internal partial class SceneryTiles : Node3D
             Each(LilyKinds, i => Make(Models.Lilies(p, i), Lakeside, false) with { Patch = true }),
             Enum.GetValues<Building>().Select(b => Make(ActorModels.Outskirt(p, b), 330, true)),
             Cliffs.Rocks().Select(rock => new Piece(rock, null, float.PositiveInfinity, true)),
-            Each(1, _ => Make(Models.Deck(p), 500, true)), Each(1, _ => Make(Models.Pillar(p), 500, true))
+            Each(1, _ => Make(Models.Deck(p), 500, true)), Each(1, _ => Make(Models.Pillar(p), 500, true)),
+            // The buildings of the city, in the order of TownModels.cs.
+            TownModels.Drawings(p).Select(s => Make(s, 330, true))
         ];
         return all.SelectMany(kind => kind);
     }
@@ -199,7 +201,7 @@ internal partial class SceneryTiles : Node3D
     // Says what should be visible, and what of it is in the picture and not only throws shadows into it. Keeps every tile whose content is still right.
     public void Aim(uint seed, bool pineForest, Relief land, LandShape shape, ImmutableArray<BuiltTrack> paths, Surroundings around, Rect2 view, Rect2 seen, bool wait, GullyRecipe? carving = null)
     {
-        Ground.Aim(seed, land, shape, around.Roads, seen, wait);
+        Ground.Aim(seed, land, shape, around.Roads, around.Town, seen, wait);
         picture = new(seen.Position / Size, seen.Size / Size);
         if (Asked is { } far)
         {
@@ -384,6 +386,14 @@ internal partial class SceneryTiles : Node3D
             var (sin, cos) = plot.Between ? Math.SinCos(plot.Turn) : (0, 0);
             float shade = plot.Between ? 1 : 0.86f + plot.Tint / 255f * 0.24f;
             batches[Built + (int)plot.Building].Add(new(new Basis(Vector3.Up, (float)plot.Turn), new((float)plot.X, Height(plot.X + 3 * sin, plot.Y + 3 * cos), (float)plot.Y)), new(shade, shade, shade));
+        }
+        foreach (var b in snapshot.Places.Town.Buildings)
+        {
+            if (b.X < bounds.Left || b.X >= bounds.Right || b.Y < bounds.Bottom || b.Y >= bounds.Top || !b.Stands(snapshot.Built, land)) continue;
+            if (b.Kind == TownKind.Yard)
+                batches[Built + (int)b.Goods].Add(new Transform3D(new Basis(Vector3.Up, (float)b.Turn).Scaled(Vector3.One * (float)(b.Width / TownBuilding.GoodsWidth)), new((float)b.X, Height(b.X, b.Y), (float)b.Y)), Colors.White);
+            else if (b.Kind != TownKind.Tree) TownModels.Add(b, Height(b.X, b.Y), (model, pose, shade) => batches[Towns + model].Add(pose, new(shade, shade, shade)));
+            else batches[Leafy + b.Tint % Leaves].Add(Upright(b.X, b.Y, b.Height, b.Tint), new(0.95f, 0.95f, 0.95f));
         }
         foreach (var rock in shaped.Cliffs.Rocks(bounds))
         {

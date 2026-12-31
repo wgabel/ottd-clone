@@ -12,23 +12,12 @@ internal sealed class ActorModels
 {
     private const string Dark = Models.Dark, Glow = Models.Glow, Hot = "ff9c40", Molten = "e8803a", Straw = "d9b25a", Straw2 = "c79c48", Slag = "3f3740", Coal = "2f2d38", Ore = "8a4e38";
 
-    // The houses of a city in the order in which they are built. A village has none of them.
-    private static readonly (float X, float Z, float W, float H, float D)[] Houses =
-    [
-        (-22, -14, 14, 30, 12), (24, 3, 14, 24, 13), (-10, 24, 18, 14, 11), (-4, -22, 16, 20, 11), (-25, 6, 12, 16, 14), (16, -18, 12, 36, 12), (13, 23, 13, 28, 12),
-        (-10.5f, -9, 7, 12, 9), (11, 10, 8, 15, 8), (-12, 9, 8, 20, 10), (10, -5, 7, 11, 9), (27, -13, 8, 17, 8), (1.5f, 14, 8, 10, 6), (26, 16, 8, 21, 8)
-    ];
-    // After this many steps a city looks the same.
-    public const int CityLooks = 10;
-    private static int Homes(int size) => size == 0 ? 0 : Math.Min(Houses.Length, 2 + size * 4 / 3);
-
     // Fields, also painted on the ground.
     public static readonly Rect2 Wheat = new(-11, 5, 38, 22), Greens = new(-33, 6, 17, 17);
 
-    // The tops of chimneys that smoke. Works always make a little. A city has one more every other step.
-    public static IEnumerable<Vector3> Chimneys(ActorKind kind, int size) => kind switch
+    // The tops of chimneys that smoke. Works always make a little. Those of the city are in TownPlan.cs.
+    public static IEnumerable<Vector3> Chimneys(ActorKind kind) => kind switch
     {
-        ActorKind.City => Houses.Take((Math.Min(size, CityLooks) + 1) / 2).Select(h => new Vector3(h.X + h.W * 0.2f, h.H + 4.2f, h.Z - h.D * 0.15f)),
         ActorKind.CoalMine => [new(29, 23.5f, -21)],
         ActorKind.IronMine => [new(-30, 21.5f, -9)],
         ActorKind.Steelworks => [new(-33, 39.5f, -12), new(-33.5f, 33.5f, -1)],
@@ -44,7 +33,7 @@ internal sealed class ActorModels
 
     private ActorModels(Palette palette, int seed) => (p, s) = (palette, new(seed) { Wobble = 0.12f, Own = palette.Footing });
 
-    public static (ArrayMesh Near, ArrayMesh Far) Draw(Palette palette, ActorKind kind, int size = 0)
+    public static (ArrayMesh Near, ArrayMesh Far) Draw(Palette palette, ActorKind kind)
     {
         var m = new ActorModels(palette, 60 + (int)kind);
         switch (kind)
@@ -52,7 +41,7 @@ internal sealed class ActorModels
             case ActorKind.CoalMine: m.CoalMine(); break;
             case ActorKind.IronMine: m.IronMine(); break;
             case ActorKind.Steelworks: m.Steelworks(); break;
-            case ActorKind.City: m.City(size); break;
+            case ActorKind.City: m.City(); break;
             case ActorKind.Farm: m.Farm(); break;
             case ActorKind.Sawmill: m.Sawmill(); break;
             case ActorKind.Quarry: m.Quarry(); break;
@@ -207,30 +196,22 @@ internal sealed class ActorModels
         Boulders(8, p.Rock);
     }
 
-    // Blocks of flats around a water tower that carries huts of its own. Awnings and huts fill the gaps. Each step of
-    // growth adds a block, more huts and more lit windows.
-    private void City(int size)
+    // The middle of a village: a water tower that carries huts of its own, with awnings and huts around it. A city of 800
+    // people has towers here instead, see TownPlan.cs.
+    private void City()
     {
-        int grown = Math.Min(size, CityLooks);
-        for (int i = 0; i < Homes(size); i++)
-        {
-            // Every house keeps its color, its lamps and its damage while the city grows.
-            var own = new Random(100 + i);
-            var (x, z, w, h, d) = Houses[i];
-            Block(x, z, w, h, d, new[] { p.Footing, p.Concrete[3], p.Brick, p.Concrete[2] }[own.Next(4)], own, 0.08 + 0.045 * grown);
-        }
         WaterTower(0, 2);
-        // A free place for each hut. All houses of a grown city count, so that none has to move.
+        // A free place for each hut.
         var random = new Random(9);
         var taken = new List<Vector2>();
-        int huts = 26 + 2 * grown;
+        const int huts = 26;
         for (int tries = 0; tries < 4000 && taken.Count < huts; tries++)
         {
             float a = random.NextSingle() * Mathf.Tau, r = 9 + 28 * random.NextSingle();
             Vector2 at = new(MathF.Cos(a) * r, MathF.Sin(a) * r);
             // Streets stay open, see ActorGround.cs.
             if (Math.Abs(at.X) > 20 && Math.Abs(at.Y + 4) < 4.5f) continue;
-            if (taken.Any(t => t.DistanceTo(at) < 4.9f) || Houses.Any(h => Math.Abs(at.X - h.X) < h.W / 2 + 3 && Math.Abs(at.Y - h.Z) < h.D / 2 + 3)) continue;
+            if (taken.Any(t => t.DistanceTo(at) < 4.9f)) continue;
             float turn = random.NextSingle() < 0.5f ? 0 : Mathf.Pi / 2;
             turn += random.NextSingle() * 0.4f - 0.2f;
             if (taken.Count % 5 < 3) Awning(at.X, at.Y, turn); else Shack(at.X, at.Y, turn);

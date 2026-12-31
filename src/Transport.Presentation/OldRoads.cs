@@ -4,9 +4,12 @@ using Transport.World;
 namespace Transport.Presentation;
 
 // A few metres of old road that can still be seen, with its condition at both ends from 0 to 1. Start is how many metres of the
-// road lie before it, and Rest how many lie after it.
-public readonly record struct RoadPiece(double X1, double Y1, double X2, double Y2, double From, double To, double Start, double Rest)
+// road lie before it, and Rest how many lie after it. Half is half of its
+// width in metres. Narrower ones than a road are streets of the city without a line.
+public readonly record struct RoadPiece(double X1, double Y1, double X2, double Y2, double From, double To, double Start, double Rest, double Half = Road.Width / 2d)
 {
+    // How much closer to the middle everything of a street is than of a road.
+    public double Narrower => Road.Width / 2d - Half;
     // How far away a place is, the condition there and how far along the piece it lies, from 0 to 1.
     public (double Distance, double Condition, double Along) At(double x, double y)
     {
@@ -71,7 +74,7 @@ public static class OldRoads
         foreach (var r in roads)
         {
             if (Math.Min(r.X1, r.X2) - radius > x || Math.Max(r.X1, r.X2) + radius < x || Math.Min(r.Y1, r.Y2) - radius > y || Math.Max(r.Y1, r.Y2) + radius < y) continue;
-            if (r.At(x, y).Distance < radius) return true;
+            if (r.At(x, y).Distance < radius - r.Narrower) return true;
         }
         return false;
     }
@@ -93,12 +96,13 @@ public static class OldRoads
                 {
                     double over = left + (i + 0.5) * pitch, top = bottom + (j + 0.5) * pitch;
                     var (distance, condition, t) = r.At(over, top);
+                    distance += r.Narrower;
                     int at = (j * side + i) * 4;
                     byte near = (byte)Math.Clamp((1 - distance / Reach) * 255 + 0.5, 0, 255);
                     if (near <= data[at]) continue;
                     double length = double.Hypot(r.X2 - r.X1, r.Y2 - r.Y1), along = r.Start + length * t, end = Math.Min(along, r.Rest + length * (1 - t));
                     double across = (r.X2 - r.X1) * (top - r.Y1) - (r.Y2 - r.Y1) * (over - r.X1) > 0 ? distance : -distance;
-                    double line = Math.Clamp((end - Junction) / 4, 0, 1) * (1 - 2 * Math.Abs(along / Dash - Math.Round(along / Dash)));
+                    double line = r.Narrower > 0 ? 0 : Math.Clamp((end - Junction) / 4, 0, 1) * (1 - 2 * Math.Abs(along / Dash - Math.Round(along / Dash)));
                     (data[at], data[at + 1]) = (near, (byte)(condition * 255 + 0.5));
                     (data[at + 2], data[at + 3]) = ((byte)((Math.Clamp(across / Beside, -1, 1) + 1) * 127.5 + 0.5), (byte)(line * 255 + 0.5));
                 }

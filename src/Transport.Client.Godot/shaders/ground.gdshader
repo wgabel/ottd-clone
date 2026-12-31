@@ -489,6 +489,18 @@ vec3 stones(vec3 c, vec2 p, float much) {
 	return gap > size - 0.09 || way.y > 0.12 ? mix(c * tone_shade, tone_deep, 0.35) : c;
 }
 
+// How much the city has trodden down the ground, see Town.cs. Green is the part with the dirt of factories.
+uniform sampler2D town : repeat_disable, filter_linear;
+
+vec3 trodden(vec3 c, vec2 spot, vec2 p) {
+	vec2 much = textureLod(town, on_sheet(spot), 0.0).rg;
+	if (much.r <= 0.02) return c;
+	float broad = noise(p * 0.07 + 171.0), fine = noise(p * 0.6 + 181.0);
+	vec3 yard = mix(mix(earth[2], stone[2], 0.55), mix(earth[3], stone[3], 0.5), broad), dirt = mix(earth[1], stone[1], 0.35 + 0.3 * broad);
+	float cover = smoothstep(0.25, 0.75, much.r + (broad - 0.5) * 0.35 + (fine - 0.5) * 0.25);
+	return mix(c, mix(yard, dirt, smoothstep(0.3, 0.8, much.g)) * (0.93 + 0.14 * fine), cover * 0.88);
+}
+
 // What is left of a road: broken plates of asphalt with a worn line, dust that drifted over them, and shoulders of dust and rubble.
 // Everything is paint. The worse the condition, the fewer plates and the more the land shows through, until nothing is left. Wide
 // views keep a faint line, so that track stands out.
@@ -801,7 +813,7 @@ void fragment() {
 	else c = patched(at.xz, p, p + (d.rg - 0.5) * 2.0 * reach, d, metres, calm, lean, high, much);
 	if (!tiled && !dug && at.y != 0.0) c = mix(sloped(c, p, n, crater > 0.5 ? min(k, 0.8) : k, d.b, metres), c, calm * 0.4);
 	if (dents != 0 && !rock && !dug) c = dented(c, at.xz, p, d, metres);
-	if (!rock && !dug) c = old_road(worn(c, at.xz, p, d, plain, metres), at.xz, p, d, plain, metres);
+	if (!rock && !dug) c = old_road(worn(trodden(c, at.xz, p), at.xz, p, d, plain, metres), at.xz, p, d, plain, metres);
 	if (burnt > 0.0 && !rock && !dug) c = scorched(c, p, d, plain, metres);
 	if (!rock && !dug && level > -0.24) c = tiled ? clear_lake(c, p, inside, metres, TIME) : lake(c, p, d, inside, metres, much, TIME);
 	if (show_map == 1) {

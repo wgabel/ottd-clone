@@ -141,5 +141,6 @@ public sealed class CityFields
         free[cell] = open;
         return open;
     }
-    private bool Open(double x, double y) => land.At(x, y).Usable && !others.Any(g => g.Holds(x, y));
+    // Whether the city can build at a place.
+    public bool Open(double x, double y) => land.At(x, y).Usable && !others.Any(g => g.Holds(x, y));
 }

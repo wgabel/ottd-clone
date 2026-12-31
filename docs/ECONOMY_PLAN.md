@@ -114,7 +114,7 @@ Tried in the lab:
 
 ## Step 3: land of the city
 
-**Partly built on 2026-12-30** as the [land of the city](GAME_DESIGN.md#land-of-the-city): small fields, districts and parks, without any effect on goods or track. It replaces the numbers of the lab for fields.
+**Partly built on 2026-12-30** as the [land of the city](GAME_DESIGN.md#land-of-the-city): small fields, districts and parks, without any effect on goods or track. Their buildings, streets and villages followed on 2026-12-31 and nobody has seen them in the game yet. It replaces the numbers of the lab for fields.
 
 Decided by the owner:
 

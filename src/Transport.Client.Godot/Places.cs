@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using Transport.Presentation;
 using Transport.Simulation;
@@ -15,11 +16,14 @@ internal partial class Places : Node3D
     public const float Narrow = 900;
     private static readonly Color Calm = new("fff4cd"), Chosen = new("ffffff");
     private static readonly int Kinds = Enum.GetValues<ActorKind>().Length;
-    // One picture for each kind of place, then smoke, then the city after each step of its growth.
-    private readonly (ArrayMesh Near, ArrayMesh Far)[] meshes = new (ArrayMesh, ArrayMesh)[Kinds + 1 + ActorModels.CityLooks];
+    // One picture for each kind of place, then smoke. A city that has outgrown its village has none, see TownPlan.cs.
+    private readonly (ArrayMesh Near, ArrayMesh Far)[] meshes = new (ArrayMesh, ArrayMesh)[Kinds + 2];
     private readonly YardModels freight;
     private Palette palette;
     private readonly List<(Vector3 Top, float Phase)> chimneys = [];
+    // Those of the city, with what they were found from.
+    private readonly List<(Vector3 Top, float Phase)> stacks = [];
+    private (Town? Town, Relief? Land, ImmutableArray<BuiltTrack> Built) stood;
     private float smoke;
     private readonly MultiMeshInstance3D[] nodes;
     private readonly List<Label3D> actorNames = [], yardNames = [];
@@ -34,7 +38,7 @@ internal partial class Places : Node3D
     public bool Picking { get; set; }
     public bool Faded { get; set; }
     public int Actors => actors.Count;
-    public int Smoking => chimneys.Count;
+    public int Smoking => chimneys.Count + stacks.Count;
     public int Yards => yardNames.Count(n => n.Visible);
 
     public Places(Palette palette)
@@ -56,10 +60,11 @@ internal partial class Places : Node3D
     }
 
     // Draws what the places of a world look like before it is shown, one look for each step of the result.
-    public IEnumerable<object?> Prepare(Industry industry) { foreach (int look in industry.Actors.Select(a => LookOf(a, industry.SizeOf(a))).Distinct()) { Need(look); yield return null; } }
+    public IEnumerable<object?> Prepare(Railway railway) { foreach (int look in railway.Industry.Actors.Select(a => LookOf(a, railway)).Distinct()) { Need(look); yield return null; } }
 
-    private static int LookOf(ActorState a, int size) => size == 0 ? (int)a.Kind : Kinds + Math.Min(size, ActorModels.CityLooks);
-    private void Need(int look) { if (meshes[look].Near == null) meshes[look] = look < Kinds ? ActorModels.Draw(palette, (ActorKind)look) : ActorModels.Draw(palette, ActorKind.City, look - Kinds); }
+    private const int Grown = -1;
+    private static int LookOf(ActorState a, Railway railway) => a.Kind == ActorKind.City && railway.Industry.City is { } city && city.People / 1000 >= TownPlan.Grown ? Grown : (int)a.Kind;
+    private void Need(int look) { if (look != Grown && meshes[look].Near == null) meshes[look] = ActorModels.Draw(palette, (ActorKind)look); }
 
     // Smoke rises and drifts away. It is only a picture and follows no clock of the game.
     public override void _Process(double delta)
@@ -68,13 +73,23 @@ internal partial class Places : Node3D
         const int lumps = 5;
         var poses = new List<Transform3D>();
         if (narrow)
-            foreach (var (top, phase) in chimneys)
+            foreach (var (top, phase) in chimneys.Concat(stacks))
                 for (int i = 0; i < lumps; i++)
                 {
                     float age = (smoke + phase + (float)i / lumps) % 1, wide = 1.2f + 4.2f * age * (age > 0.8f ? (1 - age) * 5 : 1);
                     poses.Add(new(new Basis(Vector3.Up, i * 1.3f + phase * 6).Scaled(new(wide, wide * 0.8f, wide)), top + new Vector3(age * age * 9, age * 14, age * 4)));
                 }
         TrainModels.Show(nodes[Kinds], poses);
+    }
+
+    // Finds the chimneys of the city that smoke.
+    public void Smoke(Town town, Relief land, ImmutableArray<BuiltTrack> built)
+    {
+        if (ReferenceEquals(stood.Town, town) && ReferenceEquals(stood.Land, land) && stood.Built == built) return;
+        stood = (town, land, built);
+        stacks.Clear();
+        foreach (var b in town.Buildings)
+            if (b.Kind == TownKind.Stack && b.Stands(built, land)) stacks.Add((new((float)b.X, (float)land.At(b.X, b.Y).Height + TownModels.Smoke(b), (float)b.Y), b.Tint / 255f));
     }
 
     public void Wear(Palette palette)
@@ -105,9 +120,9 @@ internal partial class Places : Node3D
         RegionLines.Display(railway.Cells);
         int Size(ActorState a) => railway.Industry.SizeOf(a);
         // The city grows.
-        if (!ReferenceEquals(land, railway.Natural) || !looks.SequenceEqual(all.Select(a => (LookOf(a, Size(a)), a.X, a.Y))))
+        if (!ReferenceEquals(land, railway.Natural) || !looks.SequenceEqual(all.Select(a => (LookOf(a, railway), a.X, a.Y))))
         {
-            (land, looks) = (railway.Natural, [.. all.Select(a => (LookOf(a, Size(a)), a.X, a.Y))]);
+            (land, looks) = (railway.Natural, [.. all.Select(a => (LookOf(a, railway), a.X, a.Y))]);
             foreach (var (look, _, _) in looks) Need(look);
             Sharpen();
             actors.Clear();
@@ -118,8 +133,8 @@ internal partial class Places : Node3D
                 var at = new Vector3(a.X, (float)land.At(a.X, a.Y).Height, a.Y);
                 actors.Add((a.Id, at, Outskirts.Radius(a.Kind.ToString(), Size(a))));
                 var pose = new Transform3D(new Basis(Vector3.Up, (float)Scars.Turn(a.Id)), at);
-                poses[LookOf(a, Size(a))].Add(pose);
-                foreach (var top in ActorModels.Chimneys(a.Kind, Size(a))) chimneys.Add((pose * top, chimneys.Count * 0.37f % 1));
+                if (LookOf(a, railway) is >= 0 and var look) poses[look].Add(pose);
+                foreach (var top in ActorModels.Chimneys(a.Kind)) chimneys.Add((pose * top, chimneys.Count * 0.37f % 1));
             }
             Ink.Yards([.. all.Select(a => new Vector4(a.X, a.Y, (float)Scars.Turn(a.Id), (int)a.Kind))], [.. all.Select(railway.Industry.GroundOf)]);
             for (int i = 0; i < poses.Length; i++) if (i != Kinds) TrainModels.Show(nodes[i], poses[i]);

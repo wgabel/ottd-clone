@@ -99,9 +99,9 @@ public partial class Main
         if (!next.Railway.Industry.Actors.IsEmpty)
         {
             loading.Begin("Building cities and industries");
-            // Lays main roads and looks for land for the whole city.
-            await Work(() => next.CityFields);
-            await Spread(places.Prepare(next.Railway.Industry));
+            // Lays main roads, looks for land for the whole city and plans its buildings.
+            prepared = await Work(() => Planned(next));
+            await Spread(places.Prepare(next.Railway));
         }
         Start(next);
     }

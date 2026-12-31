@@ -428,12 +428,15 @@ internal static class Views
             int Clip(long value) => (int)Math.Clamp(value, int.MinValue, int.MaxValue);
             long half = width / 2L + 1;
             var window = new Window(Clip(x - half), Clip(y - half), Clip(x + half), Clip(y + half));
+            var roads = OldRoads.Pieces(s.Roads, s.CityFields?.Roads);
+            var town = s.Railway.Industry is { CityPlace: { } city, City: { } now } && s.CityFields is { Homes.IsEmpty: false } fields ? new TownPlan(s.Seed, s.Railway.Natural, fields, city.Id, roads).At(now.People / 1000) : null;
             var scene = Preview.World(s.Seed, s.Railway.Rules.PineForest, [.. s.Railway.Tracks.Select(t => new BuiltTrack(t.Path)), .. s.Railway.Yards.SelectMany(y => y.Ground).Select(line => new BuiltTrack(line, Rails: false))], s.Railway.Rules.Land,
                 Surroundings.Of(s.Seed, s.Railway.Land, s.Railway.Industry.Actors.Where(a => Math.Abs((long)a.X - x) < half + PlaceGround.Farthest && Math.Abs((long)a.Y - y) < half + PlaceGround.Farthest)
-                    .Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, s.Railway.Industry.SizeOf(a), s.Railway.Industry.GroundOf(a))), Industry.Footprint, OldRoads.Pieces(s.Roads, s.CityFields?.Roads)));
+                    .Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, s.Railway.Industry.SizeOf(a), s.Railway.Industry.GroundOf(a))), Industry.Footprint, roads, town: town));
             foreach (var tree in ForestGenerator.Sample(scene, window, s.Railway.Land))
                 Put(tree.X, tree.Y, '^');
             foreach (var plot in scene.Places.Standing(scene.Built)) if (!plot.Between) Put(plot.X, plot.Y, 'h');
+            foreach (var b in scene.Places.Town.Buildings) if (b.Kind != TownKind.Pond && b.Stands(scene.Built, s.Railway.Land)) Put(b.X, b.Y, b.Building ? 'h' : '^');
         }
         foreach (var line in s.CityFields?.Roads.Lines ?? []) foreach (var p in line) Put(p.X, p.Y, '-');
         foreach (var road in s.Roads) Draw(road.Path, '-');
