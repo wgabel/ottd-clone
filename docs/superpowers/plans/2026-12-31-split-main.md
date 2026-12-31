@@ -1,6 +1,6 @@
 # Split Main.cs
 
-Status on 2026-12-31: **the owner approved all six steps and rejected the checks. Steps 1 to 3 are built and untested.**
+Status on 2026-12-31: **the owner approved all six steps and rejected the checks. Steps 1 to 4 are built and untested.**
 
 ## What it is for
 
@@ -25,9 +25,9 @@ Each part becomes a class of its own in the Godot client. `Main` creates them, c
 | `Sunlight` | Fits the shadows of the sun to the picture | `WorldCamera` | `sun` |
 | `Pointing` | Finds what is under a point on the screen | `WorldCamera`, `ShownLand`, track | `Ground`, `Sight`, `OnLand`, `OnRails`, `GroundPoint` |
 | `PlanSwitch` | Moves between the usual view and the plan view | `WorldCamera`, `Pointing` | `planned`, `swing`, `perspectiveLater`, `TogglePlan`, `Swing` |
-| `TrackPiece` | Remembers the piece of track that was begun | Nothing | `anchor`, `corner`, `raised`, `laying`, `twice`, `snapping`, `following` |
-| `TrackPreview` | Shows how a piece would lie | `TrackPiece`, `Railway` to read, `BuildOverlay` | All previews of track |
-| `TrackOrders` | Turns clicks into orders for track | `TrackPiece`, `Railway` to read, `Apply` | `ClickTrack` |
+| `BegunTrack` | Remembers the piece of track that was begun | Nothing | `anchor`, `corner`, `raised`, `laying`, `twice`, `snapping`, `following` |
+| `TrackPreview` | Shows how a piece would lie | `BegunTrack`, `Railway` to read, `BuildOverlay` | All previews of track |
+| `TrackOrders` | Turns clicks into orders for track | `BegunTrack`, `Railway` to read, `Apply` | `ClickTrack` |
 | `ToolHand` | Holds the tool of the player | The tools | `tool`, `BuildInput`, `Take`, `PutDown` |
 | `SignalTool`, `DepotTool`, `YardTool`, `RemovalTool`, `BrushTool` | Each is one tool: what it shows and what a click does | `Railway` to read, `Apply`, `BuildOverlay` | `paths`, `cut`, `stroke`, `brush` and the methods of each tool |
 | `FileWindow` | Asks the player for a file | Nothing | `files`, `AskForFile` |
@@ -49,7 +49,7 @@ The owner approved on 2026-12-31 that no class mixes jobs. The first version of 
 - `ToolHand.Renew()` replaces the 20 places that touch `lastCursor`. It says that the preview has to be drawn again.
 - There are no interfaces and no framework for passing dependencies. Each class has only one version, so they would add text and no use.
 
-**Proposal, not approved yet:** the tools are an exception to the last point. There are several of them, and `Main` asks in many places which one the player holds. With one common interface, `ToolHand` passes the pointer and clicks to whichever tool it holds, and a new tool is a new class. This is the pattern called strategy.
+The tools are an exception to the last point. There are several of them, and `Main` asks in many places which one the player holds. With one common interface, `ToolHand` passes the pointer and clicks to whichever tool it holds, and a new tool is a new class. This is the pattern called strategy. The owner approved it on 2026-12-31.
 
 ## Steps
 
@@ -58,7 +58,7 @@ Each step is one pull request that builds and leaves a working game. They go fro
 1. **Time, messages and one rule.** Add `Playback` and `Notices`. Add `Railway.FreeEnds`, the open ends of track without a depot, which `Main.cs` works out in two places today. Print them in the CLI with `depot ends`, because each query needs one there.
 2. **The land, roads, the city and places.** Add `ShownLand`, `ShownRoads`, `CityLook` with the worker that plans the next look of the city, and `ShownPlaces`. The first version had all of this in `ShownLand`. The owner rejected that on 2026-12-31, because the land must not control actors.
 3. **The camera.** Add `WorldCamera`, `Pointing`, `CameraSteering`, `PlanSwitch` and `Sunlight`. The review of responsibilities added `CameraSteering` and `Sunlight` to the approved list. This is the riskiest step for the picture, because the plan view, perspective and shadows depend on each other.
-4. **Track.** Add `TrackPiece`, `TrackPreview` and `TrackOrders`, still called from `Main`.
+4. **Track.** Add `BegunTrack`, `TrackPreview` and `TrackOrders`, still called from `Main`.
 5. **The other tools.** Add `ToolHand` and one class for each tool. This is the riskiest step for input.
 6. **Files.** Add `FileWindow`, `GameStore` and `ReportWriter`. Update the numbers in [the coding standards](../../CODING_STANDARDS.md) and the list of files in AGENTS.md.
 
