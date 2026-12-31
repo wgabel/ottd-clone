@@ -3,6 +3,23 @@ using System.Collections.Immutable;
 namespace Transport.World;
 
 // Horizontal coordinates in metres, headings in radians. Positive curvature turns toward +Y.
+// Height of the rails at a distance from the start of a track. Between two such places track climbs evenly.
+public readonly record struct HeightPoint(long AtMm, long HeightMm)
+{
+    // The two places around a distance. Bends are those between both ends of the track, in order.
+    public static (HeightPoint From, HeightPoint To) Around(long start, long end, long lengthMm, ImmutableArray<HeightPoint> bends, long at)
+    {
+        // The first bend that does not lie before this place.
+        int low = 0, high = bends.Length;
+        while (low < high)
+        {
+            int middle = (low + high) / 2;
+            if (bends[middle].AtMm < at) low = middle + 1; else high = middle;
+        }
+        return (low > 0 ? bends[low - 1] : new(0, start), low < bends.Length ? bends[low] : new(lengthMm, end));
+    }
+}
+
 public readonly record struct RailPose(double X, double Y, double Angle)
 {
     public RailPose Offset(double lateral) =>

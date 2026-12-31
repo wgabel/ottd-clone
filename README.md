@@ -389,7 +389,7 @@ In the terminal, add `--grid` to the end of `track build`, `straight`, `curve`, 
 
 **Follow land** (`F8`) is another switch above the **Track** button and on at the start. Straight, curved, free and double track then goes up and down with the hills:
 
-- It has the height of the land about every 40 m and climbs evenly in between. It cuts into the land or lies on a bank only where the land is steeper than 20% or uneven within those 40 m.
+- Its slope changes gradually over about 40 m, so it has no corners. A new piece goes on with the slope of the track that it joins. It cuts into the land or lies on a bank only where the land is steeper than 20% or bends more sharply than that. Short pieces and long climbs close to 20% have less room for rounding.
 - An end that joins other track keeps the height of that track. If you raise an end with `Shift` and the wheel, the track leaves the land only as far as it needs to get there.
 - It saves the energy of [cuttings and banks](#build-in-hills-and-mountains), but trains go up and down more.
 - Turn it off for one even slope from end to end: on a bridge over a ravine, because track that follows the land goes down into it, or for a gentle main line.

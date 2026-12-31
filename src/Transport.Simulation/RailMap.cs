@@ -6,9 +6,6 @@ namespace Transport.Simulation;
 // Track numbers are zero-based positions in Railway.Tracks. Distances run from the start of the track.
 public readonly record struct TrackPoint(int Track, long AtMm);
 
-// Height of the rails at a distance from the start of a track.
-public readonly record struct HeightPoint(long AtMm, long HeightMm);
-
 // Start and End name the earlier track that this one joins there, or null.
 // Heights are those of the rails at both ends. Bends are the places between them, in order, where the slope changes. From one of
 // all these places to the next track climbs evenly.
@@ -18,21 +15,11 @@ public sealed record RailTrack(RailPath Path, TrackPoint? Start, TrackPoint? End
 
     public long HeightMm(long at)
     {
-        HeightPoint from = new(0, StartHeightMm), to = new(Path.LengthMm, EndHeightMm);
-        if (!Bends.IsEmpty)
-        {
-            // The first bend that does not lie before this place.
-            int low = 0, high = Bends.Length;
-            while (low < high)
-            {
-                int middle = (low + high) / 2;
-                if (Bends[middle].AtMm < at) low = middle + 1; else high = middle;
-            }
-            if (low > 0) from = Bends[low - 1];
-            if (low < Bends.Length) to = Bends[low];
-        }
+        var (from, to) = SlopeAt(at);
         return from.HeightMm + (long)Math.Round((decimal)(to.HeightMm - from.HeightMm) * (at - from.AtMm) / (to.AtMm - from.AtMm));
     }
+    // The even slope at a place.
+    public (HeightPoint From, HeightPoint To) SlopeAt(long at) => HeightPoint.Around(StartHeightMm, EndHeightMm, Path.LengthMm, Bends, at);
 
     // The even slopes from the start to the end.
     public IEnumerable<(HeightPoint From, HeightPoint To)> Slopes()

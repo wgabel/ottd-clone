@@ -361,44 +361,106 @@ public sealed partial class Railway
         return Reject(reason!, paths[0]);
     }
 
-    // Track that follows the land has its height there about every so many millimetres.
-    private const long FollowMm = 40_000;
+    // Track that follows the land is worked out in steps of this many millimetres. Its slope changes evenly over so many steps to each side
+    // of every place, so it never has a corner. Its heights are kept only where they are more than a few millimetres off an even slope.
+    private const long FollowMm = 2_500, FollowMissMm = 5;
+    private const int Rounding = 8;
 
     // The same track with the height of the land between its ends. Where the land is steeper than track can climb, it cuts into the top and
-    // fills the foot by the same height. Near an end that lies elsewhere it leaves the land no farther than it has to. If the ends are too
-    // far above each other, it stays even and the rules refuse it.
+    // fills the foot by the same height. It goes on with the slope of the track that it joins, or with that of the land in open ground, where
+    // the next piece will go on from it. Near an end that lies elsewhere it leaves the land no farther than it has to. If the ends are too
+    // far above each other for that, it stays even.
     private RailTrack Follow(RailTrack even, bool paired)
     {
         long mm = even.Path.LengthMm;
-        int parts = (int)Math.Clamp((mm + FollowMm / 2) / FollowMm, 1, int.MaxValue / 2);
+        int parts = (int)Math.Clamp((mm + FollowMm / 2) / FollowMm, 1, 1_000_000);
+        long step = mm / parts, start = even.StartHeightMm, end = even.EndHeightMm;
         // The inner one of two tracks is shorter in a bend and climbs as much.
         double share = paired ? even.Path.Spans.Min(s => 1 - Math.Abs(s.Curvature) * Rules.Beside) : 1;
-        // Hundredths of a percent, a little below the limit so that rounding never exceeds it.
-        long most = Math.Max(0, (long)(Rules.MaxSlope * 100 * Math.Max(0, share)) - 1);
+        // How far track climbs in a step at most, a little less than allowed so that rounding never exceeds the limit.
+        long most = Math.Max(0, (long)(Rules.MaxSlope * step * Math.Max(0, share) / 100) - 2);
         long At(int i) => (long)((Int128)mm * i / parts);
-        // How far track can climb up to a place.
-        long Climb(int i) => (long)((Int128)At(i) * most / 10_000);
-        if (parts == 1 || Math.Abs(even.EndHeightMm - even.StartHeightMm) > Climb(parts)) return even;
+        long first = Leaning(even.Start, even.Path.PointAt(0)), last = Leaning(even.End, even.Path.PointAt(mm));
 
-        // The least and the most that places before and behind demand of each one.
-        var (over, under) = (new long[parts + 1], new long[parts + 1]);
-        for (int i = 0; i <= parts; i++)
+        // Track that is short or climbs a lot has less room for rounding.
+        for (int half = Math.Min(Rounding, parts / 2); half > 0; half--)
         {
-            var p = even.Path.PointAt(At(i));
-            long land = Land.HeightMm(p.X, p.Y);
-            (over[i], under[i]) = i == 0 ? (land, land) : (Math.Max(land, over[i - 1] - Climb(i) + Climb(i - 1)), Math.Min(land, under[i - 1] + Climb(i) - Climb(i - 1)));
+            // Both ends are straight for half of the rounding, which keeps their height and slope.
+            long low = start + first * half, high = end - last * half;
+            int from = half, to = parts - half;
+            if (Math.Abs(high - low) > most * (to - from)) continue;
+
+            // The least and the most that places before and behind demand of each one.
+            var (over, under) = (new long[parts + 1], new long[parts + 1]);
+            for (int i = from; i <= to; i++)
+            {
+                var p = even.Path.PointAt(At(i));
+                long land = Land.HeightMm(p.X, p.Y);
+                (over[i], under[i]) = i == from ? (land, land) : (Math.Max(land, over[i - 1] - most), Math.Min(land, under[i - 1] + most));
+            }
+            for (int i = to - 1; i >= from; i--) (over[i], under[i]) = (Math.Max(over[i], over[i + 1] - most), Math.Min(under[i], under[i + 1] + most));
+            long Rough(int i)
+            {
+                if (i <= from) return start + first * i;
+                if (i >= to) return end - last * (parts - i);
+                long before = most * (i - from), behind = most * (to - i);
+                return Math.Clamp((over[i] + under[i]) >> 1, Math.Max(low - before, high - behind), Math.Min(low + before, high + behind));
+            }
+
+            // The mean of the places around rounds every corner and is never steeper than they are.
+            int count = 2 * half + 1;
+            long sum = 0;
+            for (int i = -half; i <= half; i++) sum += Rough(i);
+            var heights = new HeightPoint[parts + 1];
+            for (int i = 0; i <= parts; i++)
+            {
+                heights[i] = new(At(i), (long)Math.Round((decimal)sum / count));
+                sum += Rough(i + half + 1) - Rough(i - half);
+            }
+            return even with { Bends = Needed(heights) };
         }
-        for (int i = parts - 1; i >= 0; i--)
-            (over[i], under[i]) = (Math.Max(over[i], over[i + 1] - Climb(i + 1) + Climb(i)), Math.Min(under[i], under[i + 1] + Climb(i + 1) - Climb(i)));
-        var heights = new HeightPoint[parts + 1];
-        for (int i = 0; i <= parts; i++)
+        return even;
+
+        // How far the rails climb in a step where new track begins or ends, seen along that track.
+        long Leaning(TrackPoint? joint, RailPose pose)
         {
-            long before = Climb(i), behind = Climb(parts) - before;
-            long low = Math.Max(even.StartHeightMm - before, even.EndHeightMm - behind), high = Math.Min(even.StartHeightMm + before, even.EndHeightMm + behind);
-            heights[i] = new(At(i), Math.Clamp((over[i] + under[i]) >> 1, low, high));
+            var (sin, cos) = Math.SinCos(pose.Angle);
+            double climb;
+            if (joint is { } at)
+            {
+                var (a, b) = Tracks[at.Track].SlopeAt(at.AtMm);
+                climb = (b.HeightMm - a.HeightMm) / (double)(b.AtMm - a.AtMm) * (Math.Cos(PoseAt(at).Angle - pose.Angle) < 0 ? -1 : 1);
+            }
+            else
+            {
+                double away = Rounding * FollowMm / 1000d;
+                climb = (Land.HeightMm(pose.X + cos * away, pose.Y + sin * away) - Land.HeightMm(pose.X - cos * away, pose.Y - sin * away)) / (2000 * away);
+            }
+            return Math.Clamp((long)Math.Round(climb * step), -most, most);
         }
-        // Places within a level stretch say nothing.
-        return even with { Bends = [.. heights[1..^1].Where((h, i) => h.HeightMm != heights[i].HeightMm || h.HeightMm != heights[i + 2].HeightMm)] };
+    }
+
+    // The places between both ends without which some height would be farther off than allowed.
+    private static ImmutableArray<HeightPoint> Needed(HeightPoint[] heights)
+    {
+        var kept = ImmutableArray.CreateBuilder<HeightPoint>();
+        var from = heights[0];
+        double least = double.NegativeInfinity, most = double.PositiveInfinity;
+        for (int i = 1; i < heights.Length; i++)
+        {
+            double slope = Slope(heights[i].HeightMm);
+            if (slope < least || slope > most)
+            {
+                from = heights[i - 1];
+                kept.Add(from);
+                (least, most) = (double.NegativeInfinity, double.PositiveInfinity);
+            }
+            // An even slope that passes this place closely enough lies between these two.
+            (least, most) = (Math.Max(least, Slope(heights[i].HeightMm - FollowMissMm)), Math.Min(most, Slope(heights[i].HeightMm + FollowMissMm)));
+
+            double Slope(long height) => (height - from.HeightMm) / (double)(heights[i].AtMm - from.AtMm);
+        }
+        return kept.ToImmutable();
     }
 
     // Why new track cannot join a place on existing track, or null. Open ground bars nothing.

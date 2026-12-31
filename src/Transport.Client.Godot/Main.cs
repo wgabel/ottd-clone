@@ -847,7 +847,7 @@ public partial class Main : Node3D
         if (Full && !plan.Parts.IsEmpty) Tag(plan.WorthMm);
         if (!plan.Parts.IsEmpty) overlay.Slope(plan.Slope, plan.ClimbMm, plan.Parts.Length > (plan.Paired ? 2 : 1) || plan.Parts.Any(p => !p.Bends.IsEmpty));
         // The track that the player draws comes last, because the pointer is at its end.
-        overlay.ShowTracks(camera, railway, start, [.. (plan.Paired ? plan.Parts.Reverse() : plan.Parts).SelectMany(p => Scenery.Of(p.Laid))], pixel, plan.Valid, joins);
+        overlay.ShowTracks(camera, railway, start, [.. (plan.Paired ? plan.Parts.Reverse() : plan.Parts).Select(p => Scenery.Of(p.Laid))], pixel, plan.Valid, joins);
     }
 
     // Only an icon and an amount beside the pointer, and the slope.
@@ -860,7 +860,7 @@ public partial class Main : Node3D
     // Track is free to lay and uses energy every day.
     private void Tag(long worthMm) => overlay.Tag(($"{Railway.TrackUseOf(worthMm):0.00} a day", true));
 
-    private static ImmutableArray<BuiltTrack>? Track(Proposal p) => p.Path is null ? null : Scenery.Of(p.Laid);
+    private static ImmutableArray<BuiltTrack>? Track(Proposal p) => p.Path is null ? null : [Scenery.Of(p.Laid)];
 
     // The next piece goes on where this one ends.
     private void ClickTrack(BuildPoint point)
@@ -1069,7 +1069,7 @@ public partial class Main : Node3D
         bool drag = Dragging(pixel);
         var gone = drag ? railway.PreviewRemoval(cut!.Value.From, point) : railway.PreviewRemoval(point);
         var parts = gone.Parts.Select(p => (Track: railway.Tracks[p.Track], p.FromMm, p.ToMm))
-            .SelectMany(p => Scenery.Of(p.Track.Part(p.FromMm, p.ToMm))).ToImmutableArray();
+            .Select(p => Scenery.Of(p.Track.Part(p.FromMm, p.ToMm))).ToImmutableArray();
         var place = drag ? railway.Locate(cut!.Value.From) : gone.Parts.IsEmpty ? null : new TrackPoint(gone.Parts[0].Track, gone.Parts[0].FromMm);
         overlay.ShowTracks(camera, railway, place is { } at ? On(at) : null, parts, pixel, gone.Error == null, false);
         if (parts.IsEmpty && !drag) return "Point at track";

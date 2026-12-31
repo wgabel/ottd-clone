@@ -65,9 +65,8 @@ internal sealed class LandTile
 
 internal static class Scenery
 {
-    // Each stretch that climbs evenly is a track of its own.
-    public static ImmutableArray<BuiltTrack> Of(Transport.Simulation.RailTrack track) => Divided(track, []);
-    // All track, and the level ground of freight yards. Stretches on bridges are tracks of their own too. Stays the same until track, yards or land change.
+    public static BuiltTrack Of(Transport.Simulation.RailTrack track, bool bridge = false) => new(track.Path, track.StartHeightMm, track.EndHeightMm, Bridge: bridge) { Bends = track.Bends };
+    // All track, and the level ground of freight yards. Stretches on bridges are tracks of their own. Stays the same until track, yards or land change.
     private static (Transport.Simulation.RailMap Map, Relief Land, ImmutableArray<BuiltTrack> All)? known;
     public static ImmutableArray<BuiltTrack> Of(Transport.Simulation.Railway railway)
     {
@@ -80,19 +79,13 @@ internal static class Scenery
 
     private static ImmutableArray<BuiltTrack> Divided(Transport.Simulation.RailTrack track, IReadOnlyList<(long From, long To)> bridges)
     {
-        if (bridges.Count == 0 && track.Bends.IsEmpty) return [new(track.Path, track.StartHeightMm, track.EndHeightMm)];
+        if (bridges.Count == 0) return [Of(track)];
         var parts = ImmutableArray.CreateBuilder<BuiltTrack>();
         long done = 0;
-        int bend = 0;
         void Add(long to, bool bridge)
         {
-            while (done < to)
-            {
-                while (bend < track.Bends.Length && track.Bends[bend].AtMm <= done) bend++;
-                long next = bend < track.Bends.Length ? Math.Min(to, track.Bends[bend].AtMm) : to;
-                parts.Add(new(track.Path.Part(done, next), track.HeightMm(done), track.HeightMm(next), Bridge: bridge));
-                done = next;
-            }
+            if (to > done) parts.Add(Of(track.Part(done, to), bridge));
+            done = Math.Max(done, to);
         }
         foreach (var (from, to) in bridges) { Add(from, false); Add(to, true); }
         Add(track.Path.LengthMm, false);

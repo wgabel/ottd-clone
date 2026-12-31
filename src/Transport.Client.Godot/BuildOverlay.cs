@@ -374,12 +374,19 @@ public partial class BuildOverlay : Node2D
         bool gone = Behind(Lift(anchor.Pose, anchor.Height));
         var origin = camera.UnprojectPosition(Lift(anchor.Pose, anchor.Height));
         var end = cursor;
-        // All edges come first, because each slope is a line of its own.
-        var shown = paths.Select(c => (Laid: Flat(Line(c.Path, c.Height, [], 0, c.Path.LengthMm)), Slope: Math.Abs(c.Slope) * 100)).Where(c => c.Laid.Length > 1).ToArray();
-        foreach (var (laid, _) in shown) DrawPolyline(laid, Ink, 9, true);
-        foreach (var (laid, percent) in shown)
+        foreach (var candidate in paths)
         {
-            DrawPolyline(laid, valid ? Steepness(percent) : line, 5, true);
+            long[] bends = [.. candidate.Bends.Select(b => b.AtMm)];
+            var laid = Flat(Line(candidate.Path, candidate.Height, bends, 0, candidate.Path.LengthMm));
+            if (laid.Length < 2) continue;
+            DrawPolyline(laid, Ink, 9, true);
+            if (!valid || bends.Length == 0) DrawPolyline(laid, valid ? Steepness(Math.Abs(candidate.SlopeAt(0)) * 100) : line, 5, true);
+            else foreach (var (from, to) in bends.Prepend(0).Zip(bends.Append(candidate.Path.LengthMm)))
+            {
+                // Every slope has its own color.
+                var part = Flat(Line(candidate.Path, candidate.Height, [], from, to));
+                if (part.Length > 1) DrawPolyline(part, Steepness(Math.Abs(candidate.SlopeAt((from + to) / 2)) * 100), 5, true);
+            }
             end = laid[^1];
         }
         if (paths.IsEmpty && !valid && !gone) DrawDashedLine(origin, end, line, 3, 7);

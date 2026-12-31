@@ -8,9 +8,20 @@ namespace Transport.Presentation;
 public readonly record struct BuiltTrack(RailPath Path, long StartHeightMm = 0, long EndHeightMm = 0, bool Rails = true, bool Bridge = false)
 {
     public static implicit operator BuiltTrack(RailPath path) => new(path);
+    // Places between both ends where the slope changes.
+    public ImmutableArray<HeightPoint> Bends { get => field.IsDefault ? [] : field; init; }
+    public bool OnPlain => StartHeightMm == 0 && EndHeightMm == 0 && Bends.All(b => b.HeightMm == 0);
     // Height of the rails in metres.
-    public double Height(long mm) => (StartHeightMm + (EndHeightMm - StartHeightMm) * ((double)mm / Path.LengthMm)) / 1000;
-    public double Slope => (EndHeightMm - StartHeightMm) / (double)Path.LengthMm;
+    public double Height(long mm)
+    {
+        var (from, to) = HeightPoint.Around(StartHeightMm, EndHeightMm, Path.LengthMm, Bends, mm);
+        return (from.HeightMm + (to.HeightMm - from.HeightMm) * ((mm - from.AtMm) / (double)(to.AtMm - from.AtMm))) / 1000;
+    }
+    public double SlopeAt(long mm)
+    {
+        var (from, to) = HeightPoint.Around(StartHeightMm, EndHeightMm, Path.LengthMm, Bends, mm);
+        return (to.HeightMm - from.HeightMm) / (double)(to.AtMm - from.AtMm);
+    }
 }
 
 // Dug tells whether this is the bare earth of a cutting, a bank or a wall, and Stepped whether it belongs to the terraces of a place.
@@ -23,7 +34,7 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> tracks, G
 {
     private readonly ImmutableArray<BuiltTrack> built = tracks.Any(t => t.Bridge) ? [.. tracks.Where(t => !t.Bridge)] : tracks;
     // Whether nothing here rises or sinks, neither the land nor track on it.
-    public bool IsFlat { get; } = land.IsFlat && tracks.All(t => t.Bridge || t.StartHeightMm == 0 && t.EndHeightMm == 0);
+    public bool IsFlat { get; } = land.IsFlat && tracks.All(t => t.Bridge || t.OnPlain);
     // The ground is level this far from the middle of track. Then it leans until it meets the land, and after Steep metres
     // it becomes a wall, so that it always meets the land within Reach. A cutting 12 m deep needs no wall.
     private const double Shoulder = 4, Lean = 0.8, Steep = 15, Wall = 20;
