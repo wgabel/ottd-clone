@@ -1,0 +1,5 @@
+# Limits for the warnings about large and entangled code. See docs/CODING_STANDARDS.md.
+CA1502: 20
+CA1505: 10
+CA1506(Type): 50
+CA1506(Method): 30

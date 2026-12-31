@@ -1,0 +1,27 @@
+# The rules behind this file are in docs/CODING_STANDARDS.md.
+root = true
+
+[*.cs]
+charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+max_line_length = 160
+
+# Large and entangled code. CodeMetricsConfig.txt holds the limits.
+dotnet_diagnostic.CA1502.severity = warning
+dotnet_diagnostic.CA1505.severity = warning
+dotnet_diagnostic.CA1506.severity = warning
+
+# Private members that nothing uses.
+dotnet_diagnostic.IDE0051.severity = warning
+dotnet_diagnostic.IDE0052.severity = warning
+
+# Text that depends on the language of the computer.
+dotnet_diagnostic.CA1310.severity = warning
+
+# Only hints in the editor.
+dotnet_diagnostic.IDE0005.severity = suggestion
+dotnet_diagnostic.CA1305.severity = suggestion
+csharp_style_namespace_declarations = file_scoped:suggestion

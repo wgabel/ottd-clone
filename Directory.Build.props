@@ -1,4 +1,7 @@
 <Project>
   <!-- The desktop game always runs a Debug build. Without this it would prepare the land several times slower. -->
   <PropertyGroup><Optimize>true</Optimize></PropertyGroup>
+  <!-- Large and entangled code gives warnings. docs/CODING_STANDARDS.md explains them and .editorconfig chooses them. -->
+  <PropertyGroup><EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild></PropertyGroup>
+  <ItemGroup><AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" Visible="false" /></ItemGroup>
 </Project>
