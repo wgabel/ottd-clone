@@ -13,6 +13,21 @@ uniform float side = 16.0;
 uniform float whole = 0.7;
 uniform float gone = 0.95;
 uniform bool slides = true;
+// The textures of the game, see Terrain.cs: color with the height of each spot in alpha, and the way it leans.
+uniform sampler2DArray tiles : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2DArray tilts : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float tile_metres[28];
+// Steppe, moor, scree and slate in the textures above.
+uniform int kinds[4];
+// Metres that a fine copy of any texture covers.
+uniform float fine_metres = 3.5;
+uniform float scale = 1000.0;
+// The tricks in DetailTricks.cs.
+uniform bool textured = true;
+uniform bool refined = true;
+uniform bool shifted = true;
+uniform bool stacked = true;
+uniform bool sided = true;
 uniform bool lined = false;
 uniform bool tinted = false;
 uniform vec3 low_grass : source_color;
@@ -29,22 +44,117 @@ instance uniform vec4 tint : source_color = vec4(1.0);
 varying vec3 up;
 varying vec2 square;
 varying float height;
+varying float steep;
+varying vec3 at;
 
 void vertex() {
 	float own = slides ? (1.0 - smoothstep(whole * reach, gone * reach, distance(VERTEX, eye))) * grown : 1.0;
 	// CUSTOM0 is the old height, the old slope in x and z, and 1 for the outer end of a flap below an edge.
 	height = mix(CUSTOM0.x, VERTEX.y, own);
 	up = normalize(mix(normalize(vec3(-CUSTOM0.y, 1.0, -CUSTOM0.z)), NORMAL, own));
+	steep = mix(UV.y, UV.x, own);
 	square = (VERTEX.xz - MODEL_MATRIX[3].xz) / step_size;
 	VERTEX.y = height - CUSTOM0.w * step_size * 1.5;
 	// Flaps reach below the neighbour, or one could look down between two of them.
 	VERTEX.xz += (step(vec2(side - 0.01), square) - step(square, vec2(0.01))) * CUSTOM0.w * step_size * 0.25;
+	// Textures lie on the land as it is before they lift it, like in DetailLift.cs.
+	at = vec3(VERTEX.x, height - mix(UV2.y, UV2.x, own), VERTEX.z);
+}
+
+// From here to ground() DetailLift.cs does the same for vertices.
+float drawn(vec2 p) {
+	uint h = uint(int(p.x)) * 0x8da6b343u + uint(int(p.y)) * 0xd8163841u;
+	h ^= h >> 13u;
+	h *= 0x9e3779b1u;
+	h ^= h >> 16u;
+	return float(h & 0xffffffu) / 16777215.0;
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(drawn(i), drawn(i + vec2(1.0, 0.0)), f.x), mix(drawn(i + vec2(0.0, 1.0)), drawn(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// A texture that covers so many metres. Slow noise picks one of several shifted places in it, and neighbours blend, so that no pattern repeats.
+vec4 copy(int k, vec2 q, float size, out vec2 lean) {
+	vec2 a = q / size, ax = dFdx(q) / size, ay = dFdy(q) / size;
+	vec4 c = vec4(0.0);
+	lean = vec2(0.0);
+	float pick = shifted ? noise(a * 0.7 + float(k)) * 8.0 : 0.0, first = floor(pick), next = smoothstep(0.3, 0.7, pick - first);
+	for (int i = 0; i < 2; i++) {
+		float part = i == 0 ? 1.0 - next : next;
+		if (part <= 0.0) continue;
+		vec2 b = a + sin(vec2(3.0, 7.0) * (first + float(i)));
+		c += textureGrad(tiles, vec3(b, float(k)), ax, ay) * part;
+		lean += (textureGrad(tilts, vec3(b, float(k)), ax, ay).rg * 2.0 - 1.0) * part;
+	}
+	return c;
+}
+
+// A texture at its own size. A wide copy adds spots in far views, where the first one is an even color, and a fine copy adds grain
+// where the points of the first one would be larger than those of the screen. Alpha is how far the spot stands above the middle.
+vec4 grain(int k, vec2 q, float metres, out vec2 lean) {
+	float size = tile_metres[k], far = smoothstep(1.0, 5.0, metres * 512.0 / size), near = refined ? 1.0 - smoothstep(0.05, 0.12, metres) : 0.0;
+	vec4 middle = textureLod(tiles, vec3(0.5, 0.5, float(k)), 9.0), c = copy(k, q, size, lean);
+	c.a -= middle.a;
+	vec2 more;
+	if (far > 0.0) {
+		vec4 wide = copy(k, q, size * 12.0, more);
+		c.rgb *= mix(vec3(1.0), wide.rgb / middle.rgb, far * 0.8);
+	}
+	if (near > 0.0) {
+		vec4 fine = copy(k, q, fine_metres, more);
+		c.rgb *= mix(vec3(1.0), fine.rgb / middle.rgb, near);
+		c.a += (fine.a - middle.a) * near;
+		lean += more * near;
+	}
+	return c;
+}
+
+// A texture from the sides and from above, so that it never stretches on cliffs. Lean is a slope in the world.
+vec4 around(int k, vec3 n, float metres, out vec3 lean) {
+	vec3 part = vec3(0.0, 1.0, 0.0);
+	if (sided) {
+		part = pow(abs(n) + 0.001, vec3(6.0));
+		part = max(part / (part.x + part.y + part.z) - 0.04, 0.0);
+		part /= part.x + part.y + part.z;
+	}
+	vec4 sum = vec4(0.0);
+	lean = vec3(0.0);
+	vec2 t;
+	// Pictures count down and tilts count up.
+	if (part.x > 0.0) { sum += grain(k, vec2(at.z, -at.y), metres, t) * part.x; lean += vec3(0.0, t.y, t.x) * part.x; }
+	if (part.y > 0.0) { sum += grain(k, at.xz, metres, t) * part.y; lean += vec3(t.x, 0.0, -t.y) * part.y; }
+	if (part.z > 0.0) { sum += grain(k, vec2(at.x, -at.y), metres, t) * part.z; lean += vec3(t.x, t.y, 0.0) * part.z; }
+	return sum;
+}
+
+// Grass, then loose stones, then rock where it is steeper. What stands out shows first, so grass fills the gaps between stones.
+vec3 ground(vec3 broad, float metres, inout vec3 n) {
+	float torn = (noise(at.xz * 0.021) - 0.5) * 0.30 + (noise(at.xz * 0.13) - 0.5) * 0.16;
+	float rock = smoothstep(0.50, 0.78, steep + torn), green = 1.0 - smoothstep(0.30, 0.55, steep + torn), moor = smoothstep(0.35, 0.65, noise(at.xz * 0.006 + 9.0));
+	float shares[4] = {green * (1.0 - moor), green * moor, max(1.0 - green - rock, 0.0), rock}, all = 0.0;
+	vec3 sum = vec3(0.0), lean = vec3(0.0);
+	for (int i = 0; i < 4; i++) {
+		if (shares[i] < 0.02) continue;
+		vec3 l;
+		vec4 c = around(kinds[i], broad, metres, l);
+		float much = stacked ? shares[i] * shares[i] * exp2(c.a * 9.0) : shares[i];
+		// Hollows lie in the shade.
+		sum += c.rgb * clamp(1.0 + 0.7 * c.a, 0.3, 1.5) * much;
+		lean += l * much * (i == 3 ? 1.0 : 0.7);
+		all += much;
+	}
+	n = normalize(broad + lean / all * 0.75);
+	return sum / all;
 }
 
 void fragment() {
-	vec3 n = normalize(up);
-	vec3 c = mix(low_grass, high_grass, smoothstep(-60.0, 90.0, height));
-	c = mix(c, stone, smoothstep(0.88, 0.83, n.y));
+	vec3 broad = normalize(up), n = broad;
+	vec3 c;
+	if (textured) c = ground(broad, length(VERTEX) / scale, n);
+	else c = mix(mix(low_grass, high_grass, smoothstep(-60.0, 250.0, height)), stone, smoothstep(0.45, 0.65, steep));
 	if (tinted) c = mix(c, tint.rgb, 0.65);
 	if (lined) {
 		// Both directions and the cut of every square.

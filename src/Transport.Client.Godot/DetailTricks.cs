@@ -1,0 +1,47 @@
+using System;
+using System.Collections.Generic;
+
+// Everything in the detail lab that can be switched on and off to see what it does.
+[Flags]
+internal enum DetailTricks
+{
+    None = 0, Textures = 1, Fine = 2, Repeats = 4, Heights = 8, Sides = 16, Lift = 32, Bent = 64, Ridged = 128, Worn = 256, All = 511
+}
+
+internal static class DetailTrick
+{
+    public static readonly (DetailTricks Trick, string Name, string Hint)[] Close =
+    [
+        (DetailTricks.Textures, "Textures", "The ground textures of the game. The five beside it need them"),
+        (DetailTricks.Fine, "Fine textures", "A second, small copy of every texture that fades in when the first one gets blurry"),
+        (DetailTricks.Repeats, "Hide repeats", "Take every texture from several shifted places, so that no pattern repeats"),
+        (DetailTricks.Heights, "Height blending", "Where two textures meet, the higher spots win, so grass fills the gaps between stones"),
+        (DetailTricks.Sides, "Side projection", "Lay textures on cliffs from the side, so that they do not stretch"),
+        (DetailTricks.Lift, "Real heights", "The heights in the textures move the vertices. They replace noise finer than 0.5 m")
+    ];
+
+    public static readonly (DetailTricks Trick, string Name, string Hint)[] Shape =
+    [
+        (DetailTricks.Bent, "Bent land", "Read the noise at places that other noise has moved, so that ridges wind (domain warping)"),
+        (DetailTricks.Ridged, "Sharp ridges", "Fold the noise, so that it has crests instead of round bumps (ridged noise)"),
+        (DetailTricks.Worn, "Worn slopes", "Less detail where the land is steep already, which looks like erosion")
+    ];
+
+    // What tiles depend on. Other tricks only change the paint, so they show at once.
+    public static DetailTricks OfTiles(this DetailTricks all)
+    {
+        var shape = all & (DetailTricks.Bent | DetailTricks.Ridged | DetailTricks.Worn);
+        const DetailTricks lifted = DetailTricks.Textures | DetailTricks.Lift;
+        return all.Has(lifted) ? all : shape;
+    }
+
+    public static bool Has(this DetailTricks all, DetailTricks one) => (all & one) == one;
+
+    // All but the named ones, such as "lift,bent".
+    public static DetailTricks Without(string names)
+    {
+        var left = DetailTricks.All;
+        foreach (string name in (IEnumerable<string>)names.Split(',')) left &= ~Enum.Parse<DetailTricks>(name, true);
+        return left;
+    }
+}

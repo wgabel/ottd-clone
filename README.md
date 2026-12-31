@@ -540,14 +540,28 @@ The detail lab is a development tool. **No game has this land yet.** It shows si
 
 - **Triangle size** is how wide a triangle may look on the screen before it is divided. **Finest** stops the division earlier. At 8 m it has the vertices of the land in games.
 - **Fine noise** changes only the layers that are finer than 8 m.
+- Every trick has a checkbox, so that you can see what it does. The first six are for close views and the last three for the shape of the land:
+
+| Checkbox | What it adds | Best seen from |
+| --- | --- | --- |
+| Textures | The ground textures of the game. The next five need them | Anywhere |
+| Fine textures | A small copy of every texture, 3.5 m wide, that fades in when the first one gets blurry | 10 to 40 m |
+| Hide repeats | Every texture is taken from several shifted places, so that no pattern repeats | 100 to 600 m |
+| Height blending | Where two textures meet, the higher spots win | 20 to 80 m |
+| Side projection | Textures lie on cliffs from the side and do not stretch | 20 to 80 m |
+| Real heights | The heights in the textures move the vertices. They replace noise finer than 0.5 m | 10 to 20 m |
+| Bent land | Other noise moves the places where the noise is read, so that ridges wind | 1 to 8 km |
+| Sharp ridges | Noise is folded and gets crests | 1 to 8 km |
+| Worn slopes | Less detail where the land is steep already | 1 to 8 km |
+
 - **Triangles** and **Color by level** show how the land is divided. **Slide** lets new vertices begin on the old surface. Switch it off to see them jump.
 - **Freeze detail** keeps the present tiles, so that you can look at them from elsewhere.
 - The last line says how far the picture lies above or below land with a corner every 8 m, which is what the rules of the game read.
 - The wheel zooms, dragging moves the view and the middle or right button turns it.
 
-![The detail lab at three heights, and with triangles and colors by level](docs/detail-lab.jpg)
+![The detail lab from 3,000, 300 and 10 m, and below each the same view without one trick](docs/detail-lab.jpg)
 
-`-- --pictures FOLDER` draws it from six heights into PNG files and stops.
+`-- --pictures FOLDER` draws it from six heights into PNG files and stops. Add `--heights 40,10` for other heights and `--without lift,bent` to switch tricks off. Their names are in `DetailTricks.cs`.
 
 ### Design a model
 

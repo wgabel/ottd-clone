@@ -14,6 +14,7 @@ public partial class DetailLab : Node3D
     private DetailTiles tiles = null!;
     private DetailPanel panel = null!;
     private uint seed = 12345;
+    private DetailRecipe shown;
     private DetailView seen;
     private double since, ready;
     // Since when something is missing in the picture.
@@ -30,26 +31,27 @@ public partial class DetailLab : Node3D
         AddChild(tiles = new());
         AddChild(screen);
         screen.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        screen.AddChild(panel = new(new()));
+        screen.AddChild(panel = new(new(Tricks: DetailTrick.Without(After("--without") ?? "none"))));
         screen.AddChild(new FrameMeter());
         var help = Ui.Label("Wheel zoom    Drag pan    Middle or right drag rotate", Ui.SmallSize);
         screen.AddChild(help);
         Ui.Pin(help, Control.LayoutPreset.CenterBottom);
-        panel.SeedRequested += () => camera.Visit(new(++seed));
-        camera.Visit(new(seed));
-        // Only draws pictures at several heights into a folder and stops: --pictures FOLDER.
-        if (After("--pictures") is { } folder) { SetProcess(false); DetailPictures.Draw(this, folder); }
+        panel.SeedRequested += () => seed++;
+        // Only draws pictures into a folder and stops: --pictures FOLDER, and --heights 80,10 for other heights than usual.
+        if (After("--pictures") is { } folder) { SetProcess(false); DetailPictures.Draw(this, folder, After("--heights") ?? DetailPictures.Usual); }
     }
 
     public override void _Process(double delta) => Step((float)delta, panel.Choice);
 
     private void Step(float seconds, DetailChoice choice)
     {
+        var recipe = new DetailRecipe(seed, choice.Strength, choice.Tricks.OfTiles());
+        if (recipe != shown) camera.Visit((shown = recipe).Land());
         var now = camera.Advance(seconds);
         light.Reach(camera.Away, now.Range);
         if (!choice.Frozen || seen.Sides == null) seen = now;
-        tiles.Paint(choice.Lined, choice.Tinted);
-        tiles.Aim(new(seed, choice.Strength, choice.Pixels, choice.Finest, choice.Slides), seen, seconds);
+        tiles.Models.Paint(choice.Lined, choice.Tinted, choice.Tricks);
+        tiles.Aim(new(recipe, choice.Pixels, choice.Finest, choice.Slides), seen, seconds);
         Tell(seconds);
     }
 
@@ -62,6 +64,9 @@ public partial class DetailLab : Node3D
         since = 0;
         panel.Show(tiles.Count, camera.View, ready);
     }
+
+    // Whether all tricks are on.
+    internal bool Whole => panel.Choice.Whole;
 
     // For pictures. Goes to a height at once, and tells what it shows if nothing is missing.
     internal DetailCount? At(float height, bool levels)

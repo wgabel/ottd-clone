@@ -21,9 +21,19 @@ internal sealed class DetailModels
     private static readonly int[] border = Border(), order = Order();
     private readonly ShaderMaterial paint = new() { Shader = new Shader { Code = FileAccess.GetFileAsString("res://shaders/detail.gdshader") } };
 
+    // The tricks that the shader knows, with their names there.
+    private static readonly (DetailTricks Trick, string Name)[] names = [(DetailTricks.Textures, "textured"), (DetailTricks.Fine, "refined"),
+        (DetailTricks.Repeats, "shifted"), (DetailTricks.Heights, "stacked"), (DetailTricks.Sides, "sided")];
+
     public DetailModels()
     {
+        DetailLift.Prepare();
         var palette = Palette.Textured;
+        paint.SetShaderParameter("tiles", Terrain.Colors);
+        paint.SetShaderParameter("tilts", Terrain.Tilts);
+        paint.SetShaderParameter("tile_metres", Terrain.Metres);
+        paint.SetShaderParameter("kinds", DetailLift.Kinds);
+        paint.SetShaderParameter("fine_metres", DetailLift.FineSize);
         paint.SetShaderParameter("side", DetailMesh.Side);
         paint.SetShaderParameter("whole", Whole);
         paint.SetShaderParameter("gone", Gone);
@@ -33,14 +43,17 @@ internal sealed class DetailModels
         paint.SetShaderParameter("line_color", new Color(palette.Deep));
     }
 
-    public void Paint(bool lined, bool tinted)
+    public void Paint(bool lined, bool tinted, DetailTricks tricks)
     {
+        foreach (var (trick, name) in names) paint.SetShaderParameter(name, tricks.Has(trick));
         paint.SetShaderParameter("lined", lined);
         paint.SetShaderParameter("tinted", tinted);
     }
 
-    public void Look(Vector3 eye, bool slides)
+    // Scale is the height in pixels of something 1 m high that is 1 m away.
+    public void Look(Vector3 eye, float scale, bool slides)
     {
+        paint.SetShaderParameter("scale", scale);
         paint.SetShaderParameter("eye", eye);
         paint.SetShaderParameter("slides", slides);
     }
@@ -72,11 +85,15 @@ internal sealed class DetailModels
         // The outer ends of the flaps come after all corners.
         int[] all = [.. Enumerable.Range(0, row * row), .. border];
         var arrays = Sketch.Arrays();
-        arrays[(int)Mesh.ArrayType.Vertex] = Array.ConvertAll(all, k => new Vector3(k % row * step, (float)mesh.Corners[k].Height, k / row * step));
+        arrays[(int)Mesh.ArrayType.Vertex] = Array.ConvertAll(all,
+            k => new Vector3(k % row * step, (float)(mesh.Corners[k].Height + mesh.Corners[k].Rise), k / row * step));
         arrays[(int)Mesh.ArrayType.Normal] = Array.ConvertAll(all,
             k => new Vector3(-(float)mesh.Corners[k].SlopeX, 1, -(float)mesh.Corners[k].SlopeY).Normalized());
+        arrays[(int)Mesh.ArrayType.TexUV] = Array.ConvertAll(all, k => new Vector2((float)mesh.Corners[k].Steep, (float)mesh.Corners[k].OldSteep));
+        arrays[(int)Mesh.ArrayType.TexUV2] = Array.ConvertAll(all,
+            k => new Vector2((float)mesh.Corners[k].Rise, (float)mesh.Corners[k].OldRise));
         arrays[(int)Mesh.ArrayType.Custom0] = all.SelectMany((k, i) => new[]
-            { (float)mesh.Corners[k].OldHeight, (float)mesh.Corners[k].OldSlopeX, (float)mesh.Corners[k].OldSlopeY, i < row * row ? 0 : 1 }).ToArray();
+            { (float)(mesh.Corners[k].OldHeight + mesh.Corners[k].OldRise), (float)mesh.Corners[k].OldSlopeX, (float)mesh.Corners[k].OldSlopeY, i < row * row ? 0 : 1 }).ToArray();
         arrays[(int)Mesh.ArrayType.Index] = order;
         node.Mesh = Sketch.Surface(new(), arrays, paint, (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
         // Old heights can lie outside the box of the vertices.

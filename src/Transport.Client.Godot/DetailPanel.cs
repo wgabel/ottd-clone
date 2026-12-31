@@ -5,13 +5,18 @@ using Transport.World;
 
 // What the player of the detail lab chose.
 internal sealed record DetailChoice(float Pixels = 8, int Finest = DetailLand.Levels - 1, double Strength = 1,
-    bool Lined = false, bool Tinted = false, bool Slides = true, bool Frozen = false);
+    bool Lined = false, bool Tinted = false, bool Slides = true, bool Frozen = false,
+    DetailTricks Tricks = DetailTricks.All)
+{
+    public bool Whole => Tricks == DetailTricks.All;
+}
 
 // The sliders, switches and numbers of the detail lab.
 internal sealed partial class DetailPanel : PanelContainer
 {
     private readonly Label numbers = new();
     private readonly VBoxContainer all = new() { CustomMinimumSize = new(330, 0) };
+    private GridContainer switches = new();
     public DetailChoice Choice { get; private set; }
     public event Action? SeedRequested;
 
@@ -30,6 +35,9 @@ internal sealed partial class DetailPanel : PanelContainer
             v => Metres(DetailLand.Spacing((int)v)), v => Choice = Choice with { Finest = (int)v });
         Slider("Fine noise", "How strong the layers are that the land of the game does not have", 0, 3, 0.1, Choice.Strength,
             v => $"{v * 100:0}%", v => Choice = Choice with { Strength = v }, true);
+        Tricks("Close-up", DetailTrick.Close);
+        Tricks("Shape of the land", DetailTrick.Shape);
+        Begin("Look inside");
         Switch("Triangles", "Draw the edges of all triangles", Choice.Lined, on => Choice = Choice with { Lined = on });
         Switch("Color by level", "Give every level of detail its own color", Choice.Tinted, on => Choice = Choice with { Tinted = on });
         Switch("Slide", "New vertices begin on the old surface and slide into place. Without it they jump",
@@ -73,10 +81,24 @@ internal sealed partial class DetailPanel : PanelContainer
         all.AddChild(row);
     }
 
+    // Switches stand in two columns below a heading.
+    private void Begin(string heading)
+    {
+        all.AddChild(Ui.Label(heading, Ui.SmallSize));
+        all.AddChild(switches = new() { Columns = 2 });
+    }
+
+    private void Tricks(string heading, (DetailTricks Trick, string Name, string Hint)[] tricks)
+    {
+        Begin(heading);
+        foreach (var (trick, name, hint) in tricks)
+            Switch(name, hint, Choice.Tricks.Has(trick), on => Choice = Choice with { Tricks = on ? Choice.Tricks | trick : Choice.Tricks & ~trick });
+    }
+
     private void Switch(string name, string hint, bool start, Action<bool> use)
     {
         var box = new CheckBox { Text = name, TooltipText = hint, ButtonPressed = start, FocusMode = FocusModeEnum.None };
         box.Toggled += on => use(on);
-        all.AddChild(box);
+        switches.AddChild(box);
     }
 }

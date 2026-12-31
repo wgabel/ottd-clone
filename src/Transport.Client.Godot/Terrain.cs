@@ -38,6 +38,9 @@ internal static class Terrain
     });
     public static void Prepare() => _ = read.Value;
 
+    // One tile with its mipmaps. Alpha is the height of each spot.
+    public static Image Painted(int tile) => read.Value[tile].Color;
+
     private static Texture2DArray? colors, tilts;
     public static Texture2DArray Colors => colors ??= Stack(read.Value.Select(t => t.Color));
     public static Texture2DArray Tilts => tilts ??= Stack(read.Value.Select(t => t.Tilt));

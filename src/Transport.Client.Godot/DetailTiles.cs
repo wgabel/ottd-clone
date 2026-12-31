@@ -7,21 +7,45 @@ using System.Threading.Tasks;
 using Transport.Presentation;
 using Transport.World;
 
+// What the heights of the land in the detail lab depend on.
+internal readonly record struct DetailRecipe(uint Seed, double Strength, DetailTricks Tricks)
+{
+    // Where the textures lift the land, noise ends at the level with 0.5 m between corners.
+    private const int LastNoise = 10;
+    private bool Lifted => Tricks.Has(DetailTricks.Lift);
+
+    public DetailLand Land() => new(Seed, Strength, new(Tricks.Has(DetailTricks.Bent), Tricks.Has(DetailTricks.Ridged), Tricks.Has(DetailTricks.Worn)),
+        Lifted ? LastNoise : DetailLand.Levels - 1);
+
+    public Func<DetailSpot, double>? Lift() => Lifted ? new DetailLift(Tricks).At : null;
+}
+
 // What the tiles of the detail lab depend on besides the camera. Pixels is how wide a triangle may look before it is divided, and Finest
 // the last level.
-internal readonly record struct DetailWish(uint Seed, double Strength, float Pixels, int Finest, bool Slides);
+internal readonly record struct DetailWish(DetailRecipe Recipe, float Pixels, int Finest, bool Slides);
 
 // Where the camera is. Scale is the height in pixels of something 1 m high that is 1 m away.
-internal readonly record struct DetailView(Vector3 Eye, Godot.Plane[] Sides, Vector3 Focus, float Range, float Scale);
+internal readonly record struct DetailView(Vector3 Eye, Godot.Plane[] Sides, Vector3 Focus, float Range, float Scale)
+{
+    public float Away(Aabb box) => Eye.DistanceTo(Eye.Clamp(box.Position, box.End));
+
+    // Tiles just outside the picture count too, so that they are ready when the camera turns.
+    public bool InSight(Aabb box)
+    {
+        box = box.Grow(box.Size.X * 0.25f);
+        foreach (var side in Sides) if (side.IsPointOver(box.GetSupport(-side.Normal))) return false;
+        return true;
+    }
+}
 
 // A finished tile, what it was made for and how long a worker needed.
-internal sealed record DetailMade(DetailMesh Mesh, DetailWish Wish, double Milliseconds)
+internal sealed record DetailMade(DetailMesh Mesh, DetailRecipe Recipe, double Milliseconds)
 {
-    public static Task<DetailMade> Start(DetailLand land, DetailWish wish, int level, int x, int y) => Task.Run(() =>
+    public static Task<DetailMade> Start(DetailLand land, DetailRecipe recipe, int level, int x, int y) => Task.Run(() =>
     {
         var clock = Stopwatch.StartNew();
-        var mesh = new DetailMesh(land, level, x, y);
-        return new DetailMade(mesh, wish, clock.Elapsed.TotalMilliseconds);
+        var mesh = new DetailMesh(land, level, x, y, recipe.Lift());
+        return new DetailMade(mesh, recipe, clock.Elapsed.TotalMilliseconds);
     });
 }
 
@@ -55,7 +79,6 @@ internal sealed partial class DetailTiles : Node3D
 
     private readonly Dictionary<Key, Tile> tiles = [];
     private readonly HashSet<Key> drawn = [], wanted = [];
-    private readonly DetailModels models = new();
     private DetailWish wish;
     private DetailLand land = new(0);
     private DetailView view;
@@ -63,7 +86,7 @@ internal sealed partial class DetailTiles : Node3D
     private double spent;
     private int finished;
 
-    public void Paint(bool lined, bool tinted) => models.Paint(lined, tinted);
+    public DetailModels Models { get; } = new();
 
     // Whether the picture has all the detail that it should have.
     public bool Complete { get; private set; }
@@ -75,10 +98,10 @@ internal sealed partial class DetailTiles : Node3D
     // Shows the land as this camera should see it, with what is ready.
     public void Aim(DetailWish wish, DetailView view, float seconds)
     {
-        if ((wish.Seed, wish.Strength) != (this.wish.Seed, this.wish.Strength)) (land, spent, finished) = (new(wish.Seed, wish.Strength), 0, 0);
+        if (wish.Recipe != this.wish.Recipe) (land, spent, finished) = (wish.Recipe.Land(), 0, 0);
         (this.wish, this.view) = (wish, view);
         frame++;
-        models.Look(view.Eye, wish.Slides);
+        Models.Look(view.Eye, view.Scale, wish.Slides);
         Receive();
         var before = drawn.ToArray();
         drawn.Clear();
@@ -89,7 +112,7 @@ internal sealed partial class DetailTiles : Node3D
             {
                 var key = new Key(0, x, y);
                 // Nobody knows its heights yet, and no land is higher than this.
-                if (InSight(new(new(x * size, -500, y * size), new(size, 1000, size))) && Ask(key)) Visit(key);
+                if (view.InSight(new(new(x * size, -800, y * size), new(size, 2600, size))) && Ask(key)) Visit(key);
             }
         foreach (var key in before) if (!drawn.Contains(key) && tiles.TryGetValue(key, out var tile)) tile.Node!.Visible = false;
         bool growing = false;
@@ -99,7 +122,7 @@ internal sealed partial class DetailTiles : Node3D
         Forget();
     }
 
-    // Asks for a tile. One of another seed or strength is shown until the right one is ready.
+    // Asks for a tile. One of another recipe is shown until the right one is ready.
     private bool Ask(Key key)
     {
         if (!tiles.TryGetValue(key, out var tile)) tiles.Add(key, tile = new());
@@ -108,7 +131,7 @@ internal sealed partial class DetailTiles : Node3D
         return tile.Shown != null;
     }
 
-    private bool Right(DetailMade made) => (made.Wish.Seed, made.Wish.Strength) == (wish.Seed, wish.Strength);
+    private bool Right(DetailMade made) => made.Recipe == wish.Recipe;
 
     private void Visit(Key key)
     {
@@ -139,7 +162,7 @@ internal sealed partial class DetailTiles : Node3D
     {
         if (key.Level >= wish.Finest) return false;
         var box = Box(key, tile.Shown!.Mesh);
-        if (Away(box) >= Reach(key.Level + 1) || !InSight(box)) return false;
+        if (view.Away(box) >= Reach(key.Level + 1) || !view.InSight(box)) return false;
         // All four are asked for at once.
         bool ready = true;
         foreach (var part in Parts(key)) ready &= Ask(part);
@@ -149,21 +172,12 @@ internal sealed partial class DetailTiles : Node3D
     // The distance at which a level begins, in metres. There the triangles of the coarser one look as wide as they may.
     private float Reach(int level) => level == 0 ? 1e9f : (float)DetailLand.Spacing(level - 1) * Math.Max(Least, view.Scale / wish.Pixels);
 
-    // Room for what the next level adds.
+    // Room for what the next level adds, and the textures.
     private Aabb Box(Key key, DetailMesh mesh)
     {
-        float size = (float)DetailMesh.Size(key.Level), more = (float)land.Most(Math.Min(key.Level + 1, DetailLand.Levels - 1));
+        float size = (float)DetailMesh.Size(key.Level), more = (float)land.Most(Math.Min(key.Level + 1, DetailLand.Levels - 1))
+            + (key.Level >= DetailLand.Rules ? 0.6f : 0);
         return new(new(key.X * size, (float)mesh.Low - more, key.Y * size), new(size, (float)(mesh.Top - mesh.Low) + 2 * more, size));
-    }
-
-    private float Away(Aabb box) => view.Eye.DistanceTo(view.Eye.Clamp(box.Position, box.End));
-
-    // Tiles just outside the picture count too, so that they are ready when the camera turns.
-    private bool InSight(Aabb box)
-    {
-        box = box.Grow(box.Size.X * 0.25f);
-        foreach (var side in view.Sides) if (side.IsPointOver(box.GetSupport(-side.Normal))) return false;
-        return true;
     }
 
     // Whether the tile still grows.
@@ -189,7 +203,7 @@ internal sealed partial class DetailTiles : Node3D
             (spent, finished) = (spent + made.Milliseconds, finished + 1);
             tile.Shown = made;
             tile.Node ??= Place(key);
-            models.Fill(tile.Node, key.Level, made.Mesh);
+            Models.Fill(tile.Node, key.Level, made.Mesh);
             if (clock.Elapsed.TotalMilliseconds > 4) break;
         }
     }
@@ -207,12 +221,13 @@ internal sealed partial class DetailTiles : Node3D
         int free = Running - tiles.Values.Count(t => t.Work != null);
         if (free <= 0) return;
         foreach (var key in wanted.Where(k => tiles[k].Work == null).OrderBy(k => k.Level).ThenBy(Middle).Take(free).ToArray())
-            tiles[key].Work = DetailMade.Start(land, wish, key.Level, key.X, key.Y);
+            tiles[key].Work = DetailMade.Start(land, wish.Recipe, key.Level, key.X, key.Y);
 
         float Middle(Key key)
         {
             float size = (float)DetailMesh.Size(key.Level);
-            return new Vector2(view.Eye.X, view.Eye.Z).DistanceSquaredTo(new((key.X + 0.5f) * size, (key.Y + 0.5f) * size));
+            float x = (key.X + 0.5f) * size - view.Eye.X, y = (key.Y + 0.5f) * size - view.Eye.Z;
+            return x * x + y * y;
         }
     }
 

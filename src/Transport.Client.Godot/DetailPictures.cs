@@ -1,21 +1,23 @@
 using Godot;
 using System;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 // Draws the detail lab from several heights into PNG files and stops it, each once as it is and once with triangles and colors by level.
 internal static class DetailPictures
 {
-    private static readonly float[] heights = [6000, 1200, 300, 80, 20, 10];
+    public const string Usual = "6000,1200,300,80,20,10";
 
-    public static async void Draw(DetailLab lab, string folder)
+    public static async void Draw(DetailLab lab, string folder, string heights)
     {
         int result = 1;
         try
         {
             Directory.CreateDirectory(folder);
-            foreach (float height in heights)
-                foreach (bool levels in new[] { false, true })
+            foreach (float height in heights.Split(',').Select(h => float.Parse(h, CultureInfo.InvariantCulture)))
+                foreach (bool levels in lab.Whole ? new[] { false, true } : [false])
                     await Draw(lab, height, levels, Path.Combine(folder, $"{(levels ? "levels" : "land")}-{height:0000}.png"));
             result = 0;
         }
