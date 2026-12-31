@@ -1,0 +1,229 @@
+using System.Text.Json;
+
+namespace Transport.World;
+
+// Noise that was put together in the noise node lab, tools/noise-lab. It reads the file that the lab saves and gives its value at any place in
+// metres. tools/noise-lab/FORMAT.md describes the file. No game uses it yet.
+//
+// The formulas must stay the same as in the lab, or the land would not look like the picture there. The lab rounds to 32 bits between nodes, so
+// the last digits differ. Turned grids and powers use sines and Math.Pow, which may differ in the last digit between machines. Rules of the game
+// need an answer to that before they read it.
+public sealed class NoiseGraph
+{
+    public const string Format = "noise-graph";
+    public const int Version = 1;
+    private const int MostNodes = 80, MostOctaves = 10;
+    // Where the noise that bends another one is read for the second direction, in metres from the first.
+    private const double AsideX = 71317, AsideY = -43891;
+
+    private abstract record Node
+    {
+        public abstract double At(double x, double y);
+    }
+
+    private readonly Node? final;
+
+    public string Name { get; }
+
+    private NoiseGraph(string name, Node? final) => (Name, this.final) = (name, final);
+
+    public double At(double x, double y) => final?.At(x, y) ?? 0;
+
+    // Throws InvalidDataException if the text is no noise that this version can read.
+    public static NoiseGraph Read(string text)
+    {
+        try
+        {
+            using var file = JsonDocument.Parse(text);
+            var root = file.RootElement;
+            if (root.GetProperty("format").GetString() != Format) throw new InvalidDataException("This is not a file of the noise node lab.");
+            if (root.GetProperty("version").GetInt32() != Version) throw new InvalidDataException("This noise was saved by another version of the lab.");
+            var nodes = root.GetProperty("nodes").EnumerateArray().ToDictionary(n => n.GetProperty("id").GetInt32());
+            if (nodes.Count > MostNodes) throw new InvalidDataException($"A noise can have up to {MostNodes} nodes.");
+            var last = nodes.Values.Single(n => n.GetProperty("type").GetString() == "out");
+            return new(root.GetProperty("name").GetString() ?? "", new Reader(nodes).Input(last, 0));
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or ArgumentException)
+        {
+            throw new InvalidDataException("This noise cannot be read. " + e.Message, e);
+        }
+    }
+
+    // Builds only the nodes that lead to the final noise.
+    private sealed class Reader(Dictionary<int, JsonElement> nodes)
+    {
+        private readonly Dictionary<int, Node> made = [];
+        private readonly HashSet<int> open = [];
+
+        public Node? Input(JsonElement node, int index)
+        {
+            var id = node.GetProperty("in")[index];
+            return id.ValueKind == JsonValueKind.Null ? null : Make(id.GetInt32());
+        }
+
+        private Node Make(int id)
+        {
+            if (made.TryGetValue(id, out var known)) return known;
+            if (!open.Add(id)) throw new InvalidDataException("The wires of this noise lead in a circle.");
+            var node = nodes[id];
+            return made[id] = Build(node, node.GetProperty("p"));
+        }
+
+        private Node Build(JsonElement node, JsonElement p)
+        {
+            double Number(string name) => p.GetProperty(name).GetDouble();
+            string Text(string name) => p.GetProperty(name).GetString() ?? "";
+            switch (node.GetProperty("type").GetString())
+            {
+                case "noise":
+                    return Source.Of(Text("kind"), p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("octaves").GetInt32(), 1, MostOctaves),
+                        new(Number("scale"), Number("persistence"), Number("lacunarity"), Number("ox"), Number("oy")));
+                case "one":
+                    return new Changed(Input(node, 0), Change(Text("how"), Number("by")));
+                case "two":
+                    var (a, b) = (Input(node, 0), Input(node, 1));
+                    return a == null || b == null ? new Changed(a ?? b, v => v) : new Joined(a, b, Join(Text("how")), Number("amount"));
+                case "bend":
+                    return new Bent(Input(node, 0), Input(node, 1), Number("far"));
+                default:
+                    throw new InvalidDataException("This noise has an unknown type of node.");
+            }
+        }
+    }
+
+    private static Func<double, double> Change(string how, double by) => how switch
+    {
+        "abs" => Math.Abs,
+        "invert" => v => -v,
+        "times" => v => v * by,
+        "plus" => v => v + by,
+        // Keeps the sign, so that values below 0 have powers too.
+        "power" => v => Math.Sign(v) * Math.Pow(Math.Abs(v), by),
+        _ => throw new InvalidDataException($"This noise has an unknown operation, {how}.")
+    };
+
+    private static Func<double, double, double> Join(string how) => how switch
+    {
+        "add" => (a, b) => a + b,
+        "sub" => (a, b) => a - b,
+        "mul" => (a, b) => a * b,
+        "max" => Math.Max,
+        "min" => Math.Min,
+        "diff" => (a, b) => Math.Abs(a - b),
+        "mix" => (_, b) => b,
+        _ => throw new InvalidDataException($"This noise has an unknown way to combine, {how}.")
+    };
+
+    private sealed record Changed(Node? From, Func<double, double> How) : Node
+    {
+        public override double At(double x, double y) => From == null ? 0 : How(From.At(x, y));
+    }
+
+    private sealed record Joined(Node A, Node B, Func<double, double, double> How, double Amount) : Node
+    {
+        public override double At(double x, double y)
+        {
+            double a = A.At(x, y);
+            return a + (How(a, B.At(x, y)) - a) * Amount;
+        }
+    }
+
+    private sealed record Bent(Node? From, Node? By, double Far) : Node
+    {
+        public override double At(double x, double y)
+        {
+            if (From == null) return 0;
+            return By == null ? From.At(x, y) : From.At(x + By.At(x, y) * Far, y + By.At(x + AsideX, y + AsideY) * Far);
+        }
+    }
+
+    private readonly record struct Settings(double Scale, double Persistence, double Lacunarity, double MovedX, double MovedY);
+
+    private sealed record Source(Func<int, double, double, double> One, int Octaves, Settings Set) : Node
+    {
+        public static Node Of(string kind, uint seed, int octaves, Settings set)
+        {
+            var keys = Enumerable.Range(0, octaves).Select(o => Noise.Mix(unchecked(seed + (uint)o * 0x9E3779B9))).ToArray();
+            if (kind == "today") return new Today(new DetailLand(seed), set);
+            return new Source(kind switch
+            {
+                "perlin" => (o, x, y) => Turned(keys[o], o, x, y),
+                "simplex" => (o, x, y) => Simplex(keys[o], x, y),
+                "value" => (o, x, y) => Value(keys[o], x, y),
+                "cells" => (o, x, y) => Cells(keys[o], x, y).Near,
+                "edges" => (o, x, y) => Cells(keys[o], x, y) is var (near, second) ? second - near : 0,
+                _ => throw new InvalidDataException($"This noise has an unknown kind, {kind}.")
+            }, octaves, set);
+        }
+
+        public override double At(double x, double y)
+        {
+            double sum = 0, high = 1, wide = Set.Scale;
+            (x, y) = (x + Set.MovedX, y + Set.MovedY);
+            for (int o = 0; o < Octaves; o++)
+            {
+                sum += One(o, x / wide, y / wide) * high;
+                high *= Set.Persistence;
+                wide /= Set.Lacunarity;
+            }
+            return sum;
+        }
+    }
+
+    // The land of the detail lab. 1 is 1,000 m high.
+    private sealed record Today(DetailLand Land, Settings Set) : Node
+    {
+        public override double At(double x, double y) => Land.Height(x + Set.MovedX, y + Set.MovedY, DetailLand.Rules) / 1000;
+    }
+
+    // Every octave has its grid turned and moved, as in DetailLand.
+    private static double Turned(uint key, int octave, double x, double y)
+    {
+        var (sin, cos) = Math.SinCos(octave * 0.7 + 0.3);
+        return Noise.Smooth(key, x * cos - y * sin + (key & 0xff) / 256.0, x * sin + y * cos + (key >> 8 & 0xff) / 256.0);
+    }
+
+    private static uint Corner(uint key, double i, double j) => Noise.Mix(unchecked(Noise.Mix(key ^ (uint)(long)i) + (uint)(long)j));
+
+    private static double Simplex(uint key, double x, double y)
+    {
+        const double skew = 0.3660254037844386, back = 0.21132486540518713, d = 0.7071067811865476;
+        double s = (x + y) * skew, i = Math.Floor(x + s), j = Math.Floor(y + s), t = (i + j) * back, u = x - i + t, v = y - j + t;
+        double Part(int p, int q, double moved)
+        {
+            double dx = u - p + moved, dy = v - q + moved, near = 0.5 - dx * dx - dy * dy;
+            if (near <= 0) return 0;
+            double slope = (Corner(key, i + p, j + q) & 7) switch
+            {
+                0 => dx, 1 => -dx, 2 => dy, 3 => -dy, 4 => (dx + dy) * d, 5 => (dx - dy) * d, 6 => (dy - dx) * d, _ => -(dx + dy) * d
+            };
+            return near * near * near * near * slope;
+        }
+        int right = u > v ? 1 : 0;
+        return 70 * (Part(0, 0, 0) + Part(right, 1 - right, back) + Part(1, 1, 2 * back));
+    }
+
+    private static double Value(uint key, double x, double y)
+    {
+        double i = Math.Floor(x), j = Math.Floor(y), s = Ease(x - i), t = Ease(y - j);
+        double At(int a, int b) => Corner(key, i + a, j + b) / 2147483648.0 - 1;
+        return (At(0, 0) * (1 - s) + At(1, 0) * s) * (1 - t) + (At(0, 1) * (1 - s) + At(1, 1) * s) * t;
+    }
+
+    private static double Ease(double t) => t * t * t * (t * (t * 6 - 15) + 10);
+
+    // How far the nearest and the second nearest point are. Every cell has one point.
+    private static (double Near, double Second) Cells(uint key, double x, double y)
+    {
+        double i = Math.Floor(x), j = Math.Floor(y), near = 9, second = 9;
+        for (int b = -2; b <= 2; b++)
+            for (int a = -2; a <= 2; a++)
+            {
+                uint own = Corner(key, i + a, j + b);
+                double dx = x - i - a - 0.1 - 0.8 * (own & 0xffff) / 65535, dy = y - j - b - 0.1 - 0.8 * (own >> 16) / 65535, far = dx * dx + dy * dy;
+                if (far < near) (near, second) = (far, near);
+                else if (far < second) second = far;
+            }
+        return (Math.Sqrt(near), Math.Sqrt(second));
+    }
+}

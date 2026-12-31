@@ -1,0 +1,29 @@
+# File format of the noise node lab
+
+**Save noise** writes a JSON file. It holds the nodes and wires, not a picture, so the noise can be worked out at any place and in any detail. `NoiseGraph.cs` in Transport.World reads it: `NoiseGraph.Read(text).At(x, y)` gives the value at a place in metres. No game uses it yet.
+
+```json
+{
+  "format": "noise-graph", "version": 1, "name": "Sharp ridges",
+  "nodes": [
+    { "id": 1, "type": "noise", "x": 0, "y": 0, "res": 256, "in": [],
+      "p": { "kind": "perlin", "scale": 2000, "octaves": 1, "persistence": 0.5, "lacunarity": 2, "seed": 777, "ox": 0, "oy": 0 } },
+    { "id": 2, "type": "one", "x": 330, "y": 0, "res": 256, "in": [1], "p": { "how": "abs", "by": 0 } },
+    { "id": 3, "type": "out", "x": 660, "y": 0, "res": 512, "in": [2], "p": {} }
+  ],
+  "pins": [3, null]
+}
+```
+
+- `in` lists the nodes that lead into this one, or `null` for an open input. Exactly one node has the type `out`, and wires never lead in a circle.
+- `x`, `y`, `res` and `pins` are only for the lab.
+
+| Type | Inputs | Numbers in `p` |
+| --- | --- | --- |
+| `noise` | None | `kind` is `perlin`, `simplex`, `value`, `cells`, `edges` or `today`. `scale` is in metres. `ox` and `oy` say how far the noise was dragged, in metres. `today` reads only these two and `seed` |
+| `one` | The noise | `how` is `abs`, `invert`, `times`, `plus` or `power`. The last three use `by` |
+| `two` | A, B | `how` is `add`, `sub`, `mul`, `max`, `min`, `diff` or `mix`. `amount` is 0 for A alone and 1 for the full effect |
+| `bend` | The noise, the one that bends it | `far` is how many metres the noise is moved where the other one is 1 |
+| `out` | The noise | None |
+
+Values have no unit. In `today`, 1 is 1,000 m. A change of a formula or of this format needs a new `version` in both the lab and `NoiseGraph.cs`.
