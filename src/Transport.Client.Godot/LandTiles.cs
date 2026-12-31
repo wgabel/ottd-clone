@@ -65,6 +65,10 @@ internal sealed class LandTile
 
 internal static class Scenery
 {
+    // A place on track with its height in metres.
+    public static (RailPose Pose, double Height) On(Transport.Simulation.Railway railway, Transport.Simulation.TrackPoint at) =>
+        (railway.PoseAt(at), railway.HeightMm(at) / 1000d);
+
     public static BuiltTrack Of(Transport.Simulation.RailTrack track, bool bridge = false) => new(track.Path, track.StartHeightMm, track.EndHeightMm, Bridge: bridge) { Bends = track.Bends };
     // All track, and the level ground of freight yards. Stretches on bridges are tracks of their own. Stays the same until track, yards or land change.
     private static (Transport.Simulation.RailMap Map, Relief Land, ImmutableArray<BuiltTrack> All)? known;

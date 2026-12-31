@@ -32,7 +32,8 @@ The owner approved this on 2026-12-31. The build cannot see whether a class has 
 1. Say in one sentence without "and" what the class does.
 2. List everything that it knows about.
 3. If something there belongs to another system, move it before you push.
-4. Put the class, its job and what it knows about into a table in the pull request, so that the owner can judge it without reading code.
+4. Ask whether a known pattern, such as a factory, an observer or a strategy, solves a problem that the code really has. Name the pattern with its reason, or say that none is needed. Never add one only because it exists, because it costs code. In the hot loops of the simulation many small objects also cost time.
+5. Put the class, its job, what it knows about and its pattern into a table in the pull request, so that the owner can judge it without reading code.
 
 ## Refactoring
 
