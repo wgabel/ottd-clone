@@ -11,6 +11,7 @@ They apply to new and changed code. Leave code that you do not touch as it is, u
 3. **One way in.** Every change to the game goes through `Session.Apply`. A client never calls a method of `Railway` that changes something.
 4. **Rules live in the engine.** If a client has to work out what is allowed, the engine is missing a query. Add it there and use it in the CLI too.
 5. **One responsibility for each class.** You can say what a class does in one sentence without "and". Splitting a class into partial files does not separate anything, because every file still reaches all its private data.
+   The owner decided on 2026-12-31 that the land controls only the land. Actors such as the city are systems of their own. What the land needs from them comes in from outside.
 6. **Reading, deciding and drawing are separate steps.** A drawing method gets values that are ready to draw.
 7. **Clients read, they do not hold.** Give clients immutable values. Never expose a collection that can change.
 
@@ -23,6 +24,15 @@ They apply to new and changed code. Leave code that you do not touch as it is, u
 12. **Names say what things are in the game.** Types, methods and properties use PascalCase, and private fields camelCase without an underscore. Put a unit into the name of a number, as in `HeightMm`.
 13. **Lines have at most 160 characters.** Comments say why, not what.
 14. **No unused code.** Remove it instead of commenting it out. The history keeps it.
+
+## Review of responsibilities
+
+The owner approved this on 2026-12-31. The build cannot see whether a class has two jobs, so whoever writes the code reviews it before every pull request that adds a class or gives one a new job. A plan is reviewed the same way before the owner sees it.
+
+1. Say in one sentence without "and" what the class does.
+2. List everything that it knows about.
+3. If something there belongs to another system, move it before you push.
+4. Put the class, its job and what it knows about into a table in the pull request, so that the owner can judge it without reading code.
 
 ## Refactoring
 
