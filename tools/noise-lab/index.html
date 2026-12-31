@@ -48,7 +48,7 @@ svg{position:absolute;overflow:visible;left:0;top:0;width:1px;height:1px}
 input[type=range]{accent-color:var(--hot);width:100%;height:24px;margin:0;cursor:pointer}.in>select{width:100%;min-height:32px;padding:0 6px}
 #say{margin:0;padding:6px 16px;background:var(--panel);color:var(--soft);font-size:14px}
 #menu{position:fixed;z-index:5;background:var(--panel);border:1px solid var(--soft);border-radius:8px;padding:10px;width:min(560px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;display:grid;gap:4px 6px;grid-template-columns:1fr 1fr 1fr}#menu[hidden]{display:none}
-#menu b{grid-column:1/-1;font-size:14px;color:var(--soft);font-weight:400;margin-top:4px}#menu button{text-align:left;min-height:34px;padding:0 9px}
+#menu b{grid-column:1/-1;font-size:14px;color:var(--soft);font-weight:400;margin-top:4px}#menu button{text-align:left;min-height:34px;padding:0 9px}#menu .shut{position:sticky;top:0;z-index:1;grid-column:1/-1;justify-self:end;min-height:40px;padding:0 16px}
 @media(max-width:700px){body{grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr)}#pins{width:auto;grid-template:auto/1fr 1fr;border:0}}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;width:min(620px,92vw);padding:18px}
 #tip{position:fixed;z-index:6;left:0;top:0;pointer-events:none;background:#000d;color:#fff;border:1px solid var(--soft);border-radius:4px;padding:2px 7px;font-size:14px;font-variant-numeric:tabular-nums}#tip[hidden]{display:none}
@@ -337,10 +337,12 @@ addEventListener('pointerup',done);addEventListener('pointercancel',e=>{link=nul
 // The menu for new nodes. It opens where the node will stand, connected if a wire was dropped there.
 const items=[['Noise',Object.entries(kinds).map(([k,t])=>[t,'noise',{kind:k,...(k=='today'?{ox:3000,oy:1750}:{})}])],['Change one noise',Object.entries(one).map(([k,t])=>[t[0],'one',{how:k,by:t[3]??0,to:t[4]??0}])],['Combine two',[...Object.entries(two).map(([k,t])=>[t,'two',{how:k}]),['Bend one by the other','bend',{}]]],['Explain',[['Text','text',{}]]]];
 let spot=null;
-function menu(x,y,from=null){spot={at:here(x,y),from};const m=$('menu');m.innerHTML=items.map(([t,l],a)=>from&&(l[0][1]=='text'||from.i==null&&!a)?'':`<b>${t}</b>`+l.map((v,b)=>`<button data-m="${a},${b}">${esc(v[0])}</button>`).join('')).join('');m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
+function menu(x,y,from=null){spot={at:here(x,y),from};const m=$('menu');m.innerHTML='<button class="shut">Close</button>'+items.map(([t,l],a)=>from&&(l[0][1]=='text'||from.i==null&&!a)?'':`<b>${t}</b>`+l.map((v,b)=>`<button data-m="${a},${b}">${esc(v[0])}</button>`).join('')).join('');m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
 const shut=()=>{$('menu').hidden=true};
-$('menu').onclick=e=>{const d=e.target.dataset.m;if(!d)return;const[a,b]=d.split(',').map(Number),[,type,p]=items[a][1][b],f=spot.from,n=node(type,Math.round(spot.at[0]-(f&&f.i!=null?264:0)),Math.round(spot.at[1]-40),copy(p));
+$('menu').onclick=e=>{if(e.target.className=='shut')return shut();const d=e.target.dataset.m;if(!d)return;const[a,b]=d.split(',').map(Number),[,type,p]=items[a][1][b],f=spot.from,n=node(type,Math.round(spot.at[0]-(f&&f.i!=null?264:0)),Math.round(spot.at[1]-40),copy(p));
   if(type=='noise'&&p.kind!='today')n.p.seed=Math.floor(Math.random()*1000);state.nodes.push(n);sel=n.id;if(f){if(f.i==null)n.in[0]=f.id;else byId(f.id).in[f.i]=n.id}shut();changed();if(type=='text')$('text-'+n.id).focus()};
+// A phone has no Escape key, and the menu can cover all of the canvas.
+addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,#add'))shut()});
 $('add').onclick=()=>{if(!$('menu').hidden)return shut();const r=desk.getBoundingClientRect();menu(r.left+r.width/2-150,r.top+30)};
 desk.addEventListener('contextmenu',e=>{e.preventDefault();fingers.clear();menu(e.clientX,e.clientY)});
 desk.addEventListener('dblclick',e=>{if(!e.target.closest('.node,path'))menu(e.clientX,e.clientY)});
