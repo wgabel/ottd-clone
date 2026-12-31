@@ -8,20 +8,20 @@ public sealed class DetailLand(uint seed, double strength = 1)
 {
     // Metres between corners at level 0. Every further level has half as many.
     public const double Widest = 512;
-    public const int Levels = 11;
+    public const int Levels = 15;
     // The level with a corner every 8 m, as in the land of games.
     public const int Rules = 6;
     // A layer is this many times as wide as the distance between corners, so that they can show it.
     private const double Wave = 4;
     // How far each layer rises and falls in metres, from the widest to the finest.
-    private static readonly double[] heights = [150, 100, 55, 27, 12, 5, 2, 0.8, 0.4, 0.2, 0.1];
+    private static readonly double[] heights = [150, 100, 55, 27, 12, 5, 2, 0.8, 0.45, 0.24, 0.13, 0.07, 0.035, 0.018, 0.009];
     // Layers of level 0 that are wider than its own.
     private const double Broad = 4, BroadHeight = 260;
     // Some land is rough and some is calm. Layers up to this level are the same everywhere.
     private const int Even = 0;
     private const double Regions = 3000;
-    // Layers of small ledges and steps instead of round bumps.
-    private const int LedgesFrom = 7, LedgesTo = 8;
+    // From here on every second layer has small ledges and cracks instead of round bumps.
+    private const int LedgesFrom = 7;
 
     public static double Spacing(int level) => Widest / (1 << level);
 
@@ -44,7 +44,7 @@ public sealed class DetailLand(uint seed, double strength = 1)
         // Every layer has its grid turned and moved, or all would be zero at the same places.
         double angle = level * 0.7 + 0.3, sin = Math.Sin(angle), cos = Math.Cos(angle);
         double a = Noise.Smooth(key, (x * cos - y * sin) / width + (key & 0xff) / 256.0, (x * sin + y * cos) / width + (key >> 8 & 0xff) / 256.0);
-        return level is >= LedgesFrom and <= LedgesTo ? 0.4 - 1.6 * Math.Abs(a) : a;
+        return level is >= LedgesFrom and < Levels && (level - LedgesFrom) % 2 == 0 ? 0.4 - 1.6 * Math.Abs(a) : a;
     }
 
     private double Rough(double x, double y) =>

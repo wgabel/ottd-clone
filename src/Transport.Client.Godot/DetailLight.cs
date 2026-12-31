@@ -6,12 +6,12 @@ internal sealed partial class DetailLight : Node3D
 {
     private readonly DirectionalLight3D sun = new()
     {
-        ShadowEnabled = true, LightEnergy = 1.15f, LightColor = new("fff0d8"), RotationDegrees = new(-38, 40, 0)
+        ShadowEnabled = true, LightEnergy = 1.4f, LightColor = new("fff0d8"), RotationDegrees = new(-26, 40, 0)
     };
     private readonly Godot.Environment air = new()
     {
         BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new(Palette.Textured.Haze),
-        AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new(Palette.Textured.Corner), AmbientLightEnergy = 0.5f,
+        AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new(Palette.Textured.Corner), AmbientLightEnergy = 0.3f,
         FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Depth, FogLightColor = new(Palette.Textured.Haze), FogDensity = 1
     };
 

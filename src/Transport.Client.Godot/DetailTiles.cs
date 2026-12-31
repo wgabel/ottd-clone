@@ -33,7 +33,7 @@ internal readonly record struct DetailCount(int Tiles, int Triangles, int Waitin
 //
 // Two rules keep neighbours of different levels together. A vertex lies on the surface of the coarser level at the distance where its level begins, and
 // tiles are so small that the coarser neighbour has not begun to slide there. Tiles that are still being prepared break the second
-// rule for a moment, so all have low walls below their edges.
+// rule for a moment, so all have flaps below their edges, which reach under the neighbour.
 internal sealed partial class DetailTiles : Node3D
 {
     // A level begins at least this many times the distance between its old vertices away. The second rule above follows from it:

@@ -24,6 +24,7 @@ internal sealed class DetailModels
     public DetailModels()
     {
         var palette = Palette.Textured;
+        paint.SetShaderParameter("side", DetailMesh.Side);
         paint.SetShaderParameter("whole", Whole);
         paint.SetShaderParameter("gone", Gone);
         paint.SetShaderParameter("low_grass", new Color(palette.Grass[1]));
@@ -68,7 +69,7 @@ internal sealed class DetailModels
     {
         const int row = DetailMesh.Row;
         float step = (float)DetailLand.Spacing(level), size = (float)DetailMesh.Size(level);
-        // The feet of the walls come after all corners.
+        // The outer ends of the flaps come after all corners.
         int[] all = [.. Enumerable.Range(0, row * row), .. border];
         var arrays = Sketch.Arrays();
         arrays[(int)Mesh.ArrayType.Vertex] = Array.ConvertAll(all, k => new Vector3(k % row * step, (float)mesh.Corners[k].Height, k / row * step));
@@ -79,7 +80,7 @@ internal sealed class DetailModels
         arrays[(int)Mesh.ArrayType.Index] = order;
         node.Mesh = Sketch.Surface(new(), arrays, paint, (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
         // Old heights can lie outside the box of the vertices.
-        node.CustomAabb = new(new(0, (float)mesh.Low - step, 0), new(size, (float)(mesh.Top - mesh.Low) + step, size));
+        node.CustomAabb = new(new(-step, (float)mesh.Low - 2 * step, -step), new(size + 2 * step, (float)(mesh.Top - mesh.Low) + 2 * step, size + 2 * step));
     }
 
     private static int[] Order()

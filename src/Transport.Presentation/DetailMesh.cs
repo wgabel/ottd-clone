@@ -66,13 +66,15 @@ public sealed class DetailMesh
     private double Away(DetailLand land, double left, double low, double step)
     {
         double cell = DetailLand.Spacing(DetailLand.Rules);
-        int side = (int)(Side * step / cell), row = side + 1;
+        // Small tiles lie inside one square of that land.
+        int side = Math.Max(1, (int)(Side * step / cell)), row = side + 1;
+        double x0 = Math.Floor(left / cell) * cell, y0 = Math.Floor(low / cell) * cell;
         var rules = new double[row * row];
-        for (int k = 0; k < rules.Length; k++) rules[k] = land.Height(left + k % row * cell, low + k / row * cell, DetailLand.Rules);
+        for (int k = 0; k < rules.Length; k++) rules[k] = land.Height(x0 + k % row * cell, y0 + k / row * cell, DetailLand.Rules);
         double most = 0;
         for (int k = 0; k < Corners.Length; k++)
         {
-            double x = k % Row * step / cell, y = k / Row * step / cell;
+            double x = (left - x0 + k % Row * step) / cell, y = (low - y0 + k / Row * step) / cell;
             int i = Math.Min(side - 1, (int)x), j = Math.Min(side - 1, (int)y), at = j * row + i;
             double u = x - i, v = y - j, p = rules[at], s = rules[at + row + 1];
             double height = u > v ? p + (rules[at + 1] - p) * u + (s - rules[at + 1]) * v : p + (rules[at + row] - p) * v + (s - rules[at + row]) * u;

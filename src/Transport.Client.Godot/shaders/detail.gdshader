@@ -1,11 +1,14 @@
 shader_type spatial;
-// Both sides, because the walls below the edges of tiles are seen from either.
-render_mode cull_disabled, specular_disabled;
+// Both sides, because the flaps below the edges of tiles are seen from either. World coordinates, because neighbours then compute exactly the
+// same place for a vertex that they share. With a matrix for each tile, single pixels between them stayed empty.
+render_mode world_vertex_coords, cull_disabled, specular_disabled;
 
 // Land of the detail lab. Every vertex slides from the surface of the coarser level to its own as the camera comes closer. DetailTiles.cs
 // sets everything here.
 
 uniform vec3 eye;
+// Squares along a side of a tile.
+uniform float side = 16.0;
 // Vertices slide between these two shares of the distance at which their level begins.
 uniform float whole = 0.7;
 uniform float gone = 0.95;
@@ -28,19 +31,20 @@ varying vec2 square;
 varying float height;
 
 void vertex() {
-	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float own = slides ? (1.0 - smoothstep(whole * reach, gone * reach, distance(at, eye))) * grown : 1.0;
-	// CUSTOM0 is the old height, the old slope in x and z, and 1 for the foot of a wall below an edge.
+	float own = slides ? (1.0 - smoothstep(whole * reach, gone * reach, distance(VERTEX, eye))) * grown : 1.0;
+	// CUSTOM0 is the old height, the old slope in x and z, and 1 for the outer end of a flap below an edge.
 	height = mix(CUSTOM0.x, VERTEX.y, own);
 	up = normalize(mix(normalize(vec3(-CUSTOM0.y, 1.0, -CUSTOM0.z)), NORMAL, own));
-	square = VERTEX.xz / step_size;
-	VERTEX.y = height - CUSTOM0.w * step_size;
+	square = (VERTEX.xz - MODEL_MATRIX[3].xz) / step_size;
+	VERTEX.y = height - CUSTOM0.w * step_size * 1.5;
+	// Flaps reach below the neighbour, or one could look down between two of them.
+	VERTEX.xz += (step(vec2(side - 0.01), square) - step(square, vec2(0.01))) * CUSTOM0.w * step_size * 0.25;
 }
 
 void fragment() {
 	vec3 n = normalize(up);
 	vec3 c = mix(low_grass, high_grass, smoothstep(-60.0, 90.0, height));
-	c = mix(c, stone, smoothstep(0.90, 0.80, n.y));
+	c = mix(c, stone, smoothstep(0.88, 0.83, n.y));
 	if (tinted) c = mix(c, tint.rgb, 0.65);
 	if (lined) {
 		// Both directions and the cut of every square.

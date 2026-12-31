@@ -536,7 +536,7 @@ The tear workshop is a development tool too. **No game has this land yet.** Star
 
 ### Try procedural detail
 
-The detail lab is a development tool. **No game has this land yet.** It shows simple land that gets more vertices and finer noise as you zoom in, from 512 m between vertices down to 0.5 m. Start it with `Play.cmd --detail-lab`, or on any system with `godot --path src/Transport.Client.Godot res://DetailLab.tscn`. Add `-- --seed 777` to the second command for other land.
+The detail lab is a development tool. **No game has this land yet.** It shows simple land that gets more vertices and finer noise as you zoom in, from 512 m between vertices down to 3 cm. Start it with `Play.cmd --detail-lab`, or on any system with `godot --path src/Transport.Client.Godot res://DetailLab.tscn`. Add `-- --seed 777` to the second command for other land.
 
 - **Triangle size** is how wide a triangle may look on the screen before it is divided. **Finest** stops the division earlier. At 8 m it has the vertices of the land in games.
 - **Fine noise** changes only the layers that are finer than 8 m.
@@ -547,7 +547,7 @@ The detail lab is a development tool. **No game has this land yet.** It shows si
 
 ![The detail lab at three heights, and with triangles and colors by level](docs/detail-lab.jpg)
 
-`-- --pictures FOLDER` draws it from five heights into PNG files and stops.
+`-- --pictures FOLDER` draws it from six heights into PNG files and stops.
 
 ### Design a model
 

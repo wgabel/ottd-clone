@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 // Draws the detail lab from several heights into PNG files and stops it, each once as it is and once with triangles and colors by level.
 internal static class DetailPictures
 {
-    private static readonly float[] heights = [6000, 1200, 300, 80, 20];
+    private static readonly float[] heights = [6000, 1200, 300, 80, 20, 10];
 
     public static async void Draw(DetailLab lab, string folder)
     {

@@ -50,10 +50,10 @@ internal sealed partial class DetailPanel : PanelContainer
             Last change ready after {Number(ready, "0.0")} s
             One tile takes a worker {Number(count.Made, "0.00")} ms
             Up to {Number(count.Stray, "0.00")} m from the 8 m land
-            """;
+            """.ReplaceLineEndings("\n");
     }
 
-    private static string Metres(double metres) => metres.ToString("0.#", CultureInfo.InvariantCulture) + " m";
+    private static string Metres(double metres) => metres.ToString("0.##", CultureInfo.InvariantCulture) + " m";
 
     // Late sliders change something only when they are released, because all tiles are made again.
     private void Slider(string name, string hint, double from, double to, double by, double start,
