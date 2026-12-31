@@ -12,7 +12,7 @@ public sealed partial class Railway
     // Parts of one unit of energy, which is a tonne of coal.
     private const long Unit = Industry.Tonne;
     public const int StoragePrice = 200, StorageHolds = 1000;
-    // Metres from the middle of the city within which it takes goods out of storages. It grows with every checkpoint.
+    // Metres from the middle of the city within which it takes goods out of storages. It grows when the city becomes a town and an industrial town.
     public int StorageRange => City.Stages[Industry.City?.Stage ?? 0].Reach;
     // Tenths of energy that a kilometre of track uses in a day.
     public const int TrackTenths = 2;
@@ -31,7 +31,9 @@ public sealed partial class Railway
     public IEnumerable<Yard> Storages => Yards.Where(y => PlaceOf(y) == null);
 
     // Whether the city takes goods from a storage.
-    public bool InRange(Yard yard) => Industry.CityPlace is { } city && double.Hypot(yard.X - city.X, yard.Y - city.Y) <= StorageRange;
+    public bool InRange(Yard yard) => Industry.CityPlace is { } city && double.Hypot(yard.X - city.X, yard.Y - city.Y) <= ReachOf(yard);
+    // Cards add to the reach of the city.
+    public int ReachOf(Yard yard) => StorageRange + FartherRange * yard.Farther;
 
     // Whole tonnes at a yard. On the ground of a place this is what lies there.
     public ImmutableArray<int> GoodsAt(Yard yard) => [.. (PlaceOf(yard)?.Stock ?? yard.Stock).Select(parts => (int)(parts / Industry.Tonne))];
@@ -81,7 +83,7 @@ public sealed partial class Railway
         long left = price * Unit;
         foreach (var yard in Storages.ToArray())
         {
-            long have = yard.Stock[(int)Resource.Coal], put = Math.Clamp(StorageHolds * Industry.Tonne - have, 0, left);
+            long have = yard.Stock[(int)Resource.Coal], put = Math.Clamp(yard.Capacity * Industry.Tonne - have, 0, left);
             left -= put;
             Keep(yard.Id, Resource.Coal, have + put);
         }
@@ -141,7 +143,7 @@ public sealed partial class Railway
         var place = PlaceOf(yard);
         foreach (var r in stop.Unload)
         {
-            int room = place != null ? Industry.Room(Industry.Find(place.Id)!, r) : (int)Math.Max(0, (StorageHolds * Industry.Tonne - YardWith(yard.Id)!.Stock[(int)r]) / Industry.Tonne);
+            int room = place != null ? Industry.Room(Industry.Find(place.Id)!, r) : (int)Math.Max(0, (yard.Capacity * Industry.Tonne - YardWith(yard.Id)!.Stock[(int)r]) / Industry.Tonne);
             int put = Math.Min(t.Cargo[(int)r], room);
             if (put == 0) continue;
             t.Cargo[(int)r] -= put;
@@ -151,7 +153,7 @@ public sealed partial class Railway
         foreach (var r in stop.Load)
         {
             int ready = place != null ? Industry.Ready(Industry.Find(place.Id)!, r) : (int)(YardWith(yard.Id)!.Stock[(int)r] / Industry.Tonne);
-            int taken = Math.Min(t.Room(r), ready);
+            int taken = Math.Min(Room(t, r), ready);
             if (taken == 0) continue;
             t.Cargo[(int)r] += taken;
             Move(r, -taken);
@@ -172,7 +174,7 @@ public sealed partial class Railway
         if (!Rules.Industry) return "Only the complete game has goods. Create a world with --game.";
         if (Storages.FirstOrDefault() is not { } first) return "Build a storage first.";
         foreach (var r in Industry.Resources)
-            Keep(first.Id, r, Math.Max(first.Stock[(int)r], Math.Min(StorageHolds * Industry.Tonne, first.Stock[(int)r] + TestGoods * Industry.Tonne)));
+            Keep(first.Id, r, Math.Max(first.Stock[(int)r], Math.Min(first.Capacity * Industry.Tonne, first.Stock[(int)r] + TestGoods * Industry.Tonne)));
         return null;
     }
 

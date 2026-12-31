@@ -112,6 +112,8 @@ public partial class Main : Node3D
     private readonly Inspector inspector = new();
     private Places places = null!;
     private readonly MiniMap minimap = new();
+    private readonly CardHand hand = new();
+    private readonly CardPicker picker = new();
     private readonly Option[] options;
     private readonly OptionPanel optionPanel;
     private readonly Label pausePanel = Ui.Label("Time is paused. Click play", 0, Ui.Lit);
@@ -183,8 +185,12 @@ public partial class Main : Node3D
         told.AddChild(pausePanel);
         Ui.Pin(corner, Control.LayoutPreset.BottomLeft, Ui.Margin, -26);
         // Windows come after the bars, so that they lie on top.
-        foreach (var part in new Control[] { bar, corner, meter, minimap, inspector, optionPanel, upper }) screen.AddChild(part);
+        foreach (var part in new Control[] { bar, corner, meter, minimap, hand, inspector, optionPanel, upper, picker }) screen.AddChild(part);
         upper.CityWanted += ShowCity;
+        hand.Find = CardSpots;
+        hand.ChoiceWanted += picker.Open;
+        hand.Dropped += UseCard;
+        picker.Chosen += kind => Apply("card", "choose", kind.Word());
         minimap.Chosen += place => { Face(place.X, place.Y); PositionCamera(); };
         upper.NewRequested += () => NewGame((uint)Random.Shared.Next(1, 1_000_000));
         upper.Asked += Tell;
@@ -339,8 +345,8 @@ public partial class Main : Node3D
     // Turns real time into whole ticks. A frame never makes up for more than a quarter of a second.
     private void Elapse(double seconds)
     {
-        // The panel still answers to the player while the game is paused.
-        if (paused) { Refresh(); return; }
+        // The panel still answers to the player while the game is paused. Time also stands still while they choose a card.
+        if (paused || picker.Visible) { Refresh(); return; }
         fraction += Math.Min(seconds, 0.25) * speed * GameTime.TicksPerSecond;
         // Tolerate binary rounding so that 0.2 s is exactly four ticks.
         long ticks = (long)(fraction + 1e-9);
@@ -379,6 +385,7 @@ public partial class Main : Node3D
         var size = GetViewport().GetVisibleRect().Size;
         minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(p => Ground(p, 0, true)).Select(p => new Vector2(p.X, p.Z))]);
         minimap.Avoid(bar);
+        ShowCards();
         scale.Display(zoom / size.Y);
         bar.Display(tool, laying, twice, gridded, snapping, paths, brush, Full, railway.Tracks.Length > 0, railway, trains, planned);
         upper.Display(railway, game.Tick, paused, speed, planned);
@@ -417,7 +424,48 @@ public partial class Main : Node3D
         // A game that was just opened tells nothing.
         if (!ReferenceEquals(before.Game, game) || before.Stage == stage) return;
         var (last, now) = (City.Stages[before.Stage], City.Stages[stage]);
-        Tell($"{now.People:N0} people! The city is now a {now.Title.ToLowerInvariant()} and needs {string.Join(" and ", now.Needs.Where(n => last.Needs.All(o => o.Resource != n.Resource)).Select(n => n.Resource.Name()))} too. It now takes goods from storages within {now.Reach:N0} m");
+        string more = string.Join(" and ", now.Needs.Where(n => last.Needs.All(o => o.Resource != n.Resource)).Select(n => n.Resource.Name()));
+        Tell($"{now.People:N0} people! {(now.Title == last.Title ? $"Checkpoint {stage} of {City.Checkpoints}" : $"The city is now a {now.Title.ToLowerInvariant()}")}{(more == "" ? "" : $". It needs {more} too")}{(now.Reach == last.Reach ? "" : $". It takes goods from storages within {now.Reach:N0} m now")}");
+    }
+
+    // How many cards the player had to choose at the last look, and whether the window for it still has to open.
+    private (Session? Game, int Waiting, bool Wanted) dealt;
+    private void ShowCards()
+    {
+        int waiting = Full ? railway.CardsToChoose : 0;
+        // In a game that was just opened the choice waits at the edge.
+        bool wanted = waiting > 0 && ReferenceEquals(dealt.Game, game) && (dealt.Wanted || waiting > dealt.Waiting);
+        // Never interrupts what the player is doing with the mouse.
+        if (wanted && !building && !Plan && grip == null && !hand.Dragging && !files.Visible && !inspector.PicksYards && !inspector.PicksDepot) { wanted = false; picker.Open(); }
+        dealt = (game, waiting, wanted);
+        if (Plan) hand.Cancel();
+        hand.Visible = Full && !Plan;
+        hand.Display(railway.Cards.Hand, waiting > 0 && !picker.Visible, TopBar.Tall + 40, minimap.Position.Y - 20);
+        picker.Display(railway);
+    }
+
+    // What a card can be dropped on, where it is on the screen.
+    private CardSpot[] CardSpots(CardKind kind)
+    {
+        float metre = GetViewport().GetVisibleRect().Size.Y / camera.Size;
+        CardSpot[] Seen(IEnumerable<(int Id, Vector3 At, float Radius)> all) => [.. all.Where(a => !camera.IsPositionBehind(a.At)).Select(a => new CardSpot(a.Id, camera.UnprojectPosition(a.At), Mathf.Clamp(a.Radius * metre, 26, 160)))];
+        return Railway.CardOf(kind).Target switch
+        {
+            CardTarget.Place => Seen(railway.Industry.Actors.Where(a => railway.WhyNotCard(kind, a.Id) == null).Select(a => (a.Id, new Vector3(a.X, LandHeight(a.X, a.Y), a.Y), 60f))),
+            CardTarget.Storage => Seen(railway.Yards.Where(y => railway.WhyNotCard(kind, y.Id) == null).Select(y => (y.Id, Point(y.PlaceAt(0, (Yard.GoodsFrom + Yard.Edge) / 2.0), y.HeightMm), 45f))),
+            _ => Seen(trains.Select(t => (t.Id, (railway.PlaceInTrain(t.Id, t.LengthMm / 2) ?? InDepot(t)) is var (pose, mm) ? Point(pose, mm) : Vector3.Zero, 12f)))
+        };
+
+        static Vector3 Point(RailPose p, long mm) => new((float)p.X, mm / 1000f, (float)p.Y);
+        // A train that is parked or just leaves has no place on the track.
+        (RailPose, long)? InDepot(TrainView t) => railway.PlaceInTrain(t.Id, 0) ?? (railway.Depots.FirstOrDefault(d => d.Id == t.Depot) is { } depot ? (railway.PoseAt(depot.At), railway.HeightMm(depot.At)) : null);
+    }
+
+    private void UseCard(CardKind kind, int? target)
+    {
+        var card = Railway.CardOf(kind);
+        if (target is not { } id) { Tell($"Drop {card.Title.ToLowerInvariant()} on {CardView.Goal(card.Target)} with a ring"); return; }
+        if (Apply(card.Target == CardTarget.Trains ? ["card", "use", kind.Word()] : ["card", "use", kind.Word(), $"{id}"])) Tell($"{card.Title}. {card.Text}");
     }
 
     private void Tell(string message)
@@ -1418,6 +1466,13 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent input)
     {
+        // While the player chooses a card, no key reaches the game.
+        if (picker.Visible)
+        {
+            if (input is InputEventKey { Pressed: true, Keycode: Key.Escape }) picker.Hide();
+            return;
+        }
+        if (input is InputEventKey { Pressed: true, Keycode: Key.Escape } && hand.Cancel()) return;
         if (input is InputEventKey { Pressed: true, Echo: false } press && (WorkshopInput(press) || PlaybackInput(press))) return;
         if (BuildInput(input)) return;
         if (input is InputEventKey { Pressed: true, Keycode: Key.Escape }) { if (!inspector.StopPicking() && !PopupWindow.Dismiss(GetTree())) inspector.Choose(null, null); return; }

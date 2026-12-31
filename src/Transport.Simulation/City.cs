@@ -15,18 +15,34 @@ public static class City
     // The city cannot grow beyond this yet.
     public const int MostPeople = 20_000;
 
+    // One new good at a time.
+    private static readonly ImmutableArray<(Resource, int)> OnlyFood = [(Resource.Food, 100)], AndLumber = [(Resource.Food, 80), (Resource.Lumber, 20)],
+        AndBricks = [(Resource.Food, 60), (Resource.Lumber, 20), (Resource.Bricks, 20)], AndSteel = [(Resource.Food, 45), (Resource.Lumber, 15), (Resource.Bricks, 15), (Resource.Steel, 25)];
+
     public static readonly ImmutableArray<CityStage> Stages =
     [
-        new(200, "Village", 800, [(Resource.Food, 100)]),
-        new(1000, "Town", 1000, [(Resource.Food, 60), (Resource.Lumber, 20), (Resource.Bricks, 20)]),
-        new(5000, "Industrial town", 1400, [(Resource.Food, 45), (Resource.Lumber, 15), (Resource.Bricks, 15), (Resource.Steel, 25)])
+        new(200, "Village", 800, OnlyFood),
+        new(300, "Village", 800, OnlyFood),
+        new(450, "Village", 800, AndLumber),
+        new(700, "Village", 800, AndLumber),
+        new(1000, "Town", 1000, AndBricks),
+        new(1500, "Town", 1000, AndBricks),
+        new(2200, "Town", 1000, AndBricks),
+        new(3300, "Town", 1000, AndBricks),
+        new(5000, "Industrial town", 1400, AndSteel),
+        new(7000, "Industrial town", 1400, AndSteel),
+        new(10_000, "Industrial town", 1400, AndSteel),
+        new(14_000, "Industrial town", 1400, AndSteel),
+        new(MostPeople, "Industrial town", 1400, AndSteel)
     ];
+    // The first entry is the start and no checkpoint.
+    public static int Checkpoints => Stages.Length - 1;
 
     // People in a full field, see CityFields.cs. The last field that the city has begun fills while it grows.
     public const int InField = 200;
     public static int FieldsOf(CityState city) => (int)((city.People + InField * 1000L - 1) / (InField * 1000L));
     // Fields that the city has at its next checkpoint, or at its largest size.
-    public static int FieldsNext(CityState city) => NextPeople(city) / InField;
+    public static int FieldsNext(CityState city) => (NextPeople(city) + InField - 1) / InField;
 
     // Tonnes of all goods together that so many people need in a day. Between two entries it follows a straight line.
     private static readonly (int People, int Tonnes)[] Needs = [(200, 15), (1000, 50), (5000, 200), (MostPeople, 500)];
@@ -57,13 +73,15 @@ public static class City
         return got >= enough ? (got - enough) * Growing / (100 - Enough) : -((enough - got) * Shrinking / Enough);
     }
 
+    // How many kinds of city it has been, from 1 for a village. Several checkpoints share a level.
+    public static int Level(CityState city) => Stages.Take(city.Stage + 1).Select(s => s.Title).Distinct().Count();
     // People at the next checkpoint, or the most there can be after the last one.
     public static int NextPeople(CityState city) => city.Stage + 1 < Stages.Length ? Stages[city.Stage + 1].People : MostPeople;
-    // How far the city has come from its last checkpoint to there, from 0 to 1.
+    // How far the city has come from its last checkpoint to there, from 0 to 1. It is 1 after the last one.
     public static double Progress(CityState city)
     {
         long from = Stages[city.Stage].People * 1000L, to = NextPeople(city) * 1000L;
-        return Math.Clamp((city.People - from) / (double)(to - from), 0, 1);
+        return to == from ? 1 : Math.Clamp((city.People - from) / (double)(to - from), 0, 1);
     }
 
     // What the next checkpoint waits for.

@@ -148,14 +148,14 @@ internal partial class Places : Node3D
     public static string NameOf(Railway railway, ActorState a, bool all)
     {
         string name = a.Kind == ActorKind.City && railway.Industry.City is { } now ? City.Stages[now.Stage].Title : a.Kind.Title();
-        return !all ? name : name + (Industry.RecipeOf(a.Kind) is { } recipe ? State(a, recipe) : railway.Industry.City is { } city ? State(city) : "");
+        return !all ? name : name + (Industry.RecipeOf(a.Kind) != null ? State(a) : railway.Industry.City is { } city ? State(city) : "");
     }
 
     public static string NameOf(Railway railway, Yard yard, bool all) => $"{(railway.PlaceOf(yard) == null ? "Storage" : "Yard")} {yard.Id}" +
         (all ? string.Concat(railway.GoodsAt(yard).Select((t, r) => (t, r)).Where(g => g.t > 0).Select(g => $"\n{g.t} t {((Resource)g.r).Name()}")) : "");
 
     // What a place has ready, or why it stands still.
-    private static string State(ActorState a, Recipe recipe) => $"\n{Industry.Ready(a, recipe.Gives)} t {recipe.Gives.Name()}" + Industry.WorkOf(a) switch
+    private static string State(ActorState a) => string.Concat(Industry.GivesOf(a).Select(r => $"\n{Industry.Ready(a, r)} t {r.Name()}")) + Industry.WorkOf(a) switch
     {
         PlaceWork.Full => "\nFull", PlaceWork.Missing => $"\nNeeds {string.Join(" and ", Industry.Lacking(a).Select(r => r.Name()))}", _ => ""
     };

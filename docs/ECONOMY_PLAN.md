@@ -35,7 +35,7 @@ The owner approved this order on 2026-12-29. **Each step still needs its own app
 | 3 | Land of the city, districts | [Begun](GAME_DESIGN.md#land-of-the-city), only as a look. The rest is not described yet |
 | 4 | [Rifts](GAME_DESIGN.md#rifts) again, with exotic fuel | Not described yet |
 
-Cards and upgrades return at some point after that.
+Cards returned on 2026-12-30 with [twelve checkpoints](GAME_DESIGN.md#checkpoints-and-cards) of the city.
 
 **What to do now:** the owner has started to play step 1. Fix what they find before describing step 2.
 
@@ -47,6 +47,7 @@ The rules are in [the game design](GAME_DESIGN.md#energy-storages-and-the-city) 
 | --- | --- |
 | Energy, what storages hold, prices, use by track and trains | `Economy.cs` |
 | The city, its needs, checkpoints and growth | `City.cs` |
+| Cards that the city gives | `Cards.cs` |
 | Places, their recipes and growth | `Industry.cs` |
 | Locomotives and how fast a train is | `Engines.cs` |
 | Freight yards and storages | `Yards.cs` |
@@ -60,7 +61,7 @@ The rules are in [the game design](GAME_DESIGN.md#energy-storages-and-the-city) 
 ### Known weak points
 
 - With 100 energy at the start, the first storage of 200 is far away. Whether that is right is for the owner to say after playing.
-- An automatic player never got the city past 12,700 people. Steel is hard to supply, and a map makes only just enough coal and clay for 20,000.
+- An automatic player never got the city past 12,700 people. Steel is hard to supply, and a map makes only just enough coal and clay for 20,000. That was measured before there were cards. Four of the twelve checkpoints need 80% of steel, so steel can hold the city up more often.
 - The city stops at 20,000 people, and there is no goal.
 - A button adds 100 t of everything for testing. It must go before the final game.
 
@@ -139,8 +140,8 @@ Decided: they come back later and give **exotic fuel**, the best one. The former
 
 Ask the owner. None of these has an answer yet.
 
-- What cards do when they return.
-- What upgrades cost. There is no currency for them.
+- Whether the city gives scrap that replaces iron ore, which would make steel easier. It was proposed and not decided.
+- Checkpoints beyond 20,000 people. The proposal is to add new ones and keep the twelve.
 - Whether the game has a goal, and what happens after 20,000 people until step 2 and 3 exist.
 - How exotic fuel is found, carried and burned.
 - Whether raw oil can be burned in trains, or only petrol.
@@ -162,7 +163,7 @@ These are typical values. 14 of 15 maps reached 100,000. On the last one track h
 - **Track must cost something each day.** Otherwise a player reserves every corridor on the first day.
 - **Without supplies no city passed 5,000 people**, and without storages for new districts only 1 of 15 passed 20,000.
 - **Refining must pay.** When raw oil gave 3 energy, nobody needed petrol.
-- Whole chains of needs at once are hard. The step to 1,000 people needs lumber and bricks together, and bricks need two lines.
+- Whole chains of needs at once are hard. The step to 1,000 people needed lumber and bricks together, and bricks need two lines. Since 2026-12-30 lumber comes first, at 450 people.
 
 ## Rejected or replaced
 

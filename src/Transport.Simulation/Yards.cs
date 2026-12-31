@@ -7,10 +7,15 @@ namespace Transport.Simulation;
 // A level area where trains load and unload. On the ground of a place it holds nothing itself. Elsewhere it is a storage with goods of
 // the player, in parts of a tonne by resource, see Economy.cs. Numbers are never used again.
 //
+// Bigger and Farther count the cards that were used on a storage. They are gone when it is removed.
+//
 // Its middle lies on the track it was placed beside. Along runs with the track and across away from the goods. Goods lie on one
 // long side and the rest is for track. Which tracks it serves follows from the map, see RailMap.YardTracks.
-public sealed record Yard(int Id, double X, double Y, double Angle, long HeightMm, ImmutableArray<long> Stock)
+public sealed record Yard(int Id, double X, double Y, double Angle, long HeightMm, ImmutableArray<long> Stock, int Bigger = 0, int Farther = 0)
 {
+    // Tonnes of every good that a storage holds. Railway.ReachOf tells how far from the city it may lie.
+    [JsonIgnore] public int Capacity => Railway.StorageHolds + Railway.BiggerHolds * Bigger;
+
     // Metres. Three tracks fit beside each other.
     public const int Length = 80, Width = 45;
     // Where the goods begin and end across the yard, and the far edge.
