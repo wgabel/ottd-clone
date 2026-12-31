@@ -643,20 +643,18 @@ godot --path src/Transport.Client.Godot res://ModelsConceptTool.tscn -- --design
 
 Use full paths for both files. Agents build whole models this way with [the skill for the models concept tool](.agents/skills/transport-models-concept-tool/SKILL.md). Numbers have the names and ranges of the sliders in `Concept.cs`, everything left out has its usual value, and `Unit` is the side of the initial cube in metres. Each layer needs its own `Id`.
 
-### Try noise layers
+### Try noise nodes
 
-The noise layer lab is a development tool for greyscale height maps. **The game never reads it.** Open `tools/noise-lab/index.html` in a browser. It keeps your work in that browser.
+The noise node lab is a development tool for greyscale height maps. **The game never reads it.** Open `tools/noise-lab/index.html` in a browser. It keeps your work in that browser.
 
-1. **Add a layer** and choose its noise: Perlin noise as a slice of three dimensions or in two as in our land, value noise, cells, alpine mountains, today's land of the [detail lab](#try-procedural-detail), a copy of the map so far or one flat value.
-2. Change it with the sliders, or type an exact number. Double-click a slider to get its usual value back.
-3. Add **operations**, such as absolute value, invert, power, stretch a range or terraces. They run from top to bottom and each can be switched off.
-4. **Apply to the map** says how the layer joins the layers above it in the list, for example add, multiply or keep the higher one, how strongly, and where: everywhere, where the map is high or where another layer is high.
-5. **Whole map** at the end has operations for everything together.
+1. **Add node**, or double-click or right-click the empty canvas, and choose a noise: Perlin as in our land, simplex, value, cells, cell edges or today's land of the [detail lab](#try-procedural-detail). Its sliders are scale, octaves, persistence, lacunarity and seed. **Drag its preview** to see other samples.
+2. Drag from a round dot to another one to connect two nodes, or click one and then the other. Drop the wire on the empty canvas to add a node there. Click a wire to remove it.
+3. **Operations** change one noise: ABS, invert, multiply by a number, add a number or power.
+4. **Combine** joins two: add, subtract, multiply, keep the higher or lower one, difference or mix. **Bend** reads the first noise at places that the second one moves.
+5. What leads to **Final noise** is the result. Black is always its lowest and white its highest value.
 
-- **Selected layer** shows one layer alone. Switch off **Automatic contrast** to compare heights, because otherwise black is always the lowest and white the highest value in view.
-- Drag the map to move it and use the wheel to zoom. The line below it tells the value under the pointer. In today's land 1 means 1,000 m.
-- **Recipe** has all layers as text, to keep or to give to an agent. **Save PNG** saves what you see as 1024 x 1024 pixels with 16 bits of grey.
-- The alpine layer has the settings of the [Alpine Fractal shader](https://docs.planetside.co.uk/wiki/Alpine_Fractal_Shader_v2) of Terragen, whose formula is not public, so the results differ.
+- Drag the empty canvas to move it and use the wheel to zoom. **Show all** brings every node into view. `Ctrl+Z` and `Ctrl+Y` undo and redo, and `Delete` deletes the selected node.
+- **Recipe** has everything as text, to keep or to give to an agent. **Save PNG** saves the final noise as 1024 x 1024 pixels with 16 bits of grey.
 
 ### Draw linework
 
