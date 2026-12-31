@@ -14,7 +14,8 @@ internal readonly record struct DetailRecipe(uint Seed, double Strength, DetailT
     private const int LastNoise = 10;
     private bool Lifted => Tricks.Has(DetailTricks.Lift);
 
-    public DetailLand Land() => new(Seed, Strength, new(Tricks.Has(DetailTricks.Bent), Tricks.Has(DetailTricks.Ridged), Tricks.Has(DetailTricks.Worn)),
+    public DetailLand Land() => new(Seed, Strength, new(Tricks.Has(DetailTricks.Bent), Tricks.Has(DetailTricks.Ridged), Tricks.Has(DetailTricks.Worn),
+        Tricks.Has(DetailTricks.Large), Tricks.Has(DetailTricks.Floors), Tricks.Has(DetailTricks.Gullies)),
         Lifted ? LastNoise : DetailLand.Levels - 1);
 
     public Func<DetailSpot, double>? Lift() => Lifted ? new DetailLift(Tricks).At : null;
@@ -112,7 +113,7 @@ internal sealed partial class DetailTiles : Node3D
             {
                 var key = new Key(0, x, y);
                 // Nobody knows its heights yet, and no land is higher than this.
-                if (view.InSight(new(new(x * size, -800, y * size), new(size, 2600, size))) && Ask(key)) Visit(key);
+                if (view.InSight(new(new(x * size, -1200, y * size), new(size, 4000, size))) && Ask(key)) Visit(key);
             }
         foreach (var key in before) if (!drawn.Contains(key) && tiles.TryGetValue(key, out var tile)) tile.Node!.Visible = false;
         bool growing = false;

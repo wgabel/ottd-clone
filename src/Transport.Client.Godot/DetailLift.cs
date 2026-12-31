@@ -133,7 +133,8 @@ internal sealed class DetailLift(DetailTricks tricks)
             (u, v) = (u - left, v - low);
             int i = (int)left & wide - 1, j = (int)low & wide - 1, right = i + 1 & wide - 1, up = j + 1 & wide - 1;
             var all = sizes[k];
-            return ((all[j * wide + i] * (1 - u) + all[j * wide + right] * u) * (1 - v) + (all[up * wide + i] * (1 - u) + all[up * wide + right] * u) * v) / 255;
+            double below = all[j * wide + i] * (1 - u) + all[j * wide + right] * u, above = all[up * wide + i] * (1 - u) + all[up * wide + right] * u;
+            return (below * (1 - v) + above * v) / 255;
         }
     }
 }

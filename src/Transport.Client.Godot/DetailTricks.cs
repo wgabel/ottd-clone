@@ -5,7 +5,8 @@ using System.Collections.Generic;
 [Flags]
 internal enum DetailTricks
 {
-    None = 0, Textures = 1, Fine = 2, Repeats = 4, Heights = 8, Sides = 16, Lift = 32, Bent = 64, Ridged = 128, Worn = 256, All = 511
+    None = 0, Textures = 1, Fine = 2, Repeats = 4, Heights = 8, Sides = 16, Lift = 32, Bent = 64, Ridged = 128, Worn = 256,
+    Large = 512, Floors = 1024, Gullies = 2048, All = 4095
 }
 
 internal static class DetailTrick
@@ -24,15 +25,19 @@ internal static class DetailTrick
     [
         (DetailTricks.Bent, "Bent land", "Read the noise at places that other noise has moved, so that ridges wind (domain warping)"),
         (DetailTricks.Ridged, "Sharp ridges", "Fold the noise, so that it has crests instead of round bumps (ridged noise)"),
-        (DetailTricks.Worn, "Worn slopes", "Less detail where the land is steep already, which looks like erosion")
+        (DetailTricks.Worn, "Worn slopes", "Less detail where the land is steep already, which looks like erosion"),
+        (DetailTricks.Gullies, "Gullies", "Grooves run down the slopes, and small ones run into large ones, from 500 to 8 m apart"),
+        (DetailTricks.Floors, "Valley floors", "The lowest places are filled and smooth"),
+        (DetailTricks.Large, "Large mountains", "A few great mountains with quiet land between them")
     ];
 
     // What tiles depend on. Other tricks only change the paint, so they show at once.
     public static DetailTricks OfTiles(this DetailTricks all)
     {
-        var shape = all & (DetailTricks.Bent | DetailTricks.Ridged | DetailTricks.Worn);
+        const DetailTricks shapes = DetailTricks.Bent | DetailTricks.Ridged | DetailTricks.Worn |
+            DetailTricks.Large | DetailTricks.Floors | DetailTricks.Gullies;
         const DetailTricks lifted = DetailTricks.Textures | DetailTricks.Lift;
-        return all.Has(lifted) ? all : shape;
+        return all.Has(lifted) ? all : all & shapes;
     }
 
     public static bool Has(this DetailTricks all, DetailTricks one) => (all & one) == one;

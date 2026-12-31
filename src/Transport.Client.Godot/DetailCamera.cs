@@ -33,6 +33,17 @@ internal sealed partial class DetailCamera : Camera3D
         focus.Y = Ground(focus.X, focus.Z);
     }
 
+    // Goes to the highest mountain of new land.
+    public void Seek(DetailLand land)
+    {
+        const int step = 250, reach = 32;
+        float best = float.MinValue;
+        for (int j = -reach; j <= reach; j++)
+            for (int i = -reach; i <= reach; i++)
+                if ((float)land.Height(i * step, j * step, 1) is var height && height > best) (best, focus.X, focus.Z) = (height, i * step, j * step);
+        Visit(land);
+    }
+
     public void Jump(float height) => (view, wanted) = (height, height);
 
     // Without the fine layers, or the camera would shake above every bump.

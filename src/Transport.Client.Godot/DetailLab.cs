@@ -46,7 +46,9 @@ public partial class DetailLab : Node3D
     private void Step(float seconds, DetailChoice choice)
     {
         var recipe = new DetailRecipe(seed, choice.Strength, choice.Tricks.OfTiles());
-        if (recipe != shown) camera.Visit((shown = recipe).Land());
+        if (recipe.Seed != shown.Seed) camera.Seek(recipe.Land());
+        else if (recipe != shown) camera.Visit(recipe.Land());
+        shown = recipe;
         var now = camera.Advance(seconds);
         light.Reach(camera.Away, now.Range);
         if (!choice.Frozen || seen.Sides == null) seen = now;

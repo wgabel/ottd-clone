@@ -93,7 +93,8 @@ internal sealed class DetailModels
         arrays[(int)Mesh.ArrayType.TexUV2] = Array.ConvertAll(all,
             k => new Vector2((float)mesh.Corners[k].Rise, (float)mesh.Corners[k].OldRise));
         arrays[(int)Mesh.ArrayType.Custom0] = all.SelectMany((k, i) => new[]
-            { (float)(mesh.Corners[k].OldHeight + mesh.Corners[k].OldRise), (float)mesh.Corners[k].OldSlopeX, (float)mesh.Corners[k].OldSlopeY, i < row * row ? 0 : 1 }).ToArray();
+            { (float)(mesh.Corners[k].OldHeight + mesh.Corners[k].OldRise), (float)mesh.Corners[k].OldSlopeX, (float)mesh.Corners[k].OldSlopeY,
+                i < row * row ? 0 : 1 }).ToArray();
         arrays[(int)Mesh.ArrayType.Index] = order;
         node.Mesh = Sketch.Surface(new(), arrays, paint, (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
         // Old heights can lie outside the box of the vertices.
