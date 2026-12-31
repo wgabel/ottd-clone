@@ -101,7 +101,8 @@ Later: tunnels. Not decided: rivers.
 Approved by the project owner on 2026-12-31 and implemented. Track climbed evenly from end to end before, so it lay on high banks although it may climb steeply.
 
 - **Follow land** is a switch for straight, curved, free and double track, on at the start. Without it a piece climbs evenly, for example for a bridge or a gentle main line.
-- The track has the height of the land every 40 m and climbs evenly in between. It cuts or fills only where the land is steeper than the limit or uneven within those 40 m.
+- The track takes the height of the land and cuts or fills only where the land is steeper than the limit or bends too sharply.
+- Track has no corners. The owner rejected the first version on the same day, which joined even slopes of 40 m at hard angles. The slope now changes gradually.
 - An end that joins other track keeps its height. Near a raised end the track leaves the land only as far as it needs to.
 - Less digging costs less [energy](#earthworks), but more ups and downs slow trains. So the player chooses between a cheap line and a fast one.
 - One drawn line stays one track, and undo takes all of it back. Saves keep the heights along it.
@@ -109,6 +110,8 @@ Approved by the project owner on 2026-12-31 and implemented. Track climbed evenl
 
 These details came up while building it. The owner has not confirmed them yet:
 
+- The slope changes over about 40 m. Short pieces and climbs close to the limit have less room and can keep a small corner.
+- A new piece goes on with the slope of the track that it joins. An open end has the slope of the land there.
 - Where the land is too steep, the track cuts into the top as deep as it fills the foot.
 - Two tracks in a bend climb a little less, because the inner one is shorter.
 - The track goes down into ravines, and rock then stops it.

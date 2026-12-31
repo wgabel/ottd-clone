@@ -324,7 +324,7 @@ internal partial class SceneryTiles : Node3D
     private ImmutableArray<BuiltTrack> Near((long X, long Y) key)
     {
         // Cuttings and banks reach farther than track.
-        double reach = Size * 0.7072 + (relief.IsFlat && built.All(t => t.StartHeightMm == 0 && t.EndHeightMm == 0) ? Outskirts.Clearance + 1 : Earthworks.Notice + 2 * Relief.Cell);
+        double reach = Size * 0.7072 + (relief.IsFlat && built.All(t => t.OnPlain) ? Outskirts.Clearance + 1 : Earthworks.Notice + 2 * Relief.Cell);
         double x = (key.X + 0.5) * Size, y = (key.Y + 0.5) * Size;
         return [.. built.Where(t => t.Path.Within(x, y, reach))];
     }
@@ -455,7 +455,7 @@ internal partial class SceneryTiles : Node3D
             long end = Math.Min(mm + 1000, path.LengthMm);
             var p = path.PointAt((mm + end) / 2);
             if (p.X < bounds.Left || p.X >= bounds.Right || p.Y < bounds.Bottom || p.Y >= bounds.Top) continue;
-            var frame = new Transform3D(new Basis(Vector3.Up, -(float)p.Angle) * new Basis(Vector3.Back, MathF.Atan((float)track.Slope)), new Vector3((float)p.X, (float)track.Height((mm + end) / 2), (float)p.Y));
+            var frame = new Transform3D(new Basis(Vector3.Up, -(float)p.Angle) * new Basis(Vector3.Back, MathF.Atan((float)track.SlopeAt((mm + end) / 2))), new Vector3((float)p.X, (float)track.Height((mm + end) / 2), (float)p.Y));
             float length = (end - mm) / 1000f;
             if (track.Bridge) Box(-0.3f, 0, length + 0.05f, 0.9f, 5.2f, Deck); else Box(0.08f, 0, length + 0.05f, 0.2f, 5.6f, Bed);
             Box(0.26f, 0, 0.45f, 0.18f, 3.8f, Sleeper);
