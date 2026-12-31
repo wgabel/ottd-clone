@@ -87,8 +87,6 @@ public sealed class NoiseGraph
                     return a == null || b == null ? new Changed(a ?? b, v => v) : new Joined(a, b, Join(Text("how")), Number("amount"));
                 case "bend":
                     return new Bent(Input(node, 0), Input(node, 1), Number("far"));
-                case "across":
-                    return new Across(Input(node, 0), p.GetProperty("seed").GetUInt32(), Number("wide"));
                 default:
                     throw new InvalidDataException("This noise has an unknown type of node.");
             }
@@ -180,37 +178,6 @@ public sealed class NoiseGraph
         {
             if (From == null) return 0;
             return By == null ? From.At(x, y) : From.At(x + By.At(x, y) * Far, y + By.At(x + AsideX, y + AsideY) * Far);
-        }
-    }
-
-    // Waves whose crests cross the contours of a noise at right angles, as streams on a slope do. Every cell lays waves of its own around one
-    // point and they fade into each other, so new lines start where others spread apart.
-    private sealed record Across(Node? From, uint Seed, double Wide) : Node
-    {
-        private const uint Own = 60;
-        private const double CellSize = 1.35;
-        private readonly uint key = Noise.Mix(unchecked(Seed + Own * 0x9E3779B9));
-
-        public override double At(double x, double y)
-        {
-            if (From == null) return 0;
-            double near = Wide / 4, dx = From.At(x + near, y) - From.At(x - near, y), dy = From.At(x, y + near) - From.At(x, y - near);
-            double far = Math.Sqrt(dx * dx + dy * dy);
-            if (!(far > 0)) return 0;
-            double a = x / (Wide * CellSize), b = y / (Wide * CellSize), column = Math.Floor(a), row = Math.Floor(b), cos = 0, sin = 0, all = 0;
-            for (int j = -1; j <= 1; j++)
-                for (int i = -1; i <= 1; i++)
-                {
-                    uint own = Corner(key, column + i, row + j);
-                    double u = a - column - i - 0.5 - 0.7 * ((own & 0xffff) / 65535.0 - 0.5), v = b - row - j - 0.5 - 0.7 * ((own >> 16) / 65535.0 - 0.5);
-                    double weight = 1 - (u * u + v * v) / 1.3225;
-                    if (weight <= 0) continue;
-                    weight *= weight * weight;
-                    var (s, c) = Math.SinCos((v * dx - u * dy) / far * CellSize * 2 * Math.PI);
-                    (cos, sin, all) = (cos + c * weight, sin + s * weight, all + weight);
-                }
-            double length = Math.Sqrt(cos * cos + sin * sin + 0.04 * all * all);
-            return length > 0 ? cos / length : 0;
         }
     }
 
