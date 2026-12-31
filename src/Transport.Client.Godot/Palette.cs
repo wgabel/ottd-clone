@@ -78,6 +78,14 @@ internal sealed record Palette
     public required string Footing { get; init; }
     public required string Brick { get; init; }
 
+    // Buildings of the city: plaster, painted walls of towers, tiles, old copper, tin, and the concrete of flats.
+    public required string[] Walls { get; init; }
+    public required string[] Paints { get; init; }
+    public required string[] Tiles { get; init; }
+    public required string[] Copper { get; init; }
+    public required string[] Tin { get; init; }
+    public required string[] Slabs { get; init; }
+
     // Shaders work in display space, so colors go to them as they are written.
     public static Vector3 Paint(string color) => new Color(color) is var c ? new(c.R, c.G, c.B) : default;
     public static Vector3[] Paint(string[] colors) => [.. colors.Select(Paint)];
@@ -99,7 +107,9 @@ internal sealed record Palette
         Blades = "6f6b3e", Tips = ["8f9a5e", "a39a68", "5f7678", "b08358"], Fern = ["5d7a62", "8f9f5e"],
         Petals = ["e3d6b8", "cf8450", "9a80b0"], Stems = ["6f7048", "7f8250"], Tuft = ["99905c", "a89a66", "8a8255", "b5a670"],
         Rock = "b5aa9e", Rubble = ["a39a94", "938b8c", "b0a598"], Bed = "453c46",
-        Planks = ["97795f", "7a6153", "8a6c58"], Sheets = ["a59a90", "8b8788", "a8583c"], Trim = "dcc8a0", Footing = "bfae98", Brick = "a85c4c"
+        Planks = ["97795f", "7a6153", "8a6c58"], Sheets = ["a59a90", "8b8788", "a8583c"], Trim = "dcc8a0", Footing = "bfae98", Brick = "a85c4c",
+        Walls = ["cdbd9c", "c4b08c", "b89f7c", "d8cdb4"], Paints = ["5b8c84", "a8646a", "c0924e", "5a6f80"], Tiles = ["a5684e", "8f5a47", "b27c5a"],
+        Copper = ["4f7570", "5c8179", "486862"], Tin = ["7d6a5c", "8f8578", "6c7370"], Slabs = ["b9b4a6", "c4b9a2", "9fa6a2"]
     };
 
     // The land with textures. Olive, ochre and cream in a low warm sun, with blue-green shade.

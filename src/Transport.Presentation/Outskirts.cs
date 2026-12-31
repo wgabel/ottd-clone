@@ -178,22 +178,22 @@ public static class Outskirts
     }
 }
 
-// Everything that places put on the land, and the old roads between them. It never changes, so workers can share it.
-public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plot> Plots, ImmutableArray<PlaceGround> Grounds, ImmutableArray<RoadPiece> Roads)
+// Everything that places put on the land, the city in its fields, and all roads. It never changes, so workers can share it.
+public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plot> Plots, ImmutableArray<PlaceGround> Grounds, ImmutableArray<RoadPiece> Roads, Town Town)
 {
-    public static readonly Surroundings None = new([], [], [], []);
+    public static readonly Surroundings None = new([], [], [], [], Town.None);
 
     // Of the trees and plants on the ground of a place only so many in a hundred are left. Own is a random number of each.
     private const int Left = 25;
-    public bool Cleared(double x, double y, uint own) => own % 100 >= Left && Grounds.Any(g => g.Holds(x, y));
+    public bool Cleared(double x, double y, uint own) => own % 100 >= Left && Grounds.Any(g => g.Holds(x, y)) || Town.Cleared(x, y);
 
     // Whether an old road that can still be seen is this close.
     public bool OnRoad(double x, double y, double radius) => OldRoads.Cover(Roads, x, y, radius);
 
     // Footprint is the radius of the middle of a place, where nobody else can build. Buildings keep the plots that the natural land
     // gives them, and those that shaped land would reach are gone for as long as it is shaped. Finding plots takes long, so a
-    // client whose player shapes the land passes the ones it knows of this world and its roads.
-    public static Surroundings Of(uint seed, Relief land, IEnumerable<Place> places, int footprint, ImmutableArray<RoadPiece> roads, Dictionary<Place, Plot[]>? known = null)
+    // client whose player shapes the land passes the ones it knows of this world and its roads. Town already has all roads.
+    public static Surroundings Of(uint seed, Relief land, IEnumerable<Place> places, int footprint, ImmutableArray<RoadPiece> roads, Dictionary<Place, Plot[]>? known = null, Town? town = null)
     {
         var sites = ImmutableArray.CreateBuilder<Site>();
         var plots = ImmutableArray.CreateBuilder<Plot>();
@@ -202,6 +202,8 @@ public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plo
         {
             sites.AddRange(Scars.Around(place.Kind, place.Id, place.X, place.Y, footprint));
             grounds.Add(place.Ground);
+            // The fields of a city hold all of its buildings.
+            if (town != null && place.Kind == "City") continue;
             if (known == null || !known.TryGetValue(place, out var all))
             {
                 // On a slope a building moves into its row, which can bring it closer to a road.
@@ -215,7 +217,7 @@ public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plo
                 sites.Add(new((int)Math.Round(plot.X), (int)Math.Round(plot.Y), 10));
             }
         }
-        return new(sites.ToImmutable(), plots.ToImmutable(), grounds.ToImmutable(), roads);
+        return new(sites.ToImmutable(), plots.ToImmutable(), grounds.ToImmutable(), town?.Roads ?? roads, town ?? Town.None);
     }
 
     // What matters inside a window.
@@ -223,10 +225,10 @@ public sealed record Surroundings(ImmutableArray<Site> Sites, ImmutableArray<Plo
     {
         bool In(double x, double y, double r) => x + r >= w.Left && x - r <= w.Right && y + r >= w.Bottom && y - r <= w.Top;
         return new([.. Sites.Where(s => In(s.X, s.Y, s.Radius))], [.. Plots.Where(p => In(p.X, p.Y, Terraces.Reach + 2 * Relief.Cell))], [.. Grounds.Where(g => In(g.X, g.Y, PlaceGround.Farthest))],
-            [.. Roads.Where(r => In((r.X1 + r.X2) / 2, (r.Y1 + r.Y2) / 2, OldRoads.Reach + Road.Section))]);
+            [.. Roads.Where(r => In((r.X1 + r.X2) / 2, (r.Y1 + r.Y2) / 2, OldRoads.Reach + Road.Section))], Town.Near(w));
     }
 
-    public bool Same(Surroundings other) => ReferenceEquals(this, other) || Sites.SequenceEqual(other.Sites) && Plots.SequenceEqual(other.Plots) && Grounds.SequenceEqual(other.Grounds) && Roads.SequenceEqual(other.Roads);
+    public bool Same(Surroundings other) => ReferenceEquals(this, other) || Sites.SequenceEqual(other.Sites) && Plots.SequenceEqual(other.Plots) && Grounds.SequenceEqual(other.Grounds) && Roads.SequenceEqual(other.Roads) && Town.Same(other.Town);
 
     // The buildings that no track has taken the place of.
     public IEnumerable<Plot> Standing(ImmutableArray<BuiltTrack> built) => Plots.Where(p => !built.Any(t => t.Path.Within(p.X, p.Y, Outskirts.Clearance)));

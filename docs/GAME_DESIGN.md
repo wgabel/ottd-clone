@@ -645,13 +645,13 @@ Approved by the owner on 2026-12-27. All numbers may be tuned after playtests.
 - A place is never a neat circle. Some ground is easier to cross than other ground, which gives it arms and bays. Buildings stand close together near the middle and get rarer farther out, with single ones at the edge. The owner asked for this on 2026-12-27.
 - On slopes buildings stand in rows on steps 3 m high, with walls and stairs between them. Only the picture shows these steps. The level ground below the middle is [real land](#a-spot-in-every-cell).
 - Track, freight yards, depots and signals may stand on outskirts. The buildings in the way disappear, which costs nothing, and return when the track is removed. Production does not change.
-- The layout is fixed when the world begins and is never saved. A city uses more of it as it grows.
+- The layout is fixed when the world begins and is never saved. A city has [fields](#land-of-the-city) instead.
 
 The sizes are rough, because the edge is uneven and single buildings stand farther out.
 
 | Place | Size on level land | Outskirts |
 | --- | --- | --- |
-| City | 160 m, grows to 240 m with its people | Narrow houses, flats, stalls, huts, gardens |
+| City | Its own [fields](#land-of-the-city) | Its own buildings |
 | Coal mine | 180 m | Miners' rows, coal heaps, timber yards, carts |
 | Iron mine | 180 m | Red heaps, carts, workshops, huts |
 | Steelworks | 200 m | Brick halls, pipes, scrap yards, workers' houses |
@@ -712,13 +712,25 @@ Approved by the owner on 2026-12-30 with three pictures of a study made outside 
 - If the city shrinks, it gives up its last fields first.
 - [Lines on the land](VISUAL_STYLE.md#fields-of-the-city) show all of this.
 
-Next step, approved together with this: buildings in the fields. The centre has the tallest ones, crooked towers of stacked boxes up to 250 m high, and grows upwards with the whole city. Joined houses, long tenements, flats, halls with chimneys and garden houses belong to the other kinds. About a quarter to a third of the blocks in a district come from other kinds or are small green squares. Buildings are about 70% as large as today. Every quarter has small streets of its own that follow the closest main road. Buildings get sparse towards the edge. Small villages farther out are only a look, have no people of their own, and the city swallows them. Buildings make room for track and may hide trains.
+Buildings in the fields, approved together with this and built on 2026-12-31:
+
+- **The centre is the highest part.** Crooked towers of stacked boxes stand there, steeply higher towards the middle. All of them rise with the whole city, up to about 250 m. The water tower and huts of the village make room for towers at 800 people.
+- The other kinds are lower: small joined houses with a church in the old town, long tenements around yards in brick quarters, flats of 4 to 10 floors in rows, halls with chimneys, tanks and goods in industry, and single houses in gardens.
+- About a quarter to a third of the blocks in a district come from other kinds or are small green squares. Blocks of the centre are never mixed. About one field in five has a church or a hall with a dome.
+- **Every field has small streets of its own** that follow the closest main road.
+- Houses fill the youngest field bit by bit, first along main roads. The youngest fields keep gaps, so the city gets sparse towards its edge.
+- Parks have groups of trees and often a pond, and never houses.
+- **Up to six small villages** stand at main roads farther out. They are only a look, have no people and need nothing. The city swallows them.
+- Buildings make room for track, freight yards and land that the player moved, and return when it is gone. They can be higher than track beside them and hide trains.
 
 Not included: districts that make or need goods, more than 20,000 people, a choice of districts by the player and losing people to track.
 
 Chosen while building, for the owner to review:
 
 - A city without enough free land keeps the fields it has, and further people need none.
+- The buildings change with every 50 people.
+- A building stands level on a slope with a deep foot. There are no steps in the land as around other places.
+- Villages stand beside main roads, not exactly at their forks.
 - Old roads close to the city are its first main roads and stay in good order there. New ones leave only in directions that have none.
 
 ### Old roads

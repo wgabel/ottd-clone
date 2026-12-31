@@ -340,8 +340,17 @@ public partial class Main : Node3D
         if (skyline?.Land != Land) skyline = new(Land);
         Rect2 Reaching(Vector2 lean) => zoom > SceneryTiles.Widest ? view.Merge(new(view.Position + lean * Land.Highest, view.Size)) : skyline.Around(view, lean);
         // Craters above the picture reach down into it.
-        var seen = perspective ? view : Reaching(Toward).Merge(new(view.Position + Toward * Land.Lowest, view.Size));
-        view = seen.Merge(Reaching(sunny));
+        var seen = perspective ? view : Reaching(Toward).Merge(Towers(Toward)).Merge(new(view.Position + Toward * Land.Lowest, view.Size));
+        view = seen.Merge(Reaching(sunny)).Merge(Towers(sunny));
+        // Towers of the city do the same.
+        Rect2 Towers(Vector2 lean)
+        {
+            var all = view;
+            if (zoom <= SceneryTiles.Widest)
+                foreach (var field in Around.Town.Fields)
+                    if (field.Highest > 40 && view.Merge(new(view.Position + lean * field.Highest, view.Size)).Intersection(new Rect2((float)field.X, (float)field.Y, 0, 0).Grow((float)TownField.Reach)) is var part && part.HasArea()) all = all.Merge(part);
+            return all;
+        }
         scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, Around, view, seen, wait, workshop?.Gullies);
     }
 
@@ -381,6 +390,7 @@ public partial class Main : Node3D
         picture.GlowEnabled = Lens.Soft && !Plan;
         places.Display(railway, inspector.Actor, inspector.Yard);
         FieldLines.Display(railway.Industry.City, game.CityFields);
+        places.Smoke(Around.Town, Land, rails.Paths);
         if (Plan) plan.Display(camera, railway, trains, fraction, showRails, models, inspector);
         TellGrowth();
         inspector.Display(railway, game.CityFields, trains, paused);
@@ -1277,19 +1287,41 @@ public partial class Main : Node3D
 
     // What places put on the land. It changes only when one of them grows or disappears.
     private (Relief? Land, Place[] Places, Surroundings Result) around = (null, [], Surroundings.None);
-    // Roads never change, so the ground is only painted again for another game.
-    private (Session? Game, ImmutableArray<RoadPiece> Pieces) roads = (null, []);
+    // Main roads never change. The city is planned once for each game, because that takes long, and a loading screen does it beforehand.
+    private (Session? Game, ImmutableArray<RoadPiece> Pieces, TownPlan? Plan) roads = (null, [], null), prepared;
+    private static (Session, ImmutableArray<RoadPiece>, TownPlan?) Planned(Session of)
+    {
+        var pieces = OldRoads.Pieces(of.Roads, of.CityFields?.Roads);
+        var plan = of.Railway.Industry.CityPlace is { } city && of.CityFields is { Homes.IsEmpty: false } fields ? new TownPlan(of.Seed, of.Railway.Natural, fields, city.Id, pieces) : null;
+        plan?.At(PeopleOf(of.Railway));
+        return (of, pieces, plan);
+    }
+    private static long PeopleOf(Railway railway) => (railway.Industry.City?.People ?? 0) / 1000;
+    // The plan that the shown city comes from, and its next look with the number of people that it is for.
+    private TownPlan? townOf;
+    private Task<Town>? growing;
+    private long grownFor;
     private readonly System.Collections.Generic.Dictionary<Place, Plot[]> plots = [];
     private Surroundings Around
     {
         get
         {
             Place[] now = [.. railway.Industry.Actors.Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, railway.Industry.SizeOf(a), railway.Industry.GroundOf(a)))];
-            if (!ReferenceEquals(roads.Game, game)) (roads, around.Land) = ((game, OldRoads.Pieces(game.Roads, game.CityFields?.Roads)), null);
-            if (!ReferenceEquals(around.Land, Land) || !around.Places.SequenceEqual(now)) 
+            if (!ReferenceEquals(roads.Game, game)) (roads, prepared, around.Land) = (ReferenceEquals(prepared.Game, game) ? prepared : Planned(game), default, null);
+            // A worker plans the next look of the city while people still see the last one.
+            var town = ReferenceEquals(townOf, roads.Plan) ? around.Result.Town : null;
+            if (roads.Plan is { } plan && PeopleOf(railway) is var people)
+            {
+                if (town == null) growing = null;
+                if (growing is { IsCompleted: true }) (town, growing) = (growing.GetAwaiter().GetResult(), null);
+                else if (town == null) (town, grownFor) = (plan.At(people), people);
+                if (growing == null && grownFor != people) (growing, grownFor) = (Task.Run(() => plan.At(people)), people);
+            }
+            townOf = roads.Plan;
+            if (!ReferenceEquals(around.Land, Land) || !around.Places.SequenceEqual(now) || !ReferenceEquals(around.Result.Town, town ?? Town.None))
             {
                 if (around.Land?.Natural != Land.Natural || plots.Count > 1000) plots.Clear();
-                around = (Land, now, Surroundings.Of(game.Seed, Land, now, Industry.Footprint, roads.Pieces, plots));
+                around = (Land, now, Surroundings.Of(game.Seed, Land, now, Industry.Footprint, roads.Pieces, plots, town));
             }
             return around.Result;
         }

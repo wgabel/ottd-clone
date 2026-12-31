@@ -46,7 +46,7 @@ The rules below about ink, paint, grain and highlights hold only for the comic l
 - Ambient occlusion is painted in steps of the shade color, never as a soft gray blur.
 - Pure red and green mean stop and go, in signals and in tools. Scenery takes its colors from the palette of the map.
 - Soft light puts thin cold haze and the shadows of drifting clouds over the land. Light is warm in the openings and cold under clouds. Strong glow belongs only to lamps, lit windows and the molten slag of steelworks.
-- Chimneys of a growing city smoke, and so do those of mines, steelworks and the large farm. The smoke is a row of flat inked lumps in the color of footings that rise, drift and shrink. It disappears in wide views.
+- Chimneys in the industry of a city smoke, and so do those of mines, steelworks and the large farm. The smoke is a row of flat inked lumps in the color of footings that rise, drift and shrink. It disappears in wide views.
 - Clouds drift at about 6 m/s with the wind. Like wind they ignore pause and game speed. Land, plants and vehicles share one shadow, and things keep their own shadows under clouds.
 - Clouds get weaker when the view gets very wide, so that the regions of the land stay readable.
 - Paint never gets brighter than white, or it would start to glow.
@@ -197,6 +197,16 @@ Approved by the owner on 2026-12-30. The strength and colors are a first version
 
 The [main roads](GAME_DESIGN.md#land-of-the-city) are painted like [old roads](#old-roads), but in good order. They fade over the last 300 m. `OldRoads.Pieces` puts both into one picture.
 
+### Buildings of the city
+
+Approved by the owner on 2026-12-31 as a study made outside the game. Nobody has seen the version in the game yet.
+
+- The [rules](GAME_DESIGN.md#land-of-the-city) say which buildings a district has. Each kind can be told by its roofs from far away: orange tiles in the old town and garden suburb, old blue-green copper in brick quarters, flat tin on flats, and saw teeth with chimneys in industry.
+- The centre has teal, rose, ochre and cream towers of stacked boxes, each a little smaller and beside the one below, with balconies, bays and lit windows. Higher towers are lighter. They are few and wide, because many thin ones looked like one lump.
+- Buildings are about 70% as large as those around other places.
+- Small streets are narrow roads without a line in the middle. The ground between buildings is trodden, and dark and dirty in industry. Flats and gardens keep grass.
+- `TownPlan.cs` in Transport.Presentation says what stands where and `Town.cs` what it looks like at the moment. `TownModels.cs` in the client has about 30 models, which are stretched to the size of a building. `trodden` in `ground.gdshader` paints the ground. Colors are in `Palette.cs`.
+
 ### Lakes and swamps
 
 ![Lakes in the comic look](lakes.jpg)
@@ -226,7 +236,7 @@ The [main roads](GAME_DESIGN.md#land-of-the-city) are painted like [old roads](#
 
 The owner chose this look on 2026-12-26 with five example pictures: distinct, detailed and grown into the land.
 
-- Each kind has one landmark that no other has, and it reads from far away. A coal mine has a pit and a tall headframe, an iron mine a mill like a staircase, a steelworks two furnaces with slag, a city a water tower with huts on top, a farm fields and a wind pump, a sawmill a long open shed with saws and logs, a quarry a round pit with an excavator, and a brick kiln three ovens like bottles. The owner has not seen the last three yet.
+- Each kind has one landmark that no other has, and it reads from far away. A coal mine has a pit and a tall headframe, an iron mine a mill like a staircase, a steelworks two furnaces with slag, a village a water tower with huts on top, a farm fields and a wind pump, a sawmill a long open shed with saws and logs, a quarry a round pit with an excavator, and a brick kiln three ovens like bottles. The owner has not seen the last three yet.
 - Around the landmark stands a crowd of small sheds, awnings, fences, barrels and wires. Never a few large boxes alone.
 - An actor changes the land around it. Slag runs out of a steelworks, soot lies around a coal mine, red mud runs from an iron mine, and old fields surround a farm. Roads lead away from most of them.
 - The [ground of a place](GAME_DESIGN.md#ground-of-a-place) has the paint and pattern of its kind: paths and gardens around a city, soot drifts at a coal mine, rust-brown mud at an iron mine, grey ash at a steelworks, fields at farms, sawdust at a sawmill, ochre mud at a quarry and broken bricks at a kiln. The colors are `Places` in `Palette.cs`. It gets a little stronger in wide views.
