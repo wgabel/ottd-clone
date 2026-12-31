@@ -386,7 +386,8 @@ addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,#add'))shut();if(
 const bar=on=>{$('bar').hidden=!on;$('more').setAttribute('aria-expanded',on)};
 $('more').onclick=()=>{shut();bar($('bar').hidden)};$('bar').addEventListener('click',e=>{if(e.target.closest('button:not(.half)'))bar(false)});
 $('add').onclick=()=>{if(!$('menu').hidden)return shut();const r=desk.getBoundingClientRect();menu(r.left+r.width/2-150,r.top+30)};
-desk.addEventListener('contextmenu',e=>{e.preventDefault();fingers.clear();menu(e.clientX,e.clientY)});
+// A phone reports a finger that rests for a moment as a right-click, for example on a slider before it moves. Only the empty canvas opens the menu.
+desk.addEventListener('contextmenu',e=>{if(e.target.closest('textarea,input[type=number]'))return;e.preventDefault();if(e.target.closest('.node,path')||fingers.size>1)return;fingers.clear();grab=null;desk.classList.remove('pull');menu(e.clientX,e.clientY)});
 desk.addEventListener('dblclick',e=>{if(!e.target.closest('.node,path'))menu(e.clientX,e.clientY)});
 
 const owner=t=>byId(t.closest('.node').dataset.id);
