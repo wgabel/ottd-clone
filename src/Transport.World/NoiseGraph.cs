@@ -105,6 +105,10 @@ public sealed class NoiseGraph
         "step" => v => by == to ? v >= by ? 1 : 0 : Math.Clamp((v - by) / (to - by), 0, 1) is var t ? t * t * (3 - 2 * t) : 0,
         "root" => v => Math.Sign(v) * Math.Sqrt(Math.Abs(v)),
         "sine" => v => Math.Sin(2 * Math.PI * v * by),
+        "cosine" => v => Math.Cos(2 * Math.PI * v * by),
+        "tangent" => v => Math.Tan(2 * Math.PI * v * by),
+        "asin" => v => Math.Asin(Math.Clamp(v, -1, 1)) * 2 / Math.PI,
+        "atan" => v => Math.Atan(v * by) * 2 / Math.PI,
         "exp" => v => Math.Exp(v * by),
         "over" => v => by / v,
         "floor" => v => Math.Floor(v / by) * by,
@@ -125,6 +129,7 @@ public sealed class NoiseGraph
         "pow" => (a, b) => Math.Sign(a) * Math.Pow(Math.Abs(a), b),
         "rest" => (a, b) => a - Math.Floor(a / b) * b,
         "hypot" => (a, b) => Math.Sqrt(a * a + b * b),
+        "angle" => (a, b) => Math.Atan2(b, a) / (2 * Math.PI),
         _ => throw new InvalidDataException($"This noise has an unknown way to combine, {how}.")
     };
 
