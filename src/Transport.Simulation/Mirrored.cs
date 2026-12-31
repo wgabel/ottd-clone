@@ -12,28 +12,28 @@ public sealed partial class Railway
 
     // Images stay the same until the map or the land changes. Trains that claim track are asked again once a second.
     private (RailMap Map, Relief Land, long Second)? imagesOf;
-    private readonly Dictionary<(TrackPoint At, bool Crossing), Proposal[]> images = [];
+    private readonly Dictionary<(TrackPoint At, bool Crossing, bool Follow), Proposal[]> images = [];
 
     // All mirror images of connections close to a place, for showing them. Those that complete an X come also if they are
     // not allowed, with the reason. They have no price yet.
-    public IReadOnlyList<Proposal> MirrorsNear(BuildPoint point)
+    public IReadOnlyList<Proposal> MirrorsNear(BuildPoint point, bool follow = false)
     {
         var now = (Map, Land, this.now / GameTime.TicksPerSecond);
         if (imagesOf != now) images.Clear();
         imagesOf = now;
-        Proposal[] Known(TrackPoint at, bool crossing, Func<Proposal[]> find) => images.TryGetValue((at, crossing), out var known) ? known : images[(at, crossing)] = find();
+        Proposal[] Known(TrackPoint at, bool crossing, Func<Proposal[]> find) => images.TryGetValue((at, crossing, follow), out var known) ? known : images[(at, crossing, follow)] = find();
         var found = new List<Proposal>();
         foreach (var joint in Tracks.SelectMany(t => new[] { t.Start, t.End }).OfType<TrackPoint>().Distinct())
             if (PoseAt(joint) is var p && double.Hypot(p.X - point.X, p.Y - point.Y) <= MirrorReach)
-                found.AddRange(Known(joint, false, () => [.. Mirrored(joint, null)]));
+                found.AddRange(Known(joint, false, () => [.. Mirrored(joint, null, follow)]));
         for (int i = 0; i < Tracks.Length; i++)
             if (Tracks[i] is { Start: not null, End: not null } && Tracks[i].Path.Within(point.X, point.Y, MirrorReach))
-                found.AddRange(Known(new(i, 0), true, () => OppositeOf(i) is { } way ? [Laid(way)] : []));
+                found.AddRange(Known(new(i, 0), true, () => OppositeOf(i) is { } way ? [Laid(way, follow)] : []));
         return found;
     }
 
     // The image that completes an X between two chosen places, or null. It starts at the first one.
-    private Proposal? Opposite(BuildPoint from, BuildPoint to)
+    private Proposal? Opposite(BuildPoint from, BuildPoint to, bool follow)
     {
         double Off(RailPose p, BuildPoint b) => double.Hypot(p.X - b.X, p.Y - b.Y);
         (double Distance, (TrackPoint, TrackPoint, RailPath) Way)? best = null;
@@ -50,11 +50,11 @@ public sealed partial class Railway
                 if (first <= Rules.Snap && last <= Rules.Snap && (best == null || first + last < best.Value.Distance)) best = (first + last, way);
             }
         }
-        return best is { } found ? Laid(found.Way) : null;
+        return best is { } found ? Laid(found.Way, follow) : null;
     }
 
-    private Proposal Laid((TrackPoint Start, TrackPoint End, RailPath Path) way) =>
-        Choose(way.Start, way.Path.PointAt(0), way.End, way.Path.PointAt(way.Path.LengthMm), () => [way.Path], null, 0.02) with { Mirrored = true, CompletesX = true };
+    private Proposal Laid((TrackPoint Start, TrackPoint End, RailPath Path) way, bool follow) =>
+        Choose(way.Start, way.Path.PointAt(0), way.End, way.Path.PointAt(way.Path.LengthMm), () => [way.Path], null, 0.02, follow: follow) with { Mirrored = true, CompletesX = true };
 
     // The mirror image of a connection between two parallel tracks. It starts exactly opposite one end and arrives opposite the other.
     // Null if the track is no such connection, if no track lies there or if the image exists already.
@@ -76,10 +76,10 @@ public sealed partial class Railway
     }
 
     // Every mirror image that could be laid from a place and joins track at its other end. They have no price yet.
-    public IReadOnlyList<Proposal> Mirrored(BuildPoint from) => Locate(from) is { } joint ? [.. Mirrored(joint, null)] : [];
+    public IReadOnlyList<Proposal> Mirrored(BuildPoint from, bool follow = false) => Locate(from) is { } joint ? [.. Mirrored(joint, null, follow)] : [];
 
     // With a goal, only those that end within the snap distance of it, the closest first.
-    private IEnumerable<Proposal> Mirrored(TrackPoint joint, BuildPoint? goal)
+    private IEnumerable<Proposal> Mirrored(TrackPoint joint, BuildPoint? goal, bool follow)
     {
         // The tracks that join here, seen from the junction.
         var joined = Tracks.Where(t => t.Start == joint).Select(t => t.Path).Concat(Tracks.Where(t => t.End == joint).Select(t => t.Path.Reversed())).ToArray();
@@ -106,7 +106,7 @@ public sealed partial class Railway
                 }
         // The same slack as for guided track, because its bends can be repeated too.
         return found.OrderBy(f => f.Distance)
-            .Select(f => Choose(joint, f.Path.PointAt(0), f.End, f.Path.PointAt(f.Path.LengthMm), () => [f.Path], null, 0.02) with { Mirrored = true })
+            .Select(f => Choose(joint, f.Path.PointAt(0), f.End, f.Path.PointAt(f.Path.LengthMm), () => [f.Path], null, 0.02, follow: follow) with { Mirrored = true })
             .Where(p => p.Valid);
     }
 }

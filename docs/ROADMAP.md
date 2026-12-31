@@ -99,7 +99,7 @@ Approved on 2026-12-30. Implemented headlessly, in the CLI with `--height`, `--s
 
 ### Higher land and lighter slopes
 
-Asked for by the owner on 2026-12-30 as an experiment. [All land is twice as high](GAME_DESIGN.md#land-height) and trains feel [a third of a slope](GAME_DESIGN.md#climbing). Both are options of the world, implemented headlessly, in the CLI and in the options that start the Godot client. The owner then could hardly lay track, because the land was too steep, and doubled the limits of track to 14% and 12 m on 2026-12-31. Agents only built it and did not run it. Craters were taken out of the change the same day. Saves changed to format 39.
+Asked for by the owner on 2026-12-30 as an experiment. [All land is twice as high](GAME_DESIGN.md#land-height) and trains feel [only a part of a slope](GAME_DESIGN.md#climbing). Both are options of the world, implemented headlessly, in the CLI and in the options that start the Godot client. The owner then could hardly lay track, because the land was too steep, and doubled the limits of track to 14% and 12 m on 2026-12-31. The climb became 20% the same day. Then [track that follows the land](GAME_DESIGN.md#track-that-follows-the-land) was approved and built, because even slopes needed high banks, and trains feel 15% of a slope instead of a third. Agents only built it and did not run it. Craters were taken out of the change the same day. Saves changed to format 40.
 
 [Small hills](GAME_DESIGN.md#gentle-hills) in groups on the plain were approved from a sketch the same day. They are built but not run yet, and the sketch did not use the game. The numbers wait for the owner to play.
 

@@ -19,9 +19,9 @@ public sealed partial class Railway
     private readonly record struct Cross(long FromMm, TrackPoint At, double Angle, long AboveMm);
 
     // A bridge can also begin or end right above other track, or pass over the place where two tracks meet.
-    private List<Cross> CrossesOf(RailPath path, long startHeight, long endHeight)
+    private List<Cross> CrossesOf(RailTrack laid)
     {
-        var laid = new RailTrack(path, null, null, startHeight, endHeight);
+        var path = laid.Path;
         var found = new List<Cross>();
         for (int i = 0; i < Tracks.Length; i++)
             foreach (var (first, second, angle) in RailCrossing.Between(path, Tracks[i].Path))
@@ -65,11 +65,11 @@ public sealed partial class Railway
     }
 
     // Blocks that new track would join, by its ends and by crossing other track.
-    private int[] BlocksReached(IEnumerable<(RailPath Path, long StartHeight, long EndHeight)> paths, params ReadOnlySpan<TrackPoint?> joints)
+    private int[] BlocksReached(IEnumerable<RailTrack> tracks, params ReadOnlySpan<TrackPoint?> joints)
     {
         var blocks = new HashSet<int>();
         foreach (var joint in joints) if (joint is { } at) blocks.UnionWith(Map.BlocksAt(at));
-        foreach (var (path, low, high) in paths) foreach (var c in CrossesOf(path, low, high)) if (!Clear(c.AboveMm, 0)) blocks.UnionWith(Map.BlocksAt(c.At));
+        foreach (var track in tracks) foreach (var c in CrossesOf(track)) if (!Clear(c.AboveMm, 0)) blocks.UnionWith(Map.BlocksAt(c.At));
         return [.. blocks];
     }
 
