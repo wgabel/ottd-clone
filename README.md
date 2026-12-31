@@ -250,6 +250,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `signal remove X Y`, `signal list` | Remove the nearest signal or list all of them with their lights. |
 | `block list` | List the blocks, the trains that occupy them and the ways that are open on each part. |
 | `depot add X Y`, `depot remove N`, `depot list` | Place a depot at an open end of track, remove an empty one or list all. |
+| `depot ends` | List the open ends of track without a depot. |
 | `yard add X Y`, `yard remove N` | Place a [freight yard](#freight-yards) beside track, with the goods on the side of the point, or remove one. |
 | `yard check X Y` | Show what `yard add` would build and on which tracks trains could stop, without building it. |
 | `yard list` | List all freight yards with the goods there and their tracks, and why trains cannot stop on some. |

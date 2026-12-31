@@ -61,7 +61,7 @@ public partial class Main
                 Tell($"Could not load this world. {e.Message}");
             }
             // The message is shown from the end of loading on, however long that takes.
-            told = notice;
+            told = notices.Text;
             await Dress();
             await FinishScenery();
             loading.Begin("Drawing the first picture");
@@ -77,7 +77,7 @@ public partial class Main
             GetViewport().Disable3D = false;
             loading.Close();
             ProcessMode = ProcessModeEnum.Inherit;
-            clock.Restart();
+            playback.Elapsed();
             if (told != null) Tell(told);
         }
     }

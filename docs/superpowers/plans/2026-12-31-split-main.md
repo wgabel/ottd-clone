@@ -1,6 +1,6 @@
 # Split Main.cs
 
-Status on 2026-12-31: **a proposal. The owner has not approved it and nothing is built.**
+Status on 2026-12-31: **the owner approved all six steps and rejected the checks. Step 1 is built and untested.**
 
 ## What it is for
 
@@ -60,21 +60,12 @@ Code is moved first and only then made simpler, in separate commits. That way a 
 
 ## How to check it
 
-The project has no tests, and a successful build does not show that input and pictures are the same. The owner decides about each of these.
-
-1. **Compare pictures, recommended for every step.** Draw the same map before and after with the options of `Launch.cs`: the usual view, `--overview`, `--plan`, `--tool track` and `--look comic`. Then compare the pixels. First draw the old version twice, to see whether two runs are the same at all. A round of 3 or 4 pictures takes about two minutes. Nothing is saved in the repository.
-2. **Play for five minutes, recommended after steps 3 and 5.** Only a person can judge how dragging, zooming and building feel. The list above says what to try.
-
-Saves need no comparison after most steps, because the engine does not change. Step 1 adds one query to it that changes nothing.
+The owner decided on 2026-12-31 that nothing is checked. Agents only build the code and read their changes again. They do not run the game, draw pictures or compare saves, and each pull request says that its step is untested. The list above says what could have broken if something behaves differently.
 
 ## Not part of this
 
 New features, other looks, other keys, namespaces for the client, `Railway`, `Session` and the other large classes.
 
-## Decisions for the owner
+## When
 
-| Question | Recommendation |
-| --- | --- |
-| Go through all six steps, or only the first? | Approve all, and merge them one by one |
-| Compare pictures in each step? | Yes |
-| When? | While no other large change of the client is open, because both would touch `Main.cs` |
+One step after another, each merged before the next begins. It is best while no other large change of the client is open, because both would touch `Main.cs`.

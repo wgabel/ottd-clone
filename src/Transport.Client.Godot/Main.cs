@@ -95,11 +95,7 @@ public partial class Main : Node3D
     private static readonly (int X, int Y, float Size) Crossing = (0, 0, 65);
     private (int X, int Y, float Size) opening = Crossing;
     private const uint Seed = 12345;
-    // Elapsed real time becomes whole ticks. The remainder waits for the next frame.
-    private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
-    private double fraction;
-    private bool paused;
-    private int speed = 1;
+    private readonly Playback playback = new();
     private SignalPosts posts = null!;
     // Holds everything of the interface and gives it the theme.
     private readonly Control screen = new() { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = Ui.Theme };
@@ -130,9 +126,7 @@ public partial class Main : Node3D
     private Vector2? pivot;
     private FileDialog files = null!;
     private static readonly string[] gameFiles = ["*.rail.json;Railway saves", "*.json;JSON files"];
-    private string? notice;
-    private ulong noticeUntil;
-    private ulong captionDue;
+    private readonly Notices notices = new();
 
     public Main()
     {
@@ -221,8 +215,8 @@ public partial class Main : Node3D
         inspector.Order = Apply;
         inspector.Models = models;
         inspector.Created += () => inspector.Choose(trains[^1].Id, null);
-        upper.PauseToggled += () => paused = !paused;
-        upper.SpeedChosen += chosen => { speed = chosen; paused = false; };
+        upper.PauseToggled += playback.Toggle;
+        upper.SpeedChosen += playback.Play;
         upper.OpenRequested += () => AskForFile(false);
         upper.SaveRequested += () => AskForFile(true);
         upper.LineworkWanted += () => Tell(OS.ShellOpen(TopBar.Linework) == Error.Ok ? "The linework tool opens in your browser" : "Could not open the linework tool. Open tools/linework/index.html yourself");
@@ -354,16 +348,11 @@ public partial class Main : Node3D
         scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, Around, view, seen, wait, workshop?.Gullies);
     }
 
-    // Turns real time into whole ticks. A frame never makes up for more than a quarter of a second.
     private void Elapse(double seconds)
     {
         // The panel still answers to the player while the game is paused. Time also stands still while they choose a card.
-        if (paused || picker.Visible) { Refresh(); return; }
-        fraction += Math.Min(seconds, 0.25) * speed * GameTime.TicksPerSecond;
-        // Tolerate binary rounding so that 0.2 s is exactly four ticks.
-        long ticks = (long)(fraction + 1e-9);
-        fraction = Math.Max(0, fraction - ticks);
-        Advance(ticks);
+        if (playback.Paused || picker.Visible) { Refresh(); return; }
+        Advance(playback.TicksAfter(seconds));
     }
 
     private void Advance(long ticks)
@@ -383,7 +372,7 @@ public partial class Main : Node3D
         }
         (models.Picking, models.Faded) = (inspector.PicksDepot, inspector.PicksYards);
         (places.Picking, places.Faded) = (inspector.PicksYards, inspector.PicksDepot);
-        models.Display(railway, trains, fraction, inspector.Train, inspector.Depot);
+        models.Display(railway, trains, playback.Fraction, inspector.Train, inspector.Depot);
         posts.Visible = models.Visible = showRails && !Plan;
         places.Visible = !Plan;
         plan.Visible = Plan;
@@ -391,18 +380,18 @@ public partial class Main : Node3D
         places.Display(railway, inspector.Actor, inspector.Yard);
         FieldLines.Display(railway.Industry.City, game.CityFields);
         places.Smoke(Around.Town, Land, rails.Paths);
-        if (Plan) plan.Display(camera, railway, trains, fraction, showRails, models, inspector);
+        if (Plan) plan.Display(camera, railway, trains, playback.Fraction, showRails, models, inspector);
         TellGrowth();
-        inspector.Display(railway, game.CityFields, trains, paused);
+        inspector.Display(railway, game.CityFields, trains, playback.Paused);
         mark.Display(camera, railway, inspector.Pointed);
-        pausePanel.Visible = paused && workshop == null;
+        pausePanel.Visible = playback.Paused && workshop == null;
         var size = GetViewport().GetVisibleRect().Size;
         minimap.Display(railway, trains, [.. new[] { Vector2.Zero, new(size.X, 0), new(0, size.Y), size }.Select(p => Ground(p, 0, true)).Select(p => new Vector2(p.X, p.Z))]);
         minimap.Avoid(bar);
         ShowCards();
         scale.Display(zoom / size.Y);
         bar.Display(tool, laying, twice, gridded, snapping, following, paths, brush, Full, railway.Tracks.Length > 0, railway, trains, planned);
-        upper.Display(railway, game.Tick, paused, speed, planned);
+        upper.Display(railway, game.Tick, playback.Paused, playback.Speed, planned);
         optionPanel.Display();
         if (!building) ShowStatus();
     }
@@ -420,12 +409,10 @@ public partial class Main : Node3D
 
     private void ShowStatus()
     {
-        if (noticeUntil < Time.GetTicksMsec()) notice = null;
-        else if (notice == null) noticeUntil = 0;
-        if (Time.GetTicksMsec() < captionDue) return;
-        captionDue = Time.GetTicksMsec() + 100;
-        if (workshop != null) { caption.Text = $"{notice ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    G gray    Middle drag rotate    Drag pan    Wheel zoom    F1 look"; return; }
-        caption.Text = notice ?? Hint();
+        notices.Expire();
+        if (!notices.Due()) return;
+        if (workshop != null) { caption.Text = $"{notices.Text ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    G gray    Middle drag rotate    Drag pan    Wheel zoom    F1 look"; return; }
+        caption.Text = notices.Text ?? Hint();
     }
 
     // How far the city of this game had come at the last look.
@@ -484,10 +471,8 @@ public partial class Main : Node3D
 
     private void Tell(string message)
     {
-        notice = message;
-        noticeUntil = Time.GetTicksMsec() + 5000;
+        notices.Tell(message);
         lastCursor = null;
-        captionDue = 0;
     }
 
     // Player actions run the same commands as the CLI. Returns false and explains when one is refused.
@@ -526,7 +511,7 @@ public partial class Main : Node3D
         try
         {
             Directory.CreateDirectory(folder);
-            Report.Write(game, file, new(paused, speed, tool is { } held ? GameBar.Title(held) : null, chosen,
+            Report.Write(game, file, new(playback.Paused, playback.Speed, tool is { } held ? GameBar.Title(held) : null, chosen,
                 FormattableString.Invariant($"{focus.X:F0} {focus.Z:F0} {zoom:F0}"), errors.Errors));
             Tell($"Wrote {Path.GetFileName(file)}. Send this file from the folder that opens");
             return file;
@@ -571,8 +556,7 @@ public partial class Main : Node3D
         Ink.Rock(RockPaint.Game, railway.Land);
         inspector.Choose(null, null);
         stale = true;
-        fraction = 0;
-        paused = true;
+        playback.Hold();
         showRails = true;
     }
 
@@ -739,10 +723,10 @@ public partial class Main : Node3D
     private void PreviewBuild(Vector2 pixel)
     {
         if (lastCursor == pixel) return;
-        if (noticeUntil < Time.GetTicksMsec()) notice = null;
+        notices.Expire();
         lastCursor = pixel;
         var point = GroundPoint(pixel);
-        overlay.Mark(tool != Tool.Depots ? [] : railway.OpenEnds.Where(e => railway.Depots.All(d => d.At != e)).Select(On));
+        overlay.Mark(tool != Tool.Depots ? [] : railway.FreeEnds.Select(On));
         overlay.Guide([]);
         overlay.Tag();
         overlay.Raise("");
@@ -761,7 +745,7 @@ public partial class Main : Node3D
             Tool.Higher or Tool.Lower or Tool.Smooth => PreviewBrush(point, pixel),
             _ => PreviewTrack(point, pixel)
         };
-        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notice ?? status}\nRight click {(corner != null ? "goes back one step" : anchor != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the right button to move the view and with the middle one to turn it.";
+        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notices.Text ?? status}\nRight click {(corner != null ? "goes back one step" : anchor != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the right button to move the view and with the middle one to turn it.";
     }
 
     // A place on track with its height in metres.
@@ -912,7 +896,8 @@ public partial class Main : Node3D
         if (OnlyShows()) return;
         if (way != laying && (Alone(way) || Alone(laying))) anchor = null;
         if (tool != Tool.Track) Take(Tool.Track);
-        (laying, corner, lastCursor, notice) = (way, kept, null, null);
+        (laying, corner, lastCursor) = (way, kept, null);
+        notices.Clear();
         Refresh();
         PreviewBuild(GetViewport().GetMousePosition());
 
@@ -921,7 +906,7 @@ public partial class Main : Node3D
 
     private string PreviewLoop(BuildPoint point, Vector2 pixel)
     {
-        overlay.Mark(railway.OpenEnds.Where(e => railway.Depots.All(d => d.At != e)).Select(On));
+        overlay.Mark(railway.FreeEnds.Select(On));
         var place = railway.Locate(anchor ?? point);
         (RailPose, double)? start = place is { } p ? On(p) : null;
         if (anchor is not { } from || corner is not { } other && from == point)
@@ -1105,7 +1090,7 @@ public partial class Main : Node3D
     // One step of the brush. The stroke goes on over land that cannot move.
     private void StepBrush(BuildPoint point)
     {
-        if (Apply("land", $"{Held}".ToLowerInvariant(), $"{point.X}", $"{point.Y}", $"{brush}")) notice = null;
+        if (Apply("land", $"{Held}".ToLowerInvariant(), $"{point.X}", $"{point.Y}", $"{brush}")) notices.Clear();
         lastCursor = null;
     }
 
@@ -1155,7 +1140,9 @@ public partial class Main : Node3D
     {
         if (wanted == Tool.Yards && !Full || wanted != null && OnlyShows()) return;
         if (tool == null && wanted != null) inspector.Choose(null, null);
-        (tool, anchor, corner, cut, lastCursor, notice, captionDue, raised) = (wanted, null, null, null, null, null, 0, 0);
+        (tool, anchor, corner, cut, lastCursor, raised) = (wanted, null, null, null, null, 0);
+        notices.Clear();
+        notices.Hurry();
         if (grip?.Button == MouseButton.Left) grip = null;
         stroke = null;
         if (wanted == null) { overlay.Hide(); Refresh(); return; }
@@ -1203,7 +1190,8 @@ public partial class Main : Node3D
     private void Undo()
     {
         if (OnlyShows()) return;
-        (anchor, corner, cut, lastCursor, notice) = (null, null, null, null, null);
+        (anchor, corner, cut, lastCursor) = (null, null, null, null);
+        notices.Clear();
         Apply("track", "undo");
     }
 
@@ -1246,11 +1234,12 @@ public partial class Main : Node3D
         if (Raises && button.ShiftPressed && button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight)
         {
             int step = button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelLeft ? 1 : -1;
-            (raised, notice, lastCursor) = (Math.Clamp(raised + step, -railway.Rules.MaxDigging, HighestEnd), null, null);
+            (raised, lastCursor) = (Math.Clamp(raised + step, -railway.Rules.MaxDigging, HighestEnd), null);
+            notices.Clear();
             PreviewBuild(button.Position);
             return true;
         }
-        notice = null;
+        notices.Clear();
         if (button.ButtonIndex == MouseButton.Left)
         {
             var point = GroundPoint(button.Position);
@@ -1276,12 +1265,14 @@ public partial class Main : Node3D
     {
         if (corner != null)
         {
-            (corner, lastCursor, notice) = (null, null, null);
+            (corner, lastCursor) = (null, null);
+            notices.Clear();
             PreviewBuild(GetViewport().GetMousePosition());
             return;
         }
         if (anchor == null && cut == null) { Take(null); return; }
-        (anchor, cut, lastCursor, notice) = (null, null, null, null);
+        (anchor, cut, lastCursor) = (null, null, null);
+        notices.Clear();
         PreviewBuild(GetViewport().GetMousePosition());
     }
 
@@ -1368,13 +1359,10 @@ public partial class Main : Node3D
     private bool PlaybackInput(InputEventKey key)
     {
         if (key.CtrlPressed && key.Keycode is (Key.S or Key.O)) AskForFile(key.Keycode == Key.S);
-        else if (key.Keycode == Key.Space) paused = !paused;
+        else if (key.Keycode == Key.Space) playback.Toggle();
         else if (key.Keycode == Key.V) TogglePlan();
         else if (key.Keycode is >= Key.Key1 and <= Key.Key4)
-        {
-            speed = TopBar.Speeds[key.Keycode - Key.Key1];
-            paused = false;
-        }
+            playback.Play(TopBar.Speeds[key.Keycode - Key.Key1]);
         else if (options.FirstOrDefault(o => o.Key != Key.None && o.Key == key.Keycode) is { } option) Step(option);
         else return false;
         Refresh();
@@ -1451,7 +1439,7 @@ public partial class Main : Node3D
             grip = null;
             if (held.Button == MouseButton.Right)
             {
-                if (building && (cutting ? cut != null : !held.Dragged)) { notice = null; PutDown(); }
+                if (building && (cutting ? cut != null : !held.Dragged)) { notices.Clear(); PutDown(); }
             }
             else if (held.Button == MouseButton.Left && !held.Dragged && showRails)
             {
@@ -1466,7 +1454,7 @@ public partial class Main : Node3D
 
     private void DragCamera(MouseButton button, Vector2 from, Vector2 to)
     {
-        captionDue = 0;
+        notices.Hurry();
         if (button == MouseButton.Middle)
         {
             // The width of the window is half a turn.
@@ -1534,7 +1522,7 @@ public partial class Main : Node3D
         {
             if (key.Keycode == Key.M) ShowAll();
             if (key.Keycode == Key.Home) ShowStart();
-            captionDue = 0;
+            notices.Hurry();
             PositionCamera();
         }
     }
@@ -1542,8 +1530,7 @@ public partial class Main : Node3D
     public override void _Process(double delta)
     {
         Sky.Drift((float)delta);
-        double elapsed = clock.Elapsed.TotalSeconds;
-        clock.Restart();
+        double elapsed = playback.Elapsed();
         Swing(delta);
         Elapse(elapsed);
         ShowScenery();

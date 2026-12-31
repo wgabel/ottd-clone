@@ -262,6 +262,8 @@ public sealed partial class Railway
     public IEnumerable<TrackPoint> OpenEnds => Tracks
         .SelectMany((t, i) => new TrackPoint[] { new(i, 0), new(i, t.Path.LengthMm) })
         .Select(at => RailMap.Resolve(Tracks, at)).Where(IsOpenEnd);
+    // Those where a depot could stand.
+    public IEnumerable<TrackPoint> FreeEnds => OpenEnds.Where(e => Depots.All(d => d.At != e));
 
     // Where a depot would stand, and why it cannot.
     public (TrackPoint? At, string? Error) PreviewDepot(BuildPoint point)

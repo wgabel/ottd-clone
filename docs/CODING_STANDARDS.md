@@ -55,13 +55,12 @@ On 2026-12-31 the code had 106 different warnings: 52 of CA1502, 50 of CA1506, 2
 
 ## Where the code falls short
 
-Found in a review on 2026-12-31 that read the main classes, not every file. The order is a proposal. The owner has not approved any of this work yet.
+Found in a review on 2026-12-31 that read the main classes, not every file. The order is a proposal. The owner approved the first point, and [its plan](superpowers/plans/2026-12-31-split-main.md) says how far it is. The rest is not approved yet.
 
 1. `Main` in the Godot client handles the camera, input, building tools, previews, files, time and windows. It uses 225 other types.
 2. `Session` holds the clock, the options of new worlds, the reading of commands and saving. `CommandLine.cs` repeats some of the reading.
 3. `Railway` is one class in 15 files. Track, trains, energy, routes and cards share their private data.
 4. `Railway.Restore` checks a whole save in one method with 141 branches.
-5. `Main.cs` works out in two places which ends of track have no depot. The engine should answer that.
-6. `TownPlan.Build`, `BuildOverlay._Draw` and `ActorModels.Draw` decide and draw in the same method.
+5. `TownPlan.Build`, `BuildOverlay._Draw` and `ActorModels.Draw` decide and draw in the same method.
 
 Smaller gaps: clients hold the live `Railway` instead of immutable values. The CLI cannot check a signal or a depot before it is placed. The Godot client and the CLI have no namespaces. About 1,000 lines are longer than 160 characters. Track is shaped with sines and cosines, and nobody has compared the results on different operating systems.

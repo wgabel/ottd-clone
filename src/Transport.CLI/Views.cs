@@ -282,6 +282,13 @@ internal static class Views
         if (s.Railway.Depots.IsEmpty) Console.WriteLine("depots=0");
     }
 
+    internal static void FreeEnds(Railway railway)
+    {
+        var ends = railway.FreeEnds.ToArray();
+        foreach (var at in ends) Console.WriteLine($"end at={Point(railway.PoseAt(at))} track={at.Track + 1} height_m={Metres(railway.HeightMm(at))}");
+        if (ends.Length == 0) Console.WriteLine("ends=0");
+    }
+
     internal static void Trains(Session s)
     {
         var trains = s.Railway.Trains;
