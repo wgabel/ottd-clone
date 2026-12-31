@@ -26,7 +26,7 @@ Why the old economy went: steel paid for everything. It was too scarce at first 
 
 ## Steps
 
-The owner approved this order on 2026-12-29. **Each step still needs its own approved description before any code**, see [Approval before implementation](../AGENTS.md#approval-before-implementation).
+The owner approved this order on 2026-12-29. **Each step still needs its own approved description before any code**, see [Approval before implementation](../AGENTS.md#approval-before-implementation). Since 2026-12-31 each new feature also needs [a lab](../AGENTS.md#a-lab-before-the-game) before it goes into the game.
 
 | Step | Content | State |
 | --- | --- | --- |

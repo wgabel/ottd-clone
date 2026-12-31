@@ -6,7 +6,7 @@ Read the relevant .agents/skills/<name>/SKILL.md and its task-specific reference
 
 | Task | Skills |
 | --- | --- |
-| New behavior or architectural change | brainstorming, writing-plans, executing-plans |
+| New behavior or architectural change | [A lab](../AGENTS.md#a-lab-before-the-game) before the game, brainstorming, writing-plans, executing-plans |
 | Generation, geometry, saves or regressions | property-based-testing, test-driven-development, systematic-debugging |
 | Review and handoff | requesting-code-review, receiving-code-review, verification-before-completion |
 | Interfaces and camera | impeccable and applicable transport-* guides |
