@@ -534,6 +534,21 @@ The tear workshop is a development tool too. **No game has this land yet.** Star
 - The other controls work as in the mountain workshop. `N` goes to another range or crater. There is nothing to compare with.
 - The view goes up to 8 km from top to bottom. Trees appear below 1.6 km.
 
+### Try procedural detail
+
+The detail lab is a development tool. **No game has this land yet.** It shows simple land that gets more vertices and finer noise as you zoom in, from 512 m between vertices down to 0.5 m. Start it with `Play.cmd --detail-lab`, or on any system with `godot --path src/Transport.Client.Godot res://DetailLab.tscn`. Add `-- --seed 777` to the second command for other land.
+
+- **Triangle size** is how wide a triangle may look on the screen before it is divided. **Finest** stops the division earlier. At 8 m it has the vertices of the land in games.
+- **Fine noise** changes only the layers that are finer than 8 m.
+- **Triangles** and **Color by level** show how the land is divided. **Slide** lets new vertices begin on the old surface. Switch it off to see them jump.
+- **Freeze detail** keeps the present tiles, so that you can look at them from elsewhere.
+- The last line says how far the picture lies above or below land with a corner every 8 m, which is what the rules of the game read.
+- The wheel zooms, dragging moves the view and the middle or right button turns it.
+
+![The detail lab at three heights, and with triangles and colors by level](docs/detail-lab.jpg)
+
+`-- --pictures FOLDER` draws it from five heights into PNG files and stops.
+
 ### Design a model
 
 The models concept tool is a development tool for finding the form of a model quickly. Its models are concepts to be finished in Blender. Games never read them. Start it with `Play.cmd --models-concept-tool`, or on any system with `godot --path src/Transport.Client.Godot res://ModelsConceptTool.tscn`. It opens without a world.

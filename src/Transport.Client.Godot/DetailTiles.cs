@@ -1,0 +1,228 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using Transport.Presentation;
+using Transport.World;
+
+// What the tiles of the detail lab depend on besides the camera. Pixels is how wide a triangle may look before it is divided, and Finest
+// the last level.
+internal readonly record struct DetailWish(uint Seed, double Strength, float Pixels, int Finest, bool Slides);
+
+// Where the camera is. Scale is the height in pixels of something 1 m high that is 1 m away.
+internal readonly record struct DetailView(Vector3 Eye, Godot.Plane[] Sides, Vector3 Focus, float Range, float Scale);
+
+// A finished tile, what it was made for and how long a worker needed.
+internal sealed record DetailMade(DetailMesh Mesh, DetailWish Wish, double Milliseconds)
+{
+    public static Task<DetailMade> Start(DetailLand land, DetailWish wish, int level, int x, int y) => Task.Run(() =>
+    {
+        var clock = Stopwatch.StartNew();
+        var mesh = new DetailMesh(land, level, x, y);
+        return new DetailMade(mesh, wish, clock.Elapsed.TotalMilliseconds);
+    });
+}
+
+// What the lab shows about the present picture. Made is the time in milliseconds that a worker needed for a tile, on average.
+internal readonly record struct DetailCount(int Tiles, int Triangles, int Waiting, int Coarsest, int Finest, double Made, double Stray);
+
+// The land of the detail lab as a tree of square tiles. All have the same number of vertices. A tile that is too close divides into four of
+// half the size, and becomes one again when the camera leaves.
+//
+// Two rules keep neighbours of different levels together. A vertex lies on the surface of the coarser level at the distance where its level begins, and
+// tiles are so small that the coarser neighbour has not begun to slide there. Tiles that are still being prepared break the second
+// rule for a moment, so all have low walls below their edges.
+internal sealed partial class DetailTiles : Node3D
+{
+    // A level begins at least this many times the distance between its old vertices away. The second rule above follows from it:
+    // from there to the far corner of a tile it is less than 1.4 times as far, which is where the coarser level begins to slide.
+    private const float Least = 72;
+    private const float SecondsToGrow = 0.25f;
+    private const int KeptFrames = 240;
+    private static readonly int Running = Math.Clamp(System.Environment.ProcessorCount - 1, 2, 12);
+    private readonly record struct Key(int Level, int X, int Y);
+    private sealed class Tile
+    {
+        public Task<DetailMade>? Work;
+        public DetailMade? Shown;
+        public MeshInstance3D? Node;
+        public float Grown = 1;
+        public bool Divided;
+        public ulong Seen;
+    }
+
+    private readonly Dictionary<Key, Tile> tiles = [];
+    private readonly HashSet<Key> drawn = [], wanted = [];
+    private readonly DetailModels models = new();
+    private DetailWish wish;
+    private DetailLand land = new(0);
+    private DetailView view;
+    private ulong frame;
+    private double spent;
+    private int finished;
+
+    public void Paint(bool lined, bool tinted) => models.Paint(lined, tinted);
+
+    // Whether the picture has all the detail that it should have.
+    public bool Complete { get; private set; }
+
+    public DetailCount Count => new(drawn.Count, drawn.Count * DetailMesh.Side * DetailMesh.Side * 2, wanted.Count,
+        drawn.Select(k => k.Level).DefaultIfEmpty().Min(), drawn.Select(k => k.Level).DefaultIfEmpty().Max(), finished == 0 ? 0 : spent / finished,
+        drawn.Select(k => tiles[k].Shown!.Mesh.Stray).DefaultIfEmpty().Max());
+
+    // Shows the land as this camera should see it, with what is ready.
+    public void Aim(DetailWish wish, DetailView view, float seconds)
+    {
+        if ((wish.Seed, wish.Strength) != (this.wish.Seed, this.wish.Strength)) (land, spent, finished) = (new(wish.Seed, wish.Strength), 0, 0);
+        (this.wish, this.view) = (wish, view);
+        frame++;
+        models.Look(view.Eye, wish.Slides);
+        Receive();
+        var before = drawn.ToArray();
+        drawn.Clear();
+        wanted.Clear();
+        float size = (float)DetailMesh.Size(0);
+        for (int y = Mathf.FloorToInt((view.Focus.Z - view.Range) / size); y <= Mathf.FloorToInt((view.Focus.Z + view.Range) / size); y++)
+            for (int x = Mathf.FloorToInt((view.Focus.X - view.Range) / size); x <= Mathf.FloorToInt((view.Focus.X + view.Range) / size); x++)
+            {
+                var key = new Key(0, x, y);
+                // Nobody knows its heights yet, and no land is higher than this.
+                if (InSight(new(new(x * size, -500, y * size), new(size, 1000, size))) && Ask(key)) Visit(key);
+            }
+        foreach (var key in before) if (!drawn.Contains(key) && tiles.TryGetValue(key, out var tile)) tile.Node!.Visible = false;
+        bool growing = false;
+        foreach (var key in drawn) growing |= Draw(key, seconds);
+        Complete = wanted.Count == 0 && !growing && drawn.Count > 0;
+        Request();
+        Forget();
+    }
+
+    // Asks for a tile. One of another seed or strength is shown until the right one is ready.
+    private bool Ask(Key key)
+    {
+        if (!tiles.TryGetValue(key, out var tile)) tiles.Add(key, tile = new());
+        tile.Seen = frame;
+        if (tile.Shown == null || !Right(tile.Shown)) wanted.Add(key);
+        return tile.Shown != null;
+    }
+
+    private bool Right(DetailMade made) => (made.Wish.Seed, made.Wish.Strength) == (wish.Seed, wish.Strength);
+
+    private void Visit(Key key)
+    {
+        var tile = tiles[key];
+        if (!Divide(key, tile))
+        {
+            tile.Divided = false;
+            drawn.Add(key);
+            return;
+        }
+        var parts = Parts(key);
+        if (!tile.Divided)
+        {
+            tile.Divided = true;
+            // They begin with the surface of this tile.
+            foreach (var part in parts) tiles[part].Grown = 0;
+        }
+        foreach (var part in parts) Visit(part);
+    }
+
+    private static Key[] Parts(Key key)
+    {
+        var (level, x, y) = (key.Level + 1, key.X * 2, key.Y * 2);
+        return [new(level, x, y), new(level, x + 1, y), new(level, x, y + 1), new(level, x + 1, y + 1)];
+    }
+
+    private bool Divide(Key key, Tile tile)
+    {
+        if (key.Level >= wish.Finest) return false;
+        var box = Box(key, tile.Shown!.Mesh);
+        if (Away(box) >= Reach(key.Level + 1) || !InSight(box)) return false;
+        // All four are asked for at once.
+        bool ready = true;
+        foreach (var part in Parts(key)) ready &= Ask(part);
+        return ready && tile.Grown >= 1;
+    }
+
+    // The distance at which a level begins, in metres. There the triangles of the coarser one look as wide as they may.
+    private float Reach(int level) => level == 0 ? 1e9f : (float)DetailLand.Spacing(level - 1) * Math.Max(Least, view.Scale / wish.Pixels);
+
+    // Room for what the next level adds.
+    private Aabb Box(Key key, DetailMesh mesh)
+    {
+        float size = (float)DetailMesh.Size(key.Level), more = (float)land.Most(Math.Min(key.Level + 1, DetailLand.Levels - 1));
+        return new(new(key.X * size, (float)mesh.Low - more, key.Y * size), new(size, (float)(mesh.Top - mesh.Low) + 2 * more, size));
+    }
+
+    private float Away(Aabb box) => view.Eye.DistanceTo(view.Eye.Clamp(box.Position, box.End));
+
+    // Tiles just outside the picture count too, so that they are ready when the camera turns.
+    private bool InSight(Aabb box)
+    {
+        box = box.Grow(box.Size.X * 0.25f);
+        foreach (var side in view.Sides) if (side.IsPointOver(box.GetSupport(-side.Normal))) return false;
+        return true;
+    }
+
+    // Whether the tile still grows.
+    private bool Draw(Key key, float seconds)
+    {
+        var tile = tiles[key];
+        tile.Grown = wish.Slides ? Math.Min(1, tile.Grown + seconds / SecondsToGrow) : 1;
+        tile.Node!.Visible = true;
+        DetailModels.Show(tile.Node, Reach(key.Level), Mathf.SmoothStep(0, 1, tile.Grown));
+        return tile.Grown < 1;
+    }
+
+    // Makes meshes of what workers have finished, for a few milliseconds.
+    private void Receive()
+    {
+        var clock = Stopwatch.StartNew();
+        foreach (var (key, tile) in tiles)
+        {
+            if (tile.Work is not { IsCompleted: true } work) continue;
+            tile.Work = null;
+            var made = work.GetAwaiter().GetResult();
+            if (!Right(made)) continue;
+            (spent, finished) = (spent + made.Milliseconds, finished + 1);
+            tile.Shown = made;
+            tile.Node ??= Place(key);
+            models.Fill(tile.Node, key.Level, made.Mesh);
+            if (clock.Elapsed.TotalMilliseconds > 4) break;
+        }
+    }
+
+    private MeshInstance3D Place(Key key)
+    {
+        var node = DetailModels.Tile(key.Level, key.X, key.Y);
+        AddChild(node);
+        return node;
+    }
+
+    // Coarse tiles first, because finer ones wait for them, and then the closest.
+    private void Request()
+    {
+        int free = Running - tiles.Values.Count(t => t.Work != null);
+        if (free <= 0) return;
+        foreach (var key in wanted.Where(k => tiles[k].Work == null).OrderBy(k => k.Level).ThenBy(Middle).Take(free).ToArray())
+            tiles[key].Work = DetailMade.Start(land, wish, key.Level, key.X, key.Y);
+
+        float Middle(Key key)
+        {
+            float size = (float)DetailMesh.Size(key.Level);
+            return new Vector2(view.Eye.X, view.Eye.Z).DistanceSquaredTo(new((key.X + 0.5f) * size, (key.Y + 0.5f) * size));
+        }
+    }
+
+    // Tiles stay for a while, because the camera often turns back.
+    private void Forget()
+    {
+        foreach (var (key, tile) in tiles.Where(t => t.Value.Work == null && t.Value.Seen + KeptFrames < frame).ToArray())
+        {
+            tile.Node?.QueueFree();
+            tiles.Remove(key);
+        }
+    }
+}

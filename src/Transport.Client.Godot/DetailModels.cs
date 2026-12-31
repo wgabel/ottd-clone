@@ -1,0 +1,103 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Transport.Presentation;
+using Transport.World;
+
+// The meshes and the paint of the tiles in the detail lab. detail.gdshader moves the vertices between two levels.
+internal sealed class DetailModels
+{
+    // See the shader.
+    private const float Whole = 0.7f, Gone = 0.95f;
+    // The corners along the border of a tile, once around.
+    private static int[] Border()
+    {
+        const int side = DetailMesh.Side, row = DetailMesh.Row;
+        return [.. Enumerable.Range(0, side), .. Enumerable.Range(0, side).Select(i => i * row + side),
+            .. Enumerable.Range(0, side).Select(i => side * row + side - i), .. Enumerable.Range(0, side).Select(i => (side - i) * row)];
+    }
+
+    private static readonly int[] border = Border(), order = Order();
+    private readonly ShaderMaterial paint = new() { Shader = new Shader { Code = FileAccess.GetFileAsString("res://shaders/detail.gdshader") } };
+
+    public DetailModels()
+    {
+        var palette = Palette.Textured;
+        paint.SetShaderParameter("whole", Whole);
+        paint.SetShaderParameter("gone", Gone);
+        paint.SetShaderParameter("low_grass", new Color(palette.Grass[1]));
+        paint.SetShaderParameter("high_grass", new Color(palette.Grass[3]));
+        paint.SetShaderParameter("stone", new Color(palette.Cliff[1]));
+        paint.SetShaderParameter("line_color", new Color(palette.Deep));
+    }
+
+    public void Paint(bool lined, bool tinted)
+    {
+        paint.SetShaderParameter("lined", lined);
+        paint.SetShaderParameter("tinted", tinted);
+    }
+
+    public void Look(Vector3 eye, bool slides)
+    {
+        paint.SetShaderParameter("eye", eye);
+        paint.SetShaderParameter("slides", slides);
+    }
+
+    // A tile without a mesh yet.
+    public static MeshInstance3D Tile(int level, int x, int y)
+    {
+        float size = (float)DetailMesh.Size(level);
+        var node = new MeshInstance3D { Position = new(x * size, 0, y * size), Visible = false };
+        node.SetInstanceShaderParameter("step_size", (float)DetailLand.Spacing(level));
+        node.SetInstanceShaderParameter("tint", Tint(level));
+        return node;
+    }
+
+    // Reach is the distance at which the level of this tile begins, and grown how far a new tile has come from 0 to 1.
+    public static void Show(MeshInstance3D node, float reach, float grown)
+    {
+        node.SetInstanceShaderParameter("reach", reach);
+        node.SetInstanceShaderParameter("grown", grown);
+    }
+
+    // Neighbouring levels are far apart on the color wheel.
+    private static Color Tint(int level) => Color.FromHsv(level * 0.38f % 1, 0.75f, 0.9f);
+
+    public void Fill(MeshInstance3D node, int level, DetailMesh mesh)
+    {
+        const int row = DetailMesh.Row;
+        float step = (float)DetailLand.Spacing(level), size = (float)DetailMesh.Size(level);
+        // The feet of the walls come after all corners.
+        int[] all = [.. Enumerable.Range(0, row * row), .. border];
+        var arrays = Sketch.Arrays();
+        arrays[(int)Mesh.ArrayType.Vertex] = Array.ConvertAll(all, k => new Vector3(k % row * step, (float)mesh.Corners[k].Height, k / row * step));
+        arrays[(int)Mesh.ArrayType.Normal] = Array.ConvertAll(all,
+            k => new Vector3(-(float)mesh.Corners[k].SlopeX, 1, -(float)mesh.Corners[k].SlopeY).Normalized());
+        arrays[(int)Mesh.ArrayType.Custom0] = all.SelectMany((k, i) => new[]
+            { (float)mesh.Corners[k].OldHeight, (float)mesh.Corners[k].OldSlopeX, (float)mesh.Corners[k].OldSlopeY, i < row * row ? 0 : 1 }).ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = order;
+        node.Mesh = Sketch.Surface(new(), arrays, paint, (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
+        // Old heights can lie outside the box of the vertices.
+        node.CustomAabb = new(new(0, (float)mesh.Low - step, 0), new(size, (float)(mesh.Top - mesh.Low) + step, size));
+    }
+
+    private static int[] Order()
+    {
+        const int side = DetailMesh.Side, row = DetailMesh.Row;
+        var all = new List<int>();
+        for (int j = 0; j < side; j++)
+            for (int i = 0; i < side; i++)
+            {
+                int p = j * row + i, q = p + 1, r = p + row, s = r + 1;
+                all.AddRange([p, q, s, p, s, r]);
+            }
+        var around = border;
+        for (int i = 0; i < around.Length; i++)
+        {
+            int next = (i + 1) % around.Length, foot = row * row + i, after = row * row + next;
+            all.AddRange([around[i], around[next], after, around[i], after, foot]);
+        }
+        return [.. all];
+    }
+}
