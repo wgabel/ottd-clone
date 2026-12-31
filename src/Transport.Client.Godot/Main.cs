@@ -171,8 +171,8 @@ public partial class Main : Node3D
         ListenToWindows();
         files = new();
         ExpectGames();
-        files.OpenChosen += file => { if (workshop != null) OpenDesign(file); else OpenGame(file); };
-        files.SaveChosen += file => { if (workshop != null) SaveDesign(file); else store.Save(file); };
+        files.OpenChosen += file => { if (workshop != null) workshop.Open(file); else OpenGame(file); };
+        files.SaveChosen += file => { if (workshop != null) workshop.Save(file); else store.Save(file); };
         AddChild(files);
     }
 
@@ -414,7 +414,7 @@ public partial class Main : Node3D
     {
         notices.Expire();
         if (!notices.Due()) return;
-        if (workshop != null) { caption.Text = $"{notices.Text ?? "Click a step to see its numbers"}\nN next place{(workshop.Kind.Old == null ? "" : "    C compare")}    G gray    Middle drag rotate    Drag pan    Wheel zoom    F1 look"; return; }
+        if (workshop != null) { caption.Text = $"{notices.Text ?? "Click a step to see its numbers"}\n{workshop.Help}"; return; }
         caption.Text = notices.Text ?? Hint();
     }
 
@@ -524,6 +524,28 @@ public partial class Main : Node3D
         stale = true;
         playback.Hold();
         showRails = true;
+    }
+
+    // Null while a game is shown.
+    private WorkshopVisit? workshop;
+
+    private void OpenWorkshop(WorkshopKind kind, Mountains height, uint seed)
+    {
+        Start(WorkshopVisit.Empty(height, seed));
+        bar.Hide();
+        upper.Hide();
+        workshop = new(kind, () => game, next => Start(next, true), place => { opening = place; ShowStart(); }, shown, worldCamera, Tell);
+        workshop.Begin(screen, files);
+    }
+
+    private void CloseWorkshop()
+    {
+        if (workshop == null) return;
+        workshop.End();
+        workshop = null;
+        ExpectGames();
+        bar.Show();
+        upper.Show();
     }
 
     private Skyline? skyline;
@@ -754,7 +776,7 @@ public partial class Main : Node3D
     }
 
     // The network must stay readable, so only the workshop, which has none, shows more.
-    private float Widest => workshop?.Kind.Widest ?? SceneryTiles.Widest;
+    private float Widest => workshop?.Widest ?? SceneryTiles.Widest;
 
     // As much as possible, seen from above the start.
     private void ShowAll()
@@ -813,7 +835,7 @@ public partial class Main : Node3D
             return;
         }
         if (input is InputEventKey { Pressed: true, Keycode: Key.Escape } && hand.Cancel()) return;
-        if (input is InputEventKey { Pressed: true, Echo: false } press && (WorkshopInput(press) || PlaybackInput(press))) return;
+        if (input is InputEventKey { Pressed: true, Echo: false } press && (workshop?.Press(press) == true || PlaybackInput(press))) return;
         if (BuildInput(input)) return;
         if (input is InputEventKey { Pressed: true, Keycode: Key.Escape }) { if (!inspector.StopPicking() && !PopupWindow.Dismiss(GetTree())) inspector.Choose(null, null); return; }
         if (input is InputEventMouseButton { Pressed: true } button)
