@@ -402,13 +402,13 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 
 ![Contour lines on hills beside a railway](docs/contours.jpg)
 
-**Contour lines** are gray and show the height of the land you can build on. A thin line stands for every 2 m and a bold one for every 10 m. The closer they are, the steeper the land. Where thin lines are less than about 14 m apart, the land is steeper than the 14% that track may climb, so cross it at an angle or let the track cut into it. Dashed lines lie below the plain, in craters and ravines. The plain, rock, cuttings and banks have none. Wide views show only the bold lines. They show while you hold a tool. The options keep them on or off. `L` steps through five versions of gray and width, and shows the lines if they are hidden. `land show X Y` tells the exact height of one place in the terminal.
+**Contour lines** are gray and show the height of the land you can build on. A thin line stands for every 2 m and a bold one for every 10 m. The closer they are, the steeper the land. Where thin lines are less than about 10 m apart, the land is steeper than the 20% that track may climb, so cross it at an angle or let the track cut into it. Dashed lines lie below the plain, in craters and ravines. The plain, rock, cuttings and banks have none. Wide views show only the bold lines. They show while you hold a tool. The options keep them on or off. `L` steps through five versions of gray and width, and shows the lines if they are hidden. `land show X Y` tells the exact height of one place in the terminal.
 
 **Region lines** are pale and divide the land into its regions, which the terminal calls cells. Each place has a region of its own, and others are empty. The sides are straight and the lines follow the hills. Switch the lines with `F12` or in the options. `cell list` tells the corners in the terminal.
 
 ![A train on a line over a hill, with cuttings and banks](docs/hills.jpg)
 
-- Track climbs at most 14%, which is 14 m on 100 m. It climbs evenly from one end of a piece to the other.
+- Track climbs at most 20%, which is 20 m on 100 m. Full trains hardly move on such a slope. It climbs evenly from one end of a piece to the other.
 - An end in open ground lies on the land. An end that joins other track takes the height of that track.
 - Between its ends, track may lie at most 12 m below or above the land. The cutting or bank appears by itself, and the land comes back when you remove the track. Higher track stands on a [bridge](#bridges).
 - Short pieces follow the land more closely than one long piece.
@@ -429,7 +429,7 @@ Hold `Shift` and turn the wheel while you lay track. Each step raises the end yo
 
 - Up to 12 m above the land track lies on a bank, and higher up it stands on a bridge with pillars. Track over other track is always a bridge.
 - Track passes over other track if it is at least 5 m higher. The two share no junction and no block, so no train waits for the other line.
-- Bridges climb at most 14% too. A climb of 5 m needs at least 36 m of track.
+- Bridges climb at most 20% too. A climb of 5 m needs at least 25 m of track.
 - A bridge crosses a ravine if its ends stand high enough to clear the rock at the rim, mostly 1 to 3 m.
 - The two tracks cross at 30 degrees or more, but not in a freight yard. You can build a bridge over a line in use.
 - Height costs the same energy as a bank. Bridges over lakes are not possible.
