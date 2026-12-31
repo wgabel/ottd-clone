@@ -11,10 +11,12 @@ namespace Transport.Simulation;
 internal sealed class Access
 {
     private const int Step = 40, Corners = Step / Relief.Cell, Margin = 400;
-    // The steepest way in a share of its length, which leaves room below the limit of track, and how far track may lie from the average height.
-    private const double Steepest = 0.06, Digging = 5, Even = 2;
-    // Passes climb less than that. No pass is cut or filled deeper than this many metres, or longer.
-    private const double PassSlope = 0.05, Deepest = 35, Longest = 3000;
+    private const double Even = 2, Longest = 3000;
+    // The steepest way in a share of its length and how far track may lie from the average height. Both follow from the limits of track and
+    // leave some room below them.
+    private readonly double steepest, digging;
+    // Passes climb less than that. No pass is cut or filled deeper than this many metres.
+    private readonly double passSlope, deepest;
     private const int PassRadius = 14;
     // The points of the grid that belong to a pass are this close to it.
     private const double OnPass = 28;
@@ -32,8 +34,11 @@ internal sealed class Access
     private bool[] reached;
     private Relief land;
 
-    public Access(Relief land, int cx, int cy)
+    public Access(RailScenario rules, Relief land, int cx, int cy)
     {
+        // At limits of 7% and 6 m these are 6%, 5%, 5 m and 35 m.
+        (steepest, passSlope) = (rules.MaxSlope * 6 / 700.0, rules.MaxSlope * 5 / 700.0);
+        (digging, deepest) = (rules.MaxDigging * 5 / 6.0, rules.MaxDigging * 35 / 6.0);
         this.land = land;
         int half = Placement.Region / 2 + Margin;
         (left, low, side) = ((int)Math.Floor((cx - half) / (double)Step), (int)Math.Floor((cy - half) / (double)Step), 2 * half / Step + 2);
@@ -100,7 +105,7 @@ internal sealed class Access
     // Land far above the plain would need a pass deeper than allowed, so the way rather leads around it.
     private static double High(double metres) => metres <= 0 ? 0 : metres / 5 + metres * metres / 40;
     private bool Solid(int at) => water[at] || rock[at];
-    private bool Open(int at) => !Solid(at) && Math.Abs(heights[at] - average[at]) <= Digging;
+    private bool Open(int at) => !Solid(at) && Math.Abs(heights[at] - average[at]) <= digging;
     // The neighbour in one direction, or -1. Diagonal ways need land on both sides, so that they never slip between two rocks.
     private int Next(int at, int way, bool through)
     {
@@ -118,7 +123,7 @@ internal sealed class Access
         foreach (int at in Around(x, y, 60)) if (Open(at)) { found[at] = true; queue.Enqueue(at); }
         while (queue.TryDequeue(out int at))
             for (int way = 0; way < Ways.Length; way++)
-                if (Next(at, way, false) is >= 0 and var next && !found[next] && Open(next) && Math.Abs(average[next] - average[at]) <= Steepest * Ways[way].Metres)
+                if (Next(at, way, false) is >= 0 and var next && !found[next] && Open(next) && Math.Abs(average[next] - average[at]) <= steepest * Ways[way].Metres)
                 {
                     found[next] = true;
                     queue.Enqueue(next);
@@ -164,10 +169,10 @@ internal sealed class Access
                 int next = Next(at, way, true);
                 if (next < 0 || water[next]) continue;
                 double metres = Ways[way].Metres, slope = Math.Abs(average[next] - average[at]) / metres;
-                bool easy = Open(next) && slope <= Steepest;
+                bool easy = Open(next) && slope <= steepest;
                 // Shores keep their land, so no pass can help there.
                 if (!easy && (land.Water.At(X(next), Y(next)) > Relief.ShoreAt || taken(X(next), Y(next)) && double.Hypot(X(next) - x, Y(next) - y) > Apart)) continue;
-                double sum = cost + metres * (easy ? 1 : 3 + (rock[next] ? 6 : 0) + 60 * Math.Max(0, slope - Steepest) + High(heights[next] - land.Plain(X(next), Y(next)) - 30));
+                double sum = cost + metres * (easy ? 1 : 3 + (rock[next] ? 6 : 0) + 60 * Math.Max(0, slope - steepest) + High(heights[next] - land.Plain(X(next), Y(next)) - deepest * 6 / 7));
                 if (sum >= costs[next]) continue;
                 (costs[next], before[next]) = (sum, at);
                 queue.Enqueue(next, sum);
@@ -187,7 +192,7 @@ internal sealed class Access
     // A pass along a way over the grid. A shorter one leaves out the easy land at both ends.
     private Groundwork? Dig(List<int> way, bool shorter, double fromX, double fromY, Groundwork ground)
     {
-        bool Easy(int n) => Open(way[n]) && Open(way[n + 1]) && Math.Abs(average[way[n + 1]] - average[way[n]]) <= Steepest * double.Hypot(X(way[n + 1]) - X(way[n]), Y(way[n + 1]) - Y(way[n]));
+        bool Easy(int n) => Open(way[n]) && Open(way[n + 1]) && Math.Abs(average[way[n + 1]] - average[way[n]]) <= steepest * double.Hypot(X(way[n + 1]) - X(way[n]), Y(way[n + 1]) - Y(way[n]));
         int first = 0, last = way.Count - 1;
         while (shorter && first < last && Easy(first)) first++;
         while (shorter && last > first && Easy(last - 1)) last--;
@@ -215,7 +220,7 @@ internal sealed class Access
             kept.Add(i);
         }
         kept.Add(points.Length - 1);
-        foreach (int a in kept) foreach (int b in kept) if (Math.Abs(points[a].Height - points[b].Height) > PassSlope * Math.Abs(along[a] - along[b])) return null;
+        foreach (int a in kept) foreach (int b in kept) if (Math.Abs(points[a].Height - points[b].Height) > passSlope * Math.Abs(along[a] - along[b])) return null;
         // Half way between the highest line below the land and the lowest one above it that climb slowly enough.
         double most = 0;
         var line = ImmutableArray.CreateBuilder<GroundPoint>();
@@ -224,14 +229,14 @@ internal sealed class Access
             double below = double.MaxValue, above = double.MinValue;
             for (int k = 0; k < points.Length; k++)
             {
-                double climb = PassSlope * Math.Abs(along[k] - along[i]);
+                double climb = passSlope * Math.Abs(along[k] - along[i]);
                 (below, above) = (Math.Min(below, points[k].Height + climb), Math.Max(above, points[k].Height - climb));
             }
             double height = (below + above) / 2;
-            foreach (int k in kept) height = Math.Clamp(height, points[k].Height - PassSlope * Math.Abs(along[k] - along[i]), points[k].Height + PassSlope * Math.Abs(along[k] - along[i]));
+            foreach (int k in kept) height = Math.Clamp(height, points[k].Height - passSlope * Math.Abs(along[k] - along[i]), points[k].Height + passSlope * Math.Abs(along[k] - along[i]));
             most = Math.Max(most, Math.Abs(height - land.At(points[i].X, points[i].Y).Height));
             line.Add(new((int)Math.Round(points[i].X), (int)Math.Round(points[i].Y), (int)Math.Round(height * 1000)));
         }
-        return most > Deepest ? null : new(line.ToImmutable(), PassRadius, Groundwork.ReachFor(PassRadius, most));
+        return most > deepest ? null : new(line.ToImmutable(), PassRadius, Groundwork.ReachFor(PassRadius, most));
     }
 }

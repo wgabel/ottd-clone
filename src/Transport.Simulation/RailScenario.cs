@@ -46,8 +46,8 @@ public sealed record RailScenario
     [JsonIgnore] public LandShape Land => new(Mountains, RockHeight, RockSlope, Lakes, Craters, Hills, Ravines, LandHeight);
     // Steepest climb of track in percent, and how many metres track may lie below the land. Up to as many above the land it lies on a
     // bank, and higher than that on a bridge.
-    public int MaxSlope { get; init; } = 7;
-    public int MaxDigging { get; init; } = 6;
+    public int MaxSlope { get; init; } = 14;
+    public int MaxDigging { get; init; } = 12;
     // Least height between the rails of two tracks when one passes over the other, in metres.
     public int Headroom { get; init; } = 5;
 

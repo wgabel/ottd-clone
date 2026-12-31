@@ -73,7 +73,8 @@ Asked for by the owner on 2026-12-30, because the game was too flat. An experime
 - It is one option of the world in percent, `--land-height`. 200 is the default and 100 the land as it was designed. **All other heights and depths in this document are those at 100**, unless they are limits.
 - Everything stays at its place on the map. Lakes stay at 0 m.
 - Slopes are twice as steep, and the slopes at which land turns to rock stay. So there is more rock on steep mountains and on the walls of craters and ravines. The height above which all is rock is stretched too.
-- Limits stay as they were: track climbs 7% and lies 6 m deep, and places, passes and shaped land keep their numbers. More places need level ground made for them, and more cells can become wild land.
+- The limits of track doubled with the land, because with the old ones hardly any track could be laid. Track climbs 14% and lies 12 m deep, shaped land may differ by 12 m, and passes climb 10% and are up to 70 m deep. The owner approved this on 2026-12-31.
+- Places keep their limits. More of them need level ground made for them, and more cells can become wild land.
 - The same plants grow as before, because they are worked out from the land at 100. Trees still keep away from steeper land.
 - The workshops show land at 100.
 
@@ -85,8 +86,8 @@ Approved by the project owner on 2026-12-25 and implemented.
 - They come only from layered noise. One map, `ranges`, says how close the nearest range is, and everything else that needs to know where mountains are asks for it. The numbers are the owner's from [the mountain workshop](../README.md#try-other-mountains). The highest summits reach about 340, 610 and 970 m with low, medium and tall mountains. Single volcanoes stand among them and are extinct.
 - The player chooses the height of the mountains when creating a world: flat, low, medium or tall. Medium is the default. Ranges stand at the same places in every height, and tall ones are meant to be hard.
 - **Green land can be built on and rock cannot.** Land turns to rock where it is too steep, and sooner the higher it is. On mountains of medium height that is about 63° at the foot and everything above 290 m. The walls of craters and ravines and the sides of hills on the plain are rock from 30° on. The two always look different.
-- Track may climb. The limit is 7% and is an option of the world. It may be tuned after playtests.
-- Track lies at most 6 m below the natural land. Up to 6 m above it is a bank, and higher track stands on a [bridge](#bridges). A cutting or bank appears by itself. Removing the track restores the land.
+- Track may climb. The limit is 14% and is an option of the world. It was 7% until the [land became twice as high](#land-height). It may be tuned after playtests.
+- Track lies at most 12 m below the natural land. Up to 12 m above it is a bank, and higher track stands on a [bridge](#bridges). A cutting or bank appears by itself. Removing the track restores the land.
 - An end in open ground lies on the land and a joined end takes the height of the other track. Each piece climbs evenly.
 - Tracks at different heights may lie side by side, or pass over each other on a [bridge](#bridges).
 - Depots stand level. Distance is measured on the map.
@@ -99,8 +100,8 @@ Later: tunnels. Not decided: rivers.
 Approved by the project owner on 2026-12-30 and implemented.
 
 - **Raise the end.** `Shift` and the wheel move the end of the piece being laid by 1 m a step, up or down. The height stands beside the pointer. The wheel alone zooms.
-- **The 7% limit stays.** The owner decided against steeper track.
-- Track up to 6 m above the land lies on a bank and higher track on a bridge with pillars.
+- **Bridges climb no steeper than other track.** The owner first kept the limit at 7% and raised it to 14% for all track on 2026-12-31, together with the [land](#land-height).
+- Track up to 12 m above the land lies on a bank and higher track on a bridge with pillars.
 - Rock stops only track that would cut into it, so bridges pass the walls of ravines.
 - Track passes over other track if it is at least 5 m higher, which is an option of the world. The two share no block, junction or path.
 - They cross at 30 degrees or more, but not in a freight yard. A bridge can be built over a line in use.
@@ -137,7 +138,7 @@ The player picks **Higher**, **Lower** or **Smooth** and holds the button over t
 - **Size:** 30, 60 or 120 m wide. A freight yard is 80 by 45 m.
 - **What stays:** rock, water and land at track, depots and freight yards. The rest below the brush still moves.
 - **Places are protected.** The whole [ground of a place](#ground-of-a-place) stays as it is, so that its buildings keep their land. The owner decided this on 2026-12-27. Lines show the border while the player holds a brush. The protection ends with the place. A yard that serves a place stands on that ground, so its land cannot be made level for it.
-- **How far:** at most 6 m above or below the natural land, the same limit as that of track. Track on shaped land keeps to it too. The brush never makes a slope steeper than half a metre on every metre.
+- **How far:** at most 12 m above or below the natural land, the same limit as that of track. Track on shaped land keeps to it too. The brush never makes a slope steeper than half a metre on every metre.
 - **Price:** nothing at once. 20,000 m³ of moved earth use as much [energy](#energy-storages-and-the-city) a day as 1 km of track.
 - **No tool puts land back.** The player lowers a hill again and it uses less energy.
 
@@ -242,7 +243,7 @@ Approved by the owner on 2026-12-26, with the numbers the owner chose in the wor
 
 - Every new world has craters 65 to 400 m wide, close together on old battlefields and rare elsewhere. The player chooses none, few, medium or many. Medium is the default, few is half and many is one and a half times as many.
 - They lie where the workshop has them, but mountains, ravines and lakes take precedence. A crater runs out at the foot of a mountain, at a ravine and at a shore. It may lie between foothills. Pine Crossing has craters too, and its railway crosses them on banks and in cuttings.
-- They are real land, and building follows the same rules as on hills. Steep walls are rock, track climbs at most 7% and lies at most 6 m below the land.
+- They are real land, and building follows the same rules as on hills. Steep walls are rock, track climbs at most 14% and lies at most 12 m below the land.
 - Places stand on level ground.
 - Small craters of 4 to 36 m are painted on the ground and never affect the game.
 
@@ -373,7 +374,7 @@ Approved by the owner on 2026-12-28. All numbers may be tuned after playtests.
 - **The spot can be anywhere in the cell**, at least 100 m from its sides. The spots of two cells are at least 520 m apart, so the grounds of two places never meet.
 - The world tries random spots. The city takes the first good one and every other cell the one [that the land suits best](#why-a-place-is-where-it-is). A good one differs by at most 9 m over the 90 m below the middle of a place and has nearly level land for a freight yard beside it.
 - **A cell without a good spot is repaired.** The land is made level where that moves the least earth, for a place and one yard.
-- **Every spot can be reached from the city.** The world checks that on a grid of 40 m for all cells at once. Where no track could climb, it makes a pass: a gentle valley along the easiest way, at most 5% steep, 35 m deep and 3 km long.
+- **Every spot can be reached from the city.** The world checks that on a grid of 40 m for all cells at once. Where no track could climb, it makes a pass: a gentle valley along the easiest way, at most 10% steep, 70 m deep and 3 km long. Steepness and depth follow from the limits of track.
 - The ground below every place is level. The hill is cut on its high side and filled on its low side, and eases into the land around it.
 - **Nothing shows that land was moved.** Outlines and slopes are uneven, never a circle or a square. Grass, trees and colors stay as they were. There is no brown earth.
 - It is real land. Track, freight yards and the picture all read it. Spots are ready from the start, so land never moves below track.
