@@ -16,7 +16,10 @@ public sealed record RangeRecipe : LandRecipe
         return usual with
         {
             Raised = raised, Ravines = raised, PlainHeight = shape.Hills == HillAmount.None ? 0 : raised ? usual.PlainHeight / shape.Scale : usual.PlainHeight,
-            PlainCover = shape.Hills switch { HillAmount.Few => -0.2, HillAmount.Many => 0.35, _ => usual.PlainCover }
+            PlainCover = shape.Hills switch { HillAmount.Few => -0.2, HillAmount.Many => 0.35, _ => usual.PlainCover },
+            SmallHeight = shape.Hills == HillAmount.None ? 0 : raised ? usual.SmallHeight / shape.Scale : usual.SmallHeight,
+            SmallCover = shape.Hills switch { HillAmount.Few => 0, HillAmount.Many => 0.3, _ => usual.SmallCover },
+            SmallGroups = shape.Hills switch { HillAmount.Few => -0.25, HillAmount.Many => 0.4, _ => usual.SmallGroups }
         };
     }
 
@@ -41,10 +44,15 @@ public sealed record RangeRecipe : LandRecipe
     public double FoothillHeight { get; init; } = 45;
     // How far they reach beyond the foot of a mountain.
     public double FoothillReach { get; init; } = 1500;
-    // On the plain, far from mountains.
-    public double PlainHeight { get; init; } = 30;
+    // Wide hills on the plain, far from mountains.
+    public double PlainHeight { get; init; } = 18;
     // Higher covers more of the plain, and less than 0 leaves most of it level.
     internal double PlainCover { get; init; } = 0.05;
+    // Small hills in groups on top of them. They come out a little lower, because the land between two points is evened out.
+    public double SmallHeight { get; init; } = 28;
+    // Higher makes each hill wider, and higher groups cover more of the plain.
+    internal double SmallCover { get; init; } = 0.12;
+    internal double SmallGroups { get; init; } = 0.05;
 
     public bool Ravines { get; init; } = true;
     // Distance between the largest ravines.
@@ -68,8 +76,8 @@ public sealed record RangeRecipe : LandRecipe
 
     // The sum of all layers when each is highest.
     private double Carved => Ravines ? RavineSize * RavineDepth / (1 - RavineDetail) : 0;
-    internal override double Highest => (Raised ? 1.45 * Height + Carved + (Foothills ? FoothillHeight : 0) : 0) + (Foothills ? PlainHeight : 0);
-    internal override double Scale(LandShape shape) => Raised ? shape.Scale : Foothills && PlainHeight > 0 ? 1 : 0;
+    internal override double Highest => (Raised ? 1.45 * Height + Carved + (Foothills ? FoothillHeight : 0) : 0) + (Foothills ? PlainHeight + SmallHeight : 0);
+    internal override double Scale(LandShape shape) => Raised ? shape.Scale : Foothills && PlainHeight + SmallHeight > 0 ? 1 : 0;
     internal override double Ashen => 1.15 * Height;
     internal override ILandShapes Shapes(uint seed) => new RangeShapes(seed, this);
 }
@@ -251,9 +259,24 @@ internal sealed class RangeShapes : ILandShapes
             // They end where the mountain itself is steeper.
             height += recipe.FoothillHeight * near * (0.22 + 0.78 * near) * hills * (1 - Step(0.25, 0.8, mountain));
             height += recipe.PlainHeight * Swell(Bent(70, x, y, 950) + 0.3 * middle, recipe.PlainCover) * (1 - near * near);
+            if (recipe.SmallHeight > 0 && near < 1) height += recipe.SmallHeight * Small() * (1 - near * near);
         }
         return new(height, mountain, (1 - 0.55 * old * (1 - fire)) * (1 - pit), fire, rise);
 
+        // Hills 150 to 400 m wide, alone or joined by saddles, from 0 to 1.
+        double Small()
+        {
+            // Groups of hills with level land between them.
+            double groups = recipe.SmallGroups, group = Step(-0.35 - groups, 0.1 - groups, Wave(80, x, y, 1300) + 0.25 * Wave(81, x, y, 500));
+            if (group == 0) return 0;
+            double r = Share((Bent(83, x, y, 330) + 0.35 * Wave(87, x, y, 170) + recipe.SmallCover) / (1 + recipe.SmallCover));
+            if (r == 0) return 0;
+            // Level at the foot and round on top.
+            double body = Math.Min(1, r * (1.6 - 0.6 * r) * Step(0, 0.22, r)), tall = 0.5 + 0.5 * Step(-0.5, 0.6, Wave(91, x, y, 700));
+            // Small valleys, deepest half way up the sides.
+            double valley = Math.Max(0, 1 - 2 * Math.Abs(Bent(94, x, y, 150)));
+            return group * tall * Math.Max(0, body - 0.26 * 4 * body * (1 - body) * valley);
+        }
         double Bent(uint k, double x, double y, double size) => Wave(k, x + 0.4 * size * Wave(k + 1, x, y, 1.3 * size), y + 0.4 * size * Wave(k + 2, x, y, 1.3 * size), size);
         // Round hills with level land between them. Cover says how much of the land they take.
         static double Swell(double n, double cover)
