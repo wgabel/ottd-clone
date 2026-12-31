@@ -28,7 +28,7 @@ body{-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-selec
 svg{position:absolute;overflow:visible;left:0;top:0;width:1px;height:1px}
 #wires path{fill:none;stroke:#d9d7cf;stroke-width:2.5;pointer-events:none}#wires path.hit{stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer}#wires path.hit:hover{stroke:#ff6a3d55}#wires path.new{stroke:var(--hot)}
 .node{position:absolute;width:264px;background:var(--panel);border:1px solid var(--line);border-radius:8px;cursor:default}
-.node.sel{border-color:var(--hot)}.node.out{width:460px}
+.node.sel{border-color:var(--hot)}.node.out,.node.shade{width:460px}[data-flip][aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#1b0b05;font-weight:650}
 .node.pin0{outline:4px solid var(--p0);outline-offset:1px}.node.pin1{outline:4px solid var(--p1);outline-offset:1px}
 .top{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 12px;cursor:move;font-weight:650;background:var(--row);border-radius:7px 7px 0 0;user-select:none}
 .top span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top button{min-height:28px;height:28px;padding:0 6px;display:flex;align-items:center;gap:2px;font-size:13px;font-weight:650}
@@ -133,6 +133,12 @@ function engine(){
   // The value that so many percent of the map lie below. It is always measured on the same points of the whole map, 64 m apart, so that it does not
   // change with the resolution of a node.
   const lowest=(a,percent)=>{const all=a.slice().sort(),at=Math.min(1,Math.max(0,percent/100))*(all.length-1),i=Math.floor(at);return all[i]+((all[i+1]??all[i])-all[i])*(at-i)};
+  // Land as the sun lights it from one of eight sides, 45 degrees high. 0 is dark, and level land is 0.71. Places are always a square grid here.
+  const sun={n:[0,-1],ne:[D,-D],e:[1,0],se:[D,D],s:[0,1],sw:[-D,D],w:[-1,0],nw:[-D,-D]};
+  const shade=(a,at,p)=>{const[lx,ly]=sun[p.light],n=Math.sqrt(a.length),high=p.high*(p.flip?-1:1)/(at.x[1]-at.x[0]),out=new Float32Array(a.length);
+    for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k++){const l=i?1:0,r=i<n-1?1:0,t=j?n:0,b=j<n-1?n:0,dx=(a[k+r]-a[k-l])/(l+r)*high,dy=(a[k+b]-a[k-t])/((t+b)/n)*high;
+      out[k]=Math.max(0,D*(1-dx*lx-dy*ly)/Math.sqrt(1+dx*dx+dy*dy))}
+    return out};
   // What was worked out before, the oldest first. Goes away when it takes more than 256 MB.
   const kept=new Map(),short=new Map();let bytes=0;
   const keep=(key,make)=>{let a=kept.get(key);if(a){kept.delete(key);kept.set(key,a);return a}a=make();kept.set(key,a);bytes+=a.byteLength;
@@ -149,6 +155,7 @@ function engine(){
         // The second noise moves the places where the first one is read. Another sample of it moves them the other way.
         const else_={x:at.x.map(v=>v+71317),y:at.y.map(v=>v-43891),key:at.key+'+'},u=run(b,at),v=run(b,else_);
         return run(a,{x:at.x.map((x,i)=>x+u[i]*p.far),y:at.y.map((y,i)=>y+v[i]*p.far),key:at.key+'b'+p.far+name(b)}).slice()}
+      if(n.type=='shade')return shade(a?run(a,at):zero(),at,p);
       return a?run(a,at).slice():zero()});
     for(const n of nodes.filter(n=>sizes[n.id]).sort((a,b)=>sizes[a.id]-sizes[b.id])){const a=run(n,square(sizes[n.id])).slice();postMessage({turn,id:n.id,a},[a.buffer])}
     // Parts of the map for the inspector. Left and top are shares of the map, and near says how many times larger than all of it a part is shown.
@@ -194,10 +201,11 @@ const WIDE=8192,kinds={perlin:'Perlin',simplex:'Simplex',value:'Value',cells:'Ce
 const one={abs:['ABS'],invert:['Invert (× −1)'],times:['Multiply by number',-5,5,2],plus:['Add number',-1,1,.2],power:['Power',.1,6,2],cut:['Cut below',-1,1,0],step:['Smooth step',-1,1,0,.5],share:['Lowest share',0,100,5],
   root:['Square root'],sine:['Sine',.1,20,2],cosine:['Cosine',.1,20,2],tangent:['Tangent',.1,5,.3],asin:['Arcsine'],atan:['Arctangent',.1,20,3],exp:['Exponential',-10,10,2],over:['Number ÷ noise',-1,1,.1],floor:['Round down to steps',.01,1,.1],rest:['Remainder',.01,1,.1]};
 const two={add:'Add',sub:'Subtract (A − B)',mul:'Multiply',max:'Keep higher',min:'Keep lower',diff:'Difference',mix:'Mix',div:'Divide (A ÷ B)',pow:'Power (A to the B)',rest:'Remainder of A ÷ B',hypot:'Length √(A² + B²)',angle:'Angle of A and B'};
-const ports={noise:[],one:['Noise'],two:['A','B'],bend:['Noise','Bent by'],out:['Noise'],text:[]};
+const lights={nw:'Light from top left',n:'Light from top',ne:'Light from top right',e:'Light from right',se:'Light from bottom right',s:'Light from bottom',sw:'Light from bottom left',w:'Light from left'};
+const ports={noise:[],one:['Noise'],two:['A','B'],bend:['Noise','Bent by'],out:['Noise'],shade:['Noise'],text:[]};
 let next=1;
-const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600},out:{},text:{text:''}};
-const node=(type,x,y,p={},links=[])=>({id:next++,type,x,y,res:type=='out'?512:256,p:{...plain[type],...p},in:ports[type].map((_,i)=>links[i]??null)});
+const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600},shade:{high:1000,flip:false,light:'nw'},out:{},text:{text:''}};
+const node=(type,x,y,p={},links=[])=>({id:next++,type,x,y,res:/out|shade/.test(type)?512:256,p:{...plain[type],...p},in:ports[type].map((_,i)=>links[i]??null)});
 function first(){const a=node('noise',0,0),b=node('one',330,0,{},[a.id]),c=node('one',660,0,{how:'invert'},[b.id]),d=node('noise',660,440,{kind:'simplex',scale:700,seed:5}),e=node('two',990,150,{amount:.3},[c.id,d.id]);const f=node('out',1320,60,{},[e.id]);return{name:'My noise',nodes:[a,b,c,d,e,f],pins:[f.id,null]}}
 const sizes=[256,512,1024,2048];
 
@@ -215,9 +223,10 @@ function clean(r){
     if(o.type=='two'){if(has(two,p.how))q.how=p.how;q.amount=num(p.amount,1,-100,100)}
     if(o.type=='text')q.text=String(p.text??'').slice(0,4000);
     if(o.type=='bend')q.far=num(p.far,600,-1e5,1e5);
+    if(o.type=='shade'){q.high=num(p.high,1000,1,1e5);q.flip=p.flip===true;if(has(lights,p.light))q.light=p.light}
     return n});
   if(nodes.filter(n=>n.type=='out').length!=1)throw Error('It needs exactly one node for the final noise');
-  nodes.forEach((n,i)=>n.in.forEach((_,k)=>{const from=ids.get(old[i].in?.[k]);if(from&&!/out|text/.test(byType(nodes,from))&&!leads(nodes,from,n.id))n.in[k]=from}));
+  nodes.forEach((n,i)=>n.in.forEach((_,k)=>{const from=ids.get(old[i].in?.[k]);if(from&&!/out|text|shade/.test(byType(nodes,from))&&!leads(nodes,from,n.id))n.in[k]=from}));
   const pins=[0,1].map(i=>ids.get(r.pins?.[i])??null).map(i=>byType(nodes,i)=='text'?null:i);if(pins[0]==pins[1])pins[1]=null;
   return{name:String(r.name??'My noise').slice(0,60),nodes,pins}}
 const byType=(l,i)=>l.find(n=>n.id==i)?.type;
@@ -251,14 +260,16 @@ function look(i){const id=state.pins[i],l=looks[i],t=$('pin'+i),c=document.query
   const g=t.getContext('2d'),b=$('whole'+i);b.hidden=l.near==1;b.textContent=`${l.near<10?l.near.toFixed(1):Math.round(l.near)}× Show all`;
   if(l.near==1){t.width=t.height=c.width;g.drawImage(c,0,0);return}
   const n=t.width=t.height=512,w=c.width,q=parts[i];g.drawImage(c,l.left*w,l.top*w,w/l.near,w/l.near,0,0,n,n);
-  if(q?.turn==turn){paint(sheet,q.a,d.span??=span(d.a));const k=n*l.near;g.drawImage(sheet,(q.left-l.left)*k,(q.top-l.top)*k,k/q.near,k/q.near)}}
+  if(q?.turn==turn){paint(sheet,q.a,d.span??=greys(byId(id),d.a));const k=n*l.near;g.drawImage(sheet,(q.left-l.left)*k,(q.top-l.top)*k,k/q.near,k/q.near)}}
 function aim(i,left,top,near){const l=looks[i];l.near=near<1.02?1:Math.min(most,near);const room=1-1/l.near;l.left=Math.min(room,Math.max(0,left));l.top=Math.min(room,Math.max(0,top));look(i);askParts();point()}
 // Zooms so that the place at u, v of the picture stays where it is.
 const nearer=(i,by,u,v)=>{const l=looks[i],k=Math.min(most,Math.max(1,l.near*by));aim(i,l.left+u/l.near-u/k,l.top+v/l.near-v/k,k)};
 // Texts have no picture.
 const drawn=()=>state.nodes.filter(n=>n.type!='text'),wanted=f=>Object.fromEntries(drawn().map(n=>[n.id,f(n)]));
-function ask(){turn++;const now=copy(drawn());quick({nodes:now,turn,sizes:wanted(n=>n.type=='out'||state.pins.includes(n.id)?256:96)});askParts();clearTimeout(rest);rest=setTimeout(()=>fine({nodes:copy(drawn()),turn,sizes:wanted(n=>n.res)}),220);for(const f of[0,1])note(f)}
+function ask(){turn++;const now=copy(drawn());quick({nodes:now,turn,sizes:wanted(n=>/out|shade/.test(n.type)||state.pins.includes(n.id)?256:96)});askParts();clearTimeout(rest);rest=setTimeout(()=>fine({nodes:copy(drawn()),turn,sizes:wanted(n=>n.res)}),220);for(const f of[0,1])note(f)}
 const span=a=>{let l=Infinity,h=-Infinity;for(const v of a){if(v<l)l=v;if(v>h)h=v}return[l,h]};
+// The light has greys of its own, so that a flat land does not get strong contrasts.
+const greys=(n,a)=>n.type=='shade'?[0,1]:span(a);
 function paint(c,a,[l,h]=span(a)){const n=Math.sqrt(a.length),k=255/((h-l)||1);c.width=c.height=n;const x=c.getContext('2d'),im=x.createImageData(n,n);
   for(let i=0,p=0;i<a.length;i++,p+=4){im.data[p]=im.data[p+1]=im.data[p+2]=(a[i]-l)*k;im.data[p+3]=255}x.putImageData(im,0,0)}
 // Three decimals, or three digits where a value is so small that they would all be 0.
@@ -276,7 +287,7 @@ function point(){const t=$('tip'),c=over&&document.elementFromPoint(...over),id=
   const w=t.offsetWidth,h=t.offsetHeight;t.style.left=(over[0]+18+w>innerWidth?over[0]-w-10:over[0]+18)+'px';t.style.top=(over[1]+18+h>innerHeight?over[1]-h-10:over[1]+18)+'px'}
 for(const k of['pointermove','pointerdown'])addEventListener(k,e=>{over=[e.clientX,e.clientY];point()});
 document.documentElement.addEventListener('pointerleave',()=>{over=null;point()});
-function draw(only){for(const n of state.nodes){if(only&&n.id!=only)continue;const d=pictures[n.id],c=document.querySelector(`[data-pic="${n.id}"]`);if(!d||!c)continue;paint(c,d.a);
+function draw(only){for(const n of state.nodes){if(only&&n.id!=only)continue;const d=pictures[n.id],c=document.querySelector(`[data-pic="${n.id}"]`);if(!d||!c)continue;paint(c,d.a,d.span??=greys(n,d.a));
     const i=state.pins.indexOf(n.id),t=i<0?null:$('pin'+i);if(t){look(i);note(i)}}
   point();const f=final(),a=pictures[f.id]?.a;if(!a||only&&only!=f.id)return;const[l,h]=span(a);$('say').textContent=f.in[0]==null?'Nothing leads to the final noise. Drag a wire from the right side of a node to its left side.':`Final noise: black is ${short(l)}, white is ${short(h)}. Drag from a round dot to connect, click a wire to remove it.`}
 // The inspector at the right. It shows up to two pinned nodes, however far away they are on the canvas.
@@ -302,21 +313,22 @@ $('pins').addEventListener('touchmove',e=>{if(held.size)e.preventDefault()},{pas
 const slide=(n,k,label,min,max,step,o={})=>{const v=n.p[k],id=`n${n.id}-${k}`,d=o.off?' disabled':'';
   return`<div class="f${o.off?' off':''}"${o.tip?` title="${o.tip}"`:''}><label for="${id}">${label}</label><input type="range" id="${id}" data-k="${k}"${d} ${o.log?`min="0" max="1000" step="1" data-log="${min},${max}" value="${1000*Math.log(v/min)/Math.log(max/min)}"`:`min="${min}" max="${max}" step="${step}" value="${v}"`}><input type="number" data-n="${k}"${d} step="any" value="${+v.toPrecision(6)}" aria-label="${label}, exact"></div>`};
 const pick=(n,k,list,label)=>`<select id="n${n.id}-${k}" data-s="${k}" aria-label="${label}">${Object.entries(list).map(([v,t])=>`<option value="${v}"${n.p[k]==v?' selected':''}>${esc(Array.isArray(t)?t[0]:t)}</option>`).join('')}</select>`;
-const limits={scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295]};
+const limits={high:[1,1e5],scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295]};
 function controls(n){const p=n.p,once=p.octaves<2;
   if(n.type=='noise')return pick(n,'kind',kinds,'Kind of noise')+(p.kind=='today'?'':slide(n,'scale','Scale (m)',50,20000,1,{log:1,tip:'How wide the shapes are, in metres'})+slide(n,'octaves','Octaves',1,10,1,{tip:'How many copies of the noise are added, each finer than the last'})+
     slide(n,'persistence','Persistence',0,1,.01,{off:once,tip:'How strong each octave is, as a share of the one before. Needs two octaves'})+slide(n,'lacunarity','Lacunarity',1,4,.01,{off:once,tip:'How many times finer each octave is. Needs two octaves'}))+slide(n,'seed','Seed',0,1000,1);
   if(n.type=='one')return pick(n,'how',one,'Operation')+(one[p.how].length>1?slide(n,'by',{cut:'Below',step:'From',share:'Percent',sine:'Waves',cosine:'Waves',tangent:'Waves',atan:'Strength',floor:'Step',rest:'Divide by'}[p.how]??'Number',one[p.how][1],one[p.how][2],p.how=='share'?.5:.01,p.how=='step'?{tip:'Becomes 0 here'}:p.how=='share'?{tip:'So much of the map becomes 0, the lowest places first'}:{}):'')+(p.how=='cut'?slide(n,'to','Becomes',-1,1,.01,{tip:'The value that everything lower gets'}):p.how=='step'?slide(n,'to','To',-1,1,.01,{tip:'Becomes 1 here'}):'');
   if(n.type=='two')return pick(n,'how',two,'How A and B are combined')+slide(n,'amount','Amount',0,1,.01,{tip:'0 leaves A as it is'});
   if(n.type=='bend')return slide(n,'far','Distance',0,3000,10,{tip:'How far the noise is moved where the other one is 1, in metres'});
+  if(n.type=='shade')return pick(n,'light',lights,'Where the light comes from')+slide(n,'high','Height (m)',50,5000,1,{log:1,tip:'How many metres high 1 is. More makes the slopes steeper'})+`<button data-flip aria-pressed="${p.flip}">Invert heights</button>`;
   return''}
-const title=n=>({noise:'Noise',one:'Operation',two:'Combine',bend:'Bend',out:'Final noise',text:'Text'})[n.type];
+const title=n=>({noise:'Noise',one:'Operation',two:'Combine',bend:'Bend',shade:'Shading',out:'Final noise',text:'Text'})[n.type];
 // A text is always as high as its field needs.
 const grow=t=>{t.style.height='0';t.style.height=t.scrollHeight+'px'};
 function show(){$('name').value=state.name;const focus=document.activeElement?.id;
   $('nodes').innerHTML=state.nodes.map(n=>`<div class="node ${n.type}${sel==n.id?' sel':''}${state.pins.includes(n.id)?' pin'+state.pins.indexOf(n.id):''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px"><div class="top"><span>${n.type=='one'||n.type=='two'?label(n):title(n)}</span>${n.type=='out'?'':`<button data-a="twin" title="Copy this node" aria-label="Copy this node">${icon.twin}</button><button data-a="out" title="Delete this node" aria-label="Delete this node">${icon.out}</button>`}${n.type=='text'?'':[0,1].map(i=>`<button data-pin="${i}" aria-pressed="${state.pins[i]==n.id}" title="Show in square ${i+1} of the inspector" aria-label="Pin to square ${i+1}">${icon.pin}${i+1}</button>`).join('')}</div>${n.type=='text'?`<textarea data-text id="text-${n.id}" spellcheck="false" placeholder="Write an explanation" aria-label="Text">\n${esc(n.p.text)}</textarea></div>`:`
   <canvas data-pic="${n.id}" width="96" height="96"${n.type=='noise'?' class="move" aria-label="Preview. Drag to see other samples of this noise"':n.type=='out'?' class="move" aria-label="Preview. Drag to move all noise together"':''}></canvas>
-  <div class="in"><div class="port o"><select data-res title="Resolution of this output" aria-label="Resolution of this output">${sizes.map(v=>`<option value="${v}"${n.res==v?' selected':''}>${v} px</option>`).join('')}</select>${n.type=='out'?'':'Out<button class="dot" data-o aria-label="Connect from here"></button>'}</div>${ports[n.type].map((t,i)=>`<div class="port i">${t}<button class="dot${n.in[i]==null?'':' full'}" data-i="${i}" aria-label="Connect to ${t}"></button></div>`).join('')}${controls(n)}</div></div>`}`).join('');document.querySelectorAll('[data-text]').forEach(grow);
+  <div class="in"><div class="port o"><select data-res title="Resolution of this output" aria-label="Resolution of this output">${sizes.map(v=>`<option value="${v}"${n.res==v?' selected':''}>${v} px</option>`).join('')}</select>${/out|shade/.test(n.type)?'':'Out<button class="dot" data-o aria-label="Connect from here"></button>'}</div>${ports[n.type].map((t,i)=>`<div class="port i">${t}<button class="dot${n.in[i]==null?'':' full'}" data-i="${i}" aria-label="Connect to ${t}"></button></div>`).join('')}${controls(n)}</div></div>`}`).join('');document.querySelectorAll('[data-text]').forEach(grow);
   if(focus)$(focus)?.focus({preventScroll:true});inspect();place();draw()}
 
 // The canvas. Screen places become places on it with here().
@@ -374,12 +386,14 @@ function done(e){fingers.delete(e.pointerId);desk.classList.remove('pull');
 addEventListener('pointerup',done);addEventListener('pointercancel',e=>{link=null;done(e);wires()});
 
 // The menu for new nodes. It opens where the node will stand, connected if a wire was dropped there.
-const items=[['Noise',Object.entries(kinds).map(([k,t])=>[t,'noise',{kind:k,...(k=='today'?{ox:3000,oy:1750}:{})}])],['Change one noise',Object.entries(one).map(([k,t])=>[t[0],'one',{how:k,by:t[3]??0,to:t[4]??0}])],['Combine two',[...Object.entries(two).map(([k,t])=>[t,'two',{how:k}]),['Bend one by the other','bend',{}]]],['Explain',[['Text','text',{}]]]];
+const items=[['Noise',Object.entries(kinds).map(([k,t])=>[t,'noise',{kind:k,...(k=='today'?{ox:3000,oy:1750}:{})}])],['Change one noise',Object.entries(one).map(([k,t])=>[t[0],'one',{how:k,by:t[3]??0,to:t[4]??0}])],['Combine two',[...Object.entries(two).map(([k,t])=>[t,'two',{how:k}]),['Bend one by the other','bend',{}]]],['Look at it',[['Shading','shade',{}]]],['Explain',[['Text','text',{}]]]];
 let spot=null;
-function menu(x,y,from=null){spot={at:here(x,y),from};const m=$('menu');m.innerHTML='<button class="shut">Close</button>'+items.map(([t,l],a)=>from&&(l[0][1]=='text'||from.i==null&&!a)?'':`<b>${t}</b>`+l.map((v,b)=>`<button data-m="${a},${b}">${esc(v[0])}</button>`).join('')).join('');m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
+function menu(x,y,from=null){spot={at:here(x,y),from};const m=$('menu');m.innerHTML='<button class="shut">Close</button>'+items.map(([t,l],a)=>from&&(l[0][1]=='text'||from.i==null&&!a||from.i!=null&&l[0][1]=='shade')?'':`<b>${t}</b>`+l.map((v,b)=>`<button data-m="${a},${b}">${esc(v[0])}</button>`).join('')).join('');m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
 const shut=()=>{$('menu').hidden=true};
 $('menu').onclick=e=>{if(e.target.className=='shut')return shut();const d=e.target.dataset.m;if(!d)return;const[a,b]=d.split(',').map(Number),[,type,p]=items[a][1][b],f=spot.from,n=node(type,Math.round(spot.at[0]-(f&&f.i!=null?264:0)),Math.round(spot.at[1]-40),copy(p));
-  if(type=='noise'&&p.kind!='today')n.p.seed=Math.floor(Math.random()*1000);state.nodes.push(n);sel=n.id;if(f){if(f.i==null)n.in[0]=f.id;else byId(f.id).in[f.i]=n.id}shut();changed();if(type=='text')$('text-'+n.id).focus()};
+  if(type=='noise'&&p.kind!='today')n.p.seed=Math.floor(Math.random()*1000);state.nodes.push(n);sel=n.id;if(f){if(f.i==null)n.in[0]=f.id;else byId(f.id).in[f.i]=n.id}
+  // Shading comes last. Without a wire of its own it shows what leads to the final noise.
+  const beside=type=='shade'&&!f;if(beside){const o=final();n.in[0]=o.in[0];n.x=o.x+500;n.y=o.y;for(const m of state.nodes)if(m!=n&&m.type=='shade'&&m.x==n.x)n.y=Math.max(n.y,m.y+680)}shut();changed();if(beside)fit();if(type=='text')$('text-'+n.id).focus()};
 // A phone has no Escape key, and the menu can cover all of the canvas.
 addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,#add'))shut();if(!e.target.closest('#bar,#more'))bar(false)});
 // Every command is in one menu. It stays open for undo and redo, which are often used several times.
@@ -396,7 +410,7 @@ const remove=n=>{if(!n||n.type=='out')return;state.nodes=state.nodes.filter(m=>m
   for(const m of state.nodes)m.in=m.in.map(i=>i==n.id?n.in[0]??null:i);sel=null;changed()};
 desk.addEventListener('click',e=>{const t=e.target;if(t.classList.contains('hit')){byId(t.dataset.to).in[+t.dataset.i]=null;changed();return}
   if(e.detail==0&&t.classList.contains('dot')){const l={id:owner(t).id,i:t.dataset.i==null?null:+t.dataset.i};if(wait){const w=wait;wait=null;join(w,l)}else wait=l;mark();return}
-  const b=t.closest('button'),a=b?.dataset.a;if(b?.dataset.pin!=null){pin(owner(b).id,+b.dataset.pin);return}if(!a)return;const n=owner(t);if(a=='out')remove(n);else{const c=copy(n);c.id=next++;c.x+=30;c.y+=30;state.nodes.push(c);sel=c.id;changed()}});
+  const b=t.closest('button'),a=b?.dataset.a;if(b?.dataset.flip!=null){const q=owner(b).p;q.flip=!q.flip;changed();return}if(b?.dataset.pin!=null){pin(owner(b).id,+b.dataset.pin);return}if(!a)return;const n=owner(t);if(a=='out')remove(n);else{const c=copy(n);c.id=next++;c.x+=30;c.y+=30;state.nodes.push(c);sel=c.id;changed()}});
 desk.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.text!=null){owner(t).p.text=t.value;grow(t);return}if(!d.k)return;let v=+t.value;if(d.log){const[a,b]=d.log.split(',').map(Number);v=Math.round(a*(b/a)**(v/1000))}owner(t).p[d.k]=v;t.nextElementSibling.value=+v.toPrecision(6);ask()});
 desk.addEventListener('change',e=>{const t=e.target,d=t.dataset,n=owner(t);
   if(d.text!=null)commit();
