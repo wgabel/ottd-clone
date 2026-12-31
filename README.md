@@ -12,7 +12,7 @@ See [the game design](docs/GAME_DESIGN.md#4-railway-traffic) for the approved ru
 
 On Windows, install .NET 11 and Godot 4.8 .NET, then run `Play.cmd`. It asks for the Godot executable once and starts a [new game](#rebuild-the-land) on a random map. **New game** in the menu at the top right starts another one, and `Play.cmd --seed 12345` opens a certain map. While a map is prepared, a loading screen lists each step and how long it took.
 
-Choose what the land is like with one option, for example `Play.cmd --hills many`. `--hills`, `--ravines`, `--lakes` and `--craters` take `none`, `few`, `medium` or `many`, and `--mountains` takes `flat`, `low`, `medium` or `tall`. `--land-height` takes a number in percent, 200 by default, that stretches all land up and down, and `--slope-weight` how much of a slope trains feel, 33 by default. `Play.cmd --pine` opens a line in a forest, without a goal or cargo.
+Choose what the land is like with one option, for example `Play.cmd --hills many`. `--hills`, `--ravines`, `--lakes` and `--craters` take `none`, `few`, `medium` or `many`, and `--mountains` takes `flat`, `low`, `medium` or `tall`. `--land-height` takes a number in percent, 200 by default, that stretches all land except craters up and down, and `--slope-weight` how much of a slope trains feel, 33 by default. `Play.cmd --pine` opens a line in a forest, without a goal or cargo.
 
 ## Rebuild the land
 
@@ -279,7 +279,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `map render [X Y WIDTH]` | Draw the map. Old roads are drawn with `-`, also where they have faded. |
 | `map buildable [X Y WIDTH]` | Draw [how easy the land is to build on](#see-where-you-can-build), from 0 for rock and water to 9 for level land. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 37. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 38. Older formats are rejected while the game is in early development.
 
 ## Freight yards
 
@@ -417,7 +417,7 @@ You can see where you can build. **Grass can be built on and bare rock cannot.**
 - A depot stands level and costs nothing.
 - Track can cross other track at the same height, or pass at least 5 m above or below it. There are no tunnels yet.
 
-`world create --land-height 100` makes all land half as high as usual, and `--slope-weight 100` lets trains feel all of a slope. Both are percentages, 200 and 33 without the options.
+`world create --land-height 100` makes all land except craters half as high as usual, and `--slope-weight 100` lets trains feel all of a slope. Both are percentages, 200 and 33 without the options.
 
 Change the limits with `--max-slope`, `--max-digging`, `--headroom`, `--rock-height` and `--rock-slope`. The last two are the height above which mountains of medium height are bare and the steepest green slope at their foot.
 

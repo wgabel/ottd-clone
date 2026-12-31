@@ -69,10 +69,11 @@ Discovery, survey knowledge, territorial permission, physical accessibility, sec
 
 Asked for by the owner on 2026-12-30, because the game was too flat. An experiment: the number will be adjusted after playing.
 
-- All land is twice as high as it was designed: mountains, foothills, hills, the plain, craters and ravines. The highest summits now reach about 680, 1,220 and 1,940 m with low, medium and tall mountains, hills 60 m, and the plain rises by up to 100 m.
+- All land is twice as high as it was designed: mountains, foothills, hills, the plain and ravines. The highest summits now reach about 680, 1,220 and 1,940 m with low, medium and tall mountains, hills 60 m, and the plain rises by up to 100 m.
 - It is one option of the world in percent, `--land-height`. 200 is the default and 100 the land as it was designed. **All other heights and depths in this document are those at 100**, unless they are limits.
+- Craters keep the depth they were designed with. The owner excluded them on 2026-12-31.
 - Everything stays at its place on the map. Lakes stay at 0 m.
-- Slopes are twice as steep, and the slopes at which land turns to rock stay. So there is more rock on steep mountains and on the walls of craters and ravines. The height above which all is rock is stretched too.
+- All other slopes are twice as steep, and the slopes at which land turns to rock stay. So there is more rock on steep mountains and on the walls of ravines. The height above which all is rock is stretched too.
 - The limits of track doubled with the land, because with the old ones hardly any track could be laid. Track climbs 14% and lies 12 m deep, shaped land may differ by 12 m, and passes climb 10% and are up to 70 m deep. The owner approved this on 2026-12-31.
 - Places keep their limits. More of them need level ground made for them, and more cells can become wild land.
 - The same plants grow as before, because they are worked out from the land at 100. Trees still keep away from steeper land.

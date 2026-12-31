@@ -24,7 +24,7 @@ internal sealed class Memory<T>(int size, Func<long, long, T?> make) where T : c
 // Everything that shapes the land besides the seed. Land turns to rock where it is too steep, and sooner the higher it is. On
 // mountains of medium height RockSlope percent is too much at the height of the plain, and at RockHeight metres even level land is rock.
 // The older kinds in the workshop have numbers of their own, which change by the same share.
-// LandHeight stretches the finished land, everything above and below the lakes, and 100 percent is the land as it was designed.
+// LandHeight stretches the land, everything above and below the lakes except craters, and 100 percent is the land as it was designed.
 public readonly record struct LandShape(Mountains Mountains, int RockHeight = LandShape.DefaultRockHeight, int RockSlope = LandShape.DefaultRockSlope, Lakes Lakes = Lakes.None, CraterAmount Craters = CraterAmount.None, HillAmount Hills = HillAmount.None, RavineAmount Ravines = RavineAmount.None, int LandHeight = 100)
 {
     public const int DefaultRockHeight = 290, DefaultRockSlope = 200;
@@ -248,9 +248,9 @@ public sealed class Relief
     // Whether every place is the same open plain.
     public bool IsEmpty => IsFlat && Water.IsDry;
     // No land rises above this many metres.
-    public int Highest => (int)Math.Ceiling(Math.Max(top / 1000d, ((craters == shapes ? 0 : Recipe.Highest * scale) + (craters?.Recipe.Highest ?? 0) + (ravines == null ? 0 : 5) + (lowland == null ? 0 : Climbs)) * shape.Stretch));
+    public int Highest => (int)Math.Ceiling(Math.Max(top / 1000d, ((craters == shapes ? 0 : Recipe.Highest * scale) + (ravines == null ? 0 : 5) + (lowland == null ? 0 : Climbs)) * shape.Stretch + (craters?.Recipe.Highest ?? 0)));
     // No land lies below this many metres. Only craters, ravines, tears and the player go below the lakes.
-    public int Lowest => (int)Math.Floor(Math.Min(bottom / 1000d, Math.Min(Recipe.Lowest, Math.Min(craters?.Recipe.Lowest ?? 0, ravines == null ? 0 : PlainRavines.Lowest)) * shape.Stretch));
+    public int Lowest => (int)Math.Floor(Math.Min(bottom / 1000d, Math.Min(craters?.Recipe.Lowest ?? 0, Math.Min(craters == shapes ? 0 : Recipe.Lowest, ravines == null ? 0 : PlainRavines.Lowest) * shape.Stretch)));
     // Chasms are only in the tear workshop, and ravines in games too. See ILandShapes.
     public double Dark(double x, double y) => shapes.Dark(x, y);
     public double Wild(double x, double y) => ravines?.Wild(x, y) ?? shapes.Wild(x, y);
@@ -336,7 +336,8 @@ public sealed class Relief
             double dry = Water.IsDry ? 1 : Math.Clamp((-0.04 - Water.At(x, y)) / (-0.04 - ShoreAt), 0, 1);
             return (int)Math.Round(before + (height * 1000 - before) * dry);
         }
-        return (int)Math.Round((Uncratered(x, y) + (craters?.Height(x, y) ?? 0)) * shape.Stretch * 1000);
+        // Craters keep their own depth, however high the land is.
+        return (int)Math.Round((Uncratered(x, y) * shape.Stretch + (craters?.Height(x, y) ?? 0)) * 1000);
     }
 
     // Height of the land of the seed without its craters and before it is stretched. Growth reads it, so the same plants grow at every

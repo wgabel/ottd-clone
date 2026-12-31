@@ -33,7 +33,8 @@ public sealed record RailScenario
     public Mountains Mountains { get; init; }
     public int RockHeight { get; init; } = LandShape.DefaultRockHeight;
     public int RockSlope { get; init; } = LandShape.DefaultRockSlope;
-    // How high all land is in percent of its design: mountains, hills, the plain, craters and ravines alike.
+    // How high all land is in percent of its design: mountains, hills, the plain and ravines alike.
+    // Craters are as deep in every world.
     public int LandHeight { get; init; } = 200;
     // How much of the plain lakes cover. Nobody can build on them.
     public Lakes Lakes { get; init; }
