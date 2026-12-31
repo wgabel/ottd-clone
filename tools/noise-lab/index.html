@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Noise layer lab</title>
+<meta name="claude:search" content="A lab for building greyscale height maps out of noise layers. You add layers such as Perlin noise or cells, change them with sliders, run operations like absolute value and invert, and choose how each layer is applied to the map. Dark, neutral image editor look. Also called a noise editor, heightmap generator or terrain noise playground.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#191918;--panel:#232322;--row:#2d2d2b;--line:#474744;--ink:#f1f0ec;--soft:#b3b1aa;--hot:#ff6a3d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{color-scheme:dark;margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Avenir Next","Segoe UI",Roboto,"Helvetica Neue",sans-serif;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(360px,430px)}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 16px;background:var(--panel)}
+h1{font-size:21px;line-height:1.1;margin:0 auto 0 0;font-weight:650}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select{background:var(--row);border:1px solid var(--line);border-radius:5px;min-height:38px;padding:0 11px;cursor:pointer}
+button:hover,select:hover{border-color:var(--soft)}button:disabled{opacity:.35;cursor:default}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+main{display:flex;flex-direction:column;padding:12px 16px;gap:10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar label{display:flex;align-items:center;gap:7px}
+#stage{flex:1;min-height:0;display:grid;place-items:center;container-type:size}
+#map{width:min(100cqw,100cqh);height:min(100cqw,100cqh);background:#000;cursor:grab;touch-action:none;display:block}
+#map:active{cursor:grabbing}
+#say{color:var(--soft);font-variant-numeric:tabular-nums;min-height:21px;margin:0}
+aside{background:var(--panel);overflow-y:auto;padding:12px 14px 40px;display:grid;gap:8px;align-content:start}
+.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+section{background:var(--row);border-radius:7px;border:1px solid transparent}
+section.open{border-color:var(--hot)}section.off .head canvas,section.off .name{opacity:.35}
+.head{display:grid;grid-template-columns:auto 52px minmax(0,1fr);gap:10px;align-items:center;padding:7px 9px}
+.head canvas{width:52px;height:52px;background:#000;display:block;cursor:pointer}
+.name{background:none;border:0;padding:0;text-align:left;font-weight:600;min-height:52px;width:100%}
+.name small{display:block;font-weight:400;color:var(--soft);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.body{padding:2px 12px 12px;display:grid;gap:9px}
+h2{font-size:15px;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line)}
+.body>h2:first-child{border:0;margin:0;padding:0}
+.f{display:grid;grid-template-columns:112px minmax(0,1fr) 78px;gap:9px;align-items:center;min-height:32px}
+.f.two{grid-template-columns:112px minmax(0,1fr)}
+.f input[type=number],.f input[type=text],.num{background:var(--bg);border:1px solid var(--line);border-radius:5px;height:32px;padding:0 6px;width:100%}
+.num{width:76px}
+input[type=range]{accent-color:var(--hot);width:100%;height:28px;margin:0;cursor:pointer}
+input[type=checkbox]{accent-color:var(--hot);width:19px;height:19px;margin:0;cursor:pointer}
+.hint{color:var(--soft);font-size:13px;margin:0}
+.op{background:var(--bg);border-radius:6px;padding:7px 9px;display:grid;gap:5px}
+.op.off{opacity:.5}.op .top{display:flex;gap:6px;align-items:center}.op b{flex:1;font-weight:600}
+.op button{min-height:32px;padding:0 9px}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;width:min(620px,92vw);padding:18px}
+dialog::backdrop{background:#000a}textarea{width:100%;height:46vh;background:var(--bg);border:1px solid var(--line);font:13px/1.4 ui-monospace,Consolas,monospace;padding:8px}
+@media(max-width:820px){html,body{height:auto}body{display:block}header{position:static}main{position:sticky;top:0;background:var(--bg);z-index:2;padding:8px 16px}#stage{flex:none;height:min(44vh,calc(100vw - 32px))}aside{overflow:visible}button,select{min-height:42px}}
+</style></head><body>
+<header><h1>Noise layer lab</h1>
+<select id="preset" aria-label="Start from an example"></select>
+<button id="undo" title="Ctrl+Z">Undo</button><button id="redo" title="Ctrl+Y">Redo</button>
+<button id="recipe">Recipe</button><button id="png">Save PNG</button></header>
+<main><div class="bar"><button id="seeAll" class="on">Whole map</button><button id="seeOne">Selected layer</button>
+<label title="Black is the lowest and white the highest value that you see. Switch it off to compare changes in height"><input type="checkbox" id="auto"> Automatic contrast</label>
+<span id="range" class="bar"><label>Black <input class="num" type="number" step="0.1" id="low"></label><label>White <input class="num" type="number" step="0.1" id="high"></label></span></div>
+<div id="stage"><canvas id="map" width="768" height="768" tabindex="0" aria-label="The map in greyscale. Drag to move, wheel to zoom"></canvas></div>
+<p id="say">Drawing…</p></main>
+<aside id="side"></aside>
+<dialog id="box"><h1>Recipe</h1><p class="hint">All layers and numbers as text. Copy it to keep it or to give it to Claude, or paste another one here and load it.</p>
+<textarea id="text" spellcheck="false" aria-label="Recipe as text"></textarea><p class="hint" id="wrong"></p>
+<div class="tools"><button id="copy">Copy</button><button id="load">Load this text</button><button id="close">Close</button></div></dialog>
+<script>
+{
+// Runs in a worker, so that sliders stay smooth. Read, Sloped and today() are the formulas of DetailLand.cs.
+function engine(){
+  const mix=v=>{v=Math.imul(v^v>>>16,0x7feb352d);v=Math.imul(v^v>>>15,0x846ca68b);return(v^v>>>16)>>>0};
+  const D=Math.SQRT1_2,WX=[1,-1,0,0,D,D,-D,-D],WY=[0,0,1,-1,D,-D,D,-D],R=[0,0,0];
+  // Noise with its slopes, in R. Blend 2 is quintic, 1 cubic and 0 linear.
+  const sloped=(key,x,y,how=2)=>{
+    const l=Math.floor(x),b0=Math.floor(y),u=x-l,v=y-b0,p=mix(key^l),q=mix(key^(l+1));
+    const g0=mix((p+b0)|0)&7,g1=mix((q+b0)|0)&7,g2=mix((p+b0+1)|0)&7,g3=mix((q+b0+1)|0)&7;
+    const a=WX[g0]*u+WY[g0]*v,b=WX[g1]*(u-1)+WY[g1]*v,c=WX[g2]*u+WY[g2]*(v-1),d=WX[g3]*(u-1)+WY[g3]*(v-1);
+    const s=ease(u,how),t=ease(v,how),ds=30*u*u*(u-1)*(u-1),dt=30*v*v*(v-1)*(v-1);
+    const m=(p,q,r,w)=>(p*(1-s)+q*s)*(1-t)+(r*(1-s)+w*s)*t;
+    R[0]=m(a,b,c,d);R[1]=m(WX[g0],WX[g1],WX[g2],WX[g3])+ds*((b-a)*(1-t)+(d-c)*t);R[2]=m(WY[g0],WY[g1],WY[g2],WY[g3])+dt*((c-a)*(1-s)+(d-b)*s)};
+  const ease=(t,how)=>how==2?t*t*t*(t*(t*6-15)+10):how==1?t*t*(3-2*t):t;
+  const read=(seed,kind,x,y,w,how=2)=>{
+    const key=mix(seed+Math.imul(kind,0x9E3779B9)|0),s=Math.sin(kind*.7+.3),c=Math.cos(kind*.7+.3);
+    sloped(key,(x*c-y*s)/w+(key&255)/256,(x*s+y*c)/w+(key>>>8&255)/256,how);
+    const a=R[1],b=R[2];R[1]=a*c+b*s;R[2]=b*c-a*s;return R[0]};
+  // Perlin noise in three dimensions, one slice of it. Eight corners, trilinear interpolation.
+  const G=[[1,1,0],[-1,1,0],[1,-1,0],[-1,-1,0],[1,0,1],[-1,0,1],[1,0,-1],[-1,0,-1],[0,1,1],[0,-1,1],[0,1,-1],[0,-1,-1]];
+  const cube=(key,x,y,z,how)=>{
+    const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),u=x-i,v=y-j,w=z-k,s=ease(u,how),t=ease(v,how),r=ease(w,how);let sum=0;
+    for(let c=0;c<8;c++){const a=c&1,b=c>>1&1,d=c>>2,g=G[mix((mix((mix(key^(i+a))+j+b)|0)+k+d)|0)%12];
+      sum+=(a?s:1-s)*(b?t:1-t)*(d?r:1-r)*(g[0]*(u-a)+g[1]*(v-b)+g[2]*(w-d))}
+    return sum};
+  const value=(key,x,y,how)=>{const i=Math.floor(x),j=Math.floor(y),s=ease(x-i,how),t=ease(y-j,how),h=(a,b)=>mix((mix(key^(i+a))+j+b)|0)/2147483648-1;
+    return(h(0,0)*(1-s)+h(1,0)*s)*(1-t)+(h(0,1)*(1-s)+h(1,1)*s)*t};
+  const cells=(key,x,y,jit,what)=>{const i=Math.floor(x),j=Math.floor(y);let f=9,g=9;
+    for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++){const h=mix((mix(key^(i+a))+j+b)|0),dx=x-i-a-.5-jit*((h&65535)/65535-.5),dy=y-j-b-.5-jit*((h>>>16)/65535-.5),d=dx*dx+dy*dy;
+      if(d<f){g=f;f=d}else if(d<g)g=d}
+    f=Math.sqrt(f);g=Math.sqrt(g);return what=='near'?f:what=='cone'?1-f:what=='second'?g:g-f};
+  const step=t=>(t=t<0?0:t>1?1:t)*t*(3-2*t);
+  const fields={
+    perlin:(s,key,o,x,y,w)=>read(s.seed,o,x,y,w,s.blend),
+    perlin3:(s,key,o,x,y,w)=>cube(key,x/w+(key&255)/256,y/w+(key>>>8&255)/256,s.slice+o*7.3,s.blend),
+    value:(s,key,o,x,y,w)=>value(key,x/w,y/w,s.blend),
+    cells:(s,key,o,x,y,w)=>cells(key,x/w,y/w,s.jitter,s.cell)};
+  function source(s,n,view){
+    const out=new Float32Array(n*n),px=view.wide/n,x0=view.x-view.wide/2,y0=view.y-view.wide/2;
+    if(s.type=='flat')return out.fill(s.level);
+    if(s.type=='today'){for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++)out[k++]=today(s.seed,x0+(i+.5)*px,y0+(j+.5)*px)/1000;return out}
+    if(s.type=='alpine'){for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++)out[k++]=alpine(s,x0+(i+.5)*px+s.x,y0+(j+.5)*px+s.y);return out}
+    const f=fields[s.type],c=Math.cos(s.turn*Math.PI/180),d=Math.sin(s.turn*Math.PI/180),keys=[],long=2**s.stretch;
+    for(let o=0;o<s.octaves;o++)keys.push(mix(s.seed+Math.imul(o,0x9E3779B9)|0));
+    for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++){
+      let x=x0+(i+.5)*px+s.x,y=y0+(j+.5)*px+s.y;
+      if(s.bend>0){const a=read(s.seed,101,x,y,s.bendWide),b=read(s.seed,102,x,y,s.bendWide);x+=a*s.bend*s.bendWide;y+=b*s.bend*s.bendWide}
+      let u=(x*c+y*d)/long,v=y*c-x*d,sum=0,high=1,w=s.wide;
+      for(let o=0;o<s.octaves;o++){let h=f(s,keys[o],o,u,v,w);if(s.fold==1)h=Math.abs(h);else if(s.fold==2)h=-Math.abs(h);sum+=h*high;high*=s.share;w/=s.gap}
+      out[k++]=sum}
+    return out}
+  // Ridged noise that follows its own slope: every octave is read at a place that the slopes of the wider ones have moved, so that fine lines
+  // run downhill. Finer octaves are weak where the land is low. The settings are named after the Alpine Fractal shader of Terragen, whose
+  // formula is not public. This one is our own.
+  function alpine(s,x,y){
+    if(s.bend>0){const a=read(s.seed,101,x,y,s.bendWide),b=read(s.seed,102,x,y,s.bendWide);x+=a*s.bend*s.bendWide;y+=b*s.bend*s.bendWide}
+    let sum=0,all=0,sx=0,sy=0,keep=1,high=1,w=s.wide*s.gap**s.lead;
+    for(let o=0;o<s.lead+s.octaves;o++){
+      const v=1.5*read(s.seed,o,x+sx*s.flow*w,y+sy*s.flow*w,w),dx=R[1],dy=R[2];
+      sum+=high*keep*(1-Math.abs(v))**2;all+=high;sx-=high*keep*v*dx;sy-=high*keep*v*dy;
+      const h=sum/all;keep=Math.min(1,Math.max(0,h*1.25));
+      if(o>=s.lead)keep*=1-s.early*(1-step((h-s.rate+.15)/.3));
+      high*=s.share;w/=s.gap}
+    const h=sum/all;return s.late>0?top(h,s.late,.12):h}
+  const ops={
+    abs:(v,o)=>o.round>0?Math.sqrt(v*v+o.round*o.round):Math.abs(v),invert:v=>-v,one:v=>1-v,mul:(v,o)=>v*o.by,add:(v,o)=>v+o.by,
+    pow:(v,o)=>Math.sign(v)*Math.abs(v)**o.by,clamp:(v,o)=>Math.min(Math.max(v,o.low),Math.max(o.low,o.high)),
+    range:(v,o)=>{const t=(v-o.low)/((o.high-o.low)||1e-9);return o.soft?step(t):t<0?0:t>1?1:t},
+    steps:(v,o)=>{const t=v*o.count,f=Math.floor(t),r=t-f;return(f+(1-o.sharp)*r+o.sharp*step((r-.5)*6+.5))/o.count}};
+  const run=(a,list)=>{for(const o of list)if(o.on){const f=ops[o.op];for(let i=0;i<a.length;i++)a[i]=f(a[i],o)}return a};
+  const top=(a,b,k)=>{if(k<=0)return a>b?a:b;const h=Math.max(0,k-Math.abs(a-b))/k;return(a>b?a:b)+h*h*k/4};
+  const joins={add:(a,b)=>a+b,sub:(a,b)=>a-b,mul:(a,b)=>a*b,scale:(a,b)=>a*(1+b),max:top,min:(a,b,k)=>-top(-a,-b,k),diff:(a,b)=>Math.abs(a-b),put:(a,b)=>b};
+  const kept=new Map();
+  onmessage=({data:{id,state,size:n,view,see}})=>{
+    const t0=performance.now(),sum=new Float32Array(n*n),done={},thumbs={},want=new Set();
+    const small=a=>{const m=64,o=new Float32Array(m*m);for(let j=0;j<m;j++)for(let i=0;i<m;i++)o[j*m+i]=a[Math.floor((j+.5)*n/m)*n+Math.floor((i+.5)*n/m)];return o};
+    for(const l of state.layers){
+      let a;
+      if(l.src.type=='below')a=sum.slice();
+      else{const key=JSON.stringify([l.src,n,view]);want.add(key);if(!kept.has(key))kept.set(key,source(l.src,n,view));a=kept.get(key).slice()}
+      run(a,l.ops);done[l.id]=a;thumbs[l.id]=small(a);
+      if(!l.on)continue;
+      const j=joins[l.join],m=l.where,w=m.by=='all'?null:m.by=='below'?sum.slice():done[m.by],much=l.much;
+      for(let i=0;i<sum.length;i++){let s=much;if(w){const t=step((w[i]-m.low)/((m.high-m.low)||1e-9));s*=t}
+        if(s)sum[i]+=(j(sum[i],a[i],l.soft)-sum[i])*s}
+    }
+    run(sum,state.whole);thumbs.whole=small(sum);
+    for(const k of kept.keys())if(!want.has(k))if(kept.size>24)kept.delete(k);
+    const out=see&&done[see]?done[see]:sum;
+    postMessage({id,n,see,out,thumbs,ms:performance.now()-t0},[out.buffer])};
+
+  // Today's land of the detail lab in metres, with a corner every 8 m.
+  const bends=[[3400,620],[1100,170],[340,38]];
+  function today(seed,x,y){
+    let v=read(seed,40,x,y,6500),up=Math.max(0,(v+.08)/.6),rise=up*up,turn=2*up/.6/6500,lay=1.15*.93*turn,dx=R[1],dy=R[2];
+    const rH=rise*900,mX=dx*lay,mY=dy*lay,much=1.15*(.07+.93*rise);
+    let H=rH,SX=dx*turn*900,SY=dy*turn*900,quiet=1,open=1,U=x,V=y,ux=1,uy=0,vx=0,vy=1;
+    bends.forEach(([w,far],i)=>{const a=read(seed,41+2*i,x,y,w),ax=R[1],ay=R[2],b=read(seed,42+2*i,x,y,w),t=far/w;U+=a*far;V+=b*far;ux+=ax*t;uy+=ay*t;vx+=R[1]*t;vy+=R[2]*t});
+    let sx=0,sy=0,sum=0;
+    for(let i=0;i<=6;i++){
+      const w=2048/(1<<i),soft=.5/(1<<6-i);let high=520*.47**i*quiet;
+      if(i>=2){
+        const st=Math.sqrt(SX*SX+SY*SY);let deep=.19*w*step((st-.06)/.5)*open*quiet/(1+st*st/.64);
+        if(deep>=.001){const ox=-SY/st,oy=SX/st,[c,s]=groove(seed,i,x,y,w,ox,oy),half=Math.max(0,(1-c)/2)+.004;
+          H+=deep*(.45*c+.55*(1-2*Math.sqrt(half+soft*soft)));
+          const ac=-s*(.45+.55/(2*Math.sqrt(half+.08)))*2*Math.PI/w*deep*.6;SX+=ox*ac;SY+=oy*ac;
+          open*=1-step((c-.3)/.6)*Math.min(1,deep/(.03*w))}
+        high*=.3}
+      let val=read(seed,i,U,V,w),lx=R[1],ly=R[2],away=1;
+      if(!(i>4&&i%2==0)){away=Math.abs(val);const tn=-1.7*val/Math.sqrt(val*val+.12);val=.45-1.7*Math.sqrt(val*val+.0025+soft*soft);lx*=tn;ly*=tn}
+      if(i<=1)open*=step(away/.09);
+      sx+=lx*high*much/w;sy+=ly*high*much/w;high/=1+1.1*(sx*sx+sy*sy);sum+=val*high;H+=val*high*much;
+      lx*=high*much/w;ly*=high*much/w;SX+=lx*ux+ly*vx;SY+=lx*uy+ly*vy;
+      if(i==1){SX+=mX*sum;SY+=mY*sum;const ab=sum/520+.3,e=Math.sqrt(ab*ab+.01),op=(1+ab/e)/2;H+=(-.3+(ab+e)/2-sum/520)*520*much;SX*=op;SY*=op;quiet=.12+.88*step((op-.15)/.75)}
+    }
+    return H}
+  function groove(seed,kind,x,y,w,ox,oy){
+    const key=mix(seed+Math.imul(kind+60,0x9E3779B9)|0),size=w*1.35,a=x/size,b=y/size,l=Math.floor(a),m=Math.floor(b);let c=0,s=0,all=0;
+    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const h=mix((mix(key^(l+i))+m+j)|0),dx=a-l-i-.5-.7*((h&65535)/65535-.5),dy=b-m-j-.5-.7*((h>>>16)/65535-.5);let n=1-(dx*dx+dy*dy)/1.3225;
+      if(n<=0)continue;n*=n*n;const t=(dx*ox+dy*oy)*1.35*2*Math.PI;c+=Math.cos(t)*n;s+=Math.sin(t)*n;all+=n}
+    const q=Math.sqrt(c*c+s*s+.04*all*all);return q>0?[c/q,s/q]:[0,0]}
+}
+
+const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),copy=o=>JSON.parse(JSON.stringify(o));
+const types={perlin3:'Perlin noise, 3D slice',perlin:'Perlin noise, 2D as in our land',value:'Value noise',cells:'Cells',alpine:'Alpine mountains',today:"Today's land",below:'The map so far',flat:'One flat value'};
+const opInfo={
+  abs:['Absolute value','Negative values become positive, which folds the noise into creases',{round:0}],
+  invert:['Invert (× −1)','Turns valleys into ridges',{}],one:['One minus','1 − value, inverted but still above 0',{}],
+  mul:['Multiply','Makes everything stronger or weaker',{by:2}],add:['Add','Lifts or lowers everything',{by:.2}],
+  pow:['Power','Above 1 gives pointed tops and wide flats, below 1 the opposite',{by:2}],
+  range:['Stretch a range','Low becomes 0 and high becomes 1. Everything outside is cut off',{low:0,high:.5,soft:0}],
+  clamp:['Cut off','Nothing below low or above high',{low:-.3,high:.3}],steps:['Terraces','Flat steps with slopes between them',{count:6,sharp:.8}]};
+const joins={add:'Add',sub:'Subtract',mul:'Multiply',scale:'Strengthen the map by it',max:'Keep the higher one',min:'Keep the lower one',diff:'Difference',put:'Replace the map'};
+const src=(type,o={})=>({type,seed:777,wide:2000,octaves:1,share:.5,gap:2,blend:2,fold:0,slice:0,jitter:.8,cell:'edge',bend:0,bendWide:2500,turn:0,stretch:0,lead:0,flow:.1,late:0,early:.6,rate:.35,x:0,y:0,level:.5,...o});
+const op=(k,o={})=>({op:k,on:true,...copy(opInfo[k][2]),...o});
+let next=1;
+const layer=(name,s,o={})=>({id:'L'+next++,name,on:true,src:s,ops:[],join:'add',much:1,soft:0,where:{by:'all',low:0,high:.5},...o});
+const start=(layers,o={})=>({layers,whole:[],view:{x:3000,y:1750,wide:8192},sel:layers.at(-1).id,...o});
+const presets={
+  'Perlin, absolute, inverted':()=>start([layer('Creased ridges',src('perlin3'),{ops:[op('abs'),op('invert')]})]),
+  'Lower one of two noises':()=>start([layer('First noise',src('perlin3',{wide:2600})),layer('Second noise',src('perlin3',{wide:2100,seed:42}),{join:'min'})]),
+  'Alpine mountains':()=>start([layer('Alpine mountains',src('alpine',{wide:3000,octaves:7,bend:.1}))]),
+  "Today's land":()=>start([layer("Today's land",src('today'))]),
+  "Today's land with ridges added":()=>{const a=layer("Today's land",src('today'));return start([a,layer('Crests on high land',src('perlin3',{wide:1500,bend:.25}),{ops:[op('abs'),op('one'),op('pow',{by:3})],much:.35,where:{by:'below',low:.15,high:.7}})])},
+  'Mountains from three layers':()=>{const a=layer('Where mountains stand',src('perlin',{wide:6500}),{ops:[op('range',{low:-.1,high:.5,soft:1})]});
+    return start([a,layer('Large ridges',src('perlin',{wide:2600,octaves:5,fold:2,share:.45,bend:.3,seed:12}),{ops:[op('add',{by:.6})],join:'mul'}),layer('Rough detail',src('perlin',{wide:400,octaves:4,seed:5}),{much:.15,where:{by:'below',low:.1,high:.5}})])},
+  'Pointed cells':()=>start([layer('Cones',src('cells',{wide:1700,cell:'cone',bend:.2}),{ops:[op('pow',{by:1.5})]})])};
+
+// Text from outside becomes a recipe only through here, so that nothing unknown gets in.
+function clean(r){
+  const num=(v,d)=>typeof v=='number'&&isFinite(v)?v:d,within=(v,d,a,b)=>Math.min(b,Math.max(a,num(v,d))),ids=new Set();
+  const list=l=>(Array.isArray(l)?l:[]).filter(o=>opInfo[o?.op]&&Object.hasOwn(opInfo,o.op)).slice(0,30).map(o=>{const n=op(o.op);n.on=o.on!==false;for(const k in opInfo[o.op][2])n[k]=num(o[k],n[k]);if(n.op=='steps')n.count=Math.max(1,n.count);return n});
+  if(!Array.isArray(r?.layers)||!r.layers.length)throw Error('There are no layers in this text');
+  const layers=r.layers.slice(0,24).map(l=>{
+    if(!Object.hasOwn(types,l?.src?.type))throw Error('A layer has an unknown kind of noise');
+    const s=src(l.src.type),n=layer(String(l.name??'Layer').slice(0,60),s),old=String(l.id);
+    for(const k in s)if(typeof s[k]=='number')s[k]=num(l.src[k],s[k]);
+    s.seed=Math.trunc(within(s.seed,777,0,4294967295));s.octaves=Math.round(within(s.octaves,1,1,8));s.wide=within(s.wide,2000,1,1e6);s.bendWide=within(s.bendWide,2500,1,1e6);s.gap=within(s.gap,2,1.1,4);s.lead=Math.round(within(s.lead,0,0,4));
+    if(['edge','near','second','cone'].includes(l.src.cell))s.cell=l.src.cell;
+    n.on=l.on!==false;n.ops=list(l.ops);if(Object.hasOwn(joins,l.join))n.join=l.join;n.much=num(l.much,1);n.soft=num(l.soft,0);
+    n.where={by:l.where?.by=='below'?'below':ids.has(l.where?.by)?l.where.by:'all',low:num(l.where?.low,0),high:num(l.where?.high,.5)};
+    n.id=/^L\d+$/.test(old)&&!ids.has(old)?old:n.id;next=Math.max(next,+n.id.slice(1)+1);ids.add(n.id);return n});
+  return{layers,whole:list(r.whole),view:{x:num(r.view?.x,0),y:num(r.view?.y,0),wide:within(r.view?.wide,8192,100,2e5)},sel:r.sel=='whole'||ids.has(r.sel)?r.sel:layers[0].id}}
+
+let state=Object.values(presets)[0](),shown={one:false,auto:true,low:-1,high:1},past=[],future=[],last='',result=null;
+const restore=d=>{try{if(d?.state){state=clean(d.state);shown={...shown,...d.shown}}}catch{}};
+try{restore(JSON.parse(localStorage.getItem('noise-lab')))}catch{}
+const get=p=>p.split('.').reduce((o,k)=>o[k],state),put=(p,v)=>{const k=p.split('.'),e=k.pop();k.reduce((o,k)=>o[k],state)[e]=v};
+function commit(){const now=JSON.stringify(state);if(now!==last){past.push(last);if(past.length>200)past.shift();future=[];last=now}save()}
+function save(){$('undo').disabled=!past.length;$('redo').disabled=!future.length;try{localStorage.setItem('noise-lab',JSON.stringify({state,shown}))}catch{}}
+function travel(from,to){if(!from.length)return;to.push(last);last=from.pop();state=JSON.parse(last);panel();ask(1);save()}
+
+// Quick and coarse while something moves, then fine.
+const worker=new Worker(URL.createObjectURL(new Blob([`(${engine})()`],{type:'text/javascript'})));
+let busy=false,queued=null,rest,saving=null;
+const send=n=>{const m={state:{layers:state.layers,whole:state.whole},size:n,view:state.view,see:shown.one&&state.sel!='whole'?state.sel:null};if(busy)queued=m;else{busy=true;worker.postMessage(m)}};
+function ask(fine){clearTimeout(rest);if(fine)send(768);else{send(256);rest=setTimeout(()=>send(768),220)}}
+worker.onmessage=({data})=>{busy=false;if(saving){const f=saving;saving=null;f(data)}else{result=data;draw();thumbs(data.thumbs)}if(queued){busy=true;worker.postMessage(queued);queued=null}};
+worker.onerror=e=>{busy=false;$('say').textContent='The map could not be drawn: '+e.message};
+function paint(c,a,n,lo,hi){c.width=c.height=n;const x=c.getContext('2d'),im=x.createImageData(n,n),k=255/((hi-lo)||1);
+  for(let i=0,p=0;i<a.length;i++){const v=(a[i]-lo)*k;im.data[p++]=v;im.data[p++]=v;im.data[p++]=v;im.data[p++]=255}x.putImageData(im,0,0)}
+const span=a=>{let l=Infinity,h=-Infinity;for(const v of a){if(v<l)l=v;if(v>h)h=v}return[l,h]};
+const show=v=>Math.abs(v)<.0005?'0':Math.abs(v)<10?v.toFixed(3):v.toFixed(1);
+function draw(){if(!result)return;const s=span(result.out),[l,h]=shown.auto?s:[shown.low,shown.high];paint($('map'),result.out,result.n,l,h);result.span=s;tell()}
+function tell(){const s=result.span;$('say').textContent=`Lowest ${show(s[0])}, highest ${show(s[1])}. The map is ${(state.view.wide/1000).toFixed(1)} km wide`}
+function thumbs(t){for(const id in t){const c=document.querySelector(`canvas[data-t="${id}"]`);if(c)paint(c,t[id],64,...span(t[id]))}}
+
+// The panel. Every control names the place in the recipe that it changes.
+const slide=(p,label,min,max,step,o={})=>{const v=get(p),r=o.log?1000*Math.log(v/min)/Math.log(max/min):v;
+  return`<div class="f"${o.tip?` title="${o.tip}"`:''}><label for="${p}">${label}</label><input type="range" id="${p}" data-p="${p}" ${o.log?`min="0" max="1000" step="1" data-log="${min},${max}"`:`min="${min}" max="${max}" step="${step}"`} value="${r}"><input type="number" data-n="${p}" step="any" data-min="${o.floor??''}" data-max="${o.top??''}" value="${+v.toPrecision(6)}" aria-label="${label}, exact"></div>`};
+const pick=(p,label,opts)=>`<div class="f two"><label for="${p}">${label}</label><select id="${p}" data-s="${p}">${opts.map(([v,t])=>`<option value="${esc(v)}"${get(p)==v?' selected':''}>${esc(t)}</option>`).join('')}</select></div>`;
+const opFields={abs:p=>slide(p+'.round','Round crease',0,.3,.005),mul:p=>slide(p+'.by','By',-5,5,.05),add:p=>slide(p+'.by','Value',-2,2,.01),pow:p=>slide(p+'.by','Power',.1,6,.05,{floor:.05}),
+  range:p=>slide(p+'.low','Low',-1.5,1.5,.01)+slide(p+'.high','High',-1.5,1.5,.01)+pick(p+'.soft','Ends',[[0,'Straight'],[1,'Soft']]),clamp:p=>slide(p+'.low','Low',-1.5,1.5,.01)+slide(p+'.high','High',-1.5,1.5,.01),
+  steps:p=>slide(p+'.count','Steps for 1',1,30,1,{floor:1})+slide(p+'.sharp','Sharpness',0,1,.01)};
+function opList(p){const l=get(p);return l.map((o,i)=>`<div class="op${o.on?'':' off'}"><div class="top"><input type="checkbox" data-c="${p}.${i}.on" ${o.on?'checked':''} aria-label="Use this operation"><b title="${opInfo[o.op][1]}">${opInfo[o.op][0]}</b><button data-a="opUp" data-l="${p}" data-i="${i}" ${i?'':'disabled'}>Up</button><button data-a="opDown" data-l="${p}" data-i="${i}" ${i<l.length-1?'':'disabled'}>Down</button><button data-a="opOut" data-l="${p}" data-i="${i}">Remove</button></div>${opFields[o.op]?.(`${p}.${i}`)??''}</div>`).join('')+
+  `<select data-add="${p}" aria-label="Add an operation"><option value="">Add an operation…</option>${Object.entries(opInfo).map(([k,v])=>`<option value="${k}">${v[0]}: ${v[1].toLowerCase()}</option>`).join('')}</select>`}
+function noise(p,s){
+  if(s.type=='flat')return slide(p+'.level','Value',-1,1,.01);
+  if(s.type=='below')return'<p class="hint">A copy of the map as the layers above leave it. Change it with operations and apply it again.</p>';
+  if(s.type=='today')return slide(p+'.seed','Seed',0,99999,1,{floor:0,top:4294967295})+'<p class="hint">The land of the detail lab with all its tricks. 1 means 1,000 m.</p>';
+  if(s.type=='alpine')return slide(p+'.seed','Seed',0,99999,1,{floor:0,top:4294967295})+slide(p+'.wide','Feature size in m',200,20000,1,{log:1,floor:1,tip:'How wide the mountains are'})+
+    slide(p+'.lead','Larger layers',0,4,1,{floor:0,top:4,tip:'Lead-in octaves: layers that are larger than the feature size'})+slide(p+'.octaves','Finer layers',1,8,1,{floor:1,top:8,tip:'Noise octaves'})+
+    slide(p+'.share','Roughness',0,1,.01,{tip:'How strong finer layers are'})+slide(p+'.gap','Scale step',1.5,3.5,.05,{floor:1.1,top:4,tip:'How much finer each layer is than the last'})+
+    slide(p+'.flow','Follow slopes',0,1,.01,{tip:'Fine ridges are drawn out along the slopes'})+slide(p+'.late','Fill valleys',0,1,.01,{tip:'Late deposition: everything below this value is filled'})+
+    slide(p+'.early','Fill crevices',0,1,.01,{tip:'Early deposition: less fine detail on the lower slopes'})+slide(p+'.rate','Fill up to',0,1,.01,{tip:'Early deposition rate: how high up the crevices are filled'})+
+    slide(p+'.bend','Warp',0,1,.01,{tip:'Other noise moves the places that are read'})+(s.bend>0?slide(p+'.bendWide','Warp size in m',100,20000,1,{log:1,floor:1}):'')+slide(p+'.x','Move sideways',-10000,10000,10)+slide(p+'.y','Move up, down',-10000,10000,10);
+  return slide(p+'.seed','Seed',0,99999,1,{floor:0,top:4294967295})+slide(p+'.wide','Size in m',50,20000,1,{log:1,floor:1,tip:'How wide the shapes are'})+
+  (s.type=='perlin3'?slide(p+'.slice','Slice',0,10,.01,{tip:'Moves through the third dimension, so that the shapes change slowly'}):'')+
+  (s.type=='cells'?pick(p+'.cell','Shows',[['edge','Edges between cells'],['near','Distance to the nearest point'],['second','Distance to the second point'],['cone','Cones']])+slide(p+'.jitter','Irregular',0,1,.01):
+    pick(p+'.blend','Interpolation',[[2,s.type=='perlin3'?'Trilinear, smooth curve':'Smooth curve'],[1,s.type=='perlin3'?'Trilinear, simpler curve':'Simpler curve'],[0,s.type=='perlin3'?'Plain trilinear':'Plain linear']]))+
+  slide(p+'.octaves','Octaves',1,8,1,{floor:1,top:8,tip:'Copies of the noise, each finer than the last'})+
+  (s.octaves>1?slide(p+'.share','Finer ones keep',0,1,.01,{tip:'The strength of each octave as a share of the one before'})+slide(p+'.gap','Finer by',1.5,3.5,.05,{floor:1.1,top:4})+pick(p+'.fold','Each octave',[[0,'As it is'],[1,'Absolute value'],[2,'Absolute and inverted']]):'')+
+  slide(p+'.bend','Bend',0,1,.01,{tip:'Other noise moves the places that are read, so that lines wind'})+(s.bend>0?slide(p+'.bendWide','Bend size in m',100,20000,1,{log:1,floor:1}):'')+
+  slide(p+'.stretch','Stretch',0,3,.05)+slide(p+'.turn','Turn',0,180,1)+slide(p+'.x','Move sideways',-10000,10000,10)+slide(p+'.y','Move up, down',-10000,10000,10)}
+function body(l,i){const p='layers.'+i,m=l.where;
+  return`<div class="body"><h2>Noise</h2><div class="f two"><label for="nm">Name</label><input type="text" id="nm" data-name="${i}" maxlength="60" value="${esc(l.name)}"></div>${pick(p+'.src.type','Kind',Object.entries(types))}${noise(p+'.src',l.src)}
+  <h2>Operations, from top to bottom</h2>${opList(p+'.ops')}
+  <h2>Apply to the map</h2>${pick(p+'.join','How',Object.entries(joins))}${slide(p+'.much','Amount',0,1,.01)}${/max|min/.test(l.join)?slide(p+'.soft','Soft edge',0,1,.01,{floor:0}):''}
+  ${pick(p+'.where.by','Where',[['all','Everywhere'],['below','Where the map so far is high'],...state.layers.slice(0,i).map(o=>[o.id,'Where “'+o.name+'” is high'])])}
+  ${m.by=='all'?'':slide(p+'.where.low','None at',-1,1.5,.01)+slide(p+'.where.high','Full at',-1,1.5,.01)+'<p class="hint">Set “None at” above “Full at” to apply it to low places instead.</p>'}
+  <div class="tools"><button data-a="up" data-i="${i}" ${i?'':'disabled'}>Move up</button><button data-a="down" data-i="${i}" ${i<state.layers.length-1?'':'disabled'}>Move down</button><button data-a="twin" data-i="${i}">Duplicate</button><button data-a="out" data-i="${i}" ${state.layers.length>1?'':'disabled'}>Delete</button></div></div>`}
+const about=l=>[types[l.src.type],...l.ops.filter(o=>o.on).map(o=>opInfo[o.op][0].toLowerCase())].join(', ');
+function panel(){const focus=document.activeElement?.id;
+  $('side').innerHTML=state.layers.map((l,i)=>`<section class="${state.sel==l.id?'open ':''}${l.on?'':'off'}"><div class="head"><input type="checkbox" data-c="layers.${i}.on" ${l.on?'checked':''} aria-label="Use this layer"><canvas data-t="${l.id}" data-sel="${l.id}" width="64" height="64"></canvas><button class="name" data-sel="${l.id}" aria-expanded="${state.sel==l.id}">${esc(l.name)}<small>${esc(i?joins[l.join]:'First layer')} · ${esc(about(l))}</small></button></div>${state.sel==l.id?body(l,i):''}</section>`).join('')+
+  `<div class="add"><select id="kind" aria-label="Kind of the new layer">${Object.entries(types).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select><button data-a="new">Add layer</button></div>
+  <section class="${state.sel=='whole'?'open':''}"><div class="head"><span style="width:19px"></span><canvas data-t="whole" data-sel="whole" width="64" height="64"></canvas><button class="name" data-sel="whole" aria-expanded="${state.sel=='whole'}">Whole map<small>${state.whole.length?state.whole.map(o=>opInfo[o.op][0]).join(', '):'Operations after all layers'}</small></button></div>${state.sel=='whole'?`<div class="body"><h2>Operations on everything</h2>${opList('whole')}</div>`:''}</section>`;
+  if(focus)$(focus)?.focus();if(result)thumbs(result.thumbs);view()}
+function view(){$('seeAll').classList.toggle('on',!shown.one);$('seeOne').classList.toggle('on',shown.one);$('auto').checked=shown.auto;$('range').hidden=shown.auto;$('range').style.display=shown.auto?'none':'';$('low').value=shown.low;$('high').value=shown.high}
+const changed=()=>{commit();panel();ask()};
+
+const side=$('side'),limit=(v,e)=>{const a=e.dataset.min,b=e.dataset.max;if(a!=='')v=Math.max(+a,v);if(b!=='')v=Math.min(+b,v);return/seed|octaves|lead/.test(e.dataset.n)?Math.round(v):v};
+side.addEventListener('input',e=>{const t=e.target,d=t.dataset;
+  if(d.p){let v=+t.value;if(d.log){const[a,b]=d.log.split(',').map(Number);v=Math.round(a*(b/a)**(v/1000))}put(d.p,v);t.nextElementSibling.value=+v.toPrecision(6);ask()}
+  else if(d.name)state.layers[d.name].name=t.value});
+side.addEventListener('change',e=>{const t=e.target,d=t.dataset;
+  if(d.p){commit();if(/octaves|\.bend$/.test(d.p))panel()}
+  else if(d.n){if(t.value===''||!isFinite(t.value)){panel();return}put(d.n,limit(+t.value,t));changed()}
+  else if(d.s){put(d.s,typeof get(d.s)=='number'?+t.value:t.value);changed()}
+  else if(d.c){put(d.c,t.checked);changed()}
+  else if(d.name)changed();
+  else if(d.add&&t.value){get(d.add).push(op(t.value));changed()}});
+// Double-click a slider to get its usual value back.
+side.addEventListener('dblclick',e=>{const p=e.target.dataset?.p;if(!p)return;const k=p.split('.').pop(),usual=p.includes('.src.')?({...src('flat'),...(get(p.slice(0,p.lastIndexOf('.'))).type=='alpine'?{wide:3000,octaves:7}:{})})[k]:p.includes('.where.')?{low:0,high:.5}[k]:/ops|whole/.test(p)?opInfo[get(p.slice(0,p.lastIndexOf('.'))).op][2][k]:{much:1,soft:0}[k];put(p,usual);changed()});
+const swap=(l,a,b)=>{[l[a],l[b]]=[l[b],l[a]]};
+side.addEventListener('click',e=>{const t=e.target.closest('[data-a],[data-sel]');if(!t)return;const d=t.dataset,i=+d.i,ls=state.layers;
+  if(d.sel){state.sel=state.sel==d.sel&&t.tagName=='BUTTON'&&!shown.one?null:d.sel;if(!state.sel)state.sel=d.sel=='whole'?ls[0].id:'whole';commit();panel();if(shown.one)ask(1);return}
+  const order=()=>{const seen=new Set();for(const l of ls){if(l.where.by!='all'&&l.where.by!='below'&&!seen.has(l.where.by))l.where.by='below';seen.add(l.id)}};
+  if(d.a=='new'){const k=$('kind').value,l=layer(types[k].split(',')[0],src(k,{seed:Math.floor(Math.random()*100000)}));if(k=='today')l.src.seed=777;if(k=='alpine')Object.assign(l.src,{wide:3000,octaves:7});if(k=='below')l.join='put';ls.push(l);state.sel=l.id}
+  if(d.a=='up'){swap(ls,i,i-1);order()}if(d.a=='down'){swap(ls,i,i+1);order()}
+  if(d.a=='twin'){const l=copy(ls[i]);l.id='L'+next++;l.name=(l.name+' copy').slice(0,60);ls.splice(i+1,0,l);state.sel=l.id}
+  if(d.a=='out'){ls.splice(i,1);order();state.sel=ls[Math.min(i,ls.length-1)].id}
+  if(d.l){const l=get(d.l);if(d.a=='opUp')swap(l,i,i-1);if(d.a=='opDown')swap(l,i,i+1);if(d.a=='opOut')l.splice(i,1)}
+  changed()});
+
+$('preset').innerHTML='<option value="">Start from an example…</option>'+Object.keys(presets).map(k=>`<option>${esc(k)}</option>`).join('');
+$('preset').onchange=e=>{state=presets[e.target.value]();e.target.value='';changed()};
+$('undo').onclick=()=>travel(past,future);$('redo').onclick=()=>travel(future,past);
+$('seeAll').onclick=()=>{shown.one=false;view();save();ask(1)};$('seeOne').onclick=()=>{shown.one=true;view();save();ask(1)};
+$('auto').onchange=e=>{shown.auto=e.target.checked;if(!shown.auto&&result){shown.low=+result.span[0].toFixed(2);shown.high=+result.span[1].toFixed(2)}view();save();draw()};
+for(const k of['low','high'])$(k).oninput=e=>{if(e.target.value!==''&&isFinite(e.target.value)){shown[k]=+e.target.value;save();draw()}};
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||/^(textarea|text|number)$/.test(e.target.type))return;const k=e.key.toLowerCase();if(k=='z'&&!e.shiftKey){e.preventDefault();travel(past,future)}else if(k=='y'||k=='z'){e.preventDefault();travel(future,past)}});
+
+const map=$('map'),at=e=>{const r=map.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,r.width]};let grip=null;
+map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);grip=[e.clientX,e.clientY,state.view.x,state.view.y]};
+map.onpointermove=e=>{const[a,b,w]=at(e),v=state.view;
+  if(grip){v.x=grip[2]-(e.clientX-grip[0])/w*v.wide;v.y=grip[3]-(e.clientY-grip[1])/w*v.wide;ask()}
+  else if(result&&a>=0&&b>=0&&a<1&&b<1){const n=result.n;$('say').textContent=`Value ${show(result.out[Math.floor(b*n)*n+Math.floor(a*n)])} at ${Math.round(v.x+(a-.5)*v.wide)}, ${Math.round(v.y+(b-.5)*v.wide)} m`}};
+map.onpointerup=map.onpointercancel=()=>{if(grip){grip=null;commit()}};map.onpointerleave=()=>result&&tell();
+let turn;const zoom=(k,a=.5,b=.5)=>{const v=state.view,w=Math.min(1e5,Math.max(200,v.wide*k));v.x+=(a-.5)*(v.wide-w);v.y+=(b-.5)*(v.wide-w);v.wide=w;ask();clearTimeout(turn);turn=setTimeout(commit,400)};
+map.addEventListener('wheel',e=>{e.preventDefault();const[a,b]=at(e);zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.003),a,b)},{passive:false});
+map.onkeydown=e=>{const v=state.view,m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m){e.preventDefault();v.x+=m[0]*v.wide/10;v.y+=m[1]*v.wide/10;ask();commit()}else if(e.key=='+'||e.key=='=')zoom(.8);else if(e.key=='-')zoom(1.25)};
+
+// Greyscale with 16 bits, so that heights do not turn into steps.
+async function png(a,n,lo,hi){
+  const table=Uint32Array.from({length:256},(_,c)=>{for(let k=0;k<8;k++)c=c&1?0xedb88320^c>>>1:c>>>1;return c});
+  const crc=b=>{let c=~0;for(const v of b)c=table[(c^v)&255]^c>>>8;return~c>>>0};
+  const part=(type,d)=>{const b=new Uint8Array(d.length+12),v=new DataView(b.buffer);v.setUint32(0,d.length);for(let i=0;i<4;i++)b[4+i]=type.charCodeAt(i);b.set(d,8);v.setUint32(d.length+8,crc(b.subarray(4,d.length+8)));return b};
+  const raw=new Uint8Array(n*(2*n+1));let p=0;for(let j=0;j<n;j++){raw[p++]=0;for(let i=0;i<n;i++){const v=Math.round(Math.min(1,Math.max(0,(a[j*n+i]-lo)/((hi-lo)||1)))*65535);raw[p++]=v>>8;raw[p++]=v&255}}
+  const z=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()),h=new Uint8Array(13),v=new DataView(h.buffer);v.setUint32(0,n);v.setUint32(4,n);h[8]=16;
+  return new Blob([new Uint8Array([137,80,78,71,13,10,26,10]),part('IHDR',h),part('IDAT',z),part('IEND',new Uint8Array())],{type:'image/png'})}
+// Inside claude.ai the viewer saves files. Opened from disk, the browser does.
+let store=null;const hosted=!!window.claude?.use;
+if(hosted){$('png').hidden=true;window.claude.use('downloads').then(d=>{store=d;$('png').hidden=!d}).catch(()=>{})}
+$('png').onclick=()=>{if(saving||busy){$('say').textContent='Still drawing. Try again in a moment';return}
+  $('say').textContent='Making a picture with 1024 × 1024 pixels…';busy=true;
+  saving=async d=>{try{const s=span(d.out),[l,h]=shown.auto?s:[shown.low,shown.high],blob=await png(d.out,d.n,l,h),name='noise-map.png';
+    if(hosted)await store.save({filename:name,data:blob});else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+    $('say').textContent=`Saved. Black is ${show(l)} and white is ${show(h)}`}catch{$('say').textContent='The picture was not saved'}};
+  worker.postMessage({state:{layers:state.layers,whole:state.whole},size:1024,view:state.view,see:shown.one&&state.sel!='whole'?state.sel:null})};
+$('recipe').onclick=()=>{$('text').value=JSON.stringify(state,null,1);$('wrong').textContent='';$('box').showModal()};
+$('close').onclick=()=>$('box').close();
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('text').value);$('wrong').textContent='Copied'}catch{$('text').select();$('wrong').textContent='Press Ctrl+C to copy the selected text'}};
+$('load').onclick=()=>{try{state=clean(JSON.parse($('text').value));$('box').close();changed()}catch(e){$('wrong').textContent='This is not a recipe. '+e.message}};
+
+const begin=d=>{restore(d);last=JSON.stringify(state);panel();save();ask(1)};
+window.claude?.hot?.snapshot?.(()=>({state,shown}));
+if(window.claude?.hot?.ready)window.claude.hot.ready(begin);else begin(window.claude?.hot?.data);
+}
+</script></body></html>

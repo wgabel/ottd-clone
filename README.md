@@ -643,6 +643,21 @@ godot --path src/Transport.Client.Godot res://ModelsConceptTool.tscn -- --design
 
 Use full paths for both files. Agents build whole models this way with [the skill for the models concept tool](.agents/skills/transport-models-concept-tool/SKILL.md). Numbers have the names and ranges of the sliders in `Concept.cs`, everything left out has its usual value, and `Unit` is the side of the initial cube in metres. Each layer needs its own `Id`.
 
+### Try noise layers
+
+The noise layer lab is a development tool for greyscale height maps. **The game never reads it.** Open `tools/noise-lab/index.html` in a browser. It keeps your work in that browser.
+
+1. **Add a layer** and choose its noise: Perlin noise as a slice of three dimensions or in two as in our land, value noise, cells, alpine mountains, today's land of the [detail lab](#try-procedural-detail), a copy of the map so far or one flat value.
+2. Change it with the sliders, or type an exact number. Double-click a slider to get its usual value back.
+3. Add **operations**, such as absolute value, invert, power, stretch a range or terraces. They run from top to bottom and each can be switched off.
+4. **Apply to the map** says how the layer joins the layers above it in the list, for example add, multiply or keep the higher one, how strongly, and where: everywhere, where the map is high or where another layer is high.
+5. **Whole map** at the end has operations for everything together.
+
+- **Selected layer** shows one layer alone. Switch off **Automatic contrast** to compare heights, because otherwise black is always the lowest and white the highest value in view.
+- Drag the map to move it and use the wheel to zoom. The line below it tells the value under the pointer. In today's land 1 means 1,000 m.
+- **Recipe** has all layers as text, to keep or to give to an agent. **Save PNG** saves what you see as 1024 x 1024 pixels with 16 bits of grey.
+- The alpine layer has the settings of the [Alpine Fractal shader](https://docs.planetside.co.uk/wiki/Alpine_Fractal_Shader_v2) of Terragen, whose formula is not public, so the results differ.
+
 ### Draw linework
 
 The linework tool is a development tool for ornamental lines of the interface, such as art deco frames and dividers. It runs in a browser and the game never reads it. Choose **Linework tool** in the menu at the top right of the game, or open `tools/linework/index.html`. An exported game does not have it. It keeps one drawing in that browser until you click **New image** or clear its data. **Save drawing** writes a file that **Open** brings back with all its lines and layers.
