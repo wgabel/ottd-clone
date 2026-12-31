@@ -1,6 +1,6 @@
 # Split Main.cs
 
-Status on 2026-12-31: **the owner approved all six steps and rejected the checks. Step 1 is built and untested.**
+Status on 2026-12-31: **the owner approved all six steps and rejected the checks. Steps 1 and 2 are built and untested.**
 
 ## What it is for
 

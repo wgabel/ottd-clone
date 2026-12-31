@@ -10,7 +10,6 @@ using Transport.World;
 public partial class Main
 {
     private Workshop? workshop;
-    private Relief? shaped;
     private int place;
     // What the tear workshop shows, to notice when the player picks the other one.
     private TearPlace? tear;
@@ -46,7 +45,7 @@ public partial class Main
         if (workshop == null) return;
         screen.RemoveChild(workshop);
         workshop.QueueFree();
-        (workshop, shaped, tear, gray) = (null, null, null, false);
+        (workshop, shown.Shaped, tear, gray) = (null, null, null, false);
         Ink.Relief(null);
         files.Filters = gameFiles;
         files.CurrentFile = "";
@@ -58,7 +57,7 @@ public partial class Main
     private void Reshape()
     {
         var recipe = workshop!.Land;
-        if (shaped == null || shaped.Recipe != recipe) shaped = new(game.Seed, railway.Rules.Land, recipe);
+        if (shown.Shaped == null || shown.Shaped.Recipe != recipe) shown.Shaped = new(game.Seed, railway.Rules.Land, recipe);
         // The camera must see down to the lowest land.
         PlaceCamera();
         Ink.Rock(workshop.Rock, Land);
@@ -95,7 +94,7 @@ public partial class Main
         var height = railway.Rules.Land.Mountains;
         Start(Empty(height, unchecked(game.Seed + 1)), true);
         workshop!.Head(game.Seed, height);
-        shaped = null;
+        shown.Shaped = null;
         Reshape();
         place = 0;
         NextPlace();

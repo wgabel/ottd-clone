@@ -29,8 +29,8 @@ public partial class Main : Node3D
     // Land with textures and smooth light. Otherwise everything is a comic book with ink, brush marks and paper.
     private bool textured = true;
     private Railway railway => game.Railway;
-    // The land in the picture. Only the workshop shows another one than that of the rules.
-    private Relief Land => shaped ?? railway.Land;
+    private readonly ShownLand shown;
+    private Relief Land => shown.Land;
     // Made behind the loading screen, like everything below that has no value yet.
     private SceneryTiles scenery = null!;
     private (RailMap? Map, bool Shown, ImmutableArray<BuiltTrack> Paths) rails = (null, true, []);
@@ -130,6 +130,7 @@ public partial class Main : Node3D
 
     public Main()
     {
+        shown = new(() => game, () => workshop?.Gullies);
         Ink.Register();
         options = Options();
         optionPanel = new(options, Step);
@@ -341,11 +342,11 @@ public partial class Main : Node3D
         {
             var all = view;
             if (zoom <= SceneryTiles.Widest)
-                foreach (var field in Around.Town.Fields)
+                foreach (var field in shown.Around.Town.Fields)
                     if (field.Highest > 40 && view.Merge(new(view.Position + lean * field.Highest, view.Size)).Intersection(new Rect2((float)field.X, (float)field.Y, 0, 0).Grow((float)TownField.Reach)) is var part && part.HasArea()) all = all.Merge(part);
             return all;
         }
-        scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, Around, view, seen, wait, workshop?.Gullies);
+        scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, shown.Around, view, seen, wait, shown.Gullies);
     }
 
     private void Elapse(double seconds)
@@ -379,7 +380,7 @@ public partial class Main : Node3D
         picture.GlowEnabled = Lens.Soft && !Plan;
         places.Display(railway, inspector.Actor, inspector.Yard);
         FieldLines.Display(railway.Industry.City, game.CityFields);
-        places.Smoke(Around.Town, Land, rails.Paths);
+        places.Smoke(shown.Around.Town, Land, rails.Paths);
         if (Plan) plan.Display(camera, railway, trains, playback.Fraction, showRails, models, inspector);
         TellGrowth();
         inspector.Display(railway, game.CityFields, trains, playback.Paused);
@@ -452,7 +453,7 @@ public partial class Main : Node3D
         CardSpot[] Seen(IEnumerable<(int Id, Vector3 At, float Radius)> all) => [.. all.Where(a => !camera.IsPositionBehind(a.At)).Select(a => new CardSpot(a.Id, camera.UnprojectPosition(a.At), Mathf.Clamp(a.Radius * metre, 26, 160)))];
         return Railway.CardOf(kind).Target switch
         {
-            CardTarget.Place => Seen(railway.Industry.Actors.Where(a => railway.WhyNotCard(kind, a.Id) == null).Select(a => (a.Id, new Vector3(a.X, LandHeight(a.X, a.Y), a.Y), 60f))),
+            CardTarget.Place => Seen(railway.Industry.Actors.Where(a => railway.WhyNotCard(kind, a.Id) == null).Select(a => (a.Id, new Vector3(a.X, shown.HeightAt(a.X, a.Y), a.Y), 60f))),
             CardTarget.Storage => Seen(railway.Yards.Where(y => railway.WhyNotCard(kind, y.Id) == null).Select(y => (y.Id, Point(y.PlaceAt(0, (Yard.GoodsFrom + Yard.Edge) / 2.0), y.HeightMm), 45f))),
             _ => Seen(trains.Select(t => (t.Id, (railway.PlaceInTrain(t.Id, t.LengthMm / 2) ?? InDepot(t)) is var (pose, mm) ? Point(pose, mm) : Vector3.Zero, 12f)))
         };
@@ -563,7 +564,7 @@ public partial class Main : Node3D
     // Puts a place on the land into the middle of the picture. The focus lies on the plain below it.
     private void Face(double x, double y)
     {
-        level = Mathf.Max(0, LandHeight(x, y));
+        level = Mathf.Max(0, shown.HeightAt(x, y));
         Centre(x, y);
     }
 
@@ -571,7 +572,7 @@ public partial class Main : Node3D
     private void Centre(double x, double y)
     {
         pivot = null;
-        var down = Toward * LandHeight(x, y);
+        var down = Toward * shown.HeightAt(x, y);
         focus = new((float)x - down.X, 0, (float)y - down.Y);
     }
 
@@ -642,7 +643,7 @@ public partial class Main : Node3D
     {
         var at = Middle;
         if (perspective)
-            zoom = Mathf.Clamp(camera.Position.DistanceTo(new(at.X, LandHeight(at.X, at.Y), at.Y)) / Apart, Closest, Widest);
+            zoom = Mathf.Clamp(camera.Position.DistanceTo(new(at.X, shown.HeightAt(at.X, at.Y), at.Y)) / Apart, Closest, Widest);
         perspective = !perspective;
         float was = TrainModels.Fine(1);
         TrainModels.Flat = !perspective;
@@ -1276,67 +1277,17 @@ public partial class Main : Node3D
         PreviewBuild(GetViewport().GetMousePosition());
     }
 
-    // What places put on the land. It changes only when one of them grows or disappears.
-    private (Relief? Land, Place[] Places, Surroundings Result) around = (null, [], Surroundings.None);
-    // Main roads never change. The city is planned once for each game, because that takes long, and a loading screen does it beforehand.
-    private (Session? Game, ImmutableArray<RoadPiece> Pieces, TownPlan? Plan) roads = (null, [], null), prepared;
-    private static (Session, ImmutableArray<RoadPiece>, TownPlan?) Planned(Session of)
-    {
-        var pieces = OldRoads.Pieces(of.Roads, of.CityFields?.Roads);
-        var plan = of.Railway.Industry.CityPlace is { } city && of.CityFields is { Homes.IsEmpty: false } fields ? new TownPlan(of.Seed, of.Railway.Natural, fields, city.Id, pieces) : null;
-        plan?.At(PeopleOf(of.Railway));
-        return (of, pieces, plan);
-    }
-    private static long PeopleOf(Railway railway) => (railway.Industry.City?.People ?? 0) / 1000;
-    // The plan that the shown city comes from, and its next look with the number of people that it is for.
-    private TownPlan? townOf;
-    private Task<Town>? growing;
-    private long grownFor;
-    private readonly System.Collections.Generic.Dictionary<Place, Plot[]> plots = [];
-    private Surroundings Around
-    {
-        get
-        {
-            Place[] now = [.. railway.Industry.Actors.Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, railway.Industry.SizeOf(a), railway.Industry.GroundOf(a)))];
-            if (!ReferenceEquals(roads.Game, game)) (roads, prepared, around.Land) = (ReferenceEquals(prepared.Game, game) ? prepared : Planned(game), default, null);
-            // A worker plans the next look of the city while people still see the last one.
-            var town = ReferenceEquals(townOf, roads.Plan) ? around.Result.Town : null;
-            if (roads.Plan is { } plan && PeopleOf(railway) is var people)
-            {
-                if (town == null) growing = null;
-                if (growing is { IsCompleted: true }) (town, growing) = (growing.GetAwaiter().GetResult(), null);
-                else if (town == null) (town, grownFor) = (plan.At(people), people);
-                if (growing == null && grownFor != people) (growing, grownFor) = (Task.Run(() => plan.At(people)), people);
-            }
-            townOf = roads.Plan;
-            if (!ReferenceEquals(around.Land, Land) || !around.Places.SequenceEqual(now) || !ReferenceEquals(around.Result.Town, town ?? Town.None))
-            {
-                if (around.Land?.Natural != Land.Natural || plots.Count > 1000) plots.Clear();
-                around = (Land, now, Surroundings.Of(game.Seed, Land, now, Industry.Footprint, roads.Pieces, plots, town));
-            }
-            return around.Result;
-        }
-    }
-
     // Where the land is under a point on the screen, with the cuttings and banks around track.
     private Vector2 OnLand(Vector2 pixel)
     {
-        var plain = Ground(pixel);
+        var ground = Ground(pixel);
+        var plain = new Vector2(ground.X, ground.Z);
         int high = Land.Highest;
-        if (high == 0 && Land.Lowest == 0) return new(plain.X, plain.Z);
-        // How far the line of sight goes sideways for every metre that it goes up. It begins at the camera if land is higher than that.
+        if (high == 0 && Land.Lowest == 0) return plain;
+        // It begins at the camera if land is higher than that.
         var sight = Sight(pixel);
-        var lean = new Vector2(sight.X, sight.Z) / sight.Y;
-        float from = perspective ? Mathf.Min(high, camera.Position.Y) : high;
-        var start = new Vector2(plain.X, plain.Z) + lean * from;
-        // Craters lie below the plain. There the line goes on behind it.
-        var line = new Rect2(plain.X, plain.Z, 0, 0).Expand(start).Expand(new Vector2(plain.X, plain.Z) + lean * Land.Lowest).Grow((float)Earthworks.Notice);
-        var near = Scenery.Of(railway).Where(t => t.Path.Within(line.GetCenter().X, line.GetCenter().Y, line.Size.Length() / 2));
-        var (x, y) = new Earthworks(Land, [.. near], workshop?.Gullies, Around.Near(new((int)line.Position.X, (int)line.Position.Y, (int)line.End.X, (int)line.End.Y))).Hit(start.X, start.Y, from, -lean.X, -lean.Y);
-        return new((float)x, (float)y);
+        return shown.Meet(plain, new Vector2(sight.X, sight.Z) / sight.Y, perspective ? Mathf.Min(high, camera.Position.Y) : high);
     }
-
-    private float LandHeight(double x, double y) => (float)new Earthworks(Land, [.. Scenery.Of(railway).Where(t => t.Path.Within(x, y, Earthworks.Notice))], workshop?.Gullies, Around.Near(new((int)x, (int)y, (int)x + 1, (int)y + 1))).At(x, y).Height;
 
     // The way of the line of sight. It always leads down, also for a pointer above the window.
     private Vector3 Sight(Vector2 pixel)
@@ -1429,7 +1380,7 @@ public partial class Main : Node3D
             // The button went up where the game could not see it.
             if (!motion.ButtonMask.HasFlag(held.Button switch { MouseButton.Left => MouseButtonMask.Left, MouseButton.Right => MouseButtonMask.Right, _ => MouseButtonMask.Middle })) { grip = null; return; }
             if (!held.Dragged && held.From.DistanceTo(motion.Position) < DragFrom) return;
-            if (!held.Dragged && perspective && OnLand(held.From) is var land) grabbed = LandHeight(land.X, land.Y);
+            if (!held.Dragged && perspective && OnLand(held.From) is var land) grabbed = shown.HeightAt(land.X, land.Y);
             grip = held with { Last = motion.Position, Dragged = true };
             // The land must stay still while the left button works on it.
             if (held.Button != MouseButton.Right || (cut == null && stroke == null)) DragCamera(held.Button, held.Last, motion.Position);
@@ -1485,10 +1436,10 @@ public partial class Main : Node3D
     {
         if (next == zoom) return;
         var at = OnLand(pixel);
-        float height = LandHeight(at.X, at.Y);
+        float height = shown.HeightAt(at.X, at.Y);
         var before = Ground(pixel, height);
         // With perspective the camera comes closer to the land in the middle, step by step.
-        if (perspective && Middle is var middle) level = Mathf.Lerp(level, Mathf.Max(0, LandHeight(middle.X, middle.Y)), 0.3f);
+        if (perspective && Middle is var middle) level = Mathf.Lerp(level, Mathf.Max(0, shown.HeightAt(middle.X, middle.Y)), 0.3f);
         zoom = next;
         PositionCamera();
         focus += before - Ground(pixel, height);
