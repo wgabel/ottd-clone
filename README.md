@@ -656,6 +656,7 @@ The noise node lab is a development tool for greyscale height maps. **The game n
 - **Pin 1** and **pin 2** at the top right of a node show its output in the inspector at the right, whatever part of the canvas you look at. A pinned node has an outline in the color of its square. Click the pin again to take it away.
 - The list below a preview sets the **resolution** of that output, from 256 to 2,048 pixels a side. It holds for the node and for the inspector. While you drag a slider, pictures are coarse. Zoom in on a node to see its pixels.
 - Drag the empty canvas to move it and use the wheel to zoom. **Show all** brings every node into view. `Ctrl+Z` and `Ctrl+Y` undo and redo, and `Delete` deletes the selected node.
+- Point at any picture to see the value of that place beside the pointer.
 - **Save noise** writes a file with all nodes and wires, and **Open** brings it back. **As text** shows the same content to copy or paste. [Its format](tools/noise-lab/FORMAT.md) can be read by `NoiseGraph.cs` in Transport.World, which gives the value at any place. No game uses one yet.
 - **Save PNG** saves the final noise in its resolution, but at least 1024 x 1024 pixels, with 16 bits of grey.
 
