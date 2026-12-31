@@ -25,5 +25,6 @@
 | `two` | A, B | `how` is `add`, `sub`, `mul`, `max`, `min`, `diff`, `mix`, `div`, `pow`, `rest` or `hypot`, which is √(A² + B²). `amount` is 0 for A alone and 1 for the full effect |
 | `bend` | The noise, the one that bends it | `far` is how many metres the noise is moved where the other one is 1 |
 | `out` | The noise | None |
+| `text` | None | `text` is an explanation. It has no output and no effect |
 
 Roots and powers keep the sign of the noise. Dividing by 0 gives 0. Values have no unit. In `today`, 1 is 1,000 m. A new operation or kind of noise can be added to both without a new `version`. A change to an existing formula or to this format needs one in both the lab and `NoiseGraph.cs`.
