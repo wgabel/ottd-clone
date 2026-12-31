@@ -34,7 +34,6 @@ public partial class BuildOverlay : Node2D
     // How steep new track is, in percent, and how far it climbs from its start or falls. Null hides it. Uneven means several
     // tracks one after another, of which the steepest counts.
     private (double Percent, long ClimbMm, bool Uneven)? slope;
-    public void NoSlope() => slope = null;
     public void Slope(double percent, long climbMm, bool uneven = false) => slope = (percent, climbMm, uneven);
     // Track that climbs less than this many percent counts as level.
     public const double Level = 0.5;
@@ -48,6 +47,13 @@ public partial class BuildOverlay : Node2D
     private ImmutableArray<Vector3> marks = [];
     public int MarksShown => marks.Length;
 
+    // Forgets everything that a tool showed. The lines of the ground and the range of the city are only hidden, because finding them takes long.
+    public void Clear()
+    {
+        (marks, guides, floors, price, raised, slope, yard, brush) = ([], [], [], [], "", null, null, null);
+        bordered = reaching = false;
+    }
+
     // Places where the chosen tool can work.
     public void Mark(IEnumerable<(RailPose Pose, double Height)> places) => marks = [.. places.Select(p => Lift(p.Pose, p.Height))];
     // The borders of the ground of actors, in pairs of ends. A yard serves an actor if its middle stands inside, and nobody shapes
@@ -55,10 +61,10 @@ public partial class BuildOverlay : Node2D
     private (Industry Industry, long Actors, (double X, double Y)[] Ends)? flat;
     private (Relief Land, Vector3[] Ends)? borders;
     private bool bordered;
-    public void Borders(Railway? railway)
+    public void Borders(Railway railway)
     {
-        bordered = railway != null;
-        if (railway?.Industry is not { } industry) return;
+        bordered = true;
+        var industry = railway.Industry;
         long actors = industry.Actors.Sum(a => a.Id * 1_000_003L + a.X * 31L + a.Y);
         if (flat is not { } known || known.Industry != industry || known.Actors != actors)
         {
@@ -73,25 +79,26 @@ public partial class BuildOverlay : Node2D
     private (Vector3[] Corners, bool Allowed)? yard;
     private ImmutableArray<Vector3[]> floors = [];
     public int FloorsShown => floors.Length;
-    public void Outline(Yard? shown = null, bool allowed = true) => yard = shown == null ? null : ([.. shown.Corners.Select(c => Lift(c, shown.HeightMm / 1000d))], allowed);
+    public void Outline(Yard? shown, bool allowed = true) => yard = shown == null ? null : ([.. shown.Corners.Select(c => Lift(c, shown.HeightMm / 1000d))], allowed);
     public void Floors(RailMap map, IEnumerable<YardTrack> tracks) => floors = [.. tracks.Select(t => map.Along(t, 16).Select(p => Lift(p.Pose, p.HeightMm / 1000d)).ToArray())];
     // The brush that shapes land: its edge, and the ring where it still has half of its strength.
     private (Vector3[] Edge, Vector3[] Half, bool Allowed)? brush;
-    public void Brush(Railway? railway, BuildPoint middle = default, int size = 0, bool allowed = true)
+    public void Brush(Railway railway, BuildPoint middle, int size, bool allowed)
     {
-        brush = railway == null ? null : (Ring(size / 2f), Ring(size / 2f * 0.54f), allowed);
+        brush = (Ring(size / 2f), Ring(size / 2f * 0.54f), allowed);
 
         Vector3[] Ring(float radius) =>
             [.. Enumerable.Range(0, 65).Select(i => (middle.X, middle.Y) switch { var (x, y) => (X: x + radius * Math.Cos(i * Math.Tau / 64), Y: y + radius * Math.Sin(i * Math.Tau / 64)) })
                 .Select(p => Lift(new(p.X, p.Y, 0), railway.Land.At(p.X, p.Y).Height))];
     }
     // How far from its middle the city takes goods out of storages.
-    private Vector3[]? reach;
+    private Vector3[] reach = [];
+    private bool reaching;
     private (Relief? Land, int Range) reached;
-    public void Reach(Railway? railway)
+    public void Reach(Railway railway)
     {
-        if (railway?.Industry.CityPlace is not { } city) { reach = null; return; }
-        if (reach != null && reached == (railway.Land, railway.StorageRange)) return;
+        reaching = railway.Industry.CityPlace != null;
+        if (railway.Industry.CityPlace is not { } city || reached == (railway.Land, railway.StorageRange)) return;
         reached = (railway.Land, railway.StorageRange);
         reach = [.. Enumerable.Range(0, 181).Select(i => (X: city.X + railway.StorageRange * Math.Cos(i * Math.Tau / 180), Y: city.Y + railway.StorageRange * Math.Sin(i * Math.Tau / 180)))
             .Select(p => Lift(new(p.X, p.Y, 0), railway.Land.At(p.X, p.Y).Height))];
@@ -312,7 +319,7 @@ public partial class BuildOverlay : Node2D
                 DrawMultiline(ends, Joined, 2, true);
             }
         }
-        if (reach != null && Flat(reach) is { Length: > 1 } ring)
+        if (reaching && Flat(reach) is { Length: > 1 } ring)
         {
             DrawPolyline(ring, Ink, 6, true);
             DrawPolyline(ring, Floor, 3, true);

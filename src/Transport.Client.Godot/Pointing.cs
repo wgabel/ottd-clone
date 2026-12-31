@@ -8,6 +8,9 @@ using Transport.Simulation;
 // Finds what is under a point on the screen. Snap is how close to track a point has to be, in metres.
 internal sealed class Pointing(WorldCamera camera, ShownLand land, Func<IEnumerable<BuiltTrack>> track, Func<double> snap)
 {
+    // A pointer that moved less than this many pixels while its button was down has clicked.
+    public const float DragFrom = 6;
+
     // The land in the middle of the picture.
     public Vector2 Middle => OnLand(camera.Node.GetViewport().GetVisibleRect().GetCenter());
 
