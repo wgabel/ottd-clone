@@ -59,5 +59,5 @@ One pull request with two commits, because the whole change is small:
 
 ## What the owner decides
 
-1. Whether to do this at all, given how little shorter `Main.cs` gets. I recommend it, because it is small and cannot affect a game that players start.
+1. Whether to do this at all, given how little shorter `Main.cs` gets. I recommend it, because it is small and touches the game itself only where games start, files open and the picture asks for a workshop.
 2. Whether it may go without a lab.
