@@ -30,6 +30,9 @@ public partial class Main : Node3D
     private bool textured = true;
     private Railway railway => game.Railway;
     private readonly ShownLand shown;
+    private readonly ShownRoads roads;
+    private readonly CityLook cityLook;
+    private readonly ShownPlaces standing;
     private Relief Land => shown.Land;
     // Made behind the loading screen, like everything below that has no value yet.
     private SceneryTiles scenery = null!;
@@ -130,7 +133,10 @@ public partial class Main : Node3D
 
     public Main()
     {
-        shown = new(() => game, () => workshop?.Gullies);
+        roads = new(() => game);
+        cityLook = new(() => game, roads);
+        standing = new(() => game, () => Land, roads, cityLook);
+        shown = new(() => railway.Land, () => Scenery.Of(railway), standing.Now, () => workshop?.Gullies);
         Ink.Register();
         options = Options();
         optionPanel = new(options, Step);
@@ -342,11 +348,11 @@ public partial class Main : Node3D
         {
             var all = view;
             if (zoom <= SceneryTiles.Widest)
-                foreach (var field in shown.Around.Town.Fields)
+                foreach (var field in standing.Now().Town.Fields)
                     if (field.Highest > 40 && view.Merge(new(view.Position + lean * field.Highest, view.Size)).Intersection(new Rect2((float)field.X, (float)field.Y, 0, 0).Grow((float)TownField.Reach)) is var part && part.HasArea()) all = all.Merge(part);
             return all;
         }
-        scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, shown.Around, view, seen, wait, shown.Gullies);
+        scenery.Aim(game.Seed, railway.Rules.PineForest, Land, railway.Rules.Land, rails.Paths, standing.Now(), view, seen, wait, shown.Gullies);
     }
 
     private void Elapse(double seconds)
@@ -380,7 +386,7 @@ public partial class Main : Node3D
         picture.GlowEnabled = Lens.Soft && !Plan;
         places.Display(railway, inspector.Actor, inspector.Yard);
         FieldLines.Display(railway.Industry.City, game.CityFields);
-        places.Smoke(shown.Around.Town, Land, rails.Paths);
+        places.Smoke(standing.Now().Town, Land, rails.Paths);
         if (Plan) plan.Display(camera, railway, trains, playback.Fraction, showRails, models, inspector);
         TellGrowth();
         inspector.Display(railway, game.CityFields, trains, playback.Paused);

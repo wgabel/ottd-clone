@@ -100,7 +100,11 @@ public partial class Main
         {
             loading.Begin("Building cities and industries");
             // Lays main roads, looks for land for the whole city and plans its buildings.
-            shown.Prepared = await Work(() => ShownLand.Plan(next));
+            (roads.Prepared, cityLook.Prepared) = await Work(() =>
+            {
+                var laid = ShownRoads.Plan(next);
+                return (laid, CityLook.Plan(next, laid.Pieces));
+            });
             await Spread(places.Prepare(next.Railway));
         }
         Start(next);

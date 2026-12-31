@@ -16,7 +16,10 @@ Each part becomes a class of its own in the Godot client. `Main` creates them, c
 | --- | --- | --- | --- |
 | `Playback` | Turns real time into whole ticks | Nothing | `clock`, `fraction`, `paused`, `speed` and the arithmetic of `Elapse` |
 | `Notices` | Holds the message to the player and how long it shows | Nothing | `notice`, `noticeUntil`, `Tell` |
-| `ShownLand` | Knows the land in the picture with track and places, how high it is and where a line of sight meets it | The game, the land of a workshop | `Around`, `Planned`, `plots`, `growing`, `LandHeight` and the search in `OnLand` |
+| `ShownLand` | Knows the shape of the land in the picture | The land of the rules or of a workshop, track, what stands on the land | `LandHeight` and the search in `OnLand` |
+| `CityLook` | Plans how the city looks as it grows | The game, `ShownRoads` | `Planned`, `growing` |
+| `ShownRoads` | Holds the roads that can be seen | The game | `roads` |
+| `ShownPlaces` | Gathers what stands on the land | The game, the land in the picture, `ShownRoads`, `CityLook` | `Around`, `plots` |
 | `WorldView` | Places the camera and turns pixels into places | `ShownLand`, the highest and lowest land from `SceneryTiles` | `zoom`, `yaw`, `lean`, `focus`, `perspective`, the plan view, `PositionCamera`, `ZoomAt`, `Turn`, `Ground`, `Sight` |
 | `TrackLaying` | Previews and lays track of every shape | `Railway` to read, `Apply`, `BuildOverlay` | `anchor`, `corner`, `raised`, `laying`, `twice`, `snapping`, `following` and all previews of track |
 | `Builder` | Holds the tool of the player and passes clicks to it | `TrackLaying`, `WorldView`, `Railway` to read, `Apply`, `BuildOverlay` | `tool`, `cut`, `stroke`, `brush`, `paths`, `BuildInput`, `Take`, `PutDown` and the other tools |
@@ -40,7 +43,7 @@ Each part becomes a class of its own in the Godot client. `Main` creates them, c
 Each step is one pull request that builds and leaves a working game. They go from small and safe to large. The owner can stop after any of them.
 
 1. **Time, messages and one rule.** Add `Playback` and `Notices`. Add `Railway.FreeEnds`, the open ends of track without a depot, which `Main.cs` works out in two places today. Print them in the CLI with `depot ends`, because each query needs one there.
-2. **The land.** Add `ShownLand`. The worker that plans the next look of the city moves with it.
+2. **The land, roads, the city and places.** Add `ShownLand`, `ShownRoads`, `CityLook` with the worker that plans the next look of the city, and `ShownPlaces`. The first version had all of this in `ShownLand`. The owner rejected that on 2026-12-31, because the land must not control actors.
 3. **The camera.** Add `WorldView`. This is the riskiest step for the picture, because the plan view, perspective and shadows depend on each other.
 4. **Track.** Add `TrackLaying`, still called from `Main`.
 5. **The other tools.** Add `Builder` with signals, depots, freight yards, removal and the brushes for land. This is the riskiest step for input.

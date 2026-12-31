@@ -11,6 +11,7 @@ They apply to new and changed code. Leave code that you do not touch as it is, u
 3. **One way in.** Every change to the game goes through `Session.Apply`. A client never calls a method of `Railway` that changes something.
 4. **Rules live in the engine.** If a client has to work out what is allowed, the engine is missing a query. Add it there and use it in the CLI too.
 5. **One responsibility for each class.** You can say what a class does in one sentence without "and". Splitting a class into partial files does not separate anything, because every file still reaches all its private data.
+   The owner decided on 2026-12-31 that the land controls only the land. Actors such as the city are systems of their own. What the land needs from them comes in from outside.
 6. **Reading, deciding and drawing are separate steps.** A drawing method gets values that are ready to draw.
 7. **Clients read, they do not hold.** Give clients immutable values. Never expose a collection that can change.
 
