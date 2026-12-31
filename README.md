@@ -279,7 +279,7 @@ Type `help` for the full reference, `help signal` for a group or `help track bui
 | `map render [X Y WIDTH]` | Draw the map. Old roads are drawn with `-`, also where they have faded. |
 | `map buildable [X Y WIDTH]` | Draw [how easy the land is to build on](#see-where-you-can-build), from 0 for rock and water to 9 for level land. |
 
-Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 38. Older formats are rejected while the game is in early development.
+Use `--session FILE` before a command, shell or script to open a save and write changes on success. A failed script reports its line number, returns code 2 and leaves the session unchanged. Saves use format 39. Older formats are rejected while the game is in early development.
 
 ## Freight yards
 
@@ -388,7 +388,7 @@ In the terminal, add `--grid` to the end of `track build`, `straight`, `curve`, 
 
 The shape of the land is the puzzle of every line. **A short steep line is cheap but slow. A level one costs energy every day or a detour.**
 
-Gentle hills up to 60 m high lie on the plain, and the level land between them makes natural routes. Choose how many a new world has with `world create --hills none`, `few`, `medium` or `many`. About 100, 65, 40 or 12% of the plain stays level. Without the option a new world has a medium amount. Lakes lie on the level land.
+Wide, gentle hills lie on the plain, and groups of small, steeper ones up to about 50 m high stand on them. The level land between the groups makes natural routes. Many small hills are too steep to climb straight, so go around them, cut into a saddle or bridge a gap. Choose how many a new world has with `world create --hills none`, `few`, `medium` or `many`. With medium about a third of the plain is nearly level, more with few and less with many. Without the option a new world has a medium amount. Lakes lie on the level land.
 
 Mountains stand in long ranges with crooked crests, side ridges and single extinct volcanoes. Gaps and passes lead through them, and green foothills lie around them. About 40% of the land has neither. Choose the height with `world create --mountains flat`, `low`, `medium` or `tall`. The highest summits reach about 680, 1,220 or 1,940 m. Without the option a new world has medium mountains. Tall ones make track much harder. The plain rises gently from the lakes towards the mountains, by up to 100 m. A world without mountains and Pine Crossing have level plains.
 

@@ -69,7 +69,7 @@ Discovery, survey knowledge, territorial permission, physical accessibility, sec
 
 Asked for by the owner on 2026-12-30, because the game was too flat. An experiment: the number will be adjusted after playing.
 
-- All land is twice as high as it was designed: mountains, foothills, hills, the plain and ravines. The highest summits now reach about 680, 1,220 and 1,940 m with low, medium and tall mountains, hills 60 m, and the plain rises by up to 100 m.
+- All land is twice as high as it was designed: mountains, foothills, hills, the plain and ravines. The highest summits now reach about 680, 1,220 and 1,940 m with low, medium and tall mountains, small hills about 50 m, and the plain rises by up to 100 m.
 - It is one option of the world in percent, `--land-height`. 200 is the default and 100 the land as it was designed. **All other heights and depths in this document are those at 100**, unless they are limits.
 - Craters keep the depth they were designed with. The owner excluded them on 2026-12-31.
 - Everything stays at its place on the map. Lakes stay at 0 m.
@@ -159,16 +159,19 @@ Approved by the owner on 2026-12-26, together with [climbing](#climbing) and [ea
 | --- | --- |
 | Part of | World |
 | Purpose | Make the way between two places a puzzle |
-| Is | Gentle land you can build on, between the plain and the mountains |
+| Is | Wide, gentle hills and groups of small, steep ones on the plain |
 | Begins | With the world, from its seed |
 | Has | The amount, chosen when creating a world |
 | Changes | The height of land, which Track and Train read |
 | Player | Reads contour lines, then goes around, over or through |
 | Ends | Never |
 
-- Hills are up to 30 m high, whatever the height of the mountains. The owner approved these hills from the workshop on 2026-12-29 in place of the ones before, which reached 25 m.
-- The player chooses none, few, medium or many. About 100, 65, 40 or 12% of the plain then stays level. Medium is the default.
-- Level areas stay at the height of the plain. Lakes and most places are there.
+- **Wide hills** are up to 18 m high, whatever the height of the mountains. They come from the workshop, where the owner approved them on 2026-12-29 at 30 m.
+- **Small hills** stand on top of them, 150 to 400 m wide and up to about 25 m high. The owner found the plain too flat and approved them from a sketch on 2026-12-31.
+  - They stand in groups, alone or joined by low saddles into short ridges. The land between the groups is level, for lines and places.
+  - Small valleys run down their sides.
+  - Many are too steep for track to climb straight. It goes around, cuts into a saddle or bridges a gap. They are hardly ever steep enough to be rock.
+- The player chooses none, few, medium or many. At a [land height](#land-height) of 200, about 100, 50, 33 or 17% of the plain is nearly level, which means below 3%. About 0, 10, 25 or 40% is steeper than track can climb. These are estimates from the sketch, without mountains, ravines and craters. Medium is the default.
 - Hills run out before shores and go over into the foothills of the ranges. Craters and ravines are cut into them.
 - Places stand on the plain or on hills. The land below their middle may differ by 9 m, and [is made level](#a-spot-in-every-cell) when the world is created. [The buildings around it](#outskirts) follow the hill.
 - Hills, mountains, ravines, lakes and craters may all lie between the first places of a new game. The owner approved this on 2026-12-28, and ravines on 2026-12-29.
