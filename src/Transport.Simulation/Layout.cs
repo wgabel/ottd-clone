@@ -89,7 +89,7 @@ internal sealed class Layout
     // order of their kinds.
     public (Cells Cells, ImmutableArray<ActorState> Places)? Finish()
     {
-        var access = new Access(Land, cx, cy);
+        var access = new Access(rules, Land, cx, cy);
         var start = spots[home];
         access.SpreadFrom(start.YardX, start.YardY);
 

@@ -259,6 +259,8 @@ public partial class Main : Node3D
 
     // What the land of new worlds is like.
     private string mountains = "medium", hills = "medium", ravines = "medium", lakes = "medium", craters = "medium";
+    // World options with a number, such as --land-height 200, passed on as they are.
+    private string[] tuned = [];
 
     // The complete game. The seed decides the map.
     private async void NewGame(uint seed) => await Load($"Map {seed}", () => MakeGame(seed));
@@ -266,7 +268,7 @@ public partial class Main : Node3D
     private async Task MakeGame(uint seed)
     {
         loading.Title = $"Map {seed}";
-        await Enter(await Create("--game", "--seed", $"{seed}", "--mountains", mountains, "--hills", hills, "--ravines", ravines, "--lakes", lakes, "--craters", craters));
+        await Enter(await Create(["--game", "--seed", $"{seed}", "--mountains", mountains, "--hills", hills, "--ravines", ravines, "--lakes", lakes, "--craters", craters, .. tuned]));
         ShowStart();
         Refresh();
         Tell($"Map {seed}. Bring coal for energy and food for the village");

@@ -97,6 +97,12 @@ Approved on 2026-12-27. Implemented headlessly, in the CLI with `road list` and 
 
 Approved on 2026-12-30. Implemented headlessly, in the CLI with `--height`, `--start-height` and `track bridges`, and in the Godot client with `Shift` and the wheel. The [rules](GAME_DESIGN.md#bridges) were checked in the CLI. Placing a raised end with the mouse was tried once in the client. Saves changed to format 35. The [track lab](TRACK_LAB.md) is a map with 32 layouts for heavy traffic. Tunnels and bridges over lakes are not included.
 
+### Higher land and lighter slopes
+
+Asked for by the owner on 2026-12-30 as an experiment. [All land is twice as high](GAME_DESIGN.md#land-height) and trains feel [a third of a slope](GAME_DESIGN.md#climbing). Both are options of the world, implemented headlessly, in the CLI and in the options that start the Godot client. The owner then could hardly lay track, because the land was too steep, and doubled the limits of track to 14% and 12 m on 2026-12-31. Agents only built it and did not run it. Craters were taken out of the change the same day. Saves changed to format 39.
+
+[Small hills](GAME_DESIGN.md#gentle-hills) in groups on the plain were approved from a sketch the same day. They are built but not run yet, and the sketch did not use the game. The numbers wait for the owner to play.
+
 ### Sprint 1
 
 Approved on 2026-12-25. Implemented headlessly, in the CLI and in the Godot client. [Sprint 2](#sprint-2) replaced its trade, contracts and goal. It asked whether it is fun to connect places and choose cards that let you connect more. Build a line, deliver, choose a card, build further.

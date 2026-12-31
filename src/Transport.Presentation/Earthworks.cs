@@ -25,8 +25,8 @@ public sealed class Earthworks(Relief land, ImmutableArray<BuiltTrack> tracks, G
     // Whether nothing here rises or sinks, neither the land nor track on it.
     public bool IsFlat { get; } = land.IsFlat && tracks.All(t => t.Bridge || t.StartHeightMm == 0 && t.EndHeightMm == 0);
     // The ground is level this far from the middle of track. Then it leans until it meets the land, and after Steep metres
-    // it becomes a wall, so that it always meets the land within Reach.
-    private const double Shoulder = 4, Lean = 0.8, Steep = 10, Wall = 20;
+    // it becomes a wall, so that it always meets the land within Reach. A cutting 12 m deep needs no wall.
+    private const double Shoulder = 4, Lean = 0.8, Steep = 15, Wall = 20;
     public const double Reach = Shoulder + Steep + 4;
     // How far away track can still change the picture, because rocks of cliffs keep away from it.
     public const double Notice = CliffLand.Clear;

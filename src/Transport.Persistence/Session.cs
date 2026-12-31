@@ -11,7 +11,7 @@ namespace Transport.Persistence;
 public sealed class Session
 {
     // Raise this whenever the saved records change. Other formats are rejected while the game is in early development.
-    public const int SaveVersion = 36;
+    public const int SaveVersion = 39;
     public uint Seed { get; }
     public Railway Railway { get; }
     // Roads of the old world. They are laid once and are no part of the railway.
@@ -125,6 +125,8 @@ public sealed class Session
                 "--headroom" => rules with { Headroom = value },
                 "--rock-height" => rules with { RockHeight = value },
                 "--rock-slope" => rules with { RockSlope = value },
+                "--land-height" => rules with { LandHeight = value },
+                "--slope-weight" => rules with { SlopeWeight = value },
                 "--start-energy" when full => rules with { StartEnergy = value },
                 "--stop-time" when full => rules with { StopTime = value },
                 "--start-energy" or "--stop-time" =>
