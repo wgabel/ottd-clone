@@ -68,7 +68,7 @@ On 2026-12-31 the code had 103 different warnings: 48 of CA1502, 51 of CA1506, 2
 
 Found in a review on 2026-12-31 that read the main classes, not every file. The order is a proposal. The owner approved the first point, and [its plan](superpowers/plans/2026-12-31-split-main.md) says how far it is. The rest is not approved yet.
 
-1. `Main` in the Godot client had 1,558 lines and handled the camera, input, building tools, previews, files, time and windows. The six steps of the plan moved these into classes of their own. It has 854 lines now and joins the parts, but it still holds cards, options, the workshops and loading, and uses 205 other types.
+1. `Main` in the Godot client had 1,558 lines and handled the camera, input, building tools, previews, files, time and windows. The six steps of the plan moved these into classes of their own. [A second plan](superpowers/plans/2026-12-31-split-workshops.md) did the same for the workshops. `Main.cs` has 876 lines now and joins the parts, but it still holds cards, options and loading, and uses 200 other types.
 2. `Session` holds the clock, the options of new worlds, the reading of commands and saving. `CommandLine.cs` repeats some of the reading.
 3. `Railway` is one class in 15 files. Track, trains, energy, routes and cards share their private data.
 4. `Railway.Restore` checks a whole save in one method with 141 branches.

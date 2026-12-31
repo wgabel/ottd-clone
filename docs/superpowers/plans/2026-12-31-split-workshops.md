@@ -1,14 +1,14 @@
 # Move the workshops out of Main
 
-Status on 2026-12-31: **a proposal. The owner asked for this plan and has not approved it. No code is written.**
+Status on 2026-12-31: **the owner approved this plan without a lab and with only a build as the check. It is built and untested.**
 
 ## What it is for
 
 The workshops for mountains, craters and tears are development tools. Each shows an empty world with a panel of sliders, and the land follows the sliders. The game uses only the numbers that were chosen there. They start with `--mountain-workshop`, `--crater-workshop` or `--tear-workshop`, and only in debug builds.
 
-[The split of `Main.cs`](2026-12-31-split-main.md) left them inside `Main`. They are 131 lines in `WorkshopWorld.cs`, which is another part of the same class. So the class that runs the game also holds the design files, the search for places and the gray relief of a tool that players never see.
+[The split of `Main.cs`](2026-12-31-split-main.md) left them inside `Main`. They were 131 lines in `WorkshopWorld.cs`, which was another part of the same class. So the class that runs the game also held the design files, the search for places and the gray relief of a tool that players never see.
 
-The class `Workshop` has two jobs as well. It holds the design and draws the panel for it.
+The class `Workshop` had two jobs as well. It held the design and drew the panel for it.
 
 Nothing changes for the player or in the workshops. Keys, buttons, messages, files and pictures stay the same.
 
@@ -31,13 +31,13 @@ Nothing changes for the player or in the workshops. Keys, buttons, messages, fil
 
 ## What it brings
 
-`Main` has 1,233 lines in four files. About 110 of them would leave, which is an estimate. `Main.cs` itself stays at about 850 lines, because the workshops are in a file of their own already. The gain is that the game and its development tools no longer share private data.
+`Main` had 1,233 lines in four files and has 1,124 in three now. `Main.cs` itself grew from 854 to 876 lines, because the workshops were in a file of their own already and opening and closing them moved there. The gain is that the game and its development tools no longer share private data.
 
 To make `Main.cs` itself shorter, its cards and the options of the picture would have to move. That is not part of this plan.
 
 ## The work
 
-One pull request with two commits, because the whole change is small:
+One pull request, because the whole change is small:
 
 1. Move `Draft`, `DesignStore`, `DesignedLand` and `PlaceSearch` out.
 2. Add `WorkshopVisit`, remove `WorkshopWorld.cs` and update the list of files in AGENTS.md and the numbers in [the coding standards](../../CODING_STANDARDS.md).
@@ -54,10 +54,9 @@ One pull request with two commits, because the whole change is small:
 
 ## Checks and a lab
 
-- **Checks.** I assume the same as for the last plan: agents only build the code and read their changes again. The pull request says that it is untested.
-- **Lab.** I suggest none. A lab answers a question about a feature or a look, and this plan changes neither.
+- **Checks.** The same as for the last plan: agents only build the code and read their changes again. The pull request says that it is untested.
+- **Lab.** None. A lab answers a question about a feature or a look, and this plan changes neither.
 
-## What the owner decides
+## What the owner decided
 
-1. Whether to do this at all, given how little shorter `Main.cs` gets. I recommend it, because it is small and touches the game itself only where games start, files open and the picture asks for a workshop.
-2. Whether it may go without a lab.
+On 2026-12-31 the owner approved the plan, no lab and no checks beyond building the code.

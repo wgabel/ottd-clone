@@ -82,21 +82,13 @@ internal sealed record WorkshopKind(string Title, string Extension, IDesign Usua
     }
 }
 
-// Development tool for trying how land is made. It never touches the rules of a game: Main shows its land in place of
-// that of an empty world. Holds the design and the controls for it.
-internal partial class Workshop : PanelContainer
+// The panel of a workshop, a development tool for trying how land is made. Shows the design with its controls.
+internal partial class Workshop(Draft draft) : PanelContainer
 {
-    public WorkshopKind Kind { get; }
-    public Workshop(WorkshopKind kind) => (Kind, Design) = (kind, kind.Usual);
+    private WorkshopKind Kind => draft.Kind;
+    private IDesign Design => draft.Design;
 
-    public event Action? Changed, GrayRequested, PlaceRequested, SeedRequested, OpenRequested, SaveRequested;
-    // The design of the player, and what is in the picture: that design or the old one.
-    public IDesign Design { get; private set; }
-    private IDesign Seen => comparing ? Kind.Old! : Design;
-    public LandRecipe Land => Seen.Land;
-    public GullyRecipe Gullies => Seen.Gullies;
-    public RockPaint Rock => Seen.Paint;
-    private bool comparing;
+    public event Action? GrayRequested, PlaceRequested, SeedRequested, OpenRequested, SaveRequested;
     private readonly Label title = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly List<Action> updates = [];
     private Button compare = null!, gray = null!;
@@ -109,7 +101,7 @@ internal partial class Workshop : PanelContainer
         var all = new VBoxContainer { CustomMinimumSize = new(330, 0) };
         AddChild(all);
         all.AddChild(title);
-        compare = Row(("Compare", "Switch between your design and the mountains of the game (C)", Compare), ("Reset all", "Give everything its first numbers", () => Use(Design.First)));
+        compare = Row(("Compare", "Switch between your design and the mountains of the game (C)", draft.Compare), ("Reset all", "Give everything its first numbers", () => draft.Use(Design.First)));
         compare.Visible = Kind.Old != null;
         Row(("Another place", "Go to another part of this world (N)", () => PlaceRequested?.Invoke()), ("Another seed", "Try the design in another world (Shift+N)", () => SeedRequested?.Invoke()));
         Row(("Open", "Open a design (Ctrl+O)", () => OpenRequested?.Invoke()), ("Save", "Save this design to a file (Ctrl+S)", () => SaveRequested?.Invoke()));
@@ -121,7 +113,7 @@ internal partial class Workshop : PanelContainer
             updates.Add(() =>
             {
                 foreach (var old in choices.GetChildren()) { choices.RemoveChild(old); old.QueueFree(); }
-                foreach (var choice in Kind.Choices) choices.AddChild(Ui.Choice(choice.Name, choice.Hint, choice.Chosen(Design), () => Use(choice.Pick(Design))));
+                foreach (var choice in Kind.Choices) choices.AddChild(Ui.Choice(choice.Name, choice.Hint, choice.Chosen(Design), () => draft.Use(choice.Pick(Design))));
             });
         }
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
@@ -130,6 +122,7 @@ internal partial class Workshop : PanelContainer
         all.AddChild(scroll);
         foreach (var step in Kind.Steps) Add(list, step);
         Update();
+        draft.Changed += Update;
 
         Button Row(params (string Text, string Hint, Action Action)[] buttons)
         {
@@ -145,7 +138,7 @@ internal partial class Workshop : PanelContainer
     {
         var row = new HBoxContainer();
         var on = new CheckBox { TooltipText = step.Hint, FocusMode = FocusModeEnum.None };
-        on.Toggled += value => Use(step.Set(Design, value));
+        on.Toggled += value => draft.Use(step.Set(Design, value));
         var body = new VBoxContainer { Visible = false };
         bool open = false;
         var name = Ui.Button("", step.Hint, 0, () => { open = !open; Update(); });
@@ -171,18 +164,18 @@ internal partial class Workshop : PanelContainer
     private void Add(Container list, Knob knob)
     {
         var (row, slider, number) = Ui.Slider(knob.Name, knob.Hint, knob.From, knob.To, knob.By);
-        var reset = Ui.Button("x", "Back to the first number", 26, () => Use(knob.Set(Design, knob.Get(Design.First))));
+        var reset = Ui.Button("x", "Back to the first number", 26, () => draft.Use(knob.Set(Design, knob.Get(Design.First))));
         row.AddChild(reset);
         list.AddChild(row);
         // Land is made again when the slider is released, paint at once.
         bool dragging = false;
         slider.DragStarted += () => dragging = true;
-        slider.DragEnded += changed => { dragging = false; if (changed) Use(knob.Set(Design, slider.Value)); };
+        slider.DragEnded += changed => { dragging = false; if (changed) draft.Use(knob.Set(Design, slider.Value)); };
         slider.ValueChanged += value =>
         {
             number.Text = Show(value);
             var next = knob.Set(Design, value);
-            if (!dragging || next.Land.Equals(Design.Land) && next.Gullies == Design.Gullies) Use(next);
+            if (!dragging || next.Land.Equals(Design.Land) && next.Gullies == Design.Gullies) draft.Use(next);
         };
         updates.Add(() =>
         {
@@ -194,28 +187,13 @@ internal partial class Workshop : PanelContainer
         static string Show(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    // Changing something always shows the own design again.
-    public void Use(IDesign design)
-    {
-        (Design, comparing) = (design, false);
-        Update();
-        Changed?.Invoke();
-    }
-
-    public void Compare()
-    {
-        comparing = !comparing;
-        Update();
-        Changed?.Invoke();
-    }
-
     public void ShowGray(bool on) => gray.Text = on ? "Back to color" : "Gray relief";
 
     public void Head(uint seed, Mountains height) => title.Text = $"{Kind.Title.ToUpperInvariant()} WORKSHOP   /   seed {seed}{(height == Mountains.Flat ? "" : $", {height.ToString().ToLowerInvariant()}")}";
 
     private void Update()
     {
-        compare.Text = comparing ? "Showing old" : "Compare with old";
+        compare.Text = draft.Comparing ? "Showing old" : "Compare with old";
         foreach (var update in updates) update();
     }
 }
