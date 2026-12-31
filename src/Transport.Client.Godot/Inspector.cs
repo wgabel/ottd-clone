@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using Transport.Persistence;
 using Transport.Simulation;
+using Transport.World;
 using Resource = Transport.Simulation.Resource;
 
 // Shows the chosen depot, train, route, place or yard and sends the player's orders. Every order is a command of the game.
@@ -25,6 +26,7 @@ internal partial class Inspector : PopupWindow
     // What follows a place while its window is open.
     private readonly List<Action<ActorState>> live = [];
     private Railway railway = null!;
+    private CityFields? cityFields;
 
     private Label status = new(), doing = new(), detail = new();
     private PanelContainer strip = new();
@@ -89,9 +91,9 @@ internal partial class Inspector : PopupWindow
         if (Order(["train", "send", $"{Train}", $"{depot}"])) StopPicking();
     }
 
-    public void Display(Railway railway, IReadOnlyList<TrainView> trains, bool paused)
+    public void Display(Railway railway, CityFields? cityFields, IReadOnlyList<TrainView> trains, bool paused)
     {
-        this.railway = railway;
+        (this.railway, this.cityFields) = (railway, cityFields);
         if (Route != null || drafting) { DisplayRoute(trains); return; }
         if (Train is { } id)
         {
@@ -169,11 +171,13 @@ internal partial class Inspector : PopupWindow
         (Title, Image) = (stage.Title, "city");
         Live("People", () => $"{City().People / 1000:N0}");
         Live("Change in a day", () => $"{Transport.Simulation.City.ChangePerDay(City()):+0.0;\u22120.0;0}%");
+        if (cityFields is { } fields)
+            Live("Fields", () => $"{Math.Min(Transport.Simulation.City.FieldsOf(City()), fields.Homes.Length)}");
         Live("Gets of all it needs", () => $"{Transport.Simulation.City.Supplied(City()) * 100:F0}%");
         Body.AddChild(Ui.Rule());
         foreach (var (resource, percent) in stage.Needs)
         {
-            string hint = $"The city takes it from storages in reach, usually {Railway.StorageRange} m from its middle. The bar shows the last {Transport.Simulation.City.Days} days";
+            string hint = $"The city takes it from storages in reach, usually {railway.StorageRange} m from its middle. The bar shows the last {Transport.Simulation.City.Days} days";
             Gauge(resource, 100, hint, _ => $"{Transport.Simulation.City.CoverOf(City(), resource) * 100:F0}%", _ => $"{Transport.Simulation.City.TonnesPerDay(City(), percent):0.#} t/day",
                 _ => Transport.Simulation.City.CoverOf(City(), resource) * 100);
         }
@@ -239,7 +243,7 @@ internal partial class Inspector : PopupWindow
         Body.AddChild(Ui.Label(Ui.Note, tracks));
         if (place != null) Button(Row(), $"Open the {place.Kind.Title().ToLowerInvariant()}", "Show what the place makes and needs", () => Choose(null, null, place.Id));
         else if (railway.Rules.Industry)
-            Body.AddChild(Ui.Label(Ui.Note, railway.InRange(yard) ? $"The city takes what it needs from here{(yard.Farther > 0 ? $", within {yard.Reach:N0} m" : "")}" : $"Too far from the city, which takes goods from here only within {yard.Reach:N0} m"));
+            Body.AddChild(Ui.Label(Ui.Note, railway.InRange(yard) ? $"The city takes what it needs from here{(yard.Farther > 0 ? $", within {railway.ReachOf(yard):N0} m" : "")}" : $"Too far from the city, which takes goods from here only within {railway.ReachOf(yard):N0} m"));
         if (goods.All(t => t == 0)) { status.Text = "Empty"; return; }
         status.Hide();
         foreach (var r in Industry.Resources)

@@ -21,22 +21,28 @@ public static class City
 
     public static readonly ImmutableArray<CityStage> Stages =
     [
-        new(200, "Village", OnlyFood),
-        new(300, "Village", OnlyFood),
-        new(450, "Village", AndLumber),
-        new(700, "Village", AndLumber),
-        new(1000, "Town", AndBricks),
-        new(1500, "Town", AndBricks),
-        new(2200, "Town", AndBricks),
-        new(3300, "Town", AndBricks),
-        new(5000, "Industrial town", AndSteel),
-        new(7000, "Industrial town", AndSteel),
-        new(10_000, "Industrial town", AndSteel),
-        new(14_000, "Industrial town", AndSteel),
-        new(MostPeople, "Industrial town", AndSteel)
+        new(200, "Village", 800, OnlyFood),
+        new(300, "Village", 800, OnlyFood),
+        new(450, "Village", 800, AndLumber),
+        new(700, "Village", 800, AndLumber),
+        new(1000, "Town", 1000, AndBricks),
+        new(1500, "Town", 1000, AndBricks),
+        new(2200, "Town", 1000, AndBricks),
+        new(3300, "Town", 1000, AndBricks),
+        new(5000, "Industrial town", 1400, AndSteel),
+        new(7000, "Industrial town", 1400, AndSteel),
+        new(10_000, "Industrial town", 1400, AndSteel),
+        new(14_000, "Industrial town", 1400, AndSteel),
+        new(MostPeople, "Industrial town", 1400, AndSteel)
     ];
     // The first entry is the start and no checkpoint.
     public static int Checkpoints => Stages.Length - 1;
+
+    // People in a full field, see CityFields.cs. The last field that the city has begun fills while it grows.
+    public const int InField = 200;
+    public static int FieldsOf(CityState city) => (int)((city.People + InField * 1000L - 1) / (InField * 1000L));
+    // Fields that the city has at its next checkpoint, or at its largest size.
+    public static int FieldsNext(CityState city) => (NextPeople(city) + InField - 1) / InField;
 
     // Tonnes of all goods together that so many people need in a day. Between two entries it follows a straight line.
     private static readonly (int People, int Tonnes)[] Needs = [(200, 15), (1000, 50), (5000, 200), (MostPeople, 500)];

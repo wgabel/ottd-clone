@@ -32,7 +32,7 @@ The owner approved this order on 2026-12-29. **Each step still needs its own app
 | --- | --- | --- |
 | 1 | Energy, storages, a growing city, steam engines | In the game, see [sprint 4](ROADMAP.md#sprint-4) |
 | 2 | Power plants, diesel and electric locomotives, supplies, more industry | Not described yet |
-| 3 | Land of the city, districts | Not described yet |
+| 3 | Land of the city, districts | [Begun](GAME_DESIGN.md#land-of-the-city), only as a look. The rest is not described yet |
 | 4 | [Rifts](GAME_DESIGN.md#rifts) again, with exotic fuel | Not described yet |
 
 Cards returned on 2026-12-30 with [twelve checkpoints](GAME_DESIGN.md#checkpoints-and-cards) of the city.
@@ -113,6 +113,8 @@ Tried in the lab:
 - All needs together were 1,250 t a day for 100,000 people. In the lab the city needed 40 power a day at 1,000 people times (people / 1,000) to the power of 0.75.
 
 ## Step 3: land of the city
+
+**Partly built on 2026-12-30** as the [land of the city](GAME_DESIGN.md#land-of-the-city): small fields, districts and parks, without any effect on goods or track. It replaces the numbers of the lab for fields.
 
 Decided by the owner:
 

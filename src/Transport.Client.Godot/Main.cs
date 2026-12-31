@@ -379,9 +379,10 @@ public partial class Main : Node3D
         plan.Visible = Plan;
         picture.GlowEnabled = Lens.Soft && !Plan;
         places.Display(railway, inspector.Actor, inspector.Yard);
+        FieldLines.Display(railway.Industry.City, game.CityFields);
         if (Plan) plan.Display(camera, railway, trains, fraction, showRails, models, inspector);
         TellGrowth();
-        inspector.Display(railway, trains, paused);
+        inspector.Display(railway, game.CityFields, trains, paused);
         mark.Display(camera, railway, inspector.Pointed);
         pausePanel.Visible = paused && workshop == null;
         var size = GetViewport().GetVisibleRect().Size;
@@ -427,7 +428,7 @@ public partial class Main : Node3D
         if (!ReferenceEquals(before.Game, game) || before.Stage == stage) return;
         var (last, now) = (City.Stages[before.Stage], City.Stages[stage]);
         string more = string.Join(" and ", now.Needs.Where(n => last.Needs.All(o => o.Resource != n.Resource)).Select(n => n.Resource.Name()));
-        Tell($"{now.People:N0} people! {(now.Title == last.Title ? $"Checkpoint {stage} of {City.Checkpoints}" : $"The city is now a {now.Title.ToLowerInvariant()}")}{(more == "" ? "" : $". It needs {more} too")}");
+        Tell($"{now.People:N0} people! {(now.Title == last.Title ? $"Checkpoint {stage} of {City.Checkpoints}" : $"The city is now a {now.Title.ToLowerInvariant()}")}{(more == "" ? "" : $". It needs {more} too")}{(now.Reach == last.Reach ? "" : $". It takes goods from storages within {now.Reach:N0} m now")}");
     }
 
     // How many cards the player had to choose at the last look, and whether the window for it still has to open.
@@ -1267,7 +1268,7 @@ public partial class Main : Node3D
 
     // What places put on the land. It changes only when one of them grows or disappears.
     private (Relief? Land, Place[] Places, Surroundings Result) around = (null, [], Surroundings.None);
-    // Old roads never change, so the ground is only painted again for another game.
+    // Roads never change, so the ground is only painted again for another game.
     private (Session? Game, ImmutableArray<RoadPiece> Pieces) roads = (null, []);
     private readonly System.Collections.Generic.Dictionary<Place, Plot[]> plots = [];
     private Surroundings Around
@@ -1275,7 +1276,7 @@ public partial class Main : Node3D
         get
         {
             Place[] now = [.. railway.Industry.Actors.Select(a => new Place(a.Kind.ToString(), a.Id, a.X, a.Y, railway.Industry.SizeOf(a), railway.Industry.GroundOf(a)))];
-            if (!ReferenceEquals(roads.Game, game)) (roads, around.Land) = ((game, OldRoads.Pieces(game.Roads)), null);
+            if (!ReferenceEquals(roads.Game, game)) (roads, around.Land) = ((game, OldRoads.Pieces(game.Roads, game.CityFields?.Roads)), null);
             if (!ReferenceEquals(around.Land, Land) || !around.Places.SequenceEqual(now)) 
             {
                 if (around.Land?.Natural != Land.Natural || plots.Count > 1000) plots.Clear();

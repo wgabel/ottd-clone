@@ -79,6 +79,10 @@ internal static class Ink
     public static void RegionFrame(Vector3 cornerAndPitch) => land.SetShaderParameter("region_frame", cornerAndPitch);
     public static void RegionTiles(Texture2D tiles) => land.SetShaderParameter("region_tiles", tiles);
     public static void RegionCells(Texture2D cells) => land.SetShaderParameter("region_cells", cells);
+    // The same for the fields of the city, see FieldLines.cs.
+    public static void FieldFrame(Vector3 cornerAndPitch) => land.SetShaderParameter("field_frame", cornerAndPitch);
+    public static void FieldTiles(Texture2D tiles) => land.SetShaderParameter("field_tiles", tiles);
+    public static void FieldCells(Texture2D cells) => land.SetShaderParameter("field_cells", cells);
 
     // Draws the plain so many metres farther away, behind land that lies below it.
     // With perspective it is as many times as far away instead, metres is where the haze closes, and middle is how far away the

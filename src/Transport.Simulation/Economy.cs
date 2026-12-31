@@ -11,7 +11,9 @@ public sealed partial class Railway
 {
     // Parts of one unit of energy, which is a tonne of coal.
     private const long Unit = Industry.Tonne;
-    public const int StoragePrice = 200, StorageHolds = 1000, StorageRange = 800;
+    public const int StoragePrice = 200, StorageHolds = 1000;
+    // Metres from the middle of the city within which it takes goods out of storages. It grows when the city becomes a town and an industrial town.
+    public int StorageRange => City.Stages[Industry.City?.Stage ?? 0].Reach;
     // Tenths of energy that a kilometre of track uses in a day.
     public const int TrackTenths = 2;
     // Track may lie this far from the land for nothing. Every further metre makes it count as so many percent more track.
@@ -29,7 +31,9 @@ public sealed partial class Railway
     public IEnumerable<Yard> Storages => Yards.Where(y => PlaceOf(y) == null);
 
     // Whether the city takes goods from a storage.
-    public bool InRange(Yard yard) => Industry.CityPlace is { } city && double.Hypot(yard.X - city.X, yard.Y - city.Y) <= yard.Reach;
+    public bool InRange(Yard yard) => Industry.CityPlace is { } city && double.Hypot(yard.X - city.X, yard.Y - city.Y) <= ReachOf(yard);
+    // Cards add to the reach of the city.
+    public int ReachOf(Yard yard) => StorageRange + FartherRange * yard.Farther;
 
     // Whole tonnes at a yard. On the ground of a place this is what lies there.
     public ImmutableArray<int> GoodsAt(Yard yard) => [.. (PlaceOf(yard)?.Stock ?? yard.Stock).Select(parts => (int)(parts / Industry.Tonne))];

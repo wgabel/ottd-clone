@@ -25,7 +25,8 @@ public enum PlaceWork { Working, Full, Missing }
 public sealed record CityState(long People, long Top, int Stage, ImmutableArray<long> Cover);
 
 // A checkpoint of the city. Percent are shares of all the goods that people need.
-public sealed record CityStage(int People, string Title, ImmutableArray<(Resource Resource, int Percent)> Needs);
+// Reach is how many metres from its middle it takes goods out of storages.
+public sealed record CityStage(int People, string Title, int Reach, ImmutableArray<(Resource Resource, int Percent)> Needs);
 
 public sealed record IndustryState(ImmutableArray<ActorState> Actors, CityState? City);
 

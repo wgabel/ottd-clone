@@ -13,9 +13,8 @@ namespace Transport.Simulation;
 // long side and the rest is for track. Which tracks it serves follows from the map, see RailMap.YardTracks.
 public sealed record Yard(int Id, double X, double Y, double Angle, long HeightMm, ImmutableArray<long> Stock, int Bigger = 0, int Farther = 0)
 {
-    // Tonnes of every good that a storage holds, and the metres from the middle of the city within which the city takes them.
+    // Tonnes of every good that a storage holds. Railway.ReachOf tells how far from the city it may lie.
     [JsonIgnore] public int Capacity => Railway.StorageHolds + Railway.BiggerHolds * Bigger;
-    [JsonIgnore] public int Reach => Railway.StorageRange + Railway.FartherRange * Farther;
 
     // Metres. Three tracks fit beside each other.
     public const int Length = 80, Width = 45;
