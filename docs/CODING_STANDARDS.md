@@ -25,6 +25,15 @@ They apply to new and changed code. Leave code that you do not touch as it is, u
 13. **Lines have at most 160 characters.** Comments say why, not what.
 14. **No unused code.** Remove it instead of commenting it out. The history keeps it.
 
+## Review of responsibilities
+
+The owner approved this on 2026-12-31. The build cannot see whether a class has two jobs, so whoever writes the code reviews it before every pull request that adds a class or gives one a new job. A plan is reviewed the same way before the owner sees it.
+
+1. Say in one sentence without "and" what the class does.
+2. List everything that it knows about.
+3. If something there belongs to another system, move it before you push.
+4. Put the class, its job and what it knows about into a table in the pull request, so that the owner can judge it without reading code.
+
 ## Refactoring
 
 - A refactoring never changes how the game behaves. Changes of behavior need [approval](../AGENTS.md#approval-before-implementation) and a pull request of their own.

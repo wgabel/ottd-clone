@@ -20,10 +20,19 @@ Each part becomes a class of its own in the Godot client. `Main` creates them, c
 | `CityLook` | Plans how the city looks as it grows | The game, `ShownRoads` | `Planned`, `growing` |
 | `ShownRoads` | Holds the roads that can be seen | The game | `roads` |
 | `ShownPlaces` | Gathers what stands on the land | The game, the land in the picture, `ShownRoads`, `CityLook` | `Around`, `plots` |
-| `WorldView` | Places the camera and turns pixels into places | `ShownLand`, the highest and lowest land from `SceneryTiles` | `zoom`, `yaw`, `lean`, `focus`, `perspective`, the plan view, `PositionCamera`, `ZoomAt`, `Turn`, `Ground`, `Sight` |
-| `TrackLaying` | Previews and lays track of every shape | `Railway` to read, `Apply`, `BuildOverlay` | `anchor`, `corner`, `raised`, `laying`, `twice`, `snapping`, `following` and all previews of track |
-| `Builder` | Holds the tool of the player and passes clicks to it | `TrackLaying`, `WorldView`, `Railway` to read, `Apply`, `BuildOverlay` | `tool`, `cut`, `stroke`, `brush`, `paths`, `BuildInput`, `Take`, `PutDown` and the other tools |
-| `GameFiles` | Asks for a file, saves the game and writes reports | The game, `Notices` | `files`, `AskForFile`, `SaveGame`, `WriteReport` |
+| `WorldCamera` | Places the camera | `ShownLand`, the highest and lowest land from `SceneryTiles` | `zoom`, `yaw`, `lean`, `focus`, `perspective`, `PositionCamera`, `ZoomAt`, `Turn` |
+| `Pointing` | Finds what is under a point on the screen | `WorldCamera`, `ShownLand`, track | `Ground`, `Sight`, `OnLand`, `OnRails`, `GroundPoint` |
+| `PlanSwitch` | Moves between the usual view and the plan view | `WorldCamera` | `planned`, `swing`, `perspectiveLater`, `TogglePlan`, `Swing` |
+| `TrackPiece` | Remembers the piece of track that was begun | Nothing | `anchor`, `corner`, `raised`, `laying`, `twice`, `snapping`, `following` |
+| `TrackPreview` | Shows how a piece would lie | `TrackPiece`, `Railway` to read, `BuildOverlay` | All previews of track |
+| `TrackOrders` | Turns clicks into orders for track | `TrackPiece`, `Railway` to read, `Apply` | `ClickTrack` |
+| `ToolHand` | Holds the tool of the player | The tools | `tool`, `BuildInput`, `Take`, `PutDown` |
+| `SignalTool`, `DepotTool`, `YardTool`, `RemovalTool`, `BrushTool` | Each is one tool: what it shows and what a click does | `Railway` to read, `Apply`, `BuildOverlay` | `paths`, `cut`, `stroke`, `brush` and the methods of each tool |
+| `FileWindow` | Asks the player for a file | Nothing | `files`, `AskForFile` |
+| `GameStore` | Keeps games in files | The game, `Notices` | `SaveGame` and the reading in `ReadGame` |
+| `ReportWriter` | Writes a report about a problem | The game, `ErrorLog`, what the player sees | `WriteReport` |
+
+The owner approved on 2026-12-31 that no class mixes jobs. The first version of this table had `WorldView`, `TrackLaying`, `Builder` and `GameFiles`, which did.
 
 `Main` keeps the current game, `Assemble`, `Refresh`, `_Process`, the order in which input is offered, cards and the options of the picture. It should end at about 500 lines, which is an estimate.
 
@@ -34,9 +43,11 @@ Each part becomes a class of its own in the Godot client. `Main` creates them, c
 - No new class knows `Main` or another tool window. What they need comes in through the constructor or a method.
 - The game changes when another one is opened, so classes ask for it each time and never keep a `Railway`.
 - Only `Apply` in `Main` sends orders. It still calls `Session.Apply`.
-- `WorldView` raises `Moved` when the camera was placed. `Main` tells the scenery, the models and the builder, in the order of today.
-- `Builder.Renew()` replaces the 20 places that touch `lastCursor`. It says that the preview has to be drawn again.
+- `WorldCamera` raises `Moved` when the camera was placed. `Main` tells the scenery, the models and the builder, in the order of today.
+- `ToolHand.Renew()` replaces the 20 places that touch `lastCursor`. It says that the preview has to be drawn again.
 - There are no interfaces and no framework for passing dependencies. Each class has only one version, so they would add text and no use.
+
+**Proposal, not approved yet:** the tools are an exception to the last point. There are several of them, and `Main` asks in many places which one the player holds. With one common interface, `ToolHand` passes the pointer and clicks to whichever tool it holds, and a new tool is a new class. This is the pattern called strategy.
 
 ## Steps
 
@@ -44,10 +55,10 @@ Each step is one pull request that builds and leaves a working game. They go fro
 
 1. **Time, messages and one rule.** Add `Playback` and `Notices`. Add `Railway.FreeEnds`, the open ends of track without a depot, which `Main.cs` works out in two places today. Print them in the CLI with `depot ends`, because each query needs one there.
 2. **The land, roads, the city and places.** Add `ShownLand`, `ShownRoads`, `CityLook` with the worker that plans the next look of the city, and `ShownPlaces`. The first version had all of this in `ShownLand`. The owner rejected that on 2026-12-31, because the land must not control actors.
-3. **The camera.** Add `WorldView`. This is the riskiest step for the picture, because the plan view, perspective and shadows depend on each other.
-4. **Track.** Add `TrackLaying`, still called from `Main`.
-5. **The other tools.** Add `Builder` with signals, depots, freight yards, removal and the brushes for land. This is the riskiest step for input.
-6. **Files.** Add `GameFiles`. Update the numbers in [the coding standards](../../CODING_STANDARDS.md) and the list of files in AGENTS.md.
+3. **The camera.** Add `WorldCamera`, `Pointing` and `PlanSwitch`. This is the riskiest step for the picture, because the plan view, perspective and shadows depend on each other.
+4. **Track.** Add `TrackPiece`, `TrackPreview` and `TrackOrders`, still called from `Main`.
+5. **The other tools.** Add `ToolHand` and one class for each tool. This is the riskiest step for input.
+6. **Files.** Add `FileWindow`, `GameStore` and `ReportWriter`. Update the numbers in [the coding standards](../../CODING_STANDARDS.md) and the list of files in AGENTS.md.
 
 Code is moved first and only then made simpler, in separate commits. That way a reviewer can see that a move changed nothing.
 

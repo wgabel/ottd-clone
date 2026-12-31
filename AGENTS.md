@@ -61,7 +61,7 @@ This applies to every agent and to changes of existing gameplay behavior. Fixes 
 
 ## Finish with a pull request
 
-Whenever you change something on a branch, finish the work by pushing it and opening a pull request to `main` that is ready for review. If one is already open for the branch, update it. State what changed, how it was checked and what is not finished. The owner decides when to merge.
+Whenever you change something on a branch, finish the work by pushing it and opening a pull request to `main` that is ready for review. If one is already open for the branch, update it. State what changed, how it was checked and what is not finished. Include the table from the [review of responsibilities](docs/CODING_STANDARDS.md#review-of-responsibilities) if classes changed their jobs. The owner decides when to merge.
 
 ## Mandatory CLI parity
 
