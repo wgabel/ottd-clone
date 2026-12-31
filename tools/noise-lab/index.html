@@ -17,6 +17,8 @@ button:hover,select:hover{border-color:var(--soft)}button:disabled{opacity:.35;c
 #name{background:var(--bg);border:1px solid var(--line);border-radius:5px;height:36px;padding:0 10px;width:170px}
 #add{background:var(--hot);border-color:var(--hot);color:#1b0b05;font-weight:650}
 :focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+/* Selected text would be dragged instead of the canvas. Fields keep their selection. */
+body{-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-select:text;user-select:text}
 #desk{position:relative;overflow:hidden;touch-action:none;cursor:grab;background-image:radial-gradient(#3a3a37 1.2px,transparent 1.4px)}
 #desk.pull{cursor:grabbing}
 #world{position:absolute;left:0;top:0;transform-origin:0 0}
