@@ -649,7 +649,7 @@ The noise node lab is a development tool for greyscale height maps. **The game n
 
 1. **Add node**, or double-click or right-click the empty canvas, and choose a noise: Perlin as in our land, simplex, value, cells, cell edges or today's land of the [detail lab](#try-procedural-detail). Its sliders are scale, octaves, persistence, lacunarity and seed. **Drag its preview** to see other samples.
 2. Drag from a round dot to another one to connect two nodes, or click one and then the other. Drop the wire on the empty canvas to add a node there. Click a wire to remove it.
-3. **Operations** change one noise: ABS, invert, multiply by a number, add a number or power.
+3. **Operations** change one noise: ABS, invert, multiply by a number, add a number, power or **Cut below**, which gives everything lower than one value another value.
 4. **Combine** joins two: add, subtract, multiply, keep the higher or lower one, difference or mix. **Bend** reads the first noise at places that the second one moves.
 5. What leads to **Final noise** is the result. Black is always its lowest and white its highest value.
 

@@ -21,9 +21,9 @@
 | Type | Inputs | Numbers in `p` |
 | --- | --- | --- |
 | `noise` | None | `kind` is `perlin`, `simplex`, `value`, `cells`, `edges` or `today`. `scale` is in metres. `ox` and `oy` say how far the noise was dragged, in metres. `today` reads only these two and `seed` |
-| `one` | The noise | `how` is `abs`, `invert`, `times`, `plus` or `power`. The last three use `by` |
+| `one` | The noise | `how` is `abs`, `invert`, `times`, `plus`, `power` or `cut`. The last four use `by`. `cut` gives everything lower than `by` the value `to`, which is 0 if it is missing |
 | `two` | A, B | `how` is `add`, `sub`, `mul`, `max`, `min`, `diff` or `mix`. `amount` is 0 for A alone and 1 for the full effect |
 | `bend` | The noise, the one that bends it | `far` is how many metres the noise is moved where the other one is 1 |
 | `out` | The noise | None |
 
-Values have no unit. In `today`, 1 is 1,000 m. A change of a formula or of this format needs a new `version` in both the lab and `NoiseGraph.cs`.
+Values have no unit. In `today`, 1 is 1,000 m. A new operation or kind of noise can be added to both without a new `version`. A change to an existing formula or to this format needs one in both the lab and `NoiseGraph.cs`.

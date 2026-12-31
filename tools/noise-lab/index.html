@@ -98,7 +98,7 @@ function engine(){
       if(p.kind=='today'){a[k]=today(p.seed,x,y)/1000;continue}
       let sum=0,high=1,w=p.scale;for(let o=0;o<p.octaves;o++){sum+=f(keys[o],x/w,y/w,o,p.seed)*high;high*=p.persistence;w/=p.lacunarity}a[k]=sum}
     return a}
-  const one={abs:v=>Math.abs(v),invert:v=>-v,times:(v,b)=>v*b,plus:(v,b)=>v+b,power:(v,b)=>Math.sign(v)*Math.abs(v)**b};
+  const one={abs:v=>Math.abs(v),invert:v=>-v,times:(v,b)=>v*b,plus:(v,b)=>v+b,power:(v,b)=>Math.sign(v)*Math.abs(v)**b,cut:(v,b,to)=>v<b?to:v};
   const two={add:(a,b)=>a+b,sub:(a,b)=>a-b,mul:(a,b)=>a*b,max:Math.max,min:Math.min,diff:(a,b)=>Math.abs(a-b),mix:(a,b)=>b};
   // What was worked out before, the oldest first. Goes away when it takes more than 256 MB.
   const kept=new Map();let bytes=0;
@@ -110,7 +110,7 @@ function engine(){
     const name=n=>{if(!n)return'';let t=names.get(n.id);if(!t)names.set(n.id,t=JSON.stringify([n.type,n.p,n.in.map(i=>name(all.get(i)))]));return t};
     const run=(n,at)=>keep(at.key+name(n),()=>{const[a,b]=n.in.map(i=>all.get(i)),p=n.p,zero=()=>new Float32Array(at.x.length);
       if(n.type=='noise')return noise(p,at);
-      if(n.type=='one'){if(!a)return zero();const f=one[p.how];return run(a,at).map(v=>f(v,p.by))}
+      if(n.type=='one'){if(!a)return zero();const f=one[p.how];return run(a,at).map(v=>f(v,p.by,p.to))}
       if(n.type=='two'){if(!a||!b)return a||b?run(a||b,at).slice():zero();const u=run(a,at),v=run(b,at),f=two[p.how];return u.map((x,i)=>x+(f(x,v[i])-x)*p.amount)}
       if(n.type=='bend'){if(!a)return zero();if(!b)return run(a,at).slice();
         // The second noise moves the places where the first one is read. Another sample of it moves them the other way.
@@ -155,11 +155,11 @@ function engine(){
 const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),copy=o=>JSON.parse(JSON.stringify(o));
 const WIDE=8192,kinds={perlin:'Perlin',simplex:'Simplex',value:'Value',cells:'Cells (Worley)',edges:'Cell edges (Worley)',today:"Today's land"};
 // How long the slider is, and the value it starts with.
-const one={abs:['ABS'],invert:['Invert (× −1)'],times:['Multiply by number',-5,5,2],plus:['Add number',-1,1,.2],power:['Power',.1,6,2]};
+const one={abs:['ABS'],invert:['Invert (× −1)'],times:['Multiply by number',-5,5,2],plus:['Add number',-1,1,.2],power:['Power',.1,6,2],cut:['Cut below',-1,1,0]};
 const two={add:'Add',sub:'Subtract (A − B)',mul:'Multiply',max:'Keep higher',min:'Keep lower',diff:'Difference',mix:'Mix'};
 const ports={noise:[],one:['Noise'],two:['A','B'],bend:['Noise','Bent by'],out:['Noise']};
 let next=1;
-const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0},two:{how:'add',amount:1},bend:{far:600},out:{}};
+const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600},out:{}};
 const node=(type,x,y,p={},links=[])=>({id:next++,type,x,y,res:type=='out'?512:256,p:{...plain[type],...p},in:ports[type].map((_,i)=>links[i]??null)});
 function first(){const a=node('noise',0,0),b=node('one',330,0,{},[a.id]),c=node('one',660,0,{how:'invert'},[b.id]),d=node('noise',660,440,{kind:'simplex',scale:700,seed:5}),e=node('two',990,150,{amount:.3},[c.id,d.id]);const f=node('out',1320,60,{},[e.id]);return{name:'My noise',nodes:[a,b,c,d,e,f],pins:[f.id,null]}}
 const sizes=[256,512,1024,2048];
@@ -174,7 +174,7 @@ function clean(r){
   const old=r.nodes.slice(0,80),nodes=old.map(o=>{if(!has(plain,o?.type))throw Error('A node has an unknown type');
     const n=node(o.type,num(o.x,0,-1e5,1e5),num(o.y,0,-1e5,1e5)),p=o.p??{},q=n.p;if(sizes.includes(o.res))n.res=o.res;ids.set(o.id,n.id);
     if(o.type=='noise'){if(!has(kinds,p.kind))throw Error('A node has an unknown kind of noise');q.kind=p.kind;q.scale=num(p.scale,2000,1,1e6);q.octaves=Math.round(num(p.octaves,1,1,10));q.persistence=num(p.persistence,.5,0,2);q.lacunarity=num(p.lacunarity,2,1,8);q.seed=Math.round(num(p.seed,777,0,4294967295));q.ox=num(p.ox,0,-1e7,1e7);q.oy=num(p.oy,0,-1e7,1e7)}
-    if(o.type=='one'){if(has(one,p.how))q.how=p.how;q.by=num(p.by,one[q.how][3]??0,-1000,1000)}
+    if(o.type=='one'){if(has(one,p.how))q.how=p.how;q.by=num(p.by,one[q.how][3]??0,-1000,1000);q.to=num(p.to,0,-1000,1000)}
     if(o.type=='two'){if(has(two,p.how))q.how=p.how;q.amount=num(p.amount,1,-100,100)}
     if(o.type=='bend')q.far=num(p.far,600,-1e5,1e5);
     return n});
@@ -227,7 +227,7 @@ const limits={scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],se
 function controls(n){const p=n.p,once=p.octaves<2;
   if(n.type=='noise')return pick(n,'kind',kinds,'Kind of noise')+(p.kind=='today'?'':slide(n,'scale','Scale (m)',50,20000,1,{log:1,tip:'How wide the shapes are, in metres'})+slide(n,'octaves','Octaves',1,10,1,{tip:'How many copies of the noise are added, each finer than the last'})+
     slide(n,'persistence','Persistence',0,1,.01,{off:once,tip:'How strong each octave is, as a share of the one before. Needs two octaves'})+slide(n,'lacunarity','Lacunarity',1,4,.01,{off:once,tip:'How many times finer each octave is. Needs two octaves'}))+slide(n,'seed','Seed',0,1000,1);
-  if(n.type=='one')return pick(n,'how',one,'Operation')+(one[p.how].length>1?slide(n,'by','Number',one[p.how][1],one[p.how][2],.01):'');
+  if(n.type=='one')return pick(n,'how',one,'Operation')+(one[p.how].length>1?slide(n,'by',p.how=='cut'?'Below':'Number',one[p.how][1],one[p.how][2],.01):'')+(p.how=='cut'?slide(n,'to','Becomes',-1,1,.01,{tip:'The value that everything lower gets'}):'');
   if(n.type=='two')return pick(n,'how',two,'How A and B are combined')+slide(n,'amount','Amount',0,1,.01,{tip:'0 leaves A as it is'});
   if(n.type=='bend')return slide(n,'far','Distance',0,3000,10,{tip:'How far the noise is moved where the other one is 1, in metres'});
   return''}

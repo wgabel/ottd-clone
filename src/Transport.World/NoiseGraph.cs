@@ -79,7 +79,7 @@ public sealed class NoiseGraph
                     return Source.Of(Text("kind"), p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("octaves").GetInt32(), 1, MostOctaves),
                         new(Number("scale"), Number("persistence"), Number("lacunarity"), Number("ox"), Number("oy")));
                 case "one":
-                    return new Changed(Input(node, 0), Change(Text("how"), Number("by")));
+                    return new Changed(Input(node, 0), Change(Text("how"), Number("by"), p.TryGetProperty("to", out var to) ? to.GetDouble() : 0));
                 case "two":
                     var (a, b) = (Input(node, 0), Input(node, 1));
                     return a == null || b == null ? new Changed(a ?? b, v => v) : new Joined(a, b, Join(Text("how")), Number("amount"));
@@ -91,7 +91,7 @@ public sealed class NoiseGraph
         }
     }
 
-    private static Func<double, double> Change(string how, double by) => how switch
+    private static Func<double, double> Change(string how, double by, double to) => how switch
     {
         "abs" => Math.Abs,
         "invert" => v => -v,
@@ -99,6 +99,7 @@ public sealed class NoiseGraph
         "plus" => v => v + by,
         // Keeps the sign, so that values below 0 have powers too.
         "power" => v => Math.Sign(v) * Math.Pow(Math.Abs(v), by),
+        "cut" => v => v < by ? to : v,
         _ => throw new InvalidDataException($"This noise has an unknown operation, {how}.")
     };
 
