@@ -47,7 +47,7 @@ svg{position:absolute;overflow:visible;left:0;top:0;width:1px;height:1px}
 .f input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:4px;height:26px;padding:0 4px;width:100%;appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button{display:none}
 input[type=range]{accent-color:var(--hot);width:100%;height:24px;margin:0;cursor:pointer}.in>select{width:100%;min-height:32px;padding:0 6px}
 #say{margin:0;padding:6px 16px;background:var(--panel);color:var(--soft);font-size:14px}
-#menu{position:fixed;z-index:5;background:var(--panel);border:1px solid var(--soft);border-radius:8px;padding:10px;width:300px;display:grid;gap:4px 6px;grid-template-columns:1fr 1fr}#menu[hidden]{display:none}
+#menu{position:fixed;z-index:5;background:var(--panel);border:1px solid var(--soft);border-radius:8px;padding:10px;width:min(560px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;display:grid;gap:4px 6px;grid-template-columns:1fr 1fr 1fr}#menu[hidden]{display:none}
 #menu b{grid-column:1/-1;font-size:14px;color:var(--soft);font-weight:400;margin-top:4px}#menu button{text-align:left;min-height:34px;padding:0 9px}
 @media(max-width:700px){body{grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr)}#pins{width:auto;grid-template:auto/1fr 1fr;border:0}}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;width:min(620px,92vw);padding:18px}
@@ -102,8 +102,12 @@ function engine(){
       if(p.kind=='today'){a[k]=today(p.seed,x,y)/1000;continue}
       let sum=0,high=1,w=p.scale;for(let o=0;o<p.octaves;o++){sum+=f(keys[o],x/w,y/w,o,p.seed)*high;high*=p.persistence;w/=p.lacunarity}a[k]=sum}
     return a}
-  const one={abs:v=>Math.abs(v),invert:v=>-v,times:(v,b)=>v*b,plus:(v,b)=>v+b,power:(v,b)=>Math.sign(v)*Math.abs(v)**b,cut:(v,b,to)=>v<b?to:v,step:(v,from,to)=>from==to?+(v>=from):step((v-from)/(to-from)),share:(v,level)=>Math.max(0,v-level)};
-  const two={add:(a,b)=>a+b,sub:(a,b)=>a-b,mul:(a,b)=>a*b,max:Math.max,min:Math.min,diff:(a,b)=>Math.abs(a-b),mix:(a,b)=>b};
+  const one={abs:v=>Math.abs(v),invert:v=>-v,times:(v,b)=>v*b,plus:(v,b)=>v+b,power:(v,b)=>Math.sign(v)*Math.abs(v)**b,cut:(v,b,to)=>v<b?to:v,step:(v,from,to)=>from==to?+(v>=from):step((v-from)/(to-from)),share:(v,level)=>Math.max(0,v-level),
+    root:v=>Math.sign(v)*Math.sqrt(Math.abs(v)),sine:(v,b)=>Math.sin(2*Math.PI*v*b),exp:(v,b)=>Math.exp(v*b),over:(v,b)=>b/v,floor:(v,b)=>Math.floor(v/b)*b,rest:(v,b)=>v-Math.floor(v/b)*b};
+  const two={add:(a,b)=>a+b,sub:(a,b)=>a-b,mul:(a,b)=>a*b,max:Math.max,min:Math.min,diff:(a,b)=>Math.abs(a-b),mix:(a,b)=>b,
+    div:(a,b)=>a/b,pow:(a,b)=>Math.sign(a)*Math.abs(a)**b,rest:(a,b)=>a-Math.floor(a/b)*b,hypot:(a,b)=>Math.sqrt(a*a+b*b)};
+  // Dividing by 0 and numbers too large to keep give 0.
+  const safe=v=>Math.abs(v)<3e38?v:0;
   // The value that so many percent of the map lie below. It is always measured on the same points of the whole map, 64 m apart, so that it does not
   // change with the resolution of a node.
   const lowest=(a,percent)=>{const all=a.slice().sort(),at=Math.min(1,Math.max(0,percent/100))*(all.length-1),i=Math.floor(at);return all[i]+((all[i+1]??all[i])-all[i])*(at-i)};
@@ -117,8 +121,8 @@ function engine(){
     const name=n=>{if(!n)return'';let t=names.get(n.id);if(!t){const own=JSON.stringify([n.type,n.p,n.in.map(i=>name(all.get(i)))]);if(!(t=short.get(own)))short.set(own,t='#'+short.size);names.set(n.id,t)}return t};
     const run=(n,at)=>keep(at.key+name(n),()=>{const[a,b]=n.in.map(i=>all.get(i)),p=n.p,zero=()=>new Float32Array(at.x.length);
       if(n.type=='noise')return noise(p,at);
-      if(n.type=='one'){if(!a)return zero();const f=one[p.how],by=p.how=='share'?lowest(run(a,square(128)),p.by):p.by;return run(a,at).map(v=>f(v,by,p.to))}
-      if(n.type=='two'){if(!a||!b)return a||b?run(a||b,at).slice():zero();const u=run(a,at),v=run(b,at),f=two[p.how];return u.map((x,i)=>x+(f(x,v[i])-x)*p.amount)}
+      if(n.type=='one'){if(!a)return zero();const f=one[p.how],by=p.how=='share'?lowest(run(a,square(128)),p.by):p.by;return run(a,at).map(v=>safe(f(v,by,p.to)))}
+      if(n.type=='two'){if(!a||!b)return a||b?run(a||b,at).slice():zero();const u=run(a,at),v=run(b,at),f=two[p.how];return u.map((x,i)=>safe(x+(f(x,v[i])-x)*p.amount))}
       if(n.type=='bend'){if(!a)return zero();if(!b)return run(a,at).slice();
         // The second noise moves the places where the first one is read. Another sample of it moves them the other way.
         const else_={x:at.x.map(v=>v+71317),y:at.y.map(v=>v-43891),key:at.key+'+'},u=run(b,at),v=run(b,else_);
@@ -162,8 +166,9 @@ function engine(){
 const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),copy=o=>JSON.parse(JSON.stringify(o));
 const WIDE=8192,kinds={perlin:'Perlin',simplex:'Simplex',value:'Value',cells:'Cells (Worley)',edges:'Cell edges (Worley)',today:"Today's land"};
 // How long the slider is, and the value it starts with.
-const one={abs:['ABS'],invert:['Invert (× −1)'],times:['Multiply by number',-5,5,2],plus:['Add number',-1,1,.2],power:['Power',.1,6,2],cut:['Cut below',-1,1,0],step:['Smooth step',-1,1,0,.5],share:['Lowest share',0,100,5]};
-const two={add:'Add',sub:'Subtract (A − B)',mul:'Multiply',max:'Keep higher',min:'Keep lower',diff:'Difference',mix:'Mix'};
+const one={abs:['ABS'],invert:['Invert (× −1)'],times:['Multiply by number',-5,5,2],plus:['Add number',-1,1,.2],power:['Power',.1,6,2],cut:['Cut below',-1,1,0],step:['Smooth step',-1,1,0,.5],share:['Lowest share',0,100,5],
+  root:['Square root'],sine:['Sine',.1,20,2],exp:['Exponential',-10,10,2],over:['Number ÷ noise',-1,1,.1],floor:['Round down to steps',.01,1,.1],rest:['Remainder',.01,1,.1]};
+const two={add:'Add',sub:'Subtract (A − B)',mul:'Multiply',max:'Keep higher',min:'Keep lower',diff:'Difference',mix:'Mix',div:'Divide (A ÷ B)',pow:'Power (A to the B)',rest:'Remainder of A ÷ B',hypot:'Length √(A² + B²)'};
 const ports={noise:[],one:['Noise'],two:['A','B'],bend:['Noise','Bent by'],out:['Noise']};
 let next=1;
 const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600},out:{}};
@@ -244,13 +249,13 @@ const limits={scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],se
 function controls(n){const p=n.p,once=p.octaves<2;
   if(n.type=='noise')return pick(n,'kind',kinds,'Kind of noise')+(p.kind=='today'?'':slide(n,'scale','Scale (m)',50,20000,1,{log:1,tip:'How wide the shapes are, in metres'})+slide(n,'octaves','Octaves',1,10,1,{tip:'How many copies of the noise are added, each finer than the last'})+
     slide(n,'persistence','Persistence',0,1,.01,{off:once,tip:'How strong each octave is, as a share of the one before. Needs two octaves'})+slide(n,'lacunarity','Lacunarity',1,4,.01,{off:once,tip:'How many times finer each octave is. Needs two octaves'}))+slide(n,'seed','Seed',0,1000,1);
-  if(n.type=='one')return pick(n,'how',one,'Operation')+(one[p.how].length>1?slide(n,'by',{cut:'Below',step:'From',share:'Percent'}[p.how]??'Number',one[p.how][1],one[p.how][2],p.how=='share'?.5:.01,p.how=='step'?{tip:'Becomes 0 here'}:p.how=='share'?{tip:'So much of the map becomes 0, the lowest places first'}:{}):'')+(p.how=='cut'?slide(n,'to','Becomes',-1,1,.01,{tip:'The value that everything lower gets'}):p.how=='step'?slide(n,'to','To',-1,1,.01,{tip:'Becomes 1 here'}):'');
+  if(n.type=='one')return pick(n,'how',one,'Operation')+(one[p.how].length>1?slide(n,'by',{cut:'Below',step:'From',share:'Percent',sine:'Waves',floor:'Step',rest:'Divide by'}[p.how]??'Number',one[p.how][1],one[p.how][2],p.how=='share'?.5:.01,p.how=='step'?{tip:'Becomes 0 here'}:p.how=='share'?{tip:'So much of the map becomes 0, the lowest places first'}:{}):'')+(p.how=='cut'?slide(n,'to','Becomes',-1,1,.01,{tip:'The value that everything lower gets'}):p.how=='step'?slide(n,'to','To',-1,1,.01,{tip:'Becomes 1 here'}):'');
   if(n.type=='two')return pick(n,'how',two,'How A and B are combined')+slide(n,'amount','Amount',0,1,.01,{tip:'0 leaves A as it is'});
   if(n.type=='bend')return slide(n,'far','Distance',0,3000,10,{tip:'How far the noise is moved where the other one is 1, in metres'});
   return''}
 const title=n=>({noise:'Noise',one:'Operation',two:'Combine',bend:'Bend',out:'Final noise'})[n.type];
 function show(){$('name').value=state.name;const focus=document.activeElement?.id;
-  $('nodes').innerHTML=state.nodes.map(n=>`<div class="node ${n.type}${sel==n.id?' sel':''}${state.pins.includes(n.id)?' pin'+state.pins.indexOf(n.id):''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px"><div class="top"><span>${title(n)}</span>${n.type=='out'?'':`<button data-a="twin" title="Copy this node" aria-label="Copy this node">${icon.twin}</button><button data-a="out" title="Delete this node" aria-label="Delete this node">${icon.out}</button>`}${[0,1].map(i=>`<button data-pin="${i}" aria-pressed="${state.pins[i]==n.id}" title="Show in square ${i+1} of the inspector" aria-label="Pin to square ${i+1}">${icon.pin}${i+1}</button>`).join('')}</div>
+  $('nodes').innerHTML=state.nodes.map(n=>`<div class="node ${n.type}${sel==n.id?' sel':''}${state.pins.includes(n.id)?' pin'+state.pins.indexOf(n.id):''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px"><div class="top"><span>${n.type=='one'||n.type=='two'?label(n):title(n)}</span>${n.type=='out'?'':`<button data-a="twin" title="Copy this node" aria-label="Copy this node">${icon.twin}</button><button data-a="out" title="Delete this node" aria-label="Delete this node">${icon.out}</button>`}${[0,1].map(i=>`<button data-pin="${i}" aria-pressed="${state.pins[i]==n.id}" title="Show in square ${i+1} of the inspector" aria-label="Pin to square ${i+1}">${icon.pin}${i+1}</button>`).join('')}</div>
   <canvas data-pic="${n.id}" width="96" height="96"${n.type=='noise'?' class="move" aria-label="Preview. Drag to see other samples of this noise"':n.type=='out'?' class="move" aria-label="Preview. Drag to move all noise together"':''}></canvas>
   <div class="in"><div class="port o"><select data-res title="Resolution of this output" aria-label="Resolution of this output">${sizes.map(v=>`<option value="${v}"${n.res==v?' selected':''}>${v} px</option>`).join('')}</select>${n.type=='out'?'':'Out<button class="dot" data-o aria-label="Connect from here"></button>'}</div>${ports[n.type].map((t,i)=>`<div class="port i">${t}<button class="dot${n.in[i]==null?'':' full'}" data-i="${i}" aria-label="Connect to ${t}"></button></div>`).join('')}${controls(n)}</div></div>`).join('');
   if(focus)$(focus)?.focus({preventScroll:true});inspect();place();draw()}

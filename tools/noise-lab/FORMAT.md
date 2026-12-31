@@ -21,9 +21,9 @@
 | Type | Inputs | Numbers in `p` |
 | --- | --- | --- |
 | `noise` | None | `kind` is `perlin`, `simplex`, `value`, `cells`, `edges` or `today`. `scale` is in metres. `ox` and `oy` say how far the noise was dragged, in metres. `today` reads only these two and `seed` |
-| `one` | The noise | `how` is `abs`, `invert`, `times`, `plus`, `power`, `cut`, `step` or `share`. All but the first two use `by`. `cut` gives everything lower than `by` the value `to`, which is 0 if it is missing. `step` rises smoothly from 0 at `by` to 1 at `to`, and falls if `to` is lower. `share` turns the lowest `by` percent of the map into 0 and gives the rest its height above them. The map is 8,192 m wide with 0, 0 in its middle and is measured every 64 m |
-| `two` | A, B | `how` is `add`, `sub`, `mul`, `max`, `min`, `diff` or `mix`. `amount` is 0 for A alone and 1 for the full effect |
+| `one` | The noise | `how` is `abs`, `invert`, `times`, `plus`, `power`, `cut`, `step`, `share`, `root`, `sine`, `exp`, `over`, `floor` or `rest`. All but `abs`, `invert` and `root` use `by`. `cut` gives everything lower than `by` the value `to`, which is 0 if it is missing. `step` rises smoothly from 0 at `by` to 1 at `to`, and falls if `to` is lower. `share` turns the lowest `by` percent of the map into 0 and gives the rest its height above them. The map is 8,192 m wide with 0, 0 in its middle and is measured every 64 m. `sine` is sin(2π × noise × `by`), `exp` is e to the power of noise × `by`, `over` is `by` ÷ noise, `floor` rounds down to a multiple of `by` and `rest` is what that leaves |
+| `two` | A, B | `how` is `add`, `sub`, `mul`, `max`, `min`, `diff`, `mix`, `div`, `pow`, `rest` or `hypot`, which is √(A² + B²). `amount` is 0 for A alone and 1 for the full effect |
 | `bend` | The noise, the one that bends it | `far` is how many metres the noise is moved where the other one is 1 |
 | `out` | The noise | None |
 
-Values have no unit. In `today`, 1 is 1,000 m. A new operation or kind of noise can be added to both without a new `version`. A change to an existing formula or to this format needs one in both the lab and `NoiseGraph.cs`.
+Roots and powers keep the sign of the noise. Dividing by 0 gives 0. Values have no unit. In `today`, 1 is 1,000 m. A new operation or kind of noise can be added to both without a new `version`. A change to an existing formula or to this format needs one in both the lab and `NoiseGraph.cs`.

@@ -103,6 +103,12 @@ public sealed class NoiseGraph
         "power" => v => Math.Sign(v) * Math.Pow(Math.Abs(v), by),
         "cut" => v => v < by ? to : v,
         "step" => v => by == to ? v >= by ? 1 : 0 : Math.Clamp((v - by) / (to - by), 0, 1) is var t ? t * t * (3 - 2 * t) : 0,
+        "root" => v => Math.Sign(v) * Math.Sqrt(Math.Abs(v)),
+        "sine" => v => Math.Sin(2 * Math.PI * v * by),
+        "exp" => v => Math.Exp(v * by),
+        "over" => v => by / v,
+        "floor" => v => Math.Floor(v / by) * by,
+        "rest" => v => v - Math.Floor(v / by) * by,
         _ => throw new InvalidDataException($"This noise has an unknown operation, {how}.")
     };
 
@@ -115,12 +121,19 @@ public sealed class NoiseGraph
         "min" => Math.Min,
         "diff" => (a, b) => Math.Abs(a - b),
         "mix" => (_, b) => b,
+        "div" => (a, b) => a / b,
+        "pow" => (a, b) => Math.Sign(a) * Math.Pow(Math.Abs(a), b),
+        "rest" => (a, b) => a - Math.Floor(a / b) * b,
+        "hypot" => (a, b) => Math.Sqrt(a * a + b * b),
         _ => throw new InvalidDataException($"This noise has an unknown way to combine, {how}.")
     };
 
+    // Dividing by 0 and numbers too large for the lab give 0.
+    private static double Safe(double v) => Math.Abs(v) < 3e38 ? v : 0;
+
     private sealed record Changed(Node? From, Func<double, double> How) : Node
     {
-        public override double At(double x, double y) => From == null ? 0 : How(From.At(x, y));
+        public override double At(double x, double y) => From == null ? 0 : Safe(How(From.At(x, y)));
     }
 
     // The lowest part of the map becomes 0, and the rest is as high as it lies above that. The map is the one of the lab, so places outside of it
@@ -150,7 +163,7 @@ public sealed class NoiseGraph
         public override double At(double x, double y)
         {
             double a = A.At(x, y);
-            return a + (How(a, B.At(x, y)) - a) * Amount;
+            return Safe(a + (How(a, B.At(x, y)) - a) * Amount);
         }
     }
 
