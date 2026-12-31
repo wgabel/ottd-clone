@@ -21,7 +21,7 @@
 | Type | Inputs | Numbers in `p` |
 | --- | --- | --- |
 | `noise` | None | `kind` is `perlin`, `simplex`, `value`, `cells`, `edges` or `today`. `scale` is in metres. `ox` and `oy` say how far the noise was dragged, in metres. `today` reads only these two and `seed` |
-| `one` | The noise | `how` is `abs`, `invert`, `times`, `plus`, `power` or `cut`. The last four use `by`. `cut` gives everything lower than `by` the value `to`, which is 0 if it is missing |
+| `one` | The noise | `how` is `abs`, `invert`, `times`, `plus`, `power`, `cut`, `step` or `share`. All but the first two use `by`. `cut` gives everything lower than `by` the value `to`, which is 0 if it is missing. `step` rises smoothly from 0 at `by` to 1 at `to`, and falls if `to` is lower. `share` turns the lowest `by` percent of the map into 0 and gives the rest its height above them. The map is 8,192 m wide with 0, 0 in its middle and is measured every 64 m |
 | `two` | A, B | `how` is `add`, `sub`, `mul`, `max`, `min`, `diff` or `mix`. `amount` is 0 for A alone and 1 for the full effect |
 | `bend` | The noise, the one that bends it | `far` is how many metres the noise is moved where the other one is 1 |
 | `out` | The noise | None |

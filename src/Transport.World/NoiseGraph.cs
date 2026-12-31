@@ -78,6 +78,8 @@ public sealed class NoiseGraph
                 case "noise":
                     return Source.Of(Text("kind"), p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("octaves").GetInt32(), 1, MostOctaves),
                         new(Number("scale"), Number("persistence"), Number("lacunarity"), Number("ox"), Number("oy")));
+                case "one" when Text("how") == "share":
+                    return new Lowest(Input(node, 0), Number("by"));
                 case "one":
                     return new Changed(Input(node, 0), Change(Text("how"), Number("by"), p.TryGetProperty("to", out var to) ? to.GetDouble() : 0));
                 case "two":
@@ -100,6 +102,7 @@ public sealed class NoiseGraph
         // Keeps the sign, so that values below 0 have powers too.
         "power" => v => Math.Sign(v) * Math.Pow(Math.Abs(v), by),
         "cut" => v => v < by ? to : v,
+        "step" => v => by == to ? v >= by ? 1 : 0 : Math.Clamp((v - by) / (to - by), 0, 1) is var t ? t * t * (3 - 2 * t) : 0,
         _ => throw new InvalidDataException($"This noise has an unknown operation, {how}.")
     };
 
@@ -118,6 +121,28 @@ public sealed class NoiseGraph
     private sealed record Changed(Node? From, Func<double, double> How) : Node
     {
         public override double At(double x, double y) => From == null ? 0 : How(From.At(x, y));
+    }
+
+    // The lowest part of the map becomes 0, and the rest is as high as it lies above that. The map is the one of the lab, so places outside of it
+    // use the same level.
+    private sealed record Lowest(Node? From, double Percent) : Node
+    {
+        private const int Side = 128;
+        private const double Wide = 8192;
+        private readonly Lazy<double> level = new(() => Measure(From, Percent));
+
+        private static double Measure(Node? from, double percent)
+        {
+            if (from == null) return 0;
+            var all = new double[Side * Side];
+            for (int k = 0; k < all.Length; k++) all[k] = from.At(((k % Side + 0.5) / Side - 0.5) * Wide, ((k / Side + 0.5) / Side - 0.5) * Wide);
+            Array.Sort(all);
+            double at = Math.Clamp(percent / 100, 0, 1) * (all.Length - 1);
+            int i = (int)at;
+            return all[i] + (all[Math.Min(i + 1, all.Length - 1)] - all[i]) * (at - i);
+        }
+
+        public override double At(double x, double y) => From == null ? 0 : Math.Max(0, From.At(x, y) - level.Value);
     }
 
     private sealed record Joined(Node A, Node B, Func<double, double, double> How, double Amount) : Node

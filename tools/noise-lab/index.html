@@ -102,8 +102,11 @@ function engine(){
       if(p.kind=='today'){a[k]=today(p.seed,x,y)/1000;continue}
       let sum=0,high=1,w=p.scale;for(let o=0;o<p.octaves;o++){sum+=f(keys[o],x/w,y/w,o,p.seed)*high;high*=p.persistence;w/=p.lacunarity}a[k]=sum}
     return a}
-  const one={abs:v=>Math.abs(v),invert:v=>-v,times:(v,b)=>v*b,plus:(v,b)=>v+b,power:(v,b)=>Math.sign(v)*Math.abs(v)**b,cut:(v,b,to)=>v<b?to:v};
+  const one={abs:v=>Math.abs(v),invert:v=>-v,times:(v,b)=>v*b,plus:(v,b)=>v+b,power:(v,b)=>Math.sign(v)*Math.abs(v)**b,cut:(v,b,to)=>v<b?to:v,step:(v,from,to)=>from==to?+(v>=from):step((v-from)/(to-from)),share:(v,level)=>Math.max(0,v-level)};
   const two={add:(a,b)=>a+b,sub:(a,b)=>a-b,mul:(a,b)=>a*b,max:Math.max,min:Math.min,diff:(a,b)=>Math.abs(a-b),mix:(a,b)=>b};
+  // The value that so many percent of the map lie below. It is always measured on the same points of the whole map, 64 m apart, so that it does not
+  // change with the resolution of a node.
+  const lowest=(a,percent)=>{const all=a.slice().sort(),at=Math.min(1,Math.max(0,percent/100))*(all.length-1),i=Math.floor(at);return all[i]+((all[i+1]??all[i])-all[i])*(at-i)};
   // What was worked out before, the oldest first. Goes away when it takes more than 256 MB.
   const kept=new Map(),short=new Map();let bytes=0;
   const keep=(key,make)=>{let a=kept.get(key);if(a){kept.delete(key);kept.set(key,a);return a}a=make();kept.set(key,a);bytes+=a.byteLength;
@@ -114,7 +117,7 @@ function engine(){
     const name=n=>{if(!n)return'';let t=names.get(n.id);if(!t){const own=JSON.stringify([n.type,n.p,n.in.map(i=>name(all.get(i)))]);if(!(t=short.get(own)))short.set(own,t='#'+short.size);names.set(n.id,t)}return t};
     const run=(n,at)=>keep(at.key+name(n),()=>{const[a,b]=n.in.map(i=>all.get(i)),p=n.p,zero=()=>new Float32Array(at.x.length);
       if(n.type=='noise')return noise(p,at);
-      if(n.type=='one'){if(!a)return zero();const f=one[p.how];return run(a,at).map(v=>f(v,p.by,p.to))}
+      if(n.type=='one'){if(!a)return zero();const f=one[p.how],by=p.how=='share'?lowest(run(a,square(128)),p.by):p.by;return run(a,at).map(v=>f(v,by,p.to))}
       if(n.type=='two'){if(!a||!b)return a||b?run(a||b,at).slice():zero();const u=run(a,at),v=run(b,at),f=two[p.how];return u.map((x,i)=>x+(f(x,v[i])-x)*p.amount)}
       if(n.type=='bend'){if(!a)return zero();if(!b)return run(a,at).slice();
         // The second noise moves the places where the first one is read. Another sample of it moves them the other way.
@@ -159,7 +162,7 @@ function engine(){
 const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),copy=o=>JSON.parse(JSON.stringify(o));
 const WIDE=8192,kinds={perlin:'Perlin',simplex:'Simplex',value:'Value',cells:'Cells (Worley)',edges:'Cell edges (Worley)',today:"Today's land"};
 // How long the slider is, and the value it starts with.
-const one={abs:['ABS'],invert:['Invert (× −1)'],times:['Multiply by number',-5,5,2],plus:['Add number',-1,1,.2],power:['Power',.1,6,2],cut:['Cut below',-1,1,0]};
+const one={abs:['ABS'],invert:['Invert (× −1)'],times:['Multiply by number',-5,5,2],plus:['Add number',-1,1,.2],power:['Power',.1,6,2],cut:['Cut below',-1,1,0],step:['Smooth step',-1,1,0,.5],share:['Lowest share',0,100,5]};
 const two={add:'Add',sub:'Subtract (A − B)',mul:'Multiply',max:'Keep higher',min:'Keep lower',diff:'Difference',mix:'Mix'};
 const ports={noise:[],one:['Noise'],two:['A','B'],bend:['Noise','Bent by'],out:['Noise']};
 let next=1;
@@ -178,7 +181,7 @@ function clean(r){
   const old=r.nodes.slice(0,300),nodes=old.map(o=>{if(!has(plain,o?.type))throw Error('A node has an unknown type');
     const n=node(o.type,num(o.x,0,-1e5,1e5),num(o.y,0,-1e5,1e5)),p=o.p??{},q=n.p;if(sizes.includes(o.res))n.res=o.res;ids.set(o.id,n.id);
     if(o.type=='noise'){if(!has(kinds,p.kind))throw Error('A node has an unknown kind of noise');q.kind=p.kind;q.scale=num(p.scale,2000,1,1e6);q.octaves=Math.round(num(p.octaves,1,1,10));q.persistence=num(p.persistence,.5,0,2);q.lacunarity=num(p.lacunarity,2,1,8);q.seed=Math.round(num(p.seed,777,0,4294967295));q.ox=num(p.ox,0,-1e7,1e7);q.oy=num(p.oy,0,-1e7,1e7)}
-    if(o.type=='one'){if(has(one,p.how))q.how=p.how;q.by=num(p.by,one[q.how][3]??0,-1e9,1e9);q.to=num(p.to,0,-1e9,1e9)}
+    if(o.type=='one'){if(has(one,p.how))q.how=p.how;q.by=num(p.by,one[q.how][3]??0,-1e9,1e9);q.to=num(p.to,one[q.how][4]??0,-1e9,1e9)}
     if(o.type=='two'){if(has(two,p.how))q.how=p.how;q.amount=num(p.amount,1,-100,100)}
     if(o.type=='bend')q.far=num(p.far,600,-1e5,1e5);
     return n});
@@ -241,7 +244,7 @@ const limits={scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],se
 function controls(n){const p=n.p,once=p.octaves<2;
   if(n.type=='noise')return pick(n,'kind',kinds,'Kind of noise')+(p.kind=='today'?'':slide(n,'scale','Scale (m)',50,20000,1,{log:1,tip:'How wide the shapes are, in metres'})+slide(n,'octaves','Octaves',1,10,1,{tip:'How many copies of the noise are added, each finer than the last'})+
     slide(n,'persistence','Persistence',0,1,.01,{off:once,tip:'How strong each octave is, as a share of the one before. Needs two octaves'})+slide(n,'lacunarity','Lacunarity',1,4,.01,{off:once,tip:'How many times finer each octave is. Needs two octaves'}))+slide(n,'seed','Seed',0,1000,1);
-  if(n.type=='one')return pick(n,'how',one,'Operation')+(one[p.how].length>1?slide(n,'by',p.how=='cut'?'Below':'Number',one[p.how][1],one[p.how][2],.01):'')+(p.how=='cut'?slide(n,'to','Becomes',-1,1,.01,{tip:'The value that everything lower gets'}):'');
+  if(n.type=='one')return pick(n,'how',one,'Operation')+(one[p.how].length>1?slide(n,'by',{cut:'Below',step:'From',share:'Percent'}[p.how]??'Number',one[p.how][1],one[p.how][2],p.how=='share'?.5:.01,p.how=='step'?{tip:'Becomes 0 here'}:p.how=='share'?{tip:'So much of the map becomes 0, the lowest places first'}:{}):'')+(p.how=='cut'?slide(n,'to','Becomes',-1,1,.01,{tip:'The value that everything lower gets'}):p.how=='step'?slide(n,'to','To',-1,1,.01,{tip:'Becomes 1 here'}):'');
   if(n.type=='two')return pick(n,'how',two,'How A and B are combined')+slide(n,'amount','Amount',0,1,.01,{tip:'0 leaves A as it is'});
   if(n.type=='bend')return slide(n,'far','Distance',0,3000,10,{tip:'How far the noise is moved where the other one is 1, in metres'});
   return''}
@@ -301,7 +304,7 @@ function done(e){fingers.delete(e.pointerId);desk.classList.remove('pull');
 addEventListener('pointerup',done);addEventListener('pointercancel',e=>{link=null;done(e);wires()});
 
 // The menu for new nodes. It opens where the node will stand, connected if a wire was dropped there.
-const items=[['Noise',Object.entries(kinds).map(([k,t])=>[t,'noise',{kind:k,...(k=='today'?{ox:3000,oy:1750}:{})}])],['Change one noise',Object.entries(one).map(([k,t])=>[t[0],'one',{how:k,by:t[3]??0}])],['Combine two',[...Object.entries(two).map(([k,t])=>[t,'two',{how:k}]),['Bend one by the other','bend',{}]]]];
+const items=[['Noise',Object.entries(kinds).map(([k,t])=>[t,'noise',{kind:k,...(k=='today'?{ox:3000,oy:1750}:{})}])],['Change one noise',Object.entries(one).map(([k,t])=>[t[0],'one',{how:k,by:t[3]??0,to:t[4]??0}])],['Combine two',[...Object.entries(two).map(([k,t])=>[t,'two',{how:k}]),['Bend one by the other','bend',{}]]]];
 let spot=null;
 function menu(x,y,from=null){spot={at:here(x,y),from};const m=$('menu');m.innerHTML=items.map(([t,l],a)=>from&&from.i==null&&!a?'':`<b>${t}</b>`+l.map((v,b)=>`<button data-m="${a},${b}">${esc(v[0])}</button>`).join('')).join('');m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
 const shut=()=>{$('menu').hidden=true};
@@ -323,7 +326,7 @@ desk.addEventListener('change',e=>{const t=e.target,d=t.dataset,n=owner(t);
   if(d.k){commit();if(d.k=='octaves')show()}
   else if(d.n){let v=+t.value;if(t.value===''||!isFinite(v)){show();return}const l=limits[d.n];if(l)v=Math.min(l[1],Math.max(l[0],v));n.p[d.n]=/octaves|seed/.test(d.n)?Math.round(v):v;changed()}
   else if(d.res!=null){n.res=+t.value;changed()}
-  else if(d.s){n.p[d.s]=t.value;if(n.type=='one')n.p.by=one[t.value][3]??0;
+  else if(d.s){n.p[d.s]=t.value;if(n.type=='one'){n.p.by=one[t.value][3]??0;n.p.to=one[t.value][4]??0}
     // Today's land is mostly plain, so it opens at the mountains of seed 777.
     if(t.value=='today')Object.assign(n.p,{seed:777,ox:3000,oy:1750});changed()}});
 addEventListener('keydown',e=>{if(/^(textarea|number|text)$/.test(e.target.type)||$('box').open)return;const k=e.key.toLowerCase();
