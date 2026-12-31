@@ -28,7 +28,7 @@ Give each restriction an owner and a reason. Derive geometric and operational li
 
 ## Rules for every change
 
-Consult [the skill index and build commands](docs/AGENT_SKILLS.md) and read the relevant local guides before substantive work. On Linux, `tools/setup-linux.sh` installs missing tools. Follow the project contracts below. Report what is untested.
+Consult [the skill index and build commands](docs/AGENT_SKILLS.md) and read the relevant local guides before substantive work. On Linux, `tools/setup-linux.sh` installs missing tools. Follow the project contracts below and [the coding standards](docs/CODING_STANDARDS.md). Report what is untested.
 
 - Keep the simulation lightweight. Trains carry cargo. People are [a number of the city](docs/GAME_DESIGN.md#energy-storages-and-the-city), and no train carries them. Do not simulate individual citizens, commuting or passengers who choose their own route. People drawn as decoration remain client-only.
 - The place decides who owns goods. On a train or in a storage they are the player's. Unloaded at a place they belong to it and the player cannot take them back. A place takes only goods that it needs.
