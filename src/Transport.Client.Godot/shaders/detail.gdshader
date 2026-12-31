@@ -10,8 +10,8 @@ uniform vec3 eye;
 // Squares along a side of a tile.
 uniform float side = 16.0;
 // Vertices slide between these two shares of the distance at which their level begins.
-uniform float whole = 0.7;
-uniform float gone = 0.95;
+uniform float whole = 0.85;
+uniform float gone = 0.97;
 uniform bool slides = true;
 // The textures of the game, see Terrain.cs: color with the height of each spot in alpha, and the way it leans.
 uniform sampler2DArray tiles : repeat_enable, filter_linear_mipmap_anisotropic;

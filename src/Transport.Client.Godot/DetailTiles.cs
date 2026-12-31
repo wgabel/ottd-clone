@@ -22,8 +22,8 @@ internal readonly record struct DetailRecipe(uint Seed, double Strength, DetailT
 }
 
 // What the tiles of the detail lab depend on besides the camera. Pixels is how wide a triangle may look before it is divided, and Finest
-// the last level.
-internal readonly record struct DetailWish(DetailRecipe Recipe, float Pixels, int Finest, bool Slides);
+// the last level. Triangles further away than Full metres may look wider.
+internal readonly record struct DetailWish(DetailRecipe Recipe, float Pixels, float Full, int Finest, bool Slides);
 
 // Where the camera is. Scale is the height in pixels of something 1 m high that is 1 m away.
 internal readonly record struct DetailView(Vector3 Eye, Godot.Plane[] Sides, Vector3 Focus, float Range, float Scale)
@@ -61,12 +61,15 @@ internal readonly record struct DetailCount(int Tiles, int Triangles, int Waitin
 // rule for a moment, so all have flaps below their edges, which reach under the neighbour.
 internal sealed partial class DetailTiles : Node3D
 {
-    // A level begins at least this many times the distance between its old vertices away. The second rule above follows from it:
-    // from there to the far corner of a tile it is less than 1.4 times as far, which is where the coarser level begins to slide.
-    private const float Least = 72;
+    // A level begins at least this many times the distance between its old vertices away. The second rule above follows from it: from there to
+    // the far corner of a tile it is at most 1.35 times as far. The next coarser level begins at least 1.59 times as far away, see Reach, and
+    // slides from 0.85 of that.
+    private const float Least = 80;
+    // Far triangles never look wider than this many times the usual size.
+    private const float Widest = 3;
     private const float SecondsToGrow = 0.25f;
     private const int KeptFrames = 240;
-    private static readonly int Running = Math.Clamp(System.Environment.ProcessorCount - 1, 2, 12);
+    private static readonly int Running = Mathf.Clamp(System.Environment.ProcessorCount - 1, 2, 12);
     private readonly record struct Key(int Level, int X, int Y);
     private sealed class Tile
     {
@@ -171,12 +174,19 @@ internal sealed partial class DetailTiles : Node3D
     }
 
     // The distance at which a level begins, in metres. There the triangles of the coarser one look as wide as they may.
-    private float Reach(int level) => level == 0 ? 1e9f : (float)DetailLand.Spacing(level - 1) * Math.Max(Least, view.Scale / wish.Pixels);
+    private float Reach(int level)
+    {
+        if (level == 0) return 1e9f;
+        float old = (float)DetailLand.Spacing(level - 1), usual = old * view.Scale / wish.Pixels;
+        // Beyond the full distance the size grows with the square root of the distance. This is where it meets the size of the old triangles.
+        float reach = usual <= wish.Full ? usual : Mathf.Max(usual / Widest, wish.Full * Mathf.Pow(usual / wish.Full, 2 / 3f));
+        return Mathf.Max(reach, old * Least);
+    }
 
     // Room for what the next level adds, and the textures.
     private Aabb Box(Key key, DetailMesh mesh)
     {
-        float size = (float)DetailMesh.Size(key.Level), more = (float)land.Most(Math.Min(key.Level + 1, DetailLand.Levels - 1))
+        float size = (float)DetailMesh.Size(key.Level), more = (float)land.Most(Mathf.Min(key.Level + 1, DetailLand.Levels - 1))
             + (key.Level >= DetailLand.Rules ? 0.6f : 0);
         return new(new(key.X * size, (float)mesh.Low - more, key.Y * size), new(size, (float)(mesh.Top - mesh.Low) + 2 * more, size));
     }
@@ -185,7 +195,7 @@ internal sealed partial class DetailTiles : Node3D
     private bool Draw(Key key, float seconds)
     {
         var tile = tiles[key];
-        tile.Grown = wish.Slides ? Math.Min(1, tile.Grown + seconds / SecondsToGrow) : 1;
+        tile.Grown = wish.Slides ? Mathf.Min(1, tile.Grown + seconds / SecondsToGrow) : 1;
         tile.Node!.Visible = true;
         DetailModels.Show(tile.Node, Reach(key.Level), Mathf.SmoothStep(0, 1, tile.Grown));
         return tile.Grown < 1;

@@ -4,10 +4,17 @@ using System.Globalization;
 using Transport.World;
 
 // What the player of the detail lab chose.
-internal sealed record DetailChoice(float Pixels = 8, int Finest = DetailLand.Levels - 1, double Strength = 1,
+internal sealed record DetailChoice(float Pixels = 4, int Finest = DetailLand.Levels - 1, double Strength = 1,
     bool Lined = false, bool Tinted = false, bool Slides = true, bool Frozen = false,
-    DetailTricks Tricks = DetailTricks.All)
+    DetailTricks Tricks = DetailTricks.All, bool Zoomed = true, bool Graded = true)
 {
+    // Up to the first view height triangles are as small as chosen, and from the second one on they are so many times larger.
+    private const float Wide = 3000, Close = 30, Larger = 3;
+
+    // How many pixels wide a triangle may look when the picture shows so many metres from top to bottom.
+    public float Size(float view) =>
+        Zoomed ? Pixels * Mathf.Lerp(1, Larger, Math.Clamp(MathF.Log(Wide / view) / MathF.Log(Wide / Close), 0, 1)) : Pixels;
+
     public bool Whole => Tricks == DetailTricks.All;
 }
 
@@ -29,14 +36,18 @@ internal sealed partial class DetailPanel : PanelContainer
         AddChild(all);
         all.AddChild(Ui.Label(Ui.Kind, "Detail lab"));
         all.AddChild(Ui.Button("Another seed", "Look at other land", 0, () => SeedRequested?.Invoke()));
-        Slider("Triangle size", "How many pixels wide a triangle may look before it is divided. Smaller is finer and slower", 4, 24, 1, Choice.Pixels,
+        Slider("Triangle size", "How many pixels wide a triangle may look before it is divided, in far views. Smaller is finer and slower", 4, 24, 1, Choice.Pixels,
             v => $"{v:0} px", v => Choice = Choice with { Pixels = (float)v });
-        Slider("Finest", "The smallest distance between vertices. The land of the game has 8 m", 0, DetailLand.Levels - 1, 1, Choice.Finest,
+        Slider("Finest", "The smallest distance between vertices. The land of the game has 8 m. Far views never get this fine, because the size of triangles stops them earlier", 0, DetailLand.Levels - 1, 1, Choice.Finest,
             v => Metres(DetailLand.Spacing((int)v)), v => Choice = Choice with { Finest = (int)v });
         Slider("Fine noise", "How strong the layers are that the land of the game does not have", 0, 3, 0.1, Choice.Strength,
             v => $"{v * 100:0}%", v => Choice = Choice with { Strength = v }, true);
         Tricks("Close-up", DetailTrick.Close);
         Tricks("Shape of the land", DetailTrick.Shape);
+        Begin("Where detail goes");
+        Switch("Larger up close", "Triangles may look up to 3 times wider the closer you zoom in, where textures carry the detail", Choice.Zoomed,
+            on => Choice = Choice with { Zoomed = on });
+        Switch("Coarser distance", "Land behind the place you look at gets fewer triangles", Choice.Graded, on => Choice = Choice with { Graded = on });
         Begin("Look inside");
         Switch("Triangles", "Draw the edges of all triangles", Choice.Lined, on => Choice = Choice with { Lined = on });
         Switch("Color by level", "Give every level of detail its own color", Choice.Tinted, on => Choice = Choice with { Tinted = on });
@@ -52,6 +63,7 @@ internal sealed partial class DetailPanel : PanelContainer
         static string Number(double value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
         numbers.Text = $"""
             View {Number(view, "0")} m high
+            Triangles up to {Number(Choice.Size(view), "0.0")} px wide
             Between vertices {Metres(DetailLand.Spacing(count.Coarsest))} to {Metres(DetailLand.Spacing(count.Finest))}
             {Number(count.Triangles, "#,0")} triangles in {count.Tiles} tiles
             {count.Waiting} tiles waiting

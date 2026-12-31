@@ -46,8 +46,9 @@ internal sealed partial class DetailCamera : Camera3D
 
     public void Jump(float height) => (view, wanted) = (height, height);
 
-    // Without the fine layers, or the camera would shake above every bump.
-    private float Ground(float x, float z) => (float)land.Height(x, z, DetailLand.Rules);
+    // Corners 0.5 m apart. Finer layers would only shake the camera, and with coarser ones it would be below the ground in close views.
+    private const int Smallest = 10;
+    private float Ground(float x, float z) => (float)land.Height(x, z, Smallest);
 
     // Follows the wheel and the land, and tells what the camera sees.
     public DetailView Advance(float seconds)

@@ -31,7 +31,8 @@ public partial class DetailLab : Node3D
         AddChild(tiles = new());
         AddChild(screen);
         screen.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        screen.AddChild(panel = new(new(Tricks: DetailTrick.Without(After("--without") ?? "none"))));
+        screen.AddChild(panel = new(new(Tricks: DetailTrick.Without(After("--without") ?? "none"), Zoomed: Array.IndexOf(args, "--same-size") < 0,
+            Graded: Array.IndexOf(args, "--even-distance") < 0)));
         screen.AddChild(new FrameMeter());
         var help = Ui.Label("Wheel zoom    Drag pan    Middle or right drag rotate", Ui.SmallSize);
         screen.AddChild(help);
@@ -53,7 +54,7 @@ public partial class DetailLab : Node3D
         light.Reach(camera.Away, now.Range);
         if (!choice.Frozen || seen.Sides == null) seen = now;
         tiles.Models.Paint(choice.Lined, choice.Tinted, choice.Tricks);
-        tiles.Aim(new(recipe, choice.Pixels, choice.Finest, choice.Slides), seen, seconds);
+        tiles.Aim(new(recipe, choice.Size(camera.View), choice.Graded ? camera.Away * 0.6f : float.MaxValue, choice.Finest, choice.Slides), seen, seconds);
         Tell(seconds);
     }
 

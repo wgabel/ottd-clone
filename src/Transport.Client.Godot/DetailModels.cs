@@ -9,7 +9,7 @@ using Transport.World;
 internal sealed class DetailModels
 {
     // See the shader.
-    private const float Whole = 0.7f, Gone = 0.95f;
+    private const float Whole = 0.85f, Gone = 0.97f;
     // The corners along the border of a tile, once around.
     private static int[] Border()
     {

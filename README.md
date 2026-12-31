@@ -538,7 +538,7 @@ The tear workshop is a development tool too. **No game has this land yet.** Star
 
 The detail lab is a development tool. **No game has this land yet.** It shows simple land that gets more vertices and finer noise as you zoom in, from 512 m between vertices down to 3 cm. Start it with `Play.cmd --detail-lab`, or on any system with `godot --path src/Transport.Client.Godot res://DetailLab.tscn`. Add `-- --seed 777` to the second command for other land.
 
-- **Triangle size** is how wide a triangle may look on the screen before it is divided. **Finest** stops the division earlier. At 8 m it has the vertices of the land in games.
+- **Triangle size** is how wide a triangle may look on the screen in far views before it is divided. **Larger up close** lets it grow to 3 times that between views of 3,000 and 30 m, where textures carry the detail. **Coarser distance** gives fewer triangles to land behind the place you look at. **Finest** stops the division earlier. Far views never get as fine as that, so there it changes nothing below about 16 m. At 8 m it has the vertices of the land in games.
 - **Fine noise** changes only the layers that are finer than 8 m.
 - Every trick has a checkbox, so that you can see what it does. The first six are for close views and the last six for the shape of the land:
 
@@ -566,7 +566,7 @@ New land opens at its highest mountain.
 
 ![The detail lab with all tricks, and the same views without gullies, large mountains or valley floors](docs/detail-lab.jpg)
 
-`-- --pictures FOLDER` draws it from six heights into PNG files and stops. Add `--heights 40,10` for other heights and `--without lift,bent` to switch tricks off. Their names are in `DetailTricks.cs`.
+`-- --pictures FOLDER` draws it from six heights into PNG files and stops. Add `--heights 40,10` for other heights and `--without lift,bent` to switch tricks off. Their names are in `DetailTricks.cs`. `--same-size` and `--even-distance` switch off larger triangles up close and coarser ones far away.
 
 ### Design a model
 
