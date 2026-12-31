@@ -1,7 +1,8 @@
 namespace Transport.World;
 
-// Which rules the land of the detail lab follows, see below.
-public sealed record DetailShape(bool Bent = true, bool Ridged = true, bool Worn = true, bool Large = true, bool Floors = true, bool Gullies = true);
+// Which rules the land of the detail lab follows, see below. Depth is how deep gullies are, 1 as designed.
+public sealed record DetailShape(bool Bent = true, bool Ridged = true, bool Worn = true, bool Large = true,
+    bool Floors = true, bool Gullies = true, double Depth = 1);
 
 // Simple land for the detail lab. No game has it. It consists of layers of noise, and each level of detail adds one that is half as
 // wide as the last. A level is only asked for heights that stand far enough apart to show its layers.
@@ -12,8 +13,8 @@ public sealed record DetailShape(bool Bent = true, bool Ridged = true, bool Worn
 // Worn: a layer is weaker where the wider ones are already steep.
 // Large: a few great mountains carry everything, with quiet land between them.
 // Floors: the lowest places are filled, and little else happens on them.
-// Gullies: grooves run down the slopes, and smaller ones run into larger ones. Nothing flows. They are a formula of the place, after the erosion
-// filter that Erosion.cs in Transport.Presentation names.
+// Gullies: grooves show the way water takes. They begin below the ridges, never cut through one and run into larger ones. Nothing flows.
+// They are a formula of the place, after the erosion filter that Erosion.cs in Transport.Presentation names.
 //
 // Strength changes the layers that are finer than the 8 m between corners of the land in games, and Last is the finest one that there is.
 public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shape = null, int last = DetailLand.Levels - 1)
@@ -41,14 +42,16 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
     // keep this share of all detail.
     private const int Broad = 1;
     private const double Floor = -0.30, Round = 0.10, FloorDetail = 0.12;
-    // The levels that have gullies, from 512 to 8 m apart. Their depth is a share of that distance, and half of it where the
+    // The levels that have gullies, from 512 to 16 m apart. Textures show smaller ones. Their depth is a share of that distance, and half of it where the
     // land already rises by the steepest share of its length.
-    private const int FirstGully = 2, LastGully = 8;
+    private const int FirstGully = 2, LastGully = 7;
     private const double Steepest = 0.8, Depth = 0.19;
     // How much of the slope of a gully leads the smaller ones. With all of it they would turn too quickly and stand like the teeth of a comb.
     private const double Lead = 0.6;
     // What gullies leave of the noise that is as wide as they are.
     private const double Beside = 0.3;
+    // Gullies begin so far from the ridges of the widest layers, as a share of how far those can swing.
+    private const double Whole = 0.09;
     // How wide the bends are, and how far they move a place, in metres.
     private static readonly (double Width, double Far)[] bends = [(3400, 620), (1100, 170), (340, 38)];
 
@@ -61,10 +64,10 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
     private readonly record struct Bend(double U, double V, double UX, double UY, double VX, double VY);
 
     // The land while layers are added to it. Steep is its slope, which leads the gullies. Quiet is the share of detail that valleys keep, and
-    // Carved where between two larger gullies the place lies.
+    // Open the share of depth that gullies have here, 0 on a ridge.
     private struct Work
     {
-        public double High, SteepX, SteepY, Quiet, Carved;
+        public double High, SteepX, SteepY, Quiet, Open;
     }
 
     // The height in metres with all layers up to a level.
@@ -72,7 +75,7 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
     {
         var region = Mountains(x, y);
         var bend = Bent(x, y);
-        var land = new Work { High = region.High, SteepX = region.HighX, SteepY = region.HighY, Quiet = 1 };
+        var land = new Work { High = region.High, SteepX = region.HighX, SteepY = region.HighY, Quiet = 1, Open = 1 };
         // The slope at the place that is read weakens layers.
         double slopeX = 0, slopeY = 0, sum = 0;
         int end = Math.Min(level, last);
@@ -84,7 +87,8 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
                 Carve(ref land, i, x, y, width, soft);
                 high *= Beside;
             }
-            var (value, dx, dy) = Layer(i, bend, width, soft);
+            var (value, dx, dy) = Layer(i, bend, width, soft, out double away);
+            if (i <= Broad) land.Open *= Step(away / Whole);
             (slopeX, slopeY) = (slopeX + dx * high * region.Much / width, slopeY + dy * high * region.Much / width);
             high /= 1 + (shape.Worn ? Worn : 0) * (slopeX * slopeX + slopeY * slopeY);
             sum += value * high;
@@ -130,10 +134,13 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
 
     // One layer of noise. Soft makes its crests rounder where corners are far apart, or they would be jagged lines of triangles. The slope turns
     // slowly from one side of a crest to the other. Gullies follow it, and they would be spikes where it turns at once.
-    private (double Value, double X, double Y) Layer(int i, Bend bend, double width, double soft)
+    // Away is how far the noise is from its crest.
+    private (double Value, double X, double Y) Layer(int i, Bend bend, double width, double soft, out double away)
     {
         var (value, dx, dy) = Read(i, bend.U, bend.V, width);
+        away = 1;
         if (!shape.Ridged || i > Crests && i % 2 == 0) return (value, dx, dy);
+        away = Math.Abs(value);
         double turn = -1.7 * value / Math.Sqrt(value * value + 0.12);
         return (0.45 - 1.7 * Math.Sqrt(value * value + 0.0025 + soft * soft), dx * turn, dy * turn);
     }
@@ -141,8 +148,8 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
     private void Carve(ref Work land, int i, double x, double y, double width, double soft)
     {
         double steep = Math.Sqrt(land.SteepX * land.SteepX + land.SteepY * land.SteepY);
-        // Level land has none, and larger gullies keep their own beds and ridges. Where the land is very steep they are shallow, or there would be walls.
-        double deep = Depth * width * Step((steep - 0.06) / 0.5) * (1 - 0.6 * land.Carved * land.Carved) * land.Quiet * (i > Rules ? strength : 1);
+        // Level land has none, and no ridge is cut. Where the land is very steep they are shallow, or there would be walls.
+        double deep = Depth * shape.Depth * width * Step((steep - 0.06) / 0.5) * land.Open * land.Quiet * (i > Rules ? strength : 1);
         deep /= 1 + steep * steep / (Steepest * Steepest);
         if (deep < 0.001) return;
         double sideX = -land.SteepY / steep, sideY = land.SteepX / steep;
@@ -151,7 +158,9 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
         double half = Math.Max(0, (1 - cos) / 2) + 0.004;
         land.High += deep * (0.45 * cos + 0.55 * (1 - 2 * Math.Sqrt(half + soft * soft)));
         double across = -sin * (0.45 + 0.55 / (2 * Math.Sqrt(half + 0.08))) * 2 * Math.PI / width * deep * Lead;
-        (land.SteepX, land.SteepY, land.Carved) = (land.SteepX + sideX * across, land.SteepY + sideY * across, cos);
+        (land.SteepX, land.SteepY) = (land.SteepX + sideX * across, land.SteepY + sideY * across);
+        // Smaller ones run down the sides of this one and stay below the ridges beside it. Shallow ones have none worth keeping.
+        land.Open *= 1 - Step((cos - 0.3) / 0.6) * Math.Min(1, deep / (0.03 * width));
     }
 
     // Takes the higher one of the land and a floor, with a round edge between them. Layers is the height of all layers as a share of the first.
@@ -188,7 +197,7 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
 
     // The most that a level can add to the height of the one before it, in metres.
     public double Most(int level) =>
-        Reach(level) * 1.8 + (level is >= FirstGully and <= LastGully ? Depth * Wave * Spacing(level) * 1.3 : 0);
+        Reach(level) * 1.8 + (level is >= FirstGully and <= LastGully ? Depth * shape.Depth * Wave * Spacing(level) * 1.3 : 0);
 
     private double Reach(int level) =>
         First * Math.Pow(Share, Math.Min(level, Rules)) * Math.Pow(FineShare, Math.Max(0, level - Rules)) * (level > Rules ? strength : 1);

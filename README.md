@@ -553,7 +553,7 @@ The detail lab is a development tool. **No game has this land yet.** It shows si
 | Bent land | Other noise moves the places where the noise is read, so that ridges wind | 1 to 8 km |
 | Sharp ridges | Noise is folded and gets crests | 1 to 8 km |
 | Worn slopes | Less detail where the land is steep already | 1 to 8 km |
-| Gullies | Grooves run down the slopes, from 500 to 8 m apart, and small ones run into large ones | 300 m to 5 km |
+| Gullies | Grooves run down the slopes into larger ones, from 500 to 16 m apart. They begin below the ridges and never cut one. **Gully depth** makes them deeper or flatter | 300 m to 5 km |
 | Valley floors | The lowest places are filled and smooth | 1 to 5 km |
 | Large mountains | A few great mountains with quiet land between them | 3 to 8 km |
 
@@ -564,9 +564,9 @@ New land opens at its highest mountain.
 - The last line says how far the picture lies above or below land with a corner every 8 m, which is what the rules of the game read.
 - The wheel zooms, dragging moves the view and the middle or right button turns it.
 
-![The detail lab with all tricks, and the same views without gullies, large mountains or valley floors](docs/detail-lab.jpg)
+![The detail lab from 3,000, 1,000, 300 and 10 m](docs/detail-lab.jpg)
 
-`-- --pictures FOLDER` draws it from six heights into PNG files and stops. Add `--heights 40,10` for other heights and `--without lift,bent` to switch tricks off. Their names are in `DetailTricks.cs`. `--same-size` and `--even-distance` switch off larger triangles up close and coarser ones far away.
+`-- --pictures FOLDER` draws it from six heights into PNG files and stops. Add `--heights 40,10` for other heights and `--without lift,bent` to switch tricks off. Their names are in `DetailTricks.cs`. `--depth 1.5` sets the depth of gullies. `--same-size` and `--even-distance` switch off larger triangles up close and coarser ones far away.
 
 ### Design a model
 

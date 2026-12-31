@@ -26,7 +26,8 @@ internal static class DetailTrick
         (DetailTricks.Bent, "Bent land", "Read the noise at places that other noise has moved, so that ridges wind (domain warping)"),
         (DetailTricks.Ridged, "Sharp ridges", "Fold the noise, so that it has crests instead of round bumps (ridged noise)"),
         (DetailTricks.Worn, "Worn slopes", "Less detail where the land is steep already, which looks like erosion"),
-        (DetailTricks.Gullies, "Gullies", "Grooves run down the slopes, and small ones run into large ones, from 500 to 8 m apart"),
+        (DetailTricks.Gullies, "Gullies",
+            "Grooves run down the slopes into larger ones, from 500 to 16 m apart. They begin below the ridges and never cut one"),
         (DetailTricks.Floors, "Valley floors", "The lowest places are filled and smooth"),
         (DetailTricks.Large, "Large mountains", "A few great mountains with quiet land between them")
     ];
