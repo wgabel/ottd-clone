@@ -149,6 +149,7 @@ internal static class CommandHelp
             new("depot add", "X Y", $"Place a depot at the open end of track within {railway.Rules.Snap} m of X Y. Any number of trains fits inside.", "depot add -180 200"),
             new("depot remove", "N", "Remove an empty depot. No train may be using the track there.", "depot remove 1"),
             new("depot list", "", "List depots with their numbers and the trains inside."),
+            new("depot ends", "", "List the open ends of track without a depot. A depot can stand at each of them."),
             new("train create", "DEPOT", "Create an empty train in a depot. Trains are numbered from 1.", "train create 1"),
             new("train engine", "N ENGINE|none", $"Buy a locomotive for a train parked in a depot, replace it or sell it. A train has one. A sold one gives back its full price." +
                 $"\nENGINE and its price in energy: {string.Join(", ", Railway.EngineKinds.Select(k => $"{k.Word()} {Railway.EngineOf(k).Price}"))}. Better ones come when the city grows, see engine list. In worlds without --game they are free." +
