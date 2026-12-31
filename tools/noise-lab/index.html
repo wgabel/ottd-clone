@@ -323,6 +323,8 @@ addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);
   if(grab.what=='desk'){view.x=grab.a+dx;view.y=grab.b+dy;place()}
   if(grab.what=='node'){grab.n.x=Math.round(grab.a+dx/view.k);grab.n.y=Math.round(grab.b+dy/view.k);grab.box.style.left=grab.n.x+'px';grab.box.style.top=grab.n.y+'px';wires()}
   if(grab.what=='noise'){for(const[p,x,y]of grab.ls){p.ox=Math.round(x-dx*grab.k);p.oy=Math.round(y-dy*grab.k)}ask()}});
+// Otherwise the browser takes a swipe for scrolling and ignores the next tap while it thinks the page still coasts.
+desk.addEventListener('touchmove',e=>{if(grab||link||fingers.size>1)e.preventDefault()},{passive:false});
 const mark=()=>document.querySelectorAll('.dot').forEach(d=>d.classList.toggle('wait',!!wait&&d==dot(wait.id,wait.i)));
 function done(e){fingers.delete(e.pointerId);desk.classList.remove('pull');
   if(link){const l=link;link=null;const t=document.elementFromPoint(e.clientX,e.clientY),d=t?.closest('.dot'),box=t?.closest('.node'),end=d&&{id:+box.dataset.id,i:d.dataset.i==null?null:+d.dataset.i};
