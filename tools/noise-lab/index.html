@@ -19,6 +19,8 @@ button:hover,select:hover{border-color:var(--soft)}button:disabled{opacity:.35;c
 #add{background:var(--hot);border-color:var(--hot);color:#1b0b05;font-weight:650}
 :focus-visible{outline:2px solid var(--hot);outline-offset:2px}
 /* Selected text would be dragged instead of the canvas. Fields keep their selection. */
+/* Two fingers beside the canvas would zoom the whole page, and the canvas could not zoom it back. */
+body{touch-action:pan-x pan-y}
 body{-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-select:text;user-select:text}
 #desk{position:relative;overflow:hidden;touch-action:none;cursor:grab;background-image:radial-gradient(#3a3a37 1.2px,transparent 1.4px)}
 #desk.pull{cursor:grabbing}
@@ -334,6 +336,10 @@ function join(a,b){if((a.i==null)==(b.i==null)){$('say').textContent='A wire goe
   const from=a.i==null?a:b,to=a.i==null?b:a;if(leads(state.nodes,from.id,to.id)){$('say').textContent='That would lead the noise in a circle';return}
   byId(to.id).in[to.i]=from.id;changed()}
 let grab=null,link=null,wait=null;const fingers=new Map();
+// The first finger on the screen means that no other one is there. A list that opens can keep the lab from hearing that a finger was lifted, and
+// then every later touch would count as two.
+const lifted=()=>{fingers.clear();held.clear();link=null;if(grab){const w=grab.what;grab=null;desk.classList.remove('pull');w=='desk'?save():commit()}};
+addEventListener('pointerdown',e=>{if(e.isPrimary)lifted()},true);addEventListener('blur',lifted);
 desk.addEventListener('pointerdown',e=>{shut();fingers.set(e.pointerId,[e.clientX,e.clientY]);
   if(fingers.size==2){grab=null;link=null;wires();return}if(e.button==2)return;
   const t=e.target,box=t.closest('.node'),n=box&&byId(box.dataset.id),d=t.closest('.dot');
