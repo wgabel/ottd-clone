@@ -50,7 +50,7 @@ Never start coding a new system or gameplay feature until the project owner has 
 1. Describe the feature to the owner first, in the language they are using. Assume they do not remember the code or earlier discussions. Give the context: what the game does today, what problem the feature solves, and how it fits [the game design](docs/GAME_DESIGN.md).
 2. Explain the behavior from the player's point of view with a concrete example. Cover the rules, edge cases, what is out of scope and any open decisions, each with a recommendation.
 3. Stop and wait for explicit approval. A question, a comment or a partial answer is not approval. Revise the description and ask again. Reading code to prepare the description is fine.
-4. Build [a lab](#a-lab-before-the-game) of the approved description, show it to the owner and wait for their decision about the game.
+4. Build [a lab](#a-lab-before-the-game) of the approved description, show it to the owner and wait for their decision about the game. Skip this step only if the owner agreed that no lab is needed.
 5. Implement only what was approved. If the behavior has to change during the work, stop, explain why and get approval for the change.
 
 Never invent rules. If something has not been decided, ask the owner. Mark your own ideas as proposals and do not write them into the documents as decisions. Do not reintroduce ideas the owner has rejected.
@@ -64,6 +64,8 @@ This applies to every agent and to changes of existing gameplay behavior. Fixes 
 ## A lab before the game
 
 Decided by the owner on 2026-12-31. Every new feature is tried in a lab before it goes into the game. So is every change of how the game looks, such as the map. A lab is a small, separate program that shows one feature and nothing else. Fixes that restore approved behavior need none.
+
+Some other changes and features may not need a lab either. If you think so, tell the owner first, with the reason, and wait for their answer before you write any code. Say it in the description of the feature if there is one. Never skip a lab silently.
 
 1. Write down the question that the lab answers and what would make the idea fail.
 2. Build the smallest thing that answers it. Take the simplest tools that give an honest answer, and save tokens only where that does not weaken it:
