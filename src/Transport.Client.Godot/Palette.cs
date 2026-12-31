@@ -51,7 +51,8 @@ internal sealed record Palette
     // The first step of ambient occlusion.
     public required string Corner { get; init; }
     public required string Haze { get; init; }
-    // Only for land with textures: shade below a surface, shade that the sky reaches, and the light of the sun.
+    // Only for land with textures: shade below a surface, shade that the sky reaches, and the light of the sun. The last two add up to the
+    // light on level land, so what the shade loses the sun must gain.
     public string[] Daytime { get; init; } = ["000000", "000000", "000000"];
 
     // Plants. Few trees are bright. Blades is the color grass ink is made from.
@@ -111,6 +112,6 @@ internal sealed record Palette
         Mesa = ["94543c", "b9744e", "d9a47a"], Pillar = ["94795c", "ccb088"], Basalt = ["544a52", "86767a"],
         Cliff = ["7d5a4a", "c69a74"], Slate = ["6b7084", "b3aba6"], Ash = ["cfc6c0", "f0e6d4"],
         Water = ["4c9f9a", "28697a", "183f58"], Ripple = "e6ecdc", Mud = ["453f38", "5f5740", "7a6c4a"], Sand = ["c49a5c", "dfba76", "f0d79c"],
-        Shade = "6c8a96", Deep = "1f3a4c", Corner = "93a8b4", Haze = "93a9cc", Daytime = ["5c6b8f", "8091ad", "9e8052"]
+        Shade = "6c8a96", Deep = "1f3a4c", Corner = "93a8b4", Haze = "93a9cc", Daytime = ["333f5a", "4a5872", "d4b98d"]
     };
 }

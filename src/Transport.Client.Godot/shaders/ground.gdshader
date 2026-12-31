@@ -767,10 +767,13 @@ void fragment() {
 		// Bumps are too small to see from afar. Water is flat.
 		float strong = 1.0 - smoothstep(0.5, 1.6, metres);
 		bright = dark = vec3(0.0);
-		if (cliffs < 1.0) bright = lighted(c, inside > 0.0 ? vec3(0.0, 1.0, 0.0) : normalize(n + vec3(tilt.x, 0.0, -tilt.y) * 1.8 * strong), dark);
+		if (cliffs < 1.0) {
+			vec3 broad = inside > 0.0 ? vec3(0.0, 1.0, 0.0) : n;
+			bright = lighted(c, inside > 0.0 ? broad : normalize(n + vec3(tilt.x, 0.0, -tilt.y) * 1.8 * strong), broad, dark);
+		}
 		if (cliffs > 0.0) {
 			vec3 turn, night, face_of = normalize(up), stone_of = textured_rock(p, face_of, metres, textureLod(country, on_sheet(at.xz), 0.0).g, turn);
-			bright = mix(bright, lighted(stone_of, normalize(face_of + turn * 2.4 * strong), night), cliffs);
+			bright = mix(bright, lighted(stone_of, normalize(face_of + turn * 2.4 * strong), face_of, night), cliffs);
 			dark = mix(dark, night, cliffs);
 		}
 	} else if (rock && show_map == 0) {

@@ -49,6 +49,8 @@ public partial class Main
 
         // Nothing has colors yet if the file could not be opened.
         await Dress();
+        // The game starts with perspective. Workshops do not.
+        if (workshop == null) TogglePerspective();
         // For pictures of the old look: --look comic.
         if (After("--look") == "comic") { textured = false; Tint(); }
         if (args.Contains("--overview")) ShowAll();

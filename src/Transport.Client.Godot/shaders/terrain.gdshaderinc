@@ -188,10 +188,12 @@ vec3 textured_rock(vec2 p, vec3 n, float metres, float wet, out vec3 tilt) {
 	return mix(sum, earth[3] * 0.85, 0.35 * smoothstep(0.25, 0.7, foot + ragged * 0.4)) * (1.0 - 0.25 * smoothstep(0.2, 1.0, gully.y));
 }
 
-// Light on a surface that leans to n. Bumps get light and shade of their own.
-vec3 lighted(vec3 c, vec3 n, out vec3 dark) {
+// Light on a surface that leans to n. Bumps get light and shade of their own. Broad is the slope without its bumps. Where it turns
+// away from the sun it loses light faster than in nature, so that also gentle hills have a dark side. Level land keeps its light.
+vec3 lighted(vec3 c, vec3 n, vec3 broad, out vec3 dark) {
 	dark = c * mix(daytime[0], daytime[1], 0.5 + 0.5 * n.y);
-	return dark + c * daytime[2] * min(max(dot(n, sun), 0.0) / sun.y, 1.55);
+	float turned = clamp(dot(broad, sun) / sun.y, 0.0, 1.0);
+	return dark + c * daytime[2] * min(max(dot(n, sun), 0.0) / sun.y, 1.55) * turned * turned;
 }
 
 // Clear shallows over sand, then turquoise, then the blue-green deep. The shore itself is where the rules have it.

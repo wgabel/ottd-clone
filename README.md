@@ -157,7 +157,7 @@ Click a tool again or right click the land to put it down. While you hold a tool
 | New, open, save | A new game asks for a second click. The terminal uses the same files. |
 | Report a problem | Writes a file with your game, why each train stands, your last 200 actions and errors of the program, and opens its folder. Nothing is sent. Folder names are left out. Send the file to whoever looks into the problem. |
 | Linework tool | Opens the [drawing tool](#draw-linework) for lines and frames in your browser. The game goes on. |
-| Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. **Look** switches between textures, which are the default, and the comic book with ink, brush marks, paper grain and drawn highlights. **Perspective** is a trial that makes far things look smaller. |
+| Options | How the picture looks. Turn off ambient occlusion first if the game runs slowly. **Look** switches between textures, which are the default, and the comic book with ink, brush marks, paper grain and drawn highlights. **Perspective** makes far things look smaller. It is on when the game starts and still a trial. |
 
 | Mouse | Action |
 | --- | --- |
