@@ -12,7 +12,7 @@ public sealed class NoiseGraph
 {
     public const string Format = "noise-graph";
     public const int Version = 1;
-    private const int MostNodes = 80, MostOctaves = 10;
+    private const int MostNodes = 300, MostOctaves = 10;
     // Where the noise that bends another one is read for the second direction, in metres from the first.
     private const double AsideX = 71317, AsideY = -43891;
 
