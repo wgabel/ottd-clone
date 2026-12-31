@@ -1,6 +1,6 @@
 # Split Main.cs
 
-Status on 2026-12-31: **the owner approved all six steps and rejected the checks. Steps 1 to 4 are built and untested.**
+Status on 2026-12-31: **the owner approved all six steps and rejected the checks. Steps 1 to 5 are built and untested.**
 
 ## What it is for
 
@@ -28,7 +28,7 @@ Each part becomes a class of its own in the Godot client. `Main` creates them, c
 | `BegunTrack` | Remembers the piece of track that was begun | Nothing | `anchor`, `corner`, `raised`, `laying`, `twice`, `snapping`, `following` |
 | `TrackPreview` | Shows how a piece would lie | `BegunTrack`, `Railway` to read, `BuildOverlay` | All previews of track |
 | `TrackOrders` | Turns clicks into orders for track | `BegunTrack`, `Railway` to read, `Apply` | `ClickTrack` |
-| `ToolHand` | Holds the tool of the player | The tools | `tool`, `BuildInput`, `Take`, `PutDown` |
+| `ToolHand` | Holds the tool of the player | The tools as `ITool`, `Pointing`, `BuildOverlay` | `tool`, `BuildInput`, `Take`, `PutDown` |
 | `SignalTool`, `DepotTool`, `YardTool`, `RemovalTool`, `BrushTool` | Each is one tool: what it shows and what a click does | `Railway` to read, `Apply`, `BuildOverlay` | `paths`, `cut`, `stroke`, `brush` and the methods of each tool |
 | `FileWindow` | Asks the player for a file | Nothing | `files`, `AskForFile` |
 | `GameStore` | Keeps games in files | The game, `Notices` | `SaveGame` and the reading in `ReadGame` |
@@ -46,7 +46,7 @@ The owner approved on 2026-12-31 that no class mixes jobs. The first version of 
 - The game changes when another one is opened, so classes ask for it each time and never keep a `Railway`.
 - Only `Apply` in `Main` sends orders. It still calls `Session.Apply`.
 - `WorldCamera` raises `Moved` before the camera is placed and `Placed` after it. `Main` tells the scenery, the models, the preview of the tool and `Sunlight`, in the order of today.
-- `ToolHand.Renew()` replaces the 20 places that touch `lastCursor`. It says that the preview has to be drawn again.
+- `ToolHand.Renew()` replaces the places that touched `lastCursor`. It says that the preview has to be drawn again.
 - There are no interfaces and no framework for passing dependencies. Each class has only one version, so they would add text and no use.
 
 The tools are an exception to the last point. There are several of them, and `Main` asks in many places which one the player holds. With one common interface, `ToolHand` passes the pointer and clicks to whichever tool it holds, and a new tool is a new class. This is the pattern called strategy. The owner approved it on 2026-12-31.
@@ -59,7 +59,7 @@ Each step is one pull request that builds and leaves a working game. They go fro
 2. **The land, roads, the city and places.** Add `ShownLand`, `ShownRoads`, `CityLook` with the worker that plans the next look of the city, and `ShownPlaces`. The first version had all of this in `ShownLand`. The owner rejected that on 2026-12-31, because the land must not control actors.
 3. **The camera.** Add `WorldCamera`, `Pointing`, `CameraSteering`, `PlanSwitch` and `Sunlight`. The review of responsibilities added `CameraSteering` and `Sunlight` to the approved list. This is the riskiest step for the picture, because the plan view, perspective and shadows depend on each other.
 4. **Track.** Add `BegunTrack`, `TrackPreview` and `TrackOrders`, still called from `Main`.
-5. **The other tools.** Add `ToolHand` and one class for each tool. This is the riskiest step for input.
+5. **The other tools.** Add `ToolHand` and one class for each tool, all behind the interface `ITool`. `TrackTool` joins the three classes for track. This is the riskiest step for input.
 6. **Files.** Add `FileWindow`, `GameStore` and `ReportWriter`. Update the numbers in [the coding standards](../../CODING_STANDARDS.md) and the list of files in AGENTS.md.
 
 Code is moved first and only then made simpler, in separate commits. That way a reviewer can see that a move changed nothing.

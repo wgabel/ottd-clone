@@ -38,25 +38,16 @@ public partial class Main : Node3D
     private SceneryTiles scenery = null!;
     private (RailMap? Map, bool Shown, ImmutableArray<BuiltTrack> Paths) rails = (null, true, []);
     private readonly BuildOverlay overlay = new() { Visible = false };
-    // The tool in the hand of the player. Without one a click opens things.
-    private Tool? tool;
-    private bool building => tool != null;
+    // Without a tool a click opens things.
+    private readonly ToolHand tools;
+    private Tool? tool => tools.Held?.Kind;
+    private bool building => tools.Held != null;
     private bool openedConstruction;
     private readonly BegunTrack piece = new();
-    private readonly TrackPreview trackPreview;
-    private readonly TrackOrders trackOrders;
+    private readonly SignalTool signals;
+    private readonly BrushWidth brush = new();
     // Whether the grid shows while the player lays track.
     private bool gridded = true;
-    // Whether the tool for signals places path signals.
-    private bool paths;
-    private Vector2? lastCursor;
-    // Where the left button went down with the tool that removes track.
-    private (BuildPoint From, Vector2 Pixel)? cut;
-    // How wide the brush for land is, in metres, and the seconds since its last step while the left button is down.
-    private int brush = Railway.UsualBrush;
-    private double? stroke;
-    private const double StrokeStep = 0.5;
-    private const float DragFrom = 6;
     private bool showRails = true;
     // Where the player points in the graph of a route.
     private readonly RouteMark mark = new();
@@ -90,7 +81,7 @@ public partial class Main : Node3D
     // The button that went down over the land, where it did and where the pointer was last. A short way is a click and a longer one
     // moves or turns the camera.
     private (MouseButton Button, Vector2 From, Vector2 Last, bool Dragged)? grip;
-    // Whether the player was removing a stretch of track when the right button went down.
+    // Whether the player was removing a stretch of track with the left button when the right button went down.
     private bool cutting;
     private FileDialog files = null!;
     private static readonly string[] gameFiles = ["*.rail.json;Railway saves", "*.json;JSON files"];
@@ -107,12 +98,26 @@ public partial class Main : Node3D
         planSwitch = new(worldCamera, pointing);
         steering = new(worldCamera, pointing, shown, planSwitch);
         WatchCamera();
-        trackPreview = new(piece, () => railway, overlay, camera);
-        trackOrders = new(piece, () => railway, Apply);
+        signals = new(() => railway, overlay, camera, Apply);
+        tools = new(Tools(), pointing, overlay);
         Ink.Register();
         options = Options();
         optionPanel = new(options, Step);
         upper = new(optionPanel);
+    }
+
+    private ITool[] Tools()
+    {
+        BrushTool Brush(Tool kind, LandBrush shape) => new(kind, shape, brush, () => railway, overlay, camera, pointing, notices, Apply);
+        return
+        [
+            new TrackTool(piece, new(piece, () => railway, overlay, camera), new(piece, () => railway, Apply), () => railway),
+            signals,
+            new YardTool(() => railway, overlay, camera, Apply),
+            new DepotTool(() => railway, overlay, camera, Apply),
+            new RemovalTool(() => railway, overlay, camera, Apply),
+            Brush(Tool.Higher, LandBrush.Higher), Brush(Tool.Lower, LandBrush.Lower), Brush(Tool.Smooth, LandBrush.Smooth)
+        ];
     }
 
     public override async void _Ready()
@@ -173,9 +178,9 @@ public partial class Main : Node3D
         bar.GridToggled += ToggleGrid;
         bar.SnapToggled += ToggleSnapping;
         bar.FollowToggled += ToggleFollowing;
-        bar.PathsChosen += chosen => { (paths, lastCursor) = (chosen, null); Refresh(); };
+        bar.PathsChosen += chosen => { signals.Paths = chosen; tools.Renew(); Refresh(); };
         bar.UndoRequested += Undo;
-        bar.BrushChosen += size => { brush = size; lastCursor = null; };
+        bar.BrushChosen += size => { brush.Metres = size; tools.Renew(); };
         bar.MapRequested += ShowAll;
         bar.HomeRequested += ShowStart;
         bar.TrainChosen += id =>
@@ -367,7 +372,7 @@ public partial class Main : Node3D
         minimap.Avoid(bar);
         ShowCards();
         scale.Display(worldCamera.Zoom / size.Y);
-        bar.Display(tool, piece.Way, piece.Twice, gridded, piece.Snapping, piece.Following, paths, brush, Full, railway.Tracks.Length > 0, railway, trains, planSwitch.Chosen);
+        bar.Display(tool, piece.Way, piece.Twice, gridded, piece.Snapping, piece.Following, signals.Paths, brush.Metres, Full, railway.Tracks.Length > 0, railway, trains, planSwitch.Chosen);
         upper.Display(railway, game.Tick, playback.Paused, playback.Speed, planSwitch.Chosen);
         optionPanel.Display();
         if (!building) ShowStatus();
@@ -449,7 +454,7 @@ public partial class Main : Node3D
     private void Tell(string message)
     {
         notices.Tell(message);
-        lastCursor = null;
+        tools.Renew();
     }
 
     // Player actions run the same commands as the CLI. Returns false and explains when one is refused.
@@ -549,7 +554,7 @@ public partial class Main : Node3D
     // What is drawn depends on how wide the view is.
     private void FollowZoom()
     {
-        lastCursor = null;
+        tools.Renew();
         float zoom = worldCamera.Zoom;
         scenery.Zoom(zoom);
         Ink.Zoom(zoom);
@@ -599,33 +604,10 @@ public partial class Main : Node3D
 
     private void PreviewBuild(Vector2 pixel)
     {
-        if (lastCursor == pixel) return;
+        if (!tools.Show(pixel)) return;
         notices.Expire();
-        lastCursor = pixel;
-        var point = pointing.At(pixel);
-        overlay.Mark(tool != Tool.Depots ? [] : railway.FreeEnds.Select(On));
-        overlay.Guide([]);
-        overlay.Tag();
-        overlay.Raise("");
-        overlay.NoSlope();
-        overlay.Outline();
-        overlay.Brush(null);
-        overlay.Floors(railway.Map, []);
-        overlay.Borders(tool == Tool.Yards || GameBar.Shapes(tool) ? railway : null);
-        overlay.Reach(tool == Tool.Yards ? railway : null);
-        string status = tool switch
-        {
-            Tool.Signals => PreviewSignal(point, pixel),
-            Tool.Depots => PreviewDepot(point, pixel),
-            Tool.Yards => PreviewYard(point, pixel),
-            Tool.Remove => PreviewRemoval(point, pixel),
-            Tool.Higher or Tool.Lower or Tool.Smooth => PreviewBrush(point, pixel),
-            _ => trackPreview.Show(point, pixel)
-        };
-        caption.Text = $"{GameBar.Title(tool!.Value)}   /   {notices.Text ?? status}\nRight click {(piece.Corner != null ? "goes back one step" : piece.From != null || cut != null ? "cancels this piece" : "puts the tool down")}. Drag with the right button to move the view and with the middle one to turn it.";
+        caption.Text = $"{GameBar.Title(tools.Held!.Kind)}   /   {notices.Text ?? tools.Status}\nRight click {tools.Held.Undoes ?? "puts the tool down"}. Drag with the right button to move the view and with the middle one to turn it.";
     }
-
-    private (RailPose Pose, double Height) On(TrackPoint at) => Scenery.On(railway, at);
 
     private void Lay(Laying way) => Lay(way, null);
 
@@ -634,153 +616,10 @@ public partial class Main : Node3D
         if (OnlyShows()) return;
         if (tool != Tool.Track) Take(Tool.Track);
         piece.Choose(way, corner);
-        lastCursor = null;
+        tools.Renew();
         notices.Clear();
         Refresh();
         PreviewBuild(GetViewport().GetMousePosition());
-    }
-
-    private string PreviewSignal(BuildPoint point, Vector2 pixel)
-    {
-        int near = railway.SignalNear(point);
-        if (near >= 0)
-        {
-            overlay.ShowProposal(camera, railway, On(railway.Signals[near].At), null, pixel, true, true);
-            return (railway.Signals[near].Way, railway.Signals[near].Kind) switch
-            {
-                (SignalWay.Forward, SignalKind.Path) => "Path signal   /   Click to turn it round",
-                (_, SignalKind.Path) => "Path signal   /   Click to make it one-way",
-                (SignalWay.Forward, SignalKind.OneWayPath) => "One-way path signal   /   Click to turn it round",
-                (_, SignalKind.OneWayPath) => "One-way path signal   /   Click to remove it",
-                (SignalWay.Both, _) => "Two-way signal   /   Click to make it one-way",
-                (SignalWay.Forward, _) => "One-way signal   /   Click to turn it round",
-                _ => "One-way signal   /   Click to remove it"
-            };
-        }
-        var (at, error) = railway.PreviewSignal(point);
-        overlay.ShowProposal(camera, railway, at is { } p ? On(p) : null, null, pixel, error == null, false);
-        return at == null ? "Point at track" : error ?? (paths ? "Click to place a path signal" : "Click to place a signal");
-    }
-
-    private string PreviewDepot(BuildPoint point, Vector2 pixel)
-    {
-        if (railway.DepotNear(point) is { } near)
-        {
-            overlay.ShowProposal(camera, railway, On(near.At), null, pixel, true, true);
-            return $"Depot {near.Id}   /   Click to remove it";
-        }
-        var (at, error) = railway.PreviewDepot(point);
-        overlay.ShowProposal(camera, railway, at is { } p ? On(p) : null, null, pixel, error == null, false);
-        return at == null ? railway.OpenEnds.Any() ? "Click an open end of track, marked with a ring" : "Lay track first. A depot stands at an open end" : error ?? "Click to place a depot";
-    }
-
-    private string PreviewYard(BuildPoint point, Vector2 pixel)
-    {
-        if (railway.YardAt(point) is { } near)
-        {
-            overlay.Outline(near);
-            overlay.ShowProposal(camera, railway, null, null, pixel, true, false);
-            return $"Freight yard {near.Id}   /   Click to remove it";
-        }
-        var plan = railway.PreviewYard(point);
-        bool allowed = plan.Error == null;
-        if (Full && plan.Price > 0) overlay.Tag(($"{plan.Price}", railway.Energy >= plan.Price));
-        overlay.Outline(plan.Yard, allowed);
-        overlay.Floors(railway.Map, allowed ? plan.Served : []);
-        overlay.ShowProposal(camera, railway, null, null, pixel, allowed, false);
-        if (plan.Yard == null) return "Point beside track. The goods lie on the side of the pointer. On the ground of a place trains load there. Elsewhere it is a storage";
-        string tracks = plan.Served.Length switch
-        {
-            0 => plan.Unserved.IsEmpty ? "No track runs through it yet" : $"Trains cannot stop yet. {plan.Unserved[0].Problem}", 1 => "Trains stop on 1 track", var n => $"Trains stop on {n} tracks"
-        };
-        return plan.Error ?? $"{(plan.Place != null ? $"Serves the {plan.Place.Kind.Title().ToLowerInvariant()}" : !Full ? "Stores goods" : railway.InRange(plan.Yard) ? "Storage that the city takes goods from" : "Storage, too far away for the city")}   /   {tracks}   /   Click to place";
-    }
-
-    // A click removes a part of track and a drag a stretch.
-    private bool Dragging(Vector2 pixel) => cut is { } start && start.Pixel.DistanceTo(pixel) >= DragFrom;
-
-    private string PreviewRemoval(BuildPoint point, Vector2 pixel)
-    {
-        bool drag = Dragging(pixel);
-        var gone = drag ? railway.PreviewRemoval(cut!.Value.From, point) : railway.PreviewRemoval(point);
-        var parts = gone.Parts.Select(p => (Track: railway.Tracks[p.Track], p.FromMm, p.ToMm))
-            .Select(p => Scenery.Of(p.Track.Part(p.FromMm, p.ToMm))).ToImmutableArray();
-        var place = drag ? railway.Locate(cut!.Value.From) : gone.Parts.IsEmpty ? null : new TrackPoint(gone.Parts[0].Track, gone.Parts[0].FromMm);
-        overlay.ShowTracks(camera, railway, place is { } at ? On(at) : null, parts, pixel, gone.Error == null, false);
-        if (parts.IsEmpty && !drag) return "Point at track";
-        string signals = gone.Signals.Length switch { 0 => "", 1 => " and 1 signal", var n => $" and {n} signals" };
-        return gone.Error ?? $"{(drag ? "Release" : "Click")} to remove {gone.LengthMm / 1000.0:F1} m of track{signals}{(drag ? "" : ", or drag along it to choose a stretch")}";
-    }
-
-    private void ReleaseCut(Vector2 pixel)
-    {
-        var from = cut!.Value.From;
-        var to = pointing.At(pixel);
-        bool drag = Dragging(pixel);
-        cut = null;
-        if (drag) Apply("track", "remove", $"{from.X}", $"{from.Y}", $"{to.X}", $"{to.Y}");
-        else Apply("track", "remove", $"{from.X}", $"{from.Y}");
-        lastCursor = null;
-        PreviewBuild(pixel);
-    }
-
-    private LandBrush Held => tool switch { Tool.Higher => LandBrush.Higher, Tool.Lower => LandBrush.Lower, _ => LandBrush.Smooth };
-
-    private string PreviewBrush(BuildPoint point, Vector2 pixel)
-    {
-        var plan = railway.PreviewBrush(Held, point, brush);
-        overlay.Brush(railway, point, brush, plan.Valid);
-        if (Full && plan.WorthMm != 0) overlay.Tag(($"{(plan.WorthMm > 0 ? "+" : "\u2212")}{Railway.TrackUseOf(Math.Abs(plan.WorthMm)):0.000} a day", true));
-        overlay.ShowProposal(camera, railway, null, null, pixel, plan.Valid, false);
-        double height = railway.Land.At(point.X, point.Y).Height, shift = height - railway.Natural.At(point.X, point.Y).Height;
-        string here = $"{height:F1} m high{(Math.Abs(shift) < 0.05 ? "" : $", {Math.Abs(shift):F1} m {(shift > 0 ? "above" : "below")} the natural land")}   /   ";
-        return here + (plan.Error ?? $"Hold the left button to {Held switch { LandBrush.Higher => "raise", LandBrush.Lower => "lower", _ => "smooth" }} the land");
-    }
-
-    // One step of the brush. The stroke goes on over land that cannot move.
-    private void StepBrush(BuildPoint point)
-    {
-        if (Apply("land", $"{Held}".ToLowerInvariant(), $"{point.X}", $"{point.Y}", $"{brush}")) notices.Clear();
-        lastCursor = null;
-    }
-
-    // Goes on while the button is down. The pointer may rest or move. Above a panel the brush waits.
-    private void Paint(double delta)
-    {
-        if (stroke is not { } since) return;
-        if (!Input.IsMouseButtonPressed(MouseButton.Left)) { stroke = null; return; }
-        stroke = since + delta;
-        if (stroke < StrokeStep || GetViewport().GuiGetHoveredControl() != null) return;
-        stroke = 0;
-        StepBrush(pointing.At(GetViewport().GetMousePosition()));
-    }
-
-    private void ClickYard(BuildPoint point)
-    {
-        if (railway.YardAt(point) is { } near) Apply("yard", "remove", $"{near.Id}");
-        else Apply("yard", "add", $"{point.X}", $"{point.Y}");
-    }
-
-    private void ClickDepot(BuildPoint point)
-    {
-        if (railway.DepotNear(point) is { } near) Apply("depot", "remove", $"{near.Id}");
-        else Apply("depot", "add", $"{point.X}", $"{point.Y}");
-    }
-
-    // Each click on a signal moves it on to the next kind. The last one removes it.
-    private void ClickSignal(BuildPoint point)
-    {
-        int near = railway.SignalNear(point);
-        // A path signal needs a side. The first click takes the direction in which the track was built.
-        if (near < 0 && paths && railway.PreviewSignal(point).At is { } at)
-        {
-            var pose = railway.PoseAt(at);
-            Apply("signal", "add", $"{point.X}", $"{point.Y}", "--path", "--towards",
-                $"{(int)Math.Round(pose.X + 100 * Math.Cos(pose.Angle))}", $"{(int)Math.Round(pose.Y + 100 * Math.Sin(pose.Angle))}");
-            return;
-        }
-        string action = near < 0 ? "add" : railway.Signals[near] is { Way: SignalWay.Backward, Kind: not SignalKind.Path } ? "remove" : "turn";
-        Apply("signal", action, $"{point.X}", $"{point.Y}");
     }
 
     // Takes a tool, or puts it down if the player already holds it.
@@ -790,12 +629,10 @@ public partial class Main : Node3D
     {
         if (wanted == Tool.Yards && !Full || wanted != null && OnlyShows()) return;
         if (tool == null && wanted != null) inspector.Choose(null, null);
-        (tool, cut, lastCursor) = (wanted, null, null);
-        piece.Clear();
+        tools.Take(wanted);
         notices.Clear();
         notices.Hurry();
         if (grip?.Button == MouseButton.Left) grip = null;
-        stroke = null;
         if (wanted == null) { overlay.Hide(); Refresh(); return; }
         if (!openedConstruction)
         {
@@ -811,7 +648,7 @@ public partial class Main : Node3D
     {
         gridded = !gridded;
         Tell($"Grid: {(gridded ? "on" : "off")}");
-        lastCursor = null;
+        tools.Renew();
         Refresh();
     }
 
@@ -820,7 +657,7 @@ public partial class Main : Node3D
     {
         piece.Snapping = !piece.Snapping;
         Tell($"Snapping: {(piece.Snapping ? "on" : "off")}");
-        lastCursor = null;
+        tools.Renew();
         Refresh();
     }
 
@@ -828,96 +665,64 @@ public partial class Main : Node3D
     {
         piece.Following = !piece.Following;
         Tell($"Follow land: {(piece.Following ? "on" : "off")}");
-        lastCursor = null;
+        tools.Renew();
         Refresh();
     }
 
     private void Undo()
     {
         if (OnlyShows()) return;
-        piece.Forget();
-        (cut, lastCursor) = (null, null);
+        tools.Forget();
         notices.Clear();
         Apply("track", "undo");
     }
 
     private bool BuildInput(InputEvent input)
     {
-        if (input is InputEventKey { Pressed: true, Echo: false } key)
+        if (input is InputEventKey { Pressed: true, Echo: false } key) return BuildKey(key);
+        if (input is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } up && tools.Release(up.Position))
         {
-            if (key.Keycode == Key.Z) { Undo(); return true; }
-            if (key.Keycode == Key.F3) { ToggleGrid(); return true; }
-            if (key.Keycode == Key.F4 && !key.AltPressed) { ToggleSnapping(); return true; }
-            if (key.Keycode == Key.F8) { ToggleFollowing(); return true; }
-            if (key.Keycode == Key.C && Full) { ShowCity(); return true; }
-            if (key.Keycode == Key.Escape && building) { PutDown(); return true; }
-            Tool? chosen = key.Keycode switch { Key.B => Tool.Track, Key.S => Tool.Signals, Key.D => Tool.Depots, Key.T => Tool.Yards, Key.X => Tool.Remove, Key.G => Tool.Higher, Key.H => Tool.Lower, Key.J => Tool.Smooth, _ => null };
-            if (GameBar.Shapes(tool) && key.Keycode is (Key.Pageup or Key.Pagedown))
-            {
-                int next = Railway.BrushSizes.IndexOf(brush) + (key.Keycode == Key.Pageup ? 1 : -1);
-                (brush, lastCursor) = (Railway.BrushSizes[Math.Clamp(next, 0, Railway.BrushSizes.Length - 1)], null);
-                return true;
-            }
-            if (chosen is not { } wanted) return false;
-            Hold(wanted);
-            return true;
-        }
-        if (cut != null && input is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } up)
-        {
-            ReleaseCut(up.Position);
-            return true;
-        }
-        if (stroke != null && input is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left })
-        {
-            stroke = null;
+            PreviewBuild(up.Position);
             return true;
         }
         if (!building || input is not InputEventMouseButton { Pressed: true } button) return false;
         // Some systems turn the wheel sideways while Shift is down.
-        if (tool == Tool.Track && piece.Raises && button.ShiftPressed && button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight)
-        {
-            int step = button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelLeft ? 1 : -1;
-            piece.Raise(step, railway.Rules.MaxDigging);
-            lastCursor = null;
-            notices.Clear();
-            PreviewBuild(button.Position);
-            return true;
-        }
+        bool wheel = button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight;
+        bool raised = button.ShiftPressed && wheel && tools.Raise(button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelLeft ? 1 : -1);
         notices.Clear();
-        if (button.ButtonIndex == MouseButton.Left)
+        if (!raised)
         {
-            var point = pointing.At(button.Position);
-            if (tool == Tool.Signals) ClickSignal(point);
-            else if (tool == Tool.Depots) ClickDepot(point);
-            else if (tool == Tool.Yards) ClickYard(point);
-            else if (tool == Tool.Remove) cut = (point, button.Position);
-            else if (GameBar.Shapes(tool))
-            {
-                stroke = 0;
-                StepBrush(point);
-            }
-            else trackOrders.Click(point);
+            if (button.ButtonIndex != MouseButton.Left) return false;
+            tools.Press(button.Position);
         }
-        else return false;
-        lastCursor = null;
         PreviewBuild(button.Position);
         return true;
     }
 
-    // First the corner of a curve, then the piece that was begun, then the tool.
+    private bool BuildKey(InputEventKey key)
+    {
+        if (key.Keycode == Key.Z) { Undo(); return true; }
+        if (key.Keycode == Key.F3) { ToggleGrid(); return true; }
+        if (key.Keycode == Key.F4 && !key.AltPressed) { ToggleSnapping(); return true; }
+        if (key.Keycode == Key.F8) { ToggleFollowing(); return true; }
+        if (key.Keycode == Key.C && Full) { ShowCity(); return true; }
+        if (key.Keycode == Key.Escape && building) { PutDown(); return true; }
+        if (GameBar.Shapes(tool) && key.Keycode is (Key.Pageup or Key.Pagedown))
+        {
+            brush.Step(key.Keycode == Key.Pageup ? 1 : -1);
+            tools.Renew();
+            return true;
+        }
+        Tool? chosen = key.Keycode switch { Key.B => Tool.Track, Key.S => Tool.Signals, Key.D => Tool.Depots, Key.T => Tool.Yards, Key.X => Tool.Remove, Key.G => Tool.Higher, Key.H => Tool.Lower, Key.J => Tool.Smooth, _ => null };
+        if (chosen is not { } wanted) return false;
+        Hold(wanted);
+        return true;
+    }
+
+    // First what was begun, step by step, then the tool.
     private void PutDown()
     {
-        if (piece.Corner != null)
-        {
-            piece.Turn(null);
-            lastCursor = null;
-            notices.Clear();
-            PreviewBuild(GetViewport().GetMousePosition());
-            return;
-        }
-        if (piece.From == null && cut == null) { Take(null); return; }
-        piece.Forget();
-        (cut, lastCursor) = (null, null);
+        if (!tools.Back()) { Take(null); return; }
         notices.Clear();
         PreviewBuild(GetViewport().GetMousePosition());
     }
@@ -984,18 +789,18 @@ public partial class Main : Node3D
         {
             // The button went up where the game could not see it.
             if (!motion.ButtonMask.HasFlag(held.Button switch { MouseButton.Left => MouseButtonMask.Left, MouseButton.Right => MouseButtonMask.Right, _ => MouseButtonMask.Middle })) { grip = null; return; }
-            if (!held.Dragged && held.From.DistanceTo(motion.Position) < DragFrom) return;
+            if (!held.Dragged && held.From.DistanceTo(motion.Position) < Pointing.DragFrom) return;
             if (!held.Dragged) steering.Grab(held.From);
             grip = held with { Last = motion.Position, Dragged = true };
             // The land must stay still while the left button works on it.
-            if (held.Button != MouseButton.Right || (cut == null && stroke == null)) DragCamera(held.Button, held.Last, motion.Position);
+            if (held.Button != MouseButton.Right || tools.Held is not { Works: true }) DragCamera(held.Button, held.Last, motion.Position);
         }
         else if (input is InputEventMouseButton { Pressed: false } up && up.ButtonIndex == held.Button)
         {
             grip = null;
             if (held.Button == MouseButton.Right)
             {
-                if (building && (cutting ? cut != null : !held.Dragged)) { notices.Clear(); PutDown(); }
+                if (building && (cutting ? tools.Held?.Undoes != null : !held.Dragged)) { notices.Clear(); PutDown(); }
             }
             else if (held.Button == MouseButton.Left && !held.Dragged && showRails)
             {
@@ -1033,7 +838,7 @@ public partial class Main : Node3D
             else if (button.ButtonIndex is MouseButton.Left or MouseButton.Right or MouseButton.Middle)
             {
                 if (button.ButtonIndex == MouseButton.Left) PopupWindow.Dismiss(GetTree(), true);
-                (grip, cutting) = ((button.ButtonIndex, button.Position, button.Position, false), cut != null);
+                (grip, cutting) = ((button.ButtonIndex, button.Position, button.Position, false), tools.Held is { Works: true, Undoes: not null });
                 steering.Release();
             }
         }
@@ -1055,7 +860,7 @@ public partial class Main : Node3D
         ShowScenery();
         Ink.Contour(building || workshop != null);
         Ink.Grid(gridded && tool == Tool.Track ? railway.Rules.Step : 0);
-        Paint(delta);
+        tools.Elapse(delta);
         if (building) PreviewBuild(GetViewport().GetMousePosition());
         int turn = (Input.IsKeyPressed(Key.E) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) ? 1 : 0) + bar.Turning;
         if (turn == 0) return;
