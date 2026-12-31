@@ -1,6 +1,6 @@
 # Split Main.cs
 
-Status on 2026-12-31: **the owner approved all six steps and rejected the checks. Steps 1 to 5 are built and untested.**
+Status on 2026-12-31: **the owner approved all six steps and rejected the checks. All six steps are built and untested.**
 
 ## What it is for
 
@@ -31,12 +31,12 @@ Each part becomes a class of its own in the Godot client. `Main` creates them, c
 | `ToolHand` | Holds the tool of the player | The tools as `ITool`, `Pointing`, `BuildOverlay` | `tool`, `BuildInput`, `Take`, `PutDown` |
 | `SignalTool`, `DepotTool`, `YardTool`, `RemovalTool`, `BrushTool` | Each is one tool: what it shows and what a click does | `Railway` to read, `Apply`, `BuildOverlay` | `paths`, `cut`, `stroke`, `brush` and the methods of each tool |
 | `FileWindow` | Asks the player for a file | Nothing | `files`, `AskForFile` |
-| `GameStore` | Keeps games in files | The game, `Notices` | `SaveGame` and the reading in `ReadGame` |
-| `ReportWriter` | Writes a report about a problem | The game, `ErrorLog`, what the player sees | `WriteReport` |
+| `GameStore` | Keeps games in files | The game, how to tell the player something | `SaveGame` and the reading in `ReadGame` |
+| `ReportWriter` | Writes a report about a problem | The game, what the player sees, how to tell them something | `WriteReport` |
 
 The owner approved on 2026-12-31 that no class mixes jobs. The first version of this table had `WorldView`, `TrackLaying`, `Builder` and `GameFiles`, which did.
 
-`Main` keeps the current game, `Assemble`, `Refresh`, `_Process`, the order in which input is offered, cards and the options of the picture. It should end at about 500 lines, which is an estimate.
+`Main` keeps the current game, `Assemble`, `Refresh`, `_Process`, the order in which input is offered, cards and the options of the picture. It was estimated to end at about 500 lines and has 854 after the last step.
 
 `Launch.cs`, `Loading.cs` and `WorkshopWorld.cs` stay parts of `Main` in this plan. They only call the new classes. Workshops could follow later.
 

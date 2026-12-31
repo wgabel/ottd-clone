@@ -16,6 +16,9 @@ internal partial class Inspector : PopupWindow
     public int? Train { get; private set; }
     public int? Actor { get; private set; }
     public int? Yard { get; private set; }
+    // What is open, in words, or null.
+    public string? Subject => Route is { } r ? $"route {r}" : Train is { } t ? $"train {t}" : Depot is { } d ? $"depot {d}"
+        : Actor is { } a ? $"actor {a}" : Yard is { } y ? $"yard {y}" : null;
     // The stops that the player edits, until the route gets them. One of its stops is open and shows its cargo, and one can
     // be held by the mouse.
     private readonly List<Stop> plan = [];

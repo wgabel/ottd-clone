@@ -83,8 +83,9 @@ public partial class Main : Node3D
     private (MouseButton Button, Vector2 From, Vector2 Last, bool Dragged)? grip;
     // Whether the player was removing a stretch of track with the left button when the right button went down.
     private bool cutting;
-    private FileDialog files = null!;
-    private static readonly string[] gameFiles = ["*.rail.json;Railway saves", "*.json;JSON files"];
+    private FileWindow files = null!;
+    private readonly GameStore store;
+    private readonly ReportWriter reports;
     private readonly Notices notices = new();
 
     public Main()
@@ -98,26 +99,28 @@ public partial class Main : Node3D
         planSwitch = new(worldCamera, pointing);
         steering = new(worldCamera, pointing, shown, planSwitch);
         WatchCamera();
-        signals = new(() => railway, overlay, camera, Apply);
-        tools = new(Tools(), pointing, overlay);
+        (signals, tools) = Tools();
+        store = new(() => game, Work, Tell);
+        reports = new(() => game, Tell);
         Ink.Register();
         options = Options();
         optionPanel = new(options, Step);
         upper = new(optionPanel);
     }
 
-    private ITool[] Tools()
+    private (SignalTool Signals, ToolHand Hand) Tools()
     {
+        var signal = new SignalTool(() => railway, overlay, camera, Apply);
         BrushTool Brush(Tool kind, LandBrush shape) => new(kind, shape, brush, () => railway, overlay, camera, pointing, notices, Apply);
-        return
+        return (signal, new(
         [
             new TrackTool(piece, new(piece, () => railway, overlay, camera), new(piece, () => railway, Apply), () => railway),
-            signals,
+            signal,
             new YardTool(() => railway, overlay, camera, Apply),
             new DepotTool(() => railway, overlay, camera, Apply),
             new RemovalTool(() => railway, overlay, camera, Apply),
             Brush(Tool.Higher, LandBrush.Higher), Brush(Tool.Lower, LandBrush.Lower), Brush(Tool.Smooth, LandBrush.Smooth)
-        ];
+        ], pointing, overlay));
     }
 
     public override async void _Ready()
@@ -163,15 +166,19 @@ public partial class Main : Node3D
         Ui.Pin(corner, Control.LayoutPreset.BottomLeft, Ui.Margin, -26);
         // Windows come after the bars, so that they lie on top.
         foreach (var part in new Control[] { bar, corner, meter, minimap, hand, inspector, optionPanel, upper, picker }) screen.AddChild(part);
-        upper.CityWanted += ShowCity;
-        hand.Find = CardSpots;
-        hand.ChoiceWanted += picker.Open;
-        hand.Dropped += UseCard;
-        picker.Chosen += kind => Apply("card", "choose", kind.Word());
-        minimap.Chosen += place => worldCamera.Show(place.X, place.Y);
-        upper.NewRequested += () => NewGame((uint)Random.Shared.Next(1, 1_000_000));
-        upper.Asked += Tell;
-        upper.TestGoodsWanted += () => Apply("debug", "goods");
+        ListenToBar();
+        ListenToTop();
+        ListenToWindows();
+        files = new();
+        ExpectGames();
+        files.OpenChosen += file => { if (workshop != null) OpenDesign(file); else OpenGame(file); };
+        files.SaveChosen += file => { if (workshop != null) SaveDesign(file); else store.Save(file); };
+        AddChild(files);
+    }
+
+    // The bar at the bottom.
+    private void ListenToBar()
+    {
         bar.ToolChosen += Hold;
         bar.LayingChosen += Lay;
         bar.DoubleToggled += () => { piece.Twice = !piece.Twice; Lay(piece.Way, piece.Corner); };
@@ -193,25 +200,39 @@ public partial class Main : Node3D
         bar.RouteChosen += id => { Take(null); inspector.Choose(new Inspector.Chosen(Route: id)); };
         bar.RouteWanted += () => { Take(null); if (railway.Yards.Length < 2) Tell("A route needs at least two freight yards"); else inspector.Draft(); };
         bar.TrainMoved += (id, route) => { if (trains.FirstOrDefault(t => t.Id == id) is { } train && train.RouteId != route) Apply("train", "route", $"{id}", route?.ToString() ?? "none"); };
-        inspector.PlaceWanted += at => { var pose = railway.PoseAt(at); worldCamera.Show(pose.X, pose.Y); };
+    }
+
+    // The bar at the top.
+    private void ListenToTop()
+    {
+        upper.CityWanted += ShowCity;
+        upper.NewRequested += () => NewGame((uint)Random.Shared.Next(1, 1_000_000));
+        upper.Asked += Tell;
+        upper.TestGoodsWanted += () => Apply("debug", "goods");
         upper.PlanToggled += TogglePlan;
+        upper.PauseToggled += playback.Toggle;
+        upper.SpeedChosen += playback.Play;
+        upper.OpenRequested += () => files.Ask(false);
+        upper.SaveRequested += () => files.Ask(true);
+        upper.LineworkWanted += () => Tell(OS.ShellOpen(TopBar.Linework) == Error.Ok ? "The linework tool opens in your browser" : "Could not open the linework tool. Open tools/linework/index.html yourself");
+        upper.ReportRequested += () => { if (reports.Write(Seen()) is { } file) OS.ShellShowInFileManager(file); };
+    }
+
+    // Cards, the small map and the inspector.
+    private void ListenToWindows()
+    {
+        hand.Find = CardSpots;
+        hand.ChoiceWanted += picker.Open;
+        hand.Dropped += UseCard;
+        picker.Chosen += kind => Apply("card", "choose", kind.Word());
+        minimap.Chosen += place => worldCamera.Show(place.X, place.Y);
+        inspector.PlaceWanted += at => { var pose = railway.PoseAt(at); worldCamera.Show(pose.X, pose.Y); };
         inspector.Order = Apply;
         inspector.Models = models;
         inspector.Created += () => inspector.Choose(trains[^1].Id, null);
-        upper.PauseToggled += playback.Toggle;
-        upper.SpeedChosen += playback.Play;
-        upper.OpenRequested += () => AskForFile(false);
-        upper.SaveRequested += () => AskForFile(true);
-        upper.LineworkWanted += () => Tell(OS.ShellOpen(TopBar.Linework) == Error.Ok ? "The linework tool opens in your browser" : "Could not open the linework tool. Open tools/linework/index.html yourself");
-        upper.ReportRequested += () => { if (WriteReport() is { } file) OS.ShellShowInFileManager(file); };
-        files = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, Filters = gameFiles, UseNativeDialog = true };
-        files.FileSelected += file =>
-        {
-            if (files.FileMode == FileDialog.FileModeEnum.SaveFile) { if (workshop != null) SaveDesign(file); else SaveGame(file); }
-            else if (workshop != null) OpenDesign(file); else OpenGame(file);
-        };
-        AddChild(files);
     }
+
+    private void ExpectGames() => files.Expect("game", "railway.rail.json", "*.rail.json;Railway saves", "*.json;JSON files");
 
     // Gives the ground and the light their colors. The lamp must follow the sun of the shaders.
     private void Tint()
@@ -467,39 +488,9 @@ public partial class Main : Node3D
         return true;
     }
 
-    private void AskForFile(bool save)
-    {
-        files.FileMode = save ? FileDialog.FileModeEnum.SaveFile : FileDialog.FileModeEnum.OpenFile;
-        files.Title = $"{(save ? "Save" : "Open")} {(workshop != null ? "design" : "game")}";
-        if (save && string.IsNullOrEmpty(files.CurrentFile)) files.CurrentFile = workshop != null ? $"my.{workshop.Kind.Extension}" : "railway.rail.json";
-        files.PopupCentered(new Vector2I(820, 520));
-    }
-
-    private void SaveGame(string file)
-    {
-        try
-        {
-            game.Write(file);
-            Tell($"Saved {Path.GetFileName(file)}");
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Tell($"Could not save. {e.Message}"); }
-    }
-
-    // Writes a file that holds everything needed to look into a problem. Returns its path.
-    private string? WriteReport()
-    {
-        string folder = Path.Combine(OS.GetUserDataDir(), "reports"), file = Path.Combine(folder, $"report-{DateTime.Now:yyyyMMdd-HHmmss}.json");
-        string? chosen = inspector.Route is { } r ? $"route {r}" : inspector.Train is { } t ? $"train {t}" : inspector.Depot is { } d ? $"depot {d}" : inspector.Actor is { } a ? $"actor {a}" : inspector.Yard is { } y ? $"yard {y}" : null;
-        try
-        {
-            Directory.CreateDirectory(folder);
-            Report.Write(game, file, new(playback.Paused, playback.Speed, tool is { } held ? GameBar.Title(held) : null, chosen,
-                FormattableString.Invariant($"{worldCamera.Focus.X:F0} {worldCamera.Focus.Z:F0} {worldCamera.Zoom:F0}"), errors.Errors));
-            Tell($"Wrote {Path.GetFileName(file)}. Send this file from the folder that opens");
-            return file;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Tell($"Could not write the report. {e.Message}"); return null; }
-    }
+    // What the player sees, for a report.
+    private Screen Seen() => new(playback.Paused, playback.Speed, tool is { } held ? GameBar.Title(held) : null, inspector.Subject,
+        FormattableString.Invariant($"{worldCamera.Focus.X:F0} {worldCamera.Focus.Z:F0} {worldCamera.Zoom:F0}"), errors.Errors);
 
     // The current game stays untouched if the file cannot be read.
     private async void OpenGame(string file) => await Load(Path.GetFileName(file), () => ReadGame(file));
@@ -508,13 +499,7 @@ public partial class Main : Node3D
     {
         loading.Title = Path.GetFileName(file);
         loading.Begin("Reading the save");
-        Session opened;
-        try { opened = await Work(() => Session.Read(file)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            Tell($"Could not open {Path.GetFileName(file)}. {e.Message}");
-            return;
-        }
+        if (await store.Read(file) is not { } opened) return;
         await Enter(opened);
         if (!railway.Tracks.IsEmpty)
         {
@@ -730,7 +715,7 @@ public partial class Main : Node3D
     // These work the same while building.
     private bool PlaybackInput(InputEventKey key)
     {
-        if (key.CtrlPressed && key.Keycode is (Key.S or Key.O)) AskForFile(key.Keycode == Key.S);
+        if (key.CtrlPressed && key.Keycode is (Key.S or Key.O)) files.Ask(key.Keycode == Key.S);
         else if (key.Keycode == Key.Space) playback.Toggle();
         else if (key.Keycode == Key.V) TogglePlan();
         else if (key.Keycode is >= Key.Key1 and <= Key.Key4)
