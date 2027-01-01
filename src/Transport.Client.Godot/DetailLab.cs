@@ -55,7 +55,8 @@ public partial class DetailLab : Node3D
         var now = camera.Advance(seconds);
         light.Reach(camera.Away, now.Range);
         if (!choice.Frozen || seen.Sides == null) seen = now;
-        tiles.Models.Paint(choice.Lined, choice.Tinted, choice.Tricks, choice.High);
+        DetailModels.Paint(choice.Lined, choice.Tinted, choice.Tricks);
+        tiles.Models.Dyes.Show(choice);
         tiles.Aim(new(recipe, choice.Size(camera.View), choice.Graded ? camera.Away * 0.6f : float.MaxValue, choice.Finest, choice.Slides), seen, seconds);
         Tell(seconds);
     }

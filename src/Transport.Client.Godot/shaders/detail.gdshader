@@ -21,6 +21,11 @@ global uniform bool detail_tinted;
 // Whether height decides the color, and where the gradient begins and ends in metres.
 global uniform bool detail_dyed;
 global uniform vec2 detail_dye_ends;
+// Snow: where it begins as a share of the gradient, and the angles at which it gets thin and ends.
+global uniform bool detail_snowy;
+global uniform vec3 detail_snow;
+uniform float dye_bare = 1.0;
+uniform vec3 snow_color : source_color;
 // The light on level land. Without it there, the warm sun would change the colors of the gradient.
 uniform vec3 dye_light = vec3(1.0);
 uniform sampler2D dyes : source_color, repeat_disable, filter_linear;
@@ -145,8 +150,22 @@ vec4 around(int k, vec3 n, float metres, out vec3 lean) {
 	return sum;
 }
 
+// How high a spot is, from 0 at the lowest place of the ridges to 1 at the highest.
+float share() {
+	return (at.y - detail_dye_ends.x) / (detail_dye_ends.y - detail_dye_ends.x);
+}
+
 vec3 dye() {
-	return texture(dyes, vec2((at.y - detail_dye_ends.x) / (detail_dye_ends.y - detail_dye_ends.x), 0.5)).rgb / dye_light;
+	return texture(dyes, vec2(min(share(), detail_snowy ? dye_bare : 1.0), 0.5)).rgb / dye_light;
+}
+
+// How much of a spot is white. The wide shape of the land decides together with the folds on it, or far views, where folds are smooth, would have
+// much more snow than near ones.
+float snow(vec3 folds) {
+	float angle = 0.6 * atan(steep) + 0.4 * acos(clamp(folds.y, 0.0, 1.0));
+	// Without this the line would be as even as the edge of a lake.
+	float torn = (noise(at.xz * 0.006) - 0.5) * 0.12 + (noise(at.xz * 0.04) - 0.5) * 0.05;
+	return (1.0 - smoothstep(detail_snow.y, detail_snow.z, angle)) * smoothstep(-0.04, 0.06, share() + torn - detail_snow.x);
 }
 
 // Grass, then loose stones, then rock where it is steeper. What stands out shows first, so grass fills the gaps between stones.
@@ -184,10 +203,16 @@ void fragment() {
 		vec2 lean = mix(l.zw, l.xy, part_own);
 		n = normalize(vec3(-lean.x, 1.0, -lean.y));
 	}
-	vec3 c;
+	vec3 c, folds = n;
 	if (detail_textured) c = ground(broad, length(VERTEX) / detail_scale, n);
 	else if (detail_dyed) c = dye();
 	else c = mix(mix(low_grass, high_grass, smoothstep(-60.0, 250.0, height)), stone, smoothstep(0.45, 0.65, steep));
+	if (detail_snowy) {
+		float white = snow(folds);
+		c = mix(c, snow_color, white);
+		// It covers the stones.
+		n = normalize(mix(n, folds, 0.7 * white));
+	}
 	if (detail_tinted) c = mix(c, tint.rgb, 0.65);
 	if (detail_lined) {
 		// Both directions and the cut of every square.

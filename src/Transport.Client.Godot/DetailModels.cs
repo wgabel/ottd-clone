@@ -26,7 +26,7 @@ internal sealed class DetailModels
     private static readonly Shader shader = Open();
     // For tiles without fine shading. The others have a copy, because each has a picture of its own.
     private readonly ShaderMaterial paint = new() { Shader = shader };
-    private readonly DetailDyes dyes = new();
+    public DetailDyes Dyes { get; } = new();
     // Null if the graphics card cannot work out light.
     private readonly DetailCard? card = DetailCard.Open();
 
@@ -57,14 +57,12 @@ internal sealed class DetailModels
         paint.SetShaderParameter("low_grass", new Color(palette.Grass[1]));
         paint.SetShaderParameter("high_grass", new Color(palette.Grass[3]));
         paint.SetShaderParameter("stone", new Color(palette.Cliff[1]));
-        dyes.Prepare(paint);
+        Dyes.Prepare(paint);
         paint.SetShaderParameter("line_color", new Color(palette.Deep));
     }
 
-    // High is how many times as high as usual the land is.
-    public void Paint(bool lined, bool tinted, DetailTricks tricks, double high)
+    public static void Paint(bool lined, bool tinted, DetailTricks tricks)
     {
-        dyes.Show(tricks, high);
         foreach (var (trick, name) in names) RenderingServer.GlobalShaderParameterSet(name, tricks.Has(trick));
         RenderingServer.GlobalShaderParameterSet("detail_lined", lined);
         RenderingServer.GlobalShaderParameterSet("detail_tinted", tinted);

@@ -5,6 +5,7 @@ using Transport.World;
 
 // What the player of the detail lab chose.
 internal sealed record DetailChoice(float Pixels = 4, int Finest = DetailLand.Levels - 1, double High = 1, double Strength = 1, double Depth = 1,
+    double SnowLine = 0.4, double SnowSteep = 50,
     bool Lined = false, bool Tinted = false, bool Slides = true, bool Frozen = false,
     DetailTricks Tricks = DetailTricks.All, bool Zoomed = true, bool Graded = true)
 {
@@ -54,6 +55,11 @@ internal sealed partial class DetailPanel : PanelContainer
         Tricks("Shape of the land", DetailTrick.Shape);
         Tricks("Other land", DetailTrick.Other);
         Replaced?.Invoke(Choice.Tricks.Has(DetailTricks.Drawn));
+        Tricks("Snow", DetailTrick.Weather);
+        Slider("Snow line", "Where snow begins, as a share of the way from the lowest to the highest place of the ridges", 0, 1, 0.05, Choice.SnowLine,
+            v => $"{v * 100:0}%", v => Choice = Choice with { SnowLine = v });
+        Slider("Steepest snow", "Steeper land has no snow. Land that is 20 degrees flatter is all white", 20, 80, 1, Choice.SnowSteep,
+            v => $"{v:0}°", v => Choice = Choice with { SnowSteep = v });
         Tricks("Light", DetailTrick.Light);
         Begin("Where detail goes");
         Switch("Larger up close", "Triangles may look up to 3 times wider the closer you zoom in, where textures carry the detail", Choice.Zoomed,

@@ -51,6 +51,8 @@ internal sealed record Palette
     // The first step of ambient occlusion.
     public required string Corner { get; init; }
     public required string Haze { get; init; }
+    // Only the detail lab has snow.
+    public string Snow { get; init; } = "eef2f6";
     // Only for land with textures: shade below a surface, shade that the sky reaches, and the light of the sun. The last two add up to the
     // light on level land, so what the shade loses the sun must gain.
     public string[] Daytime { get; init; } = ["000000", "000000", "000000"];
