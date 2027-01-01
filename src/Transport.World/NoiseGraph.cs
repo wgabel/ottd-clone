@@ -150,7 +150,7 @@ public sealed class NoiseGraph
         private Node Build(JsonElement node, JsonElement p)
         {
             double Number(string name) => p.GetProperty(name).GetDouble();
-            double Maybe(string name) => p.TryGetProperty(name, out var number) ? number.GetDouble() : 0;
+            double Maybe(string name, double missing = 0) => p.TryGetProperty(name, out var number) ? number.GetDouble() : missing;
             string Text(string name) => p.GetProperty(name).GetString() ?? "";
             switch (node.GetProperty("type").GetString())
             {
@@ -162,7 +162,7 @@ public sealed class NoiseGraph
                 case "noise":
                     return Source.Of(Text("kind"), p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("octaves").GetInt32(), 1, MostOctaves),
                         new(Number("scale"), Number("persistence"), Number("lacunarity"), Number("ox"), Number("oy")), Maybe("fade"),
-                        p.TryGetProperty("reach", out var reach) ? reach.GetDouble() : 0.8);
+                        Maybe("reach", 0.8));
                 // Only colors for the lab. The heights pass.
                 case "tint":
                     return Input(node, 0) ?? new Changed(null, v => v);
