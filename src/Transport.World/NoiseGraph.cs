@@ -175,6 +175,8 @@ public sealed class NoiseGraph
                 case "two":
                     var (a, b) = (Input(node, 0), Input(node, 1));
                     return a == null || b == null ? new Changed(a ?? b, v => v) : new Joined(a, b, Join(Text("how")), Number("amount"), Text("how"));
+                case "grow":
+                    return Grow(Input(node, 0), Input(node, 1), Number("strength"), Number("peaks"), Change("step", Number("from"), Number("to")));
                 case "bend":
                     return new Bent(Input(node, 0), Input(node, 1), Number("far"));
                 default:
@@ -182,6 +184,10 @@ public sealed class NoiseGraph
             }
         }
     }
+
+    // Nothing grows without a second noise.
+    private static Node Grow(Node? from, Node? where, double strength, double peaks, Func<double, double> much) =>
+        from == null || where == null ? new Changed(from, v => v) : new Grown(from, where, strength, peaks, much);
 
     private static Func<double, double> Change(string how, double by, double to) => how switch
     {
@@ -272,9 +278,18 @@ public sealed class NoiseGraph
         public override double At(double x, double y, Grain grain)
         {
             if (From == null) return 0;
-            var (low, high) = ends.Value;
-            return high > low ? Safe(Math.Clamp((From.At(x, y, grain) - low) / (high - low), 0, 1)) : 0;
+            return Share(From.At(x, y, grain));
         }
+
+        // How high a value lies between the ends, from 0 to 1.
+        public double Share(double value)
+        {
+            var (low, high) = ends.Value;
+            return high > low ? Safe(Math.Clamp((value - low) / (high - low), 0, 1)) : 0;
+        }
+
+        // How far the ends are apart.
+        public double Span => ends.Value.High - ends.Value.Low;
 
         public override double[] All(Places at)
         {
@@ -336,6 +351,24 @@ public sealed class NoiseGraph
         {
             double[] a = A.All(at), b = B.All(at), all = new double[a.Length];
             for (int k = 0; k < all.Length; k++) all[k] = Safe(a[k] + (How(a[k], b[k]) - a[k]) * Amount);
+            return all;
+        }
+    }
+
+    // Lifts a noise where another one is high, its highest places the most.
+    private sealed record Grown(Node From, Node Where, double Strength, double Peaks, Func<double, double> Much) : Node
+    {
+        private readonly Normal from = new(From), where = new(Where);
+
+        private double Lifted(double value, double other) =>
+            Safe(value + from.Span * Strength * Much(where.Share(other)) * Math.Pow(from.Share(value), Peaks));
+
+        public override double At(double x, double y, Grain grain) => Lifted(From.At(x, y, grain), Where.At(x, y, grain));
+
+        public override double[] All(Places at)
+        {
+            double[] a = From.All(at), b = Where.All(at), all = new double[a.Length];
+            for (int k = 0; k < all.Length; k++) all[k] = Lifted(a[k], b[k]);
             return all;
         }
     }

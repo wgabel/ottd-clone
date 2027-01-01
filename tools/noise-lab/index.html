@@ -283,6 +283,10 @@ function engine(){
       if(n.type=='noise')return noise(p,at);
       if(n.type=='one'){if(!a)return zero();const f=one[p.how],[by,to]=p.how=='share'?[lowest(run(a,square(128)),p.by)]:p.how=='norm'?ends(run(a,square(256))):[p.by,p.to];return run(a,at).map(v=>safe(f(v,by,to)))}
       if(n.type=='two'){if(!a||!b)return a||b?run(a||b,at).slice():zero();const u=run(a,at),v=run(b,at),f=two[p.how];return u.map((x,i)=>safe(x+(f(x,v[i])-x)*p.amount))}
+      // Lifts the first noise where the second one is high, its highest places the most. Both are measured from their lowest to their highest value.
+      if(n.type=='grow'){if(!a)return zero();const u=run(a,at);if(!b)return u.slice();
+        const v=run(b,at),[low,high]=ends(run(a,square(256))),[l,h]=ends(run(b,square(256)));
+        return u.map((x,i)=>safe(x+(high-low)*p.strength*one.step(one.norm(v[i],l,h),p.from,p.to)*one.norm(x,low,high)**p.peaks))}
       if(n.type=='bend'){if(!a)return zero();if(!b)return run(a,at).slice();
         // The second noise moves the places where the first one is read. Another sample of it moves them the other way.
         const else_={x:at.x.map(v=>v+71317),y:at.y.map(v=>v-43891),key:at.key+'+'},u=run(b,at),v=run(b,else_);
@@ -343,7 +347,7 @@ const one={norm:['Normalize (0 to 1)'],abs:['ABS'],invert:['Invert (× −1)'],t
 const two={add:'Add',sub:'Subtract (A − B)',mul:'Multiply',max:'Keep higher',min:'Keep lower',diff:'Difference',mix:'Mix',div:'Divide (A ÷ B)',pow:'Power (A to the B)',rest:'Remainder of A ÷ B',hypot:'Length √(A² + B²)',angle:'Angle of A and B'};
 const lights={nw:'Light from top left',n:'Light from top',ne:'Light from top right',e:'Light from right',se:'Light from bottom right',s:'Light from bottom',sw:'Light from bottom left',w:'Light from left'};
 const ways={e:'Moves east',w:'Moves west',s:'Moves south',n:'Moves north'};
-const ports={noise:[],one:['Noise'],two:['A','B'],bend:['Noise','Bent by'],out:['Noise'],shade:['Noise'],box:['Noise'],tint:['Noise'],text:[],dial:[]};
+const ports={noise:[],one:['Noise'],two:['A','B'],bend:['Noise','Bent by'],grow:['Noise','Grow where'],out:['Noise'],shade:['Noise'],box:['Noise'],tint:['Noise'],text:[],dial:[]};
 // Sliders that only ridges with branches have: name, lowest, highest, step, start and explanation.
 const growth={levels:['Branch levels',1,12,1,7,'How many times lines split. The smallest ones show only when you look close enough'],wind:['Meander',0,.35,.01,.17,'How much the lines wind'],drop:['Drop',0,4,.01,.8,'How much height a branch loses over the length of one Scale'],more:['More drop per level',1,2,.01,1.12,'How many times faster every smaller generation of branches falls'],
   side:['Side slope',.5,8,.01,2.5,'How much height the land loses over one Scale beside a line. More makes narrow ridges with level land between them'],round:['Roundness',0,1,.01,.1,'0 is a sharp crest. More makes main lines round, or wide level valleys when the noise is inverted']};
@@ -354,13 +358,13 @@ const figure={cx:['C, first part',-2,1,.001,0,'Changes the shape. Small steps ma
 // Sliders of a kind that has its own, and what such a kind starts with.
 const special=kind=>kind=='tree'?climbing:grows(kind)?growth:kind=='julia'?figure:null,opening=kind=>kind=='today'?{seed:777,ox:3000,oy:1750}:kind=='julia'?{scale:8000,ox:0,oy:0,...defaults(figure)}:grows(kind)?defaults(special(kind)):{};
 let next=1;
-const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600},shade:{high:1000,flip:false,light:'nw'},box:{high:1000,flip:false,light:'sw',wide:3000,ox:0,oy:0,turn:35,tilt:35,way:'e',speed:200},tint:{keys:[[0,'#2f5d3a'],[.2,'#7d9b4e'],[.45,'#8a6f4d'],[.7,'#8d8d8d'],[1,'#ffffff']]},out:{},text:{text:''},dial:{value:.5}};
+const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600},grow:{strength:1,peaks:3,from:.5,to:.8},shade:{high:1000,flip:false,light:'nw'},box:{high:1000,flip:false,light:'sw',wide:3000,ox:0,oy:0,turn:35,tilt:35,way:'e',speed:200},tint:{keys:[[0,'#2f5d3a'],[.2,'#7d9b4e'],[.45,'#8a6f4d'],[.7,'#8d8d8d'],[1,'#ffffff']]},out:{},text:{text:''},dial:{value:.5}};
 const node=(type,x,y,p={},links=[])=>({id:next++,type,x,y,res:/out|shade|box|tint/.test(type)?512:256,p:copy({...plain[type],...p}),in:ports[type].map((_,i)=>links[i]??null)});
 function first(){const a=node('noise',0,0),b=node('one',330,0,{},[a.id]),c=node('one',660,0,{how:'invert'},[b.id]),d=node('noise',660,440,{kind:'simplex',scale:700,seed:5}),e=node('two',990,150,{amount:.3},[c.id,d.id]);const f=node('out',1320,60,{},[e.id]);return{name:'My noise',nodes:[a,b,c,d,e,f],pins:[f.id,null]}}
-const limits={high:[1,1e5],wide:[16,1e5],speed:[1,1e5],scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295],ox:[-1e7,1e7],oy:[-1e7,1e7],levels:[1,12],wind:[0,.4],drop:[0,20],summit:[0,20],uneven:[0,1],more:[.5,4],side:[.3,20],round:[0,4],cx:[-4,4],cy:[-4,4],repeats:[1,2000]};
+const limits={high:[1,1e5],wide:[16,1e5],speed:[1,1e5],scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295],ox:[-1e7,1e7],oy:[-1e7,1e7],levels:[1,12],wind:[0,.4],drop:[0,20],summit:[0,20],uneven:[0,1],strength:[-100,100],peaks:[0,100],more:[.5,4],side:[.3,20],round:[0,4],cx:[-4,4],cy:[-4,4],repeats:[1,2000]};
 // A slider node sets sliders of other nodes. Led says which one sets which slider of this node. The value is kept in p as well, so that whoever
 // reads a noise needs to know nothing about slider nodes.
-const keys=n=>({noise:n.p.kind=='today'?['seed','ox','oy']:n.p.kind=='julia'?['scale',...Object.keys(figure),'ox','oy']:grows(n.p.kind)?['scale',...Object.keys(special(n.p.kind)),'seed','ox','oy']:['scale','octaves','persistence','lacunarity','seed','ox','oy'],one:one[n.p.how]?.length>1?/cut|step/.test(n.p.how)?['by','to']:['by']:[],two:['amount'],bend:['far'],shade:['high'],box:['wide','ox','oy','speed','high']})[n.type]??[];
+const keys=n=>({noise:n.p.kind=='today'?['seed','ox','oy']:n.p.kind=='julia'?['scale',...Object.keys(figure),'ox','oy']:grows(n.p.kind)?['scale',...Object.keys(special(n.p.kind)),'seed','ox','oy']:['scale','octaves','persistence','lacunarity','seed','ox','oy'],one:one[n.p.how]?.length>1?/cut|step/.test(n.p.how)?['by','to']:['by']:[],two:['amount'],bend:['far'],grow:['strength','peaks','from','to'],shade:['high'],box:['wide','ox','oy','speed','high']})[n.type]??[];
 const fitting=(k,v)=>{const l=limits[k];if(l)v=Math.min(l[1],Math.max(l[0],v));return/octaves|levels|repeats|seed|ox|oy/.test(k)?Math.round(v):v};
 const sizes=[256,512,1024,2048];
 
@@ -382,6 +386,7 @@ function clean(r){
     if(o.type=='dial')q.value=num(p.value,.5,-1e9,1e9);
     if(o.type=='text')q.text=String(p.text??'').slice(0,4000);
     if(o.type=='bend')q.far=num(p.far,600,-1e5,1e5);
+    if(o.type=='grow'){q.strength=num(p.strength,1,-100,100);q.peaks=num(p.peaks,3,0,100);q.from=num(p.from,.5,-1e9,1e9);q.to=num(p.to,.8,-1e9,1e9)}
     if(o.type=='box'){n.res=Math.min(n.res,1024);q.wide=num(p.wide,3000,16,1e5);q.ox=num(p.ox,0,-1e7,1e7);q.oy=num(p.oy,0,-1e7,1e7);q.turn=num(p.turn,35,-1e6,1e6);q.tilt=num(p.tilt,35,5,90);q.speed=num(p.speed,200,1,1e5);if(has(ways,p.way))q.way=p.way}
     if(/shade|box/.test(o.type)){q.high=num(p.high,1000,1,1e5);q.flip=p.flip===true;if(has(lights,p.light))q.light=p.light}
     return n});
@@ -650,6 +655,8 @@ function controls(n){const p=n.p,once=p.octaves<2;
   if(n.type=='one')return pick(n,'how',one,'Operation')+(one[p.how].length>1?slide(n,'by',{cut:'Below',step:'From',share:'Percent',sine:'Waves',cosine:'Waves',tangent:'Waves',atan:'Strength',floor:'Step',rest:'Divide by'}[p.how]??'Number',one[p.how][1],one[p.how][2],p.how=='share'?.5:.01,p.how=='step'?{tip:'Becomes 0 here'}:p.how=='share'?{tip:'So much of the map becomes 0, the lowest places first'}:{}):'')+(p.how=='cut'?slide(n,'to','Becomes',-1,1,.01,{tip:'The value that everything lower gets'}):p.how=='step'?slide(n,'to','To',-1,1,.01,{tip:'Becomes 1 here'}):'');
   if(n.type=='two')return pick(n,'how',two,'How A and B are combined')+slide(n,'amount','Amount',0,1,.01,{tip:'0 leaves A as it is'});
   if(n.type=='bend')return slide(n,'far','Distance',0,3000,10,{tip:'How far the noise is moved where the other one is 1, in metres'});
+  if(n.type=='grow')return slide(n,'strength','Strength',0,5,.01,{tip:'How much the highest peak grows. 1 makes it twice as high'})+slide(n,'peaks','Peaks only',1,10,.1,{tip:'1 lets slopes grow too. More leaves the growth to ridges and peaks'})+
+    slide(n,'from','From',0,1,.01,{tip:'Growth begins where the second noise is this high. 0 is its lowest place, 1 its highest'})+slide(n,'to','Full at',0,1,.01,{tip:'Growth is complete where the second noise is this high'});
   if(n.type=='tint')return gradient(n);
   // It looks like the first slider that it sets.
   if(n.type=='dial'){const all=ledBy(n);if(!all.length)return slide(n,'value','Value',0,1,.01)+'<p>Connect it to the small dots at the left of sliders. It starts with the value of the first one.</p>';
@@ -657,7 +664,7 @@ function controls(n){const p=n.p,once=p.octaves<2;
   if(/shade|box/.test(n.type))return pick(n,'light',lights,'Where the light comes from')+(n.type=='box'?slide(n,'wide','Width (m)',100,8192,1,{log:1,tip:'How many metres of the map the box cuts out. Less shows finer detail'})+
     slide(n,'ox','Offset X',-4096,4096,1,{tip:'How far east of the middle of the map the box is cut out, in metres'})+slide(n,'oy','Offset Y',-4096,4096,1,{tip:'How far south of the middle of the map the box is cut out, in metres'})+`<div class="half2"><button data-play aria-pressed="${film?.id==n.id}">${film?.id==n.id?'Stop':'Play'}</button>${pick(n,'way',ways,'Where the box moves')}</div>`+slide(n,'speed','Speed (m/s)',10,3000,1,{log:1,tip:'How many metres the box moves in a second while it plays'}):'')+slide(n,'high','Height (m)',50,5000,1,{log:1,tip:'How many metres high 1 is. More makes the slopes steeper'})+`<button data-flip aria-pressed="${p.flip}">Invert heights</button>`;
   return''}
-const title=n=>({noise:'Noise',one:'Operation',two:'Combine',bend:'Bend',shade:'Shading',box:'3D box',tint:'Gradient',out:'Final noise',text:'Text',dial:'Slider'})[n.type];
+const title=n=>({noise:'Noise',one:'Operation',two:'Combine',bend:'Bend',grow:'Grow',shade:'Shading',box:'3D box',tint:'Gradient',out:'Final noise',text:'Text',dial:'Slider'})[n.type];
 // Several nodes at once. While picking, a tap on a node picks it and every control of the nodes rests.
 let picking=false,board=[];const picked=new Set();
 function count(){for(const i of picked)if(!byId(i))picked.delete(i);document.querySelectorAll('.node').forEach(b=>b.classList.toggle('many',picked.has(+b.dataset.id)));
@@ -761,7 +768,7 @@ function done(e){fingers.delete(e.pointerId);desk.classList.remove('pull');
 addEventListener('pointerup',done);addEventListener('pointercancel',e=>{link=null;done(e);wires()});
 
 // The menu for new nodes. It opens where the node will stand, connected if a wire was dropped there.
-const items=[['Noise',Object.entries(kinds).map(([k,t])=>[t,'noise',{kind:k,...opening(k),...(grows(k)?{scale:3000}:{})}])],['Change one noise',Object.entries(one).map(([k,t])=>[t[0],'one',{how:k,by:t[3]??0,to:t[4]??0}])],['Combine two',[...Object.entries(two).map(([k,t])=>[t,'two',{how:k}]),['Bend one by the other','bend',{}]]],['Color',[['Gradient (color by height)','tint',{}]]],['Look at it',[['Shading','shade',{}],['3D box','box',{}]]],['Control',[['Slider for several sliders','dial',{}]]],['Explain',[['Text','text',{}]]]];
+const items=[['Noise',Object.entries(kinds).map(([k,t])=>[t,'noise',{kind:k,...opening(k),...(grows(k)?{scale:3000}:{})}])],['Change one noise',Object.entries(one).map(([k,t])=>[t[0],'one',{how:k,by:t[3]??0,to:t[4]??0}])],['Combine two',[...Object.entries(two).map(([k,t])=>[t,'two',{how:k}]),['Bend one by the other','bend',{}],['Grow peaks where the other is high','grow',{}]]],['Color',[['Gradient (color by height)','tint',{}]]],['Look at it',[['Shading','shade',{}],['3D box','box',{}]]],['Control',[['Slider for several sliders','dial',{}]]],['Explain',[['Text','text',{}]]]];
 let spot=null;
 function menu(x,y,from=null){spot={at:here(x,y),from};const m=$('menu');m.innerHTML='<button class="shut">Close</button>'+items.map(([t,l],a)=>from&&(l[0][1]=='text'||(l[0][1]=='dial')!=(typeof from.i=='string')||from.i==null&&!a||from.i!=null&&l[0][1]=='shade')?'':`<b>${t}</b>`+l.map((v,b)=>`<button data-m="${a},${b}">${esc(v[0])}</button>`).join('')).join('');m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
 const shut=()=>{$('menu').hidden=true};
