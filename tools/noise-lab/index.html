@@ -135,6 +135,7 @@ function engine(){
     const n=at.x.length,a=new Float32Array(n),f=kinds[p.kind],keys=[];if(p.kind=='tree')return tree(p,at);
     for(let o=0;o<p.octaves;o++)keys.push(mix(p.seed+Math.imul(o,0x9E3779B9)|0));
     for(let k=0;k<n;k++){const x=at.x[k]+p.ox,y=at.y[k]+p.oy;
+      if(p.kind=='fold'){a[k]=folded(p,at.x[k],at.y[k]);continue}
       if(p.kind=='today'){a[k]=today(p.seed,x,y)/1000;continue}
       let sum=0,high=1,w=p.scale;for(let o=0;o<p.octaves;o++){sum+=f(keys[o],x/w,y/w,o,p.seed)*high;high*=p.persistence;w/=p.lacunarity}a[k]=sum}
     return a}
@@ -201,6 +202,37 @@ function engine(){
     for(let k=0;k<n;k++){const x=(places.x[k]+p.ox)/S-X0,y=(places.y[k]+p.oy)/S-Y0,a=Math.min(c-2,Math.floor((x+m)/q)),b=Math.min(r-2,Math.floor((y+m)/q)),z=b*c+a;let g=0,last=-1;
       for(let w=0;w<4;w++){const i=who[z+(w&1)+(w>>1)*c];if(i>=0&&i!=last){last=i;const v=land(i,x,y);if(v>g)g=v}}out[k]=g}
     return out}
+  // Ridges that branch, without looking for the nearest line. Lines are parallel at first. The land between two of them is folded in the middle, so
+  // that both sides see the same, and gets parallel lines of its own that lean away from the parent. This goes on for every level. Everything that
+  // differs by chance belongs to the land between two lines. It may jump at a line, because the line itself is the highest there. So land has no
+  // steps, every place takes the same short time and nothing is kept.
+  const BENDS=6,bendX=new Float64Array(BENDS),bendY=new Float64Array(BENDS);
+  // Two Perlin noises from one grid of random numbers.
+  const both=(key,x,y,o)=>{const l=Math.floor(x),b=Math.floor(y),u=x-l,v=y-b,p=mix(key^l),q=mix(key^(l+1)),s=ease(u),t=ease(v),g=mix((p+b)|0),h=mix((q+b)|0),i=mix((p+b+1)|0),j=mix((q+b+1)|0);
+    const A=1.5*(1-s)*(1-t),B=1.5*s*(1-t),C=1.5*(1-s)*t,E=1.5*s*t;
+    bendX[o]=A*(WX[g&7]*u+WY[g&7]*v)+B*(WX[h&7]*(u-1)+WY[h&7]*v)+C*(WX[i&7]*u+WY[i&7]*(v-1))+E*(WX[j&7]*(u-1)+WY[j&7]*(v-1));
+    bendY[o]=A*(WX[g>>>3&7]*u+WY[g>>>3&7]*v)+B*(WX[h>>>3&7]*(u-1)+WY[h>>>3&7]*v)+C*(WX[i>>>3&7]*u+WY[i>>>3&7]*(v-1))+E*(WX[j>>>3&7]*(u-1)+WY[j>>>3&7]*(v-1))};
+  function folded(p,wx,wy){
+    const x=(wx+p.ox)/p.scale,y=(wy+p.oy)/p.scale,side=p.side,round=p.round*.06;let key=mix(p.seed|0),a=x,u=y;
+    // The map is bent once, in large and small bends. That makes all lines wind.
+    for(let o=0,high=p.wind*1.6,far=.75;o<BENDS;o++){both(key+o|0,x*far,y*far,o);a+=high*bendX[o];u+=high*bendY[o];high*=.45;far*=2.03}
+    let n=Math.floor(u),d=Math.min(u-n,1-u+n),top=.87+.15*bendX[0],s=1/FINER,fall=0,drop=p.drop;
+    const line=(top,d,w)=>top-side*(Math.sqrt(d*d+w*w)-w);
+    let best=line(top,d,round*top*top*top);
+    for(let l=1;l<p.levels;l++){
+      key=mix(key+Math.imul(n,0x9E3779B9)+l|0);const r1=(key&1023)/1023,r2=(key>>>10&1023)/1023,r3=(key>>>20&1023)/1023,cos=.35+.35*r1,sin=Math.sqrt(1-cos*cos),gap=s*sin*(.8+.4*r3);
+      if(l==1&&key>>>31)a=-a;a+=r2*s;
+      // A branch gets lower with the distance from its parent, which is its length times the sine of the angle between them.
+      const own=drop*(.7+.6*r3),uneven=.25*bendY[Math.min(l,BENDS-1)],c=Math.min(side*.95,Math.max(.1*own,Math.max(.15*own,(own-fall*cos)/sin)*(1+1.2*uneven))),v=a*sin-d*cos;
+      // Spurs of every smaller size grow from the same parent. They fall faster and fill the slope before the larger branches begin. Long
+      // ones fall faster still, so that they are below the slope before they stop.
+      for(let j=l+1,g=gap/FINER,cc=c,q=r1;j<p.levels&&d<6*g;j++,g/=FINER){cc+=(side-cc)*.3;q=q*7.13%1;const rest=(side-cc)*(1-uneven),h=top-(side-rest)*d-(d>4*g?3*rest*(d-4*g):0);if(h<=best)continue;
+        const t=v/g+q+.48*bendX[j<BENDS-2?j+1:BENDS-1],m=t-Math.floor(t),low=h-side*(m<.5?m:1-m)*g;if(low>best)best=low}
+      // All further lines are lower than this one.
+      top-=c*d;if(top<=best)break;
+      fall=own;drop*=p.more;u=v/gap;a=a*cos+d*sin;n=Math.floor(u);d=Math.min(u-n,1-u+n)*gap;
+      const h=line(top,d,top>0?round*s*top*top*top:0);if(h>best)best=h;s/=FINER}
+    return Math.max(0,best)}
   const one={abs:v=>Math.abs(v),invert:v=>-v,times:(v,b)=>v*b,plus:(v,b)=>v+b,power:(v,b)=>Math.sign(v)*Math.abs(v)**b,cut:(v,b,to)=>v<b?to:v,step:(v,from,to)=>from==to?+(v>=from):step((v-from)/(to-from)),norm:(v,low,high)=>high>low?Math.min(1,Math.max(0,(v-low)/(high-low))):0,share:(v,level)=>Math.max(0,v-level),
     root:v=>Math.sign(v)*Math.sqrt(Math.abs(v)),sine:(v,b)=>Math.sin(2*Math.PI*v*b),cosine:(v,b)=>Math.cos(2*Math.PI*v*b),tangent:(v,b)=>Math.tan(2*Math.PI*v*b),
     asin:v=>Math.asin(Math.min(1,Math.max(-1,v)))*2/Math.PI,atan:(v,b)=>Math.atan(v*b)*2/Math.PI,exp:(v,b)=>Math.exp(v*b),over:(v,b)=>b/v,floor:(v,b)=>Math.floor(v/b)*b,rest:(v,b)=>v-Math.floor(v/b)*b};
@@ -284,7 +316,7 @@ function engine(){
 }
 
 const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),copy=o=>JSON.parse(JSON.stringify(o));
-const WIDE=8192,kinds={perlin:'Perlin',simplex:'Simplex',value:'Value',cells:'Cells (Worley)',edges:'Cell edges (Worley)',tree:'Branching ridges',today:"Today's land"};
+const WIDE=8192,kinds={perlin:'Perlin',simplex:'Simplex',value:'Value',cells:'Cells (Worley)',edges:'Cell edges (Worley)',tree:'Branching ridges',fold:'Folded ridges',today:"Today's land"};
 // How long the slider is, and the value it starts with.
 const one={norm:['Normalize (0 to 1)'],abs:['ABS'],invert:['Invert (× −1)'],times:['Multiply by number',-5,5,2],plus:['Add number',-1,1,.2],power:['Power',.1,6,2],cut:['Cut below',-1,1,0],step:['Smooth step',-1,1,0,.5],share:['Lowest share',0,100,5],
   root:['Square root'],sine:['Sine',.1,20,2],cosine:['Cosine',.1,20,2],tangent:['Tangent',.1,5,.3],asin:['Arcsine'],atan:['Arctangent',.1,20,3],exp:['Exponential',-10,10,2],over:['Number ÷ noise',-1,1,.1],floor:['Round down to steps',.01,1,.1],rest:['Remainder',.01,1,.1]};
@@ -292,10 +324,10 @@ const two={add:'Add',sub:'Subtract (A − B)',mul:'Multiply',max:'Keep higher',m
 const lights={nw:'Light from top left',n:'Light from top',ne:'Light from top right',e:'Light from right',se:'Light from bottom right',s:'Light from bottom',sw:'Light from bottom left',w:'Light from left'};
 const ways={e:'Moves east',w:'Moves west',s:'Moves south',n:'Moves north'};
 const ports={noise:[],one:['Noise'],two:['A','B'],bend:['Noise','Bent by'],out:['Noise'],shade:['Noise'],box:['Noise'],tint:['Noise'],text:[],dial:[]};
-// Sliders that only branching ridges have: name, lowest, highest, step, start and explanation.
+// Sliders that only ridges with branches have: name, lowest, highest, step, start and explanation.
 const growth={levels:['Branch levels',1,9,1,7,'How many times lines split. The smallest ones show only when you look close enough'],wind:['Meander',0,.35,.01,.17,'How much the lines wind'],drop:['Drop',0,4,.01,.8,'How much height a branch loses over the length of one Scale'],more:['More drop per level',1,2,.01,1.12,'How many times faster every smaller generation of branches falls'],
   side:['Side slope',.5,8,.01,2.5,'How much height the land loses over one Scale beside a line. More makes narrow ridges with level land between them'],round:['Roundness',0,1,.01,.1,'0 is a sharp crest. More makes main lines round, or wide level valleys when the noise is inverted']};
-const grown=Object.fromEntries(Object.entries(growth).map(([k,g])=>[k,g[4]]));
+const grows=kind=>kind=='tree'||kind=='fold',grown=Object.fromEntries(Object.entries(growth).map(([k,g])=>[k,g[4]]));
 let next=1;
 const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600},shade:{high:1000,flip:false,light:'nw'},box:{high:1000,flip:false,light:'sw',wide:3000,ox:0,oy:0,turn:35,tilt:35,way:'e',speed:200},tint:{keys:[[0,'#2f5d3a'],[.2,'#7d9b4e'],[.45,'#8a6f4d'],[.7,'#8d8d8d'],[1,'#ffffff']]},out:{},text:{text:''},dial:{value:.5}};
 const node=(type,x,y,p={},links=[])=>({id:next++,type,x,y,res:/out|shade|box|tint/.test(type)?512:256,p:copy({...plain[type],...p}),in:ports[type].map((_,i)=>links[i]??null)});
@@ -303,7 +335,7 @@ function first(){const a=node('noise',0,0),b=node('one',330,0,{},[a.id]),c=node(
 const limits={high:[1,1e5],wide:[16,1e5],speed:[1,1e5],scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295],ox:[-1e7,1e7],oy:[-1e7,1e7],levels:[1,9],wind:[0,.4],drop:[0,20],more:[.5,4],side:[.3,20],round:[0,4]};
 // A slider node sets sliders of other nodes. Led says which one sets which slider of this node. The value is kept in p as well, so that whoever
 // reads a noise needs to know nothing about slider nodes.
-const keys=n=>({noise:n.p.kind=='today'?['seed','ox','oy']:n.p.kind=='tree'?['scale',...Object.keys(growth),'seed','ox','oy']:['scale','octaves','persistence','lacunarity','seed','ox','oy'],one:one[n.p.how]?.length>1?/cut|step/.test(n.p.how)?['by','to']:['by']:[],two:['amount'],bend:['far'],shade:['high'],box:['wide','ox','oy','speed','high']})[n.type]??[];
+const keys=n=>({noise:n.p.kind=='today'?['seed','ox','oy']:grows(n.p.kind)?['scale',...Object.keys(growth),'seed','ox','oy']:['scale','octaves','persistence','lacunarity','seed','ox','oy'],one:one[n.p.how]?.length>1?/cut|step/.test(n.p.how)?['by','to']:['by']:[],two:['amount'],bend:['far'],shade:['high'],box:['wide','ox','oy','speed','high']})[n.type]??[];
 const fitting=(k,v)=>{const l=limits[k];if(l)v=Math.min(l[1],Math.max(l[0],v));return/octaves|levels|seed|ox|oy/.test(k)?Math.round(v):v};
 const sizes=[256,512,1024,2048];
 
@@ -318,7 +350,7 @@ function clean(r){
   if(!Array.isArray(r?.nodes))throw Error('There are no nodes in this text');
   const old=r.nodes.slice(0,300),nodes=old.map(o=>{if(!has(plain,o?.type))throw Error('A node has an unknown type');
     const n=node(o.type,num(o.x,0,-1e5,1e5),num(o.y,0,-1e5,1e5)),p=o.p??{},q=n.p;if(sizes.includes(o.res))n.res=o.res;ids.set(o.id,n.id);
-    if(o.type=='noise'){if(!has(kinds,p.kind))throw Error('A node has an unknown kind of noise');q.kind=p.kind;q.scale=num(p.scale,2000,1,1e6);q.octaves=Math.round(num(p.octaves,1,1,10));q.persistence=num(p.persistence,.5,0,2);q.lacunarity=num(p.lacunarity,2,1,8);q.seed=Math.round(num(p.seed,777,0,4294967295));q.ox=num(p.ox,0,-1e7,1e7);q.oy=num(p.oy,0,-1e7,1e7);if(q.kind=='tree')for(const k in growth)q[k]=fitting(k,num(p[k],grown[k],-1e9,1e9))}
+    if(o.type=='noise'){if(!has(kinds,p.kind))throw Error('A node has an unknown kind of noise');q.kind=p.kind;q.scale=num(p.scale,2000,1,1e6);q.octaves=Math.round(num(p.octaves,1,1,10));q.persistence=num(p.persistence,.5,0,2);q.lacunarity=num(p.lacunarity,2,1,8);q.seed=Math.round(num(p.seed,777,0,4294967295));q.ox=num(p.ox,0,-1e7,1e7);q.oy=num(p.oy,0,-1e7,1e7);if(grows(q.kind))for(const k in growth)q[k]=fitting(k,num(p[k],grown[k],-1e9,1e9))}
     if(o.type=='one'){if(has(one,p.how))q.how=p.how;q.by=num(p.by,one[q.how][3]??0,-1e9,1e9);q.to=num(p.to,one[q.how][4]??0,-1e9,1e9)}
     if(o.type=='two'){if(has(two,p.how))q.how=p.how;q.amount=num(p.amount,1,-100,100)}
     if(o.type=='tint')q.keys=colors(p.keys)??q.keys;
@@ -576,7 +608,7 @@ function put(n,k,v){const by=n.led?.[k];if(by!=null)return put(byId(by),'value',
   const all=ledBy(n);n.p.value=all.length?fitting(all[0][1],v):v;tune(n,'value');for(const[m,q]of all){m.p[q]=fitting(q,n.p.value);tune(m,q)}}
 const pick=(n,k,list,label)=>`<select id="n${n.id}-${k}" data-s="${k}" aria-label="${label}">${Object.entries(list).map(([v,t])=>`<option value="${v}"${n.p[k]==v?' selected':''}>${esc(Array.isArray(t)?t[0]:t)}</option>`).join('')}</select>`;
 function controls(n){const p=n.p,once=p.octaves<2;
-  if(n.type=='noise')return pick(n,'kind',kinds,'Kind of noise')+(p.kind=='today'?'':slide(n,'scale','Scale (m)',50,20000,1,{log:1,tip:p.kind=='tree'?'About how far apart main ridges are, in metres':'How wide the shapes are, in metres'})+(p.kind=='tree'?Object.entries(growth).map(([k,[label,min,max,step,,tip]])=>slide(n,k,label,min,max,step,{tip})).join(''):slide(n,'octaves','Octaves',1,10,1,{tip:'How many copies of the noise are added, each finer than the last'})+
+  if(n.type=='noise')return pick(n,'kind',kinds,'Kind of noise')+(p.kind=='today'?'':slide(n,'scale','Scale (m)',50,20000,1,{log:1,tip:grows(p.kind)?'About how far apart main ridges are, in metres':'How wide the shapes are, in metres'})+(grows(p.kind)?Object.entries(growth).map(([k,[label,min,max,step,,tip]])=>slide(n,k,label,min,max,step,{tip})).join(''):slide(n,'octaves','Octaves',1,10,1,{tip:'How many copies of the noise are added, each finer than the last'})+
     slide(n,'persistence','Persistence',0,1,.01,{off:once,tip:'How strong each octave is, as a share of the one before. Needs two octaves'})+slide(n,'lacunarity','Lacunarity',1,4,.01,{off:once,tip:'How many times finer each octave is. Needs two octaves'})))+slide(n,'seed','Seed',0,1000,1)+
     slide(n,'ox','Offset X',-5000,5000,1,{tip:'How far east the picture looks, in metres'})+slide(n,'oy','Offset Y',-5000,5000,1,{tip:'How far south the picture looks, in metres'});
   if(n.type=='one')return pick(n,'how',one,'Operation')+(one[p.how].length>1?slide(n,'by',{cut:'Below',step:'From',share:'Percent',sine:'Waves',cosine:'Waves',tangent:'Waves',atan:'Strength',floor:'Step',rest:'Divide by'}[p.how]??'Number',one[p.how][1],one[p.how][2],p.how=='share'?.5:.01,p.how=='step'?{tip:'Becomes 0 here'}:p.how=='share'?{tip:'So much of the map becomes 0, the lowest places first'}:{}):'')+(p.how=='cut'?slide(n,'to','Becomes',-1,1,.01,{tip:'The value that everything lower gets'}):p.how=='step'?slide(n,'to','To',-1,1,.01,{tip:'Becomes 1 here'}):'');
@@ -693,7 +725,7 @@ function done(e){fingers.delete(e.pointerId);desk.classList.remove('pull');
 addEventListener('pointerup',done);addEventListener('pointercancel',e=>{link=null;done(e);wires()});
 
 // The menu for new nodes. It opens where the node will stand, connected if a wire was dropped there.
-const items=[['Noise',Object.entries(kinds).map(([k,t])=>[t,'noise',{kind:k,...(k=='today'?{ox:3000,oy:1750}:k=='tree'?{scale:3000,...grown}:{})}])],['Change one noise',Object.entries(one).map(([k,t])=>[t[0],'one',{how:k,by:t[3]??0,to:t[4]??0}])],['Combine two',[...Object.entries(two).map(([k,t])=>[t,'two',{how:k}]),['Bend one by the other','bend',{}]]],['Color',[['Gradient (color by height)','tint',{}]]],['Look at it',[['Shading','shade',{}],['3D box','box',{}]]],['Control',[['Slider for several sliders','dial',{}]]],['Explain',[['Text','text',{}]]]];
+const items=[['Noise',Object.entries(kinds).map(([k,t])=>[t,'noise',{kind:k,...(k=='today'?{ox:3000,oy:1750}:grows(k)?{scale:3000,...grown}:{})}])],['Change one noise',Object.entries(one).map(([k,t])=>[t[0],'one',{how:k,by:t[3]??0,to:t[4]??0}])],['Combine two',[...Object.entries(two).map(([k,t])=>[t,'two',{how:k}]),['Bend one by the other','bend',{}]]],['Color',[['Gradient (color by height)','tint',{}]]],['Look at it',[['Shading','shade',{}],['3D box','box',{}]]],['Control',[['Slider for several sliders','dial',{}]]],['Explain',[['Text','text',{}]]]];
 let spot=null;
 function menu(x,y,from=null){spot={at:here(x,y),from};const m=$('menu');m.innerHTML='<button class="shut">Close</button>'+items.map(([t,l],a)=>from&&(l[0][1]=='text'||(l[0][1]=='dial')!=(typeof from.i=='string')||from.i==null&&!a||from.i!=null&&l[0][1]=='shade')?'':`<b>${t}</b>`+l.map((v,b)=>`<button data-m="${a},${b}">${esc(v[0])}</button>`).join('')).join('');m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
 const shut=()=>{$('menu').hidden=true};
@@ -726,7 +758,7 @@ desk.addEventListener('change',e=>{const t=e.target,d=t.dataset,n=owner(t);
   else if(d.k){commit();if(d.k=='octaves'||n.type=='dial')show()}
   else if(d.n){let v=+t.value;if(t.value===''||!isFinite(v)){show();return}put(n,d.n,fitting(d.n,v));changed()}
   else if(d.res!=null){n.res=+t.value;changed()}
-  else if(d.s){const was=n.p.kind;n.p[d.s]=t.value;if(n.type=='one'||t.value=='today'||was!=n.p.kind&&(was=='tree'||t.value=='tree'))delete n.led;if(t.value=='tree')n.p={...n.p,...grown};if(n.type=='one'){n.p.by=one[t.value][3]??0;n.p.to=one[t.value][4]??0}
+  else if(d.s){const was=n.p.kind;n.p[d.s]=t.value;if(n.type=='one'||t.value=='today'||grows(was)!=grows(n.p.kind))delete n.led;if(grows(n.p.kind)&&!grows(was))n.p={...n.p,...grown};if(n.type=='one'){n.p.by=one[t.value][3]??0;n.p.to=one[t.value][4]??0}
     // Today's land is mostly plain, so it opens at the mountains of seed 777.
     if(t.value=='today')Object.assign(n.p,{seed:777,ox:3000,oy:1750});changed()}});
 addEventListener('keydown',e=>{if(/^(textarea|number|text)$/.test(e.target.type)||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();
