@@ -718,16 +718,17 @@ function pickMany(on){picking=on;if(!on)picked.clear();sel=null;wait=null;mark()
 function lift(ids){const l=state.nodes.filter(n=>ids.has(n.id)&&n.type!='out');if(!l.length){$('say').textContent='The final noise cannot be copied. Select other nodes';return}
   board=l.map(n=>({...copy(n),wide:cardOf(n.id).offsetWidth,tall:cardOf(n.id).offsetHeight}));count();$('say').textContent=`${l.length} ${l.length==1?'node':'nodes'} copied`}
 const cardOf=i=>document.querySelector(`.node[data-id="${i}"]`);
-// Pasted nodes have no wires. They land in the middle of the screen, or below it where there is room.
+// Pasted nodes keep the wires between them and lose all others. They land in the middle of the screen, or below it where there is room.
 function drop(){if(!board.length)return;if(state.nodes.length+board.length>300){$('say').textContent='A noise has up to 300 nodes';return}
   const left=Math.min(...board.map(n=>n.x)),top=Math.min(...board.map(n=>n.y)),w=Math.max(...board.map(n=>n.x+n.wide))-left,h=Math.max(...board.map(n=>n.y+n.tall))-top,r=desk.getBoundingClientRect(),[cx,cy]=here(r.left+r.width/2,r.top+r.height/2);
   const x=Math.round(cx-w/2),all=state.nodes.map(n=>[n.x,n.y,n.x+cardOf(n.id).offsetWidth,n.y+cardOf(n.id).offsetHeight]).sort((a,b)=>a[1]-b[1]);let y=Math.round(cy-h/2);
   for(const a of all)if(a[0]<x+w+40&&a[2]>x-40&&a[1]<y+h+40&&a[3]>y-40)y=Math.round(a[3]+40);
-  const added=board.map(({wide,tall,led,...n})=>({...copy(n),id:next++,x:n.x-left+x,y:n.y-top+y,in:n.in.map(()=>null)}));state.nodes.push(...added);
+  const ids=new Map(board.map(n=>[n.id,next++])),added=board.map(({wide,tall,led,...n})=>{const own=Object.entries(led??{}).flatMap(([k,i])=>ids.has(i)?[[k,ids.get(i)]]:[]);
+    return{...copy(n),id:ids.get(n.id),x:n.x-left+x,y:n.y-top+y,in:n.in.map(i=>ids.get(i)??null),...(own.length?{led:Object.fromEntries(own)}:{})}});state.nodes.push(...added);
   pickMany(true);picked.clear();added.forEach(n=>picked.add(n.id));
   // The canvas follows if they are not on the screen.
   const end=y+h,low=here(0,r.bottom-20)[1];if(end>low)view.y-=Math.min(end-low,y-here(0,r.top+70)[1])*view.k;
-  changed();$('say').textContent=`${added.length} ${added.length==1?'node':'nodes'} pasted without wires. Drag one to move all of them, and press Done to connect them`}
+  changed();$('say').textContent=`${added.length} ${added.length==1?'node':'nodes'} pasted. Only wires between them are kept. Drag one to move all of them, and press Done to connect them`}
 // A text is always as high as its field needs.
 const grow=t=>{t.style.height='0';t.style.height=t.scrollHeight+'px'};
 function show(){$('name').value=state.name;const focus=document.activeElement?.id;
