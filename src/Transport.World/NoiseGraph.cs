@@ -178,7 +178,7 @@ public sealed class NoiseGraph
                 case "grow":
                     return Grow(Input(node, 0), Input(node, 1), Number("strength"), Number("peaks"), Change("step", Number("from"), Number("to")));
                 case "bend":
-                    return new Bent(Input(node, 0), Input(node, 1), Number("far"));
+                    return new Bent(Input(node, 0), Input(node, 1), Number("far"), Maybe("straight"));
                 default:
                     throw new InvalidDataException("This noise has an unknown type of node.");
             }
@@ -373,11 +373,12 @@ public sealed class NoiseGraph
         }
     }
 
-    private sealed record Bent(Node? From, Node? By, double Far) : Node
+    // Straight is 0, or about how many metres lines stay straight.
+    private sealed record Bent(Node? From, Node? By, double Far, double Straight) : Node
     {
         public override int Tell(Telling to, int place, double asideX, double asideY)
         {
-            if (From == null || By == null) throw new NotSupportedException();
+            if (From == null || By == null || Straight > 0) throw new NotSupportedException();
             int right = to.Of(By, place, asideX, asideY), up = to.Of(By, place, asideX + AsideX, asideY + AsideY);
             return to.Of(From, to.Move(new(place, right, up, Far)), asideX, asideY);
         }
@@ -385,6 +386,7 @@ public sealed class NoiseGraph
         public override double At(double x, double y, Grain grain)
         {
             if (From == null) return 0;
+            if (By != null && Straight > 0) return All(new([x], [y], grain))[0];
             return By == null ? From.At(x, y, grain)
                 : From.At(x + By.At(x, y, grain) * Far, y + By.At(x + AsideX, y + AsideY, grain) * Far, grain);
         }
@@ -392,11 +394,51 @@ public sealed class NoiseGraph
         public override double[] All(Places at)
         {
             if (From == null || By == null) return From?.All(at) ?? new double[at.X.Length];
-            double[] right = By.All(at), up = By.All(new(Array.ConvertAll(at.X, x => x + AsideX), Array.ConvertAll(at.Y, y => y + AsideY), at.Grain));
+            var net = Straight > 0 ? new Net(at, Straight) : null;
+            var own = net?.Corners ?? at;
+            double[] right = By.All(own), up = By.All(new(Array.ConvertAll(own.X, x => x + AsideX), Array.ConvertAll(own.Y, y => y + AsideY), own.Grain));
+            if (net != null) (right, up) = (net.Spread(right), net.Spread(up));
             double[] movedX = new double[right.Length], movedY = new double[right.Length];
             for (int k = 0; k < right.Length; k++) (movedX[k], movedY[k]) = (at.X[k] + right[k] * Far, at.Y[k] + up[k] * Far);
             return From.All(new(movedX, movedY, at.Grain));
         }
+    }
+
+    // The corners of a net of triangles around some places, each listed once, and how much the three around a place count there. What changes evenly in
+    // every triangle keeps lines straight in it.
+    private sealed class Net
+    {
+        private static readonly double skew = (Math.Sqrt(3) - 1) / 2, back = (3 - Math.Sqrt(3)) / 6;
+        private readonly (int A, int B, int C, double ShareA, double ShareB, double ShareC)[] around;
+
+        public Places Corners { get; }
+
+        public Net(Places at, double side)
+        {
+            double wide = side * Math.Sqrt(1.5);
+            around = new (int, int, int, double, double, double)[at.X.Length];
+            var known = new Dictionary<(double, double), int>();
+            List<double> x = [], y = [];
+            for (int k = 0; k < around.Length; k++)
+            {
+                double u = at.X[k] / wide, v = at.Y[k] / wide, s = (u + v) * skew, i = Math.Floor(u + s), j = Math.Floor(v + s), a = u + s - i, b = v + s - j;
+                around[k] = (Corner(i, j), a > b ? Corner(i + 1, j) : Corner(i, j + 1), Corner(i + 1, j + 1),
+                    1 - Math.Max(a, b), Math.Abs(a - b), Math.Min(a, b));
+            }
+            Corners = new([.. x], [.. y], at.Grain);
+
+            int Corner(double i, double j)
+            {
+                if (known.TryGetValue((i, j), out int old)) return old;
+                double s = (i + j) * back;
+                x.Add((i - s) * wide);
+                y.Add((j - s) * wide);
+                return known[(i, j)] = x.Count - 1;
+            }
+        }
+
+        public double[] Spread(double[] corners) =>
+            Array.ConvertAll(around, t => corners[t.A] * t.ShareA + corners[t.B] * t.ShareB + corners[t.C] * t.ShareC);
     }
 
     private readonly record struct Settings(double Scale, double Persistence, double Lacunarity, double MovedX, double MovedY);
