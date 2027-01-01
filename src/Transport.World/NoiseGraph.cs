@@ -161,7 +161,7 @@ public sealed class NoiseGraph
                     return Text("kind") == "fold" ? new Folded(new(shape), Number("ox"), Number("oy")) : new Branching(new(shape), Number("ox"), Number("oy"));
                 case "noise":
                     return Source.Of(Text("kind"), p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("octaves").GetInt32(), 1, MostOctaves),
-                        new(Number("scale"), Number("persistence"), Number("lacunarity"), Number("ox"), Number("oy")));
+                        new(Number("scale"), Number("persistence"), Number("lacunarity"), Number("ox"), Number("oy")), Maybe("fade"));
                 // Only colors for the lab. The heights pass.
                 case "tint":
                     return Input(node, 0) ?? new Changed(null, v => v);
@@ -467,7 +467,7 @@ public sealed class NoiseGraph
             ? to.Add(new NoiseEdges(place, asideX + Set.MovedX, asideY + Set.MovedY, Set.Scale, Set.Persistence, Set.Lacunarity, Mean, Keys))
             : throw new NotSupportedException();
 
-        public static Node Of(string kind, uint seed, int octaves, Settings set)
+        public static Node Of(string kind, uint seed, int octaves, Settings set, double fade)
         {
             var keys = Enumerable.Range(0, octaves).Select(o => Noise.Mix(unchecked(seed + (uint)o * 0x9E3779B9))).ToArray();
             if (kind == "today") return new Today(new DetailLand(seed), set);
@@ -478,14 +478,14 @@ public sealed class NoiseGraph
                 "value" => (o, x, y) => Value(keys[o], x, y),
                 "cells" => (o, x, y) => Cells(keys[o], x, y).Near,
                 "edges" => (o, x, y) => Cells(keys[o], x, y) is var (near, second) ? second - near : 0,
-                "corners" => Corners(keys),
+                "corners" or "sides" => Lines(keys, kind == "sides", fade),
                 _ => throw new InvalidDataException($"This noise has an unknown kind, {kind}.")
-            }, keys, kind, kind switch { "cells" => 0.414, "edges" => 0.286, "corners" => 0.0942, _ => 0 }, octaves, set);
+            }, keys, kind, kind switch { "cells" => 0.414, "edges" => 0.286, "corners" => 0.094 + 0.045 * fade, "sides" => 0.102 + 0.039 * fade, _ => 0 }, octaves, set);
         }
 
-        private static Func<int, double, double, double> Corners(uint[] keys)
+        private static Func<int, double, double, double> Lines(uint[] keys, bool sides, double fade)
         {
-            var lines = Array.ConvertAll(keys, key => new CellCorners(key));
+            var lines = Array.ConvertAll(keys, key => new CellLines(key, sides, fade));
             return (o, x, y) => lines[o].At(x, y);
         }
 
