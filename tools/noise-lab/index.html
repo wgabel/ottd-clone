@@ -270,19 +270,19 @@ function crew(take){const w=new Worker(URL.createObjectURL(new Blob([`(${engine}
 const got=fine=>d=>{if(saving&&fine&&d.turn==saving.turn){const f=saving.then;saving=null;f(d.a);return}if(d.turn!=turn)return;const old=pictures[d.id];if(old?.turn==turn&&old.a.length>d.a.length)return;pictures[d.id]=d;draw(d.id)};
 const quick=crew(got(false)),fine=crew(got(true));
 // What the inspector shows of its two nodes. It is no part of the noise: it is not saved, not undone and changes no node.
-const looks=[0,1].map(()=>({id:null,left:0,top:0,near:1})),parts=[null,null],most=64;
+const zoomed=l=>`${l.near<10?l.near.toFixed(1):Math.round(l.near)}× Show all`,looks=[0,1].map(()=>({id:null,left:0,top:0,near:1})),parts=[null,null],most=64;
 const close=crew(d=>{if(d.turn==turn&&looks[d.slot].id==d.id){parts[d.slot]=d;look(d.slot);point()}});
-function askParts(){const want=looks.flatMap((l,slot)=>l.near>1&&l.id!=null&&l.id==state.pins[slot]?[{slot,...l,size:512}]:[]);if(want.length)close({nodes:copy(drawn()),turn,sizes:{},parts:want})}
+function askParts(){const want=looks.flatMap((l,slot)=>l.near>1&&film?.id!=l.id&&l.id!=null&&l.id==state.pins[slot]?[{slot,...l,size:512}]:[]);if(want.length)close({nodes:copy(drawn()),turn,sizes:{},parts:want})}
 // First the enlarged picture of the whole map, then the part that was worked out for this place on top of it.
 const sheet=document.createElement('canvas');
 function look(i){const id=state.pins[i],l=looks[i],t=$('pin'+i),c=document.querySelector(`[data-pic="${id}"]`),d=pictures[id];if(!t||!c||!d)return;
   if(l.id!=id){Object.assign(l,{id,left:0,top:0,near:1,turn:null,tilt:null});parts[i]=null}
   if(byId(id).type=='box')return lookBox(i,t,byId(id),d);
-  const g=t.getContext('2d'),b=$('whole'+i);b.hidden=l.near==1;b.textContent=`${l.near<10?l.near.toFixed(1):Math.round(l.near)}× Show all`;
+  const g=t.getContext('2d'),b=$('whole'+i);b.hidden=l.near==1;b.textContent=zoomed(l);
   if(l.near==1){t.width=t.height=c.width;g.drawImage(c,0,0);return}
   const n=t.width=t.height=512,w=c.width,q=parts[i];g.drawImage(c,l.left*w,l.top*w,w/l.near,w/l.near,0,0,n,n);
   if(q?.turn==turn){paint(sheet,q.a,d.span??=greys(byId(id),d.a));const k=n*l.near;g.drawImage(sheet,(q.left-l.left)*k,(q.top-l.top)*k,k/q.near,k/q.near)}}
-function aim(i,left,top,near){const l=looks[i];l.near=near<1.02?1:Math.min(most,near);const room=1-1/l.near;l.left=Math.min(room,Math.max(0,left));l.top=Math.min(room,Math.max(0,top));look(i);askParts();point()}
+function aim(i,left,top,near){const l=looks[i];l.near=Math.min(most,Math.max(1,near));const room=1-1/l.near;l.left=Math.min(room,Math.max(0,left));l.top=Math.min(room,Math.max(0,top));look(i);askParts();point()}
 // Zooms so that the place at u, v of the picture stays where it is.
 const nearer=(i,by,u,v)=>{if(boxed(i))u=v=.5;const l=looks[i],k=Math.min(most,Math.max(1,l.near*by));aim(i,l.left+u/l.near-u/k,l.top+v/l.near-v/k,k)};
 // Texts and sliders have no picture.
@@ -365,40 +365,49 @@ function solid(c,w,h,p,a,wide,moving){if(!gl)start();if(c.width!=w||c.height!=h)
 let film=null;const AHEAD=8;
 const flow=crew(d=>{const f=film;if(!f||!d.strip||f.asked!=d.strip.tag)return;f.asked=null;if(d.turn!=turn)return;const q=d.strip,n=byId(f.id);if(!n||!gl&&(start(),!gl))return;
   let{a,block}={a:d.a,block:f.block};
-  if(q.whole){if(block?.b)gl.deleteBuffer(block.b);block=f.block={...q,turn:d.turn,a};f.at=1}
+  if(q.whole){if(block?.b)gl.deleteBuffer(block.b);if(block?.wide!=q.wide)f.low=null;block=f.block={...q,a};f.at=1}
   else{const{cols,rows}=block,k=q.cols,all=new Float32Array(cols*rows);for(let j=0;j<rows;j++){all.set(block.a.subarray(j*cols+k,(j+1)*cols),j*cols);all.set(a.subarray(j*k,(j+1)*k),(j+1)*cols-k)}
     block.a=all;block.x+=k*block.sx;block.y+=k*block.sy;f.at-=k;gl.deleteBuffer(block.b)}
-  Object.assign(block,build(block.a,block.cols,block.rows,n.p,n.p.wide,block.sign,block.down));[block.low,block.top]=reach(block.a,n.p,n.p.wide);if(q.whole&&f.low==null)[f.low,f.top]=[block.low,block.top]});
+  Object.assign(block,build(block.a,block.cols,block.rows,n.p,block.wide,block.sign,block.down));[block.low,block.top]=reach(block.a,n.p,block.wide);if(f.low==null)[f.low,f.top]=[block.low,block.top]});
 const order=(f,strip)=>{f.asked=strip.tag=Math.random();flow({nodes:copy(drawn()),turn,sizes:{},strip})};
-function play(n){const was=film;stop();if(was?.id==n.id)return;film={id:n.id,ox:n.p.ox,oy:n.p.oy,px:n.p.ox,py:n.p.oy,at:1,low:null,time:null};show();requestAnimationFrame(frame)}
-function stop(){const f=film,n=f&&byId(f.id);film=null;if(f?.block?.b&&gl)gl.deleteBuffer(f.block.b);if(!n)return;if(n.p.ox==f.px)put(n,'ox',fitting('ox',f.ox));if(n.p.oy==f.py)put(n,'oy',fitting('oy',f.oy));changed()}
+function play(n){const was=film;stop();if(was?.id==n.id)return;film={id:n.id,x:0,y:0,px:n.p.ox,py:n.p.oy,at:1,low:null,time:null};show();requestAnimationFrame(frame)}
+function stop(){const f=film,n=f&&byId(f.id);film=null;if(f?.block?.b&&gl)gl.deleteBuffer(f.block.b);if(!n)return;if(n.p.ox==f.px)put(n,'ox',fitting('ox',f.px+f.x));if(n.p.oy==f.py)put(n,'oy',fitting('oy',f.py+f.y));changed()}
+// The heights that are there, at other places and in another size, until the right ones are ready.
+function borrow(q,x,y,wide){const m=192,out=new Float32Array(m*m),k=(q.wide/q.rows)**2;for(let j=0;j<m;j++)for(let i=0;i<m;i++){const dx=x+(i/(m-1)-.5)*wide-q.x,dy=y+(j/(m-1)-.5)*wide-q.y;
+  const c=Math.min(q.cols-1.001,Math.max(0,(dx*q.sx+dy*q.sy)/k)),v=Math.min(q.rows-1.001,Math.max(0,(dx*q.rx+dy*q.ry)/k)),a=Math.floor(c),b=Math.floor(v),s=c-a,t=v-b,o=b*q.cols+a;
+  out[j*m+i]=(q.a[o]*(1-s)+q.a[o+1]*s)*(1-t)+(q.a[o+q.cols]*(1-s)+q.a[o+q.cols+1]*s)*t}return out}
 function frame(time){const f=film;if(!f)return;const n=byId(f.id);if(n?.type!='box'){film=null;return}requestAnimationFrame(frame);
   const p=n.p,dt=Math.min(.1,(time-(f.time??time))/1000);f.time=time;
   // Somebody set another place while it moves.
-  if(p.ox!=f.px)f.ox=f.px=p.ox;if(p.oy!=f.py)f.oy=f.py=p.oy;
-  const q=f.block,rows=Math.min(n.res,512),cell=p.wide/rows,some=rows/AHEAD,sign=/e|s/.test(p.way)?1:-1,down=/n|s/.test(p.way);
-  if(q?.turn!=turn){if(f.asked==null||f.turn!=turn){f.turn=turn;const first=-(rows/2+.5)*cell,u=sign*first,v=(.5-rows/2)*cell;
-      order(f,{whole:true,id:n.id,x:f.ox+(down?v:u),y:f.oy+(down?u:v),sx:down?0:sign*cell,sy:down?sign*cell:0,rx:down?cell:0,ry:down?0:cell,cols:rows+2+2*some,rows,sign,down})}
+  if(p.ox!=f.px){f.px=p.ox;f.x=0}if(p.oy!=f.py){f.py=p.oy;f.y=0}
+  // A pinned box that is zoomed in moves too, and the one on the canvas shows the same part.
+  const slot=state.pins.indexOf(n.id),l=slot>=0&&looks[slot].id==n.id?looks[slot]:{left:0,top:0,near:1},wide=p.wide/l.near,part=by=>(by+.5/l.near-.5)*p.wide,view=[turn,l.near,l.left,l.top]+'';
+  const q=f.block,rows=Math.min(n.res,512),cell=wide/rows,some=rows/AHEAD,sign=/e|s/.test(p.way)?1:-1,down=/n|s/.test(p.way);
+  const right=q?.view==view;
+  if(!right){if(f.asked==null||f.turn!=turn){f.turn=turn;const first=-(rows/2+.5)*cell,u=sign*first,v=(.5-rows/2)*cell;
+      order(f,{whole:true,id:n.id,wide,view,x:f.px+f.x+part(l.left)+(down?v:u),y:f.py+f.y+part(l.top)+(down?u:v),sx:down?0:sign*cell,sy:down?sign*cell:0,rx:down?cell:0,ry:down?0:cell,cols:rows+2+2*some,rows,sign,down})}
     if(!q)return}
-  else{const last=q.cols-1-rows,go=Math.min(last,f.at+dt*p.speed/cell)-f.at;f.at+=go;if(down)f.oy+=go*q.sy;else f.ox+=go*q.sx;
+  else{const last=q.cols-1-rows,go=Math.min(last,f.at+dt*p.speed/cell)-f.at;f.at+=go;if(down)f.y+=go*q.sy;else f.x+=go*q.sx;
     if(f.at>some+1&&f.asked==null)order(f,{id:n.id,x:q.x+q.cols*q.sx,y:q.y+q.cols*q.sy,sx:q.sx,sy:q.sy,rx:q.rx,ry:q.ry,cols:some,rows:q.rows});
-    for(const k of['ox','oy']){const t=$(`n${n.id}-${k}`);if(t&&!t.matches(':active')){t.value=f[k];t.nextElementSibling.value=Math.round(f[k])}}}
+    for(const k of['ox','oy']){const t=$(`n${n.id}-${k}`);if(t&&!t.matches(':active')){t.value=p[k]+f[k[1]];t.nextElementSibling.value=Math.round(t.value)}}}
   if(!gl||!q.b)return;
+  const show=(a,scene)=>{const c=document.querySelector(`[data-pic="${n.id}"]`),t=slot<0?null:$('pin'+slot),b=$('whole'+slot);if(c)solid(c,900,675,p,a,wide,scene);if(!t)return;
+    b.hidden=l.near==1;b.textContent=zoomed(l);solid(t,900,900,{...p,turn:l.turn??p.turn,tilt:l.tilt??p.tilt},a,wide,scene)};
+  if(!right&&q.wide!=wide||!right&&q.view.split(',')[0]==turn){show(borrow(q,f.px+f.x+part(l.left),f.py+f.y+part(l.top),wide));return}
   // The box grows and sinks slowly when a mountain comes or goes.
   const soft=1-Math.exp(-3*dt);f.low+=(q.low-f.low)*soft;f.top+=(q.top-f.top)*soft;
   // The two walls across the way stand still, and the land passes them. Their heights lie between two columns.
-  const N=q.rows-1,t=new Float32Array(q.rows*16),high=factor(p,p.wide);let o=0;
+  const N=q.rows-1,t=new Float32Array(q.rows*16),high=factor(p,q.wide);let o=0;
   for(const[at,u]of[[f.at,-.5],[f.at+N,.5]]){const i=Math.min(q.cols-2,Math.floor(at)),s=at-i;for(let j=0;j<q.rows;j++){const k=j*q.cols+i,y=(q.a[k]*(1-s)+q.a[k+1]*s)*high,v=j/N-.5;for(const w of[0,-2]){t[o++]=q.down?v:u*q.sign;t[o++]=y;t[o++]=q.down?u*q.sign:v;t[o++]=w}}}
   f.ends??=gl.createBuffer();fill(t,f.ends);const go=-q.sign*f.at/N,face=w=>q.down?[0,w*q.sign]:[w*q.sign,0];
   const scene={...q,low:f.low,top:f.top,slide:q.down?[0,go]:[go,0],ends:{b:f.ends,walls:[[0,2*q.rows,...face(-1)],[2*q.rows,2*q.rows,...face(1)]]}};
-  const c=document.querySelector(`[data-pic="${n.id}"]`);if(c)solid(c,900,675,p,null,0,scene);
-  const i=state.pins.indexOf(n.id),pinned=i<0?null:$('pin'+i);if(pinned){const l=looks[i];$('whole'+i).hidden=true;solid(pinned,900,900,l.id==n.id?{...p,turn:l.turn??p.turn,tilt:l.tilt??p.tilt}:p,null,0,scene)}}
+  show(null,scene)}
 // A smaller square of heights, until the worker has drawn that part with all its detail.
 function crop(a,left,top,near){const n=Math.sqrt(a.length),m=256,out=new Float32Array(m*m);for(let j=0;j<m;j++)for(let i=0;i<m;i++){
   const x=Math.min(n-1,Math.max(0,(left+i/(m-1)/near)*(n-1))),y=Math.min(n-1,Math.max(0,(top+j/(m-1)/near)*(n-1))),u=Math.min(n-2,Math.floor(x)),v=Math.min(n-2,Math.floor(y)),s=x-u,t=y-v,k=v*n+u;
   out[j*m+i]=(a[k]*(1-s)+a[k+1]*s)*(1-t)+(a[k+n]*(1-s)+a[k+n+1]*s)*t}return out}
 // The pinned box can be turned on its own, and zooming cuts out a smaller box.
-function lookBox(i,t,n,d){if(film?.id==n.id&&film.block)return;const l=looks[i],q=parts[i],p={...n.p,turn:l.turn??n.p.turn,tilt:l.tilt??n.p.tilt},b=$('whole'+i);b.hidden=l.near==1;b.textContent=`${l.near<10?l.near.toFixed(1):Math.round(l.near)}× Show all`;
+function lookBox(i,t,n,d){if(film?.id==n.id&&film.block)return;const l=looks[i],q=parts[i],p={...n.p,turn:l.turn??n.p.turn,tilt:l.tilt??n.p.tilt},b=$('whole'+i);b.hidden=l.near==1;b.textContent=zoomed(l);
   if(l.near==1){solid(t,900,900,p,d.a,p.wide);return}let a=d.a,left=l.left,top=l.top,near=l.near;
   if(q?.turn==turn){const x=(left-q.left)*q.near,y=(top-q.top)*q.near,k=near/q.near;if(k==1&&!x&&!y){solid(t,900,900,p,q.a,p.wide/near);return}if(x>=-1e-6&&y>=-1e-6&&x+1/k<=1.000001&&y+1/k<=1.000001){a=q.a;left=x;top=y;near=k}}
   solid(t,900,900,p,crop(a,left,top,near),p.wide/l.near)}
@@ -427,7 +436,8 @@ $('pins').addEventListener('pointerdown',e=>{const i=slot(e);if(i!=null&&(!e.but
 addEventListener('pointermove',e=>{const h=held.get(e.pointerId);if(!h)return;const{i,r}=h,o=[...held.values()].find(o=>o!=h&&o.i==i),l=looks[i],dx=e.clientX-h.x,dy=e.clientY-h.y;
   const was=o&&Math.hypot(h.x-o.x,h.y-o.y);h.x=e.clientX;h.y=e.clientY;const part=o?.5:1;if(dx||dy){if(boxed(i)&&!o&&!h.move){swing(l,byId(l.id).p,dx,dy);look(i)}else shift(i,dx*part,dy*part,r)}
   if(o)nearer(i,Math.hypot(h.x-o.x,h.y-o.y)/(was||1),((h.x+o.x)/2-r.left)/r.width,((h.y+o.y)/2-r.top)/r.height)});
-for(const k of['pointerup','pointercancel'])addEventListener(k,e=>held.delete(e.pointerId));
+// A slow pinch is many tiny steps, so only its end decides whether it was meant as a zoom.
+for(const k of['pointerup','pointercancel'])addEventListener(k,e=>{const h=held.get(e.pointerId);held.delete(e.pointerId);if(h){const l=looks[h.i];if(l.near>1&&l.near<1.02)aim(h.i,0,0,1)}});
 $('pins').addEventListener('touchmove',e=>{if(held.size)e.preventDefault()},{passive:false});
 
 const ranges={};
