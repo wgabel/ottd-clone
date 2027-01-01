@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Noise node lab</title>
+<meta name="claude:search" content="A node canvas for building one greyscale noise map. Noise nodes such as Perlin, simplex, value and cells have sliders for scale, octaves, persistence, lacunarity and seed. Wires lead them through nodes like absolute value, invert, add, multiply and bend to the final noise. Every node shows a small preview. Dark, neutral look. Also called a noise graph, heightmap node editor or terrain noise playground.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#191918;--panel:#232322;--row:#2d2d2b;--line:#4b4b47;--ink:#f1f0ec;--soft:#b3b1aa;--hot:#ff6a3d;--p0:#4fc3ff;--p1:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{color-scheme:dark;margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 "Avenir Next","Segoe UI",Roboto,"Helvetica Neue",sans-serif;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) auto;overflow:hidden}
+#say{grid-column:1/-1}
+#more{position:fixed;z-index:4;left:10px;top:10px;width:46px;height:46px;padding:0;display:grid;place-content:center;background:var(--panel)}#more svg{position:static;width:22px;height:22px;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#bar{position:fixed;z-index:5;left:10px;top:62px;width:210px;max-height:calc(100vh - 72px);overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px;background:var(--panel);border:1px solid var(--soft);border-radius:8px}#bar[hidden]{display:none}#bar>*{grid-column:1/-1;min-height:40px;text-align:left}#bar .half{grid-column:auto}
+h1{font-size:21px;line-height:1.1;margin:0 auto 0 0;font-weight:650}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select{background:var(--row);border:1px solid var(--line);border-radius:5px;min-height:36px;padding:0 11px;cursor:pointer}
+button:hover,select:hover{border-color:var(--soft)}button:disabled{opacity:.35;cursor:default}
+#name{background:var(--bg);border:1px solid var(--line);border-radius:5px;height:40px;padding:0 10px;width:100%}
+#add{background:var(--hot);border-color:var(--hot);color:#1b0b05;font-weight:650}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+/* Selected text would be dragged instead of the canvas. Fields keep their selection. */
+/* Two fingers beside the canvas would zoom the whole page, and the canvas could not zoom it back. */
+body{touch-action:pan-x pan-y}
+body{-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-select:text;user-select:text}
+#desk{position:relative;overflow:hidden;touch-action:none;cursor:grab;background-image:radial-gradient(#3a3a37 1.2px,transparent 1.4px)}
+#desk.pull{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+svg{position:absolute;overflow:visible;left:0;top:0;width:1px;height:1px}
+#wires path{fill:none;stroke:#d9d7cf;stroke-width:2.5;pointer-events:none}#wires path.hit{stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer}#wires path.hit:hover{stroke:#ff6a3d55}#wires path.new{stroke:var(--hot)}
+.node{position:absolute;width:264px;background:var(--panel);border:1px solid var(--line);border-radius:8px;cursor:default}
+.node.sel{border-color:var(--hot)}.node.out,.node.shade,.node.box,.node.tint{width:460px}[data-flip][aria-pressed=true],[data-play][aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#1b0b05;font-weight:650}
+.node.pin0{outline:4px solid var(--p0);outline-offset:1px}.node.pin1{outline:4px solid var(--p1);outline-offset:1px}
+.top{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 12px;cursor:move;font-weight:650;background:var(--row);border-radius:7px 7px 0 0;user-select:none}
+.top span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top button{min-height:28px;height:28px;padding:0 6px;display:flex;align-items:center;gap:2px;font-size:13px;font-weight:650}
+.top svg,#pins svg{position:static;width:15px;height:15px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+[data-pin][aria-pressed=true]{color:#111;border-color:transparent}[data-pin="0"][aria-pressed=true]{background:var(--p0)}[data-pin="1"][aria-pressed=true]{background:var(--p1)}
+#pins{background:var(--panel);width:min(42vw,calc(50vh - 68px));min-width:220px;display:grid;grid-template-rows:1fr 1fr;gap:10px;padding:10px 12px;border-left:1px solid var(--line)}
+#pins[hidden]{display:none}#pins figure{margin:0;display:flex;flex-direction:column;gap:5px}#pins figcaption{display:flex;align-items:center;gap:7px;min-height:30px;font-size:14px}#pins figcaption span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pins figcaption button{min-height:28px;padding:0 8px;font-size:13px}#pins small{color:var(--soft);font-size:13px;white-space:nowrap}
+#pins canvas,#pins .none{width:100%;aspect-ratio:1;display:block;background:#000;outline:3px solid var(--p0)}#pins figure+figure canvas,#pins figure+figure .none{outline-color:var(--p1)}
+#pins canvas{touch-action:none;cursor:zoom-in}#pins figure{position:relative}#pins .whole{position:absolute;left:8px;top:44px;background:#000c;border-color:var(--soft);min-height:34px}#pins .whole[hidden]{display:none}
+#pins .full{position:fixed;inset:0;z-index:5;background:var(--panel);padding:10px;gap:8px}#pins .full canvas{width:min(100%,calc(100vh - 62px));width:min(100%,calc(100dvh - 62px));margin:auto;outline:0}#pins .full canvas.turn{width:100%;flex:1;min-height:0;aspect-ratio:auto;margin:0}#pins .full .whole{left:18px;top:58px}#pins .full figcaption button{min-height:36px;padding:0 12px}
+#pins .none{background:none;outline-style:dashed;outline-width:1px;display:grid;place-content:center;text-align:center;color:var(--soft);padding:20px;font-size:14px}
+.in{display:grid;gap:7px;padding:9px 12px 11px}
+.node canvas{width:100%;aspect-ratio:1;display:block;background:#000}.grad{display:grid;gap:8px;font-size:14px}.grad .ramp{height:56px;border:1px solid #000;cursor:copy}.grad .keys{position:relative;height:30px;margin-top:-8px;cursor:copy;touch-action:none}.grad .ramp{touch-action:none}
+.grad .key{position:absolute;top:0;width:32px;height:34px;min-height:0;margin-left:-16px;padding:0;border:0;background:none;cursor:grab;touch-action:none}.grad .key::after{content:"";position:absolute;left:8px;top:2px;width:16px;height:24px;background:#16161a;clip-path:polygon(50% 0,100% 30%,100% 100%,0 100%,0 30%)}.grad .key::before{content:"";position:absolute;z-index:1;left:10px;top:6px;width:12px;height:18px;background:var(--c);clip-path:polygon(50% 0,100% 24%,100% 100%,0 100%,0 24%)}.grad .key.on::after{background:#4aa8ff;left:6px;top:-1px;width:20px;height:29px}.grad .key.gone{opacity:.15}
+.grad .set{display:flex;align-items:center;gap:8px}.grad .set input[type=color]{width:96px;height:34px;padding:2px;background:var(--bg);border:1px solid var(--line);border-radius:4px;cursor:pointer}.grad .set input[type=number]{width:64px;height:34px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 6px;appearance:textfield;-moz-appearance:textfield}.grad .set button{margin-left:auto}
+.grad .store{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid var(--line);padding-top:8px}.grad .store span{display:flex}.grad .store .use{width:84px;min-height:30px;border-radius:5px 0 0 5px}.grad .store .lose{min-height:30px;padding:0 8px;border-radius:0 5px 5px 0;border-left:0}.grad .store .new{min-height:30px}
+.half2{display:grid;grid-template-columns:1fr 1fr;gap:7px}.node.box canvas{aspect-ratio:4/3;background:#ddd}.move,.turn,#pins .turn{cursor:grab}.move:active,.turn:active{cursor:grabbing}
+.port{position:relative;height:26px;display:flex;align-items:center;color:var(--soft);font-size:14px}
+.port.o{justify-content:flex-end;height:30px;gap:8px}.port select{margin-right:auto;min-height:28px;padding:0 4px;font-size:13px;color:var(--ink)}
+.dot{position:absolute;width:30px;height:30px;min-height:0;padding:0;border:0;background:none;border-radius:50%;cursor:crosshair}
+.dot::after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--bg);border:2.5px solid #d9d7cf}.dot.full::after{background:#d9d7cf}.dot:hover::after,.dot.wait::after{border-color:var(--hot);background:var(--hot)}
+.i .dot{left:-27px}.o .dot{right:-27px}
+.f{display:grid;grid-template-columns:78px minmax(0,1fr) 52px;gap:6px;align-items:center;font-size:14px}.f.off{opacity:.4}.f.led input{opacity:.55}
+.f{position:relative}.f .dot{left:-27px;top:-2px}.f .dot::after{inset:10px;border-width:2px;border-color:var(--soft)}.f .dot.full::after{background:var(--hot);border-color:var(--hot)}#wires path.led{stroke:var(--hot);stroke-dasharray:7 6}
+.node.dial .port{color:var(--soft)}.node.dial p{margin:0;font-size:14px;line-height:19px;color:var(--soft)}
+.f input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:4px;height:26px;padding:0 4px;width:100%;appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button{display:none}
+input[type=range]{accent-color:var(--hot);width:100%;height:24px;margin:0;cursor:pointer}.in>select{width:100%;min-height:32px;padding:0 6px}
+#many{position:fixed;z-index:4;left:66px;top:10px;display:flex;align-items:center;gap:6px;height:46px;box-sizing:border-box;padding:0 6px 0 12px;background:var(--panel);border:1px solid var(--soft);border-radius:8px}#many[hidden]{display:none}#many span{min-width:74px;font-variant-numeric:tabular-nums}
+#desk.picking{cursor:crosshair}#desk.picking .node{cursor:move}#desk.picking .node *,#desk.picking #wires path{pointer-events:none}.node.many{box-shadow:0 0 0 6px var(--hot)}
+#area{position:absolute;border:2px solid var(--hot);background:#ff6a3d22;pointer-events:none}#area[hidden]{display:none}
+#say{margin:0;padding:6px 16px;background:var(--panel);color:var(--soft);font-size:14px}
+#menu{position:fixed;z-index:5;background:var(--panel);border:1px solid var(--soft);border-radius:8px;padding:10px;width:min(560px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;display:grid;gap:4px 6px;grid-template-columns:1fr 1fr 1fr}#menu[hidden]{display:none}
+#menu b{grid-column:1/-1;font-size:14px;color:var(--soft);font-weight:400;margin-top:4px}#menu button{text-align:left;min-height:34px;padding:0 9px}#menu .shut{position:sticky;top:0;z-index:1;grid-column:1/-1;justify-self:end;min-height:40px;padding:0 16px}
+/* The line beside the inspector can be dragged, except on phones and tablets. */
+#edge{display:none}
+@media(min-width:701px){#pins{grid-area:1/2;min-height:0;overflow:hidden auto}#pins.set{width:clamp(220px,var(--wide),calc(100vw - 340px));box-sizing:border-box;grid-template-rows:auto auto;align-content:start}#pins.set .none{aspect-ratio:auto}}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){#edge{display:block;grid-area:1/2;justify-self:start;position:relative;z-index:3;width:11px;margin-left:-6px;cursor:col-resize;touch-action:none}#edge:after{content:"";position:absolute;inset:0 4px 0 5px}#edge:hover:after,#edge:focus-visible:after,#edge.held:after{background:var(--ink)}#edge:focus-visible{outline:0}#pins[hidden]~#edge{display:none}}
+@media(max-width:700px){body{grid-template:minmax(0,1fr) auto auto/minmax(0,1fr)}#pins{width:auto;grid-template:auto/1fr 1fr;border:0}#pins figure:not(.full) small{display:none}}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;width:min(620px,92vw);padding:18px}
+#tip{position:fixed;z-index:6;left:0;top:0;pointer-events:none;background:#000d;color:#fff;border:1px solid var(--soft);border-radius:4px;padding:2px 7px;font-size:14px;font-variant-numeric:tabular-nums}#tip[hidden]{display:none}
+#list{display:grid;gap:6px;margin-bottom:12px}#list button{text-align:left;padding:8px 12px;font-weight:650}#list span{display:block;font-weight:400;color:var(--soft);font-size:14px}
+.node.text{width:320px}.node.text textarea{display:block;height:auto;min-height:70px;padding:10px 12px;border:0;border-radius:0 0 8px 8px;resize:none;overflow:hidden;font-family:inherit;font-size:16px;line-height:23px}
+dialog p{color:var(--soft);font-size:14px;margin:8px 0}dialog::backdrop{background:#000a}textarea{width:100%;height:46vh;background:var(--bg);border:1px solid var(--line);font:13px/1.4 ui-monospace,Consolas,monospace;padding:8px}
+</style></head><body>
+<button id="more" title="Menu" aria-label="Menu" aria-controls="bar" aria-expanded="false"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3 5.5h16M3 11h16M3 16.5h16"/></svg></button>
+<nav id="bar" aria-label="Menu" hidden><button id="add">Add node</button><button id="undo" class="half" title="Ctrl+Z">Undo</button><button id="redo" class="half" title="Ctrl+Y">Redo</button><button id="pick" title="Or hold Shift and click nodes or drag around them">Select nodes</button><button id="paste" title="Ctrl+V" disabled>Paste nodes</button><button id="fit">Show all</button><button id="side" aria-controls="pins">Hide pins</button><button id="shelf">Examples</button><input id="name" maxlength="60" aria-label="Name of this noise" title="Name of this noise"><button id="keep">Save noise</button><button id="open">Open</button><input type="file" id="file" accept=".json,application/json" hidden><button id="recipe">As text</button><button id="png">Save PNG</button><button id="clear" title="Undo brings everything back">Clear all</button></nav>
+<div id="desk"><div id="world"><svg id="wires" aria-hidden="true"></svg><div id="nodes"></div></div><div id="area" hidden></div></div>
+<div id="many" role="group" aria-label="Selected nodes" hidden><span></span><button id="lift" title="Ctrl+C">Copy</button><button id="drop" title="Ctrl+V">Paste</button><button id="stop" title="Escape">Done</button></div>
+<aside id="pins" aria-label="Pinned nodes"></aside>
+<div id="edge" role="separator" aria-orientation="vertical" aria-label="Width of the pinned pictures" tabindex="0" title="Drag to resize. Double-click for the normal width"></div>
+<p id="say" role="status">Drawing…</p>
+<div id="menu" hidden></div>
+<div id="tip" hidden></div>
+<dialog id="box"><h1>Noise as text</h1><p>The same text that Save noise puts in a file. Copy it to keep it or to give it to Claude, or paste another one here and load it.</p>
+<textarea id="text" spellcheck="false" aria-label="Noise as text"></textarea><p id="wrong"></p>
+<button id="copy">Copy</button> <button id="load">Load this text</button> <button id="close">Close</button></dialog>
+<dialog id="examples"><h1>Examples</h1><p>Each one has texts that explain its nodes. It replaces what is on the canvas, and <b>Undo</b> brings that back.</p><div id="list"></div><button id="leave">Close</button></dialog>
+<!-- One example in each line, with the nodes as in a saved file. -->
+<script type="application/json" id="stock">[
+{"name":"Lines of even width","about":"Mountain ranges with the same width everywhere","nodes":[{"id":1,"type":"text","x":-400,"y":0,"res":256,"p":{"text":"LINES OF EVEN WIDTH\n\nABS alone gives lines that are thin where the noise is steep and wide where it is flat. Dividing by the steepness makes them equally wide. The mountain ranges of the game are made this way."},"in":[]},{"id":2,"type":"noise","x":0,"y":0,"res":256,"p":{"kind":"perlin","scale":4000,"octaves":2,"persistence":0.5,"lacunarity":2,"seed":688,"ox":0,"oy":0},"in":[]},{"id":3,"type":"noise","x":0,"y":700,"res":256,"p":{"kind":"perlin","scale":4000,"octaves":2,"persistence":0.5,"lacunarity":2,"seed":688,"ox":40,"oy":0},"in":[]},{"id":4,"type":"noise","x":0,"y":1400,"res":256,"p":{"kind":"perlin","scale":4000,"octaves":2,"persistence":0.5,"lacunarity":2,"seed":688,"ox":0,"oy":40},"in":[]},{"id":5,"type":"two","x":400,"y":700,"res":256,"p":{"how":"sub","amount":1},"in":[3,2]},{"id":6,"type":"two","x":400,"y":1400,"res":256,"p":{"how":"sub","amount":1},"in":[4,2]},{"id":7,"type":"two","x":800,"y":700,"res":256,"p":{"how":"hypot","amount":1},"in":[5,6]},{"id":8,"type":"one","x":1200,"y":700,"res":256,"p":{"how":"plus","by":0.0015,"to":0},"in":[7]},{"id":9,"type":"one","x":1200,"y":0,"res":256,"p":{"how":"abs","by":0,"to":0},"in":[2]},{"id":10,"type":"two","x":1600,"y":0,"res":256,"p":{"how":"div","amount":1},"in":[9,8]},{"id":11,"type":"one","x":2000,"y":0,"res":256,"p":{"how":"times","by":0.04,"to":0},"in":[10]},{"id":12,"type":"one","x":2400,"y":0,"res":256,"p":{"how":"step","by":0.7,"to":0},"in":[11]},{"id":13,"type":"out","x":2800,"y":0,"res":512,"p":{},"in":[12]},{"id":14,"type":"text","x":0,"y":-141,"res":256,"p":{"text":"The noise. Its lines are where it crosses 0."},"in":[]},{"id":15,"type":"text","x":-400,"y":700,"res":256,"p":{"text":"The same noise, moved by 40 m to one side and to the other. If you change a slider in one of the three, change it in all of them."},"in":[]},{"id":16,"type":"text","x":400,"y":2100,"res":256,"p":{"text":"Subtract shows how much the noise changes over those 40 m."},"in":[]},{"id":17,"type":"text","x":800,"y":1400,"res":256,"p":{"text":"Length joins both directions into how steep the noise is."},"in":[]},{"id":18,"type":"text","x":1200,"y":1400,"res":256,"p":{"text":"A small number keeps us from dividing by almost 0."},"in":[]},{"id":19,"type":"text","x":1600,"y":-141,"res":256,"p":{"text":"Distance to the line = ABS ÷ steepness."},"in":[]},{"id":20,"type":"text","x":2000,"y":-164,"res":256,"p":{"text":"× 0.04 turns it into kilometres, because the copies were moved by 40 m."},"in":[]},{"id":21,"type":"text","x":2400,"y":-164,"res":256,"p":{"text":"1 on the line and 0 from 0.7 km on. Change From to make the lines wider or narrower."},"in":[]}]},
+{"name":"Terraces","about":"Land that rises in level steps","nodes":[{"id":1,"type":"text","x":-400,"y":0,"res":256,"p":{"text":"TERRACES\n\nThe land rises in level steps."},"in":[]},{"id":2,"type":"noise","x":0,"y":0,"res":256,"p":{"kind":"perlin","scale":2500,"octaves":4,"persistence":0.5,"lacunarity":2,"seed":688,"ox":0,"oy":0},"in":[]},{"id":3,"type":"one","x":400,"y":0,"res":256,"p":{"how":"floor","by":0.1,"to":0},"in":[2]},{"id":4,"type":"out","x":800,"y":0,"res":512,"p":{},"in":[3]},{"id":5,"type":"text","x":400,"y":-118,"res":256,"p":{"text":"Step is how high each terrace is."},"in":[]}]},
+{"name":"Contour lines","about":"Lines of equal height, as on a map","nodes":[{"id":1,"type":"text","x":-400,"y":0,"res":256,"p":{"text":"CONTOUR LINES\n\nLines of equal height, as on a map."},"in":[]},{"id":2,"type":"noise","x":0,"y":0,"res":256,"p":{"kind":"perlin","scale":2500,"octaves":3,"persistence":0.5,"lacunarity":2,"seed":688,"ox":0,"oy":0},"in":[]},{"id":3,"type":"one","x":400,"y":0,"res":256,"p":{"how":"rest","by":0.08,"to":0},"in":[2]},{"id":4,"type":"one","x":800,"y":0,"res":256,"p":{"how":"step","by":0.012,"to":0},"in":[3]},{"id":5,"type":"out","x":1200,"y":0,"res":512,"p":{},"in":[4]},{"id":6,"type":"text","x":400,"y":-164,"res":256,"p":{"text":"Remainder starts again at 0 at every 0.08 of height. That is the distance between two lines."},"in":[]},{"id":7,"type":"text","x":800,"y":-164,"res":256,"p":{"text":"Keeps only the start of each step. A smaller From gives thinner lines."},"in":[]}]},
+{"name":"Waves","about":"Soft bands that follow the shape of a noise","nodes":[{"id":1,"type":"text","x":-400,"y":0,"res":256,"p":{"text":"WAVES\n\nBands that follow the shape of the noise."},"in":[]},{"id":2,"type":"noise","x":0,"y":0,"res":256,"p":{"kind":"perlin","scale":3000,"octaves":2,"persistence":0.5,"lacunarity":2,"seed":688,"ox":0,"oy":0},"in":[]},{"id":3,"type":"one","x":400,"y":0,"res":256,"p":{"how":"sine","by":4,"to":0},"in":[2]},{"id":4,"type":"out","x":800,"y":0,"res":512,"p":{},"in":[3]},{"id":5,"type":"text","x":400,"y":-141,"res":256,"p":{"text":"Waves is how many bands there are for a height of 1."},"in":[]}]},
+{"name":"Lone peaks","about":"Pointed summits above quiet land","nodes":[{"id":1,"type":"text","x":-400,"y":0,"res":256,"p":{"text":"LONE PEAKS\n\nFlattens the low land and pulls up the highest places, so summits get pointed."},"in":[]},{"id":2,"type":"noise","x":0,"y":0,"res":256,"p":{"kind":"perlin","scale":2500,"octaves":5,"persistence":0.5,"lacunarity":2,"seed":688,"ox":0,"oy":0},"in":[]},{"id":3,"type":"one","x":400,"y":0,"res":256,"p":{"how":"exp","by":5,"to":0},"in":[2]},{"id":4,"type":"out","x":800,"y":0,"res":512,"p":{},"in":[3]},{"id":5,"type":"text","x":400,"y":-187,"res":256,"p":{"text":"A higher number leaves fewer and sharper peaks. The values get large too: a Multiply by number behind it brings them back."},"in":[]}]},
+{"name":"Sharp folds","about":"Ridges with sharp crests, made with sine and arcsine","nodes":[{"id":1,"type":"text","x":-400,"y":0,"res":256,"p":{"text":"SHARP FOLDS\n\nTrigonometry that makes ridges. Sine folds the noise into round waves, and arcsine turns those into straight slopes with sharp crests and valleys."},"in":[]},{"id":2,"type":"noise","x":0,"y":0,"res":256,"p":{"kind":"perlin","scale":3500,"octaves":4,"persistence":0.5,"lacunarity":2,"seed":688,"ox":0,"oy":0},"in":[]},{"id":3,"type":"one","x":400,"y":0,"res":256,"p":{"how":"sine","by":1.5,"to":0},"in":[2]},{"id":4,"type":"one","x":800,"y":0,"res":256,"p":{"how":"asin","by":0,"to":0},"in":[3]},{"id":5,"type":"out","x":1200,"y":0,"res":512,"p":{},"in":[4]},{"id":6,"type":"text","x":400,"y":-141,"res":256,"p":{"text":"Waves is how many ridges and valleys there are for a height of 1."},"in":[]},{"id":7,"type":"text","x":800,"y":-118,"res":256,"p":{"text":"Round waves become sharp folds."},"in":[]}]},
+{"name":"Which way a slope faces","about":"The direction of every slope, made with angle and cosine","nodes":[{"id":1,"type":"text","x":-400,"y":0,"res":256,"p":{"text":"WHICH WAY A SLOPE FACES\n\nThe angle of a slope, used to light it from one side."},"in":[]},{"id":2,"type":"noise","x":0,"y":0,"res":256,"p":{"kind":"perlin","scale":3000,"octaves":2,"persistence":0.5,"lacunarity":2,"seed":688,"ox":0,"oy":0},"in":[]},{"id":3,"type":"noise","x":0,"y":700,"res":256,"p":{"kind":"perlin","scale":3000,"octaves":2,"persistence":0.5,"lacunarity":2,"seed":688,"ox":40,"oy":0},"in":[]},{"id":4,"type":"noise","x":0,"y":1400,"res":256,"p":{"kind":"perlin","scale":3000,"octaves":2,"persistence":0.5,"lacunarity":2,"seed":688,"ox":0,"oy":40},"in":[]},{"id":5,"type":"two","x":400,"y":700,"res":256,"p":{"how":"sub","amount":1},"in":[3,2]},{"id":6,"type":"two","x":400,"y":1400,"res":256,"p":{"how":"sub","amount":1},"in":[4,2]},{"id":7,"type":"two","x":800,"y":700,"res":256,"p":{"how":"angle","amount":1},"in":[5,6]},{"id":8,"type":"one","x":1200,"y":700,"res":256,"p":{"how":"cosine","by":1,"to":0},"in":[7]},{"id":9,"type":"out","x":1600,"y":0,"res":512,"p":{},"in":[8]},{"id":10,"type":"text","x":-400,"y":700,"res":256,"p":{"text":"The same noise three times, two of them moved by 40 m. If you change a slider in one, change it in all of them."},"in":[]},{"id":11,"type":"text","x":400,"y":559,"res":256,"p":{"text":"How much the noise changes to the east and to the south."},"in":[]},{"id":12,"type":"text","x":800,"y":559,"res":256,"p":{"text":"The direction in which the noise rises, in turns from -0.5 to 0.5."},"in":[]},{"id":13,"type":"text","x":1200,"y":513,"res":256,"p":{"text":"1 where it rises to the east and -1 where it falls. With 2, 3 or more waves it splits the slopes into sectors."},"in":[]}]},
+{"name":"Winding lines with ponds","about":"Thin lines that swell into ponds, made with Arcsine and Angle","nodes":[{"id":7,"type":"noise","x":0,"y":0,"res":256,"p":{"kind":"perlin","scale":3692,"octaves":2,"persistence":0.51,"lacunarity":3.53,"seed":572,"ox":-379,"oy":-7720},"in":[]},{"id":8,"type":"one","x":330,"y":0,"res":256,"p":{"how":"abs","by":0,"to":0},"in":[7]},{"id":9,"type":"one","x":847,"y":16,"res":256,"p":{"how":"invert","by":0,"to":0},"in":[8]},{"id":10,"type":"out","x":1542,"y":-101,"res":512,"p":{},"in":[9]},{"id":11,"type":"one","x":325,"y":515,"res":256,"p":{"how":"asin","by":0,"to":0},"in":[7]},{"id":12,"type":"two","x":1283,"y":627,"res":256,"p":{"how":"angle","amount":1},"in":[9,15]},{"id":13,"type":"one","x":745,"y":580,"res":256,"p":{"how":"power","by":2.09,"to":0},"in":[14]},{"id":14,"type":"one","x":402,"y":1079,"res":256,"p":{"how":"invert","by":0,"to":0},"in":[11]},{"id":15,"type":"one","x":975,"y":1308,"res":256,"p":{"how":"step","by":-0.09,"to":0.5},"in":[13]},{"id":16,"type":"one","x":1689,"y":952,"res":256,"p":{"how":"step","by":-1,"to":0.4},"in":[12]},{"id":17,"type":"text","x":-330,"y":0,"res":256,"p":{"text":"WINDING LINES WITH PONDS\n\nTwo results from one noise. The final noise is soft ridges. The last Smooth step, pinned to square 2, draws thin winding lines that swell into ponds.\n\nIt is not connected. To use the lines, connect its Out with Final noise."},"in":[]},{"id":18,"type":"text","x":1300,"y":1308,"res":256,"p":{"text":"This is a little above 0 on the lines, and that keeps them visible. From closer to 0 makes the lines thinner."},"in":[]},{"id":19,"type":"text","x":1590,"y":640,"res":256,"p":{"text":"Away from the lines A is below 0 and the angle is about half a turn, 0.5. On a line A is 0 and the angle drops to a quarter, 0.25."},"in":[]},{"id":20,"type":"text","x":2010,"y":952,"res":256,"p":{"text":"Turns the drop of the angle into dark lines on white. A lower To makes them thinner."},"in":[]}],"pins":[10,16]},
+{"name":"Pointed mountains","about":"Ranges with sharp summits, crooked crests and notches, made with 30 nodes","nodes":[{"id":1,"type":"text","x":-400,"y":0,"res":256,"p":{"text":"POINTED MOUNTAINS\n\nRanges with sharp summits. Every layer of ridges is made in the same way: the distance to a line goes through Exponential with a number below 0. That is highest and sharpest right on the line.\n\nSummits stand where ridges of several layers meet. 1 is 1,000 m."},"in":[]},{"id":2,"type":"noise","x":0,"y":760,"res":256,"p":{"kind":"perlin","scale":1700,"octaves":7,"persistence":0.55,"lacunarity":2,"seed":10,"ox":0,"oy":0},"in":[]},{"id":3,"type":"text","x":-400,"y":760,"res":256,"p":{"text":"CROOKED CRESTS\n\nMoves every ridge to the left and right, in large bends and in small ones. Persistence sets how crooked they are up close: 0.45 is smooth like a dune, 0.65 is very ragged."},"in":[]},{"id":4,"type":"noise","x":400,"y":0,"res":256,"p":{"kind":"edges","scale":3400,"octaves":1,"persistence":0.5,"lacunarity":2,"seed":1,"ox":0,"oy":0},"in":[]},{"id":5,"type":"bend","x":800,"y":0,"res":256,"p":{"far":800},"in":[4,2]},{"id":6,"type":"one","x":1600,"y":0,"res":256,"p":{"how":"exp","by":-2,"to":0},"in":[5]},{"id":7,"type":"text","x":1200,"y":0,"res":256,"p":{"text":"MAIN RIDGES\n\nThe borders between cells form a net, and it is highest where borders meet. A number closer to 0 makes them wider."},"in":[]},{"id":8,"type":"noise","x":400,"y":760,"res":256,"p":{"kind":"perlin","scale":1300,"octaves":1,"persistence":0.5,"lacunarity":2,"seed":2,"ox":0,"oy":0},"in":[]},{"id":9,"type":"bend","x":800,"y":760,"res":256,"p":{"far":455},"in":[8,2]},{"id":10,"type":"one","x":1200,"y":760,"res":256,"p":{"how":"abs","by":0,"to":0},"in":[9]},{"id":11,"type":"one","x":1600,"y":760,"res":256,"p":{"how":"exp","by":-1.8,"to":0},"in":[10]},{"id":12,"type":"text","x":400,"y":642,"res":256,"p":{"text":"Side ridges."},"in":[]},{"id":13,"type":"noise","x":400,"y":1520,"res":256,"p":{"kind":"perlin","scale":520,"octaves":3,"persistence":0.5,"lacunarity":2,"seed":3,"ox":0,"oy":0},"in":[]},{"id":14,"type":"one","x":800,"y":1520,"res":256,"p":{"how":"abs","by":0,"to":0},"in":[13]},{"id":15,"type":"one","x":1200,"y":1520,"res":256,"p":{"how":"exp","by":-1.4,"to":0},"in":[14]},{"id":16,"type":"text","x":400,"y":1402,"res":256,"p":{"text":"Small ridges."},"in":[]},{"id":17,"type":"two","x":2000,"y":760,"res":256,"p":{"how":"mul","amount":0.6},"in":[11,15]},{"id":18,"type":"two","x":2400,"y":0,"res":256,"p":{"how":"mul","amount":0.85},"in":[6,17]},{"id":19,"type":"text","x":2000,"y":619,"res":256,"p":{"text":"Smaller ridges only change larger ones, by the share in Amount."},"in":[]},{"id":20,"type":"noise","x":2000,"y":1520,"res":256,"p":{"kind":"perlin","scale":1900,"octaves":2,"persistence":0.5,"lacunarity":2,"seed":8,"ox":0,"oy":0},"in":[]},{"id":21,"type":"one","x":2400,"y":1520,"res":256,"p":{"how":"plus","by":1.1,"to":0},"in":[20]},{"id":22,"type":"two","x":2800,"y":0,"res":256,"p":{"how":"mul","amount":1},"in":[18,21]},{"id":23,"type":"text","x":2400,"y":1379,"res":256,"p":{"text":"Some summits are higher than others."},"in":[]},{"id":24,"type":"noise","x":1600,"y":2280,"res":256,"p":{"kind":"perlin","scale":620,"octaves":3,"persistence":0.5,"lacunarity":2,"seed":5,"ox":0,"oy":0},"in":[]},{"id":25,"type":"one","x":2000,"y":2280,"res":256,"p":{"how":"abs","by":0,"to":0},"in":[24]},{"id":26,"type":"two","x":2400,"y":2280,"res":256,"p":{"how":"max","amount":1},"in":[25,20]},{"id":27,"type":"one","x":2800,"y":2280,"res":256,"p":{"how":"atan","by":16,"to":0},"in":[26]},{"id":28,"type":"text","x":1200,"y":2280,"res":256,"p":{"text":"NOTCHES\n\nABS makes V-shaped cuts along the lines of a noise. Keep higher closes them in some places, mostly around the highest summits, so they break the crests only here and there. A higher Strength makes them narrower."},"in":[]},{"id":29,"type":"two","x":3200,"y":0,"res":256,"p":{"how":"mul","amount":0.5},"in":[22,27]},{"id":30,"type":"text","x":3200,"y":-141,"res":256,"p":{"text":"Cuts the notches into the ridges. Amount is how deep they are."},"in":[]},{"id":31,"type":"noise","x":400,"y":3040,"res":256,"p":{"kind":"perlin","scale":9000,"octaves":1,"persistence":0.5,"lacunarity":2,"seed":21,"ox":0,"oy":0},"in":[]},{"id":32,"type":"bend","x":800,"y":3040,"res":256,"p":{"far":1100},"in":[31,2]},{"id":33,"type":"one","x":1200,"y":3040,"res":256,"p":{"how":"abs","by":0,"to":0},"in":[32]},{"id":34,"type":"one","x":1600,"y":3040,"res":256,"p":{"how":"step","by":0.3,"to":0},"in":[33]},{"id":35,"type":"text","x":0,"y":3040,"res":256,"p":{"text":"WHERE THE RANGES STAND\n\nThey follow one wide line. From in Smooth step sets how wide a range is."},"in":[]},{"id":36,"type":"two","x":3600,"y":0,"res":256,"p":{"how":"mul","amount":1},"in":[29,34]},{"id":37,"type":"one","x":4000,"y":0,"res":256,"p":{"how":"times","by":0.55,"to":0},"in":[36]},{"id":38,"type":"text","x":4000,"y":-187,"res":256,"p":{"text":"THE HEIGHT OF THE MOUNTAINS\n\nHigher numbers make them steeper too."},"in":[]},{"id":39,"type":"two","x":2000,"y":3040,"res":256,"p":{"how":"mul","amount":1},"in":[34,34]},{"id":40,"type":"two","x":4400,"y":0,"res":256,"p":{"how":"add","amount":0.12},"in":[37,39]},{"id":41,"type":"text","x":2400,"y":3040,"res":256,"p":{"text":"The wide foot of the range."},"in":[]},{"id":42,"type":"out","x":4800,"y":0,"res":1024,"p":{},"in":[40]}]},
+{"name":"Ridges with detail at every zoom","about":"Sharp mountains between flat land, with more to see however far you zoom in","nodes":[{"id":1,"type":"text","x":-1240,"y":2695,"res":256,"p":{"text":"RIDGES WITH DETAIL AT EVERY ZOOM\n\nCell edges are 0 on the borders of the cells. Exponential with -10 turns those into sharp crests. 10 octaves go down to 1.5 m, so zooming in always shows more."},"in":[]},{"id":47,"type":"out","x":1498,"y":2510,"res":512,"p":{},"in":[118]},{"id":79,"type":"noise","x":-865,"y":2695,"res":256,"p":{"kind":"edges","scale":1605,"octaves":10,"persistence":0.43,"lacunarity":2.17,"seed":126,"ox":50640,"oy":-40980},"in":[]},{"id":80,"type":"noise","x":-870,"y":3360,"res":256,"p":{"kind":"edges","scale":328,"octaves":3,"persistence":0.3,"lacunarity":1.58,"seed":273,"ox":50640,"oy":-40980},"in":[]},{"id":82,"type":"bend","x":-419,"y":2694,"res":256,"p":{"far":40},"in":[79,80]},{"id":90,"type":"shade","x":793,"y":2459,"res":512,"p":{"high":1000,"flip":false,"light":"nw"},"in":[109]},{"id":109,"type":"one","x":391,"y":2468,"res":256,"p":{"how":"exp","by":-10,"to":0},"in":[110]},{"id":110,"type":"one","x":3,"y":2186,"res":256,"p":{"how":"atan","by":0.48,"to":0},"in":[82]},{"id":113,"type":"noise","x":-609,"y":1975,"res":256,"p":{"kind":"edges","scale":3626,"octaves":10,"persistence":0.43,"lacunarity":2.17,"seed":126,"ox":0,"oy":0},"in":[]},{"id":114,"type":"one","x":-105,"y":1572,"res":256,"p":{"how":"step","by":0.43,"to":0.11},"in":[113]},{"id":115,"type":"two","x":388,"y":1735,"res":256,"p":{"how":"mul","amount":1},"in":[114,109]},{"id":116,"type":"shade","x":1308,"y":1130,"res":512,"p":{"high":1000,"flip":false,"light":"nw"},"in":[118]},{"id":117,"type":"text","x":-85,"y":1436,"res":256,"p":{"text":"this controls how much flat area there is."},"in":[]},{"id":118,"type":"two","x":853,"y":1347,"res":256,"p":{"how":"add","amount":0.06},"in":[115,109]},{"id":119,"type":"text","x":858,"y":1221,"res":256,"p":{"text":"This adds smaller ridges"},"in":[]},{"id":2,"type":"text","x":-609,"y":1800,"res":256,"p":{"text":"The same noise, larger. It decides where mountains stand."},"in":[]}],"pins":[116,90]},
+{"name":"Ridges, gullies and planes","about":"Mountains around flat planes, with gullies that run down from every peak, made with 17 nodes","nodes":[{"id":1,"type":"dial","x":-420,"y":560,"res":256,"p":{"value":5000},"in":[]},{"id":2,"type":"noise","x":0,"y":0,"res":256,"p":{"kind":"edges","scale":5000,"octaves":10,"persistence":0.43,"lacunarity":2.17,"seed":126,"ox":0,"oy":0},"in":[],"led":{"scale":1}},{"id":3,"type":"one","x":340,"y":0,"res":256,"p":{"how":"exp","by":-2.2,"to":0},"in":[2]},{"id":4,"type":"one","x":680,"y":0,"res":256,"p":{"how":"step","by":0.25,"to":0.9},"in":[3]},{"id":5,"type":"two","x":1020,"y":0,"res":256,"p":{"how":"mul","amount":1},"in":[3,4]},{"id":6,"type":"noise","x":0,"y":1000,"res":256,"p":{"kind":"cells","scale":5000,"octaves":1,"persistence":0.43,"lacunarity":2.17,"seed":126,"ox":0,"oy":0},"in":[],"led":{"scale":1}},{"id":7,"type":"noise","x":0,"y":1680,"res":256,"p":{"kind":"cells","scale":5000,"octaves":1,"persistence":0.43,"lacunarity":2.17,"seed":126,"ox":20,"oy":0},"in":[],"led":{"scale":1}},{"id":8,"type":"noise","x":0,"y":2360,"res":256,"p":{"kind":"cells","scale":5000,"octaves":1,"persistence":0.43,"lacunarity":2.17,"seed":126,"ox":0,"oy":20},"in":[],"led":{"scale":1}},{"id":9,"type":"two","x":340,"y":1400,"res":256,"p":{"how":"sub","amount":1},"in":[7,6]},{"id":10,"type":"two","x":340,"y":2000,"res":256,"p":{"how":"sub","amount":1},"in":[8,6]},{"id":11,"type":"two","x":680,"y":1680,"res":256,"p":{"how":"angle","amount":1},"in":[9,10]},{"id":12,"type":"two","x":1020,"y":1680,"res":256,"p":{"how":"add","amount":0.05},"in":[11,2]},{"id":13,"type":"one","x":1360,"y":1680,"res":256,"p":{"how":"sine","by":18,"to":0},"in":[12]},{"id":14,"type":"one","x":1700,"y":1680,"res":256,"p":{"how":"abs","by":0,"to":0},"in":[13]},{"id":15,"type":"two","x":1700,"y":0,"res":256,"p":{"how":"mul","amount":0.4},"in":[5,27]},{"id":16,"type":"out","x":2040,"y":0,"res":512,"p":{},"in":[15]},{"id":17,"type":"box","x":2040,"y":680,"res":1024,"p":{"high":1000,"flip":false,"light":"sw","wide":6000,"ox":-1500,"oy":1500,"turn":45,"tilt":35,"way":"e","speed":200},"in":[15]},{"id":18,"type":"text","x":-420,"y":0,"res":256,"p":{"text":"RIDGES, GULLIES AND PLANES\n\nMountains around flat planes, with gullies that run down from the peaks."},"in":[]},{"id":19,"type":"text","x":-420,"y":250,"res":256,"p":{"text":"The ridges. Cell edges are 0 on the borders of the cells, and Exponential turns those into crests. All octaves go through it together, so small ridges grow out of large ones."},"in":[]},{"id":20,"type":"text","x":680,"y":-260,"res":256,"p":{"text":"The planes. Smooth step makes everything low flat. Raise From for larger planes."},"in":[]},{"id":21,"type":"text","x":-420,"y":1000,"res":256,"p":{"text":"The gullies. Cells (Worley) is the distance to the middle of a cell. Two copies, moved by 20 m, tell in which direction that middle lies, and that is downhill. Keep the seed the same as in the ridges."},"in":[]},{"id":22,"type":"text","x":1020,"y":1340,"res":256,"p":{"text":"The ridges bend the gullies a little. Amount sets how much they wind."},"in":[]},{"id":23,"type":"text","x":1360,"y":1300,"res":256,"p":{"text":"Sine makes gullies out of the direction. Number is half of how many lie around a plane."},"in":[]},{"id":24,"type":"text","x":1700,"y":-260,"res":256,"p":{"text":"Cuts the gullies into the ridges. Amount sets how deep."},"in":[]},{"id":25,"type":"noise","x":1020,"y":2560,"res":256,"p":{"kind":"edges","scale":5000,"octaves":1,"persistence":0.43,"lacunarity":2.17,"seed":126,"ox":0,"oy":0},"in":[],"led":{"scale":1}},{"id":26,"type":"one","x":1360,"y":2560,"res":256,"p":{"how":"exp","by":-10,"to":0},"in":[25]},{"id":27,"type":"two","x":2040,"y":1680,"res":256,"p":{"how":"max","amount":1},"in":[14,26]},{"id":28,"type":"text","x":1360,"y":2380,"res":256,"p":{"text":"1 on the crests only. Keep higher then fills the gullies there, so that they begin below the crest and never cut it."},"in":[]}]},
+{"name":"Ridges and their opposite","about":"Ridges, and valleys made from the same ridges moved and turned upside down, made with 10 nodes","nodes":[{"id":1,"type":"noise","x":0,"y":0,"res":256,"p":{"kind":"edges","scale":3600,"octaves":10,"persistence":0.43,"lacunarity":2.17,"seed":126,"ox":0,"oy":0},"in":[]},{"id":2,"type":"noise","x":0,"y":720,"res":256,"p":{"kind":"edges","scale":3600,"octaves":10,"persistence":0.43,"lacunarity":2.17,"seed":126,"ox":-1422,"oy":1638},"in":[]},{"id":3,"type":"noise","x":0,"y":1440,"res":256,"p":{"kind":"edges","scale":1659,"octaves":9,"persistence":0.43,"lacunarity":2.17,"seed":2654435895,"ox":-664,"oy":747},"in":[]},{"id":4,"type":"one","x":340,"y":0,"res":256,"p":{"how":"exp","by":-3,"to":0},"in":[1]},{"id":5,"type":"one","x":340,"y":720,"res":256,"p":{"how":"exp","by":-4,"to":0},"in":[2]},{"id":6,"type":"two","x":680,"y":440,"res":256,"p":{"how":"sub","amount":0.8},"in":[4,5]},{"id":7,"type":"one","x":1020,"y":440,"res":256,"p":{"how":"step","by":-0.15,"to":0.3},"in":[6]},{"id":8,"type":"two","x":1360,"y":0,"res":256,"p":{"how":"mul","amount":1},"in":[4,7]},{"id":9,"type":"one","x":340,"y":1440,"res":256,"p":{"how":"step","by":0,"to":0.35},"in":[3]},{"id":10,"type":"two","x":1700,"y":0,"res":256,"p":{"how":"mul","amount":0.6},"in":[8,9]},{"id":11,"type":"out","x":2040,"y":0,"res":512,"p":{},"in":[10]},{"id":12,"type":"box","x":2040,"y":680,"res":1024,"p":{"high":1000,"flip":false,"light":"sw","wide":6000,"ox":0,"oy":0,"turn":45,"tilt":35,"way":"e","speed":200},"in":[10]},{"id":13,"type":"text","x":-420,"y":0,"res":256,"p":{"text":"RIDGES AND THEIR OPPOSITE\n\nThe same ridges twice. The second ones are moved half a cell, so that most lie in the valleys of the first, and are turned upside down into gullies. Small ridges branch off large ones, so small valleys run into large ones."},"in":[]},{"id":14,"type":"text","x":-420,"y":720,"res":256,"p":{"text":"The valleys. Everything is as in the ridges, except that the offset is about half of the scale. Keep it so when you change the scale. Exponential sets how wide the valleys are: -6 makes them narrower."},"in":[]},{"id":15,"type":"text","x":680,"y":160,"res":256,"p":{"text":"Ridges minus valleys. More amount gives more and wider valleys."},"in":[]},{"id":16,"type":"text","x":1020,"y":940,"res":256,"p":{"text":"Flat floors. Everything below From is level. Raise it for wider planes."},"in":[]},{"id":17,"type":"text","x":-420,"y":1440,"res":256,"p":{"text":"Small gullies on the slopes, made in the same way. Scale and seed are those of the second octave of the ridges, moved half a cell, so that they lie between the side ridges. Keep this seed."},"in":[]},{"id":18,"type":"text","x":1700,"y":-240,"res":256,"p":{"text":"Cuts the small gullies. Amount sets how deep, and 0 leaves them out."},"in":[]}]},
+{"name":"Branching ridges and valleys","about":"One winding line with branches that branch again, as ridges and as valleys","nodes":[{"id":1,"type":"text","x":-400,"y":0,"res":256,"p":{"text":"BRANCHING RIDGES AND VALLEYS\n\nMain lines wind and stay high. Branches wind in the same way and lose height. Their own branches fall faster, and so on.\n\nDrop: how fast branches fall.\nSide slope: more gives narrow ridges with level land between them.\nRoundness: wide floors for the valleys."},"in":[]},{"id":2,"type":"noise","x":0,"y":0,"res":256,"p":{"kind":"tree","scale":3800,"octaves":1,"persistence":0.5,"lacunarity":2,"levels":7,"wind":0.17,"drop":0.9,"more":1.25,"summit":0,"uneven":0.5,"side":3,"round":0.3,"seed":5,"ox":0,"oy":0},"in":[]},{"id":3,"type":"out","x":340,"y":0,"res":512,"p":{},"in":[2]},{"id":4,"type":"box","x":1020,"y":0,"res":512,"p":{"high":900,"flip":false,"light":"w","wide":5000,"ox":0,"oy":0,"turn":45,"tilt":35,"way":"e","speed":200},"in":[2]},{"id":5,"type":"one","x":340,"y":1000,"res":256,"p":{"how":"invert","by":0,"to":0},"in":[2]},{"id":6,"type":"box","x":1020,"y":1000,"res":512,"p":{"high":900,"flip":false,"light":"w","wide":5000,"ox":0,"oy":0,"turn":45,"tilt":35,"way":"e","speed":200},"in":[5]},{"id":7,"type":"text","x":-60,"y":1000,"res":256,"p":{"text":"VALLEYS\n\nThe same lines upside down. Small gullies lead into larger ones, and those into the main valley."},"in":[]}],"pins":[4,6]},
+{"name":"Land of the game","about":"The mountains, hills, lakes and craters of the game, rebuilt with 80 nodes","nodes":[{"id":1,"type":"noise","x":0,"y":0,"res":256,"p":{"kind":"perlin","scale":5000,"octaves":2,"persistence":0.3,"lacunarity":2.94,"seed":4,"ox":0,"oy":0},"in":[]},{"id":2,"type":"noise","x":0,"y":760,"res":256,"p":{"kind":"perlin","scale":12750,"octaves":1,"persistence":0.5,"lacunarity":2,"seed":3,"ox":0,"oy":0},"in":[]},{"id":3,"type":"bend","x":340,"y":760,"res":256,"p":{"far":1650},"in":[2,1]},{"id":4,"type":"noise","x":680,"y":0,"res":256,"p":{"kind":"perlin","scale":1500,"octaves":2,"persistence":0.5,"lacunarity":2.42,"seed":5,"ox":0,"oy":0},"in":[]},{"id":5,"type":"bend","x":680,"y":760,"res":256,"p":{"far":430},"in":[3,4]},{"id":6,"type":"one","x":1020,"y":760,"res":256,"p":{"how":"abs","by":0,"to":0},"in":[5]},{"id":7,"type":"one","x":0,"y":1520,"res":256,"p":{"how":"times","by":-11,"to":0},"in":[6]},{"id":8,"type":"one","x":340,"y":1520,"res":256,"p":{"how":"plus","by":1,"to":0},"in":[7]},{"id":9,"type":"one","x":680,"y":1520,"res":256,"p":{"how":"cut","by":0,"to":0},"in":[8]},{"id":10,"type":"one","x":1020,"y":1520,"res":256,"p":{"how":"power","by":2,"to":0},"in":[9]},{"id":11,"type":"two","x":1360,"y":1520,"res":256,"p":{"how":"mul","amount":-2},"in":[10,9]},{"id":12,"type":"noise","x":0,"y":2280,"res":256,"p":{"kind":"perlin","scale":2200,"octaves":1,"persistence":0.5,"lacunarity":2,"seed":6,"ox":0,"oy":0},"in":[]},{"id":13,"type":"one","x":340,"y":2280,"res":256,"p":{"how":"abs","by":0,"to":0},"in":[12]},{"id":14,"type":"one","x":680,"y":2280,"res":256,"p":{"how":"times","by":-2.25,"to":0},"in":[13]},{"id":15,"type":"one","x":1020,"y":2280,"res":256,"p":{"how":"plus","by":0.85,"to":0},"in":[14]},{"id":16,"type":"two","x":1360,"y":2280,"res":256,"p":{"how":"add","amount":-0.15},"in":[11,11]},{"id":17,"type":"two","x":1700,"y":2280,"res":256,"p":{"how":"max","amount":1},"in":[15,16]},{"id":18,"type":"one","x":2040,"y":2280,"res":256,"p":{"how":"cut","by":0,"to":0},"in":[17]},{"id":19,"type":"two","x":2380,"y":2280,"res":256,"p":{"how":"mul","amount":0.64},"in":[11,18]},{"id":20,"type":"noise","x":2720,"y":2280,"res":256,"p":{"kind":"perlin","scale":2000,"octaves":2,"persistence":0.83,"lacunarity":2.22,"seed":7,"ox":0,"oy":0},"in":[]},{"id":21,"type":"one","x":3060,"y":2280,"res":256,"p":{"how":"plus","by":1,"to":0},"in":[20]},{"id":22,"type":"noise","x":0,"y":3040,"res":256,"p":{"kind":"perlin","scale":5200,"octaves":2,"persistence":0.25,"lacunarity":2.74,"seed":8,"ox":0,"oy":0},"in":[]},{"id":23,"type":"one","x":340,"y":3040,"res":256,"p":{"how":"times","by":-1.79,"to":0},"in":[22]},{"id":24,"type":"one","x":680,"y":3040,"res":256,"p":{"how":"plus","by":0.12,"to":0},"in":[23]},{"id":25,"type":"one","x":1020,"y":3040,"res":256,"p":{"how":"cut","by":0,"to":0},"in":[24]},{"id":26,"type":"one","x":1360,"y":3040,"res":256,"p":{"how":"times","by":-1,"to":0},"in":[25]},{"id":27,"type":"one","x":1700,"y":3040,"res":256,"p":{"how":"plus","by":1,"to":0},"in":[26]},{"id":28,"type":"one","x":2040,"y":3040,"res":256,"p":{"how":"cut","by":0,"to":0},"in":[27]},{"id":29,"type":"two","x":2380,"y":3040,"res":256,"p":{"how":"mul","amount":0.63},"in":[19,21]},{"id":30,"type":"two","x":2720,"y":3040,"res":256,"p":{"how":"mul","amount":1},"in":[29,28]},{"id":31,"type":"one","x":3060,"y":3040,"res":256,"p":{"how":"times","by":0.31,"to":0},"in":[30]},{"id":32,"type":"one","x":0,"y":3800,"res":256,"p":{"how":"times","by":-4.3,"to":0},"in":[6]},{"id":33,"type":"one","x":340,"y":3800,"res":256,"p":{"how":"plus","by":1,"to":0},"in":[32]},{"id":34,"type":"one","x":680,"y":3800,"res":256,"p":{"how":"cut","by":0,"to":0},"in":[33]},{"id":35,"type":"one","x":1020,"y":3800,"res":256,"p":{"how":"power","by":2.5,"to":0},"in":[34]},{"id":36,"type":"two","x":1360,"y":3800,"res":256,"p":{"how":"mul","amount":1},"in":[35,28]},{"id":37,"type":"two","x":1700,"y":3800,"res":256,"p":{"how":"add","amount":0.115},"in":[31,36]},{"id":38,"type":"noise","x":0,"y":4560,"res":256,"p":{"kind":"perlin","scale":1000,"octaves":1,"persistence":0.5,"lacunarity":2,"seed":9,"ox":0,"oy":0},"in":[]},{"id":39,"type":"one","x":340,"y":4560,"res":256,"p":{"how":"abs","by":0,"to":0},"in":[38]},{"id":40,"type":"noise","x":680,"y":4560,"res":256,"p":{"kind":"perlin","scale":420,"octaves":2,"persistence":0.5,"lacunarity":2.2,"seed":16,"ox":0,"oy":0},"in":[]},{"id":41,"type":"one","x":1020,"y":4560,"res":256,"p":{"how":"abs","by":0,"to":0},"in":[40]},{"id":42,"type":"two","x":1360,"y":4560,"res":256,"p":{"how":"add","amount":0.5},"in":[39,41]},{"id":43,"type":"one","x":1700,"y":4560,"res":256,"p":{"how":"plus","by":0.72,"to":0},"in":[42]},{"id":44,"type":"two","x":2040,"y":4560,"res":256,"p":{"how":"mul","amount":0.75},"in":[37,43]},{"id":45,"type":"noise","x":0,"y":5320,"res":256,"p":{"kind":"perlin","scale":950,"octaves":2,"persistence":0.35,"lacunarity":1.6,"seed":10,"ox":0,"oy":0},"in":[]},{"id":46,"type":"one","x":340,"y":5320,"res":256,"p":{"how":"plus","by":0.08,"to":0},"in":[45]},{"id":47,"type":"one","x":680,"y":5320,"res":256,"p":{"how":"cut","by":0,"to":0},"in":[46]},{"id":48,"type":"noise","x":1020,"y":5320,"res":256,"p":{"kind":"perlin","scale":330,"octaves":2,"persistence":0.4,"lacunarity":1.94,"seed":11,"ox":0,"oy":0},"in":[]},{"id":49,"type":"one","x":1360,"y":5320,"res":256,"p":{"how":"plus","by":0.1,"to":0},"in":[48]},{"id":50,"type":"one","x":1700,"y":5320,"res":256,"p":{"how":"cut","by":0,"to":0},"in":[49]},{"id":51,"type":"noise","x":2040,"y":5320,"res":256,"p":{"kind":"perlin","scale":1300,"octaves":2,"persistence":0.25,"lacunarity":2.6,"seed":12,"ox":0,"oy":0},"in":[]},{"id":52,"type":"one","x":2380,"y":5320,"res":256,"p":{"how":"plus","by":0.2,"to":0},"in":[51]},{"id":53,"type":"one","x":2720,"y":5320,"res":256,"p":{"how":"cut","by":0,"to":0},"in":[52]},{"id":54,"type":"two","x":3060,"y":5320,"res":256,"p":{"how":"mul","amount":1},"in":[50,53]},{"id":55,"type":"two","x":3400,"y":5320,"res":256,"p":{"how":"add","amount":2.4},"in":[47,54]},{"id":56,"type":"one","x":0,"y":6080,"res":256,"p":{"how":"times","by":-0.25,"to":0},"in":[6]},{"id":57,"type":"one","x":340,"y":6080,"res":256,"p":{"how":"plus","by":0.095,"to":0},"in":[56]},{"id":58,"type":"noise","x":680,"y":6080,"res":256,"p":{"kind":"perlin","scale":3000,"octaves":2,"persistence":0.2,"lacunarity":5.8,"seed":13,"ox":0,"oy":0},"in":[]},{"id":59,"type":"two","x":1020,"y":6080,"res":256,"p":{"how":"add","amount":0.06},"in":[57,58]},{"id":60,"type":"one","x":1360,"y":6080,"res":256,"p":{"how":"cut","by":0,"to":0},"in":[59]},{"id":61,"type":"one","x":1700,"y":6080,"res":256,"p":{"how":"times","by":30,"to":0},"in":[60]},{"id":62,"type":"one","x":2040,"y":6080,"res":256,"p":{"how":"cut","by":1000000,"to":1},"in":[61]},{"id":63,"type":"two","x":2380,"y":6080,"res":256,"p":{"how":"min","amount":1},"in":[61,62]},{"id":64,"type":"two","x":2720,"y":6080,"res":256,"p":{"how":"mul","amount":1},"in":[55,63]},{"id":65,"type":"two","x":3060,"y":6080,"res":256,"p":{"how":"add","amount":0.075},"in":[60,64]},{"id":66,"type":"noise","x":0,"y":6840,"res":256,"p":{"kind":"cells","scale":520,"octaves":1,"persistence":0.5,"lacunarity":2,"seed":14,"ox":0,"oy":0},"in":[]},{"id":67,"type":"one","x":340,"y":6840,"res":256,"p":{"how":"times","by":-5.5,"to":0},"in":[66]},{"id":68,"type":"one","x":680,"y":6840,"res":256,"p":{"how":"plus","by":1,"to":0},"in":[67]},{"id":69,"type":"one","x":1020,"y":6840,"res":256,"p":{"how":"cut","by":0,"to":0},"in":[68]},{"id":70,"type":"noise","x":1360,"y":6840,"res":256,"p":{"kind":"perlin","scale":2200,"octaves":2,"persistence":0.4,"lacunarity":2,"seed":15,"ox":0,"oy":0},"in":[]},{"id":71,"type":"one","x":1700,"y":6840,"res":256,"p":{"how":"cut","by":0,"to":0},"in":[70]},{"id":72,"type":"two","x":2040,"y":6840,"res":256,"p":{"how":"mul","amount":1},"in":[69,71]},{"id":73,"type":"one","x":2380,"y":6840,"res":256,"p":{"how":"times","by":-60,"to":0},"in":[37]},{"id":74,"type":"one","x":2720,"y":6840,"res":256,"p":{"how":"plus","by":1,"to":0},"in":[73]},{"id":75,"type":"one","x":3060,"y":6840,"res":256,"p":{"how":"cut","by":0,"to":0},"in":[74]},{"id":76,"type":"two","x":3400,"y":6840,"res":256,"p":{"how":"mul","amount":1},"in":[63,75]},{"id":77,"type":"two","x":3740,"y":6840,"res":256,"p":{"how":"mul","amount":1},"in":[72,76]},{"id":78,"type":"two","x":4080,"y":6840,"res":256,"p":{"how":"add","amount":1},"in":[65,44]},{"id":79,"type":"two","x":4420,"y":6840,"res":256,"p":{"how":"add","amount":-0.16},"in":[78,77]},{"id":80,"type":"out","x":4760,"y":6840,"res":512,"p":{},"in":[79]},{"id":81,"type":"text","x":-400,"y":0,"res":256,"p":{"text":"THE LAND OF THE GAME\n\n1 is 1,000 m. Similar to the land of the game, but not the same map. Volcanoes, old mountains, the long ravines of the plain, rims of craters and ravines that follow the slope are missing.\n\nThis row: two noises that bend the line of the ranges."},"in":[]},{"id":82,"type":"text","x":-400,"y":760,"res":256,"p":{"text":"The line of the ranges, bent twice. ABS gives the distance to it: 0 is on the line."},"in":[]},{"id":83,"type":"text","x":-400,"y":1520,"res":256,"p":{"text":"The body of a range. It is round on top, which is a main reason why summits look flat. Try another shape here."},"in":[]},{"id":84,"type":"text","x":-400,"y":2280,"res":256,"p":{"text":"Ridges that lead to the sides, and peaks and saddles along the crest."},"in":[]},{"id":85,"type":"text","x":-400,"y":3040,"res":256,"p":{"text":"Passes: gaps in the ranges. The last node sets the height of the mountains."},"in":[]},{"id":86,"type":"text","x":-400,"y":3800,"res":256,"p":{"text":"The wide foot of the mountains, added to the crest."},"in":[]},{"id":87,"type":"text","x":-400,"y":4560,"res":256,"p":{"text":"Ravines on the mountains, as creases of two noises."},"in":[]},{"id":88,"type":"text","x":-400,"y":5320,"res":256,"p":{"text":"Hills of the plain: wide ones, and small ones that stand in groups."},"in":[]},{"id":89,"type":"text","x":-400,"y":6080,"res":256,"p":{"text":"The plain rises towards the ranges. Its lowest places are cut to 0 and become lakes. Hills run out before the shore."},"in":[]},{"id":90,"type":"text","x":-400,"y":6840,"res":256,"p":{"text":"Craters on the plain, in groups. Then everything is added up."},"in":[]}]}
+]</script>
+<script>
+{
+// Runs in a worker, so that sliders stay smooth. Perlin noise and today() are the formulas of DetailLand.cs.
+function engine(){
+  const mix=v=>{v=Math.imul(v^v>>>16,0x7feb352d);v=Math.imul(v^v>>>15,0x846ca68b);return(v^v>>>16)>>>0};
+  const D=Math.SQRT1_2,WX=[1,-1,0,0,D,D,-D,-D],WY=[0,0,1,-1,D,-D,D,-D],R=[0,0,0];
+  // Noise with its slopes, in R.
+  const sloped=(key,x,y)=>{
+    const l=Math.floor(x),b0=Math.floor(y),u=x-l,v=y-b0,p=mix(key^l),q=mix(key^(l+1));
+    const g0=mix((p+b0)|0)&7,g1=mix((q+b0)|0)&7,g2=mix((p+b0+1)|0)&7,g3=mix((q+b0+1)|0)&7;
+    const a=WX[g0]*u+WY[g0]*v,b=WX[g1]*(u-1)+WY[g1]*v,c=WX[g2]*u+WY[g2]*(v-1),d=WX[g3]*(u-1)+WY[g3]*(v-1);
+    const s=ease(u),t=ease(v),ds=30*u*u*(u-1)*(u-1),dt=30*v*v*(v-1)*(v-1);
+    const m=(p,q,r,w)=>(p*(1-s)+q*s)*(1-t)+(r*(1-s)+w*s)*t;
+    R[0]=m(a,b,c,d);R[1]=m(WX[g0],WX[g1],WX[g2],WX[g3])+ds*((b-a)*(1-t)+(d-c)*t);R[2]=m(WY[g0],WY[g1],WY[g2],WY[g3])+dt*((c-a)*(1-s)+(d-b)*s)};
+  const ease=t=>t*t*t*(t*(t*6-15)+10);
+  const read=(seed,kind,x,y,w)=>{
+    const key=mix(seed+Math.imul(kind,0x9E3779B9)|0),s=Math.sin(kind*.7+.3),c=Math.cos(kind*.7+.3);
+    sloped(key,(x*c-y*s)/w+(key&255)/256,(x*s+y*c)/w+(key>>>8&255)/256);
+    const a=R[1],b=R[2];R[1]=a*c+b*s;R[2]=b*c-a*s;return R[0]};
+  const at=(key,i,j)=>mix((mix(key^i)+j)|0);
+  const simplex=(key,x,y)=>{
+    const F=(Math.sqrt(3)-1)/2,K=(3-Math.sqrt(3))/6,s=(x+y)*F,i=Math.floor(x+s),j=Math.floor(y+s),t=(i+j)*K,u=x-i+t,v=y-j+t,a=u>v?1:0;let sum=0;
+    for(const[p,q,k]of[[0,0,0],[a,1-a,K],[1,1,2*K]]){const dx=u-p+k,dy=v-q+k,n=.5-dx*dx-dy*dy;if(n>0){const g=at(key,i+p,j+q)&7;sum+=n*n*n*n*(WX[g]*dx+WY[g]*dy)}}
+    return 70*sum};
+  const value=(key,x,y)=>{const i=Math.floor(x),j=Math.floor(y),s=ease(x-i),t=ease(y-j),h=(a,b)=>at(key,i+a,j+b)/2147483648-1;
+    return(h(0,0)*(1-s)+h(1,0)*s)*(1-t)+(h(0,1)*(1-s)+h(1,1)*s)*t};
+  const cells=edge=>(key,x,y)=>{const i=Math.floor(x),j=Math.floor(y);let f=9,g=9;
+    for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++){const h=at(key,i+a,j+b),dx=x-i-a-.1-.8*(h&65535)/65535,dy=y-j-b-.1-.8*(h>>>16)/65535,d=dx*dx+dy*dy;if(d<f){g=f;f=d}else if(d<g)g=d}
+    return edge?Math.sqrt(g)-Math.sqrt(f):Math.sqrt(f)};
+  // Lines inside cells, either from every corner to the point in the middle, or from the middle of every side straight inward. The value is how far the
+  // nearest line is, and with fade up to a tenth more towards its inner end. Sides have twice the distance, because cell edges grow as fast, and with
+  // fade up to 0.3 more, slowly at first. So the lower of both noises shows both kinds of lines alike.
+  // A cell is its corners seen from its point, each with the neighbor behind the side that follows it. It comes from cutting a large square halfway to
+  // every other point near it.
+  const memory=(key,i,j,own,make)=>{let m=own.get(key);if(!m)own.set(key,m=new Map());const name=i*67108864+j;let l=m.get(name);if(!l){if(m.size>1e5)m.clear();m.set(name,l=make())}return l};
+  const spot=(key,i,j)=>{const h=at(key,i,j);return[.1+.8*(h&65535)/65535,.1+.8*(h>>>16)/65535]},shapes=new Map(),lines=[new Map(),new Map()];
+  const shape=(key,i,j)=>memory(key,i,j,shapes,()=>{const[px,py]=spot(key,i,j);let l=[[-4,-4],[4,-4],[4,4],[-4,4]];
+    for(let ring=1;ring<4;ring++)for(let b=-ring;b<=ring;b++)for(let a=-ring;a<=ring;a++){if(Math.max(Math.abs(a),Math.abs(b))!=ring)continue;
+      const[ox,oy]=spot(key,i+a,j+b),x=a+ox-px,y=b+oy-py,half=(x*x+y*y)/2,other=[a,b,x,y],cut=[];
+      for(let k=0;k<l.length;k++){const[ax,ay,side]=l[k],[bx,by]=l[(k+1)%l.length],f=ax*x+ay*y-half,t=bx*x+by*y-half;
+        if(f<=0)cut.push(l[k]);if(f<0&&t>0||f>0&&t<0)cut.push([ax+(bx-ax)*f/(f-t),ay+(by-ay)*f/(f-t),f<0?other:side])}
+      l=cut}
+    return l});
+  // The lines of one cell as their inner end and the way from there to the border, seen from its point.
+  const inner=(key,i,j,sides,reach)=>{const l=shape(key,i,j);if(!sides)return l.map(([x,y])=>[0,0,x,y]);
+    return l.map(([ax,ay,[,,x,y]],k)=>{const[bx,by]=l[(k+1)%l.length],mx=(ax+bx)/2,my=(ay+by)/2;let t=.5*reach;
+      for(const[,,[,,u,v]]of l){const go=x*u+y*v;if(go<0)t=Math.min(t,((u*u+v*v)/2-mx*u-my*v)/-go)}
+      return[mx-x*t,my-y*t,x*t,y*t]})};
+  // Those of a cell and then those of its neighbors, because one of them can be the nearest too.
+  const beside=(key,i,j,sides,reach)=>{let own=lines[+sides].get(reach);if(!own)lines[+sides].set(reach,own=new Map());return memory(key,i,j,own,()=>{const out=[],add=(l,x,y)=>{for(const[a,b,c,d]of l)out.push(a+x,b+y,c,d,c*c+d*d)};add(inner(key,i,j,sides,reach),0,0);
+    for(const[,,[a,b,x,y]]of shape(key,i,j))add(inner(key,i+a,j+b,sides,reach),x,y);return Float64Array.from(out)})};
+  const inside=sides=>(key,x,y,o,seed,{fade,reach=1})=>{const i=Math.floor(x),j=Math.floor(y);let f=99,u=0,v=0,ci=0,cj=0;
+    for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++){const h=at(key,i+a,j+b),dx=x-i-a-.1-.8*(h&65535)/65535,dy=y-j-b-.1-.8*(h>>>16)/65535,d=dx*dx+dy*dy;if(d<f){f=d;u=dx;v=dy;ci=i+a;cj=j+b}}
+    const l=beside(key,ci,cj,sides,sides?reach:1);let best=99;
+    for(let k=0;k<l.length;k+=5){const a=u-l[k],b=v-l[k+1],X=l[k+2],Y=l[k+3],s=l[k+4],t=s>0?Math.min(1,Math.max(0,(a*X+b*Y)/s)):1,dx=a-X*t,dy=b-Y*t,far=Math.sqrt(dx*dx+dy*dy),d=sides?2*far+.3*fade*(1-t)*(1-t):far+.1*fade*(1-t);if(d<best)best=d}
+    return best};
+  const step=t=>(t=t<0?0:t>1?1:t)*t*(3-2*t);
+  const kinds={perlin:(key,x,y,o,seed)=>read(seed,o,x,y,1),simplex,value,cells:cells(false),edges:cells(true),corners:inside(false),sides:inside(true)};
+  const WIDE=8192,squares={},square=n=>{if(squares[n])return squares[n];const x=new Float64Array(n*n),y=new Float64Array(n*n);for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k++){x[k]=((i+.5)/n-.5)*WIDE;y[k]=((j+.5)/n-.5)*WIDE}return squares[n]={x,y,key:'s'+n}};
+  function noise(p,at){
+    const n=at.x.length,a=new Float32Array(n),f=kinds[p.kind],keys=[];if(p.kind=='tree')return tree(p,at);
+    for(let o=0;o<p.octaves;o++)keys.push(mix(p.seed+Math.imul(o,0x9E3779B9)|0));
+    for(let k=0;k<n;k++){const x=at.x[k]+p.ox,y=at.y[k]+p.oy;
+      if(p.kind=='fold'){a[k]=folded(p,at.x[k],at.y[k]);continue}
+      if(p.kind=='julia'){a[k]=julia(p,at.x[k],at.y[k]);continue}
+      if(p.kind=='today'){a[k]=today(p.seed,x,y)/1000;continue}
+      let sum=0,high=1,w=p.scale;for(let o=0;o<p.octaves;o++){sum+=f(keys[o],x/w,y/w,o,p.seed,p)*high;high*=p.persistence;w/=p.lacunarity}a[k]=sum}
+    return a}
+  // Ridges that branch, and branches that branch again. Main lines join the points of a wide, uneven grid and stay high. Every point of each finer
+  // grid sends a line to the land that stands highest there, which gets lower with its length. Land falls to both sides of all lines. All numbers
+  // come from the seed and the place of a point, so any part of the map can be worked out alone. 1 is the highest main ridge.
+  const FINER=1.9,REACH=3;
+  function tree(p,places){
+    const n=places.x.length,out=new Float32Array(n);if(!n)return out;
+    let x0=1/0,x1=-1/0,y0=1/0,y1=-1/0;for(let k=0;k<n;k++){const x=places.x[k]+p.ox,y=places.y[k]+p.oy;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+    const near=[];for(let i=0;i<99;i++){const k=Math.floor(i*(n-1)/99);if(k+1<n)near.push(Math.hypot(places.x[k+1]-places.x[k],places.y[k+1]-places.y[k]))}
+    // How far apart the places are. Main ridges closer together than two of them could not be seen, and would take all memory.
+    const apart=Math.max(near.sort((a,b)=>a-b)[near.length>>1]??0,Math.max(x1-x0,y1-y0)/3000,1e-4),S=Math.max(p.scale,2*apart);
+    // Everything is in scales and counted from a corner of what is asked for.
+    const X0=x0/S,Y0=y0/S,W=(x1-x0)/S,H=(y1-y0)/S,fine=apart/S;
+    const side=p.side,drop=Math.min(p.drop,side*.95),reach=1/side;
+    // Lines closer together than a few places that are asked for could not be seen.
+    let most=1;while(most<p.levels&&FINER**-most>fine*2.5)most++;
+    // Ends of lines that lie further outside what is asked for cannot matter in it.
+    const halo=[];for(let l=most-1,all=0;l>=0;l--){const s=FINER**-l;halo[l]=all+(l==most-1?6.6:3.6)*s;all=halo[l]+3.5*s}halo[0]=Math.max(halo[0],reach);
+    // Pieces of lines: where each starts and where it leads, its height there and how that changes, and how round it is.
+    let wide=p.round*.2,count=0,room=4096,seg=new Float64Array(room*8);
+    const add=(ax,ay,bx,by,ha,hb)=>{if(count==room){const b=new Float64Array((room*=2)*8);b.set(seg);seg=b}const i=count++*8,dx=bx-ax,dy=by-ay;seg[i]=ax;seg[i+1]=ay;seg[i+2]=dx;seg[i+3]=dy;seg[i+4]=ha;seg[i+5]=hb-ha;seg[i+6]=dx*dx+dy*dy||1e-30;seg[i+7]=wide};
+    // A line from high to low. Its middle moves aside, then the middles of both halves, and so on.
+    const PX=new Float64Array(129),PY=new Float64Array(129);
+    // Main ridges begin so far from their summit and get so much further away. They fall quickly at first and ever less, but never to nothing.
+    const line=(ax,ay,bx,by,ha,hb,h,times,from=0,more=0,wind=p.wind)=>{const m=1<<times;PX[0]=ax;PY[0]=ay;PX[m]=bx;PY[m]=by;
+      const high=t=>(ha+(hb-ha)*t)/(1+p.summit*(from+more*t));
+      for(let q=m;q>1;q>>=1)for(let i=0;i<m;i+=q){const dx=PX[i+q]-PX[i],dy=PY[i+q]-PY[i],r=(mix(h+i*512+q)/2147483648-1)*wind;PX[i+q/2]=(PX[i]+PX[i+q])/2-dy*r;PY[i+q/2]=(PY[i]+PY[i+q])/2+dx*r}
+      for(let i=0;i<m;i++)add(PX[i],PY[i],PX[i+1],PY[i+1],high(i/m),high((i+1)/m))};
+    // How high the land is that piece i makes at a place. Wide floors and round crests belong to high lines.
+    const land=(i,x,y)=>{i*=8;const u=x-seg[i],v=y-seg[i+1],dx=seg[i+2],dy=seg[i+3];let t=(u*dx+v*dy)/seg[i+6];t=t<0?0:t>1?1:t;const a=u-dx*t,b=v-dy*t,h=seg[i+4]+seg[i+5]*t,w=seg[i+7]*h*h*h;return h-side*(Math.sqrt(a*a+b*b+w*w)-w)};
+    const spot=(key,i,j,s,o)=>{const h=at(key,i,j);o[0]=(i+.1+.8*(h&65535)/65535)*s-X0;o[1]=(j+.1+.8*(h>>>16)/65535)*s-Y0;return mix(h)},o=[0,0];
+    {const key=mix(p.seed|0),e=halo[0]+1.5,a0=Math.floor(X0-e),a1=Math.ceil(X0+W+e),b0=Math.floor(Y0-e),b1=Math.ceil(Y0+H+e);
+      // The highest point around each leads on to the next one, until the last is a summit. How far that is makes ridges lower.
+      const above=(i,j)=>{let top=mix(at(key,i,j)),u=i,v=j;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const h=mix(at(key,i+a,j+b));if(h>top){top=h;u=i+a;v=j+b}}return u==i&&v==j?null:[u,v]};
+      const way=(i,j)=>{let far=0,x=(spot(key,i,j,1,o),o[0]),y=o[1];for(let q=above(i,j);q;q=above(...q)){spot(key,q[0],q[1],1,o);far+=Math.hypot(x-o[0],y-o[1]);x=o[0];y=o[1]}return far};
+      for(let j=b0;j<=b1;j++)for(let i=a0;i<=a1;i++){const q=above(i,j);if(!q)continue;const from=way(...q),own=spot(key,i,j,1,o),x=o[0],y=o[1],top=spot(key,q[0],q[1],1,o);
+        line(o[0],o[1],x,y,.75+.25*top/4294967296,.75+.25*own/4294967296,own,6,from,Math.hypot(x-o[0],y-o[1]))}}
+    const uneven=p.uneven;
+    for(let l=1;l<most;l++){
+      const s=FINER**-l,e=halo[l];wide=p.round*.2*s;const key=mix(p.seed+Math.imul(l,0x9E3779B9)|0),fall=drop*p.more**(l-1),times=Math.max(2,6-l);
+      const a0=Math.floor((X0-e)/s),a1=Math.ceil((X0+W+e)/s),b0=Math.floor((Y0-e)/s),b1=Math.ceil((Y0+H+e)/s);
+      // All earlier pieces in squares, so that only near ones are looked at.
+      const lx=a0*s-X0-REACH*s,ly=b0*s-Y0-REACH*s,c=a1-a0+1+2*REACH,r=b1-b0+1+2*REACH,from=new Int32Array(c*r+1),high=new Float64Array(c*r).fill(-9),cell=i=>{i*=8;const a=Math.floor((seg[i]+seg[i+2]/2-lx)/s),b=Math.floor((seg[i+1]+seg[i+3]/2-ly)/s);return a<0||b<0||a>=c||b>=r?-1:b*c+a};
+      const N=count,own=new Int32Array(N);for(let i=0;i<N;i++){const q=own[i]=cell(i);if(q>=0){from[q+1]++;const h=Math.max(seg[i*8+4],seg[i*8+4]+seg[i*8+5]);if(h>high[q])high[q]=h}}
+      for(let q=0;q<c*r;q++)from[q+1]+=from[q];const fill=from.slice(),list=new Int32Array(from[c*r]);for(let i=0;i<N;i++)if(own[i]>=0)list[fill[own[i]]++]=i;
+      // Pieces that meet are equally high around that place. The first one counts then, or rounding would choose.
+      let best,got;const look=(x,y)=>{best=-1;got=-1e9;const a=Math.floor((x-lx)/s),b=Math.floor((y-ly)/s);
+        for(let d=0;d<=REACH;d++)for(let j=-d;j<=d;j++)for(let i=-d;i<=d;i+=j==-d||j==d?1:2*d||1){const u=a+i,v=b+j;if(u<0||v<0||u>=c||v>=r)continue;const q=v*c+u;if(high[q]-side*Math.max(0,d-1.3)*s<=got)continue;
+          for(let k=from[q];k<from[q+1];k++){const g=land(list[k],x,y);if(g>got+1e-9){got=g;best=list[k]}}}return best};
+      const foot=(i,x,y)=>{i*=8;const t=Math.min(1,Math.max(0,((x-seg[i])*seg[i+2]+(y-seg[i+1])*seg[i+3])/seg[i+6]));o[0]=seg[i]+seg[i+2]*t;o[1]=seg[i+1]+seg[i+3]*t;return seg[i+4]+seg[i+5]*t};
+      for(let j=b0;j<=b1;j++)for(let i=a0;i<=a1;i++){const h=spot(key,i,j,s,o),x=o[0],y=o[1];
+        // Chance decides whether a branch grows, how far up it leaves, how fast it falls and how much it winds.
+        const w=mix(h^0x5bd1e995),chance=(w&1023)/1023,more=2*(w>>>10&1023)/1023-1;if(chance<.25*uneven||look(x,y)<0)continue;let b=best;foot(b,x,y);
+        const d=Math.hypot(x-o[0],y-o[1]);if(d<.4*s||d>REACH*s)continue;
+        // It leaves its parent further up than straight across, so that it runs straight down the slope beside it.
+        const k=b*8,long=Math.sqrt(seg[k+6]),z=Math.min(1.35,-seg[k+5]/long/side*(1+.8*uneven*more))*d/long,ux=o[0]-seg[k+2]*z,uy=o[1]-seg[k+3]*z;if(look(ux,uy)>=0)b=best;const ha=foot(b,ux,uy),L=Math.hypot(x-o[0],y-o[1]);if(ha<=0||L>3*s)continue;
+        const r=(w>>>20&1023)/1023;line(o[0],o[1],x,y,ha,ha-L*Math.min(fall*2**(uneven*(2*r-1)),side*.95),h,times,0,0,p.wind*(1+1.4*uneven*r))}}
+    // Which piece makes the land is looked up on grids, from a coarse one that is wide enough for far ridges to the finest. Each begins with what
+    // the one before found, and every cell passes its piece on to its neighbours.
+    let old=null;const stages=[];for(let m=reach;;m/=3){const q=Math.max((Math.max(W,H)+2*m)/220,fine);if(q<=fine*1.01||m<fine*3)break;stages.push([m,q])}stages.push([fine*2,fine]);
+    for(const[m,q]of stages){const c=Math.ceil((W+2*m)/q)+1,r=Math.ceil((H+2*m)/q)+1,who=new Int32Array(c*r).fill(-1),val=new Float64Array(c*r).fill(-1e9);
+      const tryIt=(k,i,x,y)=>{if(i<0||who[k]==i)return;const g=land(i,x,y);if(g>val[k]){val[k]=g;who[k]=i}};
+      if(old)for(let j=0,k=0;j<r;j++)for(let i=0;i<c;i++,k++){const x=i*q-m,y=j*q-m,a=Math.round((x+old.m)/old.q),b=Math.round((y+old.m)/old.q);if(a>=0&&b>=0&&a<old.c&&b<old.r)tryIt(k,old.who[b*old.c+a],x,y)}
+      for(let i=0;i<count;i++){const s=i*8,dx=seg[s+2],dy=seg[s+3],ax=(seg[s]+m)/q,ay=(seg[s+1]+m)/q,t=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/q)||1;if(Math.max(ax,ax+dx/q)<0||Math.max(ay,ay+dy/q)<0||Math.min(ax,ax+dx/q)>c||Math.min(ay,ay+dy/q)>r)continue;
+        for(let w=0;w<=t;w++){const a=Math.round(ax+dx/q*w/t),b=Math.round(ay+dy/q*w/t);if(a>=0&&b>=0&&a<c&&b<r)tryIt(b*c+a,i,a*q-m,b*q-m)}}
+      for(let turn=0;turn<2;turn++){
+        for(let j=0,k=0;j<r;j++)for(let i=0;i<c;i++,k++){const x=i*q-m,y=j*q-m;if(i)tryIt(k,who[k-1],x,y);if(j){tryIt(k,who[k-c],x,y);if(i)tryIt(k,who[k-c-1],x,y);if(i<c-1)tryIt(k,who[k-c+1],x,y)}}
+        for(let j=r-1,k=c*r-1;j>=0;j--)for(let i=c-1;i>=0;i--,k--){const x=i*q-m,y=j*q-m;if(i<c-1)tryIt(k,who[k+1],x,y);if(j<r-1){tryIt(k,who[k+c],x,y);if(i<c-1)tryIt(k,who[k+c+1],x,y);if(i)tryIt(k,who[k+c-1],x,y)}}}
+      old={m,q,c,r,who}}
+    const{m,q,c,r,who}=old;
+    for(let k=0;k<n;k++){const x=(places.x[k]+p.ox)/S-X0,y=(places.y[k]+p.oy)/S-Y0,a=Math.min(c-2,Math.floor((x+m)/q)),b=Math.min(r-2,Math.floor((y+m)/q)),z=b*c+a;let g=0,last=-1;
+      for(let w=0;w<4;w++){const i=who[z+(w&1)+(w>>1)*c];if(i>=0&&i!=last){last=i;const v=land(i,x,y);if(v>g)g=v}}out[k]=g}
+    return out}
+  // Ridges that branch, without looking for the nearest line. Lines are parallel at first. The land between two of them is folded in the middle, so
+  // that both sides see the same, and gets parallel lines of its own that lean away from the parent. This goes on for every level. Everything that
+  // differs by chance belongs to the land between two lines. It may jump at a line, because the line itself is the highest there. So land has no
+  // steps, every place takes the same short time and nothing is kept.
+  const BENDS=6,bendX=new Float64Array(BENDS),bendY=new Float64Array(BENDS);
+  // Two Perlin noises from one grid of random numbers.
+  const both=(key,x,y,o)=>{const l=Math.floor(x),b=Math.floor(y),u=x-l,v=y-b,p=mix(key^l),q=mix(key^(l+1)),s=ease(u),t=ease(v),g=mix((p+b)|0),h=mix((q+b)|0),i=mix((p+b+1)|0),j=mix((q+b+1)|0);
+    const A=1.5*(1-s)*(1-t),B=1.5*s*(1-t),C=1.5*(1-s)*t,E=1.5*s*t;
+    bendX[o]=A*(WX[g&7]*u+WY[g&7]*v)+B*(WX[h&7]*(u-1)+WY[h&7]*v)+C*(WX[i&7]*u+WY[i&7]*(v-1))+E*(WX[j&7]*(u-1)+WY[j&7]*(v-1));
+    bendY[o]=A*(WX[g>>>3&7]*u+WY[g>>>3&7]*v)+B*(WX[h>>>3&7]*(u-1)+WY[h>>>3&7]*v)+C*(WX[i>>>3&7]*u+WY[i>>>3&7]*(v-1))+E*(WX[j>>>3&7]*(u-1)+WY[j>>>3&7]*(v-1))};
+  function folded(p,wx,wy){
+    const x=(wx+p.ox)/p.scale,y=(wy+p.oy)/p.scale,side=p.side,round=p.round*.06;let key=mix(p.seed|0),a=x,u=y;
+    // The map is bent once, in large and small bends. That makes all lines wind.
+    for(let o=0,high=p.wind*1.6,far=.75;o<BENDS;o++){both(key+o|0,x*far,y*far,o);a+=high*bendX[o];u+=high*bendY[o];high*=.45;far*=2.03}
+    let n=Math.floor(u),d=Math.min(u-n,1-u+n),top=.87+.15*bendX[0],s=1/FINER,fall=0,drop=p.drop;
+    const line=(top,d,w)=>top-side*(Math.sqrt(d*d+w*w)-w);
+    let best=line(top,d,round*top*top*top);
+    for(let l=1;l<p.levels;l++){
+      key=mix(key+Math.imul(n,0x9E3779B9)+l|0);const r1=(key&1023)/1023,r2=(key>>>10&1023)/1023,r3=(key>>>20&1023)/1023,cos=.35+.35*r1,sin=Math.sqrt(1-cos*cos),gap=s*sin*(.8+.4*r3);
+      if(l==1&&key>>>31)a=-a;a+=r2*s;
+      // A branch gets lower with the distance from its parent, which is its length times the sine of the angle between them.
+      const own=drop*(.7+.6*r3),uneven=.25*bendY[Math.min(l,BENDS-1)],c=Math.min(side*.95,Math.max(.1*own,Math.max(.15*own,(own-fall*cos)/sin)*(1+1.2*uneven))),v=a*sin-d*cos;
+      // Spurs of every smaller size grow from the same parent. They fall faster and fill the slope before the larger branches begin. Long
+      // ones fall faster still, so that they are below the slope before they stop.
+      for(let j=l+1,g=gap/FINER,cc=c,q=r1;j<p.levels&&d<6*g;j++,g/=FINER){cc+=(side-cc)*.3;q=q*7.13%1;const rest=(side-cc)*(1-uneven),h=top-(side-rest)*d-(d>4*g?3*rest*(d-4*g):0);if(h<=best)continue;
+        const t=v/g+q+.48*bendX[j<BENDS-2?j+1:BENDS-1],m=t-Math.floor(t),low=h-side*(m<.5?m:1-m)*g;if(low>best)best=low}
+      // All further lines are lower than this one.
+      top-=c*d;if(top<=best)break;
+      fall=own;drop*=p.more;u=v/gap;a=a*cos+d*sin;n=Math.floor(u);d=Math.min(u-n,1-u+n)*gap;
+      const h=line(top,d,top>0?round*s*top*top*top:0);if(h>best)best=h;s/=FINER}
+    return Math.max(0,best)}
+  // A Julia fractal: how long z = z * z + c takes to grow large. Logarithms take away the steps between whole repeats. More repeats add detail and
+  // leave the rest as it is. What never grows gets the highest value.
+  const julia=(p,wx,wy)=>{let x=(wx+p.ox)*3.2/p.scale,y=(wy+p.oy)*3.2/p.scale,n=0,d=x*x+y*y;
+    while(n<p.repeats&&d<65536){const t=x*x-y*y+p.cx;y=2*x*y+p.cy;x=t;d=x*x+y*y;n++}
+    return 1-Math.exp(-Math.max(0,d<65536?p.repeats:Math.min(p.repeats,n-Math.log2(Math.log(d)/Math.log(65536))))/12)};
+  const one={abs:v=>Math.abs(v),invert:v=>-v,times:(v,b)=>v*b,plus:(v,b)=>v+b,power:(v,b)=>Math.sign(v)*Math.abs(v)**b,cut:(v,b,to)=>v<b?to:v,step:(v,from,to)=>from==to?+(v>=from):step((v-from)/(to-from)),norm:(v,low,high)=>high>low?Math.min(1,Math.max(0,(v-low)/(high-low))):0,share:(v,level)=>Math.max(0,v-level),
+    root:v=>Math.sign(v)*Math.sqrt(Math.abs(v)),sine:(v,b)=>Math.sin(2*Math.PI*v*b),cosine:(v,b)=>Math.cos(2*Math.PI*v*b),tangent:(v,b)=>Math.tan(2*Math.PI*v*b),
+    asin:v=>Math.asin(Math.min(1,Math.max(-1,v)))*2/Math.PI,atan:(v,b)=>Math.atan(v*b)*2/Math.PI,exp:(v,b)=>Math.exp(v*b),over:(v,b)=>b/v,floor:(v,b)=>Math.floor(v/b)*b,rest:(v,b)=>v-Math.floor(v/b)*b};
+  const two={add:(a,b)=>a+b,sub:(a,b)=>a-b,mul:(a,b)=>a*b,max:Math.max,min:Math.min,diff:(a,b)=>Math.abs(a-b),mix:(a,b)=>b,
+    div:(a,b)=>a/b,pow:(a,b)=>Math.sign(a)*Math.abs(a)**b,rest:(a,b)=>a-Math.floor(a/b)*b,hypot:(a,b)=>Math.sqrt(a*a+b*b),angle:(a,b)=>Math.atan2(b,a)/(2*Math.PI)};
+  // Dividing by 0 and numbers too large to keep give 0.
+  const safe=v=>Math.abs(v)<3e38?v:0;
+  // For lines that bend only here and there: the corners of a net of triangles with sides of so many metres, and how much each of the three around a
+  // place counts there. What changes evenly in every triangle keeps lines straight in it. Every corner is listed once.
+  const net=(at,side)=>{const n=at.x.length,w=side*Math.sqrt(1.5),F=(Math.sqrt(3)-1)/2,G=(3-Math.sqrt(3))/6,I=new Float64Array(n),J=new Float64Array(n),share=new Float32Array(n*3),which=new Int32Array(n*3),x=[],y=[];
+    let i0=1/0,i1=-1/0,j0=1/0,j1=-1/0;
+    for(let k=0;k<n;k++){const u=at.x[k]/w,v=at.y[k]/w,s=(u+v)*F,i=I[k]=Math.floor(u+s),j=J[k]=Math.floor(v+s);if(i<i0)i0=i;if(i>i1)i1=i;if(j<j0)j0=j;if(j>j1)j1=j}
+    const row=i1-i0+2,all=row*(j1-j0+2),near=all<=4*n+1000?new Int32Array(all):new Map();
+    const corner=(i,j)=>{const at=(j-j0)*row+i-i0,map=near instanceof Map,old=map?near.get(at):near[at];if(old)return old-1;const s=(i+j)*G;x.push((i-s)*w);y.push((j-s)*w);if(map)near.set(at,x.length);else near[at]=x.length;return x.length-1};
+    for(let k=0;k<n;k++){const u=at.x[k]/w,v=at.y[k]/w,s=(u+v)*F,i=I[k],j=J[k],a=u+s-i,b=v+s-j,o=k*3,right=a>b;
+      which[o]=corner(i,j);which[o+1]=right?corner(i+1,j):corner(i,j+1);which[o+2]=corner(i+1,j+1);share[o]=1-Math.max(a,b);share[o+1]=Math.abs(a-b);share[o+2]=Math.min(a,b)}
+    return{places:{x:Float64Array.from(x),y:Float64Array.from(y),key:at.key+'net'+side},spread:c=>{const out=new Float32Array(n);for(let k=0,o=0;k<n;k++,o+=3)out[k]=c[which[o]]*share[o]+c[which[o+1]]*share[o+1]+c[which[o+2]]*share[o+2];return out}}};
+  // The value that so many percent of the map lie below. It is always measured on the same points of the whole map, 64 m apart, so that it does not
+  // change with the resolution of a node.
+  // The lowest and the highest value of the map.
+  const ends=a=>{let low=1/0,high=-1/0;for(const v of a){if(v<low)low=v;if(v>high)high=v}return[low,high]};
+  const lowest=(a,percent)=>{const all=a.slice().sort(),at=Math.min(1,Math.max(0,percent/100))*(all.length-1),i=Math.floor(at);return all[i]+((all[i+1]??all[i])-all[i])*(at-i)};
+  // Land as the sun lights it from one of eight sides, 45 degrees high. 0 is dark, and level land is 0.71. Places are always a square grid here.
+  const sun={n:[0,-1],ne:[D,-D],e:[1,0],se:[D,D],s:[0,1],sw:[-D,D],w:[-1,0],nw:[-D,-D]};
+  const shade=(a,at,p)=>{const[lx,ly]=sun[p.light],n=Math.sqrt(a.length),high=p.high*(p.flip?-1:1)/(at.x[1]-at.x[0]),out=new Float32Array(a.length);
+    for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k++){const l=i?1:0,r=i<n-1?1:0,t=j?n:0,b=j<n-1?n:0,dx=(a[k+r]-a[k-l])/(l+r)*high,dy=(a[k+b]-a[k-t])/((t+b)/n)*high;
+      out[k]=Math.max(0,D*(1-dx*lx-dy*ly)/Math.sqrt(1+dx*dx+dy*dy))}
+    return out};
+  // What was worked out before, the oldest first. Goes away when it takes more than 256 MB.
+  const kept=new Map(),short=new Map();let bytes=0;
+  const keep=(key,make)=>{let a=kept.get(key);if(a){kept.delete(key);kept.set(key,a);return a}a=make();kept.set(key,a);bytes+=a.byteLength;
+    for(const[k,v]of kept){if(bytes<2.56e8||k==key)break;kept.delete(k);bytes-=v.byteLength}return a};
+  onmessage=({data:{nodes,sizes,turn,parts=[],strip}})=>{
+    const all=new Map(nodes.map(n=>[n.id,n])),names=new Map();
+    // A short name for a node with everything that leads to it. The same nodes and wires always get the same one.
+    const name=n=>{if(!n)return'';let t=names.get(n.id);if(!t){const own=JSON.stringify([n.type,n.type=='tint'?0:n.p,n.in.map(i=>name(all.get(i)))]);if(!(t=short.get(own)))short.set(own,t='#'+short.size);names.set(n.id,t)}return t};
+    const run=(n,at)=>keep(at.key+name(n),()=>{const[a,b]=n.in.map(i=>all.get(i)),p=n.p,zero=()=>new Float32Array(at.x.length);
+      if(n.type=='noise')return noise(p,at);
+      if(n.type=='one'){if(!a)return zero();const f=one[p.how],[by,to]=p.how=='share'?[lowest(run(a,square(128)),p.by)]:p.how=='norm'?ends(run(a,square(256))):[p.by,p.to];return run(a,at).map(v=>safe(f(v,by,to)))}
+      if(n.type=='two'){if(!a||!b)return a||b?run(a||b,at).slice():zero();const u=run(a,at),v=run(b,at),f=two[p.how];return u.map((x,i)=>safe(x+(f(x,v[i])-x)*p.amount))}
+      // Lifts the first noise where the second one is high, its highest places the most. Both are measured from their lowest to their highest value.
+      if(n.type=='grow'){if(!a)return zero();const u=run(a,at);if(!b)return u.slice();
+        const v=run(b,at),[low,high]=ends(run(a,square(256))),[l,h]=ends(run(b,square(256)));
+        return u.map((x,i)=>safe(x+(high-low)*p.strength*one.step(one.norm(v[i],l,h),p.from,p.to)*one.norm(x,low,high)**p.peaks))}
+      if(n.type=='bend'){if(!a)return zero();if(!b)return run(a,at).slice();
+        // The second noise moves the places where the first one is read. Another sample of it moves them the other way.
+        const web=p.straight>0?net(at,p.straight):null,own=web?.places??at,else_={x:own.x.map(v=>v+71317),y:own.y.map(v=>v-43891),key:own.key+'+'};let u=run(b,own),v=run(b,else_);if(web){u=web.spread(u);v=web.spread(v)}
+        // Without the mean of both over the map, which would move everything one way.
+        let mu=0,mv=0;if(p.centered){const all=square(128),mean=a=>a.reduce((s,v)=>s+v,0)/a.length;mu=mean(run(b,all));mv=mean(run(b,{x:all.x.map(v=>v+71317),y:all.y.map(v=>v-43891),key:all.key+'+'}))}
+        return run(a,{x:at.x.map((x,i)=>x+(u[i]-mu)*p.far),y:at.y.map((y,i)=>y+(v[i]-mv)*p.far),key:at.key+'b'+p.far+'/'+p.straight+'/'+p.centered+name(b)}).slice()}
+      // A square part of the map, as large as the picture. It is the shape of the box and not its picture.
+      if(n.type=='box'){const k=p.wide/WIDE;return a?run(a,{x:at.x.map(v=>p.ox+v*k),y:at.y.map(v=>p.oy+v*k),key:at.key+['x',p.wide,p.ox,p.oy,'']}).slice():zero()}
+      if(n.type=='shade')return shade(a?run(a,at):zero(),at,p);
+      return a?run(a,at).slice():zero()});
+    // Light needs the heights too if a gradient colors them.
+    const under=(n,at)=>{const t=n.type=='shade'&&all.get(n.in[0]);return t?.type=='tint'?run(t,at).slice():null};
+    for(const n of nodes.filter(n=>sizes[n.id]).sort((a,b)=>sizes[a.id]-sizes[b.id])){const at=square(sizes[n.id]),a=run(n,at).slice(),h=under(n,at);postMessage({turn,id:n.id,a,h,ends:n.type=='tint'?ends(run(n,square(256))):null},h?[a.buffer,h.buffer]:[a.buffer])}
+    // Parts of the map for the inspector. Left and top are shares of the map, and near says how many times larger than all of it a part is shown.
+    for(const{slot,id,left,top,near,size}of parts){const n=all.get(id);if(!n)continue;const whole=square(size),move=(v,by)=>(v/WIDE+.5)/near*WIDE+(by-.5)*WIDE;
+      const at={x:whole.x.map(v=>move(v,left)),y:whole.y.map(v=>move(v,top)),key:['part',size,left,top,near,'']+''},a=run(n,at).slice(),h=under(n,at);postMessage({turn,slot,id,left,top,near,a,h},h?[a.buffer,h.buffer]:[a.buffer])}
+    // Columns of heights for a box that moves. Sx and sy lead from one column to the next, and rx and ry from one row to the next.
+    if(strip){const{id,x,y,sx,sy,rx,ry,cols,rows}=strip,n=all.get(all.get(id)?.in[0]),k=cols*rows,X=new Float64Array(k),Y=new Float64Array(k);
+      for(let j=0,i=0;j<rows;j++)for(let c=0;c<cols;c++,i++){X[i]=x+c*sx+j*rx;Y[i]=y+c*sy+j*ry}
+      const a=n?run(n,{x:X,y:Y,key:['strip',x,y,sx,sy,rx,ry,cols,rows,'']+''}).slice():new Float32Array(k);postMessage({turn,strip,a},[a.buffer])}
+    postMessage({turn,done:true})};
+
+  // Today's land of the detail lab in metres, with a corner every 8 m.
+  const bends=[[3400,620],[1100,170],[340,38]];
+  function today(seed,x,y){
+    let v=read(seed,40,x,y,6500),up=Math.max(0,(v+.08)/.6),rise=up*up,turn=2*up/.6/6500,lay=1.15*.93*turn,dx=R[1],dy=R[2];
+    const rH=rise*900,mX=dx*lay,mY=dy*lay,much=1.15*(.07+.93*rise);
+    let H=rH,SX=dx*turn*900,SY=dy*turn*900,quiet=1,open=1,U=x,V=y,ux=1,uy=0,vx=0,vy=1;
+    bends.forEach(([w,far],i)=>{const a=read(seed,41+2*i,x,y,w),ax=R[1],ay=R[2],b=read(seed,42+2*i,x,y,w),t=far/w;U+=a*far;V+=b*far;ux+=ax*t;uy+=ay*t;vx+=R[1]*t;vy+=R[2]*t});
+    let sx=0,sy=0,sum=0;
+    for(let i=0;i<=6;i++){
+      const w=2048/(1<<i),soft=.5/(1<<6-i);let high=520*.47**i*quiet;
+      if(i>=2){
+        const st=Math.sqrt(SX*SX+SY*SY);let deep=.19*w*step((st-.06)/.5)*open*quiet/(1+st*st/.64);
+        if(deep>=.001){const ox=-SY/st,oy=SX/st,[c,s]=groove(seed,i,x,y,w,ox,oy),half=Math.max(0,(1-c)/2)+.004;
+          H+=deep*(.45*c+.55*(1-2*Math.sqrt(half+soft*soft)));
+          const ac=-s*(.45+.55/(2*Math.sqrt(half+.08)))*2*Math.PI/w*deep*.6;SX+=ox*ac;SY+=oy*ac;
+          open*=1-step((c-.3)/.6)*Math.min(1,deep/(.03*w))}
+        high*=.3}
+      let val=read(seed,i,U,V,w),lx=R[1],ly=R[2],away=1;
+      if(!(i>4&&i%2==0)){away=Math.abs(val);const tn=-1.7*val/Math.sqrt(val*val+.12);val=.45-1.7*Math.sqrt(val*val+.0025+soft*soft);lx*=tn;ly*=tn}
+      if(i<=1)open*=step(away/.09);
+      sx+=lx*high*much/w;sy+=ly*high*much/w;high/=1+1.1*(sx*sx+sy*sy);sum+=val*high;H+=val*high*much;
+      lx*=high*much/w;ly*=high*much/w;SX+=lx*ux+ly*vx;SY+=lx*uy+ly*vy;
+      if(i==1){SX+=mX*sum;SY+=mY*sum;const ab=sum/520+.3,e=Math.sqrt(ab*ab+.01),op=(1+ab/e)/2;H+=(-.3+(ab+e)/2-sum/520)*520*much;SX*=op;SY*=op;quiet=.12+.88*step((op-.15)/.75)}
+    }
+    return H}
+  function groove(seed,kind,x,y,w,ox,oy){
+    const key=mix(seed+Math.imul(kind+60,0x9E3779B9)|0),size=w*1.35,a=x/size,b=y/size,l=Math.floor(a),m=Math.floor(b);let c=0,s=0,all=0;
+    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const h=mix((mix(key^(l+i))+m+j)|0),dx=a-l-i-.5-.7*((h&65535)/65535-.5),dy=b-m-j-.5-.7*((h>>>16)/65535-.5);let n=1-(dx*dx+dy*dy)/1.3225;
+      if(n<=0)continue;n*=n*n;const t=(dx*ox+dy*oy)*1.35*2*Math.PI;c+=Math.cos(t)*n;s+=Math.sin(t)*n;all+=n}
+    const q=Math.sqrt(c*c+s*s+.04*all*all);return q>0?[c/q,s/q]:[0,0]}
+}
+
+const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),copy=o=>JSON.parse(JSON.stringify(o));
+const WIDE=8192,kinds={perlin:'Perlin',simplex:'Simplex',value:'Value',cells:'Cells (Worley)',edges:'Cell edges (Worley)',corners:'Cell corners (Worley)',sides:'Cell sides (Worley)',tree:'Branching ridges',fold:'Folded ridges',julia:'Julia fractal',today:"Today's land"};
+// How long the slider is, and the value it starts with.
+const one={norm:['Normalize (0 to 1)'],abs:['ABS'],invert:['Invert (× −1)'],times:['Multiply by number',-5,5,2],plus:['Add number',-1,1,.2],power:['Power',.1,6,2],cut:['Cut below',-1,1,0],step:['Smooth step',-1,1,0,.5],share:['Lowest share',0,100,5],
+  root:['Square root'],sine:['Sine',.1,20,2],cosine:['Cosine',.1,20,2],tangent:['Tangent',.1,5,.3],asin:['Arcsine'],atan:['Arctangent',.1,20,3],exp:['Exponential',-10,10,2],over:['Number ÷ noise',-1,1,.1],floor:['Round down to steps',.01,1,.1],rest:['Remainder',.01,1,.1]};
+const two={add:'Add',sub:'Subtract (A − B)',mul:'Multiply',max:'Keep higher',min:'Keep lower',diff:'Difference',mix:'Mix',div:'Divide (A ÷ B)',pow:'Power (A to the B)',rest:'Remainder of A ÷ B',hypot:'Length √(A² + B²)',angle:'Angle of A and B'};
+const lights={nw:'Light from top left',n:'Light from top',ne:'Light from top right',e:'Light from right',se:'Light from bottom right',s:'Light from bottom',sw:'Light from bottom left',w:'Light from left'};
+const ways={e:'Moves east',w:'Moves west',s:'Moves south',n:'Moves north'};
+const ports={noise:[],one:['Noise'],two:['A','B'],bend:['Noise','Bent by'],grow:['Noise','Grow where'],out:['Noise'],shade:['Noise'],box:['Noise'],tint:['Noise'],text:[],dial:[]};
+// Sliders that only ridges with branches have: name, lowest, highest, step, start and explanation.
+const growth={levels:['Branch levels',1,12,1,7,'How many times lines split. The smallest ones show only when you look close enough'],wind:['Meander',0,.35,.01,.17,'How much the lines wind'],drop:['Drop',0,4,.01,.8,'How much height a branch loses over the length of one Scale'],more:['More drop per level',1,2,.01,1.12,'How many times faster every smaller generation of branches falls'],
+  side:['Side slope',.5,8,.01,2.5,'How much height the land loses over one Scale beside a line. More makes narrow ridges with level land between them'],round:['Roundness',0,1,.01,.1,'0 is a sharp crest. More makes main lines round, or wide level valleys when the noise is inverted']};
+// Only these have summits.
+const climbing={levels:0,wind:0,uneven:['Uneven branches',0,1,.01,.5,'How much chance changes where branches grow and how they lean, fall and wind. 0 makes them even, like a feather'],summit:['Main ridge drop',0,3,.01,0,'How fast main ridges get lower on the way from their summit. 0 keeps them level, and with 1 they have half the height after one Scale'],...growth,more:[...growth.more.slice(0,4),1.25,growth.more[5]]};
+const grows=kind=>kind=='tree'||kind=='fold',defaults=list=>Object.fromEntries(Object.entries(list).map(([k,g])=>[k,g[4]]));
+const figure={cx:['C, first part',-2,1,.001,0,'Changes the shape. Small steps make a large difference'],cy:['C, second part',-1.5,1.5,.001,1,'Changes the shape. 0 gives a figure that is the same on both sides'],repeats:['Repeats',5,300,1,100,'How often the equation is repeated. More shows finer detail when you zoom in, and takes longer']};
+// Sliders of a kind that has its own, and what such a kind starts with.
+const special=kind=>kind=='tree'?climbing:grows(kind)?growth:kind=='julia'?figure:null,lined=kind=>kind=='corners'||kind=='sides',opening=kind=>kind=='sides'?{fade:1,reach:.8}:kind=='corners'?{fade:0}:kind=='today'?{seed:777,ox:3000,oy:1750}:kind=='julia'?{scale:8000,ox:0,oy:0,...defaults(figure)}:grows(kind)?defaults(special(kind)):{};
+let next=1;
+const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600,straight:0,centered:true},grow:{strength:1,peaks:3,from:.5,to:.8},shade:{high:1000,flip:false,light:'nw'},box:{high:1000,flip:false,light:'sw',wide:3000,ox:0,oy:0,turn:35,tilt:35,way:'e',speed:200},tint:{keys:[[0,'#2f5d3a'],[.2,'#7d9b4e'],[.45,'#8a6f4d'],[.7,'#8d8d8d'],[1,'#ffffff']]},out:{},text:{text:''},dial:{value:.5}};
+const node=(type,x,y,p={},links=[])=>({id:next++,type,x,y,res:/out|shade|box|tint/.test(type)?512:256,p:copy({...plain[type],...p}),in:ports[type].map((_,i)=>links[i]??null)});
+function first(){const a=node('noise',0,0),b=node('one',330,0,{},[a.id]),c=node('one',660,0,{how:'invert'},[b.id]),d=node('noise',660,440,{kind:'simplex',scale:700,seed:5}),e=node('two',990,150,{amount:.3},[c.id,d.id]);const f=node('out',1320,60,{},[e.id]);return{name:'My noise',nodes:[a,b,c,d,e,f],pins:[f.id,null]}}
+const limits={high:[1,1e5],wide:[16,1e5],speed:[1,1e5],scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295],ox:[-1e7,1e7],oy:[-1e7,1e7],levels:[1,12],wind:[0,.4],drop:[0,20],summit:[0,20],uneven:[0,1],straight:[0,1e6],fade:[0,1],reach:[.05,1],strength:[-100,100],peaks:[0,100],more:[.5,4],side:[.3,20],round:[0,4],cx:[-4,4],cy:[-4,4],repeats:[1,2000]};
+// A slider node sets sliders of other nodes. Led says which one sets which slider of this node. The value is kept in p as well, so that whoever
+// reads a noise needs to know nothing about slider nodes.
+const keys=n=>({noise:n.p.kind=='today'?['seed','ox','oy']:n.p.kind=='julia'?['scale',...Object.keys(figure),'ox','oy']:grows(n.p.kind)?['scale',...Object.keys(special(n.p.kind)),'seed','ox','oy']:['scale','octaves','persistence','lacunarity',...(n.p.kind=='sides'?['reach']:[]),...(lined(n.p.kind)?['fade']:[]),'seed','ox','oy'],one:one[n.p.how]?.length>1?/cut|step/.test(n.p.how)?['by','to']:['by']:[],two:['amount'],bend:['far','straight'],grow:['strength','peaks','from','to'],shade:['high'],box:['wide','ox','oy','speed','high']})[n.type]??[];
+const fitting=(k,v)=>{const l=limits[k];if(l)v=Math.min(l[1],Math.max(l[0],v));return/octaves|levels|repeats|seed|ox|oy/.test(k)?Math.round(v):v};
+const sizes=[256,512,1024,2048];
+
+const byId=i=>state.nodes.find(n=>n.id==i);
+const leads=(nodes,from,to)=>{const seen=new Set(),go=i=>{if(i==to)return true;if(i==null||seen.has(i))return false;seen.add(i);return!!nodes.find(n=>n.id==i)?.in.some(go)};return go(from)};
+// The colors of a gradient: where each lies from 0 to 1, and its color. Null if they are none.
+const MOSTKEYS=16,colors=l=>{const k=Array.isArray(l)?l.slice(0,MOSTKEYS).filter(k=>isFinite(k?.[0])&&/^#[0-9a-f]{6}$/i.test(k[1])).map(([a,c])=>[Math.min(1,Math.max(0,+a)),c.toLowerCase()]).sort((a,b)=>a[0]-b[0]):[];return k.length?k:null};
+// Text from outside becomes a recipe only through here, so that nothing unknown gets in.
+function clean(r){
+  const num=(v,d,a,b)=>typeof v=='number'&&isFinite(v)?Math.min(b,Math.max(a,v)):d,has=(o,k)=>typeof k=='string'&&Object.hasOwn(o,k),ids=new Map();
+  if(r?.version!=null&&r.version!==1)throw Error('It was saved by another version of the lab');
+  if(!Array.isArray(r?.nodes))throw Error('There are no nodes in this text');
+  const old=r.nodes.slice(0,300),nodes=old.map(o=>{if(!has(plain,o?.type))throw Error('A node has an unknown type');
+    const n=node(o.type,num(o.x,0,-1e5,1e5),num(o.y,0,-1e5,1e5)),p=o.p??{},q=n.p;if(sizes.includes(o.res))n.res=o.res;ids.set(o.id,n.id);
+    if(o.type=='noise'){if(!has(kinds,p.kind))throw Error('A node has an unknown kind of noise');q.kind=p.kind;q.scale=num(p.scale,2000,1,1e6);q.octaves=Math.round(num(p.octaves,1,1,10));q.persistence=num(p.persistence,.5,0,2);q.lacunarity=num(p.lacunarity,2,1,8);q.seed=Math.round(num(p.seed,777,0,4294967295));q.ox=num(p.ox,0,-1e7,1e7);q.oy=num(p.oy,0,-1e7,1e7);if(lined(q.kind))q.fade=num(p.fade,0,0,1);if(q.kind=='sides')q.reach=num(p.reach,.8,.05,1);const own=special(q.kind);for(const k in own)q[k]=fitting(k,num(p[k],/summit|uneven/.test(k)?0:own[k][4],-1e9,1e9))}
+    if(o.type=='one'){if(has(one,p.how))q.how=p.how;q.by=num(p.by,one[q.how][3]??0,-1e9,1e9);q.to=num(p.to,one[q.how][4]??0,-1e9,1e9)}
+    if(o.type=='two'){if(has(two,p.how))q.how=p.how;q.amount=num(p.amount,1,-100,100)}
+    if(o.type=='tint')q.keys=colors(p.keys)??q.keys;
+    if(o.type=='dial')q.value=num(p.value,.5,-1e9,1e9);
+    if(o.type=='text')q.text=String(p.text??'').slice(0,4000);
+    if(o.type=='bend'){q.far=num(p.far,600,-1e5,1e5);q.straight=num(p.straight,0,0,1e6)}
+    if(o.type=='grow'){q.strength=num(p.strength,1,-100,100);q.peaks=num(p.peaks,3,0,100);q.from=num(p.from,.5,-1e9,1e9);q.to=num(p.to,.8,-1e9,1e9)}
+    if(o.type=='box'){n.res=Math.min(n.res,1024);q.wide=num(p.wide,3000,16,1e5);q.ox=num(p.ox,0,-1e7,1e7);q.oy=num(p.oy,0,-1e7,1e7);q.turn=num(p.turn,35,-1e6,1e6);q.tilt=num(p.tilt,35,5,90);q.speed=num(p.speed,200,1,1e5);if(has(ways,p.way))q.way=p.way}
+    if(/shade|box/.test(o.type)){q.high=num(p.high,1000,1,1e5);q.flip=p.flip===true;if(has(lights,p.light))q.light=p.light}
+    return n});
+  if(nodes.filter(n=>n.type=='out').length!=1)throw Error('It needs exactly one node for the final noise');
+  nodes.forEach((n,i)=>n.in.forEach((_,k)=>{const from=ids.get(old[i].in?.[k]);if(from&&!/out|text|shade|box|dial/.test(byType(nodes,from))&&!leads(nodes,from,n.id))n.in[k]=from}));
+  nodes.forEach((n,i)=>{for(const k of keys(n)){const from=ids.get(old[i].led?.[k]),d=nodes.find(m=>m.id==from&&m.type=='dial');if(d){(n.led??={})[k]=from;n.p[k]=fitting(k,d.p.value)}}});
+  const pins=[0,1].map(i=>ids.get(r.pins?.[i])??null).map(i=>/text|dial/.test(byType(nodes,i))?null:i);if(pins[0]==pins[1])pins[1]=null;
+  return{name:String(r.name??'My noise').slice(0,60),nodes,pins}}
+const byType=(l,i)=>l.find(n=>n.id==i)?.type;
+
+const KEY='noise-node-lab';let state=first(),view={x:0,y:0,k:1},sel=null,past=[],future=[],last='',framed=false;
+const restore=d=>{try{if(d?.state){const s=clean(d.state);state=s;if(['x','y','k'].every(k=>isFinite(d.view?.[k]))&&d.view.k>0){view={x:+d.view.x,y:+d.view.y,k:+d.view.k};framed=true}}}catch{}};
+try{restore(JSON.parse(localStorage.getItem(KEY)))}catch{}
+function save(){$('undo').disabled=!past.length;$('redo').disabled=!future.length;try{localStorage.setItem(KEY,JSON.stringify({state,view}))}catch{}}
+function commit(){const now=JSON.stringify(state);if(now!==last){past.push(last);if(past.length>200)past.shift();future=[];last=now}save()}
+function travel(from,to){if(!from.length)return;to.push(last);last=from.pop();state=JSON.parse(last);show();ask();save()}
+const changed=()=>{commit();show();ask()};
+
+// One worker is quick and coarse while something moves. The other one then draws every node in its own resolution, which can take seconds, and
+// a slider never waits for it. Turn counts the changes, so that a late picture of older settings is not shown.
+let turn=0,rest,saving=null;const pictures={};
+function crew(take){const w=new Worker(URL.createObjectURL(new Blob([`(${engine})()`],{type:'text/javascript'})));let busy=false,wait=null;
+  const go=m=>{busy=true;w.postMessage(m)};
+  w.onmessage=({data})=>{if(!data.done)return take(data);busy=false;if(wait){const m=wait;wait=null;go(m)}};
+  w.onerror=e=>{busy=false;$('say').textContent='The noise could not be drawn: '+e.message};
+  return m=>busy?wait=m:go(m)}
+const got=fine=>d=>{if(saving&&fine&&d.turn==saving.turn){const f=saving.then;saving=null;f(d.a);return}if(d.turn!=turn)return;const old=pictures[d.id];if(old?.turn==turn&&old.a.length>d.a.length)return;pictures[d.id]=d;draw(d.id);if(d.ends)recolor(d.id,false)};
+const quick=crew(got(false)),fine=crew(got(true));
+// What the inspector shows of its two nodes. It is no part of the noise: it is not saved, not undone and changes no node.
+const zoomed=l=>`${l.near<10?l.near.toFixed(1):Math.round(l.near)}× Show all`,looks=[0,1].map(()=>({id:null,left:0,top:0,near:1})),parts=[null,null],most=64;
+const close=crew(d=>{const l=looks[d.slot],q=parts[d.slot];if(d.turn==turn&&l.id==d.id){if(q?.turn==turn&&q.a.length>d.a.length&&q.left==l.left&&q.top==l.top&&q.near==l.near)return;parts[d.slot]=d;look(d.slot);point()}});
+// A large flat picture gets a finer one when the fingers rest. Another worker makes it, so that the next pinch never waits for it.
+const finest=crew(d=>{const l=looks[d.slot];if(d.turn==turn&&l.id==d.id&&l.left==d.left&&l.top==d.top&&l.near==d.near){parts[d.slot]=d;look(d.slot);point()}});let calm;
+const large=i=>full==null?$('pin'+i)?.clientWidth>600:full==i;
+function askParts(){clearTimeout(calm);calm=setTimeout(()=>{const list=looks.flatMap((l,slot)=>large(slot)&&l.near>1&&l.id!=null&&l.id==state.pins[slot]&&byId(l.id).type!='box'?[{slot,...l,size:1024}]:[]);if(list.length)finest({nodes:copy(drawn()),turn,sizes:{},parts:list})},500);const want=looks.flatMap((l,slot)=>l.near>1&&film?.id!=l.id&&l.id!=null&&l.id==state.pins[slot]?[{slot,...l,size:512}]:[]);if(want.length)close({nodes:copy(drawn()),turn,sizes:{},parts:want})}
+// First the enlarged picture of the whole map, then the part that was worked out for this place on top of it.
+const sheet=document.createElement('canvas');
+function look(i){const id=state.pins[i],l=looks[i],t=$('pin'+i),c=document.querySelector(`[data-pic="${id}"]`),d=pictures[id];if(!t||!c||!d)return;
+  if(l.id!=id){Object.assign(l,{id,left:0,top:0,near:1,turn:null,tilt:null});parts[i]=null}
+  if(byId(id).type=='box')return lookBox(i,t,byId(id),d);
+  const g=t.getContext('2d'),b=$('whole'+i);b.hidden=l.near==1;b.textContent=zoomed(l);
+  if(l.near==1){t.width=t.height=c.width;g.drawImage(c,0,0);return}
+  const w=c.width,q=parts[i],n=t.width=t.height=large(i)?1024:512;g.drawImage(c,l.left*w,l.top*w,w/l.near,w/l.near,0,0,n,n);
+  if(q?.turn==turn){picture(sheet,byId(id),q,d);const k=n*l.near;g.drawImage(sheet,(q.left-l.left)*k,(q.top-l.top)*k,k/q.near,k/q.near)}}
+function aim(i,left,top,near){const l=looks[i];l.near=Math.min(most,Math.max(1,near));const room=1-1/l.near;l.left=Math.min(room,Math.max(0,left));l.top=Math.min(room,Math.max(0,top));look(i);askParts();point()}
+// Zooms so that the place at u, v of the picture stays where it is.
+const nearer=(i,by,u,v)=>{if(boxed(i))u=v=.5;const l=looks[i],k=Math.min(most,Math.max(1,l.near*by));aim(i,l.left+u/l.near-u/k,l.top+v/l.near-v/k,k)};
+// Texts and sliders have no picture.
+const drawn=()=>state.nodes.filter(n=>!/text|dial/.test(n.type)),wanted=f=>Object.fromEntries(drawn().map(n=>[n.id,f(n)]));
+function ask(){turn++;const now=copy(drawn());quick({nodes:now,turn,sizes:wanted(n=>/out|shade|box|tint/.test(n.type)||state.pins.includes(n.id)?256:96)});askParts();clearTimeout(rest);rest=setTimeout(()=>fine({nodes:copy(drawn()),turn,sizes:wanted(n=>n.res)}),220);for(const f of[0,1])note(f)}
+const span=a=>{let l=Infinity,h=-Infinity;for(const v of a){if(v<l)l=v;if(v>h)h=v}return[l,h]};
+// The light has greys of its own, so that a flat land does not get strong contrasts.
+const greys=(n,a)=>n.type=='shade'?[0,1]:span(a);
+// A gradient node passes its heights on, and what it leads to directly gets its colors. 0 is the lowest place of the whole map and 1 the highest, so
+// that colors stay where they are when a picture shows only a part.
+const dye=n=>{const t=n.type=='tint'?n:byId(n.in[0]),ends=t?.type=='tint'&&pictures[t.id]?.ends;return ends?{keys:t.p.keys,ends}:null};
+const tables=new Map(),STEPS=1024;
+function table(keys){const name=JSON.stringify(keys);let t=tables.get(name);if(t)return t;const k=keys.slice().sort((a,b)=>a[0]-b[0]).map(([a,c])=>[a,parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5),16)]);t=new Uint8Array(STEPS*4);
+  for(let i=0,j=0;i<STEPS;i++){const u=i/(STEPS-1);while(j<k.length&&k[j][0]<=u)j++;const a=k[Math.max(0,j-1)],b=k[Math.min(k.length-1,j)],s=b[0]>a[0]?Math.min(1,Math.max(0,(u-a[0])/(b[0]-a[0]))):0;for(let c=0;c<3;c++)t[i*4+c]=a[c+1]+(b[c+1]-a[c+1])*s;t[i*4+3]=255}
+  if(tables.size>20)tables.delete(tables.keys().next().value);tables.set(name,t);return t}
+// Colored heights, and light on them if there is some. Level land keeps its color.
+function stain(c,h,d,light){const n=Math.sqrt(h.length),t=table(d.keys),[l,u]=d.ends,k=(STEPS-1)/((u-l)||1);c.width=c.height=n;const x=c.getContext('2d'),im=x.createImageData(n,n),o=im.data;
+  for(let i=0,p=0;i<h.length;i++,p+=4){const j=4*Math.min(STEPS-1,Math.max(0,Math.round((h[i]-l)*k))),s=light?.12+.88*light[i]/.7071:1;o[p]=t[j]*s;o[p+1]=t[j+1]*s;o[p+2]=t[j+2]*s;o[p+3]=255}x.putImageData(im,0,0)}
+function picture(c,n,q,d=q){const y=/tint|shade/.test(n.type)?dye(n):null;if(y&&n.type=='tint')stain(c,q.a,y);else if(y&&q.h)stain(c,q.h,y,q.a);else paint(c,q.a,d.span??=greys(n,d.a))}
+function paint(c,a,[l,h]=span(a)){const n=Math.sqrt(a.length),k=255/((h-l)||1);c.width=c.height=n;const x=c.getContext('2d'),im=x.createImageData(n,n);
+  for(let i=0,p=0;i<a.length;i++,p+=4){im.data[p]=im.data[p+1]=im.data[p+2]=(a[i]-l)*k;im.data[p+3]=255}x.putImageData(im,0,0)}
+// Three decimals, or three digits where a value is so small that they would all be 0.
+const short=v=>v==0?'0':Math.abs(v)>=.1?v.toFixed(3):Math.abs(v)<1e-9?v.toExponential(2):v.toFixed(Math.min(12,2-Math.floor(Math.log10(Math.abs(v)))));
+const final=()=>state.nodes.find(n=>n.type=='out');
+// The value under the pointer, beside it. It reads the numbers behind the picture and not its greys. Draw calls it too, because the value can change
+// while the pointer rests.
+let over=null;
+function point(){const t=$('tip'),c=over&&document.elementFromPoint(...over),id=c?.dataset?.pic??(c?.id=='pin0'?state.pins[0]:c?.id=='pin1'?state.pins[1]:null),a=id==null||byId(id)?.type=='box'?null:pictures[id]?.a;
+  t.hidden=!a;if(!a)return;const r=c.getBoundingClientRect(),read=(a,u,v)=>{const n=Math.sqrt(a.length),at=v=>Math.min(n-1,Math.max(0,Math.floor(v*n)));return a[at(v)*n+at(u)]};
+  let u=(over[0]-r.left)/r.width,v=(over[1]-r.top)/r.height,from=a;
+  if(c.id.startsWith('pin')){const i=+c.id[3],l=looks[i],q=parts[i];u=l.left+u/l.near;v=l.top+v/l.near;
+    if(l.near>1&&q?.turn==turn){const x=(u-q.left)*q.near,y=(v-q.top)*q.near;if(x>=0&&x<1&&y>=0&&y<1){u=x;v=y;from=q.a}}}
+  t.textContent=short(read(from,u,v));
+  const w=t.offsetWidth,h=t.offsetHeight;t.style.left=(over[0]+18+w>innerWidth?over[0]-w-10:over[0]+18)+'px';t.style.top=(over[1]+18+h>innerHeight?over[1]-h-10:over[1]+18)+'px'}
+for(const k of['pointermove','pointerdown'])addEventListener(k,e=>{over=[e.clientX,e.clientY];point()});
+document.documentElement.addEventListener('pointerleave',()=>{over=null;point()});
+// The 3D box. One hidden canvas draws all of them, because a browser allows only a few canvases with WebGL.
+let gl=null,tool=null;const shapes=new Map(),meshes=new Map();
+function start(){const c=document.createElement('canvas');gl=c.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true});if(!gl)return;
+  // After a loss everything is made again at the next picture.
+  c.addEventListener('webglcontextlost',()=>{gl=null;tool=null;shapes.clear();meshes.clear();film=null});
+  const part=(type,text)=>{const q=gl.createShader(type);gl.shaderSource(q,text);gl.compileShader(q);return q};tool=gl.createProgram();
+  // Low is the floor of the walls, whose lower corners have a light of -2. Slide moves heights that reach further than the box, which cuts them off.
+  gl.attachShader(tool,part(gl.VERTEX_SHADER,`#version 300 es
+in vec4 at;uniform vec4 turned;uniform vec3 lens;uniform vec2 moved,slide,level,span;out float lit,tone;out vec2 flat_;
+void main(){lit=at.w;tone=at.y*span.x+span.y;flat_=at.xz+slide;float h=(at.w<-1.?level.y:at.y)-level.x,x=flat_.x*turned.x-flat_.y*turned.y,z=flat_.x*turned.y+flat_.y*turned.x,y=h*turned.z-z*turned.w,far=lens.z-(h*turned.w+z*turned.z);
+gl_Position=vec4(x*lens.x+moved.x*far,y*lens.y+moved.y*far,far*1.142857-lens.z*.428571,far);}`));
+  gl.attachShader(tool,part(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in float lit,tone;in vec2 flat_;uniform float wall,edge,dyed;uniform sampler2D ramp;out vec4 color;
+void main(){if(max(abs(flat_.x),abs(flat_.y))>edge)discard;color=vec4(wall>0.?vec3(.97,1.,1.02)*wall:dyed>0.?texture(ramp,vec2(clamp(tone,0.,1.)*.99902+.00049,.5)).rgb*(.12+.88*max(lit,0.)/.7071):mix(vec3(.05,.06,.065),vec3(.97,1.,1.),clamp(lit,0.,1.)),1);}`));
+  gl.bindAttribLocation(tool,0,'at');gl.linkProgram(tool)}
+// Two triangles for every square of a grid. The same for all boxes of one size.
+function mesh(n,rows){const key=n+'x'+rows;let m=meshes.get(key);if(m)return m;const a=new Uint32Array((n-1)*(rows-1)*6);let p=0;
+  for(let j=0;j<rows-1;j++)for(let i=0;i<n-1;i++){const k=j*n+i;a[p++]=k;a[p++]=k+n;a[p++]=k+1;a[p++]=k+1;a[p++]=k+n;a[p++]=k+n+1}
+  m={b:gl.createBuffer(),count:p};gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.b);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,a,gl.STATIC_DRAW);meshes.set(key,m);
+  for(const[k,v]of meshes){if(meshes.size<=4)break;gl.deleteBuffer(v.b);meshes.delete(k)}return m}
+const fill=(t,b=gl.createBuffer())=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,t,gl.DYNAMIC_DRAW);return b};
+const factor=(p,wide)=>p.high*(p.flip?-1:1)/wide;
+// Heights become corners in a box that is 1 wide and has so many rows. Columns go east, or along another way with a sign and an axis. The walls come
+// after the surface, each with a corner at the surface and one at the floor for every place along the side.
+function build(a,cols,rows,p,wide,sign=1,down=false){const high=factor(p,wide),n=rows-1,t=new Float32Array((cols*rows+4*(cols+rows))*4),lx={e:1,w:-1,ne:.7071,se:.7071,nw:-.7071,sw:-.7071}[p.light]??0,ly={s:1,n:-1,se:.7071,sw:.7071,ne:-.7071,nw:-.7071}[p.light]??0,lu=(down?ly:lx)*sign,lv=down?lx:ly;let o=0;
+  for(let j=0,k=0;j<rows;j++)for(let i=0;i<cols;i++,k++){const l=i?1:0,r=i<cols-1?1:0,q=j?cols:0,b=j<rows-1?cols:0,du=(a[k+r]-a[k-l])/(l+r)*high*n,dv=(a[k+b]-a[k-q])/((q+b)/cols)*high*n,u=sign*(i/n-.5),v=j/n-.5;
+    t[o++]=down?v:u;t[o++]=a[k]*high;t[o++]=down?u:v;t[o++]=Math.max(0,.7071*(1-du*lu-dv*lv)/Math.sqrt(1+du*du+dv*dv))}
+  const walls=[],add=(count,at,u,v)=>{walls.push([o/4,2*count,u,v]);for(let i=0;i<count;i++){const k=at(i)*4;for(const w of[0,-2]){t[o++]=t[k];t[o++]=t[k+1];t[o++]=t[k+2];t[o++]=w}}},side=(u,v)=>down?[v,u]:[u,v];
+  add(cols,i=>i,...side(0,-1));add(cols,i=>(rows-1)*cols+i,...side(0,1));add(rows,i=>i*cols,...side(-sign,0));add(rows,i=>i*cols+cols-1,...side(sign,0));
+  return{b:fill(t),cols,rows,walls,high}}
+const reach=(a,p,wide)=>{const k=factor(p,wide),[u,v]=span(a);return[Math.min(u*k,v*k),Math.max(u*k,v*k)]};
+function shape(a,p,wide){const key=[p.high,p.flip,p.light,wide]+'',old=shapes.get(a);if(old?.key==key){shapes.delete(a);shapes.set(a,old);return old}if(old){gl.deleteBuffer(old.b);shapes.delete(a)}
+  const n=Math.sqrt(a.length),[low,top]=reach(a,p,wide),made={...build(a,n,n,p,wide),key,low,top};shapes.set(a,made);
+  // Pictures that nobody shows any more.
+  for(const[k,v]of shapes){if(shapes.size<=6)break;gl.deleteBuffer(v.b);shapes.delete(k)}return made}
+// Draws heights, and walls of their own if they move.
+function solid(c,w,h,p,a,wide,moving){if(!gl)start();if(c.width!=w||c.height!=h){c.width=w;c.height=h}const x=c.getContext('2d');
+  if(!gl){x.fillStyle='#222';x.font='28px sans-serif';x.fillText('This browser cannot show 3D (WebGL 2)',30,60);return}
+  const s=moving??shape(a,p,wide),m=mesh(s.cols,s.rows),g=gl.canvas;if(g.width!=w||g.height!=h){g.width=w;g.height=h}gl.viewport(0,0,w,h);gl.clearColor(.867,.867,.867,1);gl.enable(gl.DEPTH_TEST);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(tool);
+  const d=Math.PI/180,A=p.turn*d,B=p.tilt*d,tall=s.top-s.low+.1,far=3.3*Math.sqrt(.5+tall*tall/4),set=(k,...v)=>gl['uniform'+v.length+'f'](gl.getUniformLocation(tool,k),...v);
+  // The corners of the box tell how large it can be and where its middle is in the picture.
+  const[ca,sa,cb,sb]=[Math.cos(A),Math.sin(A),Math.cos(B),Math.sin(B)],b=[1/0,1/0,-1/0,-1/0];
+  for(const u of[-.5,.5])for(const v of[-.5,.5])for(const y of[-tall/2,tall/2]){const z=u*sa+v*ca,q=far-y*sb-z*cb,X=(u*ca-v*sa)/q,Y=(y*cb-z*sb)/q;b[0]=Math.min(b[0],X);b[1]=Math.min(b[1],Y);b[2]=Math.max(b[2],X);b[3]=Math.max(b[3],Y)}
+  const k=.92*Math.min(w/(b[2]-b[0]),h/(b[3]-b[1])),lx=2*k/w,ly=2*k/h;set('turned',ca,sa,cb,sb);set('lens',lx,ly,far);set('moved',-(b[0]+b[2])/2*lx,-(b[1]+b[3])/2*ly);set('level',(s.low+s.top-.1)/2,s.low-.1);
+  // Heights in the box lead back to those of the noise, and from there to a place in the gradient.
+  const dyed=p.dye,[lo,hi]=dyed?.ends??[0,1];set('dyed',dyed?1:0);set('span',1/(s.high*((hi-lo)||1)),-lo/((hi-lo)||1));
+  if(dyed){const t=table(dyed.keys);gl.bindTexture(gl.TEXTURE_2D,gl.ramp??=gl.createTexture());if(gl.held!=t){gl.held=t;gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,STEPS,1,0,gl.RGBA,gl.UNSIGNED_BYTE,t);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v)}}
+  const[mx,mz]=s.slide??[0,0],use=q=>{gl.bindBuffer(gl.ARRAY_BUFFER,q);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0)};
+  set('wall',0);set('slide',mx,mz);set('edge',s.slide?.5:9);use(s.b);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.b);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);
+  // Walls that look to the right are lighter, so that the corner between two of them shows.
+  const wall=([first,count,u,v])=>{set('wall',.77+.15*(u*ca-v*sa));gl.drawArrays(gl.TRIANGLE_STRIP,first,count)};
+  // The walls along the way end at the box, a little later than the surface, so that no gap stays at the corners.
+  if(s.slide){set('edge',.501);s.walls.slice(0,2).forEach(wall);set('slide',0,0);set('edge',9);use(s.ends.b);s.ends.walls.forEach(wall)}else s.walls.forEach(wall);
+  x.drawImage(g,0,0)}
+
+// A box that moves over the noise. Heights are worked out for fixed places some columns ahead, and only the new ones, so that it runs smoothly. The
+// node gets the new place when it stops.
+let film=null;const AHEAD=8;
+const flow=crew(d=>{const f=film;if(!f||!d.strip||f.asked!=d.strip.tag)return;f.asked=null;if(d.turn!=turn)return;const q=d.strip,n=byId(f.id);if(!n||!gl&&(start(),!gl))return;
+  let{a,block}={a:d.a,block:f.block};
+  if(q.whole){if(block?.b)gl.deleteBuffer(block.b);if(block?.wide!=q.wide)f.low=null;block=f.block={...q,a};f.at=1}
+  else{const{cols,rows}=block,k=q.cols,all=new Float32Array(cols*rows);for(let j=0;j<rows;j++){all.set(block.a.subarray(j*cols+k,(j+1)*cols),j*cols);all.set(a.subarray(j*k,(j+1)*k),(j+1)*cols-k)}
+    block.a=all;block.x+=k*block.sx;block.y+=k*block.sy;f.at-=k;gl.deleteBuffer(block.b)}
+  Object.assign(block,build(block.a,block.cols,block.rows,n.p,block.wide,block.sign,block.down));[block.low,block.top]=reach(block.a,n.p,block.wide);if(f.low==null)[f.low,f.top]=[block.low,block.top]});
+const order=(f,strip)=>{f.asked=strip.tag=Math.random();flow({nodes:copy(drawn()),turn,sizes:{},strip})};
+function play(n){const was=film;stop();if(was?.id==n.id)return;film={id:n.id,x:0,y:0,px:n.p.ox,py:n.p.oy,at:1,low:null,time:null};show();requestAnimationFrame(frame)}
+function stop(){const f=film,n=f&&byId(f.id);film=null;if(f?.block?.b&&gl)gl.deleteBuffer(f.block.b);if(!n)return;if(n.p.ox==f.px)put(n,'ox',fitting('ox',f.px+f.x));if(n.p.oy==f.py)put(n,'oy',fitting('oy',f.py+f.y));changed()}
+// The heights that are there, at other places and in another size, until the right ones are ready.
+function borrow(q,x,y,wide){const m=192,out=new Float32Array(m*m),k=(q.wide/q.rows)**2;for(let j=0;j<m;j++)for(let i=0;i<m;i++){const dx=x+(i/(m-1)-.5)*wide-q.x,dy=y+(j/(m-1)-.5)*wide-q.y;
+  const c=Math.min(q.cols-1.001,Math.max(0,(dx*q.sx+dy*q.sy)/k)),v=Math.min(q.rows-1.001,Math.max(0,(dx*q.rx+dy*q.ry)/k)),a=Math.floor(c),b=Math.floor(v),s=c-a,t=v-b,o=b*q.cols+a;
+  out[j*m+i]=(q.a[o]*(1-s)+q.a[o+1]*s)*(1-t)+(q.a[o+q.cols]*(1-s)+q.a[o+q.cols+1]*s)*t}return out}
+function frame(time){const f=film;if(!f)return;const n=byId(f.id);if(n?.type!='box'){film=null;return}requestAnimationFrame(frame);
+  const p={...n.p,dye:dye(n)},dt=Math.min(.1,(time-(f.time??time))/1000);f.time=time;
+  // Somebody set another place while it moves.
+  if(p.ox!=f.px){f.px=p.ox;f.x=0}if(p.oy!=f.py){f.py=p.oy;f.y=0}
+  // A pinned box that is zoomed in moves too, and the one on the canvas shows the same part.
+  const slot=state.pins.indexOf(n.id),l=slot>=0&&looks[slot].id==n.id?looks[slot]:{left:0,top:0,near:1},wide=p.wide/l.near,part=by=>(by+.5/l.near-.5)*p.wide,view=[turn,l.near,l.left,l.top]+'';
+  const q=f.block,rows=Math.min(n.res,512),cell=wide/rows,some=rows/AHEAD,sign=/e|s/.test(p.way)?1:-1,down=/n|s/.test(p.way);
+  const right=q?.view==view;
+  if(!right){if(f.asked==null||f.turn!=turn){f.turn=turn;const first=-(rows/2+.5)*cell,u=sign*first,v=(.5-rows/2)*cell;
+      order(f,{whole:true,id:n.id,wide,view,x:f.px+f.x+part(l.left)+(down?v:u),y:f.py+f.y+part(l.top)+(down?u:v),sx:down?0:sign*cell,sy:down?sign*cell:0,rx:down?cell:0,ry:down?0:cell,cols:rows+2+2*some,rows,sign,down})}
+    if(!q)return}
+  else{const last=q.cols-1-rows,go=Math.min(last,f.at+dt*p.speed/cell)-f.at;f.at+=go;if(down)f.y+=go*q.sy;else f.x+=go*q.sx;
+    if(f.at>some+1&&f.asked==null)order(f,{id:n.id,x:q.x+q.cols*q.sx,y:q.y+q.cols*q.sy,sx:q.sx,sy:q.sy,rx:q.rx,ry:q.ry,cols:some,rows:q.rows});
+    for(const k of['ox','oy']){const t=$(`n${n.id}-${k}`);if(t&&!t.matches(':active')){t.value=p[k]+f[k[1]];t.nextElementSibling.value=Math.round(t.value)}}}
+  if(!gl||!q.b)return;
+  const show=(a,scene)=>{const c=document.querySelector(`[data-pic="${n.id}"]`),t=slot<0?null:$('pin'+slot),b=$('whole'+slot);if(c)solid(c,900,675,p,a,wide,scene);if(!t)return;
+    b.hidden=l.near==1;b.textContent=zoomed(l);solid(t,...room(slot),{...p,turn:l.turn??p.turn,tilt:l.tilt??p.tilt},a,wide,scene)};
+  if(!right&&q.wide!=wide||!right&&q.view.split(',')[0]==turn){show(borrow(q,f.px+f.x+part(l.left),f.py+f.y+part(l.top),wide));return}
+  // The box grows and sinks slowly when a mountain comes or goes.
+  const soft=1-Math.exp(-3*dt);f.low+=(q.low-f.low)*soft;f.top+=(q.top-f.top)*soft;
+  // The two walls across the way stand still, and the land passes them. Their heights lie between two columns.
+  const N=q.rows-1,t=new Float32Array(q.rows*16),high=factor(p,q.wide);let o=0;
+  for(const[at,u]of[[f.at,-.5],[f.at+N,.5]]){const i=Math.min(q.cols-2,Math.floor(at)),s=at-i;for(let j=0;j<q.rows;j++){const k=j*q.cols+i,y=(q.a[k]*(1-s)+q.a[k+1]*s)*high,v=j/N-.5;for(const w of[0,-2]){t[o++]=q.down?v:u*q.sign;t[o++]=y;t[o++]=q.down?u*q.sign:v;t[o++]=w}}}
+  f.ends??=gl.createBuffer();fill(t,f.ends);const go=-q.sign*f.at/N,face=w=>q.down?[0,w*q.sign]:[w*q.sign,0];
+  const scene={...q,low:f.low,top:f.top,slide:q.down?[0,go]:[go,0],ends:{b:f.ends,walls:[[0,2*q.rows,...face(-1)],[2*q.rows,2*q.rows,...face(1)]]}};
+  show(null,scene)}
+// A smaller square of heights, until the worker has drawn that part with all its detail.
+function crop(a,left,top,near){const n=Math.sqrt(a.length),m=256,out=new Float32Array(m*m);for(let j=0;j<m;j++)for(let i=0;i<m;i++){
+  const x=Math.min(n-1,Math.max(0,(left+i/(m-1)/near)*(n-1))),y=Math.min(n-1,Math.max(0,(top+j/(m-1)/near)*(n-1))),u=Math.min(n-2,Math.floor(x)),v=Math.min(n-2,Math.floor(y)),s=x-u,t=y-v,k=v*n+u;
+  out[j*m+i]=(a[k]*(1-s)+a[k+1]*s)*(1-t)+(a[k+n]*(1-s)+a[k+n+1]*s)*t}return out}
+// The pinned box can be turned on its own, and zooming cuts out a smaller box.
+function lookBox(i,t,n,d){if(film?.id==n.id&&film.block)return;const l=looks[i],q=parts[i],p={...n.p,dye:dye(n),turn:l.turn??n.p.turn,tilt:l.tilt??n.p.tilt},b=$('whole'+i);b.hidden=l.near==1;b.textContent=zoomed(l);
+  if(l.near==1){solid(t,...room(i),p,d.a,p.wide);return}let a=d.a,left=l.left,top=l.top,near=l.near;
+  if(q?.turn==turn){const x=(left-q.left)*q.near,y=(top-q.top)*q.near,k=near/q.near;if(k==1&&!x&&!y){solid(t,...room(i),p,q.a,p.wide/near);return}if(x>=-1e-6&&y>=-1e-6&&x+1/k<=1.000001&&y+1/k<=1.000001){a=q.a;left=x;top=y;near=k}}
+  solid(t,...room(i),p,crop(a,left,top,near),p.wide/l.near)}
+const swing=(o,p,dx,dy)=>{o.turn=(o.turn??p.turn)+dx*.4;o.tilt=Math.min(90,Math.max(5,(o.tilt??p.tilt)+dy*.3))};
+function draw(only){for(const n of state.nodes){if(only&&n.id!=only)continue;const d=pictures[n.id],c=document.querySelector(`[data-pic="${n.id}"]`);if(!d||!c)continue;if(n.type=='box'){if(!film?.block||film.id!=n.id)solid(c,900,675,{...n.p,dye:dye(n)},d.a,n.p.wide)}else picture(c,n,d);
+    const i=state.pins.indexOf(n.id),t=i<0?null:$('pin'+i);if(t){look(i);note(i)}}
+  point();const f=final(),a=pictures[f.id]?.a;if(!a||only&&only!=f.id)return;const[l,h]=span(a);$('say').textContent=f.in[0]==null?'Nothing leads to the final noise. Drag a wire from the right side of a node to its left side.':`Final noise: black is ${short(l)}, white is ${short(h)}. Drag from a round dot to connect, click a wire to remove it.`}
+// The inspector at the right. It shows up to two pinned nodes, however far away they are on the canvas.
+const icon={full:'<svg viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>',pin:'<svg viewBox="0 0 16 16"><path d="M5.5 1.5h5M6.5 1.5v5L4 9.5h8L9.5 6.5v-5M8 9.5v5"/></svg>',twin:'<svg viewBox="0 0 16 16"><path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3"/></svg>',out:'<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6 4.5v-2h4v2M4.5 4.5l.6 9h5.8l.6-9"/></svg>'};
+const label=n=>n.type=='noise'?kinds[n.p.kind]:n.type=='one'?one[n.p.how][0]:n.type=='two'?two[n.p.how]:title(n);
+function note(i){const n=byId(state.pins[i]),t=$('size'+i),d=n&&pictures[n.id];if(t)t.textContent=d?.turn==turn&&d.a.length==n.res**2?n.res+' px':'Drawing…'}
+function inspect(){if(full!=null&&!byId(state.pins[full]))widen(null,false);$('pins').innerHTML=[0,1].map(i=>{const n=byId(state.pins[i]);return`<figure${full==i?' class="full"':''}><figcaption>${icon.pin}<b>${i+1}</b>${n?`<span title="${esc(label(n))}">${esc(label(n))}</span><small id="size${i}"></small>${full==i?`<button data-full="${i}">Close</button>`:`<button data-full="${i}" title="Full screen" aria-label="Show in full screen">${icon.full}</button><button data-off="${i}">Unpin</button>`}`:''}</figcaption>${n?`<canvas id="pin${i}"${n.type=='box'?' class="turn" title="Drag to turn. Shift and drag to change the offset"':''} width="96" height="96" aria-label="Output of pinned node ${i+1}. Zoom with the wheel or two fingers"></canvas><button class="whole" id="whole${i}" data-whole="${i}" hidden></button>`:`<div class="none">Click pin ${i+1} at the top right of a node to show it here</div>`}</figure>`}).join('');for(const i of[0,1])note(i)}
+// One pinned picture can fill the page. The browser hides its own bars too if it allows that, and leaving that closes the picture.
+let full=null;
+function widen(i,again=true){full=i;if(i==null){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}else document.documentElement.requestFullscreen?.().catch(()=>{});if(again){inspect();draw();askParts()}}
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&full!=null)widen(null)});
+addEventListener('resize',()=>{if(full!=null)look(full)});
+// How many pixels a pinned box has.
+const room=i=>{const t=$('pin'+i);if(full!=i||!t.clientWidth){const k=Math.min(1600,Math.max(900,Math.round(t.clientWidth*(devicePixelRatio||1))));return[k,k]}const k=Math.min(devicePixelRatio||1,2200/Math.max(t.clientWidth,t.clientHeight));return[Math.round(t.clientWidth*k),Math.round(t.clientHeight*k)]};
+// The inspector can be hidden, which leaves more room on a phone. This browser remembers it.
+const side=on=>{$('pins').hidden=!on;$('side').textContent=on?'Hide pins':'Show pins';$('side').setAttribute('aria-expanded',on);try{localStorage.setItem(KEY+'-pins',on?'shown':'hidden')}catch{}};
+let away=null;try{away=localStorage.getItem(KEY+'-pins')}catch{}
+side(away!='hidden');$('side').onclick=()=>side($('pins').hidden);
+// Its width can be changed on a computer, and this browser remembers that too. Null is the normal width.
+function setWidth(w,keep=true){const s=$('pins');s.classList.toggle('set',w!=null);if(w==null)s.style.removeProperty('--wide');else s.style.setProperty('--wide',w+'px');for(const i of[0,1])look(i);
+  if(keep){askParts();try{if(w==null)localStorage.removeItem(KEY+'-width');else localStorage.setItem(KEY+'-width',w)}catch{}}}
+{const edge=$('edge'),now=()=>Math.round($('pins').getBoundingClientRect().width);let from=null;
+  edge.onpointerdown=e=>{if(e.button)return;from=e.clientX+now();edge.setPointerCapture(e.pointerId);edge.classList.add('held')};
+  edge.onpointermove=e=>{if(from!=null&&Math.abs(from-e.clientX-now())>1)setWidth(from-e.clientX,false)};
+  edge.onlostpointercapture=()=>{if(from==null)return;from=null;edge.classList.remove('held');if($('pins').classList.contains('set'))setWidth(now())};
+  edge.ondblclick=()=>setWidth(null);
+  edge.onkeydown=e=>{const by={ArrowLeft:20,ArrowRight:-20}[e.key];if(by){e.preventDefault();e.stopPropagation();setWidth(now()+by);setWidth(now())}};
+  let w=null;try{w=+localStorage.getItem(KEY+'-width')}catch{}if(w>0)addEventListener('load',()=>setWidth(w,false))}
+const pin=(id,i)=>{const p=state.pins,had=p[i]==id;if(p[1-i]==id)p[1-i]=null;p[i]=had?null:id;if(!had)side(true);changed()};
+$('pins').onclick=e=>{const{off,whole,full:wide}=e.target.closest('button')?.dataset??{};if(wide!=null)widen(full==wide?null:+wide);if(off!=null)pin(state.pins[off],+off);if(whole!=null)aim(+whole,0,0,1)};
+const held=new Map(),slot=e=>/^pin[01]$/.test(e.target.id)?+e.target.id[3]:null;
+const boxed=i=>byId(state.pins[i])?.type=='box';
+// Shift and the mouse change the offset of a box, which moves it over the whole map.
+const offset=n=>{const f=film?.id==n.id?film:{x:0,y:0};return[n.p.ox+f.x,n.p.oy+f.y]};
+function carry(h,e){const n=byId(state.pins[h.i]),[x,y]=ground(h.i,e.clientX-h.x,e.clientY-h.y,h.r),k=n.p.wide/looks[h.i].near;put(n,'ox',fitting('ox',h.far[0]-x*k));put(n,'oy',fitting('oy',h.far[1]-y*k));ask()}
+// One finger turns a box. Two of them, or the right button, move the part that is cut out, as far as the ground moves below them.
+const ground=(i,dx,dy,r)=>{const A=(looks[i].turn??byId(state.pins[i]).p.turn)*Math.PI/180,c=Math.cos(A),s=Math.sin(A),k=1.4/Math.min(r.width,r.height);return[k*(dx*c+dy*s),k*(dy*c-dx*s)]};
+const shift=(i,dx,dy,r)=>{const l=looks[i];if(boxed(i)){[dx,dy]=ground(i,dx,dy,r);r={width:1,height:1}}aim(i,l.left-dx/r.width/l.near,l.top-dy/r.height/l.near,l.near)};
+$('pins').addEventListener('contextmenu',e=>{const i=slot(e);if(i!=null&&boxed(i))e.preventDefault()});
+$('pins').addEventListener('wheel',e=>{const i=slot(e);if(i==null)return;e.preventDefault();const r=e.target.getBoundingClientRect();nearer(i,Math.exp(-Math.max(-150,Math.min(150,e.deltaY*(e.deltaMode?30:1)))*.003),(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)},{passive:false});
+$('pins').addEventListener('pointerdown',e=>{const i=slot(e);if(i!=null&&(!e.button||e.button==2&&boxed(i)))held.set(e.pointerId,{i,far:e.shiftKey&&e.pointerType=='mouse'&&boxed(i)?offset(byId(state.pins[i])):null,move:e.button==2,x:e.clientX,y:e.clientY,r:e.target.getBoundingClientRect()})});
+addEventListener('pointermove',e=>{const h=held.get(e.pointerId);if(!h)return;if(h.far){carry(h,e);return}const{i,r}=h,o=[...held.values()].find(o=>o!=h&&o.i==i),l=looks[i],dx=e.clientX-h.x,dy=e.clientY-h.y;
+  const was=o&&Math.hypot(h.x-o.x,h.y-o.y);h.x=e.clientX;h.y=e.clientY;const part=o?.5:1;if(dx||dy){if(boxed(i)&&!o&&!h.move){swing(l,byId(l.id).p,dx,dy);look(i)}else shift(i,dx*part,dy*part,r)}
+  if(o)nearer(i,Math.hypot(h.x-o.x,h.y-o.y)/(was||1),((h.x+o.x)/2-r.left)/r.width,((h.y+o.y)/2-r.top)/r.height)});
+// A slow pinch is many tiny steps, so only its end decides whether it was meant as a zoom.
+for(const k of['pointerup','pointercancel'])addEventListener(k,e=>{const h=held.get(e.pointerId);held.delete(e.pointerId);if(h?.far)commit();else if(h){const l=looks[h.i];if(l.near>1&&l.near<1.02)aim(h.i,0,0,1)}});
+$('pins').addEventListener('touchmove',e=>{if(held.size)e.preventDefault()},{passive:false});
+
+// The editor of a gradient. A click on the bar or below it adds a color, and a marker can be dragged along the bar or away from it.
+const chosen=new Map(),blend=k=>{const s=k.slice().sort((a,b)=>a[0]-b[0]);return`linear-gradient(to right,${s.map(([a,c])=>`${c} ${a*100}%`).join()}${s.length<2?`,${s[0][1]} 100%`:''})`};
+let gradients=[];try{gradients=(JSON.parse(localStorage.getItem(KEY+'-gradients'))??[]).map(colors).filter(Boolean)}catch{}
+const keep=()=>{try{localStorage.setItem(KEY+'-gradients',JSON.stringify(gradients))}catch{}};
+const pickKey=n=>Math.min(chosen.get(n.id)??0,n.p.keys.length-1),markers=n=>n.p.keys.map(([a,c],i)=>`<button class="key${i==pickKey(n)?' on':''}" data-key="${i}" style="left:${a*100}%;--c:${c}" aria-label="Color ${i+1} at ${(a*100).toFixed(1)} percent"></button>`).join('');
+function gradient(n){const i=pickKey(n),[a,c]=n.p.keys[i];return`<div class="grad"><div class="ramp" data-ramp style="background:${blend(n.p.keys)}" title="Click to add a color. Left is the lowest place of the map, right the highest"></div><div class="keys" data-ramp>${markers(n)}</div>
+  <div class="set"><label for="hue${n.id}">Color</label><input type="color" id="hue${n.id}" data-hue value="${c}"><label for="at${n.id}">Location</label><input type="number" id="at${n.id}" data-at step="any" value="${+(a*100).toFixed(1)}"> %<button data-drop${n.p.keys.length<2?' disabled':''}>Delete</button></div>
+  <div class="store">Presets ${gradients.map((g,i)=>`<span><button class="use" data-use="${i}" style="background:${blend(g)}" aria-label="Use preset ${i+1}"></button><button class="lose" data-lose="${i}" title="Delete this preset" aria-label="Delete preset ${i+1}">×</button></span>`).join('')}<button class="new" data-new title="Keep these colors for other gradients, in this browser">New</button></div></div>`}
+// Shows changed colors at once. Nothing has to be worked out again for that.
+function recolor(id,own=true){for(const m of state.nodes)if(own&&m.id==id||/shade|box/.test(m.type)&&m.in[0]==id)draw(m.id)}
+function refresh(n){const g=document.querySelector(`.node[data-id="${n.id}"] .grad`),i=pickKey(n),[a,c]=n.p.keys[i];if(!g)return;g.querySelector('.ramp').style.background=blend(n.p.keys);
+  for(const b of g.querySelectorAll('.key')){const k=n.p.keys[b.dataset.key];b.classList.toggle('on',b.dataset.key==i);if(k){b.style.left=k[0]*100+'%';b.style.setProperty('--c',k[1])}}
+  g.querySelector('[data-hue]').value=c;g.querySelector('[data-at]').value=+(a*100).toFixed(1);g.querySelector('[data-drop]').disabled=n.p.keys.length<2;recolor(n.id)}
+// Keys lie in order when nobody drags them. The chosen one stays chosen.
+function settle(n,lost){const k=n.p.keys,now=k[pickKey(n)];if(lost!=null&&k.length>1)k.splice(lost,1);k.sort((a,b)=>a[0]-b[0]);chosen.set(n.id,Math.max(0,k.indexOf(now)));if(lost!=null)chosen.set(n.id,Math.min(lost,k.length-1));
+  const g=document.querySelector(`.node[data-id="${n.id}"] .keys`);if(g)g.innerHTML=markers(n);refresh(n);commit()}
+const hex=(k,u)=>{const t=table(k),i=Math.round(u*(STEPS-1))*4;return'#'+[t[i],t[i+1],t[i+2]].map(v=>v.toString(16).padStart(2,'0')).join('')};
+const ranges={};
+const slide=(n,k,label,min,max,step,o={})=>{const v=n.p[k],id=`n${n.id}-${k}`,led=n.led?.[k]!=null,d=o.off||led?' disabled':'';ranges[id]=[label,min,max,step,o.log];
+  return`<div class="f${o.off?' off':''}${led?' led':''}"${o.tip?` title="${o.tip}"`:''}><label for="${id}">${label}</label><input type="range" id="${id}" data-k="${k}"${d} ${o.log?`min="0" max="1000" step="1" data-log="${min},${max}" value="${1000*Math.log(v/min)/Math.log(max/min)}"`:`min="${min}" max="${max}" step="${step}" value="${v}"`}><input type="number" data-n="${k}"${d} step="any" value="${+v.toPrecision(6)}" aria-label="${label}, exact">${n.type=='dial'?'':`<button class="dot${led?' full':''}" data-i="${k}" title="Connect a slider node here" aria-label="Connect a slider node to ${label}"></button>`}</div>`};
+// What a slider node sets, as pairs of a node and the name of its slider.
+const ledBy=d=>state.nodes.flatMap(n=>Object.entries(n.led??{}).filter(([,i])=>i==d.id).map(([k])=>[n,k]));
+// Shows a value in its slider and its box.
+const tune=(n,k)=>{const t=$(`n${n.id}-${k}`),v=n.p[k];if(!t)return;if(t.dataset.log){const[a,b]=t.dataset.log.split(',').map(Number);t.value=1000*Math.log(v/a)/Math.log(b/a)}else t.value=v;t.nextElementSibling.value=+v.toPrecision(6)};
+// Every change of a slider goes through here. One that a slider node sets changes that node, and with it all others that it sets.
+function put(n,k,v){const by=n.led?.[k];if(by!=null)return put(byId(by),'value',v);if(n.type!='dial'){n.p[k]=v;tune(n,k);return}
+  const all=ledBy(n);n.p.value=all.length?fitting(all[0][1],v):v;tune(n,'value');for(const[m,q]of all){m.p[q]=fitting(q,n.p.value);tune(m,q)}}
+const pick=(n,k,list,label)=>`<select id="n${n.id}-${k}" data-s="${k}" aria-label="${label}">${Object.entries(list).map(([v,t])=>`<option value="${v}"${n.p[k]==v?' selected':''}>${esc(Array.isArray(t)?t[0]:t)}</option>`).join('')}</select>`;
+function controls(n){const p=n.p,once=p.octaves<2;
+  if(n.type=='noise')return pick(n,'kind',kinds,'Kind of noise')+(p.kind=='today'?'':slide(n,'scale','Scale (m)',50,20000,1,{log:1,tip:grows(p.kind)?'About how far apart main ridges are, in metres':p.kind=='julia'?'About how wide the whole figure is, in metres':'How wide the shapes are, in metres'})+(special(p.kind)?Object.entries(special(p.kind)).map(([k,[label,min,max,step,,tip]])=>slide(n,k,label,min,max,step,{tip})).join(''):slide(n,'octaves','Octaves',1,10,1,{tip:'How many copies of the noise are added, each finer than the last'})+
+    slide(n,'persistence','Persistence',0,1,.01,{off:once,tip:'How strong each octave is, as a share of the one before. Needs two octaves'})+slide(n,'lacunarity','Lacunarity',1,4,.01,{off:once,tip:'How many times finer each octave is. Needs two octaves'})))+(p.kind=='sides'?slide(n,'reach','Length',.05,1,.01,{tip:'How far the lines reach from a side towards the middle of the cell. 1 is all the way'}):'')+(lined(p.kind)?slide(n,'fade','Fade',0,1,.01,{tip:'How much lines fade towards the middle of a cell'}):'')+(p.kind=='julia'?'':slide(n,'seed','Seed',0,1000,1))+
+    slide(n,'ox','Offset X',-5000,5000,1,{tip:'How far east the picture looks, in metres'})+slide(n,'oy','Offset Y',-5000,5000,1,{tip:'How far south the picture looks, in metres'});
+  if(n.type=='one')return pick(n,'how',one,'Operation')+(one[p.how].length>1?slide(n,'by',{cut:'Below',step:'From',share:'Percent',sine:'Waves',cosine:'Waves',tangent:'Waves',atan:'Strength',floor:'Step',rest:'Divide by'}[p.how]??'Number',one[p.how][1],one[p.how][2],p.how=='share'?.5:.01,p.how=='step'?{tip:'Becomes 0 here'}:p.how=='share'?{tip:'So much of the map becomes 0, the lowest places first'}:{}):'')+(p.how=='cut'?slide(n,'to','Becomes',-1,1,.01,{tip:'The value that everything lower gets'}):p.how=='step'?slide(n,'to','To',-1,1,.01,{tip:'Becomes 1 here'}):'');
+  if(n.type=='two')return pick(n,'how',two,'How A and B are combined')+slide(n,'amount','Amount',0,1,.01,{tip:'0 leaves A as it is'});
+  if(n.type=='bend')return slide(n,'far','Distance',0,3000,10,{tip:'How far the noise is moved where the other one is 1, in metres'})+slide(n,'straight','Straight parts (m)',0,2000,10,{tip:'0 bends smoothly. More keeps lines straight for about so many metres, with a corner in between'});
+  if(n.type=='grow')return slide(n,'strength','Strength',0,5,.01,{tip:'How much the highest peak grows. 1 makes it twice as high'})+slide(n,'peaks','Peaks only',1,10,.1,{tip:'1 lets slopes grow too. More leaves the growth to ridges and peaks'})+
+    slide(n,'from','From',0,1,.01,{tip:'Growth begins where the second noise is this high. 0 is its lowest place, 1 its highest'})+slide(n,'to','Full at',0,1,.01,{tip:'Growth is complete where the second noise is this high'});
+  if(n.type=='tint')return gradient(n);
+  // It looks like the first slider that it sets.
+  if(n.type=='dial'){const all=ledBy(n);if(!all.length)return slide(n,'value','Value',0,1,.01)+'<p>Connect it to the small dots at the left of sliders. It starts with the value of the first one.</p>';
+    controls(all[0][0]);const[label,min,max,step,log]=ranges[`n${all[0][0].id}-${all[0][1]}`];return slide(n,'value',label,min,max,step,{log})+`<p>Sets ${all.length} slider${all.length>1?'s':''}</p>`}
+  if(/shade|box/.test(n.type))return pick(n,'light',lights,'Where the light comes from')+(n.type=='box'?slide(n,'wide','Width (m)',100,8192,1,{log:1,tip:'How many metres of the map the box cuts out. Less shows finer detail'})+
+    slide(n,'ox','Offset X',-4096,4096,1,{tip:'How far east of the middle of the map the box is cut out, in metres'})+slide(n,'oy','Offset Y',-4096,4096,1,{tip:'How far south of the middle of the map the box is cut out, in metres'})+`<div class="half2"><button data-play aria-pressed="${film?.id==n.id}">${film?.id==n.id?'Stop':'Play'}</button>${pick(n,'way',ways,'Where the box moves')}</div>`+slide(n,'speed','Speed (m/s)',10,3000,1,{log:1,tip:'How many metres the box moves in a second while it plays'}):'')+slide(n,'high','Height (m)',50,5000,1,{log:1,tip:'How many metres high 1 is. More makes the slopes steeper'})+`<button data-flip aria-pressed="${p.flip}">Invert heights</button>`;
+  return''}
+const title=n=>({noise:'Noise',one:'Operation',two:'Combine',bend:'Bend',grow:'Grow',shade:'Shading',box:'3D box',tint:'Gradient',out:'Final noise',text:'Text',dial:'Slider'})[n.type];
+// Several nodes at once. While picking, a tap on a node picks it and every control of the nodes rests.
+let picking=false,board=[];const picked=new Set();
+function count(){for(const i of picked)if(!byId(i))picked.delete(i);document.querySelectorAll('.node').forEach(b=>b.classList.toggle('many',picked.has(+b.dataset.id)));
+  $('many').hidden=!picking;$('many').firstChild.textContent=picked.size+' selected';$('lift').disabled=!picked.size;$('drop').disabled=$('paste').disabled=!board.length}
+function pickMany(on){picking=on;if(!on)picked.clear();sel=null;wait=null;mark();document.querySelectorAll('.sel').forEach(b=>b.classList.remove('sel'));$('desk').classList.toggle('picking',on);count();
+  if(on)$('say').textContent='Tap nodes to select them, or drag around them. Two fingers move the canvas'}
+// The final noise stays behind, because there is only one.
+function lift(ids){const l=state.nodes.filter(n=>ids.has(n.id)&&n.type!='out');if(!l.length){$('say').textContent='The final noise cannot be copied. Select other nodes';return}
+  board=l.map(n=>({...copy(n),wide:cardOf(n.id).offsetWidth,tall:cardOf(n.id).offsetHeight}));count();$('say').textContent=`${l.length} ${l.length==1?'node':'nodes'} copied`}
+const cardOf=i=>document.querySelector(`.node[data-id="${i}"]`);
+// Pasted nodes keep the wires between them and lose all others. They land in the middle of the screen, or below it where there is room.
+function drop(){if(!board.length)return;if(state.nodes.length+board.length>300){$('say').textContent='A noise has up to 300 nodes';return}
+  const left=Math.min(...board.map(n=>n.x)),top=Math.min(...board.map(n=>n.y)),w=Math.max(...board.map(n=>n.x+n.wide))-left,h=Math.max(...board.map(n=>n.y+n.tall))-top,r=desk.getBoundingClientRect(),[cx,cy]=here(r.left+r.width/2,r.top+r.height/2);
+  const x=Math.round(cx-w/2),all=state.nodes.map(n=>[n.x,n.y,n.x+cardOf(n.id).offsetWidth,n.y+cardOf(n.id).offsetHeight]).sort((a,b)=>a[1]-b[1]);let y=Math.round(cy-h/2);
+  for(const a of all)if(a[0]<x+w+40&&a[2]>x-40&&a[1]<y+h+40&&a[3]>y-40)y=Math.round(a[3]+40);
+  const ids=new Map(board.map(n=>[n.id,next++])),added=board.map(({wide,tall,led,...n})=>{const own=Object.entries(led??{}).flatMap(([k,i])=>ids.has(i)?[[k,ids.get(i)]]:[]);
+    return{...copy(n),id:ids.get(n.id),x:n.x-left+x,y:n.y-top+y,in:n.in.map(i=>ids.get(i)??null),...(own.length?{led:Object.fromEntries(own)}:{})}});state.nodes.push(...added);
+  pickMany(true);picked.clear();added.forEach(n=>picked.add(n.id));
+  // The canvas follows if they are not on the screen.
+  const end=y+h,low=here(0,r.bottom-20)[1];if(end>low)view.y-=Math.min(end-low,y-here(0,r.top+70)[1])*view.k;
+  changed();$('say').textContent=`${added.length} ${added.length==1?'node':'nodes'} pasted. Only wires between them are kept. Drag one to move all of them, and press Done to connect them`}
+// A text is always as high as its field needs.
+const grow=t=>{t.style.height='0';t.style.height=t.scrollHeight+'px'};
+function show(){$('name').value=state.name;const focus=document.activeElement?.id;
+  $('nodes').innerHTML=state.nodes.map(n=>`<div class="node ${n.type}${sel==n.id?' sel':''}${picked.has(n.id)?' many':''}${state.pins.includes(n.id)?' pin'+state.pins.indexOf(n.id):''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px"><div class="top"><span>${n.type=='one'||n.type=='two'?label(n):title(n)}</span>${n.type=='out'?'':`<button data-a="twin" title="Copy this node" aria-label="Copy this node">${icon.twin}</button><button data-a="out" title="Delete this node" aria-label="Delete this node">${icon.out}</button>`}${/text|dial/.test(n.type)?'':[0,1].map(i=>`<button data-pin="${i}" aria-pressed="${state.pins[i]==n.id}" title="Show in square ${i+1} of the inspector" aria-label="Pin to square ${i+1}">${icon.pin}${i+1}</button>`).join('')}</div>${n.type=='text'?`<textarea data-text id="text-${n.id}" spellcheck="false" placeholder="Write an explanation" aria-label="Text">\n${esc(n.p.text)}</textarea></div>`:n.type=='dial'?`<div class="in"><div class="port o">Out<button class="dot" data-o aria-label="Connect from here"></button></div>${controls(n)}</div></div>`:`
+  <canvas data-pic="${n.id}" width="96" height="96"${n.type=='noise'?' class="move" aria-label="Preview. Drag to see other samples of this noise"':n.type=='out'?' class="move" aria-label="Preview. Drag to move all noise together"':n.type=='box'?' class="turn" aria-label="The box. Drag to turn it"':''}></canvas>
+  <div class="in"><div class="port o"><select data-res title="Resolution of this output" aria-label="Resolution of this output">${sizes.filter(v=>n.type!='box'||v<2048).map(v=>`<option value="${v}"${n.res==v?' selected':''}>${v} px</option>`).join('')}</select>${/out|shade|box/.test(n.type)?'':'Out<button class="dot" data-o aria-label="Connect from here"></button>'}</div>${ports[n.type].map((t,i)=>`<div class="port i">${t}<button class="dot${n.in[i]==null?'':' full'}" data-i="${i}" aria-label="Connect to ${t}"></button></div>`).join('')}${controls(n)}</div></div>`}`).join('');document.querySelectorAll('[data-text]').forEach(grow);
+  if(focus)$(focus)?.focus({preventScroll:true});count();inspect();place();draw()}
+
+// The canvas. Screen places become places on it with here().
+const desk=$('desk'),here=(x,y)=>{const r=desk.getBoundingClientRect();return[(x-r.left-view.x)/view.k,(y-r.top-view.y)/view.k]};
+function place(){$('world').style.transform=`translate(${view.x}px,${view.y}px) scale(${view.k})`;desk.style.backgroundSize=`${28*view.k}px ${28*view.k}px`;desk.style.backgroundPosition=`${view.x}px ${view.y}px`;wires()}
+const middle=e=>{const r=e.getBoundingClientRect();return here(r.left+r.width/2,r.top+r.height/2)},dot=(id,i)=>document.querySelector(`.node[data-id="${id}"] ${i==null?'[data-o]':`[data-i="${i}"]`}`);
+const curve=([a,b],[c,d])=>{const s=Math.max(40,Math.abs(c-a)/2);return`M${a} ${b}C${a+s} ${b} ${c-s} ${d} ${c} ${d}`};
+function wires(end){let t='';for(const n of state.nodes)for(const[i,f]of[...n.in.entries(),...Object.entries(n.led??{})]){if(f==null)continue;const d=curve(middle(dot(f)),middle(dot(n.id,i)));t+=`<path${typeof i=='string'?' class="led"':''} d="${d}"/><path class="hit" data-to="${n.id}" data-i="${i}" d="${d}"/>`}
+  if(end&&link)t+=`<path class="new" d="${link.i==null?curve(middle(dot(link.id)),end):curve(end,middle(dot(link.id,link.i)))}"/>`;$('wires').innerHTML=t}
+function fit(){const all=[...document.querySelectorAll('.node')],b=[Infinity,Infinity,-Infinity,-Infinity];for(const e of all){const n=byId(e.dataset.id);b[0]=Math.min(b[0],n.x);b[1]=Math.min(b[1],n.y);b[2]=Math.max(b[2],n.x+e.offsetWidth);b[3]=Math.max(b[3],n.y+e.offsetHeight)}
+  const w=desk.clientWidth,h=desk.clientHeight;view.k=Math.min(1.2,Math.max(.05,Math.min((w-60)/(b[2]-b[0]),(h-90)/(b[3]-b[1]))));view.x=(w-(b[0]+b[2])*view.k)/2;view.y=(h+50-(b[1]+b[3])*view.k)/2;place();save()}
+const zoom=(k,x,y)=>{const r=desk.getBoundingClientRect(),[a,b]=here(x,y);view.k=Math.min(8,Math.max(.05,view.k*k));view.x=x-r.left-a*view.k;view.y=y-r.top-b*view.k;place()};
+desk.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-Math.max(-80,Math.min(80,e.deltaY))*.0025),e.clientX,e.clientY);save()},{passive:false});
+
+// A dot is an output without i, an input with its number or a slider with its name.
+const which=d=>{const i=d.dataset.i;return i==null?null:isNaN(i)?i:+i},source=(n,i)=>typeof i=='string'?n.led?.[i]:n.in[i];
+function plug(n,i,from){if(typeof i!='string'){n.in[i]=from;return}if(from==null){delete n.led?.[i];return}
+  const d=byId(from),first=!ledBy(d).length;(n.led??={})[i]=from;put(d,'value',first?n.p[i]:d.p.value)}
+// Joins two dots. Start is an output if it has no i. Says why if that is impossible.
+function join(a,b){if((a.i==null)==(b.i==null)){$('say').textContent='A wire goes from the right side of one node to the left side of another';return}
+  const from=a.i==null?a:b,to=a.i==null?b:a;if(leads(state.nodes,from.id,to.id)){$('say').textContent='That would lead the noise in a circle';return}
+  if((byId(from.id).type=='dial')!=(typeof to.i=='string')){$('say').textContent='A slider node goes to the small dots beside sliders, and a noise to the larger dots above them';return}
+  plug(byId(to.id),to.i,from.id);changed()}
+let grab=null,link=null,wait=null;const fingers=new Map();
+// The first finger on the screen means that no other one is there. A list that opens can keep the lab from hearing that a finger was lifted, and
+// then every later touch would count as two.
+const lifted=()=>{$('area').hidden=true;fingers.clear();held.clear();link=null;if(grab){const w=grab.what;grab=null;desk.classList.remove('pull');w=='desk'?save():commit()}};
+addEventListener('pointerdown',e=>{if(e.isPrimary)lifted()},true);addEventListener('blur',lifted);
+desk.addEventListener('pointerdown',e=>{shut();fingers.set(e.pointerId,[e.clientX,e.clientY]);
+  if(fingers.size==2){grab=null;link=null;$('area').hidden=true;wires();return}if(e.button==2)return;
+  const t=e.target,box=t.closest('.node'),n=box&&byId(box.dataset.id),d=t.closest('.dot');
+  if(e.button==0&&(picking||e.shiftKey&&!t.closest('button,input,select,textarea'))){e.preventDefault();document.activeElement?.blur();if(!picking)pickMany(true);grab={x:e.clientX,y:e.clientY,what:n?'many':'area',n};return}
+  if(d){e.preventDefault();const i=which(d);link={id:n.id,i,x:e.clientX,y:e.clientY};
+    // Pulling at a connected input takes its wire along.
+    if(i!=null&&source(n,i)!=null&&!wait)link.held=source(n,i);return}
+  if(n&&sel!=n.id){sel=n.id;document.querySelectorAll('.node').forEach(b=>b.classList.toggle('sel',b==box))}
+  const key=t.closest('.key'),ramp=key??t.closest('[data-ramp]');
+  if(ramp&&e.button==0){e.preventDefault();const keys=ramp.closest('.grad').querySelector('.keys'),r=keys.getBoundingClientRect();let i=key?+key.dataset.key:n.p.keys.length;
+    if(!key){if(i>=MOSTKEYS){$('say').textContent=`A gradient has up to ${MOSTKEYS} colors`;return}const u=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));n.p.keys.push([u,hex(n.p.keys,u)]);chosen.set(n.id,i);keys.innerHTML=markers(n)}
+    chosen.set(n.id,i);key?.focus({preventScroll:true});grab={x:e.clientX,y:e.clientY,what:'key',n,i,r,a:n.p.keys[i][0],keys,moved:!key};refresh(n);return}
+  if(t.closest('button,input,select,textarea,label,path'))return;
+  if(!n){if(sel){sel=null;document.querySelectorAll('.sel').forEach(b=>b.classList.remove('sel'))}document.activeElement?.blur()}
+  if(e.button==1)e.preventDefault();
+  const at={x:e.clientX,y:e.clientY};
+  if(n&&e.button==0&&t.classList.contains('turn')){grab={...at,what:'turn',n};return}
+  if(n&&e.button==0&&t.classList.contains('move'))grab={...at,what:'noise',k:WIDE/t.getBoundingClientRect().width,ls:(n.type=='out'?state.nodes.filter(m=>m.type=='noise'):[n]).map(m=>[m,m.p.ox,m.p.oy])};
+  else if(n&&e.button==0)grab={...at,what:'node',n,box,a:n.x,b:n.y};
+  else{grab={...at,what:'desk',a:view.x,b:view.y};desk.classList.add('pull')}});
+addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);
+  if(f&&fingers.size==2){const o=[...fingers].find(([k])=>k!=e.pointerId)[1],was=Math.hypot(f[0]-o[0],f[1]-o[1]),now=Math.hypot(e.clientX-o[0],e.clientY-o[1]);view.x+=(e.clientX-f[0])/2;view.y+=(e.clientY-f[1])/2;zoom(now/(was||1),(e.clientX+o[0])/2,(e.clientY+o[1])/2);fingers.set(e.pointerId,[e.clientX,e.clientY]);return}
+  if(f)fingers.set(e.pointerId,[e.clientX,e.clientY]);
+  if(link){if(!link.on&&Math.hypot(e.clientX-link.x,e.clientY-link.y)<5)return;link.on=true;if(link.held){plug(byId(link.id),link.i,null);link={id:link.held,i:null,on:true,cut:true}}wires(here(e.clientX,e.clientY));return}
+  if(!grab)return;const dx=e.clientX-grab.x,dy=e.clientY-grab.y;
+  if(grab.what=='many'){if(!grab.ls){if(Math.hypot(dx,dy)<6)return;picked.add(grab.n.id);count();grab.ls=state.nodes.filter(n=>picked.has(n.id)).map(n=>[n,n.x,n.y,cardOf(n.id)])}
+    for(const[n,x,y,b]of grab.ls){n.x=Math.round(x+dx/view.k);n.y=Math.round(y+dy/view.k);b.style.left=n.x+'px';b.style.top=n.y+'px'}wires()}
+  if(grab.what=='area'){const r=desk.getBoundingClientRect(),b=$('area');if(b.hidden&&Math.hypot(dx,dy)<6)return;b.hidden=false;b.style.left=Math.min(grab.x,e.clientX)-r.left+'px';b.style.top=Math.min(grab.y,e.clientY)-r.top+'px';b.style.width=Math.abs(dx)+'px';b.style.height=Math.abs(dy)+'px'}
+  if(grab.what=='desk'){view.x=grab.a+dx;view.y=grab.b+dy;place()}
+  if(grab.what=='node'){grab.n.x=Math.round(grab.a+dx/view.k);grab.n.y=Math.round(grab.b+dy/view.k);grab.box.style.left=grab.n.x+'px';grab.box.style.top=grab.n.y+'px';wires()}
+  if(grab.what=='key'){const{n,i,r,keys}=grab;if(!grab.moved&&Math.hypot(dx,dy)<4)return;grab.moved=true;n.p.keys[i][0]=Math.min(1,Math.max(0,grab.a+dx/r.width));grab.lost=n.p.keys.length>1&&(e.clientY>r.bottom+45||e.clientY<r.top-110);keys.querySelector(`[data-key="${i}"]`)?.classList.toggle('gone',grab.lost);refresh(n)}
+  if(grab.what=='turn'){swing(grab.n.p,grab.n.p,dx,dy);grab.x=e.clientX;grab.y=e.clientY;draw(grab.n.id)}
+  if(grab.what=='noise'){for(const[m,x,y]of grab.ls){put(m,'ox',Math.round(x-dx*grab.k));put(m,'oy',Math.round(y-dy*grab.k))}ask()}});
+// Otherwise the browser takes a swipe for scrolling and ignores the next tap while it thinks the page still coasts.
+desk.addEventListener('touchmove',e=>{if(grab||link||fingers.size>1)e.preventDefault()},{passive:false});
+const mark=()=>document.querySelectorAll('.dot').forEach(d=>d.classList.toggle('wait',!!wait&&d==dot(wait.id,wait.i)));
+function done(e){fingers.delete(e.pointerId);desk.classList.remove('pull');
+  if(link){const l=link;link=null;const t=document.elementFromPoint(e.clientX,e.clientY),d=t?.closest('.dot'),box=t?.closest('.node'),end=d&&{id:+box.dataset.id,i:which(d)};
+    if(!l.on){// A click on one dot and then on another connects them too.
+      if(wait&&(wait.id!=l.id||wait.i!==l.i)){const w=wait;wait=null;join(w,l)}else{wait=wait?null:l;if(wait)$('say').textContent='Now click the dot to connect it with'}mark();return}
+    wait=null;if(end){join(l,end);if(l.cut)changed()}else if(l.cut)changed();else{wires();if(!box&&t?.closest('#desk')&&!(l.i==null&&byId(l.id).type=='dial'))menu(e.clientX,e.clientY,l)}return}
+  if(grab){const g=grab,w=g.what;grab=null;
+    if(w=='many'&&!g.ls){if(e.type=='pointerup'){if(!picked.delete(g.n.id))picked.add(g.n.id);count()}return}
+    // A frame takes every node that it touches.
+    if(w=='area'){const b=$('area');if(!b.hidden){const f=b.getBoundingClientRect();b.hidden=true;for(const c of document.querySelectorAll('.node')){const q=c.getBoundingClientRect();if(q.left<f.right&&q.right>f.left&&q.top<f.bottom&&q.bottom>f.top)picked.add(+c.dataset.id)}count()}return}
+    if(w=='key')settle(g.n,g.lost?g.i:null);else w=='desk'?save():commit()}}
+addEventListener('pointerup',done);addEventListener('pointercancel',e=>{link=null;done(e);wires()});
+
+// The menu for new nodes. It opens where the node will stand, connected if a wire was dropped there.
+const items=[['Noise',Object.entries(kinds).map(([k,t])=>[t,'noise',{kind:k,...opening(k),...(grows(k)?{scale:3000}:{})}])],['Change one noise',Object.entries(one).map(([k,t])=>[t[0],'one',{how:k,by:t[3]??0,to:t[4]??0}])],['Combine two',[...Object.entries(two).map(([k,t])=>[t,'two',{how:k}]),['Bend one by the other','bend',{}],['Grow peaks where the other is high','grow',{}]]],['Color',[['Gradient (color by height)','tint',{}]]],['Look at it',[['Shading','shade',{}],['3D box','box',{}]]],['Control',[['Slider for several sliders','dial',{}]]],['Explain',[['Text','text',{}]]]];
+let spot=null;
+function menu(x,y,from=null){spot={at:here(x,y),from};const m=$('menu');m.innerHTML='<button class="shut">Close</button>'+items.map(([t,l],a)=>from&&(l[0][1]=='text'||(l[0][1]=='dial')!=(typeof from.i=='string')||from.i==null&&!a||from.i!=null&&l[0][1]=='shade')?'':`<b>${t}</b>`+l.map((v,b)=>`<button data-m="${a},${b}">${esc(v[0])}</button>`).join('')).join('');m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
+const shut=()=>{$('menu').hidden=true};
+$('menu').onclick=e=>{if(e.target.className=='shut')return shut();const d=e.target.dataset.m;if(!d)return;const[a,b]=d.split(',').map(Number),[,type,p]=items[a][1][b],f=spot.from,n=node(type,Math.round(spot.at[0]-(f&&f.i!=null?264:0)),Math.round(spot.at[1]-40),copy(p));
+  if(type=='noise'&&p.kind!='today')n.p.seed=Math.floor(Math.random()*1000);state.nodes.push(n);sel=n.id;if(f){if(f.i==null)n.in[0]=f.id;else plug(byId(f.id),f.i,n.id)}
+  // Shading comes last. Without a wire of its own it shows what leads to the final noise.
+  const beside=/shade|box|tint/.test(type)&&!f;if(beside){const o=final();n.in[0]=o.in[0];n.x=o.x+500;n.y=o.y;for(const m of state.nodes)if(m!=n&&/shade|box|tint/.test(m.type)&&m.x==n.x)n.y=Math.max(n.y,m.y+(document.querySelector(`.node[data-id="${m.id}"]`)?.offsetHeight??700)+40)}shut();changed();if(beside)fit();if(type=='text')$('text-'+n.id).focus()};
+// A phone has no Escape key, and the menu can cover all of the canvas.
+addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,#add'))shut();if(!e.target.closest('#bar,#more'))bar(false)});
+// Every command is in one menu. It stays open for undo and redo, which are often used several times.
+const bar=on=>{$('bar').hidden=!on;$('more').setAttribute('aria-expanded',on)};
+$('more').onclick=()=>{shut();bar($('bar').hidden)};$('bar').addEventListener('click',e=>{if(e.target.closest('button:not(.half)'))bar(false)});
+$('add').onclick=()=>{if(!$('menu').hidden)return shut();const r=desk.getBoundingClientRect();menu(r.left+r.width/2-150,r.top+30)};
+// A phone reports a finger that rests for a moment as a right-click, for example on a slider before it moves. Only the empty canvas opens the menu.
+desk.addEventListener('contextmenu',e=>{if(e.target.closest('textarea,input[type=number]'))return;e.preventDefault();if(picking||e.target.closest('.node,path')||fingers.size>1)return;fingers.clear();grab=null;desk.classList.remove('pull');menu(e.clientX,e.clientY)});
+desk.addEventListener('dblclick',e=>{if(!picking&&!e.target.closest('.node,path'))menu(e.clientX,e.clientY)});
+
+const owner=t=>byId(t.closest('.node').dataset.id);
+const remove=n=>{if(!n||n.type=='out')return;for(const[m,k]of n.type=='dial'?ledBy(n):[])delete m.led[k];state.nodes=state.nodes.filter(m=>m!=n);
+  // What led to it now leads to where it led, so that the chain stays whole.
+  for(const m of state.nodes)m.in=m.in.map(i=>i==n.id?n.in[0]??null:i);sel=null;changed()};
+desk.addEventListener('click',e=>{const t=e.target;if(t.classList.contains('hit')){plug(byId(t.dataset.to),which(t),null);changed();return}
+  if(e.detail==0&&t.classList.contains('dot')){const l={id:owner(t).id,i:which(t)};if(wait){const w=wait;wait=null;join(w,l)}else wait=l;mark();return}
+  const b=t.closest('button'),a=b?.dataset.a;if(b?.closest('.store')){const q=owner(b),{use,lose}=b.dataset;if(use!=null){q.p.keys=copy(gradients[use]);chosen.delete(q.id);commit()}else{lose!=null?gradients.splice(lose,1):gradients.push(copy(q.p.keys));keep()}show();return}
+  if(b?.dataset.drop!=null){settle(owner(b),pickKey(owner(b)));return}if(b?.dataset.play!=null){play(owner(b));return}if(b?.dataset.flip!=null){const q=owner(b).p;q.flip=!q.flip;changed();return}if(b?.dataset.pin!=null){pin(owner(b).id,+b.dataset.pin);return}if(!a)return;const n=owner(t);if(a=='out')remove(n);else{const c=copy(n);c.id=next++;c.x+=30;c.y+=30;state.nodes.push(c);sel=c.id;changed()}});
+desk.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.text!=null){owner(t).p.text=t.value;grow(t);return}if(d.hue!=null){const q=owner(t);q.p.keys[pickKey(q)][1]=t.value;refresh(q);return}if(!d.k)return;let v=+t.value;if(d.log){const[a,b]=d.log.split(',').map(Number);v=Math.round(a*(b/a)**(v/1000))}const n=owner(t);if(n.type=='dial')put(n,d.k,v);else{n.p[d.k]=v;t.nextElementSibling.value=+v.toPrecision(6)}ask()});
+desk.addEventListener('change',e=>{const t=e.target,d=t.dataset,n=owner(t);
+  if(d.text!=null||d.hue!=null)commit();
+  else if(d.at!=null){if(t.value!==''&&isFinite(+t.value))n.p.keys[pickKey(n)][0]=Math.min(1,Math.max(0,t.value/100));settle(n)}
+  else if(d.k){commit();if(d.k=='octaves'||n.type=='dial')show()}
+  else if(d.n){let v=+t.value;if(t.value===''||!isFinite(v)){show();return}put(n,d.n,fitting(d.n,v));changed()}
+  else if(d.res!=null){n.res=+t.value;changed()}
+  else if(d.s){const was=n.p.kind;n.p[d.s]=t.value;if(n.type=='one'||t.value=='today'||was!=n.p.kind&&special(was)!=special(n.p.kind))delete n.led;if(was!=n.p.kind&&lined(n.p.kind))Object.assign(n.p,opening(n.p.kind));if(was!=n.p.kind&&lined(was)&&n.led){delete n.led.fade;delete n.led.reach}if(was!=n.p.kind&&special(n.p.kind)&&special(was)!=special(n.p.kind))n.p={...n.p,...opening(n.p.kind)};if(n.type=='one'){n.p.by=one[t.value][3]??0;n.p.to=one[t.value][4]??0}
+    // Today's land is mostly plain, so it opens at the mountains of seed 777.
+    if(t.value=='today')Object.assign(n.p,{seed:777,ox:3000,oy:1750});changed()}});
+addEventListener('keydown',e=>{if(/^(textarea|number|text)$/.test(e.target.type)||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();
+  if(e.key=='Escape'){if(full!=null)widen(null);shut();bar(false);wait=null;mark();if(picking)pickMany(false)}
+  const mark_=document.activeElement?.closest?.('.key');if((e.key=='Delete'||e.key=='Backspace')&&mark_){e.preventDefault();const q=owner(mark_);if(q.p.keys.length>1)settle(q,+mark_.dataset.key);return}
+  if((e.key=='Delete'||e.key=='Backspace')&&sel){e.preventDefault();remove(byId(sel))}
+  if(!(e.ctrlKey||e.metaKey))return;if(k=='c'&&(picked.size||sel)){e.preventDefault();lift(picked.size?picked:new Set([sel]))}else if(k=='v'&&board.length){e.preventDefault();drop()}else if(k=='z'&&!e.shiftKey){e.preventDefault();travel(past,future)}else if(k=='y'||k=='z'){e.preventDefault();travel(future,past)}});
+$('undo').onclick=()=>travel(past,future);$('redo').onclick=()=>travel(future,past);$('fit').onclick=fit;
+$('pick').onclick=()=>pickMany(true);$('stop').onclick=()=>pickMany(false);$('lift').onclick=()=>lift(picked);$('drop').onclick=$('paste').onclick=drop;
+// Only the final noise stays, because every noise needs it.
+$('clear').onclick=()=>{picked.clear();const f=final();f.in=[null];state.nodes=[f];state.pins=state.pins.map(i=>i==f.id?i:null);sel=null;wait=null;changed();fit()};
+
+// Greyscale with 16 bits, so that heights do not turn into steps.
+async function png(a,n,lo,hi){
+  const table=Uint32Array.from({length:256},(_,c)=>{for(let k=0;k<8;k++)c=c&1?0xedb88320^c>>>1:c>>>1;return c});
+  const crc=b=>{let c=~0;for(const v of b)c=table[(c^v)&255]^c>>>8;return~c>>>0};
+  const part=(type,d)=>{const b=new Uint8Array(d.length+12),v=new DataView(b.buffer);v.setUint32(0,d.length);for(let i=0;i<4;i++)b[4+i]=type.charCodeAt(i);b.set(d,8);v.setUint32(d.length+8,crc(b.subarray(4,d.length+8)));return b};
+  const raw=new Uint8Array(n*(2*n+1));let p=0;for(let j=0;j<n;j++){raw[p++]=0;for(let i=0;i<n;i++){const v=Math.round(Math.min(1,Math.max(0,(a[j*n+i]-lo)/((hi-lo)||1)))*65535);raw[p++]=v>>8;raw[p++]=v&255}}
+  const z=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()),h=new Uint8Array(13),v=new DataView(h.buffer);v.setUint32(0,n);v.setUint32(4,n);h[8]=16;
+  return new Blob([new Uint8Array([137,80,78,71,13,10,26,10]),part('IHDR',h),part('IDAT',z),part('IEND',new Uint8Array())],{type:'image/png'})}
+// Inside claude.ai the viewer saves files. Opened from disk, the browser does.
+let store=null,saves=0;const saver=crew(got(true));const hosted=!!window.claude?.use;
+if(hosted){$('png').hidden=true;window.claude.use('downloads').then(d=>{store=d;$('png').hidden=!d}).catch(()=>{})}
+// The file that NoiseGraph.cs in Transport.World reads. FORMAT.md describes it.
+const asFile=()=>JSON.stringify({format:'noise-graph',version:1,...state},null,1);
+async function give(name,blob){if(hosted){if(!store)throw Error();await store.save({filename:name,data:blob});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+const fileName=()=>state.name.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'noise';
+$('name').oninput=e=>{state.name=e.target.value};$('name').onchange=commit;
+$('keep').onclick=async()=>{try{await give(fileName()+'.noise.json',new Blob([asFile()],{type:'application/json'}));$('say').textContent='Saved as '+fileName()+'.noise.json'}catch{$('say').textContent='The file was not saved. “As text” has the same content to copy'}};
+$('open').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{take(await f.text())}catch(x){$('say').textContent='This file cannot be opened. '+x.message}};
+function take(text){state=clean(JSON.parse(text));sel=null;picked.clear();changed();fit()}
+// The examples. The first square shows the final noise.
+const stock=JSON.parse($('stock').textContent);
+$('list').innerHTML=stock.map((e,i)=>`<button data-e="${i}">${esc(e.name)}<span>${esc(e.about)}</span></button>`).join('');
+$('shelf').onclick=()=>$('examples').showModal();$('leave').onclick=()=>$('examples').close();
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=stock[+b.dataset.e];$('examples').close();take(JSON.stringify({...x,pins:x.pins??[x.nodes.find(n=>n.type=='out').id,null]}))};
+$('png').onclick=()=>{const f=final(),size=Math.max(1024,f.res);$('say').textContent=`Making a picture with ${size} × ${size} pixels…`;
+  const m={nodes:copy(drawn()),turn:'save'+ ++saves,sizes:{[f.id]:size}};saving={turn:m.turn,then:async a=>{try{const[l,h]=span(a),blob=await png(a,size,l,h),name=fileName()+'.png';
+    await give(name,blob);
+    $('say').textContent=`Saved. Black is ${short(l)} and white is ${short(h)}`}catch{$('say').textContent='The picture was not saved'}}};saver(m)};
+$('recipe').onclick=()=>{$('text').value=asFile();$('wrong').textContent='';$('box').showModal()};
+$('close').onclick=()=>$('box').close();
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('text').value);$('wrong').textContent='Copied'}catch{$('text').select();$('wrong').textContent='Press Ctrl+C to copy the selected text'}};
+$('load').onclick=()=>{try{take($('text').value);$('box').close()}catch(e){$('wrong').textContent='This text cannot be loaded. '+e.message}};
+
+const begin=d=>{restore(d);last=JSON.stringify(state);show();if(!framed)fit();save();ask()};
+window.claude?.hot?.snapshot?.(()=>({state,view}));
+if(window.claude?.hot?.ready)window.claude.hot.ready(begin);else begin(window.claude?.hot?.data);
+}
+</script></body></html>

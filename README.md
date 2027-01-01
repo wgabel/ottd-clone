@@ -535,6 +535,51 @@ The tear workshop is a development tool too. **No game has this land yet.** Star
 - The other controls work as in the mountain workshop. `N` goes to another range or crater. There is nothing to compare with.
 - The view goes up to 8 km from top to bottom. Trees appear below 1.6 km.
 
+### Try procedural detail
+
+The detail lab is a development tool. **No game has this land yet.** It shows simple land that gets more vertices and finer noise as you zoom in, from 512 m between vertices down to 3 cm. Start it with `Play.cmd --detail-lab`, or on any system with `godot --path src/Transport.Client.Godot res://DetailLab.tscn`. Add `-- --seed 777` to the second command for other land.
+
+- **Triangle size** is how wide a triangle may look on the screen in far views before it is divided. **Larger up close** lets it grow to 3 times that between views of 3,000 and 30 m, where textures carry the detail. **Coarser distance** gives fewer triangles to land behind the place you look at. **Finest** stops the division earlier. Far views never get as fine as that, so there it changes nothing below about 16 m. At 8 m it has the vertices of the land in games.
+- **Strength** sets how high the land is, from 10 to 300%.
+- **Fine noise** changes only the layers that are finer than 8 m.
+- Every trick has a checkbox, so that you can see what it does. The first six are for close views, the next six for the shape of the land, then four for other land, three for snow and three for the light:
+
+| Checkbox | What it adds | Best seen from |
+| --- | --- | --- |
+| Textures | The ground textures of the game. The next five need them | Anywhere |
+| Fine textures | A small copy of every texture, 3.5 m wide, that fades in when the first one gets blurry | 10 to 40 m |
+| Hide repeats | Every texture is taken from several shifted places, so that no pattern repeats | 100 to 600 m |
+| Height blending | Where two textures meet, the higher spots win | 20 to 80 m |
+| Side projection | Textures lie on cliffs from the side and do not stretch | 20 to 80 m |
+| Real heights | The heights in the textures move the vertices. They replace noise finer than 0.5 m | 10 to 20 m |
+| Bent land | Other noise moves the places where the noise is read, so that ridges wind | 1 to 8 km |
+| Sharp ridges | Noise is folded and gets crests | 1 to 8 km |
+| Worn slopes | Less detail where the land is steep already | 1 to 8 km |
+| Gullies | Grooves run down the slopes into larger ones, from 500 to 16 m apart. They begin below the ridges and never cut one. **Gully depth** makes them deeper or flatter | 300 m to 5 km |
+| Valley floors | The lowest places are filled and smooth | 1 to 5 km |
+| Large mountains | A few great mountains with quiet land between them | 3 to 8 km |
+| Ridges from the noise lab | Other land: the example **Ridges with detail at every zoom** of the [noise node lab](#try-noise-nodes), with cell noise from 1,605 to 1.5 m wide. The six shapes above change nothing in it | Anywhere |
+| Folded ridges | **Folded ridges** of the noise node lab instead of those ridges: winding lines that branch 11 times, from 3,000 m down to about 3 m. Needs the first box. Starts switched off | 300 m to 8 km |
+| Branching ridges | **Branching ridges** of the noise node lab with a **Main ridge drop** of 0.5, **Uneven branches** at 0.5 and **More drop per level** at 1.25, where every branch looks for the ridge that it grows from. A tile with fine shading takes a worker about 8 ms, because tiles close together share blocks of land. They take up to about 400 MB, and the graphics card does not help. Needs the first box and replaces folded ridges. Starts switched off | 300 m to 8 km |
+| Colors by height | The gradient that is in the file of this land, from the lowest place of the map in the noise lab to the highest. The ground textures only make it lighter and darker. Without it, slopes decide the color | Anywhere |
+| Snow | White on land that is high enough and not too steep. **Snow line** says where it begins and **Steepest snow** where it ends. **Soft edge** sets how slowly it thins out before that. The gradient keeps its last color before white, so that all white is snow | 300 m to 6 km |
+| Snow in hollows | Gullies keep snow on land that is up to 20 degrees steeper, and crests lose it on land that is as much flatter. It looks a few pixels around every spot, so patches get finer as you come closer. Needs **Fine shading** | 300 m to 6 km |
+| Dark rock | Above the snow line, land without snow is nearly black | 300 m to 6 km |
+| Fine shading | Light follows folds up to 4 times finer than the triangles, and rock patterns fade from afar so that the folds show. Every tile takes about ten times as long, unless the graphics card does it | 100 m to 6 km |
+| On the graphics card | The graphics card works out fine shading for the ridges from the noise lab and folded ridges. It needs Forward+. The processor does it for other land, for noises with nodes that the card does not know yet, and with OpenGL | Anywhere |
+| Sharp folds | Light takes the exact slope at every spot instead of the mean over a short distance, so folds are crisper. Only on the graphics card | 100 m to 2 km |
+
+New land opens at its highest mountain. The ridges from the noise lab lie as they do there with the first seed, and every further seed looks 20 km further. They are in `src/Transport.Client.Godot/noise/ridges.json` and the others in `folded.json` and `branching.json` beside it, files that the noise lab can open. The first **Gradient** node gives the colors. Far tiles leave out branches that they could not show.
+
+- **Triangles** and **Color by level** show how the land is divided. **Slide** lets new vertices begin on the old surface. Switch it off to see them jump.
+- **Freeze detail** keeps the present tiles, so that you can look at them from elsewhere.
+- The last line says how far the picture lies above or below land with a corner every 8 m, which is what the rules of the game read.
+- The wheel zooms, dragging moves the view and the middle or right button turns it.
+
+![The detail lab from 3,000, 1,000, 300 and 10 m](docs/detail-lab.jpg)
+
+`-- --pictures FOLDER` draws it from six heights into PNG files and stops. Add `--heights 40,10` for other heights and `--without lift,bent` to switch tricks off. Their names are in `DetailTricks.cs`. `--folded` and `--branching` start with those ridges. `--depth 1.5` sets the depth of gullies. `--same-size` and `--even-distance` switch off larger triangles up close and coarser ones far away.
+
 ### Design a model
 
 The models concept tool is a development tool for finding the form of a model quickly. Its models are concepts to be finished in Blender. Games never read them. Start it with `Play.cmd --models-concept-tool`, or on any system with `godot --path src/Transport.Client.Godot res://ModelsConceptTool.tscn`. It opens without a world.
@@ -609,6 +654,35 @@ godot --path src/Transport.Client.Godot res://ModelsConceptTool.tscn -- --design
 ```
 
 Use full paths for both files. Agents build whole models this way with [the skill for the models concept tool](.agents/skills/transport-models-concept-tool/SKILL.md). Numbers have the names and ranges of the sliders in `Concept.cs`, everything left out has its usual value, and `Unit` is the side of the initial cube in metres. Each layer needs its own `Id`.
+
+### Try noise nodes
+
+The noise node lab is a development tool for greyscale height maps. **The game never reads it.** Open `tools/noise-lab/index.html` in a browser, or https://wgabel.github.io/ottd-clone/, which has the version on `main` once GitHub Pages is switched on with **GitHub Actions** as its source. It keeps your work in that browser. **The button at the top left opens the menu** with all commands.
+
+1. **Add node**, or double-click or right-click the empty canvas, and choose a noise: Perlin as in our land, simplex, value, cells, cell edges, cell corners, cell sides, branching ridges, folded ridges, a Julia fractal or today's land of the [detail lab](#try-procedural-detail). Its sliders are scale, octaves, persistence, lacunarity, seed and the **offset**, which says how many metres to the east and south the picture looks. **Drag its preview** to change the offset by hand.
+   **Cell corners** are 0 on straight lines from every corner of a cell to its middle. **Cell sides** are the same with lines from the middle of every side, at a right angle to it. **Length** says how far they reach, and **Lowest** of them and **Cell edges** shows both. Both fit **Cells** and **Cell edges** with the same scale, seed and offset. **Fade** lets the lines fade towards the middle. With one octave, **Smooth step** from 0.1 to 0 turns them into white lines.
+   **Branching ridges** are winding main lines that stay high, with branches that wind in the same way, get lower and branch again. **Branch levels** says how often they split, **Meander** how much they wind, **Drop** how fast branches lose height and **More drop per level** how much faster each smaller generation falls. **Side slope** is how steep the land falls beside a line, and **Roundness** makes main lines round. **Main ridge drop** lets main lines get lower on the way from their summit, so that ridges climb and meet there. They fall quickly at first and less further away. At 0 they stay level, and at 1 they have half the height after one **Scale**. It also leaves more flat land between mountains. **Uneven branches** lets chance change where branches grow and how they lean, fall and wind. At 0 slopes look like feathers. Inverted, they are valleys. This noise is slower than the others.
+   **Folded ridges** have the same sliders except for **Main ridge drop** and **Uneven branches**, and a similar look. They are much faster for small parts of the map, as the game would need them, but slower for pictures of 2,048 pixels. They fold the map again and again instead of looking for the nearest line. Main ridges keep roughly one direction. Change the kind of a node to compare both.
+   **Julia fractal** is a pure fractal with no chance in it: z = z² + c, repeated. The two sliders for **C** change its whole shape, from winding lines to spirals and islands. **Scale** is about the width of the figure. There is only one figure on the map. The [detail lab](#try-procedural-detail) shows folded and branching ridges in 3D. `NoiseGraph.cs` cannot read the Julia fractal yet.
+2. Drag from a round dot to another one to connect two nodes, or click one and then the other. Drop the wire on the empty canvas to add a node there. Click a wire to remove it.
+3. **Operations** change one noise: **Normalize**, which stretches it so that its lowest value is 0 and its highest 1, ABS, invert, multiply by a number, add a number, power, **Cut below**, which gives everything lower than one value another value, **Smooth step**, which rises softly from 0 to 1 between two values, or **Lowest share**, which makes the lowest part of the map level at 0, as lakes do. Square root, sine, cosine, tangent, arcsine, arctangent, exponential, dividing a number by the noise, rounding down to steps and remainder are there too.
+4. **Combine** joins two: add, subtract, multiply, keep the higher or lower one, difference, mix, divide, power, remainder, length or angle. **Bend** reads the first noise at places that the second one moves. Its **Straight parts** keep lines straight for about so many metres, with a corner in between, and 0 bends them smoothly. The noise stays in its place as a whole. **Grow** makes the mountains of the first noise higher where the second one is high. **Strength** 1 makes the highest peak twice as high, **Peaks only** leaves the growth to ridges and peaks, and growth begins **From** one height of the second noise and is **Full at** another. Both noises are measured from their lowest place, 0, to their highest, 1.
+5. **Shading** shows a noise as land lit from one of eight sides. It goes beside the final noise and shows the same noise until you connect another one. Its slider says how high 1 is, and **Invert heights** turns mountains into valleys in that picture only.
+   **3D box** cuts a square out of the noise and shows it as a solid block with the same light. Set how wide it is and where it lies, and drag the picture to turn it. Pin it to zoom in with the wheel or two fingers: it then cuts out a smaller block with finer detail. The right mouse button or two fingers move that block. Shift and drag with the mouse on a pinned box changes its offset, which moves it over the map without zooming in. **Play** moves the box over the noise in the direction and at the speed you choose, and **Stop** keeps the place it has reached. While it plays, it uses up to 512 pixels. Zoom into the pinned box to follow a smaller block.
+   The button with four corners above a pinned picture shows it in **full screen**. **Close**, Escape or the back button of a phone ends that.
+   **Gradient** colors a noise by height, from its lowest place on the left to its highest on the right. Click the bar to add a color, up to 16. Drag a marker to move it, or far away from the bar to remove it. **New** keeps the colors as a preset in this browser. The heights pass through unchanged, and **Shading** or a **3D box** connected directly to it shows the same colors.
+6. **Slider for several sliders** is a node that sets sliders of other nodes together. Connect it to the small dots at the left of any sliders. It starts with the value and the range of the first one, and the others follow. Click its dashed wire to set a slider by hand again.
+7. What leads to **Final noise** is the result. Black is always its lowest and white its highest value.
+
+- **Pin 1** and **pin 2** at the top right of a node show its output in the inspector at the right, whatever part of the canvas you look at. A pinned node has an outline in the color of its square. Click the pin again to take it away. **Hide pins** closes the inspector, which leaves more room on a phone, and pinning a node opens it again. **Zoom in on a pinned picture** with the wheel or two fingers, up to 64 times, and drag to move it. The lab works out the part you see again, so it stays sharp. No node changes, and black and white keep their values. On a computer, **drag the line at the left of the inspector** to make the pictures larger or smaller, and double-click it for the normal width.
+- The list below a preview sets the **resolution** of that output, from 256 to 2,048 pixels a side. It holds for the node and for the inspector. While you drag a slider, pictures are coarse. Zoom in on a node to see its pixels.
+- Drag the empty canvas to move it and use the wheel to zoom. **Show all** brings every node into view. `Ctrl+Z` and `Ctrl+Y` undo and redo, and `Delete` deletes the selected node. **Clear all** in the menu removes every node except the final noise, and undo brings them back.
+- **Select nodes** in the menu picks several nodes at once. Tap nodes, or drag around them from an empty place. A tap on a picked node lets it go, and dragging one moves all of them. **Copy** and **Paste** in the bar at the top make new nodes with the same settings, on free space and already selected. **Done** or Escape ends it, and then you can connect them. Wires between the copied nodes are kept, those of sliders too, and all wires to other nodes are cut. Copied nodes stay until you reload the page, so you can also paste them after opening another noise or example. The final noise is never copied. On a computer, hold `Shift` to select at any time, and use `Ctrl+C` and `Ctrl+V`.
+- **Examples** opens a list: lines of even width, terraces, contour lines, waves, lone peaks, sharp folds, the direction of slopes, winding lines with ponds, mountains with pointed summits, ridges with detail at every zoom, ridges with gullies and planes, ridges with valleys made from the same ridges upside down, branching ridges and valleys, and the land of the game rebuilt with nodes, where 1 is 1,000 m. Texts beside the nodes explain them. An example replaces what is on the canvas, and **Undo** brings that back. The rebuilt land has the same parts and similar heights as the game, but not the same map: volcanoes, old mountains, ravines of the plain, crater rims and ravines that follow the slope are missing.
+- **Text** in the menu for new nodes adds a text to explain your own nodes. Drag it by its top. It is saved with the noise.
+- Point at any picture to see the value of that place beside the pointer.
+- **Save noise** writes a file with all nodes and wires, and **Open** brings it back. **As text** shows the same content to copy or paste. [Its format](tools/noise-lab/FORMAT.md) can be read by `NoiseGraph.cs` in Transport.World, which gives the value at any place. No game uses one yet.
+- **Save PNG** saves the final noise in its resolution, but at least 1024 x 1024 pixels, with 16 bits of grey.
 
 ### Draw linework
 
