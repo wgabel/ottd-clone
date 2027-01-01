@@ -1,3 +1,7 @@
+using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+
 namespace Transport.World;
 
 // Ridges that branch, and branches that branch again. Main lines join the points of a wide, uneven grid and stay high. Every point of each finer
@@ -17,43 +21,61 @@ public sealed class BranchingRidges(FoldedShape shape)
     // high reach further, which clients must hide where tiles meet.
     private const int Longest = 3, Seen = 3;
     private const double Winding = 1.2;
-    // A part of the map gets no branches narrower than this share of it, because that would take all memory.
+    // A part of the map that is asked for at once gets no branches narrower than this share of it, because they could not be seen.
     private const int Most = 200;
-    // Single places are worked out from the lines of a square that is so many metres wide, which are kept for the next ones.
-    private const double Patch = 100;
-    private const int Kept = 4;
-    private readonly record struct Spot(long X, long Y, double Finest);
-    private volatile (Spot Spot, Lines Lines)[] kept = [];
-
-    public double At(double x, double y, double finest, double fine, double strength)
+    // Places that lie close together share a block, which is so many times as wide as its narrowest branches. So many of the last ones are kept.
+    private const int Wide = 48, Kept = 120;
+    private readonly record struct Key(int Shown, double Scale, long X, long Y);
+    private sealed class Entry(Func<Block> make)
     {
-        double all = At(x, y, finest), low = Stronger(finest, fine, strength) ? At(x, y, fine) : all;
-        return low + (all - low) * strength;
+        public readonly Lazy<Block> Block = new(make);
+        public long Used;
     }
+    private readonly ConcurrentDictionary<Key, Entry> blocks = new();
+    private long uses;
 
-    private double At(double x, double y, double finest)
-    {
-        var spot = new Spot((long)Math.Floor(x / Patch), (long)Math.Floor(y / Patch), finest);
-        var known = Array.Find(kept, k => k.Spot == spot).Lines;
-        if (known == null)
-        {
-            known = new(shape, spot.X * Patch, spot.Y * Patch, Patch, Patch, finest);
-            kept = [(spot, known), .. kept.Take(Kept - 1)];
-        }
-        return known.At(x, y);
-    }
+    public double At(double x, double y, double finest, double fine, double strength) => All([x], [y], finest, fine, strength)[0];
 
     public double[] All(double[] x, double[] y, double finest, double fine, double strength)
     {
         if (x.Length == 0) return [];
-        double left = x.Min(), low = y.Min(), wide = x.Max() - left, deep = y.Max() - low;
-        var all = Land(finest);
+        finest = Math.Max(finest, Math.Max(x.Max() - x.Min(), y.Max() - y.Min()) / Most);
+        var all = Land(x, y, finest);
         if (!Stronger(finest, fine, strength)) return all;
-        var coarse = Land(fine);
+        var coarse = Land(x, y, fine);
         for (int k = 0; k < all.Length; k++) all[k] = coarse[k] + (all[k] - coarse[k]) * strength;
         return all;
+    }
 
-        double[] Land(double to) => new Lines(shape, left, low, wide, deep, to).All(x, y);
+    private double[] Land(double[] x, double[] y, double finest)
+    {
+        // Main ridges closer together could not be seen.
+        double scale = Math.Max(shape.Scale, finest / 2);
+        int shown = 1;
+        while (shown < shape.Levels && scale * Math.Pow(FoldedRidges.Finer, -shown) >= finest) shown++;
+        // Everything in a block is in scales and counted from its corner.
+        double wide = Wide * Math.Pow(FoldedRidges.Finer, 1 - shown);
+        var found = new double[x.Length];
+        Key last = default;
+        Block? block = null;
+        for (int k = 0; k < found.Length; k++)
+        {
+            double a = x[k] / scale, b = y[k] / scale;
+            var key = new Key(shown, scale, (long)Math.Floor(a / wide), (long)Math.Floor(b / wide));
+            if (block == null || key != last) (last, block) = (key, Find(key, wide));
+            found[k] = block.At(a - key.X * wide, b - key.Y * wide);
+        }
+        return found;
+    }
+
+    private Block Find(Key key, double wide)
+    {
+        var entry = blocks.GetOrAdd(key, k => new(() => new(new Lines(shape, k.X * wide, k.Y * wide, wide, k.Shown), wide, shape.Side)));
+        entry.Used = Interlocked.Increment(ref uses);
+        var block = entry.Block.Value;
+        if (blocks.Count > Kept)
+            foreach (var (old, _) in blocks.ToArray().OrderBy(b => b.Value.Used).Take(Kept / 8)) blocks.TryRemove(old, out _);
+        return block;
     }
 
     // Branches narrower than fine can be stronger or weaker. The land without them is needed then.
@@ -76,20 +98,19 @@ public sealed class BranchingRidges(FoldedShape shape)
     private sealed class Lines
     {
         private readonly FoldedShape shape;
-        private readonly double scale, left, low, wide, deep, side, shortest;
+        private readonly double left, low, wide, side, shortest;
         private readonly double[] pathX = new double[65], pathY = new double[65];
         private Piece[] pieces = new Piece[4096];
         private int count;
 
-        public Lines(FoldedShape shape, double left, double low, double wide, double deep, double finest)
+        public ReadOnlySpan<Piece> Pieces => pieces.AsSpan(0, count);
+
+        public Lines(FoldedShape shape, double left, double low, double wide, int shown)
         {
-            finest = Math.Max(finest, Math.Max(wide, deep) / Most);
             (this.shape, side) = (shape, shape.Side);
-            // Main ridges closer together could not be seen.
-            scale = Math.Max(shape.Scale, finest / 2);
-            (this.left, this.low, this.wide, this.deep, shortest) = (left / scale, low / scale, wide / scale, deep / scale, finest / 4 / scale);
-            int shown = 1;
-            while (shown < shape.Levels && scale * Math.Pow(FoldedRidges.Finer, -shown) >= finest) shown++;
+            (this.left, this.low, this.wide) = (left, low, wide);
+            // Pieces of lines that are much shorter than the narrowest branches would not show. If nothing finer exists, they are shorter still.
+            shortest = Math.Pow(FoldedRidges.Finer, 1 - shown) / (shown < shape.Levels ? 4 : 64);
             // Parents can lie outside, and theirs even further.
             var halo = new double[shown];
             double all = 0;
@@ -113,7 +134,7 @@ public sealed class BranchingRidges(FoldedShape shape)
         private void Main(double halo)
         {
             uint key = Noise.Mix(shape.Seed);
-            int right = (int)Math.Ceiling(left + wide + halo), up = (int)Math.Ceiling(low + deep + halo);
+            int right = (int)Math.Ceiling(left + wide + halo), up = (int)Math.Ceiling(low + wide + halo);
             for (int j = (int)Math.Floor(low - halo); j <= up; j++)
                 for (int i = (int)Math.Floor(left - halo); i <= right; i++)
                 {
@@ -177,17 +198,6 @@ public sealed class BranchingRidges(FoldedShape shape)
             double High(int i) => (from + (to - from) * i / m) / (1 + shape.Summit * (away + further * i / m));
         }
 
-        public double At(double x, double y)
-        {
-            (x, y) = (x / scale - left, y / scale - low);
-            double best = 0;
-            for (int i = 0; i < count; i++) best = Math.Max(best, pieces[i].Land(x, y, side));
-            return best;
-        }
-
-        public double[] All(double[] x, double[] y) =>
-            new Search(pieces.AsSpan(0, count).ToArray(), side, Array.ConvertAll(x, a => a / scale - left), Array.ConvertAll(y, b => b / scale - low)).Run();
-
         // The branches of one level, and all earlier pieces in squares as wide as the grid, so that only near ones are looked at.
         private sealed class Level
         {
@@ -201,7 +211,7 @@ public sealed class BranchingRidges(FoldedShape shape)
             {
                 (this.all, this.level, s) = (all, level, Math.Pow(FoldedRidges.Finer, -level));
                 (firstX, lastX) = ((int)Math.Floor((all.left - halo) / s), (int)Math.Ceiling((all.left + all.wide + halo) / s));
-                (firstY, lastY) = ((int)Math.Floor((all.low - halo) / s), (int)Math.Ceiling((all.low + all.deep + halo) / s));
+                (firstY, lastY) = ((int)Math.Floor((all.low - halo) / s), (int)Math.Ceiling((all.low + all.wide + halo) / s));
                 (cornerX, cornerY) = ((firstX - Reach) * s - all.left, (firstY - Reach) * s - all.low);
                 (columns, rows) = (lastX - firstX + 1 + 2 * Reach, lastY - firstY + 1 + 2 * Reach);
                 (from, high) = (new int[columns * rows + 1], new double[columns * rows]);
@@ -285,108 +295,190 @@ public sealed class BranchingRidges(FoldedShape shape)
         }
     }
 
-    // The land at many places. Which pieces can make it is narrowed down in halves, until a part holds only a few places. Land never changes faster than
-    // Bound says, so a piece that is too low in the middle of a part is too low everywhere in it. What is left gives the exact land. Ceiling is the
-    // highest that a piece reaches in a part. The best one comes first, so that most others need not be worked out at all.
-    private sealed class Search
+    // The land of a block. Which pieces can make it is narrowed down in halves, until a part is one of some squares. Land never changes faster than
+    // Bound says, so a piece that is too low in the middle of a part is too low everywhere in it. Ceiling is the highest that a piece reaches in a
+    // part. What is left gives the exact land.
+    private sealed class Block
     {
-        // So many places lie along a side of the smallest parts.
-        private const int Leaf = 3;
+        // So many squares lie along a side.
+        private const int Squares = 10;
         private readonly Piece[] pieces;
-        private readonly double[] x, y, bound, found;
-        private readonly double side, cell;
-        private readonly int columns, rows;
-        private readonly int[] from, list;
-        private (int Piece, double Ceiling)[] work;
+        private readonly double side, wide;
+        private readonly int[][] lists = new int[Squares * Squares][];
+        // Made when somebody asks for a place in them. Two workers may make the same one at once, which does no harm.
+        private readonly Patch?[] patches = new Patch?[Squares * Squares];
 
-        public Search(Piece[] pieces, double side, double[] x, double[] y)
+        public Block(Lines lines, double across, double side)
         {
-            (this.pieces, this.side, this.x, this.y, found) = (pieces, side, x, y, new double[x.Length]);
-            bound = Array.ConvertAll(pieces, p =>
-            {
-                double along = Math.Abs(p.Rise) / Math.Sqrt(p.Square) * (1 + 3 * side * p.Wide);
-                return Math.Sqrt(side * side + along * along);
-            });
-            double wide = x.Max(), deep = y.Max();
-            cell = Math.Max(Leaf * Math.Sqrt(wide * deep / x.Length), Math.Max(Math.Max(wide, deep) / 1000, 1e-9));
-            (columns, rows) = ((int)(wide / cell) + 1, (int)(deep / cell) + 1);
-            (from, list) = (new int[columns * rows + 1], new int[x.Length]);
-            int[] own = new int[x.Length];
-            for (int k = 0; k < own.Length; k++)
-                from[(own[k] = Math.Clamp((int)(y[k] / cell), 0, rows - 1) * columns + Math.Clamp((int)(x[k] / cell), 0, columns - 1)) + 1]++;
-            for (int k = 1; k < from.Length; k++) from[k] += from[k - 1];
-            int[] next = [.. from];
-            for (int k = 0; k < own.Length; k++) list[next[own[k]]++] = k;
-            work = new (int, double)[pieces.Length * 3 + 64];
+            (this.side, wide) = (side, across / Squares);
+            new Narrowing(this, lines.Pieces).Part(0, 0, Squares, Squares);
+            // Only pieces that some square needs stay.
+            int[] place = new int[lines.Pieces.Length];
+            var used = new List<Piece>();
+            foreach (int[] list in lists)
+                for (int k = 0; k < list.Length; k++)
+                {
+                    if (place[list[k]] == 0)
+                    {
+                        used.Add(lines.Pieces[list[k]]);
+                        place[list[k]] = used.Count;
+                    }
+                    list[k] = place[list[k]] - 1;
+                }
+            pieces = [.. used];
         }
 
-        public double[] Run()
+        public double At(double x, double y)
         {
-            for (int i = 0; i < pieces.Length; i++) work[i] = (i, double.MaxValue);
-            Part(0, 0, columns, rows, 0, pieces.Length);
-            return found;
+            int a = Math.Clamp((int)(x / wide), 0, Squares - 1), b = Math.Clamp((int)(y / wide), 0, Squares - 1), at = b * Squares + a;
+            double middleX = (a + 0.5) * wide, middleY = (b + 0.5) * wide;
+            var patch = Volatile.Read(ref patches[at]);
+            if (patch == null) Volatile.Write(ref patches[at], patch = new(pieces, lists[at], side, middleX, middleY, wide));
+            return patch.At((float)(x - middleX), (float)(y - middleY));
         }
 
-        private void Part(int a, int b, int wide, int deep, int start, int end)
+        private ref struct Narrowing
         {
-            int last = Narrow((a + wide / 2.0) * cell, (b + deep / 2.0) * cell, Math.Sqrt((double)wide * wide + deep * deep) / 2 * cell * 1.000001, start, end);
-            if (last - end < Leaf || wide * deep == 1)
+            private readonly Block block;
+            private readonly ReadOnlySpan<Piece> pieces;
+            private (int Piece, double Ceiling)[] work;
+
+            public Narrowing(Block block, ReadOnlySpan<Piece> pieces)
             {
-                // From the highest ceiling down, after the best one.
-                if (last > end + 2) work.AsSpan(end + 1, last - end - 1).Sort((p, q) => q.Ceiling.CompareTo(p.Ceiling));
-                for (int v = b; v < b + deep; v++)
-                    for (int k = from[v * columns + a]; k < from[v * columns + a + wide]; k++) found[list[k]] = Highest(x[list[k]], y[list[k]], end, last);
+                (this.block, work) = (block, new (int, double)[pieces.Length * 3 + 64]);
+                this.pieces = pieces;
+                for (int i = 0; i < pieces.Length; i++) work[i] = (i, double.MaxValue);
             }
-            else if (wide > deep)
+
+            public void Part(int a, int b, int across, int deep) => Part(a, b, across, deep, 0, pieces.Length);
+
+            private void Part(int a, int b, int across, int deep, int start, int end)
             {
-                int m = wide / 2;
-                Part(a, b, m, deep, end, last);
-                Part(a + m, b, wide - m, deep, end, last);
+                double wide = block.wide;
+                int last = Narrow((a + across / 2.0) * wide, (b + deep / 2.0) * wide,
+                    Math.Sqrt((double)across * across + deep * deep) / 2 * wide * 1.0001, start, end);
+                if (across * deep == 1)
+                {
+                    int[] list = block.lists[b * Squares + a] = new int[last - end];
+                    for (int k = 0; k < list.Length; k++) list[k] = work[end + k].Piece;
+                }
+                else if (across > deep)
+                {
+                    int m = across / 2;
+                    Part(a, b, m, deep, end, last);
+                    Part(a + m, b, across - m, deep, end, last);
+                }
+                else
+                {
+                    int m = deep / 2;
+                    Part(a, b, across, m, end, last);
+                    Part(a, b + m, across, deep - m, end, last);
+                }
             }
-            else
+
+            // Writes the pieces from start to end that can count within far of a place behind end. Gives the end of them.
+            private int Narrow(double x, double y, double far, int start, int end)
             {
-                int m = deep / 2;
-                Part(a, b, wide, m, end, last);
-                Part(a, b + m, wide, deep - m, end, last);
+                if (work.Length < end * 2 - start) Array.Resize(ref work, end * 3);
+                int stop = end;
+                double least = 0;
+                for (int k = start; k < end; k++)
+                {
+                    if (work[k].Ceiling <= least) continue;
+                    int i = work[k].Piece;
+                    double land = pieces[i].Land(x, y, block.side), change = Bound(pieces[i], block.side) * far;
+                    if (land + change <= least) continue;
+                    least = Math.Max(least, land - change);
+                    work[stop++] = (i, land + change);
+                }
+                int last = end;
+                for (int k = end; k < stop; k++) if (work[k].Ceiling > least) work[last++] = work[k];
+                return last;
             }
         }
+    }
 
-        // Writes the pieces from start to end that can count within far of a place behind end, the best one first. Gives the end of them.
-        private int Narrow(double x, double y, double far, int start, int end)
+    // How fast the land of a piece can change at most.
+    private static double Bound(in Piece piece, double side)
+    {
+        double along = piece.Rise * piece.Rise / piece.Square, round = 1 + 3 * side * piece.Wide;
+        return Math.Sqrt(side * side + along * round * round);
+    }
+
+    // A square of a block with the pieces that count in it, eight in a group, which are worked out at once. It is divided into cells. Each knows the
+    // groups that count there, with the highest that they reach first. Numbers are counted from the middle, so that short ones are exact enough.
+    private sealed class Patch
+    {
+        private const int Cells = 8, Numbers = 8;
+        private readonly Vector256<float>[] groups;
+        private readonly int[] ends = new int[Cells * Cells + 1];
+        private readonly (int Group, float Ceiling)[] counting;
+        private readonly float side, half, cell;
+
+        public Patch(Piece[] pieces, int[] list, double side, double x, double y, double wide)
         {
-            if (work.Length < end * 2 - start) Array.Resize(ref work, end * 3);
-            int stop = end, top = -1;
-            double least = 0, peak = double.MinValue;
-            for (int k = start; k < end; k++)
+            (this.side, half, cell) = ((float)side, (float)(wide / 2), (float)(wide / Cells));
+            int count = (list.Length + 7) / 8;
+            groups = new Vector256<float>[count * Numbers];
+            var bounds = new Vector256<float>[count];
+            Span<float> numbers = stackalloc float[Numbers * 8], bound = stackalloc float[8];
+            for (int g = 0; g < count; g++)
             {
-                if (work[k].Ceiling <= least) continue;
-                int i = work[k].Piece;
-                double land = pieces[i].Land(x, y, side), change = bound[i] * far;
-                if (land + change <= least) continue;
-                least = Math.Max(least, land - change);
-                if (land > peak) (peak, top) = (land, stop);
-                work[stop++] = (i, land + change);
+                for (int k = 0; k < 8; k++)
+                {
+                    // The last group is filled up with its last piece.
+                    ref readonly var p = ref pieces[list[Math.Min(g * 8 + k, list.Length - 1)]];
+                    (numbers[k], numbers[8 + k], numbers[16 + k], numbers[24 + k]) = ((float)(p.X - x), (float)(p.Y - y), (float)p.AlongX, (float)p.AlongY);
+                    (numbers[32 + k], numbers[40 + k], numbers[48 + k], numbers[56 + k]) = ((float)p.High, (float)p.Rise, (float)(1 / p.Square), (float)p.Wide);
+                    bound[k] = (float)Bound(p, side);
+                }
+                for (int n = 0; n < Numbers; n++) groups[g * Numbers + n] = Vector256.Create<float>(numbers[(n * 8)..]);
+                bounds[g] = Vector256.Create<float>(bound);
             }
-            int last = end;
-            for (int k = end; k < stop; k++)
+            var found = new List<(int, float)>(count * 8);
+            var ceilings = new float[count];
+            float far = cell * 0.7072f;
+            for (int c = 0; c < Cells * Cells; c++)
             {
-                if (work[k].Ceiling <= least) continue;
-                if (k == top) top = last;
-                work[last++] = work[k];
+                float middleX = (c % Cells + 0.5f) * cell - half, middleY = (c / Cells + 0.5f) * cell - half, least = 0;
+                for (int g = 0; g < count; g++)
+                {
+                    Vector256<float> land = Land(g, middleX, middleY), change = bounds[g] * far;
+                    least = Math.Max(least, Highest(land - change));
+                    ceilings[g] = Highest(land + change);
+                }
+                for (int g = 0; g < count; g++) if (ceilings[g] > least) found.Add((g, ceilings[g]));
+                ends[c + 1] = found.Count;
+                CollectionsMarshal.AsSpan(found)[ends[c]..].Sort((p, q) => q.Item2.CompareTo(p.Item2));
             }
-            if (top >= end && top < last) (work[top], work[end]) = (work[end], work[top]);
-            return last;
+            counting = [.. found];
         }
 
-        private double Highest(double x, double y, int start, int end)
+        public double At(float x, float y)
         {
-            double best = 0;
-            for (int w = start; w < end; w++)
-            {
-                if (work[w].Ceiling > best) best = Math.Max(best, pieces[work[w].Piece].Land(x, y, side));
-                else if (w > start) break;
-            }
+            int at = Math.Clamp((int)((y + half) / cell), 0, Cells - 1) * Cells + Math.Clamp((int)((x + half) / cell), 0, Cells - 1);
+            float best = 0;
+            for (int k = ends[at]; k < ends[at + 1] && counting[k].Ceiling > best; k++) best = Math.Max(best, Highest(Land(counting[k].Group, x, y)));
             return best;
+        }
+
+        // As Piece.Land.
+        private Vector256<float> Land(int group, float x, float y)
+        {
+            var n = groups.AsSpan(group * Numbers, Numbers);
+            Vector256<float> a = Vector256.Create(x) - n[0], b = Vector256.Create(y) - n[1],
+                t = Vector256.Min(Vector256<float>.One, Vector256.Max(Vector256<float>.Zero, (a * n[2] + b * n[3]) * n[6])), h = n[4] + n[5] * t,
+                w = n[7] * h * h * h;
+            a -= n[2] * t;
+            b -= n[3] * t;
+            return h - (Vector256.Sqrt(a * a + b * b + w * w) - w) * side;
+        }
+
+        private static float Highest(Vector256<float> v)
+        {
+            var half = Vector128.Max(v.GetLower(), v.GetUpper());
+            half = Vector128.Max(half, Vector128.Shuffle(half, Vector128.Create(2, 3, 0, 1)));
+            return Math.Max(half[0], half[1]);
         }
     }
 }

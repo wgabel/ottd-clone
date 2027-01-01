@@ -42,7 +42,7 @@ internal static class DetailTrick
         (DetailTricks.Folded, "Folded ridges",
             "Show folded ridges of the noise node lab instead: winding lines that branch again and again. Needs the first box"),
         (DetailTricks.Branching, "Branching ridges",
-            "Show branching ridges of the noise node lab instead: every branch looks for the ridge that it grows from. Slow. Needs the first box"),
+            "Show branching ridges of the noise node lab instead: every branch looks for the ridge that it grows from. Needs the first box"),
         (DetailTricks.Dyed, "Colors by height",
             "The gradient that came with this land. The ground textures then only make it lighter and darker. Without it, slopes decide the color")
     ];
