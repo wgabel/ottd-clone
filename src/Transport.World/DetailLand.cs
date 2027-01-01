@@ -104,6 +104,15 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
     // The height in metres with all layers up to a level.
     public double Height(double x, double y, int level) => high * Plain(x, y, level);
 
+    // The same for many places at once.
+    public double[] Heights(double[] x, double[] y, int level)
+    {
+        if (noise == null) return [.. x.Zip(y, (a, b) => Height(a, b, level))];
+        double wide = Wave * Spacing(Math.Min(level, last));
+        var all = noise.Graph.All(Array.ConvertAll(x, a => a - noise.MovedX), y, wide, Wave * Spacing(Rules), strength);
+        return Array.ConvertAll(all, v => high * (v * noise.High));
+    }
+
     private double Plain(double x, double y, int level)
     {
         if (noise != null) return Drawn(noise, strength, x, y, Math.Min(level, last));

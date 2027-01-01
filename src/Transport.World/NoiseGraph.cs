@@ -1,3 +1,4 @@
+using System.Runtime.Intrinsics;
 using System.Text.Json;
 
 namespace Transport.World;
@@ -26,6 +27,20 @@ public sealed class NoiseGraph
     private abstract record Node
     {
         public abstract double At(double x, double y, Grain grain);
+
+        // The same numbers for many places at once. Nobody may change the list that comes back, because others may read it too.
+        public virtual double[] All(Places at)
+        {
+            var all = new double[at.X.Length];
+            for (int k = 0; k < all.Length; k++) all[k] = At(at.X[k], at.Y[k], at.Grain);
+            return all;
+        }
+    }
+
+    // Places that are asked for together, with the answers of nodes that several others read.
+    private sealed record Places(double[] X, double[] Y, Grain Grain)
+    {
+        public Dictionary<Node, double[]> Known { get; } = new(ReferenceEqualityComparer.Instance);
     }
 
     private readonly Node? final;
@@ -39,6 +54,10 @@ public sealed class NoiseGraph
     // The same for corners that can show nothing narrower than so many metres. Octaves that are left out count with their mean, so that the land
     // neither rises nor sinks. Those narrower than fine metres are made stronger or weaker.
     public double At(double x, double y, double finest, double fine, double strength) => final?.At(x, y, new(finest, fine, strength)) ?? 0;
+
+    // The same for many places at once, and much faster if they lie close together.
+    public double[] All(double[] x, double[] y, double finest, double fine, double strength) =>
+        final?.All(new(x, y, new(finest, fine, strength))) ?? new double[x.Length];
 
     // Throws InvalidDataException if the text is no noise that this version can read.
     public static NoiseGraph Read(string text)
@@ -175,11 +194,15 @@ public sealed class NoiseGraph
             (kept.X, kept.Y, kept.Grain, kept.Value) = (x, y, grain, value);
             return value;
         }
+
+        public override double[] All(Places at) => at.Known.TryGetValue(From, out var known) ? known : at.Known[From] = From.All(at);
     }
 
     private sealed record Changed(Node? From, Func<double, double> How) : Node
     {
         public override double At(double x, double y, Grain grain) => From == null ? 0 : Safe(How(From.At(x, y, grain)));
+
+        public override double[] All(Places at) => From == null ? new double[at.X.Length] : Array.ConvertAll(From.All(at), v => Safe(How(v)));
     }
 
     // The lowest value of the map of the lab becomes 0 and its highest 1. Places outside of that map can be lower or higher and are cut off.
@@ -194,6 +217,12 @@ public sealed class NoiseGraph
             if (From == null) return 0;
             var (low, high) = ends.Value;
             return high > low ? Safe(Math.Clamp((From.At(x, y, grain) - low) / (high - low), 0, 1)) : 0;
+        }
+
+        public override double[] All(Places at)
+        {
+            var (low, high) = From == null ? default : ends.Value;
+            return high > low ? Array.ConvertAll(From!.All(at), v => Safe(Math.Clamp((v - low) / (high - low), 0, 1))) : new double[at.X.Length];
         }
 
         private static (double, double) Measure(Node? from)
@@ -230,6 +259,9 @@ public sealed class NoiseGraph
         }
 
         public override double At(double x, double y, Grain grain) => From == null ? 0 : Math.Max(0, From.At(x, y, grain) - level.Value);
+
+        public override double[] All(Places at) =>
+            From == null ? new double[at.X.Length] : Array.ConvertAll(From.All(at), v => Math.Max(0, v - level.Value));
     }
 
     private sealed record Joined(Node A, Node B, Func<double, double, double> How, double Amount) : Node
@@ -238,6 +270,13 @@ public sealed class NoiseGraph
         {
             double a = A.At(x, y, grain);
             return Safe(a + (How(a, B.At(x, y, grain)) - a) * Amount);
+        }
+
+        public override double[] All(Places at)
+        {
+            double[] a = A.All(at), b = B.All(at), all = new double[a.Length];
+            for (int k = 0; k < all.Length; k++) all[k] = Safe(a[k] + (How(a[k], b[k]) - a[k]) * Amount);
+            return all;
         }
     }
 
@@ -249,12 +288,21 @@ public sealed class NoiseGraph
             return By == null ? From.At(x, y, grain)
                 : From.At(x + By.At(x, y, grain) * Far, y + By.At(x + AsideX, y + AsideY, grain) * Far, grain);
         }
+
+        public override double[] All(Places at)
+        {
+            if (From == null || By == null) return From?.All(at) ?? new double[at.X.Length];
+            double[] right = By.All(at), up = By.All(new(Array.ConvertAll(at.X, x => x + AsideX), Array.ConvertAll(at.Y, y => y + AsideY), at.Grain));
+            double[] movedX = new double[right.Length], movedY = new double[right.Length];
+            for (int k = 0; k < right.Length; k++) (movedX[k], movedY[k]) = (at.X[k] + right[k] * Far, at.Y[k] + up[k] * Far);
+            return From.All(new(movedX, movedY, at.Grain));
+        }
     }
 
     private readonly record struct Settings(double Scale, double Persistence, double Lacunarity, double MovedX, double MovedY);
 
     // Mean is the mean of one octave.
-    private sealed record Source(Func<int, double, double, double> One, double Mean, int Octaves, Settings Set) : Node
+    private sealed record Source(Func<int, double, double, double> One, uint[] Keys, string Kind, double Mean, int Octaves, Settings Set) : Node
     {
         public static Node Of(string kind, uint seed, int octaves, Settings set)
         {
@@ -268,7 +316,7 @@ public sealed class NoiseGraph
                 "cells" => (o, x, y) => Cells(keys[o], x, y).Near,
                 "edges" => (o, x, y) => Cells(keys[o], x, y) is var (near, second) ? second - near : 0,
                 _ => throw new InvalidDataException($"This noise has an unknown kind, {kind}.")
-            }, kind switch { "cells" => 0.414, "edges" => 0.286, _ => 0 }, octaves, set);
+            }, keys, kind, kind switch { "cells" => 0.414, "edges" => 0.286, _ => 0 }, octaves, set);
         }
 
         public override double At(double x, double y, Grain grain)
@@ -279,6 +327,27 @@ public sealed class NoiseGraph
             {
                 double value = wide < grain.Finest ? Mean : One(o, x / wide, y / wide);
                 sum += (wide < grain.Fine ? Mean + (value - Mean) * grain.Strength : value) * high;
+                high *= Set.Persistence;
+                wide /= Set.Lacunarity;
+            }
+            return sum;
+        }
+
+        public override double[] All(Places at)
+        {
+            double[] sum = new double[at.X.Length], x = new double[sum.Length], y = new double[sum.Length], value = new double[sum.Length];
+            double high = 1, wide = Set.Scale;
+            for (int o = 0; o < Octaves; o++)
+            {
+                if (wide < at.Grain.Finest) Array.Fill(value, Mean);
+                else
+                {
+                    for (int k = 0; k < x.Length; k++) (x[k], y[k]) = ((at.X[k] + Set.MovedX) / wide, (at.Y[k] + Set.MovedY) / wide);
+                    if (Kind is not ("cells" or "edges") || !ManyCells(Keys[o], x, y, value, Kind == "edges"))
+                        for (int k = 0; k < x.Length; k++) value[k] = One(o, x[k], y[k]);
+                }
+                bool fine = wide < at.Grain.Fine;
+                for (int k = 0; k < sum.Length; k++) sum[k] += (fine ? Mean + (value[k] - Mean) * at.Grain.Strength : value[k]) * high;
                 high *= Set.Persistence;
                 wide /= Set.Lacunarity;
             }
@@ -347,5 +416,70 @@ public sealed class NoiseGraph
             else if (far < second) second = far;
         }
         return (Math.Sqrt(near), Math.Sqrt(second));
+    }
+
+    // Cells for many places, as Cells gives them for one. Places of one tile share their cells, so the point of every cell is worked out only once.
+    // False if the places lie so far apart that this would not help.
+    private static bool ManyCells(uint key, double[] x, double[] y, double[] into, bool edges)
+    {
+        if (x.Length == 0) return true;
+        double left = double.PositiveInfinity, low = left, right = double.NegativeInfinity, top = right;
+        for (int k = 0; k < x.Length; k++)
+            (left, right, low, top) = (Math.Min(left, x[k]), Math.Max(right, x[k]), Math.Min(low, y[k]), Math.Max(top, y[k]));
+        // Two more cells on every side.
+        (left, low) = (Math.Floor(left) - 2, Math.Floor(low) - 2);
+        double across = Math.Floor(right) - left + 3, up = Math.Floor(top) - low + 3;
+        if (!(across * up <= 2.0 * x.Length + 64)) return false;
+        int row = (int)across;
+        double[] pointX = new double[row * (int)up], pointY = new double[pointX.Length];
+        for (int k = 0; k < pointX.Length; k++)
+        {
+            uint own = Corner(key, left + k % row, low + k / row);
+            (pointX[k], pointY[k]) = (0.8 * (own & 0xffff) / 65535, 0.8 * (own >> 16) / 65535);
+        }
+        var columns = Vector256.Create(-1.0, 0, 1, 2);
+        for (int k = 0; k < x.Length; k++)
+        {
+            double i = Math.Floor(x[k]), j = Math.Floor(y[k]), u = x[k] - i, v = y[k] - j;
+            int at = (int)(j - low) * row + (int)(i - left);
+            var besideX = Vector256.Create(u) - columns - Vector256.Create(0.1);
+            // Three rows of four cells at once. Near and second hold the two closest of each column.
+            Vector256<double> a = Far(-1), b = Far(0), c = Far(1), near = Vector256.Min(a, b), second = Vector256.Max(a, b);
+            (near, second) = (Vector256.Min(near, c), Vector256.Min(second, Vector256.Max(near, c)));
+            double first = 9, next = 9;
+            for (int n = 0; n < 4; n++)
+            {
+                Take(near[n]);
+                Take(second[n]);
+            }
+            // The cells around those are rarely close enough.
+            double rest = Math.Min(Math.Min(u, v) + 1.1, 2.1 - v);
+            if (rest * rest < next)
+                for (int n = -2; n <= 2; n++)
+                {
+                    if (Math.Abs(n) == 2)
+                        for (int m = -2; m <= 2; m++) Take(One(m, n));
+                    else Take(One(-2, n));
+                }
+            into[k] = edges ? Math.Sqrt(next) - Math.Sqrt(first) : Math.Sqrt(first);
+
+            Vector256<double> Far(int n)
+            {
+                var dx = besideX - Vector256.LoadUnsafe(ref pointX[at + n * row - 1]);
+                var dy = Vector256.Create(v - n - 0.1) - Vector256.LoadUnsafe(ref pointY[at + n * row - 1]);
+                return dx * dx + dy * dy;
+            }
+            double One(int m, int n)
+            {
+                double dx = u - m - 0.1 - pointX[at + n * row + m], dy = v - n - 0.1 - pointY[at + n * row + m];
+                return dx * dx + dy * dy;
+            }
+            void Take(double far)
+            {
+                if (far < first) (first, next) = (far, first);
+                else if (far < next) next = far;
+            }
+        }
+        return true;
     }
 }

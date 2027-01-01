@@ -118,8 +118,9 @@ public sealed class DetailMesh
     {
         // One more corner on every side tells how steep the border is.
         int wide = side + 3, row = side + 1;
-        var heights = new double[wide * wide];
-        for (int k = 0; k < heights.Length; k++) heights[k] = land.Height(left + (k % wide - 1) * step, low + (k / wide - 1) * step, level);
+        double[] x = new double[wide * wide], y = new double[x.Length];
+        for (int k = 0; k < x.Length; k++) (x[k], y[k]) = (left + (k % wide - 1) * step, low + (k / wide - 1) * step);
+        var heights = land.Heights(x, y, level);
         var all = new (double, double, double)[row * row];
         for (int k = 0; k < all.Length; k++)
         {
