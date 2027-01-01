@@ -1,0 +1,239 @@
+{
+ "format": "noise-graph",
+ "version": 1,
+ "name": "Ridges with detail at every zoom",
+ "nodes": [
+  {
+   "id": 1,
+   "type": "text",
+   "x": -1240,
+   "y": 2695,
+   "res": 256,
+   "p": {
+    "text": "RIDGES WITH DETAIL AT EVERY ZOOM\n\nCell edges are 0 on the borders of the cells. Exponential with -10 turns those into sharp crests. 10 octaves go down to 1.5 m, so zooming in always shows more."
+   },
+   "in": []
+  },
+  {
+   "id": 47,
+   "type": "out",
+   "x": 1498,
+   "y": 2510,
+   "res": 512,
+   "p": {},
+   "in": [
+    118
+   ]
+  },
+  {
+   "id": 79,
+   "type": "noise",
+   "x": -865,
+   "y": 2695,
+   "res": 256,
+   "p": {
+    "kind": "edges",
+    "scale": 1605,
+    "octaves": 10,
+    "persistence": 0.43,
+    "lacunarity": 2.17,
+    "seed": 126,
+    "ox": 50640,
+    "oy": -40980
+   },
+   "in": []
+  },
+  {
+   "id": 80,
+   "type": "noise",
+   "x": -870,
+   "y": 3360,
+   "res": 256,
+   "p": {
+    "kind": "edges",
+    "scale": 328,
+    "octaves": 3,
+    "persistence": 0.3,
+    "lacunarity": 1.58,
+    "seed": 273,
+    "ox": 50640,
+    "oy": -40980
+   },
+   "in": []
+  },
+  {
+   "id": 82,
+   "type": "bend",
+   "x": -419,
+   "y": 2694,
+   "res": 256,
+   "p": {
+    "far": 40
+   },
+   "in": [
+    79,
+    80
+   ]
+  },
+  {
+   "id": 90,
+   "type": "shade",
+   "x": 793,
+   "y": 2459,
+   "res": 512,
+   "p": {
+    "high": 1000,
+    "flip": false,
+    "light": "nw"
+   },
+   "in": [
+    109
+   ]
+  },
+  {
+   "id": 109,
+   "type": "one",
+   "x": 391,
+   "y": 2468,
+   "res": 256,
+   "p": {
+    "how": "exp",
+    "by": -10,
+    "to": 0
+   },
+   "in": [
+    110
+   ]
+  },
+  {
+   "id": 110,
+   "type": "one",
+   "x": 3,
+   "y": 2186,
+   "res": 256,
+   "p": {
+    "how": "atan",
+    "by": 0.48,
+    "to": 0
+   },
+   "in": [
+    82
+   ]
+  },
+  {
+   "id": 113,
+   "type": "noise",
+   "x": -609,
+   "y": 1975,
+   "res": 256,
+   "p": {
+    "kind": "edges",
+    "scale": 3626,
+    "octaves": 10,
+    "persistence": 0.43,
+    "lacunarity": 2.17,
+    "seed": 126,
+    "ox": 0,
+    "oy": 0
+   },
+   "in": []
+  },
+  {
+   "id": 114,
+   "type": "one",
+   "x": -105,
+   "y": 1572,
+   "res": 256,
+   "p": {
+    "how": "step",
+    "by": 0.43,
+    "to": 0.11
+   },
+   "in": [
+    113
+   ]
+  },
+  {
+   "id": 115,
+   "type": "two",
+   "x": 388,
+   "y": 1735,
+   "res": 256,
+   "p": {
+    "how": "mul",
+    "amount": 1
+   },
+   "in": [
+    114,
+    109
+   ]
+  },
+  {
+   "id": 116,
+   "type": "shade",
+   "x": 1308,
+   "y": 1130,
+   "res": 512,
+   "p": {
+    "high": 1000,
+    "flip": false,
+    "light": "nw"
+   },
+   "in": [
+    118
+   ]
+  },
+  {
+   "id": 117,
+   "type": "text",
+   "x": -85,
+   "y": 1436,
+   "res": 256,
+   "p": {
+    "text": "this controls how much flat area there is."
+   },
+   "in": []
+  },
+  {
+   "id": 118,
+   "type": "two",
+   "x": 853,
+   "y": 1347,
+   "res": 256,
+   "p": {
+    "how": "add",
+    "amount": 0.06
+   },
+   "in": [
+    115,
+    109
+   ]
+  },
+  {
+   "id": 119,
+   "type": "text",
+   "x": 858,
+   "y": 1221,
+   "res": 256,
+   "p": {
+    "text": "This adds smaller ridges"
+   },
+   "in": []
+  },
+  {
+   "id": 2,
+   "type": "text",
+   "x": -609,
+   "y": 1800,
+   "res": 256,
+   "p": {
+    "text": "The same noise, larger. It decides where mountains stand."
+   },
+   "in": []
+  }
+ ],
+ "pins": [
+  116,
+  90
+ ]
+}

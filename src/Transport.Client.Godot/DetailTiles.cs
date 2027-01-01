@@ -12,11 +12,16 @@ internal readonly record struct DetailRecipe(uint Seed, double Strength, double 
 {
     // Where the textures lift the land, noise ends at the level with 0.5 m between corners.
     private const int LastNoise = 10;
+    // The seed that shows a noise from the noise node lab where it lies there. Every other one looks so many metres further for each number.
+    public const uint Home = 12345;
+    private const double Further = 20000, High = 1000;
+    private static readonly Lazy<NoiseGraph> ridges = new(() => NoiseGraph.Read(FileAccess.GetFileAsString("res://noise/ridges.json")));
     private bool Lifted => Tricks.Has(DetailTricks.Lift);
 
     public DetailLand Land() => new(Seed, Strength, new(Tricks.Has(DetailTricks.Bent), Tricks.Has(DetailTricks.Ridged), Tricks.Has(DetailTricks.Worn),
         Tricks.Has(DetailTricks.Large), Tricks.Has(DetailTricks.Floors), Tricks.Has(DetailTricks.Gullies), Depth),
-        Lifted ? LastNoise : DetailLand.Levels - 1);
+        Lifted ? LastNoise : DetailLand.Levels - 1,
+        Tricks.Has(DetailTricks.Drawn) ? new(ridges.Value, High, -Further * ((double)Seed - Home)) : null);
 
     public Func<DetailSpot, double>? Lift() => Lifted ? new DetailLift(Tricks).At : null;
 }

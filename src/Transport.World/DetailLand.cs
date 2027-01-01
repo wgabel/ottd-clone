@@ -4,6 +4,9 @@ namespace Transport.World;
 public sealed record DetailShape(bool Bent = true, bool Ridged = true, bool Worn = true, bool Large = true,
     bool Floors = true, bool Gullies = true, double Depth = 1);
 
+// Land from the noise node lab. 1 in the noise is High metres, and the place in the middle of the map there lies at MovedX metres.
+public sealed record DetailNoise(NoiseGraph Graph, double High, double MovedX);
+
 // Simple land for the detail lab. No game has it. It consists of layers of noise, and each level of detail adds one that is half as
 // wide as the last. A level is only asked for heights that stand far enough apart to show its layers.
 //
@@ -16,8 +19,11 @@ public sealed record DetailShape(bool Bent = true, bool Ridged = true, bool Worn
 // Gullies: grooves show the way water takes. They begin below the ridges, never cut through one and run into larger ones. Nothing flows.
 // They are a formula of the place, after the erosion filter that Erosion.cs in Transport.Presentation names.
 //
+// With a noise from the noise node lab, that is the land, and none of the six rules counts.
+//
 // Strength changes the layers that are finer than the 8 m between corners of the land in games, and Last is the finest one that there is.
-public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shape = null, int last = DetailLand.Levels - 1)
+public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shape = null, int last = DetailLand.Levels - 1,
+    DetailNoise? noise = null)
 {
     private readonly DetailShape shape = shape ?? new();
 
@@ -55,6 +61,30 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
     // How wide the bends are, and how far they move a place, in metres.
     private static readonly (double Width, double Far)[] bends = [(3400, 620), (1100, 170), (340, 38)];
 
+    // What each level adds to a noise from the noise node lab, in metres. No formula tells, so it is the most at some places and a little more.
+    private readonly Lazy<double[]> steps = new(() => noise == null ? [] : Steps(noise, strength));
+
+    private static double[] Steps(DetailNoise noise, double strength)
+    {
+        const int places = 400;
+        const double apart = 373, more = 1.5;
+        var most = new double[Levels];
+        for (int k = 0; k < places; k++)
+        {
+            double x = (k % 20 - 10) * apart, y = (k / 20 - 10) * apart, before = Drawn(noise, strength, x, y, 0);
+            for (int level = 1; level < Levels; level++)
+            {
+                double now = Drawn(noise, strength, x, y, level);
+                most[level] = Math.Max(most[level], Math.Abs(now - before) * more);
+                before = now;
+            }
+        }
+        return most;
+    }
+
+    private static double Drawn(DetailNoise noise, double strength, double x, double y, int level) =>
+        noise.Graph.At(x - noise.MovedX, y, Wave * Spacing(level), Wave * Spacing(Rules), strength) * noise.High;
+
     public static double Spacing(int level) => Widest / (1 << level);
 
     // How the mountains rise at a place by themselves, how strong the layers are on them, and how both change along both axes.
@@ -73,6 +103,7 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
     // The height in metres with all layers up to a level.
     public double Height(double x, double y, int level)
     {
+        if (noise != null) return Drawn(noise, strength, x, y, Math.Min(level, last));
         var region = Mountains(x, y);
         var bend = Bent(x, y);
         var land = new Work { High = region.High, SteepX = region.HighX, SteepY = region.HighY, Quiet = 1, Open = 1 };
@@ -196,7 +227,7 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
     }
 
     // The most that a level can add to the height of the one before it, in metres.
-    public double Most(int level) =>
+    public double Most(int level) => noise != null ? steps.Value[level] :
         Reach(level) * 1.8 + (level is >= FirstGully and <= LastGully ? Depth * shape.Depth * Wave * Spacing(level) * 1.3 : 0);
 
     private double Reach(int level) =>

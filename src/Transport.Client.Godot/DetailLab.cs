@@ -13,7 +13,7 @@ public partial class DetailLab : Node3D
     private readonly DetailCamera camera = new();
     private DetailTiles tiles = null!;
     private DetailPanel panel = null!;
-    private uint seed = 12345;
+    private uint seed = DetailRecipe.Home;
     private DetailRecipe shown;
     private DetailView seen;
     private double since, ready;
@@ -48,7 +48,7 @@ public partial class DetailLab : Node3D
     private void Step(float seconds, DetailChoice choice)
     {
         var recipe = new DetailRecipe(seed, choice.Strength, choice.Depth, choice.Tricks.OfTiles());
-        if (recipe.Seed != shown.Seed) camera.Seek(recipe.Land());
+        if (recipe.Seed != shown.Seed || (recipe.Tricks ^ shown.Tricks).Has(DetailTricks.Drawn)) camera.Seek(recipe.Land());
         else if (recipe != shown) camera.Visit(recipe.Land());
         shown = recipe;
         var now = camera.Advance(seconds);

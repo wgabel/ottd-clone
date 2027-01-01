@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Transport.World;
 
 // Noise that was put together in the noise node lab, tools/noise-lab. It reads the file that the lab saves and gives its value at any place in
-// metres. tools/noise-lab/FORMAT.md describes the file. No game uses it yet.
+// metres. tools/noise-lab/FORMAT.md describes the file. Only the detail lab uses it, and no game does.
 //
 // The formulas must stay the same as in the lab, or the land would not look like the picture there. The lab rounds to 32 bits between nodes, so
 // the last digits differ. Turned grids and powers use sines and Math.Pow, which may differ in the last digit between machines. Rules of the game
@@ -16,9 +16,16 @@ public sealed class NoiseGraph
     // Where the noise that bends another one is read for the second direction, in metres from the first.
     private const double AsideX = 71317, AsideY = -43891;
 
+    // Which octaves of a noise count. Those narrower than Finest metres are left out, for corners that stand too far apart to show them. Those
+    // narrower than Fine metres are Strength times as strong.
+    private readonly record struct Grain(double Finest, double Fine, double Strength)
+    {
+        public static readonly Grain All = new(0, 0, 1);
+    }
+
     private abstract record Node
     {
-        public abstract double At(double x, double y);
+        public abstract double At(double x, double y, Grain grain);
     }
 
     private readonly Node? final;
@@ -27,7 +34,11 @@ public sealed class NoiseGraph
 
     private NoiseGraph(string name, Node? final) => (Name, this.final) = (name, final);
 
-    public double At(double x, double y) => final?.At(x, y) ?? 0;
+    public double At(double x, double y) => final?.At(x, y, Grain.All) ?? 0;
+
+    // The same for corners that can show nothing narrower than so many metres. Octaves that are left out count with their mean, so that the land
+    // neither rises nor sinks. Those narrower than fine metres are made stronger or weaker.
+    public double At(double x, double y, double finest, double fine, double strength) => final?.At(x, y, new(finest, fine, strength)) ?? 0;
 
     // Throws InvalidDataException if the text is no noise that this version can read.
     public static NoiseGraph Read(string text)
@@ -140,7 +151,7 @@ public sealed class NoiseGraph
 
     private sealed record Changed(Node? From, Func<double, double> How) : Node
     {
-        public override double At(double x, double y) => From == null ? 0 : Safe(How(From.At(x, y)));
+        public override double At(double x, double y, Grain grain) => From == null ? 0 : Safe(How(From.At(x, y, grain)));
     }
 
     // The lowest value of the map of the lab becomes 0 and its highest 1. Places outside of that map can be lower or higher and are cut off.
@@ -150,11 +161,11 @@ public sealed class NoiseGraph
         private const double Wide = 8192;
         private readonly Lazy<(double Low, double High)> ends = new(() => Measure(From));
 
-        public override double At(double x, double y)
+        public override double At(double x, double y, Grain grain)
         {
             if (From == null) return 0;
             var (low, high) = ends.Value;
-            return high > low ? Safe(Math.Clamp((From.At(x, y) - low) / (high - low), 0, 1)) : 0;
+            return high > low ? Safe(Math.Clamp((From.At(x, y, grain) - low) / (high - low), 0, 1)) : 0;
         }
 
         private static (double, double) Measure(Node? from)
@@ -163,7 +174,7 @@ public sealed class NoiseGraph
             for (var row = 0; row < Side; row++)
                 for (var column = 0; column < Side; column++)
                 {
-                    var value = from?.At(((column + .5) / Side - .5) * Wide, ((row + .5) / Side - .5) * Wide) ?? 0;
+                    var value = from?.At(((column + .5) / Side - .5) * Wide, ((row + .5) / Side - .5) * Wide, Grain.All) ?? 0;
                     low = Math.Min(low, value);
                     high = Math.Max(high, value);
                 }
@@ -183,37 +194,39 @@ public sealed class NoiseGraph
         {
             if (from == null) return 0;
             var all = new double[Side * Side];
-            for (int k = 0; k < all.Length; k++) all[k] = from.At(((k % Side + 0.5) / Side - 0.5) * Wide, ((k / Side + 0.5) / Side - 0.5) * Wide);
+            for (int k = 0; k < all.Length; k++) all[k] = from.At(((k % Side + 0.5) / Side - 0.5) * Wide, ((k / Side + 0.5) / Side - 0.5) * Wide, Grain.All);
             Array.Sort(all);
             double at = Math.Clamp(percent / 100, 0, 1) * (all.Length - 1);
             int i = (int)at;
             return all[i] + (all[Math.Min(i + 1, all.Length - 1)] - all[i]) * (at - i);
         }
 
-        public override double At(double x, double y) => From == null ? 0 : Math.Max(0, From.At(x, y) - level.Value);
+        public override double At(double x, double y, Grain grain) => From == null ? 0 : Math.Max(0, From.At(x, y, grain) - level.Value);
     }
 
     private sealed record Joined(Node A, Node B, Func<double, double, double> How, double Amount) : Node
     {
-        public override double At(double x, double y)
+        public override double At(double x, double y, Grain grain)
         {
-            double a = A.At(x, y);
-            return Safe(a + (How(a, B.At(x, y)) - a) * Amount);
+            double a = A.At(x, y, grain);
+            return Safe(a + (How(a, B.At(x, y, grain)) - a) * Amount);
         }
     }
 
     private sealed record Bent(Node? From, Node? By, double Far) : Node
     {
-        public override double At(double x, double y)
+        public override double At(double x, double y, Grain grain)
         {
             if (From == null) return 0;
-            return By == null ? From.At(x, y) : From.At(x + By.At(x, y) * Far, y + By.At(x + AsideX, y + AsideY) * Far);
+            return By == null ? From.At(x, y, grain)
+                : From.At(x + By.At(x, y, grain) * Far, y + By.At(x + AsideX, y + AsideY, grain) * Far, grain);
         }
     }
 
     private readonly record struct Settings(double Scale, double Persistence, double Lacunarity, double MovedX, double MovedY);
 
-    private sealed record Source(Func<int, double, double, double> One, int Octaves, Settings Set) : Node
+    // Mean is the mean of one octave.
+    private sealed record Source(Func<int, double, double, double> One, double Mean, int Octaves, Settings Set) : Node
     {
         public static Node Of(string kind, uint seed, int octaves, Settings set)
         {
@@ -227,16 +240,17 @@ public sealed class NoiseGraph
                 "cells" => (o, x, y) => Cells(keys[o], x, y).Near,
                 "edges" => (o, x, y) => Cells(keys[o], x, y) is var (near, second) ? second - near : 0,
                 _ => throw new InvalidDataException($"This noise has an unknown kind, {kind}.")
-            }, octaves, set);
+            }, kind switch { "cells" => 0.414, "edges" => 0.286, _ => 0 }, octaves, set);
         }
 
-        public override double At(double x, double y)
+        public override double At(double x, double y, Grain grain)
         {
             double sum = 0, high = 1, wide = Set.Scale;
             (x, y) = (x + Set.MovedX, y + Set.MovedY);
             for (int o = 0; o < Octaves; o++)
             {
-                sum += One(o, x / wide, y / wide) * high;
+                double value = wide < grain.Finest ? Mean : One(o, x / wide, y / wide);
+                sum += (wide < grain.Fine ? Mean + (value - Mean) * grain.Strength : value) * high;
                 high *= Set.Persistence;
                 wide /= Set.Lacunarity;
             }
@@ -247,7 +261,7 @@ public sealed class NoiseGraph
     // The land of the detail lab. 1 is 1,000 m high.
     private sealed record Today(DetailLand Land, Settings Set) : Node
     {
-        public override double At(double x, double y) => Land.Height(x + Set.MovedX, y + Set.MovedY, DetailLand.Rules) / 1000;
+        public override double At(double x, double y, Grain grain) => Land.Height(x + Set.MovedX, y + Set.MovedY, DetailLand.Rules) / 1000;
     }
 
     // Every octave has its grid turned and moved, as in DetailLand.
@@ -286,18 +300,24 @@ public sealed class NoiseGraph
 
     private static double Ease(double t) => t * t * t * (t * (t * 6 - 15) + 10);
 
-    // How far the nearest and the second nearest point are. Every cell has one point.
+    // The cells around one, the closest first, so that most of the others need no look.
+    private static readonly (int A, int B)[] around =
+        [.. Enumerable.Range(0, 25).Select(k => (A: k % 5 - 2, B: k / 5 - 2)).OrderBy(c => c.A * c.A + c.B * c.B)];
+
+    // How far the nearest and the second nearest point are. Every cell has one point, at least a tenth of its width from its border.
     private static (double Near, double Second) Cells(uint key, double x, double y)
     {
         double i = Math.Floor(x), j = Math.Floor(y), near = 9, second = 9;
-        for (int b = -2; b <= 2; b++)
-            for (int a = -2; a <= 2; a++)
-            {
-                uint own = Corner(key, i + a, j + b);
-                double dx = x - i - a - 0.1 - 0.8 * (own & 0xffff) / 65535, dy = y - j - b - 0.1 - 0.8 * (own >> 16) / 65535, far = dx * dx + dy * dy;
-                if (far < near) (near, second) = (far, near);
-                else if (far < second) second = far;
-            }
+        double u = x - i, v = y - j;
+        foreach (var (a, b) in around)
+        {
+            double besideX = Math.Max(0, Math.Max(a + 0.1 - u, u - a - 0.9)), besideY = Math.Max(0, Math.Max(b + 0.1 - v, v - b - 0.9));
+            if (besideX * besideX + besideY * besideY > second) continue;
+            uint own = Corner(key, i + a, j + b);
+            double dx = u - a - 0.1 - 0.8 * (own & 0xffff) / 65535, dy = v - b - 0.1 - 0.8 * (own >> 16) / 65535, far = dx * dx + dy * dy;
+            if (far < near) (near, second) = (far, near);
+            else if (far < second) second = far;
+        }
         return (Math.Sqrt(near), Math.Sqrt(second));
     }
 }

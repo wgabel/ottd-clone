@@ -1,6 +1,6 @@
 # File format of the noise node lab
 
-**Save noise** writes a JSON file. It holds the nodes and wires, not a picture, so the noise can be worked out at any place and in any detail. `NoiseGraph.cs` in Transport.World reads it: `NoiseGraph.Read(text).At(x, y)` gives the value at a place in metres. No game uses it yet.
+**Save noise** writes a JSON file. It holds the nodes and wires, not a picture, so the noise can be worked out at any place and in any detail. `NoiseGraph.cs` in Transport.World reads it: `NoiseGraph.Read(text).At(x, y)` gives the value at a place in metres. The detail lab shows one such noise as land. No game uses it yet.
 
 ```json
 {

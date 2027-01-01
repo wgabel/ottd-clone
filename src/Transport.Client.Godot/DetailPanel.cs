@@ -26,6 +26,8 @@ internal sealed partial class DetailPanel : PanelContainer
     private GridContainer switches = new();
     public DetailChoice Choice { get; private set; }
     public event Action? SeedRequested;
+    // Tells whether other land is shown, which none of the shapes changes.
+    private event Action<bool>? Replaced;
 
     public DetailPanel(DetailChoice choice) => Choice = choice;
 
@@ -48,6 +50,8 @@ internal sealed partial class DetailPanel : PanelContainer
             v => $"{v * 100:0}%", v => Choice = Choice with { Depth = v }, true);
         Tricks("Close-up", DetailTrick.Close);
         Tricks("Shape of the land", DetailTrick.Shape);
+        Tricks("Other land", DetailTrick.Other);
+        Replaced?.Invoke(Choice.Tricks.Has(DetailTricks.Drawn));
         Begin("Where detail goes");
         Switch("Larger up close", "Triangles may look up to 3 times wider the closer you zoom in, where textures carry the detail", Choice.Zoomed,
             on => Choice = Choice with { Zoomed = on });
@@ -108,13 +112,19 @@ internal sealed partial class DetailPanel : PanelContainer
     {
         Begin(heading);
         foreach (var (trick, name, hint) in tricks)
-            Switch(name, hint, Choice.Tricks.Has(trick), on => Choice = Choice with { Tricks = on ? Choice.Tricks | trick : Choice.Tricks & ~trick });
+        {
+            var box = Switch(name, hint, Choice.Tricks.Has(trick),
+                on => Choice = Choice with { Tricks = on ? Choice.Tricks | trick : Choice.Tricks & ~trick });
+            if (trick == DetailTricks.Drawn) box.Toggled += on => Replaced?.Invoke(on);
+            else if (tricks == DetailTrick.Shape) Replaced += on => box.Disabled = on;
+        }
     }
 
-    private void Switch(string name, string hint, bool start, Action<bool> use)
+    private CheckBox Switch(string name, string hint, bool start, Action<bool> use)
     {
         var box = new CheckBox { Text = name, TooltipText = hint, ButtonPressed = start, FocusMode = FocusModeEnum.None };
         box.Toggled += on => use(on);
         switches.AddChild(box);
+        return box;
     }
 }
