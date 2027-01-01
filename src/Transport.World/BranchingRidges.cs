@@ -107,7 +107,7 @@ public sealed class BranchingRidges(FoldedShape shape)
             return ((i + 0.1 + 0.8 * (h & 65535) / 65535) * s - left, (j + 0.1 + 0.8 * (h >> 16) / 65535) * s - low, Noise.Mix(h));
         }
 
-        // Every point of the widest grid is joined to the highest one around it.
+        // Every point of the widest grid is joined to the highest one around it. That one is joined to the next, and so on until a summit.
         private void Main(double halo)
         {
             uint key = Noise.Mix(shape.Seed);
@@ -115,17 +115,42 @@ public sealed class BranchingRidges(FoldedShape shape)
             for (int j = (int)Math.Floor(low - halo); j <= up; j++)
                 for (int i = (int)Math.Floor(left - halo); i <= right; i++)
                 {
-                    var own = Point(key, i, j, 1);
-                    var top = own;
-                    for (int k = 0; k < 9; k++) if (Point(key, i + k % 3 - 1, j + k / 3 - 1, 1) is var near && near.Random > top.Random) top = near;
-                    if (top != own) Draw(top.X, top.Y, own.X, own.Y, Height(top.Random), Height(own.Random), own.Random, 6, shape.Round * 0.2);
+                    if (Above(i, j) is not { } q) continue;
+                    var (own, top) = (Point(key, i, j, 1), Point(key, q.I, q.J, 1));
+                    Draw(top.X, top.Y, own.X, own.Y, Height(top.Random), Height(own.Random), own.Random, 6, shape.Round * 0.2, Way(q.I, q.J),
+                        Apart(own, top));
                 }
 
             static double Height(uint random) => 0.75 + 0.25 * random / 4294967296;
+
+            static double Apart((double X, double Y, uint) a, (double X, double Y, uint) b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
+
+            // The highest point around another, or null for a summit.
+            (int I, int J)? Above(int i, int j)
+            {
+                (int, int)? found = null;
+                uint top = Point(key, i, j, 1).Random;
+                for (int k = 0; k < 9; k++)
+                    if (Point(key, i + k % 3 - 1, j + k / 3 - 1, 1).Random is var near && near > top) (top, found) = (near, (i + k % 3 - 1, j + k / 3 - 1));
+                return found;
+            }
+
+            double Way(int i, int j)
+            {
+                double far = 0;
+                while (Above(i, j) is var (a, b))
+                {
+                    far += Apart(Point(key, i, j, 1), Point(key, a, b, 1));
+                    (i, j) = (a, b);
+                }
+                return far;
+            }
         }
 
-        // A line from high to low. Its middle moves aside, then the middles of both halves, and so on until the pieces are too short to show.
-        private void Draw(double fromX, double fromY, double toX, double toY, double from, double to, uint random, int times, double round)
+        // A line from high to low. Its middle moves aside, then the middles of both halves, and so on until the pieces are too short to show. Main ridges
+        // begin so far from their summit and get so much further away. They fall quickly at first and ever less, but never to nothing.
+        private void Draw(double fromX, double fromY, double toX, double toY, double from, double to, uint random, int times, double round,
+            double away = 0, double further = 0)
         {
             int all = 1 << times, m = 2;
             double length = Math.Sqrt((toX - fromX) * (toX - fromX) + (toY - fromY) * (toY - fromY));
@@ -143,9 +168,11 @@ public sealed class BranchingRidges(FoldedShape shape)
             if (count + m > pieces.Length) Array.Resize(ref pieces, pieces.Length * 2);
             for (int i = 0; i < m; i++)
             {
-                double x = pathX[i + 1] - pathX[i], y = pathY[i + 1] - pathY[i];
-                pieces[count++] = new(pathX[i], pathY[i], x, y, from + (to - from) * i / m, (to - from) / m, Math.Max(x * x + y * y, 1e-30), round);
+                double x = pathX[i + 1] - pathX[i], y = pathY[i + 1] - pathY[i], high = High(i), next = High(i + 1);
+                pieces[count++] = new(pathX[i], pathY[i], x, y, high, next - high, Math.Max(x * x + y * y, 1e-30), round);
             }
+
+            double High(int i) => (from + (to - from) * i / m) / (1 + shape.Summit * (away + further * i / m));
         }
 
         public double At(double x, double y)

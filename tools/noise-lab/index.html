@@ -162,16 +162,20 @@ function engine(){
     const add=(ax,ay,bx,by,ha,hb)=>{if(count==room){const b=new Float64Array((room*=2)*8);b.set(seg);seg=b}const i=count++*8,dx=bx-ax,dy=by-ay;seg[i]=ax;seg[i+1]=ay;seg[i+2]=dx;seg[i+3]=dy;seg[i+4]=ha;seg[i+5]=hb-ha;seg[i+6]=dx*dx+dy*dy||1e-30;seg[i+7]=wide};
     // A line from high to low. Its middle moves aside, then the middles of both halves, and so on.
     const PX=new Float64Array(129),PY=new Float64Array(129);
-    const line=(ax,ay,bx,by,ha,hb,h,times)=>{const m=1<<times;PX[0]=ax;PY[0]=ay;PX[m]=bx;PY[m]=by;
+    // Main ridges begin so far from their summit and get so much further away. They fall quickly at first and ever less, but never to nothing.
+    const line=(ax,ay,bx,by,ha,hb,h,times,from=0,more=0)=>{const m=1<<times;PX[0]=ax;PY[0]=ay;PX[m]=bx;PY[m]=by;
+      const high=t=>(ha+(hb-ha)*t)/(1+p.summit*(from+more*t));
       for(let q=m;q>1;q>>=1)for(let i=0;i<m;i+=q){const dx=PX[i+q]-PX[i],dy=PY[i+q]-PY[i],r=(mix(h+i*512+q)/2147483648-1)*p.wind;PX[i+q/2]=(PX[i]+PX[i+q])/2-dy*r;PY[i+q/2]=(PY[i]+PY[i+q])/2+dx*r}
-      for(let i=0;i<m;i++)add(PX[i],PY[i],PX[i+1],PY[i+1],ha+(hb-ha)*i/m,ha+(hb-ha)*(i+1)/m)};
+      for(let i=0;i<m;i++)add(PX[i],PY[i],PX[i+1],PY[i+1],high(i/m),high((i+1)/m))};
     // How high the land is that piece i makes at a place. Wide floors and round crests belong to high lines.
     const land=(i,x,y)=>{i*=8;const u=x-seg[i],v=y-seg[i+1],dx=seg[i+2],dy=seg[i+3];let t=(u*dx+v*dy)/seg[i+6];t=t<0?0:t>1?1:t;const a=u-dx*t,b=v-dy*t,h=seg[i+4]+seg[i+5]*t,w=seg[i+7]*h*h*h;return h-side*(Math.sqrt(a*a+b*b+w*w)-w)};
     const spot=(key,i,j,s,o)=>{const h=at(key,i,j);o[0]=(i+.1+.8*(h&65535)/65535)*s-X0;o[1]=(j+.1+.8*(h>>>16)/65535)*s-Y0;return mix(h)},o=[0,0];
     {const key=mix(p.seed|0),e=halo[0]+1.5,a0=Math.floor(X0-e),a1=Math.ceil(X0+W+e),b0=Math.floor(Y0-e),b1=Math.ceil(Y0+H+e);
-      for(let j=b0;j<=b1;j++)for(let i=a0;i<=a1;i++){const own=spot(key,i,j,1,o),x=o[0],y=o[1];let top=own,ti=i,tj=j;
-        for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const h=mix(at(key,i+a,j+b));if(h>top){top=h;ti=i+a;tj=j+b}}
-        if(top!=own){spot(key,ti,tj,1,o);line(o[0],o[1],x,y,.75+.25*top/4294967296,.75+.25*own/4294967296,own,6)}}}
+      // The highest point around each leads on to the next one, until the last is a summit. How far that is makes ridges lower.
+      const above=(i,j)=>{let top=mix(at(key,i,j)),u=i,v=j;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const h=mix(at(key,i+a,j+b));if(h>top){top=h;u=i+a;v=j+b}}return u==i&&v==j?null:[u,v]};
+      const way=(i,j)=>{let far=0,x=(spot(key,i,j,1,o),o[0]),y=o[1];for(let q=above(i,j);q;q=above(...q)){spot(key,q[0],q[1],1,o);far+=Math.hypot(x-o[0],y-o[1]);x=o[0];y=o[1]}return far};
+      for(let j=b0;j<=b1;j++)for(let i=a0;i<=a1;i++){const q=above(i,j);if(!q)continue;const from=way(...q),own=spot(key,i,j,1,o),x=o[0],y=o[1],top=spot(key,q[0],q[1],1,o);
+        line(o[0],o[1],x,y,.75+.25*top/4294967296,.75+.25*own/4294967296,own,6,from,Math.hypot(x-o[0],y-o[1]))}}
     for(let l=1;l<most;l++){
       const s=FINER**-l,e=halo[l];wide=p.round*.2*s;const key=mix(p.seed+Math.imul(l,0x9E3779B9)|0),fall=drop*p.more**(l-1),times=Math.max(2,6-l);
       const a0=Math.floor((X0-e)/s),a1=Math.ceil((X0+W+e)/s),b0=Math.floor((Y0-e)/s),b1=Math.ceil((Y0+H+e)/s);
@@ -335,18 +339,20 @@ const ports={noise:[],one:['Noise'],two:['A','B'],bend:['Noise','Bent by'],out:[
 // Sliders that only ridges with branches have: name, lowest, highest, step, start and explanation.
 const growth={levels:['Branch levels',1,12,1,7,'How many times lines split. The smallest ones show only when you look close enough'],wind:['Meander',0,.35,.01,.17,'How much the lines wind'],drop:['Drop',0,4,.01,.8,'How much height a branch loses over the length of one Scale'],more:['More drop per level',1,2,.01,1.12,'How many times faster every smaller generation of branches falls'],
   side:['Side slope',.5,8,.01,2.5,'How much height the land loses over one Scale beside a line. More makes narrow ridges with level land between them'],round:['Roundness',0,1,.01,.1,'0 is a sharp crest. More makes main lines round, or wide level valleys when the noise is inverted']};
-const grows=kind=>kind=='tree'||kind=='fold',defaults=list=>Object.fromEntries(Object.entries(list).map(([k,g])=>[k,g[4]])),grown=defaults(growth);
+// Only these have summits.
+const climbing={levels:0,wind:0,summit:['Main ridge drop',0,3,.01,0,'How fast main ridges get lower on the way from their summit. 0 keeps them level, and with 1 they have half the height after one Scale'],...growth};
+const grows=kind=>kind=='tree'||kind=='fold',defaults=list=>Object.fromEntries(Object.entries(list).map(([k,g])=>[k,g[4]]));
 const figure={cx:['C, first part',-2,1,.001,0,'Changes the shape. Small steps make a large difference'],cy:['C, second part',-1.5,1.5,.001,1,'Changes the shape. 0 gives a figure that is the same on both sides'],repeats:['Repeats',5,300,1,100,'How often the equation is repeated. More shows finer detail when you zoom in, and takes longer']};
 // Sliders of a kind that has its own, and what such a kind starts with.
-const special=kind=>grows(kind)?growth:kind=='julia'?figure:null,opening=kind=>kind=='today'?{seed:777,ox:3000,oy:1750}:kind=='julia'?{scale:8000,ox:0,oy:0,...defaults(figure)}:grows(kind)?grown:{};
+const special=kind=>kind=='tree'?climbing:grows(kind)?growth:kind=='julia'?figure:null,opening=kind=>kind=='today'?{seed:777,ox:3000,oy:1750}:kind=='julia'?{scale:8000,ox:0,oy:0,...defaults(figure)}:grows(kind)?defaults(special(kind)):{};
 let next=1;
 const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600},shade:{high:1000,flip:false,light:'nw'},box:{high:1000,flip:false,light:'sw',wide:3000,ox:0,oy:0,turn:35,tilt:35,way:'e',speed:200},tint:{keys:[[0,'#2f5d3a'],[.2,'#7d9b4e'],[.45,'#8a6f4d'],[.7,'#8d8d8d'],[1,'#ffffff']]},out:{},text:{text:''},dial:{value:.5}};
 const node=(type,x,y,p={},links=[])=>({id:next++,type,x,y,res:/out|shade|box|tint/.test(type)?512:256,p:copy({...plain[type],...p}),in:ports[type].map((_,i)=>links[i]??null)});
 function first(){const a=node('noise',0,0),b=node('one',330,0,{},[a.id]),c=node('one',660,0,{how:'invert'},[b.id]),d=node('noise',660,440,{kind:'simplex',scale:700,seed:5}),e=node('two',990,150,{amount:.3},[c.id,d.id]);const f=node('out',1320,60,{},[e.id]);return{name:'My noise',nodes:[a,b,c,d,e,f],pins:[f.id,null]}}
-const limits={high:[1,1e5],wide:[16,1e5],speed:[1,1e5],scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295],ox:[-1e7,1e7],oy:[-1e7,1e7],levels:[1,12],wind:[0,.4],drop:[0,20],more:[.5,4],side:[.3,20],round:[0,4],cx:[-4,4],cy:[-4,4],repeats:[1,2000]};
+const limits={high:[1,1e5],wide:[16,1e5],speed:[1,1e5],scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295],ox:[-1e7,1e7],oy:[-1e7,1e7],levels:[1,12],wind:[0,.4],drop:[0,20],summit:[0,20],more:[.5,4],side:[.3,20],round:[0,4],cx:[-4,4],cy:[-4,4],repeats:[1,2000]};
 // A slider node sets sliders of other nodes. Led says which one sets which slider of this node. The value is kept in p as well, so that whoever
 // reads a noise needs to know nothing about slider nodes.
-const keys=n=>({noise:n.p.kind=='today'?['seed','ox','oy']:n.p.kind=='julia'?['scale',...Object.keys(figure),'ox','oy']:grows(n.p.kind)?['scale',...Object.keys(growth),'seed','ox','oy']:['scale','octaves','persistence','lacunarity','seed','ox','oy'],one:one[n.p.how]?.length>1?/cut|step/.test(n.p.how)?['by','to']:['by']:[],two:['amount'],bend:['far'],shade:['high'],box:['wide','ox','oy','speed','high']})[n.type]??[];
+const keys=n=>({noise:n.p.kind=='today'?['seed','ox','oy']:n.p.kind=='julia'?['scale',...Object.keys(figure),'ox','oy']:grows(n.p.kind)?['scale',...Object.keys(special(n.p.kind)),'seed','ox','oy']:['scale','octaves','persistence','lacunarity','seed','ox','oy'],one:one[n.p.how]?.length>1?/cut|step/.test(n.p.how)?['by','to']:['by']:[],two:['amount'],bend:['far'],shade:['high'],box:['wide','ox','oy','speed','high']})[n.type]??[];
 const fitting=(k,v)=>{const l=limits[k];if(l)v=Math.min(l[1],Math.max(l[0],v));return/octaves|levels|repeats|seed|ox|oy/.test(k)?Math.round(v):v};
 const sizes=[256,512,1024,2048];
 

@@ -155,7 +155,8 @@ public sealed class NoiseGraph
             {
                 case "noise" when Text("kind") is "fold" or "tree":
                     var shape = new FoldedShape(p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("levels").GetInt32(), 1, MostLevels),
-                        Number("scale"), Number("wind"), Number("drop"), Number("more"), Number("side"), Number("round"));
+                        Number("scale"), Number("wind"), Number("drop"), Number("more"), Number("side"), Number("round"),
+                        p.TryGetProperty("summit", out var summit) ? summit.GetDouble() : 0);
                     return Text("kind") == "fold" ? new Folded(new(shape), Number("ox"), Number("oy")) : new Branching(new(shape), Number("ox"), Number("oy"));
                 case "noise":
                     return Source.Of(Text("kind"), p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("octaves").GetInt32(), 1, MostOctaves),
