@@ -28,7 +28,7 @@ body{-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-selec
 svg{position:absolute;overflow:visible;left:0;top:0;width:1px;height:1px}
 #wires path{fill:none;stroke:#d9d7cf;stroke-width:2.5;pointer-events:none}#wires path.hit{stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer}#wires path.hit:hover{stroke:#ff6a3d55}#wires path.new{stroke:var(--hot)}
 .node{position:absolute;width:264px;background:var(--panel);border:1px solid var(--line);border-radius:8px;cursor:default}
-.node.sel{border-color:var(--hot)}.node.out,.node.shade{width:460px}[data-flip][aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#1b0b05;font-weight:650}
+.node.sel{border-color:var(--hot)}.node.out,.node.shade,.node.box{width:460px}[data-flip][aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#1b0b05;font-weight:650}
 .node.pin0{outline:4px solid var(--p0);outline-offset:1px}.node.pin1{outline:4px solid var(--p1);outline-offset:1px}
 .top{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 12px;cursor:move;font-weight:650;background:var(--row);border-radius:7px 7px 0 0;user-select:none}
 .top span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top button{min-height:28px;height:28px;padding:0 6px;display:flex;align-items:center;gap:2px;font-size:13px;font-weight:650}
@@ -41,7 +41,7 @@ svg{position:absolute;overflow:visible;left:0;top:0;width:1px;height:1px}
 #pins canvas{touch-action:none;cursor:zoom-in}#pins figure{position:relative}#pins .whole{position:absolute;left:8px;top:44px;background:#000c;border-color:var(--soft);min-height:34px}#pins .whole[hidden]{display:none}
 #pins .none{background:none;outline-style:dashed;outline-width:1px;display:grid;place-content:center;text-align:center;color:var(--soft);padding:20px;font-size:14px}
 .in{display:grid;gap:7px;padding:9px 12px 11px}
-.node canvas{width:100%;aspect-ratio:1;display:block;background:#000}.move{cursor:grab}.move:active{cursor:grabbing}
+.node canvas{width:100%;aspect-ratio:1;display:block;background:#000}.node.box canvas{aspect-ratio:4/3;background:#ddd}.move,.turn,#pins .turn{cursor:grab}.move:active,.turn:active{cursor:grabbing}
 .port{position:relative;height:26px;display:flex;align-items:center;color:var(--soft);font-size:14px}
 .port.o{justify-content:flex-end;height:30px;gap:8px}.port select{margin-right:auto;min-height:28px;padding:0 4px;font-size:13px;color:var(--ink)}
 .dot{position:absolute;width:30px;height:30px;min-height:0;padding:0;border:0;background:none;border-radius:50%;cursor:crosshair}
@@ -160,6 +160,8 @@ function engine(){
         // The second noise moves the places where the first one is read. Another sample of it moves them the other way.
         const else_={x:at.x.map(v=>v+71317),y:at.y.map(v=>v-43891),key:at.key+'+'},u=run(b,at),v=run(b,else_);
         return run(a,{x:at.x.map((x,i)=>x+u[i]*p.far),y:at.y.map((y,i)=>y+v[i]*p.far),key:at.key+'b'+p.far+name(b)}).slice()}
+      // A square part of the map, as large as the picture. It is the shape of the box and not its picture.
+      if(n.type=='box'){const k=p.wide/WIDE;return a?run(a,{x:at.x.map(v=>p.ox+v*k),y:at.y.map(v=>p.oy+v*k),key:at.key+['x',p.wide,p.ox,p.oy,'']}).slice():zero()}
       if(n.type=='shade')return shade(a?run(a,at):zero(),at,p);
       return a?run(a,at).slice():zero()});
     for(const n of nodes.filter(n=>sizes[n.id]).sort((a,b)=>sizes[a.id]-sizes[b.id])){const a=run(n,square(sizes[n.id])).slice();postMessage({turn,id:n.id,a},[a.buffer])}
@@ -207,15 +209,15 @@ const one={norm:['Normalize (0 to 1)'],abs:['ABS'],invert:['Invert (× −1)'],t
   root:['Square root'],sine:['Sine',.1,20,2],cosine:['Cosine',.1,20,2],tangent:['Tangent',.1,5,.3],asin:['Arcsine'],atan:['Arctangent',.1,20,3],exp:['Exponential',-10,10,2],over:['Number ÷ noise',-1,1,.1],floor:['Round down to steps',.01,1,.1],rest:['Remainder',.01,1,.1]};
 const two={add:'Add',sub:'Subtract (A − B)',mul:'Multiply',max:'Keep higher',min:'Keep lower',diff:'Difference',mix:'Mix',div:'Divide (A ÷ B)',pow:'Power (A to the B)',rest:'Remainder of A ÷ B',hypot:'Length √(A² + B²)',angle:'Angle of A and B'};
 const lights={nw:'Light from top left',n:'Light from top',ne:'Light from top right',e:'Light from right',se:'Light from bottom right',s:'Light from bottom',sw:'Light from bottom left',w:'Light from left'};
-const ports={noise:[],one:['Noise'],two:['A','B'],bend:['Noise','Bent by'],out:['Noise'],shade:['Noise'],text:[],dial:[]};
+const ports={noise:[],one:['Noise'],two:['A','B'],bend:['Noise','Bent by'],out:['Noise'],shade:['Noise'],box:['Noise'],text:[],dial:[]};
 let next=1;
-const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600},shade:{high:1000,flip:false,light:'nw'},out:{},text:{text:''},dial:{value:.5}};
-const node=(type,x,y,p={},links=[])=>({id:next++,type,x,y,res:/out|shade/.test(type)?512:256,p:{...plain[type],...p},in:ports[type].map((_,i)=>links[i]??null)});
+const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600},shade:{high:1000,flip:false,light:'nw'},box:{high:1000,flip:false,light:'sw',wide:3000,ox:0,oy:0,turn:35,tilt:35},out:{},text:{text:''},dial:{value:.5}};
+const node=(type,x,y,p={},links=[])=>({id:next++,type,x,y,res:/out|shade|box/.test(type)?512:256,p:{...plain[type],...p},in:ports[type].map((_,i)=>links[i]??null)});
 function first(){const a=node('noise',0,0),b=node('one',330,0,{},[a.id]),c=node('one',660,0,{how:'invert'},[b.id]),d=node('noise',660,440,{kind:'simplex',scale:700,seed:5}),e=node('two',990,150,{amount:.3},[c.id,d.id]);const f=node('out',1320,60,{},[e.id]);return{name:'My noise',nodes:[a,b,c,d,e,f],pins:[f.id,null]}}
-const limits={high:[1,1e5],scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295],ox:[-1e7,1e7],oy:[-1e7,1e7]};
+const limits={high:[1,1e5],wide:[16,1e5],scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295],ox:[-1e7,1e7],oy:[-1e7,1e7]};
 // A slider node sets sliders of other nodes. Led says which one sets which slider of this node. The value is kept in p as well, so that whoever
 // reads a noise needs to know nothing about slider nodes.
-const keys=n=>({noise:n.p.kind=='today'?['seed','ox','oy']:['scale','octaves','persistence','lacunarity','seed','ox','oy'],one:one[n.p.how]?.length>1?/cut|step/.test(n.p.how)?['by','to']:['by']:[],two:['amount'],bend:['far'],shade:['high']})[n.type]??[];
+const keys=n=>({noise:n.p.kind=='today'?['seed','ox','oy']:['scale','octaves','persistence','lacunarity','seed','ox','oy'],one:one[n.p.how]?.length>1?/cut|step/.test(n.p.how)?['by','to']:['by']:[],two:['amount'],bend:['far'],shade:['high'],box:['wide','ox','oy','high']})[n.type]??[];
 const fitting=(k,v)=>{const l=limits[k];if(l)v=Math.min(l[1],Math.max(l[0],v));return/octaves|seed|ox|oy/.test(k)?Math.round(v):v};
 const sizes=[256,512,1024,2048];
 
@@ -234,10 +236,11 @@ function clean(r){
     if(o.type=='dial')q.value=num(p.value,.5,-1e9,1e9);
     if(o.type=='text')q.text=String(p.text??'').slice(0,4000);
     if(o.type=='bend')q.far=num(p.far,600,-1e5,1e5);
-    if(o.type=='shade'){q.high=num(p.high,1000,1,1e5);q.flip=p.flip===true;if(has(lights,p.light))q.light=p.light}
+    if(o.type=='box'){n.res=Math.min(n.res,1024);q.wide=num(p.wide,3000,16,1e5);q.ox=num(p.ox,0,-1e7,1e7);q.oy=num(p.oy,0,-1e7,1e7);q.turn=num(p.turn,35,-1e6,1e6);q.tilt=num(p.tilt,35,5,90)}
+    if(/shade|box/.test(o.type)){q.high=num(p.high,1000,1,1e5);q.flip=p.flip===true;if(has(lights,p.light))q.light=p.light}
     return n});
   if(nodes.filter(n=>n.type=='out').length!=1)throw Error('It needs exactly one node for the final noise');
-  nodes.forEach((n,i)=>n.in.forEach((_,k)=>{const from=ids.get(old[i].in?.[k]);if(from&&!/out|text|shade|dial/.test(byType(nodes,from))&&!leads(nodes,from,n.id))n.in[k]=from}));
+  nodes.forEach((n,i)=>n.in.forEach((_,k)=>{const from=ids.get(old[i].in?.[k]);if(from&&!/out|text|shade|box|dial/.test(byType(nodes,from))&&!leads(nodes,from,n.id))n.in[k]=from}));
   nodes.forEach((n,i)=>{for(const k of keys(n)){const from=ids.get(old[i].led?.[k]),d=nodes.find(m=>m.id==from&&m.type=='dial');if(d){(n.led??={})[k]=from;n.p[k]=fitting(k,d.p.value)}}});
   const pins=[0,1].map(i=>ids.get(r.pins?.[i])??null).map(i=>/text|dial/.test(byType(nodes,i))?null:i);if(pins[0]==pins[1])pins[1]=null;
   return{name:String(r.name??'My noise').slice(0,60),nodes,pins}}
@@ -268,17 +271,18 @@ function askParts(){const want=looks.flatMap((l,slot)=>l.near>1&&l.id!=null&&l.i
 // First the enlarged picture of the whole map, then the part that was worked out for this place on top of it.
 const sheet=document.createElement('canvas');
 function look(i){const id=state.pins[i],l=looks[i],t=$('pin'+i),c=document.querySelector(`[data-pic="${id}"]`),d=pictures[id];if(!t||!c||!d)return;
-  if(l.id!=id){Object.assign(l,{id,left:0,top:0,near:1});parts[i]=null}
+  if(l.id!=id){Object.assign(l,{id,left:0,top:0,near:1,turn:null,tilt:null});parts[i]=null}
+  if(byId(id).type=='box')return lookBox(i,t,byId(id),d);
   const g=t.getContext('2d'),b=$('whole'+i);b.hidden=l.near==1;b.textContent=`${l.near<10?l.near.toFixed(1):Math.round(l.near)}× Show all`;
   if(l.near==1){t.width=t.height=c.width;g.drawImage(c,0,0);return}
   const n=t.width=t.height=512,w=c.width,q=parts[i];g.drawImage(c,l.left*w,l.top*w,w/l.near,w/l.near,0,0,n,n);
   if(q?.turn==turn){paint(sheet,q.a,d.span??=greys(byId(id),d.a));const k=n*l.near;g.drawImage(sheet,(q.left-l.left)*k,(q.top-l.top)*k,k/q.near,k/q.near)}}
 function aim(i,left,top,near){const l=looks[i];l.near=near<1.02?1:Math.min(most,near);const room=1-1/l.near;l.left=Math.min(room,Math.max(0,left));l.top=Math.min(room,Math.max(0,top));look(i);askParts();point()}
 // Zooms so that the place at u, v of the picture stays where it is.
-const nearer=(i,by,u,v)=>{const l=looks[i],k=Math.min(most,Math.max(1,l.near*by));aim(i,l.left+u/l.near-u/k,l.top+v/l.near-v/k,k)};
+const nearer=(i,by,u,v)=>{if(boxed(i))u=v=.5;const l=looks[i],k=Math.min(most,Math.max(1,l.near*by));aim(i,l.left+u/l.near-u/k,l.top+v/l.near-v/k,k)};
 // Texts and sliders have no picture.
 const drawn=()=>state.nodes.filter(n=>!/text|dial/.test(n.type)),wanted=f=>Object.fromEntries(drawn().map(n=>[n.id,f(n)]));
-function ask(){turn++;const now=copy(drawn());quick({nodes:now,turn,sizes:wanted(n=>/out|shade/.test(n.type)||state.pins.includes(n.id)?256:96)});askParts();clearTimeout(rest);rest=setTimeout(()=>fine({nodes:copy(drawn()),turn,sizes:wanted(n=>n.res)}),220);for(const f of[0,1])note(f)}
+function ask(){turn++;const now=copy(drawn());quick({nodes:now,turn,sizes:wanted(n=>/out|shade|box/.test(n.type)||state.pins.includes(n.id)?256:96)});askParts();clearTimeout(rest);rest=setTimeout(()=>fine({nodes:copy(drawn()),turn,sizes:wanted(n=>n.res)}),220);for(const f of[0,1])note(f)}
 const span=a=>{let l=Infinity,h=-Infinity;for(const v of a){if(v<l)l=v;if(v>h)h=v}return[l,h]};
 // The light has greys of its own, so that a flat land does not get strong contrasts.
 const greys=(n,a)=>n.type=='shade'?[0,1]:span(a);
@@ -290,7 +294,7 @@ const final=()=>state.nodes.find(n=>n.type=='out');
 // The value under the pointer, beside it. It reads the numbers behind the picture and not its greys. Draw calls it too, because the value can change
 // while the pointer rests.
 let over=null;
-function point(){const t=$('tip'),c=over&&document.elementFromPoint(...over),id=c?.dataset?.pic??(c?.id=='pin0'?state.pins[0]:c?.id=='pin1'?state.pins[1]:null),a=id==null?null:pictures[id]?.a;
+function point(){const t=$('tip'),c=over&&document.elementFromPoint(...over),id=c?.dataset?.pic??(c?.id=='pin0'?state.pins[0]:c?.id=='pin1'?state.pins[1]:null),a=id==null||byId(id)?.type=='box'?null:pictures[id]?.a;
   t.hidden=!a;if(!a)return;const r=c.getBoundingClientRect(),read=(a,u,v)=>{const n=Math.sqrt(a.length),at=v=>Math.min(n-1,Math.max(0,Math.floor(v*n)));return a[at(v)*n+at(u)]};
   let u=(over[0]-r.left)/r.width,v=(over[1]-r.top)/r.height,from=a;
   if(c.id.startsWith('pin')){const i=+c.id[3],l=looks[i],q=parts[i];u=l.left+u/l.near;v=l.top+v/l.near;
@@ -299,14 +303,64 @@ function point(){const t=$('tip'),c=over&&document.elementFromPoint(...over),id=
   const w=t.offsetWidth,h=t.offsetHeight;t.style.left=(over[0]+18+w>innerWidth?over[0]-w-10:over[0]+18)+'px';t.style.top=(over[1]+18+h>innerHeight?over[1]-h-10:over[1]+18)+'px'}
 for(const k of['pointermove','pointerdown'])addEventListener(k,e=>{over=[e.clientX,e.clientY];point()});
 document.documentElement.addEventListener('pointerleave',()=>{over=null;point()});
-function draw(only){for(const n of state.nodes){if(only&&n.id!=only)continue;const d=pictures[n.id],c=document.querySelector(`[data-pic="${n.id}"]`);if(!d||!c)continue;paint(c,d.a,d.span??=greys(n,d.a));
+// The 3D box. One hidden canvas draws all of them, because a browser allows only a few canvases with WebGL.
+let gl=null,tool=null;const shapes=new Map(),meshes=new Map();
+function start(){const c=document.createElement('canvas');gl=c.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true});if(!gl)return;
+  // After a loss everything is made again at the next picture.
+  c.addEventListener('webglcontextlost',()=>{gl=null;tool=null;shapes.clear();meshes.clear()});
+  const part=(type,text)=>{const q=gl.createShader(type);gl.shaderSource(q,text);gl.compileShader(q);return q};tool=gl.createProgram();
+  gl.attachShader(tool,part(gl.VERTEX_SHADER,`#version 300 es
+in vec4 at;uniform vec4 turned;uniform vec3 lens;uniform vec2 moved;out float lit;
+void main(){lit=at.w;float x=at.x*turned.x-at.z*turned.y,z=at.x*turned.y+at.z*turned.x,y=at.y*turned.z-z*turned.w,far=lens.z-(at.y*turned.w+z*turned.z);
+gl_Position=vec4(x*lens.x+moved.x*far,y*lens.y+moved.y*far,far*1.142857-lens.z*.428571,far);}`));
+  gl.attachShader(tool,part(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in float lit;uniform float wall;out vec4 color;
+void main(){color=vec4(wall>0.?vec3(.97,1.,1.02)*wall:mix(vec3(.05,.06,.065),vec3(.97,1.,1.),clamp(lit,0.,1.)),1);}`));
+  gl.bindAttribLocation(tool,0,'at');gl.linkProgram(tool)}
+// Two triangles for every square of a grid. The same for all boxes of one resolution.
+function mesh(n){let m=meshes.get(n);if(m)return m;const a=new Uint32Array((n-1)*(n-1)*6);let p=0;
+  for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){const k=j*n+i;a[p++]=k;a[p++]=k+n;a[p++]=k+1;a[p++]=k+1;a[p++]=k+n;a[p++]=k+n+1}
+  m={b:gl.createBuffer(),count:p};gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.b);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,a,gl.STATIC_DRAW);meshes.set(n,m);return m}
+// A box is 1 wide. Its walls come after the surface, each with a corner at the surface and one at the floor for every place along the side.
+function shape(a,p,wide){const key=[p.high,p.flip,p.light,wide]+'',old=shapes.get(a);if(old?.key==key){shapes.delete(a);shapes.set(a,old);return old}if(old){gl.deleteBuffer(old.b);shapes.delete(a)}
+  const n=Math.sqrt(a.length),high=p.high*(p.flip?-1:1)/wide,[u,v]=span(a),low=Math.min(u*high,v*high),top=Math.max(u*high,v*high),middle=(low+top-.1)/2,floor=low-middle-.1;
+  const lx={e:1,w:-1,ne:.7071,se:.7071,nw:-.7071,sw:-.7071}[p.light]??0,ly={s:1,n:-1,se:.7071,sw:.7071,ne:-.7071,nw:-.7071}[p.light]??0,t=new Float32Array((n*n+8*n)*4);let o=0;
+  for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k++){const l=i?1:0,r=i<n-1?1:0,q=j?n:0,b=j<n-1?n:0,dx=(a[k+r]-a[k-l])/(l+r)*high*(n-1),dy=(a[k+b]-a[k-q])/((q+b)/n)*high*(n-1);
+    t[o++]=i/(n-1)-.5;t[o++]=a[k]*high-middle;t[o++]=j/(n-1)-.5;t[o++]=.7071*(1-dx*lx-dy*ly)/Math.sqrt(1+dx*dx+dy*dy)}
+  for(const at of[i=>i,i=>i*n+n-1,i=>n*n-1-i,i=>(n-1-i)*n])for(let i=0;i<n;i++){const k=at(i)*4;for(const y of[t[k+1],floor]){t[o++]=t[k];t[o++]=y;t[o++]=t[k+2];t[o++]=0}}
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,t,gl.STATIC_DRAW);const made={b,n,key,tall:top-low+.1};shapes.set(a,made);
+  // Pictures that nobody shows any more.
+  for(const[k,v]of shapes){if(shapes.size<=6)break;gl.deleteBuffer(v.b);shapes.delete(k)}return made}
+function solid(c,w,h,p,a,wide){if(!gl)start();c.width=w;c.height=h;const x=c.getContext('2d');
+  if(!gl){x.fillStyle='#222';x.font='28px sans-serif';x.fillText('This browser cannot show 3D (WebGL 2)',30,60);return}
+  const s=shape(a,p,wide),m=mesh(s.n),g=gl.canvas;if(g.width!=w||g.height!=h){g.width=w;g.height=h}gl.viewport(0,0,w,h);gl.clearColor(.867,.867,.867,1);gl.enable(gl.DEPTH_TEST);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(tool);
+  const d=Math.PI/180,A=p.turn*d,B=p.tilt*d,far=3.3*Math.sqrt(.5+s.tall*s.tall/4),set=(k,...v)=>gl['uniform'+v.length+'f'](gl.getUniformLocation(tool,k),...v);
+  // The corners of the box tell how large it can be and where its middle is in the picture.
+  const[ca,sa,cb,sb]=[Math.cos(A),Math.sin(A),Math.cos(B),Math.sin(B)],b=[1/0,1/0,-1/0,-1/0];
+  for(const u of[-.5,.5])for(const v of[-.5,.5])for(const y of[-s.tall/2,s.tall/2]){const z=u*sa+v*ca,q=far-y*sb-z*cb,X=(u*ca-v*sa)/q,Y=(y*cb-z*sb)/q;b[0]=Math.min(b[0],X);b[1]=Math.min(b[1],Y);b[2]=Math.max(b[2],X);b[3]=Math.max(b[3],Y)}
+  const k=.92*Math.min(w/(b[2]-b[0]),h/(b[3]-b[1])),lx=2*k/w,ly=2*k/h;set('turned',ca,sa,cb,sb);set('lens',lx,ly,far);set('moved',-(b[0]+b[2])/2*lx,-(b[1]+b[3])/2*ly);set('wall',0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,s.b);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.b);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);
+  // Walls that look to the right are lighter, so that the corner between two of them shows.
+  [[0,-1],[1,0],[0,1],[-1,0]].forEach(([u,v],i)=>{set('wall',.77+.15*(u*Math.cos(A)-v*Math.sin(A)));gl.drawArrays(gl.TRIANGLE_STRIP,s.n*s.n+i*2*s.n,2*s.n)});
+  x.drawImage(g,0,0)}
+// A smaller square of heights, until the worker has drawn that part with all its detail.
+function crop(a,left,top,near){const n=Math.sqrt(a.length),m=256,out=new Float32Array(m*m);for(let j=0;j<m;j++)for(let i=0;i<m;i++){
+  const x=Math.min(n-1,Math.max(0,(left+i/(m-1)/near)*(n-1))),y=Math.min(n-1,Math.max(0,(top+j/(m-1)/near)*(n-1))),u=Math.min(n-2,Math.floor(x)),v=Math.min(n-2,Math.floor(y)),s=x-u,t=y-v,k=v*n+u;
+  out[j*m+i]=(a[k]*(1-s)+a[k+1]*s)*(1-t)+(a[k+n]*(1-s)+a[k+n+1]*s)*t}return out}
+// The pinned box can be turned on its own, and zooming cuts out a smaller box.
+function lookBox(i,t,n,d){const l=looks[i],q=parts[i],p={...n.p,turn:l.turn??n.p.turn,tilt:l.tilt??n.p.tilt},b=$('whole'+i);b.hidden=l.near==1;b.textContent=`${l.near<10?l.near.toFixed(1):Math.round(l.near)}× Show all`;
+  if(l.near==1){solid(t,900,900,p,d.a,p.wide);return}let a=d.a,left=l.left,top=l.top,near=l.near;
+  if(q?.turn==turn){const x=(left-q.left)*q.near,y=(top-q.top)*q.near,k=near/q.near;if(k==1&&!x&&!y){solid(t,900,900,p,q.a,p.wide/near);return}if(x>=-1e-6&&y>=-1e-6&&x+1/k<=1.000001&&y+1/k<=1.000001){a=q.a;left=x;top=y;near=k}}
+  solid(t,900,900,p,crop(a,left,top,near),p.wide/l.near)}
+const swing=(o,p,dx,dy)=>{o.turn=(o.turn??p.turn)+dx*.4;o.tilt=Math.min(90,Math.max(5,(o.tilt??p.tilt)+dy*.3))};
+function draw(only){for(const n of state.nodes){if(only&&n.id!=only)continue;const d=pictures[n.id],c=document.querySelector(`[data-pic="${n.id}"]`);if(!d||!c)continue;if(n.type=='box')solid(c,900,675,n.p,d.a,n.p.wide);else paint(c,d.a,d.span??=greys(n,d.a));
     const i=state.pins.indexOf(n.id),t=i<0?null:$('pin'+i);if(t){look(i);note(i)}}
   point();const f=final(),a=pictures[f.id]?.a;if(!a||only&&only!=f.id)return;const[l,h]=span(a);$('say').textContent=f.in[0]==null?'Nothing leads to the final noise. Drag a wire from the right side of a node to its left side.':`Final noise: black is ${short(l)}, white is ${short(h)}. Drag from a round dot to connect, click a wire to remove it.`}
 // The inspector at the right. It shows up to two pinned nodes, however far away they are on the canvas.
 const icon={pin:'<svg viewBox="0 0 16 16"><path d="M5.5 1.5h5M6.5 1.5v5L4 9.5h8L9.5 6.5v-5M8 9.5v5"/></svg>',twin:'<svg viewBox="0 0 16 16"><path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3"/></svg>',out:'<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6 4.5v-2h4v2M4.5 4.5l.6 9h5.8l.6-9"/></svg>'};
 const label=n=>n.type=='noise'?kinds[n.p.kind]:n.type=='one'?one[n.p.how][0]:n.type=='two'?two[n.p.how]:title(n);
 function note(i){const n=byId(state.pins[i]),t=$('size'+i),d=n&&pictures[n.id];if(t)t.textContent=d?.turn==turn&&d.a.length==n.res**2?n.res+' px':'Drawing…'}
-function inspect(){$('pins').innerHTML=[0,1].map(i=>{const n=byId(state.pins[i]);return`<figure><figcaption>${icon.pin}<b>${i+1}</b>${n?`<span title="${esc(label(n))}">${esc(label(n))}</span><small id="size${i}"></small><button data-off="${i}">Unpin</button>`:''}</figcaption>${n?`<canvas id="pin${i}" width="96" height="96" aria-label="Output of pinned node ${i+1}. Zoom with the wheel or two fingers"></canvas><button class="whole" id="whole${i}" data-whole="${i}" hidden></button>`:`<div class="none">Click pin ${i+1} at the top right of a node to show it here</div>`}</figure>`}).join('');for(const i of[0,1])note(i)}
+function inspect(){$('pins').innerHTML=[0,1].map(i=>{const n=byId(state.pins[i]);return`<figure><figcaption>${icon.pin}<b>${i+1}</b>${n?`<span title="${esc(label(n))}">${esc(label(n))}</span><small id="size${i}"></small><button data-off="${i}">Unpin</button>`:''}</figcaption>${n?`<canvas id="pin${i}"${n.type=='box'?' class="turn"':''} width="96" height="96" aria-label="Output of pinned node ${i+1}. Zoom with the wheel or two fingers"></canvas><button class="whole" id="whole${i}" data-whole="${i}" hidden></button>`:`<div class="none">Click pin ${i+1} at the top right of a node to show it here</div>`}</figure>`}).join('');for(const i of[0,1])note(i)}
 // The inspector can be hidden, which leaves more room on a phone. This browser remembers it.
 const side=on=>{$('pins').hidden=!on;$('side').textContent=on?'Hide pins':'Show pins';$('side').setAttribute('aria-expanded',on);try{localStorage.setItem(KEY+'-pins',on?'shown':'hidden')}catch{}};
 let away=null;try{away=localStorage.getItem(KEY+'-pins')}catch{}
@@ -314,10 +368,14 @@ side(away!='hidden');$('side').onclick=()=>side($('pins').hidden);
 const pin=(id,i)=>{const p=state.pins,had=p[i]==id;if(p[1-i]==id)p[1-i]=null;p[i]=had?null:id;if(!had)side(true);changed()};
 $('pins').onclick=e=>{const{off,whole}=e.target.dataset;if(off!=null)pin(state.pins[off],+off);if(whole!=null)aim(+whole,0,0,1)};
 const held=new Map(),slot=e=>/^pin[01]$/.test(e.target.id)?+e.target.id[3]:null;
+const boxed=i=>byId(state.pins[i])?.type=='box';
+// One finger turns a box. Two of them, or the right button, move the part that is cut out, as far as the ground moves below them.
+const shift=(i,dx,dy,r)=>{const l=looks[i],n=byId(state.pins[i]);if(boxed(i)){const A=(l.turn??n.p.turn)*Math.PI/180,c=Math.cos(A),s=Math.sin(A);[dx,dy]=[1.4*(dx*c+dy*s),1.4*(dy*c-dx*s)]}aim(i,l.left-dx/r.width/l.near,l.top-dy/r.height/l.near,l.near)};
+$('pins').addEventListener('contextmenu',e=>{const i=slot(e);if(i!=null&&boxed(i))e.preventDefault()});
 $('pins').addEventListener('wheel',e=>{const i=slot(e);if(i==null)return;e.preventDefault();const r=e.target.getBoundingClientRect();nearer(i,Math.exp(-Math.max(-150,Math.min(150,e.deltaY*(e.deltaMode?30:1)))*.003),(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)},{passive:false});
-$('pins').addEventListener('pointerdown',e=>{const i=slot(e);if(i!=null&&!e.button)held.set(e.pointerId,{i,x:e.clientX,y:e.clientY,r:e.target.getBoundingClientRect()})});
+$('pins').addEventListener('pointerdown',e=>{const i=slot(e);if(i!=null&&(!e.button||e.button==2&&boxed(i)))held.set(e.pointerId,{i,move:e.button==2,x:e.clientX,y:e.clientY,r:e.target.getBoundingClientRect()})});
 addEventListener('pointermove',e=>{const h=held.get(e.pointerId);if(!h)return;const{i,r}=h,o=[...held.values()].find(o=>o!=h&&o.i==i),l=looks[i],dx=e.clientX-h.x,dy=e.clientY-h.y;
-  const was=o&&Math.hypot(h.x-o.x,h.y-o.y);h.x=e.clientX;h.y=e.clientY;const part=o?.5:1;if(dx||dy)aim(i,l.left-dx*part/r.width/l.near,l.top-dy*part/r.height/l.near,l.near);
+  const was=o&&Math.hypot(h.x-o.x,h.y-o.y);h.x=e.clientX;h.y=e.clientY;const part=o?.5:1;if(dx||dy){if(boxed(i)&&!o&&!h.move){swing(l,byId(l.id).p,dx,dy);look(i)}else shift(i,dx*part,dy*part,r)}
   if(o)nearer(i,Math.hypot(h.x-o.x,h.y-o.y)/(was||1),((h.x+o.x)/2-r.left)/r.width,((h.y+o.y)/2-r.top)/r.height)});
 for(const k of['pointerup','pointercancel'])addEventListener(k,e=>held.delete(e.pointerId));
 $('pins').addEventListener('touchmove',e=>{if(held.size)e.preventDefault()},{passive:false});
@@ -343,15 +401,16 @@ function controls(n){const p=n.p,once=p.octaves<2;
   // It looks like the first slider that it sets.
   if(n.type=='dial'){const all=ledBy(n);if(!all.length)return slide(n,'value','Value',0,1,.01)+'<p>Connect it to the small dots at the left of sliders. It starts with the value of the first one.</p>';
     controls(all[0][0]);const[label,min,max,step,log]=ranges[`n${all[0][0].id}-${all[0][1]}`];return slide(n,'value',label,min,max,step,{log})+`<p>Sets ${all.length} slider${all.length>1?'s':''}</p>`}
-  if(n.type=='shade')return pick(n,'light',lights,'Where the light comes from')+slide(n,'high','Height (m)',50,5000,1,{log:1,tip:'How many metres high 1 is. More makes the slopes steeper'})+`<button data-flip aria-pressed="${p.flip}">Invert heights</button>`;
+  if(/shade|box/.test(n.type))return pick(n,'light',lights,'Where the light comes from')+(n.type=='box'?slide(n,'wide','Width (m)',100,8192,1,{log:1,tip:'How many metres of the map the box cuts out. Less shows finer detail'})+
+    slide(n,'ox','Offset X',-4096,4096,1,{tip:'How far east of the middle of the map the box is cut out, in metres'})+slide(n,'oy','Offset Y',-4096,4096,1,{tip:'How far south of the middle of the map the box is cut out, in metres'}):'')+slide(n,'high','Height (m)',50,5000,1,{log:1,tip:'How many metres high 1 is. More makes the slopes steeper'})+`<button data-flip aria-pressed="${p.flip}">Invert heights</button>`;
   return''}
-const title=n=>({noise:'Noise',one:'Operation',two:'Combine',bend:'Bend',shade:'Shading',out:'Final noise',text:'Text',dial:'Slider'})[n.type];
+const title=n=>({noise:'Noise',one:'Operation',two:'Combine',bend:'Bend',shade:'Shading',box:'3D box',out:'Final noise',text:'Text',dial:'Slider'})[n.type];
 // A text is always as high as its field needs.
 const grow=t=>{t.style.height='0';t.style.height=t.scrollHeight+'px'};
 function show(){$('name').value=state.name;const focus=document.activeElement?.id;
   $('nodes').innerHTML=state.nodes.map(n=>`<div class="node ${n.type}${sel==n.id?' sel':''}${state.pins.includes(n.id)?' pin'+state.pins.indexOf(n.id):''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px"><div class="top"><span>${n.type=='one'||n.type=='two'?label(n):title(n)}</span>${n.type=='out'?'':`<button data-a="twin" title="Copy this node" aria-label="Copy this node">${icon.twin}</button><button data-a="out" title="Delete this node" aria-label="Delete this node">${icon.out}</button>`}${/text|dial/.test(n.type)?'':[0,1].map(i=>`<button data-pin="${i}" aria-pressed="${state.pins[i]==n.id}" title="Show in square ${i+1} of the inspector" aria-label="Pin to square ${i+1}">${icon.pin}${i+1}</button>`).join('')}</div>${n.type=='text'?`<textarea data-text id="text-${n.id}" spellcheck="false" placeholder="Write an explanation" aria-label="Text">\n${esc(n.p.text)}</textarea></div>`:n.type=='dial'?`<div class="in"><div class="port o">Out<button class="dot" data-o aria-label="Connect from here"></button></div>${controls(n)}</div></div>`:`
-  <canvas data-pic="${n.id}" width="96" height="96"${n.type=='noise'?' class="move" aria-label="Preview. Drag to see other samples of this noise"':n.type=='out'?' class="move" aria-label="Preview. Drag to move all noise together"':''}></canvas>
-  <div class="in"><div class="port o"><select data-res title="Resolution of this output" aria-label="Resolution of this output">${sizes.map(v=>`<option value="${v}"${n.res==v?' selected':''}>${v} px</option>`).join('')}</select>${/out|shade/.test(n.type)?'':'Out<button class="dot" data-o aria-label="Connect from here"></button>'}</div>${ports[n.type].map((t,i)=>`<div class="port i">${t}<button class="dot${n.in[i]==null?'':' full'}" data-i="${i}" aria-label="Connect to ${t}"></button></div>`).join('')}${controls(n)}</div></div>`}`).join('');document.querySelectorAll('[data-text]').forEach(grow);
+  <canvas data-pic="${n.id}" width="96" height="96"${n.type=='noise'?' class="move" aria-label="Preview. Drag to see other samples of this noise"':n.type=='out'?' class="move" aria-label="Preview. Drag to move all noise together"':n.type=='box'?' class="turn" aria-label="The box. Drag to turn it"':''}></canvas>
+  <div class="in"><div class="port o"><select data-res title="Resolution of this output" aria-label="Resolution of this output">${sizes.filter(v=>n.type!='box'||v<2048).map(v=>`<option value="${v}"${n.res==v?' selected':''}>${v} px</option>`).join('')}</select>${/out|shade|box/.test(n.type)?'':'Out<button class="dot" data-o aria-label="Connect from here"></button>'}</div>${ports[n.type].map((t,i)=>`<div class="port i">${t}<button class="dot${n.in[i]==null?'':' full'}" data-i="${i}" aria-label="Connect to ${t}"></button></div>`).join('')}${controls(n)}</div></div>`}`).join('');document.querySelectorAll('[data-text]').forEach(grow);
   if(focus)$(focus)?.focus({preventScroll:true});inspect();place();draw()}
 
 // The canvas. Screen places become places on it with here().
@@ -391,6 +450,7 @@ desk.addEventListener('pointerdown',e=>{shut();fingers.set(e.pointerId,[e.client
   if(!n){if(sel){sel=null;document.querySelectorAll('.sel').forEach(b=>b.classList.remove('sel'))}document.activeElement?.blur()}
   if(e.button==1)e.preventDefault();
   const at={x:e.clientX,y:e.clientY};
+  if(n&&e.button==0&&t.classList.contains('turn')){grab={...at,what:'turn',n};return}
   if(n&&e.button==0&&t.classList.contains('move'))grab={...at,what:'noise',k:WIDE/t.getBoundingClientRect().width,ls:(n.type=='out'?state.nodes.filter(m=>m.type=='noise'):[n]).map(m=>[m,m.p.ox,m.p.oy])};
   else if(n&&e.button==0)grab={...at,what:'node',n,box,a:n.x,b:n.y};
   else{grab={...at,what:'desk',a:view.x,b:view.y};desk.classList.add('pull')}});
@@ -401,6 +461,7 @@ addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);
   if(!grab)return;const dx=e.clientX-grab.x,dy=e.clientY-grab.y;
   if(grab.what=='desk'){view.x=grab.a+dx;view.y=grab.b+dy;place()}
   if(grab.what=='node'){grab.n.x=Math.round(grab.a+dx/view.k);grab.n.y=Math.round(grab.b+dy/view.k);grab.box.style.left=grab.n.x+'px';grab.box.style.top=grab.n.y+'px';wires()}
+  if(grab.what=='turn'){swing(grab.n.p,grab.n.p,dx,dy);grab.x=e.clientX;grab.y=e.clientY;draw(grab.n.id)}
   if(grab.what=='noise'){for(const[m,x,y]of grab.ls){put(m,'ox',Math.round(x-dx*grab.k));put(m,'oy',Math.round(y-dy*grab.k))}ask()}});
 // Otherwise the browser takes a swipe for scrolling and ignores the next tap while it thinks the page still coasts.
 desk.addEventListener('touchmove',e=>{if(grab||link||fingers.size>1)e.preventDefault()},{passive:false});
@@ -414,14 +475,14 @@ function done(e){fingers.delete(e.pointerId);desk.classList.remove('pull');
 addEventListener('pointerup',done);addEventListener('pointercancel',e=>{link=null;done(e);wires()});
 
 // The menu for new nodes. It opens where the node will stand, connected if a wire was dropped there.
-const items=[['Noise',Object.entries(kinds).map(([k,t])=>[t,'noise',{kind:k,...(k=='today'?{ox:3000,oy:1750}:{})}])],['Change one noise',Object.entries(one).map(([k,t])=>[t[0],'one',{how:k,by:t[3]??0,to:t[4]??0}])],['Combine two',[...Object.entries(two).map(([k,t])=>[t,'two',{how:k}]),['Bend one by the other','bend',{}]]],['Look at it',[['Shading','shade',{}]]],['Control',[['Slider for several sliders','dial',{}]]],['Explain',[['Text','text',{}]]]];
+const items=[['Noise',Object.entries(kinds).map(([k,t])=>[t,'noise',{kind:k,...(k=='today'?{ox:3000,oy:1750}:{})}])],['Change one noise',Object.entries(one).map(([k,t])=>[t[0],'one',{how:k,by:t[3]??0,to:t[4]??0}])],['Combine two',[...Object.entries(two).map(([k,t])=>[t,'two',{how:k}]),['Bend one by the other','bend',{}]]],['Look at it',[['Shading','shade',{}],['3D box','box',{}]]],['Control',[['Slider for several sliders','dial',{}]]],['Explain',[['Text','text',{}]]]];
 let spot=null;
 function menu(x,y,from=null){spot={at:here(x,y),from};const m=$('menu');m.innerHTML='<button class="shut">Close</button>'+items.map(([t,l],a)=>from&&(l[0][1]=='text'||(l[0][1]=='dial')!=(typeof from.i=='string')||from.i==null&&!a||from.i!=null&&l[0][1]=='shade')?'':`<b>${t}</b>`+l.map((v,b)=>`<button data-m="${a},${b}">${esc(v[0])}</button>`).join('')).join('');m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
 const shut=()=>{$('menu').hidden=true};
 $('menu').onclick=e=>{if(e.target.className=='shut')return shut();const d=e.target.dataset.m;if(!d)return;const[a,b]=d.split(',').map(Number),[,type,p]=items[a][1][b],f=spot.from,n=node(type,Math.round(spot.at[0]-(f&&f.i!=null?264:0)),Math.round(spot.at[1]-40),copy(p));
   if(type=='noise'&&p.kind!='today')n.p.seed=Math.floor(Math.random()*1000);state.nodes.push(n);sel=n.id;if(f){if(f.i==null)n.in[0]=f.id;else plug(byId(f.id),f.i,n.id)}
   // Shading comes last. Without a wire of its own it shows what leads to the final noise.
-  const beside=type=='shade'&&!f;if(beside){const o=final();n.in[0]=o.in[0];n.x=o.x+500;n.y=o.y;for(const m of state.nodes)if(m!=n&&m.type=='shade'&&m.x==n.x)n.y=Math.max(n.y,m.y+680)}shut();changed();if(beside)fit();if(type=='text')$('text-'+n.id).focus()};
+  const beside=/shade|box/.test(type)&&!f;if(beside){const o=final();n.in[0]=o.in[0];n.x=o.x+500;n.y=o.y;for(const m of state.nodes)if(m!=n&&/shade|box/.test(m.type)&&m.x==n.x)n.y=Math.max(n.y,m.y+700)}shut();changed();if(beside)fit();if(type=='text')$('text-'+n.id).focus()};
 // A phone has no Escape key, and the menu can cover all of the canvas.
 addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,#add'))shut();if(!e.target.closest('#bar,#more'))bar(false)});
 // Every command is in one menu. It stays open for undo and redo, which are often used several times.

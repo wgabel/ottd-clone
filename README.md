@@ -539,8 +539,9 @@ The tear workshop is a development tool too. **No game has this land yet.** Star
 The detail lab is a development tool. **No game has this land yet.** It shows simple land that gets more vertices and finer noise as you zoom in, from 512 m between vertices down to 3 cm. Start it with `Play.cmd --detail-lab`, or on any system with `godot --path src/Transport.Client.Godot res://DetailLab.tscn`. Add `-- --seed 777` to the second command for other land.
 
 - **Triangle size** is how wide a triangle may look on the screen in far views before it is divided. **Larger up close** lets it grow to 3 times that between views of 3,000 and 30 m, where textures carry the detail. **Coarser distance** gives fewer triangles to land behind the place you look at. **Finest** stops the division earlier. Far views never get as fine as that, so there it changes nothing below about 16 m. At 8 m it has the vertices of the land in games.
+- **Strength** sets how high the land is, from 10 to 300%.
 - **Fine noise** changes only the layers that are finer than 8 m.
-- Every trick has a checkbox, so that you can see what it does. The first six are for close views, the next six for the shape of the land, and the last one shows other land:
+- Every trick has a checkbox, so that you can see what it does. The first six are for close views, the next six for the shape of the land, then one for other land and one for the light:
 
 | Checkbox | What it adds | Best seen from |
 | --- | --- | --- |
@@ -557,6 +558,7 @@ The detail lab is a development tool. **No game has this land yet.** It shows si
 | Valley floors | The lowest places are filled and smooth | 1 to 5 km |
 | Large mountains | A few great mountains with quiet land between them | 3 to 8 km |
 | Ridges from the noise lab | Other land: the example **Ridges with detail at every zoom** of the [noise node lab](#try-noise-nodes), with cell noise from 1,605 to 1.5 m wide. The six shapes above change nothing in it | Anywhere |
+| Fine shading | Light follows folds up to 4 times finer than the triangles, and rock patterns fade from afar so that the folds show. Every tile takes about ten times as long | 100 m to 6 km |
 
 New land opens at its highest mountain. The ridges from the noise lab lie as they do there with the first seed, and every further seed looks 20 km further. They are in `src/Transport.Client.Godot/noise/ridges.json`, a file that the noise lab can open.
 
@@ -653,6 +655,7 @@ The noise node lab is a development tool for greyscale height maps. **The game n
 3. **Operations** change one noise: **Normalize**, which stretches it so that its lowest value is 0 and its highest 1, ABS, invert, multiply by a number, add a number, power, **Cut below**, which gives everything lower than one value another value, **Smooth step**, which rises softly from 0 to 1 between two values, or **Lowest share**, which makes the lowest part of the map level at 0, as lakes do. Square root, sine, cosine, tangent, arcsine, arctangent, exponential, dividing a number by the noise, rounding down to steps and remainder are there too.
 4. **Combine** joins two: add, subtract, multiply, keep the higher or lower one, difference, mix, divide, power, remainder, length or angle. **Bend** reads the first noise at places that the second one moves.
 5. **Shading** shows a noise as land lit from one of eight sides. It goes beside the final noise and shows the same noise until you connect another one. Its slider says how high 1 is, and **Invert heights** turns mountains into valleys in that picture only.
+   **3D box** cuts a square out of the noise and shows it as a solid block with the same light. Set how wide it is and where it lies, and drag the picture to turn it. Pin it to zoom in with the wheel or two fingers: it then cuts out a smaller block with finer detail. The right mouse button or two fingers move that block.
 6. **Slider for several sliders** is a node that sets sliders of other nodes together. Connect it to the small dots at the left of any sliders. It starts with the value and the range of the first one, and the others follow. Click its dashed wire to set a slider by hand again.
 7. What leads to **Final noise** is the result. Black is always its lowest and white its highest value.
 
