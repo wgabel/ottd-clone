@@ -541,7 +541,7 @@ The detail lab is a development tool. **No game has this land yet.** It shows si
 - **Triangle size** is how wide a triangle may look on the screen in far views before it is divided. **Larger up close** lets it grow to 3 times that between views of 3,000 and 30 m, where textures carry the detail. **Coarser distance** gives fewer triangles to land behind the place you look at. **Finest** stops the division earlier. Far views never get as fine as that, so there it changes nothing below about 16 m. At 8 m it has the vertices of the land in games.
 - **Strength** sets how high the land is, from 10 to 300%.
 - **Fine noise** changes only the layers that are finer than 8 m.
-- Every trick has a checkbox, so that you can see what it does. The first six are for close views, the next six for the shape of the land, then three for other land, three for snow and three for the light:
+- Every trick has a checkbox, so that you can see what it does. The first six are for close views, the next six for the shape of the land, then four for other land, three for snow and three for the light:
 
 | Checkbox | What it adds | Best seen from |
 | --- | --- | --- |
@@ -558,16 +558,17 @@ The detail lab is a development tool. **No game has this land yet.** It shows si
 | Valley floors | The lowest places are filled and smooth | 1 to 5 km |
 | Large mountains | A few great mountains with quiet land between them | 3 to 8 km |
 | Ridges from the noise lab | Other land: the example **Ridges with detail at every zoom** of the [noise node lab](#try-noise-nodes), with cell noise from 1,605 to 1.5 m wide. The six shapes above change nothing in it | Anywhere |
-| Folded ridges | **Folded ridges** of the noise node lab instead of those ridges: winding lines that branch 11 times, from 3,000 m down to about 3 m. Needs the box before. It is the only one that starts switched off | 300 m to 8 km |
+| Folded ridges | **Folded ridges** of the noise node lab instead of those ridges: winding lines that branch 11 times, from 3,000 m down to about 3 m. Needs the first box. Starts switched off | 300 m to 8 km |
+| Branching ridges | **Branching ridges** of the noise node lab with the same numbers, where every branch looks for the ridge that it grows from. Slow: a tile with fine shading takes a worker 50 to 100 ms, and the graphics card does not help. Needs the first box and replaces folded ridges. Starts switched off | 300 m to 8 km |
 | Colors by height | The gradient that is in the file of this land, from the lowest place of the map in the noise lab to the highest. The ground textures only make it lighter and darker. Without it, slopes decide the color | Anywhere |
 | Snow | White on land that is high enough and not too steep. **Snow line** says where it begins and **Steepest snow** where it ends. **Soft edge** sets how slowly it thins out before that. The gradient keeps its last color before white, so that all white is snow | 300 m to 6 km |
 | Snow in hollows | Gullies keep snow on land that is up to 20 degrees steeper, and crests lose it on land that is as much flatter. It looks a few pixels around every spot, so patches get finer as you come closer. Needs **Fine shading** | 300 m to 6 km |
 | Dark rock | Above the snow line, land without snow is nearly black | 300 m to 6 km |
 | Fine shading | Light follows folds up to 4 times finer than the triangles, and rock patterns fade from afar so that the folds show. Every tile takes about ten times as long, unless the graphics card does it | 100 m to 6 km |
-| On the graphics card | The graphics card works out fine shading for both lands from the noise lab. It needs Forward+. The processor does it for other land, for noises with nodes that the card does not know yet, and with OpenGL | Anywhere |
+| On the graphics card | The graphics card works out fine shading for the ridges from the noise lab and folded ridges. It needs Forward+. The processor does it for other land, for noises with nodes that the card does not know yet, and with OpenGL | Anywhere |
 | Sharp folds | Light takes the exact slope at every spot instead of the mean over a short distance, so folds are crisper. Only on the graphics card | 100 m to 2 km |
 
-New land opens at its highest mountain. The ridges from the noise lab lie as they do there with the first seed, and every further seed looks 20 km further. They are in `src/Transport.Client.Godot/noise/ridges.json` and the folded ones in `folded.json` beside it, files that the noise lab can open. The first **Gradient** node gives the colors. Far tiles leave out branches that they could not show.
+New land opens at its highest mountain. The ridges from the noise lab lie as they do there with the first seed, and every further seed looks 20 km further. They are in `src/Transport.Client.Godot/noise/ridges.json` and the others in `folded.json` and `branching.json` beside it, files that the noise lab can open. The first **Gradient** node gives the colors. Far tiles leave out branches that they could not show.
 
 - **Triangles** and **Color by level** show how the land is divided. **Slide** lets new vertices begin on the old surface. Switch it off to see them jump.
 - **Freeze detail** keeps the present tiles, so that you can look at them from elsewhere.
@@ -576,7 +577,7 @@ New land opens at its highest mountain. The ridges from the noise lab lie as the
 
 ![The detail lab from 3,000, 1,000, 300 and 10 m](docs/detail-lab.jpg)
 
-`-- --pictures FOLDER` draws it from six heights into PNG files and stops. Add `--heights 40,10` for other heights and `--without lift,bent` to switch tricks off. Their names are in `DetailTricks.cs`. `--folded` starts with folded ridges. `--depth 1.5` sets the depth of gullies. `--same-size` and `--even-distance` switch off larger triangles up close and coarser ones far away.
+`-- --pictures FOLDER` draws it from six heights into PNG files and stops. Add `--heights 40,10` for other heights and `--without lift,bent` to switch tricks off. Their names are in `DetailTricks.cs`. `--folded` and `--branching` start with those ridges. `--depth 1.5` sets the depth of gullies. `--same-size` and `--even-distance` switch off larger triangles up close and coarser ones far away.
 
 ### Design a model
 
@@ -660,7 +661,7 @@ The noise node lab is a development tool for greyscale height maps. **The game n
 1. **Add node**, or double-click or right-click the empty canvas, and choose a noise: Perlin as in our land, simplex, value, cells, cell edges, branching ridges, folded ridges, a Julia fractal or today's land of the [detail lab](#try-procedural-detail). Its sliders are scale, octaves, persistence, lacunarity, seed and the **offset**, which says how many metres to the east and south the picture looks. **Drag its preview** to change the offset by hand.
    **Branching ridges** are winding main lines that stay high, with branches that wind in the same way, get lower and branch again. **Branch levels** says how often they split, **Meander** how much they wind, **Drop** how fast branches lose height and **More drop per level** how much faster each smaller generation falls. **Side slope** is how steep the land falls beside a line, and **Roundness** makes main lines round. Inverted, they are valleys. This noise is slower than the others.
    **Folded ridges** have the same sliders and a similar look. They are much faster for small parts of the map, as the game would need them, but slower for pictures of 2,048 pixels. They fold the map again and again instead of looking for the nearest line. Main ridges keep roughly one direction. Change the kind of a node to compare both.
-   **Julia fractal** is a pure fractal with no chance in it: z = z² + c, repeated. The two sliders for **C** change its whole shape, from winding lines to spirals and islands. **Scale** is about the width of the figure. There is only one figure on the map. The [detail lab](#try-procedural-detail) shows folded ridges in 3D. `NoiseGraph.cs` cannot read branching ridges and the Julia fractal yet.
+   **Julia fractal** is a pure fractal with no chance in it: z = z² + c, repeated. The two sliders for **C** change its whole shape, from winding lines to spirals and islands. **Scale** is about the width of the figure. There is only one figure on the map. The [detail lab](#try-procedural-detail) shows folded and branching ridges in 3D. `NoiseGraph.cs` cannot read the Julia fractal yet.
 2. Drag from a round dot to another one to connect two nodes, or click one and then the other. Drop the wire on the empty canvas to add a node there. Click a wire to remove it.
 3. **Operations** change one noise: **Normalize**, which stretches it so that its lowest value is 0 and its highest 1, ABS, invert, multiply by a number, add a number, power, **Cut below**, which gives everything lower than one value another value, **Smooth step**, which rises softly from 0 to 1 between two values, or **Lowest share**, which makes the lowest part of the map level at 0, as lakes do. Square root, sine, cosine, tangent, arcsine, arctangent, exponential, dividing a number by the noise, rounding down to steps and remainder are there too.
 4. **Combine** joins two: add, subtract, multiply, keep the higher or lower one, difference, mix, divide, power, remainder, length or angle. **Bend** reads the first noise at places that the second one moves.

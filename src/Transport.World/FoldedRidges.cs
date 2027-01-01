@@ -3,7 +3,7 @@ using System.Runtime.Intrinsics;
 
 namespace Transport.World;
 
-// The sliders of folded ridges in the noise node lab, see tools/noise-lab/FORMAT.md. Drop and Side are heights lost over one Scale.
+// The sliders of folded and branching ridges in the noise node lab, see tools/noise-lab/FORMAT.md. Drop and Side are heights lost over one Scale.
 public sealed record FoldedShape(uint Seed, int Levels, double Scale, double Wind, double Drop, double More, double Side, double Round);
 
 // Ridges that branch, without looking for the nearest line. Lines are parallel at first. The land between two of them is folded in the middle, so

@@ -1,0 +1,80 @@
+{
+ "format": "noise-graph",
+ "version": 1,
+ "name": "Branching ridges",
+ "nodes": [
+  {
+   "id": 1,
+   "type": "noise",
+   "x": 0,
+   "y": 0,
+   "res": 512,
+   "p": {
+    "kind": "tree",
+    "scale": 3000,
+    "octaves": 1,
+    "persistence": 0.5,
+    "lacunarity": 2,
+    "seed": 1,
+    "ox": 0,
+    "oy": 0,
+    "levels": 12,
+    "wind": 0.17,
+    "drop": 0.8,
+    "more": 1.12,
+    "side": 2.5,
+    "round": 0.1
+   },
+   "in": []
+  },
+  {
+   "id": 2,
+   "type": "tint",
+   "x": 340,
+   "y": 0,
+   "res": 512,
+   "p": {
+    "keys": [
+     [
+      0,
+      "#2f5d3a"
+     ],
+     [
+      0.10835224877063974,
+      "#7d9b4e"
+     ],
+     [
+      0.3036021024193627,
+      "#8a6f4d"
+     ],
+     [
+      0.5214652325291314,
+      "#8d8d8d"
+     ],
+     [
+      0.7274383306162673,
+      "#ffffff"
+     ]
+    ]
+   },
+   "in": [
+    1
+   ]
+  },
+  {
+   "id": 3,
+   "type": "out",
+   "x": 860,
+   "y": 0,
+   "res": 512,
+   "p": {},
+   "in": [
+    2
+   ]
+  }
+ ],
+ "pins": [
+  3,
+  null
+ ]
+}

@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Transport.World;
 
 // Which rules the land of the detail lab follows, see below. Depth is how deep gullies are, 1 as designed.
@@ -63,22 +65,27 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
     private static readonly (double Width, double Far)[] bends = [(3400, 620), (1100, 170), (340, 38)];
 
     // What each level adds to a noise from the noise node lab, in metres. No formula tells, so it is the most at some places and a little more.
-    private readonly Lazy<double[]> steps = new(() => noise == null ? [] : Steps(noise, strength));
+    // It is kept, because it takes up to a second or two for slow noises.
+    private static readonly ConcurrentDictionary<(DetailNoise, double), double[]> known = new();
+    private readonly Lazy<double[]> steps = new(() => noise == null ? [] : known.GetOrAdd((noise, strength), k => Steps(k.Item1, k.Item2)));
 
     private static double[] Steps(DetailNoise noise, double strength)
     {
-        const int places = 400;
-        const double apart = 373, more = 1.5;
+        // 25 groups of 16 places. Places close together are much faster for some noises.
+        const int groups = 5, places = 4;
+        const double apart = 1500, near = 41, more = 1.5;
         var most = new double[Levels];
-        for (int k = 0; k < places; k++)
+        for (int g = 0; g < groups * groups; g++)
         {
-            double x = (k % 20 - 10) * apart, y = (k / 20 - 10) * apart, before = Drawn(noise, strength, x, y, 0);
+            double[] x = new double[places * places], y = new double[x.Length];
+            for (int k = 0; k < x.Length; k++)
+                (x[k], y[k]) = ((g % groups - 2.5) * apart + k % places * near - noise.MovedX, (g / groups - 2.5) * apart + k / places * near);
+            // All levels at once, because they do not depend on each other.
+            var all = new double[Levels][];
+            Parallel.For(0, Levels, level => all[level] = noise.Graph.All(x, y, Wave * Spacing(level), Wave * Spacing(Rules), strength));
             for (int level = 1; level < Levels; level++)
-            {
-                double now = Drawn(noise, strength, x, y, level);
-                most[level] = Math.Max(most[level], Math.Abs(now - before) * more);
-                before = now;
-            }
+                for (int k = 0; k < x.Length; k++)
+                    most[level] = Math.Max(most[level], Math.Abs(all[level][k] - all[level - 1][k]) * noise.High * more);
         }
         return most;
     }

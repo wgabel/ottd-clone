@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Linq;
 using Transport.World;
 
 // The camera of the detail lab. It looks at a place on the land from a distance that depends on how much it shows.
@@ -37,10 +38,13 @@ internal sealed partial class DetailCamera : Camera3D
     public void Seek(DetailLand land)
     {
         const int step = 250, reach = 32;
-        float best = float.MinValue;
-        for (int j = -reach; j <= reach; j++)
-            for (int i = -reach; i <= reach; i++)
-                if ((float)land.Height(i * step, j * step, 1) is var height && height > best) (best, focus.X, focus.Z) = (height, i * step, j * step);
+        // All at once, because that is much faster for some noises.
+        const int row = 2 * reach + 1;
+        double[] x = new double[row * row], y = new double[x.Length];
+        for (int k = 0; k < x.Length; k++) (x[k], y[k]) = ((k % row - reach) * step, (k / row - reach) * step);
+        double[] heights = land.Heights(x, y, 1);
+        int best = Array.IndexOf(heights, heights.Max());
+        (focus.X, focus.Z) = ((float)x[best], (float)y[best]);
         Visit(land);
     }
 

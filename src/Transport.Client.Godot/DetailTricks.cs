@@ -8,8 +8,8 @@ internal enum DetailTricks
     None = 0, Textures = 1, Fine = 2, Repeats = 4, Heights = 8, Sides = 16, Lift = 32, Bent = 64, Ridged = 128, Worn = 256,
     Large = 512, Floors = 1024, Gullies = 2048, Drawn = 4096, Shaded = 8192, Card = 16384, Sharp = 32768, Dyed = 65536, Snow = 131072,
     Hollows = 262144, Dark = 524288, All = 1048575,
-    // Not in All, because it replaces another land.
-    Folded = 1048576
+    // Not in All, because they replace another land, one at a time.
+    Folded = 1048576, Branching = 2097152, Instead = Folded | Branching
 }
 
 internal static class DetailTrick
@@ -40,7 +40,9 @@ internal static class DetailTrick
         (DetailTricks.Drawn, "Ridges from the noise lab",
             "Mountains made in the noise node lab, with cell noise from 1,605 to 1.5 m wide. They replace the land, so the shapes above change nothing"),
         (DetailTricks.Folded, "Folded ridges",
-            "Show folded ridges of the noise node lab instead: winding lines that branch again and again. Needs the box before"),
+            "Show folded ridges of the noise node lab instead: winding lines that branch again and again. Needs the first box"),
+        (DetailTricks.Branching, "Branching ridges",
+            "Show branching ridges of the noise node lab instead: every branch looks for the ridge that it grows from. Slow. Needs the first box"),
         (DetailTricks.Dyed, "Colors by height",
             "The gradient that came with this land. The ground textures then only make it lighter and darker. Without it, slopes decide the color")
     ];
@@ -68,10 +70,10 @@ internal static class DetailTrick
     {
         all &= ~(DetailTricks.Dyed | DetailTricks.Snow | DetailTricks.Hollows | DetailTricks.Dark);
         const DetailTricks shapes = DetailTricks.Bent | DetailTricks.Ridged | DetailTricks.Worn |
-            DetailTricks.Large | DetailTricks.Floors | DetailTricks.Gullies | DetailTricks.Drawn | DetailTricks.Folded;
+            DetailTricks.Large | DetailTricks.Floors | DetailTricks.Gullies | DetailTricks.Drawn | DetailTricks.Instead;
         // Land from the noise lab has none of the other shapes.
-        if (all.Has(DetailTricks.Drawn)) all &= ~(shapes & ~(DetailTricks.Drawn | DetailTricks.Folded));
-        else all &= ~DetailTricks.Folded;
+        if (all.Has(DetailTricks.Drawn)) all &= ~(shapes & ~(DetailTricks.Drawn | DetailTricks.Instead));
+        else all &= ~DetailTricks.Instead;
         const DetailTricks lifted = DetailTricks.Textures | DetailTricks.Lift;
         return all.Has(lifted) ? all : all & (shapes | DetailTricks.Shaded | DetailTricks.Card | DetailTricks.Sharp);
     }

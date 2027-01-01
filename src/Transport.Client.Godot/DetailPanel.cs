@@ -29,6 +29,7 @@ internal sealed partial class DetailPanel : PanelContainer
     public event Action? SeedRequested;
     // Tells whether other land is shown, which none of the shapes changes.
     private event Action<bool>? Replaced;
+    private event Action<CheckBox>? Instead;
 
     public DetailPanel(DetailChoice choice) => Choice = choice;
 
@@ -127,7 +128,13 @@ internal sealed partial class DetailPanel : PanelContainer
             var box = Switch(name, hint, Choice.Tricks.Has(trick),
                 on => Choice = Choice with { Tricks = on ? Choice.Tricks | trick : Choice.Tricks & ~trick });
             if (trick == DetailTricks.Drawn) box.Toggled += on => Replaced?.Invoke(on);
-            else if (trick == DetailTricks.Folded) Replaced += on => box.Disabled = !on;
+            else if (DetailTricks.Instead.Has(trick))
+            {
+                Replaced += on => box.Disabled = !on;
+                // Only one land can be shown instead.
+                box.Toggled += on => { if (on) Instead?.Invoke(box); };
+                Instead += other => { if (other != box) box.ButtonPressed = false; };
+            }
             else if (tricks == DetailTrick.Shape) Replaced += on => box.Disabled = on;
         }
     }

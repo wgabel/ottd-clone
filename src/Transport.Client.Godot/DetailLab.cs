@@ -33,6 +33,7 @@ public partial class DetailLab : Node3D
         screen.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var tricks = DetailTrick.Without(After("--without") ?? "none");
         if (Array.IndexOf(args, "--folded") >= 0) tricks |= DetailTricks.Folded;
+        if (Array.IndexOf(args, "--branching") >= 0) tricks |= DetailTricks.Branching;
         screen.AddChild(panel = new(new(Tricks: tricks, Zoomed: Array.IndexOf(args, "--same-size") < 0,
             Graded: Array.IndexOf(args, "--even-distance") < 0,
             High: double.Parse(After("--strength") ?? "1", CultureInfo.InvariantCulture),
@@ -52,7 +53,7 @@ public partial class DetailLab : Node3D
     private void Step(float seconds, DetailChoice choice)
     {
         var recipe = new DetailRecipe(seed, choice.High, choice.Strength, choice.Depth, choice.Tricks.OfTiles());
-        if (recipe.Seed != shown.Seed || ((recipe.Tricks ^ shown.Tricks) & (DetailTricks.Drawn | DetailTricks.Folded)) != 0) camera.Seek(recipe.Land());
+        if (recipe.Seed != shown.Seed || ((recipe.Tricks ^ shown.Tricks) & (DetailTricks.Drawn | DetailTricks.Instead)) != 0) camera.Seek(recipe.Land());
         else if (recipe != shown) camera.Visit(recipe.Land());
         shown = recipe;
         var now = camera.Advance(seconds);

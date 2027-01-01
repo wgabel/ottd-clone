@@ -7,7 +7,8 @@ internal sealed class DetailSource
 {
     // How many metres high 1 is in that noise.
     public const double Top = 1000;
-    private static readonly Lazy<DetailSource> ridges = new(() => new("ridges")), folded = new(() => new("folded"));
+    private static readonly Lazy<DetailSource> ridges = new(() => new("ridges")), folded = new(() => new("folded")),
+        branching = new(() => new("branching"));
 
     public string Text { get; }
     public NoiseGraph Graph { get; }
@@ -18,7 +19,8 @@ internal sealed class DetailSource
         Graph = NoiseGraph.Read(Text);
     }
 
-    public static DetailSource Of(DetailTricks tricks) => tricks.Has(DetailTricks.Folded) ? folded.Value : ridges.Value;
+    public static DetailSource Of(DetailTricks tricks) =>
+        (tricks.Has(DetailTricks.Branching) ? branching : tricks.Has(DetailTricks.Folded) ? folded : ridges).Value;
 
-    public static DetailSource[] All => [ridges.Value, folded.Value];
+    public static DetailSource[] All => [ridges.Value, folded.Value, branching.Value];
 }

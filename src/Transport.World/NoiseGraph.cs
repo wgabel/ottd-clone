@@ -153,9 +153,10 @@ public sealed class NoiseGraph
             string Text(string name) => p.GetProperty(name).GetString() ?? "";
             switch (node.GetProperty("type").GetString())
             {
-                case "noise" when Text("kind") == "fold":
-                    return new Folded(new(new(p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("levels").GetInt32(), 1, MostLevels),
-                        Number("scale"), Number("wind"), Number("drop"), Number("more"), Number("side"), Number("round"))), Number("ox"), Number("oy"));
+                case "noise" when Text("kind") is "fold" or "tree":
+                    var shape = new FoldedShape(p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("levels").GetInt32(), 1, MostLevels),
+                        Number("scale"), Number("wind"), Number("drop"), Number("more"), Number("side"), Number("round"));
+                    return Text("kind") == "fold" ? new Folded(new(shape), Number("ox"), Number("oy")) : new Branching(new(shape), Number("ox"), Number("oy"));
                 case "noise":
                     return Source.Of(Text("kind"), p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("octaves").GetInt32(), 1, MostOctaves),
                         new(Number("scale"), Number("persistence"), Number("lacunarity"), Number("ox"), Number("oy")));
@@ -438,6 +439,15 @@ public sealed class NoiseGraph
                 at.Grain.Strength, all);
             return all;
         }
+    }
+
+    // The same look, but every branch looks for the ridge that it grows from. Slower, and no step describes it yet.
+    private sealed record Branching(BranchingRidges Ridges, double MovedX, double MovedY) : Node
+    {
+        public override double At(double x, double y, Grain grain) => Ridges.At(x + MovedX, y + MovedY, grain.Finest, grain.Fine, grain.Strength);
+
+        public override double[] All(Places at) => Ridges.All(Array.ConvertAll(at.X, x => x + MovedX), Array.ConvertAll(at.Y, y => y + MovedY),
+            at.Grain.Finest, at.Grain.Fine, at.Grain.Strength);
     }
 
     // The land of the detail lab. 1 is 1,000 m high.
