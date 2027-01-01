@@ -133,8 +133,12 @@ function engine(){
   const cells=edge=>(key,x,y)=>{const i=Math.floor(x),j=Math.floor(y);let f=9,g=9;
     for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++){const h=at(key,i+a,j+b),dx=x-i-a-.1-.8*(h&65535)/65535,dy=y-j-b-.1-.8*(h>>>16)/65535,d=dx*dx+dy*dy;if(d<f){g=f;f=d}else if(d<g)g=d}
     return edge?Math.sqrt(g)-Math.sqrt(f):Math.sqrt(f)};
+  // How much further away the third nearest point is than the second. That is 0 on a line from every corner of a cell inward.
+  const corners=(key,x,y)=>{const i=Math.floor(x),j=Math.floor(y);let f=9,g=9,t=9;
+    for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++){const h=at(key,i+a,j+b),dx=x-i-a-.1-.8*(h&65535)/65535,dy=y-j-b-.1-.8*(h>>>16)/65535,d=dx*dx+dy*dy;if(d<f){t=g;g=f;f=d}else if(d<g){t=g;g=d}else if(d<t)t=d}
+    return Math.sqrt(t)-Math.sqrt(g)};
   const step=t=>(t=t<0?0:t>1?1:t)*t*(3-2*t);
-  const kinds={perlin:(key,x,y,o,seed)=>read(seed,o,x,y,1),simplex,value,cells:cells(false),edges:cells(true)};
+  const kinds={perlin:(key,x,y,o,seed)=>read(seed,o,x,y,1),simplex,value,cells:cells(false),edges:cells(true),corners};
   const WIDE=8192,squares={},square=n=>{if(squares[n])return squares[n];const x=new Float64Array(n*n),y=new Float64Array(n*n);for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k++){x[k]=((i+.5)/n-.5)*WIDE;y[k]=((j+.5)/n-.5)*WIDE}return squares[n]={x,y,key:'s'+n}};
   function noise(p,at){
     const n=at.x.length,a=new Float32Array(n),f=kinds[p.kind],keys=[];if(p.kind=='tree')return tree(p,at);
@@ -340,7 +344,7 @@ function engine(){
 }
 
 const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),copy=o=>JSON.parse(JSON.stringify(o));
-const WIDE=8192,kinds={perlin:'Perlin',simplex:'Simplex',value:'Value',cells:'Cells (Worley)',edges:'Cell edges (Worley)',tree:'Branching ridges',fold:'Folded ridges',julia:'Julia fractal',today:"Today's land"};
+const WIDE=8192,kinds={perlin:'Perlin',simplex:'Simplex',value:'Value',cells:'Cells (Worley)',edges:'Cell edges (Worley)',corners:'Cell corners (Worley)',tree:'Branching ridges',fold:'Folded ridges',julia:'Julia fractal',today:"Today's land"};
 // How long the slider is, and the value it starts with.
 const one={norm:['Normalize (0 to 1)'],abs:['ABS'],invert:['Invert (× −1)'],times:['Multiply by number',-5,5,2],plus:['Add number',-1,1,.2],power:['Power',.1,6,2],cut:['Cut below',-1,1,0],step:['Smooth step',-1,1,0,.5],share:['Lowest share',0,100,5],
   root:['Square root'],sine:['Sine',.1,20,2],cosine:['Cosine',.1,20,2],tangent:['Tangent',.1,5,.3],asin:['Arcsine'],atan:['Arctangent',.1,20,3],exp:['Exponential',-10,10,2],over:['Number ÷ noise',-1,1,.1],floor:['Round down to steps',.01,1,.1],rest:['Remainder',.01,1,.1]};

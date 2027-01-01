@@ -417,10 +417,9 @@ public sealed class NoiseGraph
                 "perlin" => (o, x, y) => Turned(keys[o], o, x, y),
                 "simplex" => (o, x, y) => Simplex(keys[o], x, y),
                 "value" => (o, x, y) => Value(keys[o], x, y),
-                "cells" => (o, x, y) => Cells(keys[o], x, y).Near,
-                "edges" => (o, x, y) => Cells(keys[o], x, y) is var (near, second) ? second - near : 0,
+                "cells" or "edges" or "corners" => (o, x, y) => Cells(keys[o], x, y, kind),
                 _ => throw new InvalidDataException($"This noise has an unknown kind, {kind}.")
-            }, keys, kind, kind switch { "cells" => 0.414, "edges" => 0.286, _ => 0 }, octaves, set);
+            }, keys, kind, kind switch { "cells" => 0.414, "edges" => 0.286, "corners" => 0.194, _ => 0 }, octaves, set);
         }
 
         public override double At(double x, double y, Grain grain)
@@ -447,7 +446,7 @@ public sealed class NoiseGraph
                 else
                 {
                     for (int k = 0; k < x.Length; k++) (x[k], y[k]) = ((at.X[k] + Set.MovedX) / wide, (at.Y[k] + Set.MovedY) / wide);
-                    if (Kind is not ("cells" or "edges") || !ManyCells(Keys[o], x, y, value, Kind == "edges"))
+                    if (Kind is not ("cells" or "edges" or "corners") || !ManyCells(Keys[o], x, y, value, Kind))
                         for (int k = 0; k < x.Length; k++) value[k] = One(o, x[k], y[k]);
                 }
                 bool fine = wide < at.Grain.Fine;
@@ -531,28 +530,39 @@ public sealed class NoiseGraph
     private static readonly (int A, int B)[] around =
         [.. Enumerable.Range(0, 25).Select(k => (A: k % 5 - 2, B: k / 5 - 2)).OrderBy(c => c.A * c.A + c.B * c.B)];
 
-    // How far the nearest and the second nearest point are. Every cell has one point, at least a tenth of its width from its border.
-    private static (double Near, double Second) Cells(uint key, double x, double y)
+    // What a kind of noise makes of how far the three nearest points are, which come as squares.
+    private static double OfCells(string kind, double near, double second, double third) => kind switch
     {
-        double i = Math.Floor(x), j = Math.Floor(y), near = 9, second = 9;
+        "edges" => Math.Sqrt(second) - Math.Sqrt(near),
+        "corners" => Math.Sqrt(third) - Math.Sqrt(second),
+        _ => Math.Sqrt(near)
+    };
+
+    // Looks for the nearest points, and for the third only if it counts. Every cell has one point, at least a tenth of its width from its border.
+    private static double Cells(uint key, double x, double y, string kind)
+    {
+        double i = Math.Floor(x), j = Math.Floor(y), near = 9, second = 9, third = 9;
+        bool three = kind == "corners";
         double u = x - i, v = y - j;
         foreach (var (a, b) in around)
         {
             double besideX = Math.Max(0, Math.Max(a + 0.1 - u, u - a - 0.9)), besideY = Math.Max(0, Math.Max(b + 0.1 - v, v - b - 0.9));
-            if (besideX * besideX + besideY * besideY > second) continue;
+            if (besideX * besideX + besideY * besideY > (three ? third : second)) continue;
             uint own = Corner(key, i + a, j + b);
             double dx = u - a - 0.1 - 0.8 * (own & 0xffff) / 65535, dy = v - b - 0.1 - 0.8 * (own >> 16) / 65535, far = dx * dx + dy * dy;
-            if (far < near) (near, second) = (far, near);
-            else if (far < second) second = far;
+            if (far < near) (near, second, third) = (far, near, second);
+            else if (far < second) (second, third) = (far, second);
+            else if (far < third) third = far;
         }
-        return (Math.Sqrt(near), Math.Sqrt(second));
+        return OfCells(kind, near, second, third);
     }
 
     // Cells for many places, as Cells gives them for one. Places of one tile share their cells, so the point of every cell is worked out only once.
     // False if the places lie so far apart that this would not help.
-    private static bool ManyCells(uint key, double[] x, double[] y, double[] into, bool edges)
+    private static bool ManyCells(uint key, double[] x, double[] y, double[] into, string kind)
     {
         if (x.Length == 0) return true;
+        bool three = kind == "corners";
         double left = double.PositiveInfinity, low = left, right = double.NegativeInfinity, top = right;
         for (int k = 0; k < x.Length; k++)
             (left, right, low, top) = (Math.Min(left, x[k]), Math.Max(right, x[k]), Math.Min(low, y[k]), Math.Max(top, y[k]));
@@ -573,25 +583,27 @@ public sealed class NoiseGraph
             double i = Math.Floor(x[k]), j = Math.Floor(y[k]), u = x[k] - i, v = y[k] - j;
             int at = (int)(j - low) * row + (int)(i - left);
             var besideX = Vector256.Create(u) - columns - Vector256.Create(0.1);
-            // Three rows of four cells at once. Near and second hold the two closest of each column.
-            Vector256<double> a = Far(-1), b = Far(0), c = Far(1), near = Vector256.Min(a, b), second = Vector256.Max(a, b);
+            // Three rows of four cells at once. Near, second and third hold those of each column in order.
+            Vector256<double> a = Far(-1), b = Far(0), c = Far(1), near = Vector256.Min(a, b), second = Vector256.Max(a, b),
+                third = Vector256.Max(second, c);
             (near, second) = (Vector256.Min(near, c), Vector256.Min(second, Vector256.Max(near, c)));
-            double first = 9, next = 9;
+            double first = 9, next = 9, last = 9;
             for (int n = 0; n < 4; n++)
             {
                 Take(near[n]);
                 Take(second[n]);
+                if (three) Take(third[n]);
             }
             // The cells around those are rarely close enough.
             double rest = Math.Min(Math.Min(u, v) + 1.1, 2.1 - v);
-            if (rest * rest < next)
+            if (rest * rest < (three ? last : next))
                 for (int n = -2; n <= 2; n++)
                 {
                     if (Math.Abs(n) == 2)
                         for (int m = -2; m <= 2; m++) Take(One(m, n));
                     else Take(One(-2, n));
                 }
-            into[k] = edges ? Math.Sqrt(next) - Math.Sqrt(first) : Math.Sqrt(first);
+            into[k] = OfCells(kind, first, next, last);
 
             Vector256<double> Far(int n)
             {
@@ -606,8 +618,9 @@ public sealed class NoiseGraph
             }
             void Take(double far)
             {
-                if (far < first) (first, next) = (far, first);
-                else if (far < next) next = far;
+                if (far < first) (first, next, last) = (far, first, next);
+                else if (far < next) (next, last) = (far, next);
+                else if (far < last) last = far;
             }
         }
         return true;
