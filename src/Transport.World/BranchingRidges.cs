@@ -13,8 +13,10 @@ public sealed class BranchingRidges(FoldedShape shape)
     // A piece must be so much higher than another to count as the higher one. Two that meet are equally high around that place, and then
     // rounding, which differs between parts of the map, would choose.
     private const double Equal = 1e-9;
-    // Branches are up to about so many points long. Ends of lines that lie further outside a part of the map cannot matter in it.
-    private const int Beyond = 5;
+    // No branch is longer, and winding takes it a little further. The land of a line can be seen so far away. Traces of it that are a few decimetres
+    // high reach further, which clients must hide where tiles meet.
+    private const int Longest = 3, Seen = 3;
+    private const double Winding = 1.2;
     // A part of the map gets no branches narrower than this share of it, because that would take all memory.
     private const int Most = 200;
     // Single places are worked out from the lines of a square that is so many metres wide, which are kept for the next ones.
@@ -94,8 +96,8 @@ public sealed class BranchingRidges(FoldedShape shape)
             for (int l = shown - 1; l >= 0; l--)
             {
                 double s = Math.Pow(FoldedRidges.Finer, -l);
-                halo[l] = all + Beyond * s;
-                all += (Reach + 1) * s;
+                halo[l] = all + (Longest * Winding + (l == shown - 1 ? Seen : 0)) * s;
+                all = halo[l] + (Reach + 0.5) * s;
             }
             Main(Math.Max(halo[0], 1 / side) + 1.5);
             for (int l = 1; l < shown; l++) new Level(this, l, halo[l]).Grow();
@@ -150,7 +152,7 @@ public sealed class BranchingRidges(FoldedShape shape)
         // A line from high to low. Its middle moves aside, then the middles of both halves, and so on until the pieces are too short to show. Main ridges
         // begin so far from their summit and get so much further away. They fall quickly at first and ever less, but never to nothing.
         private void Draw(double fromX, double fromY, double toX, double toY, double from, double to, uint random, int times, double round,
-            double away = 0, double further = 0)
+            double away = 0, double further = 0, double windier = 1)
         {
             int all = 1 << times, m = 2;
             double length = Math.Sqrt((toX - fromX) * (toX - fromX) + (toY - fromY) * (toY - fromY));
@@ -161,7 +163,7 @@ public sealed class BranchingRidges(FoldedShape shape)
                 for (int i = 0; i < m; i += q)
                 {
                     double x = pathX[i + q] - pathX[i], y = pathY[i + q] - pathY[i],
-                        aside = (Noise.Mix(unchecked(random + (uint)(i * skip * 512 + q * skip))) / 2147483648.0 - 1) * shape.Wind;
+                        aside = (Noise.Mix(unchecked(random + (uint)(i * skip * 512 + q * skip))) / 2147483648.0 - 1) * shape.Wind * windier;
                     (pathX[i + q / 2], pathY[i + q / 2]) =
                         ((pathX[i] + pathX[i + q]) / 2 - y * aside, (pathY[i] + pathY[i + q]) / 2 + x * aside);
                 }
@@ -223,22 +225,27 @@ public sealed class BranchingRidges(FoldedShape shape)
             public void Grow()
             {
                 var shape = all.shape;
-                double most = all.side * 0.95, fall = Math.Min(Math.Min(shape.Drop, most) * Math.Pow(shape.More, level - 1), most);
+                double most = all.side * 0.95, fall = Math.Min(shape.Drop, most) * Math.Pow(shape.More, level - 1);
                 uint key = Noise.Mix(unchecked(shape.Seed + (uint)level * 0x9E3779B9));
                 int times = Math.Max(2, 6 - level);
                 for (int j = firstY; j <= lastY; j++)
                     for (int i = firstX; i <= lastX; i++)
                     {
                         var (x, y, random) = all.Point(key, i, j, s);
-                        if (Parent(x, y) is not { } foot) continue;
+                        // Chance decides whether a branch grows, how far up it leaves, how fast it falls and how much it winds.
+                        uint w = Noise.Mix(random ^ 0x5bd1e995);
+                        double chance = (w & 1023) / 1023.0, more = 2 * (w >> 10 & 1023) / 1023.0 - 1, r = (w >> 20 & 1023) / 1023.0;
+                        if (chance < 0.25 * shape.Uneven || Parent(x, y, 1 + 0.8 * shape.Uneven * more) is not { } foot) continue;
                         double length = Math.Sqrt((x - foot.X) * (x - foot.X) + (y - foot.Y) * (y - foot.Y));
-                        if (foot.High > 0 && length <= 2 * Reach * s)
-                            all.Draw(foot.X, foot.Y, x, y, foot.High, foot.High - length * fall, random, times, shape.Round * 0.2 * s);
+                        if (foot.High > 0 && length <= Longest * s)
+                            all.Draw(foot.X, foot.Y, x, y, foot.High, foot.High - length * Math.Min(fall * Math.Pow(2, shape.Uneven * (2 * r - 1)), most),
+                                random, times, shape.Round * 0.2 * s, windier: 1 + 1.4 * shape.Uneven * r);
                     }
             }
 
-            // Where the branch to a point begins. It leaves its parent further up than straight across, so that it points down the slope.
-            private (double X, double Y, double High)? Parent(double x, double y)
+            // Where the branch to a point begins. It leaves its parent further up than straight across, so that it runs straight down the slope
+            // beside it. Lean changes that angle.
+            private (double X, double Y, double High)? Parent(double x, double y, double lean)
             {
                 int best = Highest(x, y);
                 if (best < 0) return null;
@@ -246,7 +253,8 @@ public sealed class BranchingRidges(FoldedShape shape)
                 double far = Math.Sqrt((x - near.X) * (x - near.X) + (y - near.Y) * (y - near.Y));
                 if (far < 0.4 * s || far > Reach * s) return null;
                 var parent = all.pieces[best];
-                double back = 0.9 * far / Math.Sqrt(parent.Square), fromX = near.X - parent.AlongX * back, fromY = near.Y - parent.AlongY * back;
+                double along = Math.Sqrt(parent.Square), back = Math.Min(1.35, -parent.Rise / along / all.side * lean) * far / along,
+                    fromX = near.X - parent.AlongX * back, fromY = near.Y - parent.AlongY * back;
                 int second = Highest(fromX, fromY);
                 return Foot(second < 0 ? best : second, fromX, fromY);
             }

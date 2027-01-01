@@ -150,13 +150,14 @@ public sealed class NoiseGraph
         private Node Build(JsonElement node, JsonElement p)
         {
             double Number(string name) => p.GetProperty(name).GetDouble();
+            double Maybe(string name) => p.TryGetProperty(name, out var number) ? number.GetDouble() : 0;
             string Text(string name) => p.GetProperty(name).GetString() ?? "";
             switch (node.GetProperty("type").GetString())
             {
                 case "noise" when Text("kind") is "fold" or "tree":
                     var shape = new FoldedShape(p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("levels").GetInt32(), 1, MostLevels),
                         Number("scale"), Number("wind"), Number("drop"), Number("more"), Number("side"), Number("round"),
-                        p.TryGetProperty("summit", out var summit) ? summit.GetDouble() : 0);
+                        Maybe("summit"), Maybe("uneven"));
                     return Text("kind") == "fold" ? new Folded(new(shape), Number("ox"), Number("oy")) : new Branching(new(shape), Number("ox"), Number("oy"));
                 case "noise":
                     return Source.Of(Text("kind"), p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("octaves").GetInt32(), 1, MostOctaves),

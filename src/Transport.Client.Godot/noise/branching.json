@@ -21,10 +21,11 @@
     "levels": 12,
     "wind": 0.17,
     "drop": 0.8,
-    "more": 1.12,
+    "more": 1.25,
     "side": 2.5,
     "round": 0.1,
-    "summit": 0.5
+    "summit": 0.5,
+    "uneven": 0.5
    },
    "in": []
   },

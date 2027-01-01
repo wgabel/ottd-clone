@@ -4,8 +4,10 @@ using System.Runtime.Intrinsics;
 namespace Transport.World;
 
 // The sliders of folded and branching ridges in the noise node lab, see tools/noise-lab/FORMAT.md. Drop and Side are heights lost over one Scale.
-// Summit, which only branching ridges have, says how fast main ridges get lower on the way from their summit.
-public sealed record FoldedShape(uint Seed, int Levels, double Scale, double Wind, double Drop, double More, double Side, double Round, double Summit = 0);
+// Only branching ridges have the last two. Summit says how fast main ridges get lower on the way from their summit, and Uneven, from 0 to 1, how
+// much chance changes branches.
+public sealed record FoldedShape(uint Seed, int Levels, double Scale, double Wind, double Drop, double More, double Side, double Round, double Summit = 0,
+    double Uneven = 0);
 
 // Ridges that branch, without looking for the nearest line. Lines are parallel at first. The land between two of them is folded in the middle, so
 // that both sides see the same, and gets parallel lines of its own that lean away from the parent. This goes on for every level. Everything that
