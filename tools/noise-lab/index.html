@@ -315,10 +315,11 @@ $('pins').addEventListener('touchmove',e=>{if(held.size)e.preventDefault()},{pas
 const slide=(n,k,label,min,max,step,o={})=>{const v=n.p[k],id=`n${n.id}-${k}`,d=o.off?' disabled':'';
   return`<div class="f${o.off?' off':''}"${o.tip?` title="${o.tip}"`:''}><label for="${id}">${label}</label><input type="range" id="${id}" data-k="${k}"${d} ${o.log?`min="0" max="1000" step="1" data-log="${min},${max}" value="${1000*Math.log(v/min)/Math.log(max/min)}"`:`min="${min}" max="${max}" step="${step}" value="${v}"`}><input type="number" data-n="${k}"${d} step="any" value="${+v.toPrecision(6)}" aria-label="${label}, exact"></div>`};
 const pick=(n,k,list,label)=>`<select id="n${n.id}-${k}" data-s="${k}" aria-label="${label}">${Object.entries(list).map(([v,t])=>`<option value="${v}"${n.p[k]==v?' selected':''}>${esc(Array.isArray(t)?t[0]:t)}</option>`).join('')}</select>`;
-const limits={high:[1,1e5],scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295]};
+const limits={high:[1,1e5],scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295],ox:[-1e7,1e7],oy:[-1e7,1e7]};
 function controls(n){const p=n.p,once=p.octaves<2;
   if(n.type=='noise')return pick(n,'kind',kinds,'Kind of noise')+(p.kind=='today'?'':slide(n,'scale','Scale (m)',50,20000,1,{log:1,tip:'How wide the shapes are, in metres'})+slide(n,'octaves','Octaves',1,10,1,{tip:'How many copies of the noise are added, each finer than the last'})+
-    slide(n,'persistence','Persistence',0,1,.01,{off:once,tip:'How strong each octave is, as a share of the one before. Needs two octaves'})+slide(n,'lacunarity','Lacunarity',1,4,.01,{off:once,tip:'How many times finer each octave is. Needs two octaves'}))+slide(n,'seed','Seed',0,1000,1);
+    slide(n,'persistence','Persistence',0,1,.01,{off:once,tip:'How strong each octave is, as a share of the one before. Needs two octaves'})+slide(n,'lacunarity','Lacunarity',1,4,.01,{off:once,tip:'How many times finer each octave is. Needs two octaves'}))+slide(n,'seed','Seed',0,1000,1)+
+    slide(n,'ox','Offset X',-5000,5000,1,{tip:'How far east the picture looks, in metres'})+slide(n,'oy','Offset Y',-5000,5000,1,{tip:'How far south the picture looks, in metres'});
   if(n.type=='one')return pick(n,'how',one,'Operation')+(one[p.how].length>1?slide(n,'by',{cut:'Below',step:'From',share:'Percent',sine:'Waves',cosine:'Waves',tangent:'Waves',atan:'Strength',floor:'Step',rest:'Divide by'}[p.how]??'Number',one[p.how][1],one[p.how][2],p.how=='share'?.5:.01,p.how=='step'?{tip:'Becomes 0 here'}:p.how=='share'?{tip:'So much of the map becomes 0, the lowest places first'}:{}):'')+(p.how=='cut'?slide(n,'to','Becomes',-1,1,.01,{tip:'The value that everything lower gets'}):p.how=='step'?slide(n,'to','To',-1,1,.01,{tip:'Becomes 1 here'}):'');
   if(n.type=='two')return pick(n,'how',two,'How A and B are combined')+slide(n,'amount','Amount',0,1,.01,{tip:'0 leaves A as it is'});
   if(n.type=='bend')return slide(n,'far','Distance',0,3000,10,{tip:'How far the noise is moved where the other one is 1, in metres'});
@@ -365,7 +366,7 @@ desk.addEventListener('pointerdown',e=>{shut();fingers.set(e.pointerId,[e.client
   if(!n){if(sel){sel=null;document.querySelectorAll('.sel').forEach(b=>b.classList.remove('sel'))}document.activeElement?.blur()}
   if(e.button==1)e.preventDefault();
   const at={x:e.clientX,y:e.clientY};
-  if(n&&e.button==0&&t.classList.contains('move'))grab={...at,what:'noise',k:WIDE/t.getBoundingClientRect().width,ls:(n.type=='out'?state.nodes.filter(m=>m.type=='noise'):[n]).map(m=>[m.p,m.p.ox,m.p.oy])};
+  if(n&&e.button==0&&t.classList.contains('move'))grab={...at,what:'noise',k:WIDE/t.getBoundingClientRect().width,ls:(n.type=='out'?state.nodes.filter(m=>m.type=='noise'):[n]).map(m=>[m.p,m.p.ox,m.p.oy,m.id])};
   else if(n&&e.button==0)grab={...at,what:'node',n,box,a:n.x,b:n.y};
   else{grab={...at,what:'desk',a:view.x,b:view.y};desk.classList.add('pull')}});
 addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);
@@ -375,7 +376,8 @@ addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);
   if(!grab)return;const dx=e.clientX-grab.x,dy=e.clientY-grab.y;
   if(grab.what=='desk'){view.x=grab.a+dx;view.y=grab.b+dy;place()}
   if(grab.what=='node'){grab.n.x=Math.round(grab.a+dx/view.k);grab.n.y=Math.round(grab.b+dy/view.k);grab.box.style.left=grab.n.x+'px';grab.box.style.top=grab.n.y+'px';wires()}
-  if(grab.what=='noise'){for(const[p,x,y]of grab.ls){p.ox=Math.round(x-dx*grab.k);p.oy=Math.round(y-dy*grab.k)}ask()}});
+  if(grab.what=='noise'){for(const[p,x,y,id]of grab.ls){p.ox=Math.round(x-dx*grab.k);p.oy=Math.round(y-dy*grab.k);
+      for(const k of['ox','oy']){const t=$(`n${id}-${k}`);t.value=p[k];t.nextElementSibling.value=p[k]}}ask()}});
 // Otherwise the browser takes a swipe for scrolling and ignores the next tap while it thinks the page still coasts.
 desk.addEventListener('touchmove',e=>{if(grab||link||fingers.size>1)e.preventDefault()},{passive:false});
 const mark=()=>document.querySelectorAll('.dot').forEach(d=>d.classList.toggle('wait',!!wait&&d==dot(wait.id,wait.i)));
@@ -417,7 +419,7 @@ desk.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.text!=null){
 desk.addEventListener('change',e=>{const t=e.target,d=t.dataset,n=owner(t);
   if(d.text!=null)commit();
   else if(d.k){commit();if(d.k=='octaves')show()}
-  else if(d.n){let v=+t.value;if(t.value===''||!isFinite(v)){show();return}const l=limits[d.n];if(l)v=Math.min(l[1],Math.max(l[0],v));n.p[d.n]=/octaves|seed/.test(d.n)?Math.round(v):v;changed()}
+  else if(d.n){let v=+t.value;if(t.value===''||!isFinite(v)){show();return}const l=limits[d.n];if(l)v=Math.min(l[1],Math.max(l[0],v));n.p[d.n]=/octaves|seed|ox|oy/.test(d.n)?Math.round(v):v;changed()}
   else if(d.res!=null){n.res=+t.value;changed()}
   else if(d.s){n.p[d.s]=t.value;if(n.type=='one'){n.p.by=one[t.value][3]??0;n.p.to=one[t.value][4]??0}
     // Today's land is mostly plain, so it opens at the mountains of seed 777.
