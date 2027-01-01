@@ -13,11 +13,14 @@ internal sealed class DetailCard
     // Smaller copies for places that are narrower than a pixel, with the first picture.
     private const int Copies = 4, Group = 8, Raw = DetailMesh.LeanRow + 2 * DetailShader.Around;
     private const string Begins = "detail begins ", Ends = "detail ends ";
-    private readonly record struct Order(Texture2Drd Picture, byte[] Numbers, float Apart, float Top, bool Sharp);
+    private readonly record struct Order(Texture2Drd Picture, byte[] Numbers, float Apart, float Top, bool Sharp, int Program);
 
     private readonly RenderingDevice device;
-    private readonly DetailShader program;
+    // One for each land that it knows. Two more that all share come after them.
+    private readonly List<(DetailSource Source, DetailShader Text)> lands;
     private readonly Rid[] programs, lines;
+    private int Even => lands.Count;
+    private int Halve => lands.Count + 1;
     // Numbers at single places, for as many tiles as one frame can have.
     private readonly Rid[] raw = new Rid[Most];
     private readonly List<Order> orders = [];
@@ -33,22 +36,23 @@ internal sealed class DetailCard
     // The time of the card for one picture in milliseconds, on average.
     public double Made => finished == 0 ? 0 : spent / finished;
 
-    private DetailCard(RenderingDevice device, DetailShader program)
+    private DetailCard(RenderingDevice device, List<(DetailSource, DetailShader)> lands)
     {
-        (this.device, this.program) = (device, program);
-        programs = Array.ConvertAll([program.Text, DetailShader.Even, DetailShader.Halve], Compile);
+        (this.device, this.lands) = (device, lands);
+        programs = Array.ConvertAll([.. this.lands.ConvertAll(l => l.Text.Text), DetailShader.Even, DetailShader.Halve], Compile);
         lines = Array.ConvertAll(programs, p => p.IsValid ? device.ComputePipelineCreate(p) : default);
         for (int i = 0; i < raw.Length; i++) raw[i] = device.TextureCreate(Format(Raw, 1, RenderingDevice.DataFormat.R32G32B32A32Sfloat), new());
     }
 
-    // Null if the card cannot do it: with OpenGL, or if the noise has nodes that the program does not know yet. Workers do it then.
+    // Null if the card cannot do it: with OpenGL, or if no land has only nodes that the program knows. Workers do it then.
     public static DetailCard? Open()
     {
-        if (DetailShader.Of(DetailRecipe.Ridges) is not { } program) return null;
+        var lands = new List<(DetailSource, DetailShader)>();
+        foreach (var source in DetailSource.All) if (DetailShader.Of(source.Graph) is { } text) lands.Add((source, text));
         DetailCard? card = null;
         RenderingServer.CallOnRenderThread(Callable.From(() =>
         {
-            if (RenderingServer.GetRenderingDevice() is { } device) card = new(device, program);
+            if (RenderingServer.GetRenderingDevice() is { } device) card = new(device, lands);
         }));
         RenderingServer.ForceSync();
         return card != null && Array.TrueForAll(card.lines, l => l.IsValid) ? card : null;
@@ -62,12 +66,17 @@ internal sealed class DetailCard
         return default;
     }
 
+    public bool Knows(DetailRecipe recipe) => Program(recipe) >= 0;
+
+    private int Program(DetailRecipe recipe) => lands.FindIndex(l => l.Source == DetailSource.Of(recipe.Tricks));
+
     // The picture is empty until Run. With sharp light, folds are not softened as a worker does.
     public void Ask(Node tile, DetailLand land, DetailRecipe recipe, int level, int x, int y)
     {
         var picture = new Texture2Drd();
-        orders.Add(new(picture, program.Numbers(land, level, x, y), (float)DetailLand.Spacing(level) / DetailMesh.Finer, (float)land.Top,
-            recipe.Tricks.Has(DetailTricks.Sharp)));
+        int program = Program(recipe);
+        orders.Add(new(picture, lands[program].Text.Numbers(land, level, x, y), (float)DetailLand.Spacing(level) / DetailMesh.Finer, (float)land.Top,
+            recipe.Tricks.Has(DetailTricks.Sharp), program));
         pictures[tile] = picture;
     }
 
@@ -118,30 +127,30 @@ internal sealed class DetailCard
         var copies = Array.ConvertAll(all, order => Textures(order, rest));
         device.CaptureTimestamp(Begins + name);
         long list = device.ComputeListBegin();
-        device.ComputeListBindComputePipeline(list, lines[0]);
         for (int i = 0; i < all.Length; i++)
         {
             var numbers = device.StorageBufferCreate((uint)all[i].Numbers.Length, all[i].Numbers);
             rest.Add(numbers);
-            Bind(list, programs[0], sets, raw[i], numbers, RenderingDevice.UniformType.StorageBuffer);
+            device.ComputeListBindComputePipeline(list, lines[all[i].Program]);
+            Bind(list, programs[all[i].Program], sets, raw[i], numbers, RenderingDevice.UniformType.StorageBuffer);
             Tell(list, all[i]);
             Dispatch(list, Raw);
         }
         device.ComputeListAddBarrier(list);
-        device.ComputeListBindComputePipeline(list, lines[1]);
+        device.ComputeListBindComputePipeline(list, lines[Even]);
         for (int i = 0; i < all.Length; i++)
         {
-            Bind(list, programs[1], sets, raw[i], copies[i][0], RenderingDevice.UniformType.Image);
+            Bind(list, programs[Even], sets, raw[i], copies[i][0], RenderingDevice.UniformType.Image);
             Tell(list, all[i]);
             Dispatch(list, DetailMesh.LeanRow);
         }
-        device.ComputeListBindComputePipeline(list, lines[2]);
+        device.ComputeListBindComputePipeline(list, lines[Halve]);
         for (int copy = 1; copy < Copies; copy++)
         {
             device.ComputeListAddBarrier(list);
             foreach (var textures in copies)
             {
-                Bind(list, programs[2], sets, textures[copy - 1], textures[copy], RenderingDevice.UniformType.Image);
+                Bind(list, programs[Halve], sets, textures[copy - 1], textures[copy], RenderingDevice.UniformType.Image);
                 Dispatch(list, DetailMesh.LeanRow >> copy);
             }
         }

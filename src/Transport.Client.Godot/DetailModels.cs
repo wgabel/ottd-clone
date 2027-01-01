@@ -26,7 +26,7 @@ internal sealed class DetailModels
     private static readonly Shader shader = Open();
     // For tiles without fine shading. The others have a copy, because each has a picture of its own.
     private readonly ShaderMaterial paint = new() { Shader = shader };
-    public DetailDyes Dyes { get; } = new();
+    public DetailDyes Dyes { get; private set; }
     // Null if the graphics card cannot work out light.
     private readonly DetailCard? card = DetailCard.Open();
 
@@ -57,7 +57,7 @@ internal sealed class DetailModels
         paint.SetShaderParameter("low_grass", new Color(palette.Grass[1]));
         paint.SetShaderParameter("high_grass", new Color(palette.Grass[3]));
         paint.SetShaderParameter("stone", new Color(palette.Cliff[1]));
-        Dyes.Prepare(paint);
+        Dyes = DetailDyes.Of(DetailTricks.None, paint);
         paint.SetShaderParameter("line_color", new Color(palette.Deep));
     }
 
@@ -97,7 +97,7 @@ internal sealed class DetailModels
     private static Color Tint(int level) => Color.FromHsv(level * 0.38f % 1, 0.75f, 0.9f);
 
     // Whether the graphics card works out the light of this land. Workers do it otherwise.
-    public bool OnCard(DetailRecipe recipe) => card != null && recipe.OnCard;
+    public bool OnCard(DetailRecipe recipe) => recipe.OnCard && card?.Knows(recipe) == true;
 
     // Whether this frame has enough work for the card.
     public bool Full => card?.Waiting >= DetailCard.Most;
@@ -105,7 +105,12 @@ internal sealed class DetailModels
     // The time of the card for one tile in milliseconds, or 0.
     public double Made => card?.Made ?? 0;
 
-    public void Restart() => card?.Restart();
+    // Tiles that are made from now on have the colors of this land.
+    public void Restart(DetailRecipe recipe)
+    {
+        Dyes = DetailDyes.Of(recipe.Tricks, paint);
+        card?.Restart();
+    }
 
     public void Run() => card?.Run();
 
@@ -113,7 +118,7 @@ internal sealed class DetailModels
     public void Light(MeshInstance3D node, DetailLand land, DetailRecipe recipe, int level, int x, int y)
     {
         card?.Free(node);
-        if (recipe.OnCard) card?.Ask(node, land, recipe, level, x, y);
+        if (OnCard(recipe)) card?.Ask(node, land, recipe, level, x, y);
     }
 
     public void Remove(MeshInstance3D node)

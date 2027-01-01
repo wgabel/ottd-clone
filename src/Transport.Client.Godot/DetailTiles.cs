@@ -15,11 +15,6 @@ internal readonly record struct DetailRecipe(uint Seed, double High, double Stre
     // The seed that shows a noise from the noise node lab where it lies there. Every other one looks so many metres further for each number.
     public const uint Home = 12345;
     private const double Further = 20000;
-    // How many metres high 1 is in that noise.
-    public const double Top = 1000;
-    private static readonly Lazy<NoiseGraph> ridges = new(() => NoiseGraph.Read(RidgesText));
-    public static string RidgesText => FileAccess.GetFileAsString("res://noise/ridges.json");
-    public static NoiseGraph Ridges => ridges.Value;
     // Whether the graphics card works out the light, if it can.
     public bool OnCard => Tricks.Has(DetailTricks.Card | DetailTricks.Shaded | DetailTricks.Drawn);
     public bool Shaded => Tricks.Has(DetailTricks.Shaded);
@@ -28,7 +23,7 @@ internal readonly record struct DetailRecipe(uint Seed, double High, double Stre
     public DetailLand Land() => new(Seed, Strength, new(Tricks.Has(DetailTricks.Bent), Tricks.Has(DetailTricks.Ridged), Tricks.Has(DetailTricks.Worn),
         Tricks.Has(DetailTricks.Large), Tricks.Has(DetailTricks.Floors), Tricks.Has(DetailTricks.Gullies), Depth),
         Lifted ? LastNoise : DetailLand.Levels - 1,
-        Tricks.Has(DetailTricks.Drawn) ? new(ridges.Value, Top, -Further * ((double)Seed - Home)) : null, High);
+        Tricks.Has(DetailTricks.Drawn) ? new(DetailSource.Of(Tricks).Graph, DetailSource.Top, -Further * ((double)Seed - Home)) : null, High);
 
     public Func<DetailSpot, double>? Lift() => Lifted ? new DetailLift(Tricks).At : null;
 }
@@ -120,7 +115,7 @@ internal sealed partial class DetailTiles : Node3D
         if (wish.Recipe != this.wish.Recipe)
         {
             (land, spent, finished) = (wish.Recipe.Land(), 0, 0);
-            Models.Restart();
+            Models.Restart(wish.Recipe);
         }
         (this.wish, this.view) = (wish, view);
         frame++;

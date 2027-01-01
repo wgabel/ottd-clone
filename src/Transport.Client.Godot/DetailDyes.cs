@@ -1,9 +1,10 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 
-// The gradient in the file of the ridges, as the noise node lab shows it: from the lowest place of its map to the highest. Also where snow lies.
+// The gradient in the file of a land, as the noise node lab shows it: from the lowest place of its map to the highest. Also where snow lies.
 internal sealed class DetailDyes
 {
     private const int Steps = 1024, Side = 256;
@@ -21,15 +22,26 @@ internal sealed class DetailDyes
     // Where the last color before white is, from 0 to 1. Snow replaces what comes after it.
     private readonly float bare = 1;
 
-    public DetailDyes()
+    private static readonly Dictionary<DetailSource, DetailDyes> known = [];
+
+    // The colors of the land that is shown, which the paint uses from now on.
+    public static DetailDyes Of(DetailTricks tricks, ShaderMaterial paint)
+    {
+        var source = DetailSource.Of(tricks);
+        if (!known.TryGetValue(source, out var found)) known.Add(source, found = new(source));
+        found.Prepare(paint);
+        return found;
+    }
+
+    private DetailDyes(DetailSource source)
     {
         // The same places as in the lab. Snow needs these heights even if there is no gradient.
         double[] x = new double[Side * Side], y = new double[x.Length];
         for (int k = 0; k < x.Length; k++) (x[k], y[k]) = (((k % Side + 0.5) / Side - 0.5) * Wide, ((k / Side + 0.5) / Side - 0.5) * Wide);
-        double[] all = DetailRecipe.Ridges.All(x, y, 0, 0, 1);
-        ends = new((float)(all.Min() * DetailRecipe.Top), (float)(all.Max() * DetailRecipe.Top));
+        double[] all = source.Graph.All(x, y, 0, 0, 1);
+        ends = new((float)(all.Min() * DetailSource.Top), (float)(all.Max() * DetailSource.Top));
 
-        using var file = JsonDocument.Parse(DetailRecipe.RidgesText);
+        using var file = JsonDocument.Parse(source.Text);
         var node = file.RootElement.GetProperty("nodes").EnumerateArray().FirstOrDefault(n => n.GetProperty("type").GetString() == "tint");
         if (node.ValueKind == JsonValueKind.Undefined) return;
         var keys = node.GetProperty("p").GetProperty("keys").EnumerateArray()
@@ -52,7 +64,7 @@ internal sealed class DetailDyes
         RenderingServer.GlobalShaderParameterAdd("detail_snow", RenderingServer.GlobalShaderParameterType.Vec3, Vector3.One);
     }
 
-    public void Prepare(ShaderMaterial paint)
+    private void Prepare(ShaderMaterial paint)
     {
         if (picture != null) paint.SetShaderParameter("dyes", picture);
         paint.SetShaderParameter("dye_bare", bare);

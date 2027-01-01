@@ -13,7 +13,7 @@ public sealed class NoiseGraph
 {
     public const string Format = "noise-graph";
     public const int Version = 1;
-    private const int MostNodes = 300, MostOctaves = 10;
+    private const int MostNodes = 300, MostOctaves = 10, MostLevels = 12;
     // Where the noise that bends another one is read for the second direction, in metres from the first.
     private const double AsideX = 71317, AsideY = -43891;
 
@@ -153,12 +153,15 @@ public sealed class NoiseGraph
             string Text(string name) => p.GetProperty(name).GetString() ?? "";
             switch (node.GetProperty("type").GetString())
             {
+                case "noise" when Text("kind") == "fold":
+                    return new Folded(new(new(p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("levels").GetInt32(), 1, MostLevels),
+                        Number("scale"), Number("wind"), Number("drop"), Number("more"), Number("side"), Number("round"))), Number("ox"), Number("oy"));
                 case "noise":
                     return Source.Of(Text("kind"), p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("octaves").GetInt32(), 1, MostOctaves),
                         new(Number("scale"), Number("persistence"), Number("lacunarity"), Number("ox"), Number("oy")));
                 // Only colors for the lab. The heights pass.
                 case "tint":
-                    return new Changed(Input(node, 0), v => v);
+                    return Input(node, 0) ?? new Changed(null, v => v);
                 case "one" when Text("how") == "norm":
                     return new Normal(Input(node, 0));
                 case "one" when Text("how") == "share":
@@ -417,6 +420,23 @@ public sealed class NoiseGraph
                 wide /= Set.Lacunarity;
             }
             return sum;
+        }
+    }
+
+    // Ridges whose lines branch again and again. Branches that are left out make the land a little lower.
+    private sealed record Folded(FoldedRidges Ridges, double MovedX, double MovedY) : Node
+    {
+        public override int Tell(Telling to, int place, double asideX, double asideY) =>
+            to.Add(new NoiseFolded(place, asideX + MovedX, asideY + MovedY, Ridges));
+
+        public override double At(double x, double y, Grain grain) => Ridges.At(x + MovedX, y + MovedY, grain.Finest, grain.Fine, grain.Strength);
+
+        public override double[] All(Places at)
+        {
+            var all = new double[at.X.Length];
+            Ridges.All(Array.ConvertAll(at.X, x => x + MovedX), Array.ConvertAll(at.Y, y => y + MovedY), at.Grain.Finest, at.Grain.Fine,
+                at.Grain.Strength, all);
+            return all;
         }
     }
 

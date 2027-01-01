@@ -16,7 +16,7 @@ internal sealed record DetailChoice(float Pixels = 4, int Finest = DetailLand.Le
     public float Size(float view) =>
         Zoomed ? Pixels * Mathf.Lerp(1, Larger, Math.Clamp(MathF.Log(Wide / view) / MathF.Log(Wide / Close), 0, 1)) : Pixels;
 
-    public bool Whole => Tricks == DetailTricks.All;
+    public bool Whole => Tricks.Has(DetailTricks.All);
 }
 
 // The sliders, switches and numbers of the detail lab.
@@ -127,6 +127,7 @@ internal sealed partial class DetailPanel : PanelContainer
             var box = Switch(name, hint, Choice.Tricks.Has(trick),
                 on => Choice = Choice with { Tricks = on ? Choice.Tricks | trick : Choice.Tricks & ~trick });
             if (trick == DetailTricks.Drawn) box.Toggled += on => Replaced?.Invoke(on);
+            else if (trick == DetailTricks.Folded) Replaced += on => box.Disabled = !on;
             else if (tricks == DetailTrick.Shape) Replaced += on => box.Disabled = on;
         }
     }

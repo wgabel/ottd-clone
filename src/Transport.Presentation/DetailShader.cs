@@ -18,7 +18,8 @@ public sealed class DetailShader
     // An octave as the card reads it: cell x and y, place in it x and y, cells in a metre, height, key and, in the first one, what all octaves add that
     // are too narrow.
     private const int Octaves = 10, Bytes = 32;
-    private readonly NoiseEdges[] edges;
+    // The steps that read numbers of a tile. Each has room for as many octaves, and folded ridges keep their own numbers there.
+    private readonly NoiseStep[] sources;
 
     // Places beyond every side of a tile that Even needs.
     public const int Around = 2;
@@ -27,7 +28,7 @@ public sealed class DetailShader
 
     private DetailShader(IReadOnlyList<NoiseStep> steps)
     {
-        edges = [.. steps.OfType<NoiseEdges>()];
+        sources = [.. steps.Where(s => s is NoiseEdges or NoiseFolded)];
         Text = Head + Body(steps) + Tail;
     }
 
@@ -37,30 +38,27 @@ public sealed class DetailShader
     // The numbers of one tile: all octaves for its own level and then for the coarser one.
     public byte[] Numbers(DetailLand land, int level, int x, int y)
     {
-        var all = new byte[2 * edges.Length * Octaves * Bytes];
+        var all = new byte[2 * sources.Length * Octaves * Bytes];
         double left = x * DetailMesh.Size(level) - land.FromLab!.MovedX, low = y * DetailMesh.Size(level);
         for (int part = 0; part < 2; part++)
         {
             var (finest, fine, strength) = land.Grain(DetailMesh.Two(Math.Max(0, level - part)));
-            for (int e = 0; e < edges.Length; e++)
+            for (int e = 0; e < sources.Length; e++)
             {
-                var edge = edges[e];
-                int first = (part * edges.Length + e) * Octaves;
+                int first = (part * sources.Length + e) * Octaves;
+                if (sources[e] is NoiseFolded folded)
+                {
+                    Fold(folded, all.AsSpan(first * Bytes), left + folded.AsideX, low + folded.AsideY, finest, fine, strength);
+                    continue;
+                }
+                var edge = (NoiseEdges)sources[e];
                 double high = 1, wide = edge.Scale, rest = 0;
                 for (int o = 0; o < edge.Keys.Count; o++, high *= edge.Persistence, wide /= edge.Lacunarity)
                 {
                     double much = wide < fine ? strength : 1;
                     rest += edge.Mean * high * (wide < finest ? 1 : 1 - much);
                     if (wide < finest) continue;
-                    double a = (left + edge.AsideX) / wide, b = (low + edge.AsideY) / wide;
-                    var to = all.AsSpan((first + o) * Bytes, Bytes);
-                    BitConverter.TryWriteBytes(to, unchecked((uint)(long)Math.Floor(a)));
-                    BitConverter.TryWriteBytes(to[4..], unchecked((uint)(long)Math.Floor(b)));
-                    BitConverter.TryWriteBytes(to[8..], (float)(a - Math.Floor(a)));
-                    BitConverter.TryWriteBytes(to[12..], (float)(b - Math.Floor(b)));
-                    BitConverter.TryWriteBytes(to[16..], (float)(1 / wide));
-                    BitConverter.TryWriteBytes(to[20..], (float)(high * much));
-                    BitConverter.TryWriteBytes(to[24..], edge.Keys[o]);
+                    Octave(all.AsSpan((first + o) * Bytes), (left + edge.AsideX) / wide, (low + edge.AsideY) / wide, 1 / wide, high * much, edge.Keys[o]);
                 }
                 BitConverter.TryWriteBytes(all.AsSpan(first * Bytes + 28), (float)rest);
             }
@@ -68,16 +66,48 @@ public sealed class DetailShader
         return all;
     }
 
+    private static void Octave(Span<byte> to, double a, double b, double per, double high, uint key)
+    {
+        BitConverter.TryWriteBytes(to, unchecked((uint)(long)Math.Floor(a)));
+        BitConverter.TryWriteBytes(to[4..], unchecked((uint)(long)Math.Floor(b)));
+        BitConverter.TryWriteBytes(to[8..], (float)(a - Math.Floor(a)));
+        BitConverter.TryWriteBytes(to[12..], (float)(b - Math.Floor(b)));
+        BitConverter.TryWriteBytes(to[16..], (float)per);
+        BitConverter.TryWriteBytes(to[20..], (float)high);
+        BitConverter.TryWriteBytes(to[24..], key);
+    }
+
+    // First the bends, then one octave with other numbers: levels that show and bends, where the tile begins in scales, which share of a scale is
+    // fine and how strong such branches are.
+    private static void Fold(NoiseFolded from, Span<byte> to, double x, double y, double finest, double fine, double strength)
+    {
+        var (ridges, scale) = (from.Ridges, from.Ridges.Shape.Scale);
+        double high = ridges.Shape.Wind * FoldedRidges.BendShare, far = FoldedRidges.FirstBend / scale;
+        for (int o = 0; o < FoldedRidges.Bends; o++, high *= FoldedRidges.WeakerBend, far *= FoldedRidges.FinerBend)
+            Octave(to[(o * Bytes)..], x * far, y * far, far, high, ridges.Key(o));
+        to = to[(FoldedRidges.Bends * Bytes)..];
+        int shown = ridges.Shown(finest);
+        BitConverter.TryWriteBytes(to, (uint)shown);
+        BitConverter.TryWriteBytes(to[4..], (uint)ridges.Bent(shown));
+        BitConverter.TryWriteBytes(to[8..], (float)(x / scale));
+        BitConverter.TryWriteBytes(to[12..], (float)(y / scale));
+        BitConverter.TryWriteBytes(to[16..], (float)(fine / scale));
+        BitConverter.TryWriteBytes(to[20..], (float)strength);
+    }
+
     private string Body(IReadOnlyList<NoiseStep> steps)
     {
         var text = new StringBuilder();
-        int place = 0, edge = 0;
+        int place = 0, source = 0;
         static string Number(double v) => ((float)v).ToString("0.0########", CultureInfo.InvariantCulture);
         for (int i = 0; i < steps.Count; i++)
         {
             string line = steps[i] switch
             {
-                NoiseEdges s => $"vec3 v{i} = edges((part * {edges.Length} + {edge++}) * {Octaves}, p{s.Place}, x{s.Place}, y{s.Place});",
+                NoiseEdges s => $"vec3 v{i} = edges((part * {sources.Length} + {source++}) * {Octaves}, p{s.Place}, x{s.Place}, y{s.Place});",
+                NoiseFolded s => $"vec3 v{i} = folded((part * {sources.Length} + {source++}) * {Octaves}, p{s.Place}, x{s.Place}, y{s.Place}, "
+                    + $"{Number(1 / s.Ridges.Shape.Scale)}, {Number(s.Ridges.Shape.Side)}, {Number(s.Ridges.Shape.Round * 0.06)}, "
+                    + $"{Number(s.Ridges.Shape.Drop)}, {Number(s.Ridges.Shape.More)}, {s.Ridges.Key(0)}u);",
                 NoiseChanged { How: "exp" } s => $"vec3 v{i} = grow(v{s.From}, {Number(s.By)});",
                 NoiseChanged { How: "atan" } s => $"vec3 v{i} = tame(v{s.From}, {Number(s.By)});",
                 NoiseChanged { How: "step" } s => $"vec3 v{i} = ease(v{s.From}, {Number(s.By)}, {Number(s.To)});",
@@ -92,6 +122,7 @@ public sealed class DetailShader
         return text.Append($"    return v{steps.Count - 1};\n").ToString();
     }
 
+    private static readonly string Finer = FoldedRidges.Finer.ToString("0.0###", CultureInfo.InvariantCulture);
     private static readonly string Head = $$"""
         #version 450
         layout(local_size_x = 8, local_size_y = 8) in;
@@ -135,6 +166,83 @@ public sealed class DetailShader
                 sum += octave.high * vec3(second - near, (two / max(second, 1e-6) - one / max(near, 1e-6)) * octave.per);
             }
             return vec3(sum.x, sum.y * x + sum.z * y);
+        }
+
+        const vec2 ways[8] = vec2[8](vec2(1, 0), vec2(-1, 0), vec2(0, 1), vec2(0, -1), vec2(0.70710678), vec2(0.70710678, -0.70710678),
+            vec2(-0.70710678, 0.70710678), vec2(-0.70710678));
+
+        // One of the two noises that the corners of a cell hold.
+        vec3 lean(uvec4 corners, int bits, vec2 at, vec2 s, vec2 slope) {
+            vec2 a = ways[corners.x >> bits & 7u], b = ways[corners.y >> bits & 7u], c = ways[corners.z >> bits & 7u], d = ways[corners.w >> bits & 7u];
+            vec3 p = vec3(dot(a, at), a), q = vec3(dot(b, at - vec2(1, 0)), b), r = vec3(dot(c, at - vec2(0, 1)), c), t = vec3(dot(d, at - 1.0), d);
+            vec3 low = mix(p, q, s.x) + vec3(0.0, (q.x - p.x) * slope.x, 0.0), high = mix(r, t, s.x) + vec3(0.0, (t.x - r.x) * slope.x, 0.0);
+            return 1.5 * (mix(low, high, s.y) + vec3(0.0, 0.0, (high.x - low.x) * slope.y));
+        }
+
+        vec3 beside(vec3 u, float whole) { vec3 part = u - vec3(whole, 0.0, 0.0); return part.x < 0.5 ? part : vec3(1.0, 0.0, 0.0) - part; }
+        vec3 crest(vec3 top, vec3 d, vec3 w, float side) {
+            float r = sqrt(d.x * d.x + w.x * w.x);
+            return top - side * (vec3(r, (d.x * d.yz + w.x * w.yz) / max(r, 1e-12)) - w);
+        }
+        vec3 cube(vec3 v, float by) { return v.x > 0.0 ? by * v.x * v.x * vec3(v.x, 3.0 * v.yz) : vec3(0.0); }
+        vec3 higher(vec3 low, vec3 high, float much) { return high.x > low.x ? mix(low, high, much) : low; }
+
+        // As FoldedRidges.cs, with the change of every number in x and y.
+        vec3 folded(int first, vec2 p, vec2 x, vec2 y, float per, float side, float round_, float drop, float more, uint key) {
+            Octave own = octaves[first + {{FoldedRidges.Bends}}];
+            int shown = int(own.cell.x), bends = int(own.cell.y);
+            vec3 a = vec3(own.place.x + p.x * per, per, 0.0), u = vec3(own.place.y + p.y * per, 0.0, per);
+            vec3 bend_x[{{FoldedRidges.Bends}}], bend_y[{{FoldedRidges.Bends}}];
+            for (int o = 0; o < bends; o++) {
+                Octave octave = octaves[first + o];
+                vec2 at = octave.place + p * octave.per, low = floor(at), f = at - low;
+                uvec2 cell = octave.cell + uvec2(ivec2(low));
+                uint left = mixed(octave.key ^ cell.x), right = mixed(octave.key ^ (cell.x + 1u));
+                uvec4 corners = uvec4(mixed(left + cell.y), mixed(right + cell.y), mixed(left + cell.y + 1u), mixed(right + cell.y + 1u));
+                vec2 s = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), slope = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+                vec3 scaled = vec3(1.0, octave.per, octave.per);
+                bend_x[o] = lean(corners, 0, f, s, slope) * scaled;
+                bend_y[o] = lean(corners, 3, f, s, slope) * scaled;
+                a += bend_x[o] * octave.high;
+                u += bend_y[o] * octave.high;
+            }
+            float n = floor(u.x), size = 1.0 / {{Finer}}, fall = 0.0;
+            vec3 d = beside(u, n), top = vec3(0.87, 0.0, 0.0) + 0.15 * bend_x[0], best = crest(top, d, cube(top, round_), side);
+            for (int l = 1; l < shown; l++, size /= {{Finer}}, drop *= more) {
+                key = mixed(key + uint(int(n)) * 0x9E3779B9u + uint(l));
+                vec3 r = vec3(key & 1023u, key >> 10 & 1023u, key >> 20 & 1023u) / 1023.0;
+                float cosine = 0.35 + 0.35 * r.x, sine = sqrt(1.0 - cosine * cosine), gap = size * sine * (0.8 + 0.4 * r.z);
+                if (l == 1 && key >> 31 == 1u) a = -a;
+                a.x += r.y * size;
+                float lost_own = drop * (0.7 + 0.6 * r.z), base = max(0.15 * lost_own, (lost_own - fall * cosine) / sine);
+                vec3 uneven = 0.25 * bend_y[min(l, {{FoldedRidges.Bends - 1}})], lost = base * (vec3(1.0, 0.0, 0.0) + 1.2 * uneven);
+                if (lost.x < 0.1 * lost_own) lost = vec3(0.1 * lost_own, 0.0, 0.0);
+                if (lost.x > 0.95 * side) lost = vec3(0.95 * side, 0.0, 0.0);
+                vec3 across = a * sine - d * cosine;
+                float g = gap / {{Finer}}, spur_lost = lost.x, moved = r.x, spur = size / {{Finer}};
+                // How the loss of a spur changes along the map, as a share of what it still lacks.
+                vec2 lost_slope = lost.yz;
+                for (int j = l + 1; j < shown && d.x < 6.0 * g; j++, g /= {{Finer}}, spur /= {{Finer}}) {
+                    spur_lost += (side - spur_lost) * 0.3;
+                    lost_slope *= 0.7;
+                    moved = fract(moved * 7.13);
+                    vec3 rest = (side - spur_lost) * (vec3(1.0, 0.0, 0.0) - uneven) - vec3(0.0, lost_slope * (1.0 - uneven.x));
+                    vec3 line = top - side * d + vec3(rest.x * d.x, rest.x * d.yz + d.x * rest.yz);
+                    if (d.x > 4.0 * g) line -= 3.0 * vec3(rest.x * (d.x - 4.0 * g), rest.x * d.yz + (d.x - 4.0 * g) * rest.yz);
+                    if (line.x <= best.x) continue;
+                    vec3 t = across / g + vec3(moved, 0.0, 0.0) + 0.48 * bend_x[min(j + 1, {{FoldedRidges.Bends - 1}})];
+                    best = higher(best, line - side * g * beside(t, floor(t.x)), spur < own.per ? own.high : 1.0);
+                }
+                top -= vec3(lost.x * d.x, lost.x * d.yz + d.x * lost.yz);
+                if (top.x <= best.x) break;
+                fall = lost_own;
+                u = across / gap;
+                a = a * cosine + d * sine;
+                n = floor(u.x);
+                d = beside(u, n) * gap;
+                best = higher(best, crest(top, d, cube(top, round_ * size), side), size < own.per ? own.high : 1.0);
+            }
+            return best.x > 0.0 ? vec3(best.x, best.y * x + best.z * y) : vec3(0.0);
         }
 
         vec3 grow(vec3 v, float by) { float e = exp(v.x * by); return vec3(e, v.yz * by * e); }

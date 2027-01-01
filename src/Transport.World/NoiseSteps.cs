@@ -9,6 +9,9 @@ public abstract record NoiseStep;
 public sealed record NoiseEdges(int Place, double AsideX, double AsideY, double Scale, double Persistence, double Lacunarity, double Mean,
     IReadOnlyList<uint> Keys) : NoiseStep;
 
+// Ridges whose lines branch again and again, read at a place that lies so many metres aside.
+public sealed record NoiseFolded(int Place, double AsideX, double AsideY, FoldedRidges Ridges) : NoiseStep;
+
 // How is as in tools/noise-lab/FORMAT.md, also below.
 public sealed record NoiseChanged(int From, string How, double By, double To) : NoiseStep;
 

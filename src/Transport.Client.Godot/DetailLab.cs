@@ -31,7 +31,9 @@ public partial class DetailLab : Node3D
         AddChild(tiles = new());
         AddChild(screen);
         screen.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        screen.AddChild(panel = new(new(Tricks: DetailTrick.Without(After("--without") ?? "none"), Zoomed: Array.IndexOf(args, "--same-size") < 0,
+        var tricks = DetailTrick.Without(After("--without") ?? "none");
+        if (Array.IndexOf(args, "--folded") >= 0) tricks |= DetailTricks.Folded;
+        screen.AddChild(panel = new(new(Tricks: tricks, Zoomed: Array.IndexOf(args, "--same-size") < 0,
             Graded: Array.IndexOf(args, "--even-distance") < 0,
             High: double.Parse(After("--strength") ?? "1", CultureInfo.InvariantCulture),
             SnowLine: double.Parse(After("--snow-line") ?? "0.4", CultureInfo.InvariantCulture),
@@ -50,7 +52,7 @@ public partial class DetailLab : Node3D
     private void Step(float seconds, DetailChoice choice)
     {
         var recipe = new DetailRecipe(seed, choice.High, choice.Strength, choice.Depth, choice.Tricks.OfTiles());
-        if (recipe.Seed != shown.Seed || (recipe.Tricks ^ shown.Tricks).Has(DetailTricks.Drawn)) camera.Seek(recipe.Land());
+        if (recipe.Seed != shown.Seed || ((recipe.Tricks ^ shown.Tricks) & (DetailTricks.Drawn | DetailTricks.Folded)) != 0) camera.Seek(recipe.Land());
         else if (recipe != shown) camera.Visit(recipe.Land());
         shown = recipe;
         var now = camera.Advance(seconds);
