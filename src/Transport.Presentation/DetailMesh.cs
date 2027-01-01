@@ -26,9 +26,14 @@ public sealed class DetailMesh
     // The most that this tile lies above or below the triangles with a corner every 8 m, in metres. 0 for levels that are not finer.
     public double Stray { get; }
 
+    // How the land leans at places that stand closer than the corners, for light that shows folds which the triangles cannot. Four numbers of 16 bits
+    // for each place: the slopes of this level in x and y, and those of the coarser one. Null if nobody asked for them.
+    public const int Finer = 4, LeanRow = Side * Finer + 1;
+    public byte[]? Leans { get; }
+
     public static double Size(int level) => Side * DetailLand.Spacing(level);
 
-    public DetailMesh(DetailLand land, int level, int x, int y, Func<DetailSpot, double>? lift = null)
+    public DetailMesh(DetailLand land, int level, int x, int y, Func<DetailSpot, double>? lift = null, bool shaded = false)
     {
         double step = DetailLand.Spacing(level), left = x * Size(level), low = y * Size(level);
         var own = Sample(land, level, left, low, step, Side);
@@ -50,6 +55,8 @@ public sealed class DetailMesh
         Top = Corners.Max(c => Math.Max(c.Height + c.Rise, c.OldHeight + c.OldRise));
         Low = Corners.Min(c => Math.Min(c.Height + c.Rise, c.OldHeight + c.OldRise));
 
+        if (shaded) Leans = Lean(land, level, left, low, step);
+
         // Only levels finer than the land of games are lifted.
         double[] Rises((double Height, double SlopeX, double SlopeY)[] all, int at, int side)
         {
@@ -63,6 +70,33 @@ public sealed class DetailMesh
             }
             return found;
         }
+    }
+
+    // The places have the distance of a level that is two finer, so that level tells what they can show.
+    private static byte[] Lean(DetailLand land, int level, double left, double low, double step)
+    {
+        const int side = Side * Finer, coarse = side / 2 + 1;
+        static int Two(int level) => Math.Min(level + 2, DetailLand.Levels - 1);
+        var own = Sample(land, Two(level), left, low, step / Finer, side);
+        var old = level == 0 ? null : Sample(land, Two(level - 1), left, low, 2 * step / Finer, side / 2);
+        var all = new byte[own.Length * 8];
+        for (int k = 0; k < own.Length; k++)
+        {
+            var (x, y) = (own[k].SlopeX, own[k].SlopeY);
+            var (oldX, oldY) = (x, y);
+            if (old != null)
+            {
+                int i = k % LeanRow, j = k / LeanRow, right = (i + 1) / 2, up = (j + 1) / 2;
+                var (a, b, c, d) = (old[j / 2 * coarse + i / 2], old[j / 2 * coarse + right], old[up * coarse + i / 2], old[up * coarse + right]);
+                (oldX, oldY) = ((a.SlopeX + b.SlopeX + c.SlopeX + d.SlopeX) / 4, (a.SlopeY + b.SlopeY + c.SlopeY + d.SlopeY) / 4);
+            }
+            Put(0, x);
+            Put(1, y);
+            Put(2, oldX);
+            Put(3, oldY);
+            void Put(int at, double value) => BitConverter.TryWriteBytes(all.AsSpan(k * 8 + at * 2), (Half)value);
+        }
+        return all;
     }
 
     // The coarser surface at a corner of this level. Corners between two old ones lie on the edge or the cut that joins them.

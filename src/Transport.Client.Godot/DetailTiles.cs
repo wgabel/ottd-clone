@@ -8,20 +8,20 @@ using Transport.Presentation;
 using Transport.World;
 
 // What the heights of the land in the detail lab depend on.
-internal readonly record struct DetailRecipe(uint Seed, double Strength, double Depth, DetailTricks Tricks)
+internal readonly record struct DetailRecipe(uint Seed, double High, double Strength, double Depth, DetailTricks Tricks)
 {
     // Where the textures lift the land, noise ends at the level with 0.5 m between corners.
     private const int LastNoise = 10;
     // The seed that shows a noise from the noise node lab where it lies there. Every other one looks so many metres further for each number.
     public const uint Home = 12345;
-    private const double Further = 20000, High = 1000;
+    private const double Further = 20000, Top = 1000;
     private static readonly Lazy<NoiseGraph> ridges = new(() => NoiseGraph.Read(FileAccess.GetFileAsString("res://noise/ridges.json")));
     private bool Lifted => Tricks.Has(DetailTricks.Lift);
 
     public DetailLand Land() => new(Seed, Strength, new(Tricks.Has(DetailTricks.Bent), Tricks.Has(DetailTricks.Ridged), Tricks.Has(DetailTricks.Worn),
         Tricks.Has(DetailTricks.Large), Tricks.Has(DetailTricks.Floors), Tricks.Has(DetailTricks.Gullies), Depth),
         Lifted ? LastNoise : DetailLand.Levels - 1,
-        Tricks.Has(DetailTricks.Drawn) ? new(ridges.Value, High, -Further * ((double)Seed - Home)) : null);
+        Tricks.Has(DetailTricks.Drawn) ? new(ridges.Value, Top, -Further * ((double)Seed - Home)) : null, High);
 
     public Func<DetailSpot, double>? Lift() => Lifted ? new DetailLift(Tricks).At : null;
 }
@@ -50,7 +50,7 @@ internal sealed record DetailMade(DetailMesh Mesh, DetailRecipe Recipe, double M
     public static Task<DetailMade> Start(DetailLand land, DetailRecipe recipe, int level, int x, int y) => Task.Run(() =>
     {
         var clock = Stopwatch.StartNew();
-        var mesh = new DetailMesh(land, level, x, y, recipe.Lift());
+        var mesh = new DetailMesh(land, level, x, y, recipe.Lift(), recipe.Tricks.Has(DetailTricks.Shaded));
         return new DetailMade(mesh, recipe, clock.Elapsed.TotalMilliseconds);
     });
 }
@@ -110,18 +110,18 @@ internal sealed partial class DetailTiles : Node3D
         if (wish.Recipe != this.wish.Recipe) (land, spent, finished) = (wish.Recipe.Land(), 0, 0);
         (this.wish, this.view) = (wish, view);
         frame++;
-        Models.Look(view.Eye, view.Scale, wish.Slides);
+        DetailModels.Look(view.Eye, view.Scale, wish.Slides);
         Receive();
         var before = drawn.ToArray();
         drawn.Clear();
         wanted.Clear();
-        float size = (float)DetailMesh.Size(0);
+        float size = (float)DetailMesh.Size(0), high = Mathf.Max(1, (float)wish.Recipe.High);
         for (int y = Mathf.FloorToInt((view.Focus.Z - view.Range) / size); y <= Mathf.FloorToInt((view.Focus.Z + view.Range) / size); y++)
             for (int x = Mathf.FloorToInt((view.Focus.X - view.Range) / size); x <= Mathf.FloorToInt((view.Focus.X + view.Range) / size); x++)
             {
                 var key = new Key(0, x, y);
                 // Nobody knows its heights yet, and no land is higher than this.
-                if (view.InSight(new(new(x * size, -1200, y * size), new(size, 4000, size))) && Ask(key)) Visit(key);
+                if (view.InSight(new(new(x * size, -1200 * high, y * size), new(size, 4000 * high, size))) && Ask(key)) Visit(key);
             }
         foreach (var key in before) if (!drawn.Contains(key) && tiles.TryGetValue(key, out var tile)) tile.Node!.Visible = false;
         bool growing = false;

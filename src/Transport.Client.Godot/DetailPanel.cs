@@ -4,7 +4,7 @@ using System.Globalization;
 using Transport.World;
 
 // What the player of the detail lab chose.
-internal sealed record DetailChoice(float Pixels = 4, int Finest = DetailLand.Levels - 1, double Strength = 1, double Depth = 1,
+internal sealed record DetailChoice(float Pixels = 4, int Finest = DetailLand.Levels - 1, double High = 1, double Strength = 1, double Depth = 1,
     bool Lined = false, bool Tinted = false, bool Slides = true, bool Frozen = false,
     DetailTricks Tricks = DetailTricks.All, bool Zoomed = true, bool Graded = true)
 {
@@ -44,6 +44,8 @@ internal sealed partial class DetailPanel : PanelContainer
         Slider("Finest", "The smallest distance between vertices. The land of the game has 8 m. "
             + "Far views never get this fine, because the size of triangles stops them earlier", 0, DetailLand.Levels - 1, 1, Choice.Finest,
             v => Metres(DetailLand.Spacing((int)v)), v => Choice = Choice with { Finest = (int)v });
+        Slider("Strength", "How high the land is. At 100%, 1 in the noise lab is 1,000 m. More makes all slopes steeper", 0.1, 3, 0.1, Choice.High,
+            v => $"{v * 100:0}%", v => Choice = Choice with { High = v }, true);
         Slider("Fine noise", "How strong the layers are that the land of the game does not have", 0, 3, 0.1, Choice.Strength,
             v => $"{v * 100:0}%", v => Choice = Choice with { Strength = v }, true);
         Slider("Gully depth", "How deep the gullies are cut into the slopes. Deeper ones would turn slopes into walls", 0, 1.5, 0.1, Choice.Depth,
@@ -52,6 +54,7 @@ internal sealed partial class DetailPanel : PanelContainer
         Tricks("Shape of the land", DetailTrick.Shape);
         Tricks("Other land", DetailTrick.Other);
         Replaced?.Invoke(Choice.Tricks.Has(DetailTricks.Drawn));
+        Tricks("Light", DetailTrick.Light);
         Begin("Where detail goes");
         Switch("Larger up close", "Triangles may look up to 3 times wider the closer you zoom in, where textures carry the detail", Choice.Zoomed,
             on => Choice = Choice with { Zoomed = on });

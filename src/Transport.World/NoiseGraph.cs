@@ -77,8 +77,12 @@ public sealed class NoiseGraph
             if (made.TryGetValue(id, out var known)) return known;
             if (!open.Add(id)) throw new InvalidDataException("The wires of this noise lead in a circle.");
             var node = nodes[id];
-            return made[id] = Build(node, node.GetProperty("p"));
+            var built = Build(node, node.GetProperty("p"));
+            return made[id] = Users(id) > 1 ? new Shared(built) : built;
         }
+
+        private int Users(int id) => nodes.Values.Sum(n =>
+            n.GetProperty("in").EnumerateArray().Count(w => w.ValueKind != JsonValueKind.Null && w.GetInt32() == id));
 
         private Node Build(JsonElement node, JsonElement p)
         {
@@ -148,6 +152,27 @@ public sealed class NoiseGraph
 
     // Dividing by 0 and numbers too large for the lab give 0.
     private static double Safe(double v) => Math.Abs(v) < 3e38 ? v : 0;
+
+    // A node that several others read, usually at the same place one after the other. Every thread keeps its last answer.
+    private sealed record Shared(Node From) : Node
+    {
+        private sealed class Last
+        {
+            public double X = double.NaN, Y, Value;
+            public Grain Grain;
+        }
+
+        private readonly ThreadLocal<Last> last = new(() => new());
+
+        public override double At(double x, double y, Grain grain)
+        {
+            var kept = last.Value!;
+            if (kept.X == x && kept.Y == y && kept.Grain == grain) return kept.Value;
+            double value = From.At(x, y, grain);
+            (kept.X, kept.Y, kept.Grain, kept.Value) = (x, y, grain, value);
+            return value;
+        }
+    }
 
     private sealed record Changed(Node? From, Func<double, double> How) : Node
     {

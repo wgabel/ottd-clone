@@ -21,9 +21,10 @@ public sealed record DetailNoise(NoiseGraph Graph, double High, double MovedX);
 //
 // With a noise from the noise node lab, that is the land, and none of the six rules counts.
 //
-// Strength changes the layers that are finer than the 8 m between corners of the land in games, and Last is the finest one that there is.
+// High stretches all heights. Strength changes the layers that are finer than the 8 m between corners of the land in games, and Last is the
+// finest one that there is.
 public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shape = null, int last = DetailLand.Levels - 1,
-    DetailNoise? noise = null)
+    DetailNoise? noise = null, double high = 1)
 {
     private readonly DetailShape shape = shape ?? new();
 
@@ -101,7 +102,9 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
     }
 
     // The height in metres with all layers up to a level.
-    public double Height(double x, double y, int level)
+    public double Height(double x, double y, int level) => high * Plain(x, y, level);
+
+    private double Plain(double x, double y, int level)
     {
         if (noise != null) return Drawn(noise, strength, x, y, Math.Min(level, last));
         var region = Mountains(x, y);
@@ -227,8 +230,8 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
     }
 
     // The most that a level can add to the height of the one before it, in metres.
-    public double Most(int level) => noise != null ? steps.Value[level] :
-        Reach(level) * 1.8 + (level is >= FirstGully and <= LastGully ? Depth * shape.Depth * Wave * Spacing(level) * 1.3 : 0);
+    public double Most(int level) => high * (noise != null ? steps.Value[level] :
+        Reach(level) * 1.8 + (level is >= FirstGully and <= LastGully ? Depth * shape.Depth * Wave * Spacing(level) * 1.3 : 0));
 
     private double Reach(int level) =>
         First * Math.Pow(Share, Math.Min(level, Rules)) * Math.Pow(FineShare, Math.Max(0, level - Rules)) * (level > Rules ? strength : 1);

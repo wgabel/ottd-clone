@@ -33,6 +33,7 @@ public partial class DetailLab : Node3D
         screen.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         screen.AddChild(panel = new(new(Tricks: DetailTrick.Without(After("--without") ?? "none"), Zoomed: Array.IndexOf(args, "--same-size") < 0,
             Graded: Array.IndexOf(args, "--even-distance") < 0,
+            High: double.Parse(After("--strength") ?? "1", CultureInfo.InvariantCulture),
             Depth: double.Parse(After("--depth") ?? "1", CultureInfo.InvariantCulture))));
         screen.AddChild(new FrameMeter());
         var help = Ui.Label("Wheel zoom    Drag pan    Middle or right drag rotate", Ui.SmallSize);
@@ -47,14 +48,14 @@ public partial class DetailLab : Node3D
 
     private void Step(float seconds, DetailChoice choice)
     {
-        var recipe = new DetailRecipe(seed, choice.Strength, choice.Depth, choice.Tricks.OfTiles());
+        var recipe = new DetailRecipe(seed, choice.High, choice.Strength, choice.Depth, choice.Tricks.OfTiles());
         if (recipe.Seed != shown.Seed || (recipe.Tricks ^ shown.Tricks).Has(DetailTricks.Drawn)) camera.Seek(recipe.Land());
         else if (recipe != shown) camera.Visit(recipe.Land());
         shown = recipe;
         var now = camera.Advance(seconds);
         light.Reach(camera.Away, now.Range);
         if (!choice.Frozen || seen.Sides == null) seen = now;
-        tiles.Models.Paint(choice.Lined, choice.Tinted, choice.Tricks);
+        DetailModels.Paint(choice.Lined, choice.Tinted, choice.Tricks);
         tiles.Aim(new(recipe, choice.Size(camera.View), choice.Graded ? camera.Away * 0.6f : float.MaxValue, choice.Finest, choice.Slides), seen, seconds);
         Tell(seconds);
     }

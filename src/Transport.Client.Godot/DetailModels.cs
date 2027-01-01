@@ -19,11 +19,23 @@ internal sealed class DetailModels
     }
 
     private static readonly int[] border = Border(), order = Order();
-    private readonly ShaderMaterial paint = new() { Shader = new Shader { Code = FileAccess.GetFileAsString("res://shaders/detail.gdshader") } };
 
     // The tricks that the shader knows, with their names there.
-    private static readonly (DetailTricks Trick, string Name)[] names = [(DetailTricks.Textures, "textured"), (DetailTricks.Fine, "refined"),
-        (DetailTricks.Repeats, "shifted"), (DetailTricks.Heights, "stacked"), (DetailTricks.Sides, "sided")];
+    private static readonly (DetailTricks Trick, string Name)[] names = [(DetailTricks.Textures, "detail_textured"), (DetailTricks.Fine, "detail_refined"),
+        (DetailTricks.Repeats, "detail_shifted"), (DetailTricks.Heights, "detail_stacked"), (DetailTricks.Sides, "detail_sided")];
+    private static readonly Shader shader = Open();
+    // For tiles without fine shading. The others have a copy, because each has a picture of its own.
+    private readonly ShaderMaterial paint = new() { Shader = shader };
+
+    // What changes while the lab runs is shared by all materials. The shader can only be read once it exists.
+    private static Shader Open()
+    {
+        RenderingServer.GlobalShaderParameterAdd("detail_eye", RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Zero);
+        RenderingServer.GlobalShaderParameterAdd("detail_scale", RenderingServer.GlobalShaderParameterType.Float, 1000f);
+        foreach (string name in (string[])[.. names.Select(n => n.Name), "detail_slides", "detail_lined", "detail_tinted"])
+            RenderingServer.GlobalShaderParameterAdd(name, RenderingServer.GlobalShaderParameterType.Bool, false);
+        return new() { Code = FileAccess.GetFileAsString("res://shaders/detail.gdshader") };
+    }
 
     public DetailModels()
     {
@@ -35,6 +47,7 @@ internal sealed class DetailModels
         paint.SetShaderParameter("kinds", DetailLift.Kinds);
         paint.SetShaderParameter("fine_metres", DetailLift.FineSize);
         paint.SetShaderParameter("side", DetailMesh.Side);
+        paint.SetShaderParameter("finer", DetailMesh.Finer);
         paint.SetShaderParameter("whole", Whole);
         paint.SetShaderParameter("gone", Gone);
         paint.SetShaderParameter("low_grass", new Color(palette.Grass[1]));
@@ -43,19 +56,19 @@ internal sealed class DetailModels
         paint.SetShaderParameter("line_color", new Color(palette.Deep));
     }
 
-    public void Paint(bool lined, bool tinted, DetailTricks tricks)
+    public static void Paint(bool lined, bool tinted, DetailTricks tricks)
     {
-        foreach (var (trick, name) in names) paint.SetShaderParameter(name, tricks.Has(trick));
-        paint.SetShaderParameter("lined", lined);
-        paint.SetShaderParameter("tinted", tinted);
+        foreach (var (trick, name) in names) RenderingServer.GlobalShaderParameterSet(name, tricks.Has(trick));
+        RenderingServer.GlobalShaderParameterSet("detail_lined", lined);
+        RenderingServer.GlobalShaderParameterSet("detail_tinted", tinted);
     }
 
     // Scale is the height in pixels of something 1 m high that is 1 m away.
-    public void Look(Vector3 eye, float scale, bool slides)
+    public static void Look(Vector3 eye, float scale, bool slides)
     {
-        paint.SetShaderParameter("scale", scale);
-        paint.SetShaderParameter("eye", eye);
-        paint.SetShaderParameter("slides", slides);
+        RenderingServer.GlobalShaderParameterSet("detail_scale", scale);
+        RenderingServer.GlobalShaderParameterSet("detail_eye", eye);
+        RenderingServer.GlobalShaderParameterSet("detail_slides", slides);
     }
 
     // A tile without a mesh yet.
@@ -96,9 +109,20 @@ internal sealed class DetailModels
             { (float)(mesh.Corners[k].OldHeight + mesh.Corners[k].OldRise), (float)mesh.Corners[k].OldSlopeX, (float)mesh.Corners[k].OldSlopeY,
                 i < row * row ? 0 : 1 }).ToArray();
         arrays[(int)Mesh.ArrayType.Index] = order;
-        node.Mesh = Sketch.Surface(new(), arrays, paint, (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
+        node.Mesh = Sketch.Surface(new(), arrays, Shaded(mesh), (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
         // Old heights can lie outside the box of the vertices.
         node.CustomAabb = new(new(-step, (float)mesh.Low - 2 * step, -step), new(size + 2 * step, (float)(mesh.Top - mesh.Low) + 2 * step, size + 2 * step));
+    }
+
+    private ShaderMaterial Shaded(DetailMesh mesh)
+    {
+        if (mesh.Leans == null) return paint;
+        var picture = Image.CreateFromData(DetailMesh.LeanRow, DetailMesh.LeanRow, false, Image.Format.Rgbah, mesh.Leans);
+        picture.GenerateMipmaps();
+        var own = (ShaderMaterial)paint.Duplicate();
+        own.SetShaderParameter("shaded", true);
+        own.SetShaderParameter("leans", ImageTexture.CreateFromImage(picture));
+        return own;
     }
 
     private static int[] Order()

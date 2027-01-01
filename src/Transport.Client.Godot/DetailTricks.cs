@@ -6,7 +6,7 @@ using System.Collections.Generic;
 internal enum DetailTricks
 {
     None = 0, Textures = 1, Fine = 2, Repeats = 4, Heights = 8, Sides = 16, Lift = 32, Bent = 64, Ridged = 128, Worn = 256,
-    Large = 512, Floors = 1024, Gullies = 2048, Drawn = 4096, All = 8191
+    Large = 512, Floors = 1024, Gullies = 2048, Drawn = 4096, Shaded = 8192, All = 16383
 }
 
 internal static class DetailTrick
@@ -38,6 +38,12 @@ internal static class DetailTrick
             "Mountains made in the noise node lab, with cell noise from 1,605 to 1.5 m wide. They replace the land, so the shapes above change nothing")
     ];
 
+    public static readonly (DetailTricks Trick, string Name, string Hint)[] Light =
+    [
+        (DetailTricks.Shaded, "Fine shading",
+            "Light follows folds that are up to 4 times finer than the triangles (normal maps). Every tile takes longer")
+    ];
+
     // What tiles depend on. Other tricks only change the paint, so they show at once.
     public static DetailTricks OfTiles(this DetailTricks all)
     {
@@ -46,7 +52,7 @@ internal static class DetailTrick
         // Land from the noise lab has none of the other shapes.
         if (all.Has(DetailTricks.Drawn)) all &= ~(shapes & ~DetailTricks.Drawn);
         const DetailTricks lifted = DetailTricks.Textures | DetailTricks.Lift;
-        return all.Has(lifted) ? all : all & shapes;
+        return all.Has(lifted) ? all : all & (shapes | DetailTricks.Shaded);
     }
 
     public static bool Has(this DetailTricks all, DetailTricks one) => (all & one) == one;
