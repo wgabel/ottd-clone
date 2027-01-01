@@ -11,8 +11,6 @@ internal sealed class DetailDyes
     private const double Wide = 8192;
     // Colors as light as this count as white.
     private const float White = 0.85f;
-    // How many degrees flatter than the steepest snow land must be to be all white.
-    private const double Thins = 20;
 
     // Null if the file has no gradient.
     private readonly Texture2D? picture;
@@ -72,7 +70,7 @@ internal sealed class DetailDyes
         RenderingServer.GlobalShaderParameterSet("detail_hollows", tricks.Has(DetailTricks.Hollows));
         RenderingServer.GlobalShaderParameterSet("detail_dark", tricks.Has(DetailTricks.Dark));
         RenderingServer.GlobalShaderParameterSet("detail_snow", new Vector3((float)choice.SnowLine,
-            (float)Mathf.DegToRad(choice.SnowSteep - Thins), (float)Mathf.DegToRad(choice.SnowSteep)));
+            (float)Mathf.DegToRad(choice.SnowSteep - choice.SnowSoft), (float)Mathf.DegToRad(choice.SnowSteep)));
     }
 
     private static Color Mixed((float At, Color Color)[] keys, float at)

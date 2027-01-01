@@ -171,10 +171,10 @@ vec2 leaning(vec2 p, float wide) {
 // How much the land bends around a spot: above 0 in gullies and below 0 on crests. It looks a few pixels of the screen to each side, so that
 // tiles of different levels agree.
 float hollow(float metres) {
-	float far = max(metres * 2.5 / step_size, 1.0 / finer);
+	float far = max(metres * 4.0 / step_size, 1.0 / finer);
 	// A tile knows nothing beyond its edge, so there the two places are closer together.
 	vec2 low = max(square - far, 0.0), high = min(square + far, side);
-	float wide = far * finer * 0.5;
+	float wide = far * finer;
 	float bend = (leaning(vec2(high.x, square.y), wide).x - leaning(vec2(low.x, square.y), wide).x) / (high.x - low.x)
 		+ (leaning(vec2(square.x, high.y), wide).y - leaning(vec2(square.x, low.y), wide).y) / (high.y - low.y);
 	return bend * 2.0 * far;
@@ -183,11 +183,11 @@ float hollow(float metres) {
 // How much of a spot is white, and how far it is above the snow line from 0 to 1. The wide shape of the land decides together with the folds on it, or far views, where folds are smooth, would have
 // much more snow than near ones.
 vec2 snow(vec3 folds, float metres) {
-	float angle = 0.6 * atan(steep) + 0.4 * acos(clamp(folds.y, 0.0, 1.0));
-	if (detail_hollows && shaded) angle -= clamp(hollow(metres) * 0.4, -0.35, 0.35);
-	// Without this the line would be as even as the edge of a lake.
+	float angle = 0.7 * atan(steep) + 0.3 * acos(clamp(folds.y, 0.0, 1.0));
+	if (detail_hollows && shaded) angle -= 0.35 * tanh(hollow(metres) * 0.9);
+	// Without this the line would be as even as the edge of a lake. A line at the lowest place leaves nothing bare.
 	float torn = (noise(at.xz * 0.006) - 0.5) * 0.12 + (noise(at.xz * 0.04) - 0.5) * 0.05;
-	float high = smoothstep(-0.04, 0.06, share() + torn - detail_snow.x);
+	float high = smoothstep(-0.1, 0.0, share() + torn * smoothstep(0.0, 0.15, detail_snow.x) - detail_snow.x);
 	return vec2(1.0 - smoothstep(detail_snow.y, detail_snow.z, angle), 1.0) * high;
 }
 
