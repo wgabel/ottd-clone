@@ -49,6 +49,8 @@ internal sealed class DetailDyes
         RenderingServer.GlobalShaderParameterAdd("detail_dyed", RenderingServer.GlobalShaderParameterType.Bool, false);
         RenderingServer.GlobalShaderParameterAdd("detail_dye_ends", RenderingServer.GlobalShaderParameterType.Vec2, Vector2.Down);
         RenderingServer.GlobalShaderParameterAdd("detail_snowy", RenderingServer.GlobalShaderParameterType.Bool, false);
+        foreach (string name in (string[])["detail_hollows", "detail_dark"])
+            RenderingServer.GlobalShaderParameterAdd(name, RenderingServer.GlobalShaderParameterType.Bool, false);
         RenderingServer.GlobalShaderParameterAdd("detail_snow", RenderingServer.GlobalShaderParameterType.Vec3, Vector3.One);
     }
 
@@ -57,6 +59,7 @@ internal sealed class DetailDyes
         if (picture != null) paint.SetShaderParameter("dyes", picture);
         paint.SetShaderParameter("dye_bare", bare);
         paint.SetShaderParameter("snow_color", new Color(Palette.Textured.Snow));
+        paint.SetShaderParameter("bare_rock", new Color(Palette.Textured.Bare));
         paint.SetShaderParameter("dye_light", DetailLight.Level);
     }
 
@@ -66,6 +69,8 @@ internal sealed class DetailDyes
         RenderingServer.GlobalShaderParameterSet("detail_dyed", picture != null && tricks.Has(DetailTricks.Dyed | DetailTricks.Drawn));
         RenderingServer.GlobalShaderParameterSet("detail_dye_ends", ends * (float)choice.High);
         RenderingServer.GlobalShaderParameterSet("detail_snowy", tricks.Has(DetailTricks.Snow));
+        RenderingServer.GlobalShaderParameterSet("detail_hollows", tricks.Has(DetailTricks.Hollows));
+        RenderingServer.GlobalShaderParameterSet("detail_dark", tricks.Has(DetailTricks.Dark));
         RenderingServer.GlobalShaderParameterSet("detail_snow", new Vector3((float)choice.SnowLine,
             (float)Mathf.DegToRad(choice.SnowSteep - Thins), (float)Mathf.DegToRad(choice.SnowSteep)));
     }

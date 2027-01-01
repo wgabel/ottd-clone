@@ -34,6 +34,7 @@ public partial class DetailLab : Node3D
         screen.AddChild(panel = new(new(Tricks: DetailTrick.Without(After("--without") ?? "none"), Zoomed: Array.IndexOf(args, "--same-size") < 0,
             Graded: Array.IndexOf(args, "--even-distance") < 0,
             High: double.Parse(After("--strength") ?? "1", CultureInfo.InvariantCulture),
+            SnowLine: double.Parse(After("--snow-line") ?? "0.4", CultureInfo.InvariantCulture),
             Depth: double.Parse(After("--depth") ?? "1", CultureInfo.InvariantCulture))));
         screen.AddChild(new FrameMeter());
         var help = Ui.Label("Wheel zoom    Drag pan    Middle or right drag rotate", Ui.SmallSize);

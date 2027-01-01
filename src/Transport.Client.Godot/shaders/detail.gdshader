@@ -24,8 +24,11 @@ global uniform vec2 detail_dye_ends;
 // Snow: where it begins as a share of the gradient, and the angles at which it gets thin and ends.
 global uniform bool detail_snowy;
 global uniform vec3 detail_snow;
+global uniform bool detail_hollows;
+global uniform bool detail_dark;
 uniform float dye_bare = 1.0;
 uniform vec3 snow_color : source_color;
+uniform vec3 bare_rock : source_color;
 // The light on level land. Without it there, the warm sun would change the colors of the gradient.
 uniform vec3 dye_light = vec3(1.0);
 uniform sampler2D dyes : source_color, repeat_disable, filter_linear;
@@ -159,13 +162,33 @@ vec3 dye() {
 	return texture(dyes, vec2(min(share(), detail_snowy ? dye_bare : 1.0), 0.5)).rgb / dye_light;
 }
 
-// How much of a spot is white. The wide shape of the land decides together with the folds on it, or far views, where folds are smooth, would have
+// How the land leans at a place in its tile, in squares. Wide is how many places of the picture to take together.
+vec2 leaning(vec2 p, float wide) {
+	vec4 l = textureLod(leans, (clamp(p, 0.0, side) * finer + 0.5) / (side * finer + 1.0), log2(max(wide, 1.0)));
+	return mix(l.zw, l.xy, part_own);
+}
+
+// How much the land bends around a spot: above 0 in gullies and below 0 on crests. It looks a few pixels of the screen to each side, so that
+// tiles of different levels agree.
+float hollow(float metres) {
+	float far = max(metres * 2.5 / step_size, 1.0 / finer);
+	// A tile knows nothing beyond its edge, so there the two places are closer together.
+	vec2 low = max(square - far, 0.0), high = min(square + far, side);
+	float wide = far * finer * 0.5;
+	float bend = (leaning(vec2(high.x, square.y), wide).x - leaning(vec2(low.x, square.y), wide).x) / (high.x - low.x)
+		+ (leaning(vec2(square.x, high.y), wide).y - leaning(vec2(square.x, low.y), wide).y) / (high.y - low.y);
+	return bend * 2.0 * far;
+}
+
+// How much of a spot is white, and how far it is above the snow line from 0 to 1. The wide shape of the land decides together with the folds on it, or far views, where folds are smooth, would have
 // much more snow than near ones.
-float snow(vec3 folds) {
+vec2 snow(vec3 folds, float metres) {
 	float angle = 0.6 * atan(steep) + 0.4 * acos(clamp(folds.y, 0.0, 1.0));
+	if (detail_hollows && shaded) angle -= clamp(hollow(metres) * 0.4, -0.35, 0.35);
 	// Without this the line would be as even as the edge of a lake.
 	float torn = (noise(at.xz * 0.006) - 0.5) * 0.12 + (noise(at.xz * 0.04) - 0.5) * 0.05;
-	return (1.0 - smoothstep(detail_snow.y, detail_snow.z, angle)) * smoothstep(-0.04, 0.06, share() + torn - detail_snow.x);
+	float high = smoothstep(-0.04, 0.06, share() + torn - detail_snow.x);
+	return vec2(1.0 - smoothstep(detail_snow.y, detail_snow.z, angle), 1.0) * high;
 }
 
 // Grass, then loose stones, then rock where it is steeper. What stands out shows first, so grass fills the gaps between stones.
@@ -204,11 +227,14 @@ void fragment() {
 		n = normalize(vec3(-lean.x, 1.0, -lean.y));
 	}
 	vec3 c, folds = n;
-	if (detail_textured) c = ground(broad, length(VERTEX) / detail_scale, n);
+	float metres = length(VERTEX) / detail_scale;
+	if (detail_textured) c = ground(broad, metres, n);
 	else if (detail_dyed) c = dye();
 	else c = mix(mix(low_grass, high_grass, smoothstep(-60.0, 250.0, height)), stone, smoothstep(0.45, 0.65, steep));
 	if (detail_snowy) {
-		float white = snow(folds);
+		vec2 lies = snow(folds, metres);
+		float white = lies.x;
+		if (detail_dark) c = mix(c, bare_rock, 0.85 * lies.y);
 		c = mix(c, snow_color, white);
 		// It covers the stones.
 		n = normalize(mix(n, folds, 0.7 * white));

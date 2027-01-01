@@ -541,7 +541,7 @@ The detail lab is a development tool. **No game has this land yet.** It shows si
 - **Triangle size** is how wide a triangle may look on the screen in far views before it is divided. **Larger up close** lets it grow to 3 times that between views of 3,000 and 30 m, where textures carry the detail. **Coarser distance** gives fewer triangles to land behind the place you look at. **Finest** stops the division earlier. Far views never get as fine as that, so there it changes nothing below about 16 m. At 8 m it has the vertices of the land in games.
 - **Strength** sets how high the land is, from 10 to 300%.
 - **Fine noise** changes only the layers that are finer than 8 m.
-- Every trick has a checkbox, so that you can see what it does. The first six are for close views, the next six for the shape of the land, then two for other land, one for snow and three for the light:
+- Every trick has a checkbox, so that you can see what it does. The first six are for close views, the next six for the shape of the land, then two for other land, three for snow and three for the light:
 
 | Checkbox | What it adds | Best seen from |
 | --- | --- | --- |
@@ -560,6 +560,8 @@ The detail lab is a development tool. **No game has this land yet.** It shows si
 | Ridges from the noise lab | Other land: the example **Ridges with detail at every zoom** of the [noise node lab](#try-noise-nodes), with cell noise from 1,605 to 1.5 m wide. The six shapes above change nothing in it | Anywhere |
 | Colors by height | The gradient that is in the file of these ridges, from the lowest place of the map in the noise lab to the highest. The ground textures only make it lighter and darker. Without it, slopes decide the color | Anywhere |
 | Snow | White on land that is high enough and not too steep. **Snow line** says where it begins and **Steepest snow** where it ends. Land that is 20 degrees flatter is all white. The gradient keeps its last color before white, so that all white is snow | 300 m to 6 km |
+| Snow in hollows | Gullies keep snow on land that is up to 20 degrees steeper, and crests lose it on land that is as much flatter. It looks a few pixels around every spot, so patches get finer as you come closer. Needs **Fine shading** | 300 m to 6 km |
+| Dark rock | Above the snow line, land without snow is nearly black | 300 m to 6 km |
 | Fine shading | Light follows folds up to 4 times finer than the triangles, and rock patterns fade from afar so that the folds show. Every tile takes about ten times as long, unless the graphics card does it | 100 m to 6 km |
 | On the graphics card | The graphics card works out fine shading for the ridges from the noise lab. It needs Forward+. The processor does it for other land, for noises with nodes that the card does not know yet, and with OpenGL | Anywhere |
 | Sharp folds | Light takes the exact slope at every spot instead of the mean over a short distance, so folds are crisper. Only on the graphics card | 100 m to 2 km |
