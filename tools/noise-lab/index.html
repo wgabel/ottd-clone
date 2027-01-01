@@ -47,7 +47,9 @@ svg{position:absolute;overflow:visible;left:0;top:0;width:1px;height:1px}
 .dot{position:absolute;width:30px;height:30px;min-height:0;padding:0;border:0;background:none;border-radius:50%;cursor:crosshair}
 .dot::after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--bg);border:2.5px solid #d9d7cf}.dot.full::after{background:#d9d7cf}.dot:hover::after,.dot.wait::after{border-color:var(--hot);background:var(--hot)}
 .i .dot{left:-27px}.o .dot{right:-27px}
-.f{display:grid;grid-template-columns:78px minmax(0,1fr) 52px;gap:6px;align-items:center;font-size:14px}.f.off{opacity:.4}
+.f{display:grid;grid-template-columns:78px minmax(0,1fr) 52px;gap:6px;align-items:center;font-size:14px}.f.off{opacity:.4}.f.led input{opacity:.55}
+.f{position:relative}.f .dot{left:-27px;top:-2px}.f .dot::after{inset:10px;border-width:2px;border-color:var(--soft)}.f .dot.full::after{background:var(--hot);border-color:var(--hot)}#wires path.led{stroke:var(--hot);stroke-dasharray:7 6}
+.node.dial .port{color:var(--soft)}.node.dial p{margin:0;font-size:14px;line-height:19px;color:var(--soft)}
 .f input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:4px;height:26px;padding:0 4px;width:100%;appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button{display:none}
 input[type=range]{accent-color:var(--hot);width:100%;height:24px;margin:0;cursor:pointer}.in>select{width:100%;min-height:32px;padding:0 6px}
 #say{margin:0;padding:6px 16px;background:var(--panel);color:var(--soft);font-size:14px}
@@ -204,11 +206,16 @@ const one={norm:['Normalize (0 to 1)'],abs:['ABS'],invert:['Invert (× −1)'],t
   root:['Square root'],sine:['Sine',.1,20,2],cosine:['Cosine',.1,20,2],tangent:['Tangent',.1,5,.3],asin:['Arcsine'],atan:['Arctangent',.1,20,3],exp:['Exponential',-10,10,2],over:['Number ÷ noise',-1,1,.1],floor:['Round down to steps',.01,1,.1],rest:['Remainder',.01,1,.1]};
 const two={add:'Add',sub:'Subtract (A − B)',mul:'Multiply',max:'Keep higher',min:'Keep lower',diff:'Difference',mix:'Mix',div:'Divide (A ÷ B)',pow:'Power (A to the B)',rest:'Remainder of A ÷ B',hypot:'Length √(A² + B²)',angle:'Angle of A and B'};
 const lights={nw:'Light from top left',n:'Light from top',ne:'Light from top right',e:'Light from right',se:'Light from bottom right',s:'Light from bottom',sw:'Light from bottom left',w:'Light from left'};
-const ports={noise:[],one:['Noise'],two:['A','B'],bend:['Noise','Bent by'],out:['Noise'],shade:['Noise'],text:[]};
+const ports={noise:[],one:['Noise'],two:['A','B'],bend:['Noise','Bent by'],out:['Noise'],shade:['Noise'],text:[],dial:[]};
 let next=1;
-const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600},shade:{high:1000,flip:false,light:'nw'},out:{},text:{text:''}};
+const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600},shade:{high:1000,flip:false,light:'nw'},out:{},text:{text:''},dial:{value:.5}};
 const node=(type,x,y,p={},links=[])=>({id:next++,type,x,y,res:/out|shade/.test(type)?512:256,p:{...plain[type],...p},in:ports[type].map((_,i)=>links[i]??null)});
 function first(){const a=node('noise',0,0),b=node('one',330,0,{},[a.id]),c=node('one',660,0,{how:'invert'},[b.id]),d=node('noise',660,440,{kind:'simplex',scale:700,seed:5}),e=node('two',990,150,{amount:.3},[c.id,d.id]);const f=node('out',1320,60,{},[e.id]);return{name:'My noise',nodes:[a,b,c,d,e,f],pins:[f.id,null]}}
+const limits={high:[1,1e5],scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295],ox:[-1e7,1e7],oy:[-1e7,1e7]};
+// A slider node sets sliders of other nodes. Led says which one sets which slider of this node. The value is kept in p as well, so that whoever
+// reads a noise needs to know nothing about slider nodes.
+const keys=n=>({noise:n.p.kind=='today'?['seed','ox','oy']:['scale','octaves','persistence','lacunarity','seed','ox','oy'],one:one[n.p.how]?.length>1?/cut|step/.test(n.p.how)?['by','to']:['by']:[],two:['amount'],bend:['far'],shade:['high']})[n.type]??[];
+const fitting=(k,v)=>{const l=limits[k];if(l)v=Math.min(l[1],Math.max(l[0],v));return/octaves|seed|ox|oy/.test(k)?Math.round(v):v};
 const sizes=[256,512,1024,2048];
 
 const byId=i=>state.nodes.find(n=>n.id==i);
@@ -223,13 +230,15 @@ function clean(r){
     if(o.type=='noise'){if(!has(kinds,p.kind))throw Error('A node has an unknown kind of noise');q.kind=p.kind;q.scale=num(p.scale,2000,1,1e6);q.octaves=Math.round(num(p.octaves,1,1,10));q.persistence=num(p.persistence,.5,0,2);q.lacunarity=num(p.lacunarity,2,1,8);q.seed=Math.round(num(p.seed,777,0,4294967295));q.ox=num(p.ox,0,-1e7,1e7);q.oy=num(p.oy,0,-1e7,1e7)}
     if(o.type=='one'){if(has(one,p.how))q.how=p.how;q.by=num(p.by,one[q.how][3]??0,-1e9,1e9);q.to=num(p.to,one[q.how][4]??0,-1e9,1e9)}
     if(o.type=='two'){if(has(two,p.how))q.how=p.how;q.amount=num(p.amount,1,-100,100)}
+    if(o.type=='dial')q.value=num(p.value,.5,-1e9,1e9);
     if(o.type=='text')q.text=String(p.text??'').slice(0,4000);
     if(o.type=='bend')q.far=num(p.far,600,-1e5,1e5);
     if(o.type=='shade'){q.high=num(p.high,1000,1,1e5);q.flip=p.flip===true;if(has(lights,p.light))q.light=p.light}
     return n});
   if(nodes.filter(n=>n.type=='out').length!=1)throw Error('It needs exactly one node for the final noise');
-  nodes.forEach((n,i)=>n.in.forEach((_,k)=>{const from=ids.get(old[i].in?.[k]);if(from&&!/out|text|shade/.test(byType(nodes,from))&&!leads(nodes,from,n.id))n.in[k]=from}));
-  const pins=[0,1].map(i=>ids.get(r.pins?.[i])??null).map(i=>byType(nodes,i)=='text'?null:i);if(pins[0]==pins[1])pins[1]=null;
+  nodes.forEach((n,i)=>n.in.forEach((_,k)=>{const from=ids.get(old[i].in?.[k]);if(from&&!/out|text|shade|dial/.test(byType(nodes,from))&&!leads(nodes,from,n.id))n.in[k]=from}));
+  nodes.forEach((n,i)=>{for(const k of keys(n)){const from=ids.get(old[i].led?.[k]),d=nodes.find(m=>m.id==from&&m.type=='dial');if(d){(n.led??={})[k]=from;n.p[k]=fitting(k,d.p.value)}}});
+  const pins=[0,1].map(i=>ids.get(r.pins?.[i])??null).map(i=>/text|dial/.test(byType(nodes,i))?null:i);if(pins[0]==pins[1])pins[1]=null;
   return{name:String(r.name??'My noise').slice(0,60),nodes,pins}}
 const byType=(l,i)=>l.find(n=>n.id==i)?.type;
 
@@ -266,8 +275,8 @@ function look(i){const id=state.pins[i],l=looks[i],t=$('pin'+i),c=document.query
 function aim(i,left,top,near){const l=looks[i];l.near=near<1.02?1:Math.min(most,near);const room=1-1/l.near;l.left=Math.min(room,Math.max(0,left));l.top=Math.min(room,Math.max(0,top));look(i);askParts();point()}
 // Zooms so that the place at u, v of the picture stays where it is.
 const nearer=(i,by,u,v)=>{const l=looks[i],k=Math.min(most,Math.max(1,l.near*by));aim(i,l.left+u/l.near-u/k,l.top+v/l.near-v/k,k)};
-// Texts have no picture.
-const drawn=()=>state.nodes.filter(n=>n.type!='text'),wanted=f=>Object.fromEntries(drawn().map(n=>[n.id,f(n)]));
+// Texts and sliders have no picture.
+const drawn=()=>state.nodes.filter(n=>!/text|dial/.test(n.type)),wanted=f=>Object.fromEntries(drawn().map(n=>[n.id,f(n)]));
 function ask(){turn++;const now=copy(drawn());quick({nodes:now,turn,sizes:wanted(n=>/out|shade/.test(n.type)||state.pins.includes(n.id)?256:96)});askParts();clearTimeout(rest);rest=setTimeout(()=>fine({nodes:copy(drawn()),turn,sizes:wanted(n=>n.res)}),220);for(const f of[0,1])note(f)}
 const span=a=>{let l=Infinity,h=-Infinity;for(const v of a){if(v<l)l=v;if(v>h)h=v}return[l,h]};
 // The light has greys of its own, so that a flat land does not get strong contrasts.
@@ -312,10 +321,17 @@ addEventListener('pointermove',e=>{const h=held.get(e.pointerId);if(!h)return;co
 for(const k of['pointerup','pointercancel'])addEventListener(k,e=>held.delete(e.pointerId));
 $('pins').addEventListener('touchmove',e=>{if(held.size)e.preventDefault()},{passive:false});
 
-const slide=(n,k,label,min,max,step,o={})=>{const v=n.p[k],id=`n${n.id}-${k}`,d=o.off?' disabled':'';
-  return`<div class="f${o.off?' off':''}"${o.tip?` title="${o.tip}"`:''}><label for="${id}">${label}</label><input type="range" id="${id}" data-k="${k}"${d} ${o.log?`min="0" max="1000" step="1" data-log="${min},${max}" value="${1000*Math.log(v/min)/Math.log(max/min)}"`:`min="${min}" max="${max}" step="${step}" value="${v}"`}><input type="number" data-n="${k}"${d} step="any" value="${+v.toPrecision(6)}" aria-label="${label}, exact"></div>`};
+const ranges={};
+const slide=(n,k,label,min,max,step,o={})=>{const v=n.p[k],id=`n${n.id}-${k}`,led=n.led?.[k]!=null,d=o.off||led?' disabled':'';ranges[id]=[label,min,max,step,o.log];
+  return`<div class="f${o.off?' off':''}${led?' led':''}"${o.tip?` title="${o.tip}"`:''}><label for="${id}">${label}</label><input type="range" id="${id}" data-k="${k}"${d} ${o.log?`min="0" max="1000" step="1" data-log="${min},${max}" value="${1000*Math.log(v/min)/Math.log(max/min)}"`:`min="${min}" max="${max}" step="${step}" value="${v}"`}><input type="number" data-n="${k}"${d} step="any" value="${+v.toPrecision(6)}" aria-label="${label}, exact">${n.type=='dial'?'':`<button class="dot${led?' full':''}" data-i="${k}" title="Connect a slider node here" aria-label="Connect a slider node to ${label}"></button>`}</div>`};
+// What a slider node sets, as pairs of a node and the name of its slider.
+const ledBy=d=>state.nodes.flatMap(n=>Object.entries(n.led??{}).filter(([,i])=>i==d.id).map(([k])=>[n,k]));
+// Shows a value in its slider and its box.
+const tune=(n,k)=>{const t=$(`n${n.id}-${k}`),v=n.p[k];if(!t)return;if(t.dataset.log){const[a,b]=t.dataset.log.split(',').map(Number);t.value=1000*Math.log(v/a)/Math.log(b/a)}else t.value=v;t.nextElementSibling.value=+v.toPrecision(6)};
+// Every change of a slider goes through here. One that a slider node sets changes that node, and with it all others that it sets.
+function put(n,k,v){const by=n.led?.[k];if(by!=null)return put(byId(by),'value',v);if(n.type!='dial'){n.p[k]=v;tune(n,k);return}
+  const all=ledBy(n);n.p.value=all.length?fitting(all[0][1],v):v;tune(n,'value');for(const[m,q]of all){m.p[q]=fitting(q,n.p.value);tune(m,q)}}
 const pick=(n,k,list,label)=>`<select id="n${n.id}-${k}" data-s="${k}" aria-label="${label}">${Object.entries(list).map(([v,t])=>`<option value="${v}"${n.p[k]==v?' selected':''}>${esc(Array.isArray(t)?t[0]:t)}</option>`).join('')}</select>`;
-const limits={high:[1,1e5],scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295],ox:[-1e7,1e7],oy:[-1e7,1e7]};
 function controls(n){const p=n.p,once=p.octaves<2;
   if(n.type=='noise')return pick(n,'kind',kinds,'Kind of noise')+(p.kind=='today'?'':slide(n,'scale','Scale (m)',50,20000,1,{log:1,tip:'How wide the shapes are, in metres'})+slide(n,'octaves','Octaves',1,10,1,{tip:'How many copies of the noise are added, each finer than the last'})+
     slide(n,'persistence','Persistence',0,1,.01,{off:once,tip:'How strong each octave is, as a share of the one before. Needs two octaves'})+slide(n,'lacunarity','Lacunarity',1,4,.01,{off:once,tip:'How many times finer each octave is. Needs two octaves'}))+slide(n,'seed','Seed',0,1000,1)+
@@ -323,13 +339,16 @@ function controls(n){const p=n.p,once=p.octaves<2;
   if(n.type=='one')return pick(n,'how',one,'Operation')+(one[p.how].length>1?slide(n,'by',{cut:'Below',step:'From',share:'Percent',sine:'Waves',cosine:'Waves',tangent:'Waves',atan:'Strength',floor:'Step',rest:'Divide by'}[p.how]??'Number',one[p.how][1],one[p.how][2],p.how=='share'?.5:.01,p.how=='step'?{tip:'Becomes 0 here'}:p.how=='share'?{tip:'So much of the map becomes 0, the lowest places first'}:{}):'')+(p.how=='cut'?slide(n,'to','Becomes',-1,1,.01,{tip:'The value that everything lower gets'}):p.how=='step'?slide(n,'to','To',-1,1,.01,{tip:'Becomes 1 here'}):'');
   if(n.type=='two')return pick(n,'how',two,'How A and B are combined')+slide(n,'amount','Amount',0,1,.01,{tip:'0 leaves A as it is'});
   if(n.type=='bend')return slide(n,'far','Distance',0,3000,10,{tip:'How far the noise is moved where the other one is 1, in metres'});
+  // It looks like the first slider that it sets.
+  if(n.type=='dial'){const all=ledBy(n);if(!all.length)return slide(n,'value','Value',0,1,.01)+'<p>Connect it to the small dots at the left of sliders. It starts with the value of the first one.</p>';
+    controls(all[0][0]);const[label,min,max,step,log]=ranges[`n${all[0][0].id}-${all[0][1]}`];return slide(n,'value',label,min,max,step,{log})+`<p>Sets ${all.length} slider${all.length>1?'s':''}</p>`}
   if(n.type=='shade')return pick(n,'light',lights,'Where the light comes from')+slide(n,'high','Height (m)',50,5000,1,{log:1,tip:'How many metres high 1 is. More makes the slopes steeper'})+`<button data-flip aria-pressed="${p.flip}">Invert heights</button>`;
   return''}
-const title=n=>({noise:'Noise',one:'Operation',two:'Combine',bend:'Bend',shade:'Shading',out:'Final noise',text:'Text'})[n.type];
+const title=n=>({noise:'Noise',one:'Operation',two:'Combine',bend:'Bend',shade:'Shading',out:'Final noise',text:'Text',dial:'Slider'})[n.type];
 // A text is always as high as its field needs.
 const grow=t=>{t.style.height='0';t.style.height=t.scrollHeight+'px'};
 function show(){$('name').value=state.name;const focus=document.activeElement?.id;
-  $('nodes').innerHTML=state.nodes.map(n=>`<div class="node ${n.type}${sel==n.id?' sel':''}${state.pins.includes(n.id)?' pin'+state.pins.indexOf(n.id):''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px"><div class="top"><span>${n.type=='one'||n.type=='two'?label(n):title(n)}</span>${n.type=='out'?'':`<button data-a="twin" title="Copy this node" aria-label="Copy this node">${icon.twin}</button><button data-a="out" title="Delete this node" aria-label="Delete this node">${icon.out}</button>`}${n.type=='text'?'':[0,1].map(i=>`<button data-pin="${i}" aria-pressed="${state.pins[i]==n.id}" title="Show in square ${i+1} of the inspector" aria-label="Pin to square ${i+1}">${icon.pin}${i+1}</button>`).join('')}</div>${n.type=='text'?`<textarea data-text id="text-${n.id}" spellcheck="false" placeholder="Write an explanation" aria-label="Text">\n${esc(n.p.text)}</textarea></div>`:`
+  $('nodes').innerHTML=state.nodes.map(n=>`<div class="node ${n.type}${sel==n.id?' sel':''}${state.pins.includes(n.id)?' pin'+state.pins.indexOf(n.id):''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px"><div class="top"><span>${n.type=='one'||n.type=='two'?label(n):title(n)}</span>${n.type=='out'?'':`<button data-a="twin" title="Copy this node" aria-label="Copy this node">${icon.twin}</button><button data-a="out" title="Delete this node" aria-label="Delete this node">${icon.out}</button>`}${/text|dial/.test(n.type)?'':[0,1].map(i=>`<button data-pin="${i}" aria-pressed="${state.pins[i]==n.id}" title="Show in square ${i+1} of the inspector" aria-label="Pin to square ${i+1}">${icon.pin}${i+1}</button>`).join('')}</div>${n.type=='text'?`<textarea data-text id="text-${n.id}" spellcheck="false" placeholder="Write an explanation" aria-label="Text">\n${esc(n.p.text)}</textarea></div>`:n.type=='dial'?`<div class="in"><div class="port o">Out<button class="dot" data-o aria-label="Connect from here"></button></div>${controls(n)}</div></div>`:`
   <canvas data-pic="${n.id}" width="96" height="96"${n.type=='noise'?' class="move" aria-label="Preview. Drag to see other samples of this noise"':n.type=='out'?' class="move" aria-label="Preview. Drag to move all noise together"':''}></canvas>
   <div class="in"><div class="port o"><select data-res title="Resolution of this output" aria-label="Resolution of this output">${sizes.map(v=>`<option value="${v}"${n.res==v?' selected':''}>${v} px</option>`).join('')}</select>${/out|shade/.test(n.type)?'':'Out<button class="dot" data-o aria-label="Connect from here"></button>'}</div>${ports[n.type].map((t,i)=>`<div class="port i">${t}<button class="dot${n.in[i]==null?'':' full'}" data-i="${i}" aria-label="Connect to ${t}"></button></div>`).join('')}${controls(n)}</div></div>`}`).join('');document.querySelectorAll('[data-text]').forEach(grow);
   if(focus)$(focus)?.focus({preventScroll:true});inspect();place();draw()}
@@ -339,17 +358,22 @@ const desk=$('desk'),here=(x,y)=>{const r=desk.getBoundingClientRect();return[(x
 function place(){$('world').style.transform=`translate(${view.x}px,${view.y}px) scale(${view.k})`;desk.style.backgroundSize=`${28*view.k}px ${28*view.k}px`;desk.style.backgroundPosition=`${view.x}px ${view.y}px`;wires()}
 const middle=e=>{const r=e.getBoundingClientRect();return here(r.left+r.width/2,r.top+r.height/2)},dot=(id,i)=>document.querySelector(`.node[data-id="${id}"] ${i==null?'[data-o]':`[data-i="${i}"]`}`);
 const curve=([a,b],[c,d])=>{const s=Math.max(40,Math.abs(c-a)/2);return`M${a} ${b}C${a+s} ${b} ${c-s} ${d} ${c} ${d}`};
-function wires(end){let t='';for(const n of state.nodes)n.in.forEach((f,i)=>{if(f==null)return;const d=curve(middle(dot(f)),middle(dot(n.id,i)));t+=`<path d="${d}"/><path class="hit" data-to="${n.id}" data-i="${i}" d="${d}"/>`});
+function wires(end){let t='';for(const n of state.nodes)for(const[i,f]of[...n.in.entries(),...Object.entries(n.led??{})]){if(f==null)continue;const d=curve(middle(dot(f)),middle(dot(n.id,i)));t+=`<path${typeof i=='string'?' class="led"':''} d="${d}"/><path class="hit" data-to="${n.id}" data-i="${i}" d="${d}"/>`}
   if(end&&link)t+=`<path class="new" d="${link.i==null?curve(middle(dot(link.id)),end):curve(end,middle(dot(link.id,link.i)))}"/>`;$('wires').innerHTML=t}
 function fit(){const all=[...document.querySelectorAll('.node')],b=[Infinity,Infinity,-Infinity,-Infinity];for(const e of all){const n=byId(e.dataset.id);b[0]=Math.min(b[0],n.x);b[1]=Math.min(b[1],n.y);b[2]=Math.max(b[2],n.x+e.offsetWidth);b[3]=Math.max(b[3],n.y+e.offsetHeight)}
   const w=desk.clientWidth,h=desk.clientHeight;view.k=Math.min(1.2,Math.max(.05,Math.min((w-60)/(b[2]-b[0]),(h-90)/(b[3]-b[1]))));view.x=(w-(b[0]+b[2])*view.k)/2;view.y=(h+50-(b[1]+b[3])*view.k)/2;place();save()}
 const zoom=(k,x,y)=>{const r=desk.getBoundingClientRect(),[a,b]=here(x,y);view.k=Math.min(8,Math.max(.05,view.k*k));view.x=x-r.left-a*view.k;view.y=y-r.top-b*view.k;place()};
 desk.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-Math.max(-80,Math.min(80,e.deltaY))*.0025),e.clientX,e.clientY);save()},{passive:false});
 
+// A dot is an output without i, an input with its number or a slider with its name.
+const which=d=>{const i=d.dataset.i;return i==null?null:isNaN(i)?i:+i},source=(n,i)=>typeof i=='string'?n.led?.[i]:n.in[i];
+function plug(n,i,from){if(typeof i!='string'){n.in[i]=from;return}if(from==null){delete n.led?.[i];return}
+  const d=byId(from),first=!ledBy(d).length;(n.led??={})[i]=from;put(d,'value',first?n.p[i]:d.p.value)}
 // Joins two dots. Start is an output if it has no i. Says why if that is impossible.
 function join(a,b){if((a.i==null)==(b.i==null)){$('say').textContent='A wire goes from the right side of one node to the left side of another';return}
   const from=a.i==null?a:b,to=a.i==null?b:a;if(leads(state.nodes,from.id,to.id)){$('say').textContent='That would lead the noise in a circle';return}
-  byId(to.id).in[to.i]=from.id;changed()}
+  if((byId(from.id).type=='dial')!=(typeof to.i=='string')){$('say').textContent='A slider node goes to the small dots beside sliders, and a noise to the larger dots above them';return}
+  plug(byId(to.id),to.i,from.id);changed()}
 let grab=null,link=null,wait=null;const fingers=new Map();
 // The first finger on the screen means that no other one is there. A list that opens can keep the lab from hearing that a finger was lifted, and
 // then every later touch would count as two.
@@ -358,44 +382,43 @@ addEventListener('pointerdown',e=>{if(e.isPrimary)lifted()},true);addEventListen
 desk.addEventListener('pointerdown',e=>{shut();fingers.set(e.pointerId,[e.clientX,e.clientY]);
   if(fingers.size==2){grab=null;link=null;wires();return}if(e.button==2)return;
   const t=e.target,box=t.closest('.node'),n=box&&byId(box.dataset.id),d=t.closest('.dot');
-  if(d){e.preventDefault();const i=d.dataset.i==null?null:+d.dataset.i;link={id:n.id,i,x:e.clientX,y:e.clientY};
+  if(d){e.preventDefault();const i=which(d);link={id:n.id,i,x:e.clientX,y:e.clientY};
     // Pulling at a connected input takes its wire along.
-    if(i!=null&&n.in[i]!=null&&!wait)link.held=n.in[i];return}
+    if(i!=null&&source(n,i)!=null&&!wait)link.held=source(n,i);return}
   if(n&&sel!=n.id){sel=n.id;document.querySelectorAll('.node').forEach(b=>b.classList.toggle('sel',b==box))}
   if(t.closest('button,input,select,textarea,label,path'))return;
   if(!n){if(sel){sel=null;document.querySelectorAll('.sel').forEach(b=>b.classList.remove('sel'))}document.activeElement?.blur()}
   if(e.button==1)e.preventDefault();
   const at={x:e.clientX,y:e.clientY};
-  if(n&&e.button==0&&t.classList.contains('move'))grab={...at,what:'noise',k:WIDE/t.getBoundingClientRect().width,ls:(n.type=='out'?state.nodes.filter(m=>m.type=='noise'):[n]).map(m=>[m.p,m.p.ox,m.p.oy,m.id])};
+  if(n&&e.button==0&&t.classList.contains('move'))grab={...at,what:'noise',k:WIDE/t.getBoundingClientRect().width,ls:(n.type=='out'?state.nodes.filter(m=>m.type=='noise'):[n]).map(m=>[m,m.p.ox,m.p.oy])};
   else if(n&&e.button==0)grab={...at,what:'node',n,box,a:n.x,b:n.y};
   else{grab={...at,what:'desk',a:view.x,b:view.y};desk.classList.add('pull')}});
 addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);
   if(f&&fingers.size==2){const o=[...fingers].find(([k])=>k!=e.pointerId)[1],was=Math.hypot(f[0]-o[0],f[1]-o[1]),now=Math.hypot(e.clientX-o[0],e.clientY-o[1]);view.x+=(e.clientX-f[0])/2;view.y+=(e.clientY-f[1])/2;zoom(now/(was||1),(e.clientX+o[0])/2,(e.clientY+o[1])/2);fingers.set(e.pointerId,[e.clientX,e.clientY]);return}
   if(f)fingers.set(e.pointerId,[e.clientX,e.clientY]);
-  if(link){if(!link.on&&Math.hypot(e.clientX-link.x,e.clientY-link.y)<5)return;link.on=true;if(link.held){byId(link.id).in[link.i]=null;link={id:link.held,i:null,on:true,cut:true}}wires(here(e.clientX,e.clientY));return}
+  if(link){if(!link.on&&Math.hypot(e.clientX-link.x,e.clientY-link.y)<5)return;link.on=true;if(link.held){plug(byId(link.id),link.i,null);link={id:link.held,i:null,on:true,cut:true}}wires(here(e.clientX,e.clientY));return}
   if(!grab)return;const dx=e.clientX-grab.x,dy=e.clientY-grab.y;
   if(grab.what=='desk'){view.x=grab.a+dx;view.y=grab.b+dy;place()}
   if(grab.what=='node'){grab.n.x=Math.round(grab.a+dx/view.k);grab.n.y=Math.round(grab.b+dy/view.k);grab.box.style.left=grab.n.x+'px';grab.box.style.top=grab.n.y+'px';wires()}
-  if(grab.what=='noise'){for(const[p,x,y,id]of grab.ls){p.ox=Math.round(x-dx*grab.k);p.oy=Math.round(y-dy*grab.k);
-      for(const k of['ox','oy']){const t=$(`n${id}-${k}`);t.value=p[k];t.nextElementSibling.value=p[k]}}ask()}});
+  if(grab.what=='noise'){for(const[m,x,y]of grab.ls){put(m,'ox',Math.round(x-dx*grab.k));put(m,'oy',Math.round(y-dy*grab.k))}ask()}});
 // Otherwise the browser takes a swipe for scrolling and ignores the next tap while it thinks the page still coasts.
 desk.addEventListener('touchmove',e=>{if(grab||link||fingers.size>1)e.preventDefault()},{passive:false});
 const mark=()=>document.querySelectorAll('.dot').forEach(d=>d.classList.toggle('wait',!!wait&&d==dot(wait.id,wait.i)));
 function done(e){fingers.delete(e.pointerId);desk.classList.remove('pull');
-  if(link){const l=link;link=null;const t=document.elementFromPoint(e.clientX,e.clientY),d=t?.closest('.dot'),box=t?.closest('.node'),end=d&&{id:+box.dataset.id,i:d.dataset.i==null?null:+d.dataset.i};
+  if(link){const l=link;link=null;const t=document.elementFromPoint(e.clientX,e.clientY),d=t?.closest('.dot'),box=t?.closest('.node'),end=d&&{id:+box.dataset.id,i:which(d)};
     if(!l.on){// A click on one dot and then on another connects them too.
       if(wait&&(wait.id!=l.id||wait.i!==l.i)){const w=wait;wait=null;join(w,l)}else{wait=wait?null:l;if(wait)$('say').textContent='Now click the dot to connect it with'}mark();return}
-    wait=null;if(end){join(l,end);if(l.cut)changed()}else if(l.cut)changed();else{wires();if(!box&&t?.closest('#desk'))menu(e.clientX,e.clientY,l)}return}
+    wait=null;if(end){join(l,end);if(l.cut)changed()}else if(l.cut)changed();else{wires();if(!box&&t?.closest('#desk')&&!(l.i==null&&byId(l.id).type=='dial'))menu(e.clientX,e.clientY,l)}return}
   if(grab){const w=grab.what;grab=null;w=='desk'?save():commit()}}
 addEventListener('pointerup',done);addEventListener('pointercancel',e=>{link=null;done(e);wires()});
 
 // The menu for new nodes. It opens where the node will stand, connected if a wire was dropped there.
-const items=[['Noise',Object.entries(kinds).map(([k,t])=>[t,'noise',{kind:k,...(k=='today'?{ox:3000,oy:1750}:{})}])],['Change one noise',Object.entries(one).map(([k,t])=>[t[0],'one',{how:k,by:t[3]??0,to:t[4]??0}])],['Combine two',[...Object.entries(two).map(([k,t])=>[t,'two',{how:k}]),['Bend one by the other','bend',{}]]],['Look at it',[['Shading','shade',{}]]],['Explain',[['Text','text',{}]]]];
+const items=[['Noise',Object.entries(kinds).map(([k,t])=>[t,'noise',{kind:k,...(k=='today'?{ox:3000,oy:1750}:{})}])],['Change one noise',Object.entries(one).map(([k,t])=>[t[0],'one',{how:k,by:t[3]??0,to:t[4]??0}])],['Combine two',[...Object.entries(two).map(([k,t])=>[t,'two',{how:k}]),['Bend one by the other','bend',{}]]],['Look at it',[['Shading','shade',{}]]],['Control',[['Slider for several sliders','dial',{}]]],['Explain',[['Text','text',{}]]]];
 let spot=null;
-function menu(x,y,from=null){spot={at:here(x,y),from};const m=$('menu');m.innerHTML='<button class="shut">Close</button>'+items.map(([t,l],a)=>from&&(l[0][1]=='text'||from.i==null&&!a||from.i!=null&&l[0][1]=='shade')?'':`<b>${t}</b>`+l.map((v,b)=>`<button data-m="${a},${b}">${esc(v[0])}</button>`).join('')).join('');m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
+function menu(x,y,from=null){spot={at:here(x,y),from};const m=$('menu');m.innerHTML='<button class="shut">Close</button>'+items.map(([t,l],a)=>from&&(l[0][1]=='text'||(l[0][1]=='dial')!=(typeof from.i=='string')||from.i==null&&!a||from.i!=null&&l[0][1]=='shade')?'':`<b>${t}</b>`+l.map((v,b)=>`<button data-m="${a},${b}">${esc(v[0])}</button>`).join('')).join('');m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
 const shut=()=>{$('menu').hidden=true};
 $('menu').onclick=e=>{if(e.target.className=='shut')return shut();const d=e.target.dataset.m;if(!d)return;const[a,b]=d.split(',').map(Number),[,type,p]=items[a][1][b],f=spot.from,n=node(type,Math.round(spot.at[0]-(f&&f.i!=null?264:0)),Math.round(spot.at[1]-40),copy(p));
-  if(type=='noise'&&p.kind!='today')n.p.seed=Math.floor(Math.random()*1000);state.nodes.push(n);sel=n.id;if(f){if(f.i==null)n.in[0]=f.id;else byId(f.id).in[f.i]=n.id}
+  if(type=='noise'&&p.kind!='today')n.p.seed=Math.floor(Math.random()*1000);state.nodes.push(n);sel=n.id;if(f){if(f.i==null)n.in[0]=f.id;else plug(byId(f.id),f.i,n.id)}
   // Shading comes last. Without a wire of its own it shows what leads to the final noise.
   const beside=type=='shade'&&!f;if(beside){const o=final();n.in[0]=o.in[0];n.x=o.x+500;n.y=o.y;for(const m of state.nodes)if(m!=n&&m.type=='shade'&&m.x==n.x)n.y=Math.max(n.y,m.y+680)}shut();changed();if(beside)fit();if(type=='text')$('text-'+n.id).focus()};
 // A phone has no Escape key, and the menu can cover all of the canvas.
@@ -409,19 +432,19 @@ desk.addEventListener('contextmenu',e=>{if(e.target.closest('textarea,input[type
 desk.addEventListener('dblclick',e=>{if(!e.target.closest('.node,path'))menu(e.clientX,e.clientY)});
 
 const owner=t=>byId(t.closest('.node').dataset.id);
-const remove=n=>{if(!n||n.type=='out')return;state.nodes=state.nodes.filter(m=>m!=n);
+const remove=n=>{if(!n||n.type=='out')return;for(const[m,k]of n.type=='dial'?ledBy(n):[])delete m.led[k];state.nodes=state.nodes.filter(m=>m!=n);
   // What led to it now leads to where it led, so that the chain stays whole.
   for(const m of state.nodes)m.in=m.in.map(i=>i==n.id?n.in[0]??null:i);sel=null;changed()};
-desk.addEventListener('click',e=>{const t=e.target;if(t.classList.contains('hit')){byId(t.dataset.to).in[+t.dataset.i]=null;changed();return}
-  if(e.detail==0&&t.classList.contains('dot')){const l={id:owner(t).id,i:t.dataset.i==null?null:+t.dataset.i};if(wait){const w=wait;wait=null;join(w,l)}else wait=l;mark();return}
+desk.addEventListener('click',e=>{const t=e.target;if(t.classList.contains('hit')){plug(byId(t.dataset.to),which(t),null);changed();return}
+  if(e.detail==0&&t.classList.contains('dot')){const l={id:owner(t).id,i:which(t)};if(wait){const w=wait;wait=null;join(w,l)}else wait=l;mark();return}
   const b=t.closest('button'),a=b?.dataset.a;if(b?.dataset.flip!=null){const q=owner(b).p;q.flip=!q.flip;changed();return}if(b?.dataset.pin!=null){pin(owner(b).id,+b.dataset.pin);return}if(!a)return;const n=owner(t);if(a=='out')remove(n);else{const c=copy(n);c.id=next++;c.x+=30;c.y+=30;state.nodes.push(c);sel=c.id;changed()}});
-desk.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.text!=null){owner(t).p.text=t.value;grow(t);return}if(!d.k)return;let v=+t.value;if(d.log){const[a,b]=d.log.split(',').map(Number);v=Math.round(a*(b/a)**(v/1000))}owner(t).p[d.k]=v;t.nextElementSibling.value=+v.toPrecision(6);ask()});
+desk.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.text!=null){owner(t).p.text=t.value;grow(t);return}if(!d.k)return;let v=+t.value;if(d.log){const[a,b]=d.log.split(',').map(Number);v=Math.round(a*(b/a)**(v/1000))}const n=owner(t);if(n.type=='dial')put(n,d.k,v);else{n.p[d.k]=v;t.nextElementSibling.value=+v.toPrecision(6)}ask()});
 desk.addEventListener('change',e=>{const t=e.target,d=t.dataset,n=owner(t);
   if(d.text!=null)commit();
-  else if(d.k){commit();if(d.k=='octaves')show()}
-  else if(d.n){let v=+t.value;if(t.value===''||!isFinite(v)){show();return}const l=limits[d.n];if(l)v=Math.min(l[1],Math.max(l[0],v));n.p[d.n]=/octaves|seed|ox|oy/.test(d.n)?Math.round(v):v;changed()}
+  else if(d.k){commit();if(d.k=='octaves'||n.type=='dial')show()}
+  else if(d.n){let v=+t.value;if(t.value===''||!isFinite(v)){show();return}put(n,d.n,fitting(d.n,v));changed()}
   else if(d.res!=null){n.res=+t.value;changed()}
-  else if(d.s){n.p[d.s]=t.value;if(n.type=='one'){n.p.by=one[t.value][3]??0;n.p.to=one[t.value][4]??0}
+  else if(d.s){n.p[d.s]=t.value;if(n.type=='one'||t.value=='today')delete n.led;if(n.type=='one'){n.p.by=one[t.value][3]??0;n.p.to=one[t.value][4]??0}
     // Today's land is mostly plain, so it opens at the mountains of seed 777.
     if(t.value=='today')Object.assign(n.p,{seed:777,ox:3000,oy:1750});changed()}});
 addEventListener('keydown',e=>{if(/^(textarea|number|text)$/.test(e.target.type)||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();

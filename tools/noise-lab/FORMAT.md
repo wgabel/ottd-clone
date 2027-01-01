@@ -26,6 +26,7 @@
 | `bend` | The noise, the one that bends it | `far` is how many metres the noise is moved where the other one is 1 |
 | `out` | The noise | None |
 | `shade` | The noise | A picture of the land in the lab, with no output and no effect. `high` is how many metres high 1 is, `flip` turns the heights over and `light` is the side the light comes from: `n`, `ne`, `e`, `se`, `s`, `sw`, `w` or `nw` |
+| `dial` | None | A slider of the lab that sets others, with no effect of its own. Nodes that it sets name it in `led`, such as `"led": {"scale": 12}`, and have its `value` in their own `p` too. A reader can ignore both |
 | `text` | None | `text` is an explanation. It has no output and no effect |
 
 Roots and powers keep the sign of the noise. Dividing by 0 gives 0. Values have no unit. In `today`, 1 is 1,000 m. A new operation or kind of noise can be added to both without a new `version`. A change to an existing formula or to this format needs one in both the lab and `NoiseGraph.cs`.
