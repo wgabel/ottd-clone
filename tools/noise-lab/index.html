@@ -57,6 +57,9 @@ svg{position:absolute;overflow:visible;left:0;top:0;width:1px;height:1px}
 .node.dial .port{color:var(--soft)}.node.dial p{margin:0;font-size:14px;line-height:19px;color:var(--soft)}
 .f input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:4px;height:26px;padding:0 4px;width:100%;appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button{display:none}
 input[type=range]{accent-color:var(--hot);width:100%;height:24px;margin:0;cursor:pointer}.in>select{width:100%;min-height:32px;padding:0 6px}
+#many{position:fixed;z-index:4;left:66px;top:10px;display:flex;align-items:center;gap:6px;height:46px;box-sizing:border-box;padding:0 6px 0 12px;background:var(--panel);border:1px solid var(--soft);border-radius:8px}#many[hidden]{display:none}#many span{min-width:74px;font-variant-numeric:tabular-nums}
+#desk.picking{cursor:crosshair}#desk.picking .node{cursor:move}#desk.picking .node *,#desk.picking #wires path{pointer-events:none}.node.many{box-shadow:0 0 0 6px var(--hot)}
+#area{position:absolute;border:2px solid var(--hot);background:#ff6a3d22;pointer-events:none}#area[hidden]{display:none}
 #say{margin:0;padding:6px 16px;background:var(--panel);color:var(--soft);font-size:14px}
 #menu{position:fixed;z-index:5;background:var(--panel);border:1px solid var(--soft);border-radius:8px;padding:10px;width:min(560px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;display:grid;gap:4px 6px;grid-template-columns:1fr 1fr 1fr}#menu[hidden]{display:none}
 #menu b{grid-column:1/-1;font-size:14px;color:var(--soft);font-weight:400;margin-top:4px}#menu button{text-align:left;min-height:34px;padding:0 9px}#menu .shut{position:sticky;top:0;z-index:1;grid-column:1/-1;justify-self:end;min-height:40px;padding:0 16px}
@@ -68,8 +71,9 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 dialog p{color:var(--soft);font-size:14px;margin:8px 0}dialog::backdrop{background:#000a}textarea{width:100%;height:46vh;background:var(--bg);border:1px solid var(--line);font:13px/1.4 ui-monospace,Consolas,monospace;padding:8px}
 </style></head><body>
 <button id="more" title="Menu" aria-label="Menu" aria-controls="bar" aria-expanded="false"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3 5.5h16M3 11h16M3 16.5h16"/></svg></button>
-<nav id="bar" aria-label="Menu" hidden><button id="add">Add node</button><button id="undo" class="half" title="Ctrl+Z">Undo</button><button id="redo" class="half" title="Ctrl+Y">Redo</button><button id="fit">Show all</button><button id="side" aria-controls="pins">Hide pins</button><button id="shelf">Examples</button><input id="name" maxlength="60" aria-label="Name of this noise" title="Name of this noise"><button id="keep">Save noise</button><button id="open">Open</button><input type="file" id="file" accept=".json,application/json" hidden><button id="recipe">As text</button><button id="png">Save PNG</button><button id="clear" title="Undo brings everything back">Clear all</button></nav>
-<div id="desk"><div id="world"><svg id="wires" aria-hidden="true"></svg><div id="nodes"></div></div></div>
+<nav id="bar" aria-label="Menu" hidden><button id="add">Add node</button><button id="undo" class="half" title="Ctrl+Z">Undo</button><button id="redo" class="half" title="Ctrl+Y">Redo</button><button id="pick" title="Or hold Shift and click nodes or drag around them">Select nodes</button><button id="paste" title="Ctrl+V" disabled>Paste nodes</button><button id="fit">Show all</button><button id="side" aria-controls="pins">Hide pins</button><button id="shelf">Examples</button><input id="name" maxlength="60" aria-label="Name of this noise" title="Name of this noise"><button id="keep">Save noise</button><button id="open">Open</button><input type="file" id="file" accept=".json,application/json" hidden><button id="recipe">As text</button><button id="png">Save PNG</button><button id="clear" title="Undo brings everything back">Clear all</button></nav>
+<div id="desk"><div id="world"><svg id="wires" aria-hidden="true"></svg><div id="nodes"></div></div><div id="area" hidden></div></div>
+<div id="many" role="group" aria-label="Selected nodes" hidden><span></span><button id="lift" title="Ctrl+C">Copy</button><button id="drop" title="Ctrl+V">Paste</button><button id="stop" title="Escape">Done</button></div>
 <aside id="pins" aria-label="Pinned nodes"></aside>
 <p id="say" role="status">Drawing…</p>
 <div id="menu" hidden></div>
@@ -517,13 +521,33 @@ function controls(n){const p=n.p,once=p.octaves<2;
     slide(n,'ox','Offset X',-4096,4096,1,{tip:'How far east of the middle of the map the box is cut out, in metres'})+slide(n,'oy','Offset Y',-4096,4096,1,{tip:'How far south of the middle of the map the box is cut out, in metres'})+`<div class="half2"><button data-play aria-pressed="${film?.id==n.id}">${film?.id==n.id?'Stop':'Play'}</button>${pick(n,'way',ways,'Where the box moves')}</div>`+slide(n,'speed','Speed (m/s)',10,3000,1,{log:1,tip:'How many metres the box moves in a second while it plays'}):'')+slide(n,'high','Height (m)',50,5000,1,{log:1,tip:'How many metres high 1 is. More makes the slopes steeper'})+`<button data-flip aria-pressed="${p.flip}">Invert heights</button>`;
   return''}
 const title=n=>({noise:'Noise',one:'Operation',two:'Combine',bend:'Bend',shade:'Shading',box:'3D box',tint:'Gradient',out:'Final noise',text:'Text',dial:'Slider'})[n.type];
+// Several nodes at once. While picking, a tap on a node picks it and every control of the nodes rests.
+let picking=false,board=[];const picked=new Set();
+function count(){for(const i of picked)if(!byId(i))picked.delete(i);document.querySelectorAll('.node').forEach(b=>b.classList.toggle('many',picked.has(+b.dataset.id)));
+  $('many').hidden=!picking;$('many').firstChild.textContent=picked.size+' selected';$('lift').disabled=!picked.size;$('drop').disabled=$('paste').disabled=!board.length}
+function pickMany(on){picking=on;if(!on)picked.clear();sel=null;wait=null;mark();document.querySelectorAll('.sel').forEach(b=>b.classList.remove('sel'));$('desk').classList.toggle('picking',on);count();
+  if(on)$('say').textContent='Tap nodes to select them, or drag around them. Two fingers move the canvas'}
+// The final noise stays behind, because there is only one.
+function lift(ids){const l=state.nodes.filter(n=>ids.has(n.id)&&n.type!='out');if(!l.length){$('say').textContent='The final noise cannot be copied. Select other nodes';return}
+  board=l.map(n=>({...copy(n),wide:cardOf(n.id).offsetWidth,tall:cardOf(n.id).offsetHeight}));count();$('say').textContent=`${l.length} ${l.length==1?'node':'nodes'} copied`}
+const cardOf=i=>document.querySelector(`.node[data-id="${i}"]`);
+// Pasted nodes have no wires. They land in the middle of the screen, or below it where there is room.
+function drop(){if(!board.length)return;if(state.nodes.length+board.length>300){$('say').textContent='A noise has up to 300 nodes';return}
+  const left=Math.min(...board.map(n=>n.x)),top=Math.min(...board.map(n=>n.y)),w=Math.max(...board.map(n=>n.x+n.wide))-left,h=Math.max(...board.map(n=>n.y+n.tall))-top,r=desk.getBoundingClientRect(),[cx,cy]=here(r.left+r.width/2,r.top+r.height/2);
+  const x=Math.round(cx-w/2),all=state.nodes.map(n=>[n.x,n.y,n.x+cardOf(n.id).offsetWidth,n.y+cardOf(n.id).offsetHeight]).sort((a,b)=>a[1]-b[1]);let y=Math.round(cy-h/2);
+  for(const a of all)if(a[0]<x+w+40&&a[2]>x-40&&a[1]<y+h+40&&a[3]>y-40)y=Math.round(a[3]+40);
+  const added=board.map(({wide,tall,led,...n})=>({...copy(n),id:next++,x:n.x-left+x,y:n.y-top+y,in:n.in.map(()=>null)}));state.nodes.push(...added);
+  pickMany(true);picked.clear();added.forEach(n=>picked.add(n.id));
+  // The canvas follows if they are not on the screen.
+  const end=y+h,low=here(0,r.bottom-20)[1];if(end>low)view.y-=Math.min(end-low,y-here(0,r.top+70)[1])*view.k;
+  changed();$('say').textContent=`${added.length} ${added.length==1?'node':'nodes'} pasted without wires. Drag one to move all of them, and press Done to connect them`}
 // A text is always as high as its field needs.
 const grow=t=>{t.style.height='0';t.style.height=t.scrollHeight+'px'};
 function show(){$('name').value=state.name;const focus=document.activeElement?.id;
-  $('nodes').innerHTML=state.nodes.map(n=>`<div class="node ${n.type}${sel==n.id?' sel':''}${state.pins.includes(n.id)?' pin'+state.pins.indexOf(n.id):''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px"><div class="top"><span>${n.type=='one'||n.type=='two'?label(n):title(n)}</span>${n.type=='out'?'':`<button data-a="twin" title="Copy this node" aria-label="Copy this node">${icon.twin}</button><button data-a="out" title="Delete this node" aria-label="Delete this node">${icon.out}</button>`}${/text|dial/.test(n.type)?'':[0,1].map(i=>`<button data-pin="${i}" aria-pressed="${state.pins[i]==n.id}" title="Show in square ${i+1} of the inspector" aria-label="Pin to square ${i+1}">${icon.pin}${i+1}</button>`).join('')}</div>${n.type=='text'?`<textarea data-text id="text-${n.id}" spellcheck="false" placeholder="Write an explanation" aria-label="Text">\n${esc(n.p.text)}</textarea></div>`:n.type=='dial'?`<div class="in"><div class="port o">Out<button class="dot" data-o aria-label="Connect from here"></button></div>${controls(n)}</div></div>`:`
+  $('nodes').innerHTML=state.nodes.map(n=>`<div class="node ${n.type}${sel==n.id?' sel':''}${picked.has(n.id)?' many':''}${state.pins.includes(n.id)?' pin'+state.pins.indexOf(n.id):''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px"><div class="top"><span>${n.type=='one'||n.type=='two'?label(n):title(n)}</span>${n.type=='out'?'':`<button data-a="twin" title="Copy this node" aria-label="Copy this node">${icon.twin}</button><button data-a="out" title="Delete this node" aria-label="Delete this node">${icon.out}</button>`}${/text|dial/.test(n.type)?'':[0,1].map(i=>`<button data-pin="${i}" aria-pressed="${state.pins[i]==n.id}" title="Show in square ${i+1} of the inspector" aria-label="Pin to square ${i+1}">${icon.pin}${i+1}</button>`).join('')}</div>${n.type=='text'?`<textarea data-text id="text-${n.id}" spellcheck="false" placeholder="Write an explanation" aria-label="Text">\n${esc(n.p.text)}</textarea></div>`:n.type=='dial'?`<div class="in"><div class="port o">Out<button class="dot" data-o aria-label="Connect from here"></button></div>${controls(n)}</div></div>`:`
   <canvas data-pic="${n.id}" width="96" height="96"${n.type=='noise'?' class="move" aria-label="Preview. Drag to see other samples of this noise"':n.type=='out'?' class="move" aria-label="Preview. Drag to move all noise together"':n.type=='box'?' class="turn" aria-label="The box. Drag to turn it"':''}></canvas>
   <div class="in"><div class="port o"><select data-res title="Resolution of this output" aria-label="Resolution of this output">${sizes.filter(v=>n.type!='box'||v<2048).map(v=>`<option value="${v}"${n.res==v?' selected':''}>${v} px</option>`).join('')}</select>${/out|shade|box/.test(n.type)?'':'Out<button class="dot" data-o aria-label="Connect from here"></button>'}</div>${ports[n.type].map((t,i)=>`<div class="port i">${t}<button class="dot${n.in[i]==null?'':' full'}" data-i="${i}" aria-label="Connect to ${t}"></button></div>`).join('')}${controls(n)}</div></div>`}`).join('');document.querySelectorAll('[data-text]').forEach(grow);
-  if(focus)$(focus)?.focus({preventScroll:true});inspect();place();draw()}
+  if(focus)$(focus)?.focus({preventScroll:true});count();inspect();place();draw()}
 
 // The canvas. Screen places become places on it with here().
 const desk=$('desk'),here=(x,y)=>{const r=desk.getBoundingClientRect();return[(x-r.left-view.x)/view.k,(y-r.top-view.y)/view.k]};
@@ -549,11 +573,12 @@ function join(a,b){if((a.i==null)==(b.i==null)){$('say').textContent='A wire goe
 let grab=null,link=null,wait=null;const fingers=new Map();
 // The first finger on the screen means that no other one is there. A list that opens can keep the lab from hearing that a finger was lifted, and
 // then every later touch would count as two.
-const lifted=()=>{fingers.clear();held.clear();link=null;if(grab){const w=grab.what;grab=null;desk.classList.remove('pull');w=='desk'?save():commit()}};
+const lifted=()=>{$('area').hidden=true;fingers.clear();held.clear();link=null;if(grab){const w=grab.what;grab=null;desk.classList.remove('pull');w=='desk'?save():commit()}};
 addEventListener('pointerdown',e=>{if(e.isPrimary)lifted()},true);addEventListener('blur',lifted);
 desk.addEventListener('pointerdown',e=>{shut();fingers.set(e.pointerId,[e.clientX,e.clientY]);
-  if(fingers.size==2){grab=null;link=null;wires();return}if(e.button==2)return;
+  if(fingers.size==2){grab=null;link=null;$('area').hidden=true;wires();return}if(e.button==2)return;
   const t=e.target,box=t.closest('.node'),n=box&&byId(box.dataset.id),d=t.closest('.dot');
+  if(e.button==0&&(picking||e.shiftKey&&!t.closest('button,input,select,textarea'))){e.preventDefault();document.activeElement?.blur();if(!picking)pickMany(true);grab={x:e.clientX,y:e.clientY,what:n?'many':'area',n};return}
   if(d){e.preventDefault();const i=which(d);link={id:n.id,i,x:e.clientX,y:e.clientY};
     // Pulling at a connected input takes its wire along.
     if(i!=null&&source(n,i)!=null&&!wait)link.held=source(n,i);return}
@@ -575,6 +600,9 @@ addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);
   if(f)fingers.set(e.pointerId,[e.clientX,e.clientY]);
   if(link){if(!link.on&&Math.hypot(e.clientX-link.x,e.clientY-link.y)<5)return;link.on=true;if(link.held){plug(byId(link.id),link.i,null);link={id:link.held,i:null,on:true,cut:true}}wires(here(e.clientX,e.clientY));return}
   if(!grab)return;const dx=e.clientX-grab.x,dy=e.clientY-grab.y;
+  if(grab.what=='many'){if(!grab.ls){if(Math.hypot(dx,dy)<6)return;picked.add(grab.n.id);count();grab.ls=state.nodes.filter(n=>picked.has(n.id)).map(n=>[n,n.x,n.y,cardOf(n.id)])}
+    for(const[n,x,y,b]of grab.ls){n.x=Math.round(x+dx/view.k);n.y=Math.round(y+dy/view.k);b.style.left=n.x+'px';b.style.top=n.y+'px'}wires()}
+  if(grab.what=='area'){const r=desk.getBoundingClientRect(),b=$('area');if(b.hidden&&Math.hypot(dx,dy)<6)return;b.hidden=false;b.style.left=Math.min(grab.x,e.clientX)-r.left+'px';b.style.top=Math.min(grab.y,e.clientY)-r.top+'px';b.style.width=Math.abs(dx)+'px';b.style.height=Math.abs(dy)+'px'}
   if(grab.what=='desk'){view.x=grab.a+dx;view.y=grab.b+dy;place()}
   if(grab.what=='node'){grab.n.x=Math.round(grab.a+dx/view.k);grab.n.y=Math.round(grab.b+dy/view.k);grab.box.style.left=grab.n.x+'px';grab.box.style.top=grab.n.y+'px';wires()}
   if(grab.what=='key'){const{n,i,r,keys}=grab;if(!grab.moved&&Math.hypot(dx,dy)<4)return;grab.moved=true;n.p.keys[i][0]=Math.min(1,Math.max(0,grab.a+dx/r.width));grab.lost=n.p.keys.length>1&&(e.clientY>r.bottom+45||e.clientY<r.top-110);keys.querySelector(`[data-key="${i}"]`)?.classList.toggle('gone',grab.lost);refresh(n)}
@@ -588,7 +616,11 @@ function done(e){fingers.delete(e.pointerId);desk.classList.remove('pull');
     if(!l.on){// A click on one dot and then on another connects them too.
       if(wait&&(wait.id!=l.id||wait.i!==l.i)){const w=wait;wait=null;join(w,l)}else{wait=wait?null:l;if(wait)$('say').textContent='Now click the dot to connect it with'}mark();return}
     wait=null;if(end){join(l,end);if(l.cut)changed()}else if(l.cut)changed();else{wires();if(!box&&t?.closest('#desk')&&!(l.i==null&&byId(l.id).type=='dial'))menu(e.clientX,e.clientY,l)}return}
-  if(grab){const g=grab,w=g.what;grab=null;if(w=='key')settle(g.n,g.lost?g.i:null);else w=='desk'?save():commit()}}
+  if(grab){const g=grab,w=g.what;grab=null;
+    if(w=='many'&&!g.ls){if(e.type=='pointerup'){if(!picked.delete(g.n.id))picked.add(g.n.id);count()}return}
+    // A frame takes every node that it touches.
+    if(w=='area'){const b=$('area');if(!b.hidden){const f=b.getBoundingClientRect();b.hidden=true;for(const c of document.querySelectorAll('.node')){const q=c.getBoundingClientRect();if(q.left<f.right&&q.right>f.left&&q.top<f.bottom&&q.bottom>f.top)picked.add(+c.dataset.id)}count()}return}
+    if(w=='key')settle(g.n,g.lost?g.i:null);else w=='desk'?save():commit()}}
 addEventListener('pointerup',done);addEventListener('pointercancel',e=>{link=null;done(e);wires()});
 
 // The menu for new nodes. It opens where the node will stand, connected if a wire was dropped there.
@@ -607,8 +639,8 @@ const bar=on=>{$('bar').hidden=!on;$('more').setAttribute('aria-expanded',on)};
 $('more').onclick=()=>{shut();bar($('bar').hidden)};$('bar').addEventListener('click',e=>{if(e.target.closest('button:not(.half)'))bar(false)});
 $('add').onclick=()=>{if(!$('menu').hidden)return shut();const r=desk.getBoundingClientRect();menu(r.left+r.width/2-150,r.top+30)};
 // A phone reports a finger that rests for a moment as a right-click, for example on a slider before it moves. Only the empty canvas opens the menu.
-desk.addEventListener('contextmenu',e=>{if(e.target.closest('textarea,input[type=number]'))return;e.preventDefault();if(e.target.closest('.node,path')||fingers.size>1)return;fingers.clear();grab=null;desk.classList.remove('pull');menu(e.clientX,e.clientY)});
-desk.addEventListener('dblclick',e=>{if(!e.target.closest('.node,path'))menu(e.clientX,e.clientY)});
+desk.addEventListener('contextmenu',e=>{if(e.target.closest('textarea,input[type=number]'))return;e.preventDefault();if(picking||e.target.closest('.node,path')||fingers.size>1)return;fingers.clear();grab=null;desk.classList.remove('pull');menu(e.clientX,e.clientY)});
+desk.addEventListener('dblclick',e=>{if(!picking&&!e.target.closest('.node,path'))menu(e.clientX,e.clientY)});
 
 const owner=t=>byId(t.closest('.node').dataset.id);
 const remove=n=>{if(!n||n.type=='out')return;for(const[m,k]of n.type=='dial'?ledBy(n):[])delete m.led[k];state.nodes=state.nodes.filter(m=>m!=n);
@@ -629,13 +661,14 @@ desk.addEventListener('change',e=>{const t=e.target,d=t.dataset,n=owner(t);
     // Today's land is mostly plain, so it opens at the mountains of seed 777.
     if(t.value=='today')Object.assign(n.p,{seed:777,ox:3000,oy:1750});changed()}});
 addEventListener('keydown',e=>{if(/^(textarea|number|text)$/.test(e.target.type)||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();
-  if(e.key=='Escape'){if(full!=null)widen(null);shut();bar(false);wait=null;mark()}
+  if(e.key=='Escape'){if(full!=null)widen(null);shut();bar(false);wait=null;mark();if(picking)pickMany(false)}
   const mark_=document.activeElement?.closest?.('.key');if((e.key=='Delete'||e.key=='Backspace')&&mark_){e.preventDefault();const q=owner(mark_);if(q.p.keys.length>1)settle(q,+mark_.dataset.key);return}
   if((e.key=='Delete'||e.key=='Backspace')&&sel){e.preventDefault();remove(byId(sel))}
-  if(!(e.ctrlKey||e.metaKey))return;if(k=='z'&&!e.shiftKey){e.preventDefault();travel(past,future)}else if(k=='y'||k=='z'){e.preventDefault();travel(future,past)}});
+  if(!(e.ctrlKey||e.metaKey))return;if(k=='c'&&(picked.size||sel)){e.preventDefault();lift(picked.size?picked:new Set([sel]))}else if(k=='v'&&board.length){e.preventDefault();drop()}else if(k=='z'&&!e.shiftKey){e.preventDefault();travel(past,future)}else if(k=='y'||k=='z'){e.preventDefault();travel(future,past)}});
 $('undo').onclick=()=>travel(past,future);$('redo').onclick=()=>travel(future,past);$('fit').onclick=fit;
+$('pick').onclick=()=>pickMany(true);$('stop').onclick=()=>pickMany(false);$('lift').onclick=()=>lift(picked);$('drop').onclick=$('paste').onclick=drop;
 // Only the final noise stays, because every noise needs it.
-$('clear').onclick=()=>{const f=final();f.in=[null];state.nodes=[f];state.pins=state.pins.map(i=>i==f.id?i:null);sel=null;wait=null;changed();fit()};
+$('clear').onclick=()=>{picked.clear();const f=final();f.in=[null];state.nodes=[f];state.pins=state.pins.map(i=>i==f.id?i:null);sel=null;wait=null;changed();fit()};
 
 // Greyscale with 16 bits, so that heights do not turn into steps.
 async function png(a,n,lo,hi){
@@ -657,7 +690,7 @@ $('name').oninput=e=>{state.name=e.target.value};$('name').onchange=commit;
 $('keep').onclick=async()=>{try{await give(fileName()+'.noise.json',new Blob([asFile()],{type:'application/json'}));$('say').textContent='Saved as '+fileName()+'.noise.json'}catch{$('say').textContent='The file was not saved. “As text” has the same content to copy'}};
 $('open').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{take(await f.text())}catch(x){$('say').textContent='This file cannot be opened. '+x.message}};
-function take(text){state=clean(JSON.parse(text));sel=null;changed();fit()}
+function take(text){state=clean(JSON.parse(text));sel=null;picked.clear();changed();fit()}
 // The examples. The first square shows the final noise.
 const stock=JSON.parse($('stock').textContent);
 $('list').innerHTML=stock.map((e,i)=>`<button data-e="${i}">${esc(e.name)}<span>${esc(e.about)}</span></button>`).join('');
