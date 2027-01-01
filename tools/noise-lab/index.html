@@ -39,6 +39,7 @@ svg{position:absolute;overflow:visible;left:0;top:0;width:1px;height:1px}
 #pins figcaption button{min-height:28px;padding:0 8px;font-size:13px}#pins small{color:var(--soft);font-size:13px;white-space:nowrap}
 #pins canvas,#pins .none{width:100%;aspect-ratio:1;display:block;background:#000;outline:3px solid var(--p0)}#pins figure+figure canvas,#pins figure+figure .none{outline-color:var(--p1)}
 #pins canvas{touch-action:none;cursor:zoom-in}#pins figure{position:relative}#pins .whole{position:absolute;left:8px;top:44px;background:#000c;border-color:var(--soft);min-height:34px}#pins .whole[hidden]{display:none}
+#pins .full{position:fixed;inset:0;z-index:5;background:var(--panel);padding:10px;gap:8px}#pins .full canvas{width:min(100%,calc(100vh - 62px));width:min(100%,calc(100dvh - 62px));margin:auto;outline:0}#pins .full canvas.turn{width:100%;flex:1;min-height:0;aspect-ratio:auto;margin:0}#pins .full .whole{left:18px;top:58px}#pins .full figcaption button{min-height:36px;padding:0 12px}
 #pins .none{background:none;outline-style:dashed;outline-width:1px;display:grid;place-content:center;text-align:center;color:var(--soft);padding:20px;font-size:14px}
 .in{display:grid;gap:7px;padding:9px 12px 11px}
 .node canvas{width:100%;aspect-ratio:1;display:block;background:#000}.half2{display:grid;grid-template-columns:1fr 1fr;gap:7px}.node.box canvas{aspect-ratio:4/3;background:#ddd}.move,.turn,#pins .turn{cursor:grab}.move:active,.turn:active{cursor:grabbing}
@@ -55,7 +56,7 @@ input[type=range]{accent-color:var(--hot);width:100%;height:24px;margin:0;cursor
 #say{margin:0;padding:6px 16px;background:var(--panel);color:var(--soft);font-size:14px}
 #menu{position:fixed;z-index:5;background:var(--panel);border:1px solid var(--soft);border-radius:8px;padding:10px;width:min(560px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;display:grid;gap:4px 6px;grid-template-columns:1fr 1fr 1fr}#menu[hidden]{display:none}
 #menu b{grid-column:1/-1;font-size:14px;color:var(--soft);font-weight:400;margin-top:4px}#menu button{text-align:left;min-height:34px;padding:0 9px}#menu .shut{position:sticky;top:0;z-index:1;grid-column:1/-1;justify-self:end;min-height:40px;padding:0 16px}
-@media(max-width:700px){body{grid-template:minmax(0,1fr) auto auto/minmax(0,1fr)}#pins{width:auto;grid-template:auto/1fr 1fr;border:0}}
+@media(max-width:700px){body{grid-template:minmax(0,1fr) auto auto/minmax(0,1fr)}#pins{width:auto;grid-template:auto/1fr 1fr;border:0}#pins figure:not(.full) small{display:none}}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;width:min(620px,92vw);padding:18px}
 #tip{position:fixed;z-index:6;left:0;top:0;pointer-events:none;background:#000d;color:#fff;border:1px solid var(--soft);border-radius:4px;padding:2px 7px;font-size:14px;font-variant-numeric:tabular-nums}#tip[hidden]{display:none}
 #list{display:grid;gap:6px;margin-bottom:12px}#list button{text-align:left;padding:8px 12px;font-weight:650}#list span{display:block;font-weight:400;color:var(--soft);font-size:14px}
@@ -271,8 +272,10 @@ const got=fine=>d=>{if(saving&&fine&&d.turn==saving.turn){const f=saving.then;sa
 const quick=crew(got(false)),fine=crew(got(true));
 // What the inspector shows of its two nodes. It is no part of the noise: it is not saved, not undone and changes no node.
 const zoomed=l=>`${l.near<10?l.near.toFixed(1):Math.round(l.near)}× Show all`,looks=[0,1].map(()=>({id:null,left:0,top:0,near:1})),parts=[null,null],most=64;
-const close=crew(d=>{if(d.turn==turn&&looks[d.slot].id==d.id){parts[d.slot]=d;look(d.slot);point()}});
-function askParts(){const want=looks.flatMap((l,slot)=>l.near>1&&film?.id!=l.id&&l.id!=null&&l.id==state.pins[slot]?[{slot,...l,size:512}]:[]);if(want.length)close({nodes:copy(drawn()),turn,sizes:{},parts:want})}
+const close=crew(d=>{const l=looks[d.slot],q=parts[d.slot];if(d.turn==turn&&l.id==d.id){if(q?.turn==turn&&q.a.length>d.a.length&&q.left==l.left&&q.top==l.top&&q.near==l.near)return;parts[d.slot]=d;look(d.slot);point()}});
+// A flat picture that fills the screen gets a finer one when the fingers rest. Another worker makes it, so that the next pinch never waits for it.
+const finest=crew(d=>{const l=looks[d.slot];if(d.turn==turn&&l.id==d.id&&l.left==d.left&&l.top==d.top&&l.near==d.near){parts[d.slot]=d;look(d.slot);point()}});let calm;
+function askParts(){clearTimeout(calm);calm=setTimeout(()=>{const l=full==null?null:looks[full];if(l?.near>1&&l.id==state.pins[full]&&byId(l.id).type!='box')finest({nodes:copy(drawn()),turn,sizes:{},parts:[{slot:full,...l,size:1024}]})},500);const want=looks.flatMap((l,slot)=>l.near>1&&film?.id!=l.id&&l.id!=null&&l.id==state.pins[slot]?[{slot,...l,size:512}]:[]);if(want.length)close({nodes:copy(drawn()),turn,sizes:{},parts:want})}
 // First the enlarged picture of the whole map, then the part that was worked out for this place on top of it.
 const sheet=document.createElement('canvas');
 function look(i){const id=state.pins[i],l=looks[i],t=$('pin'+i),c=document.querySelector(`[data-pic="${id}"]`),d=pictures[id];if(!t||!c||!d)return;
@@ -280,7 +283,7 @@ function look(i){const id=state.pins[i],l=looks[i],t=$('pin'+i),c=document.query
   if(byId(id).type=='box')return lookBox(i,t,byId(id),d);
   const g=t.getContext('2d'),b=$('whole'+i);b.hidden=l.near==1;b.textContent=zoomed(l);
   if(l.near==1){t.width=t.height=c.width;g.drawImage(c,0,0);return}
-  const n=t.width=t.height=512,w=c.width,q=parts[i];g.drawImage(c,l.left*w,l.top*w,w/l.near,w/l.near,0,0,n,n);
+  const w=c.width,q=parts[i],n=t.width=t.height=full==i?1024:512;g.drawImage(c,l.left*w,l.top*w,w/l.near,w/l.near,0,0,n,n);
   if(q?.turn==turn){paint(sheet,q.a,d.span??=greys(byId(id),d.a));const k=n*l.near;g.drawImage(sheet,(q.left-l.left)*k,(q.top-l.top)*k,k/q.near,k/q.near)}}
 function aim(i,left,top,near){const l=looks[i];l.near=Math.min(most,Math.max(1,near));const room=1-1/l.near;l.left=Math.min(room,Math.max(0,left));l.top=Math.min(room,Math.max(0,top));look(i);askParts();point()}
 // Zooms so that the place at u, v of the picture stays where it is.
@@ -392,7 +395,7 @@ function frame(time){const f=film;if(!f)return;const n=byId(f.id);if(n?.type!='b
     for(const k of['ox','oy']){const t=$(`n${n.id}-${k}`);if(t&&!t.matches(':active')){t.value=p[k]+f[k[1]];t.nextElementSibling.value=Math.round(t.value)}}}
   if(!gl||!q.b)return;
   const show=(a,scene)=>{const c=document.querySelector(`[data-pic="${n.id}"]`),t=slot<0?null:$('pin'+slot),b=$('whole'+slot);if(c)solid(c,900,675,p,a,wide,scene);if(!t)return;
-    b.hidden=l.near==1;b.textContent=zoomed(l);solid(t,900,900,{...p,turn:l.turn??p.turn,tilt:l.tilt??p.tilt},a,wide,scene)};
+    b.hidden=l.near==1;b.textContent=zoomed(l);solid(t,...room(slot),{...p,turn:l.turn??p.turn,tilt:l.tilt??p.tilt},a,wide,scene)};
   if(!right&&q.wide!=wide||!right&&q.view.split(',')[0]==turn){show(borrow(q,f.px+f.x+part(l.left),f.py+f.y+part(l.top),wide));return}
   // The box grows and sinks slowly when a mountain comes or goes.
   const soft=1-Math.exp(-3*dt);f.low+=(q.low-f.low)*soft;f.top+=(q.top-f.top)*soft;
@@ -408,28 +411,35 @@ function crop(a,left,top,near){const n=Math.sqrt(a.length),m=256,out=new Float32
   out[j*m+i]=(a[k]*(1-s)+a[k+1]*s)*(1-t)+(a[k+n]*(1-s)+a[k+n+1]*s)*t}return out}
 // The pinned box can be turned on its own, and zooming cuts out a smaller box.
 function lookBox(i,t,n,d){if(film?.id==n.id&&film.block)return;const l=looks[i],q=parts[i],p={...n.p,turn:l.turn??n.p.turn,tilt:l.tilt??n.p.tilt},b=$('whole'+i);b.hidden=l.near==1;b.textContent=zoomed(l);
-  if(l.near==1){solid(t,900,900,p,d.a,p.wide);return}let a=d.a,left=l.left,top=l.top,near=l.near;
-  if(q?.turn==turn){const x=(left-q.left)*q.near,y=(top-q.top)*q.near,k=near/q.near;if(k==1&&!x&&!y){solid(t,900,900,p,q.a,p.wide/near);return}if(x>=-1e-6&&y>=-1e-6&&x+1/k<=1.000001&&y+1/k<=1.000001){a=q.a;left=x;top=y;near=k}}
-  solid(t,900,900,p,crop(a,left,top,near),p.wide/l.near)}
+  if(l.near==1){solid(t,...room(i),p,d.a,p.wide);return}let a=d.a,left=l.left,top=l.top,near=l.near;
+  if(q?.turn==turn){const x=(left-q.left)*q.near,y=(top-q.top)*q.near,k=near/q.near;if(k==1&&!x&&!y){solid(t,...room(i),p,q.a,p.wide/near);return}if(x>=-1e-6&&y>=-1e-6&&x+1/k<=1.000001&&y+1/k<=1.000001){a=q.a;left=x;top=y;near=k}}
+  solid(t,...room(i),p,crop(a,left,top,near),p.wide/l.near)}
 const swing=(o,p,dx,dy)=>{o.turn=(o.turn??p.turn)+dx*.4;o.tilt=Math.min(90,Math.max(5,(o.tilt??p.tilt)+dy*.3))};
 function draw(only){for(const n of state.nodes){if(only&&n.id!=only)continue;const d=pictures[n.id],c=document.querySelector(`[data-pic="${n.id}"]`);if(!d||!c)continue;if(n.type=='box'){if(!film?.block||film.id!=n.id)solid(c,900,675,n.p,d.a,n.p.wide)}else paint(c,d.a,d.span??=greys(n,d.a));
     const i=state.pins.indexOf(n.id),t=i<0?null:$('pin'+i);if(t){look(i);note(i)}}
   point();const f=final(),a=pictures[f.id]?.a;if(!a||only&&only!=f.id)return;const[l,h]=span(a);$('say').textContent=f.in[0]==null?'Nothing leads to the final noise. Drag a wire from the right side of a node to its left side.':`Final noise: black is ${short(l)}, white is ${short(h)}. Drag from a round dot to connect, click a wire to remove it.`}
 // The inspector at the right. It shows up to two pinned nodes, however far away they are on the canvas.
-const icon={pin:'<svg viewBox="0 0 16 16"><path d="M5.5 1.5h5M6.5 1.5v5L4 9.5h8L9.5 6.5v-5M8 9.5v5"/></svg>',twin:'<svg viewBox="0 0 16 16"><path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3"/></svg>',out:'<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6 4.5v-2h4v2M4.5 4.5l.6 9h5.8l.6-9"/></svg>'};
+const icon={full:'<svg viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>',pin:'<svg viewBox="0 0 16 16"><path d="M5.5 1.5h5M6.5 1.5v5L4 9.5h8L9.5 6.5v-5M8 9.5v5"/></svg>',twin:'<svg viewBox="0 0 16 16"><path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3"/></svg>',out:'<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6 4.5v-2h4v2M4.5 4.5l.6 9h5.8l.6-9"/></svg>'};
 const label=n=>n.type=='noise'?kinds[n.p.kind]:n.type=='one'?one[n.p.how][0]:n.type=='two'?two[n.p.how]:title(n);
 function note(i){const n=byId(state.pins[i]),t=$('size'+i),d=n&&pictures[n.id];if(t)t.textContent=d?.turn==turn&&d.a.length==n.res**2?n.res+' px':'Drawing…'}
-function inspect(){$('pins').innerHTML=[0,1].map(i=>{const n=byId(state.pins[i]);return`<figure><figcaption>${icon.pin}<b>${i+1}</b>${n?`<span title="${esc(label(n))}">${esc(label(n))}</span><small id="size${i}"></small><button data-off="${i}">Unpin</button>`:''}</figcaption>${n?`<canvas id="pin${i}"${n.type=='box'?' class="turn"':''} width="96" height="96" aria-label="Output of pinned node ${i+1}. Zoom with the wheel or two fingers"></canvas><button class="whole" id="whole${i}" data-whole="${i}" hidden></button>`:`<div class="none">Click pin ${i+1} at the top right of a node to show it here</div>`}</figure>`}).join('');for(const i of[0,1])note(i)}
+function inspect(){if(full!=null&&!byId(state.pins[full]))widen(null,false);$('pins').innerHTML=[0,1].map(i=>{const n=byId(state.pins[i]);return`<figure${full==i?' class="full"':''}><figcaption>${icon.pin}<b>${i+1}</b>${n?`<span title="${esc(label(n))}">${esc(label(n))}</span><small id="size${i}"></small>${full==i?`<button data-full="${i}">Close</button>`:`<button data-full="${i}" title="Full screen" aria-label="Show in full screen">${icon.full}</button><button data-off="${i}">Unpin</button>`}`:''}</figcaption>${n?`<canvas id="pin${i}"${n.type=='box'?' class="turn"':''} width="96" height="96" aria-label="Output of pinned node ${i+1}. Zoom with the wheel or two fingers"></canvas><button class="whole" id="whole${i}" data-whole="${i}" hidden></button>`:`<div class="none">Click pin ${i+1} at the top right of a node to show it here</div>`}</figure>`}).join('');for(const i of[0,1])note(i)}
+// One pinned picture can fill the page. The browser hides its own bars too if it allows that, and leaving that closes the picture.
+let full=null;
+function widen(i,again=true){full=i;if(i==null){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}else document.documentElement.requestFullscreen?.().catch(()=>{});if(again){inspect();draw();askParts()}}
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&full!=null)widen(null)});
+addEventListener('resize',()=>{if(full!=null)look(full)});
+// How many pixels a pinned box has.
+const room=i=>{const t=$('pin'+i);if(full!=i||!t.clientWidth)return[900,900];const k=Math.min(devicePixelRatio||1,2200/Math.max(t.clientWidth,t.clientHeight));return[Math.round(t.clientWidth*k),Math.round(t.clientHeight*k)]};
 // The inspector can be hidden, which leaves more room on a phone. This browser remembers it.
 const side=on=>{$('pins').hidden=!on;$('side').textContent=on?'Hide pins':'Show pins';$('side').setAttribute('aria-expanded',on);try{localStorage.setItem(KEY+'-pins',on?'shown':'hidden')}catch{}};
 let away=null;try{away=localStorage.getItem(KEY+'-pins')}catch{}
 side(away!='hidden');$('side').onclick=()=>side($('pins').hidden);
 const pin=(id,i)=>{const p=state.pins,had=p[i]==id;if(p[1-i]==id)p[1-i]=null;p[i]=had?null:id;if(!had)side(true);changed()};
-$('pins').onclick=e=>{const{off,whole}=e.target.dataset;if(off!=null)pin(state.pins[off],+off);if(whole!=null)aim(+whole,0,0,1)};
+$('pins').onclick=e=>{const{off,whole,full:wide}=e.target.closest('button')?.dataset??{};if(wide!=null)widen(full==wide?null:+wide);if(off!=null)pin(state.pins[off],+off);if(whole!=null)aim(+whole,0,0,1)};
 const held=new Map(),slot=e=>/^pin[01]$/.test(e.target.id)?+e.target.id[3]:null;
 const boxed=i=>byId(state.pins[i])?.type=='box';
 // One finger turns a box. Two of them, or the right button, move the part that is cut out, as far as the ground moves below them.
-const shift=(i,dx,dy,r)=>{const l=looks[i],n=byId(state.pins[i]);if(boxed(i)){const A=(l.turn??n.p.turn)*Math.PI/180,c=Math.cos(A),s=Math.sin(A);[dx,dy]=[1.4*(dx*c+dy*s),1.4*(dy*c-dx*s)]}aim(i,l.left-dx/r.width/l.near,l.top-dy/r.height/l.near,l.near)};
+const shift=(i,dx,dy,r)=>{const l=looks[i],n=byId(state.pins[i]);if(boxed(i)){const A=(l.turn??n.p.turn)*Math.PI/180,c=Math.cos(A),s=Math.sin(A);[dx,dy]=[1.4*(dx*c+dy*s),1.4*(dy*c-dx*s)];const k=Math.min(r.width,r.height);r={width:k,height:k}}aim(i,l.left-dx/r.width/l.near,l.top-dy/r.height/l.near,l.near)};
 $('pins').addEventListener('contextmenu',e=>{const i=slot(e);if(i!=null&&boxed(i))e.preventDefault()});
 $('pins').addEventListener('wheel',e=>{const i=slot(e);if(i==null)return;e.preventDefault();const r=e.target.getBoundingClientRect();nearer(i,Math.exp(-Math.max(-150,Math.min(150,e.deltaY*(e.deltaMode?30:1)))*.003),(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)},{passive:false});
 $('pins').addEventListener('pointerdown',e=>{const i=slot(e);if(i!=null&&(!e.button||e.button==2&&boxed(i)))held.set(e.pointerId,{i,move:e.button==2,x:e.clientX,y:e.clientY,r:e.target.getBoundingClientRect()})});
@@ -570,7 +580,7 @@ desk.addEventListener('change',e=>{const t=e.target,d=t.dataset,n=owner(t);
     // Today's land is mostly plain, so it opens at the mountains of seed 777.
     if(t.value=='today')Object.assign(n.p,{seed:777,ox:3000,oy:1750});changed()}});
 addEventListener('keydown',e=>{if(/^(textarea|number|text)$/.test(e.target.type)||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();
-  if(e.key=='Escape'){shut();bar(false);wait=null;mark()}
+  if(e.key=='Escape'){if(full!=null)widen(null);shut();bar(false);wait=null;mark()}
   if((e.key=='Delete'||e.key=='Backspace')&&sel){e.preventDefault();remove(byId(sel))}
   if(!(e.ctrlKey||e.metaKey))return;if(k=='z'&&!e.shiftKey){e.preventDefault();travel(past,future)}else if(k=='y'||k=='z'){e.preventDefault();travel(future,past)}});
 $('undo').onclick=()=>travel(past,future);$('redo').onclick=()=>travel(future,past);$('fit').onclick=fit;
