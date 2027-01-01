@@ -3,9 +3,9 @@ using System.Collections.Concurrent;
 namespace Transport.World;
 
 // Lines inside Worley cells, either from every corner to the point in the middle, or from the middle of every side straight inward. The value is how
-// far the nearest line is, in widths of a cell, and with fade up to a tenth more towards its inner end. Two cells mirror each other at their border,
-// so the value has no step there. tools/noise-lab/index.html has the same formula.
-internal sealed class CellLines(uint key, bool sides, double fade)
+// far the nearest line is, in widths of a cell, and with fade up to a tenth more towards its inner end. Sides have twice the distance, because cell
+// edges grow as fast, and with fade up to 0.3 more, slowly at first. tools/noise-lab/index.html has the same formula.
+internal sealed class CellLines(uint key, bool sides, double fade, double reach)
 {
     // Three squares away is as far as another point can touch a cell.
     private const int Reach = 3, Most = 100_000;
@@ -49,7 +49,8 @@ internal sealed class CellLines(uint key, bool sides, double fade)
         {
             double a = atX - l.X, b = atY - l.Y, t = l.Square > 0 ? Math.Clamp((a * l.AlongX + b * l.AlongY) / l.Square, 0, 1) : 1;
             double dx = a - l.AlongX * t, dy = b - l.AlongY * t;
-            best = Math.Min(best, Math.Sqrt(dx * dx + dy * dy) + 0.1 * fade * (1 - t));
+            double far = Math.Sqrt(dx * dx + dy * dy);
+            best = Math.Min(best, sides ? 2 * far + 0.3 * fade * (1 - t) * (1 - t) : far + 0.1 * fade * (1 - t));
         }
         return best;
     }
@@ -81,8 +82,8 @@ internal sealed class CellLines(uint key, bool sides, double fade)
                 continue;
             }
             var next = shape[(k + 1) % shape.Length];
-            double x = c.Side.X, y = c.Side.Y, middleX = (c.X + next.X) / 2, middleY = (c.Y + next.Y) / 2, t = 0.5;
-            // It ends beside the point, or where it would leave the cell.
+            double x = c.Side.X, y = c.Side.Y, middleX = (c.X + next.X) / 2, middleY = (c.Y + next.Y) / 2, t = 0.5 * reach;
+            // It ends at its share of the way to beside the point, or where it would leave the cell.
             foreach (var (_, _, other) in shape)
             {
                 double go = x * other.X + y * other.Y;

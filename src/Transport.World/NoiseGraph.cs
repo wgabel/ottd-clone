@@ -161,7 +161,8 @@ public sealed class NoiseGraph
                     return Text("kind") == "fold" ? new Folded(new(shape), Number("ox"), Number("oy")) : new Branching(new(shape), Number("ox"), Number("oy"));
                 case "noise":
                     return Source.Of(Text("kind"), p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("octaves").GetInt32(), 1, MostOctaves),
-                        new(Number("scale"), Number("persistence"), Number("lacunarity"), Number("ox"), Number("oy")), Maybe("fade"));
+                        new(Number("scale"), Number("persistence"), Number("lacunarity"), Number("ox"), Number("oy")), Maybe("fade"),
+                        p.TryGetProperty("reach", out var reach) ? reach.GetDouble() : 0.8);
                 // Only colors for the lab. The heights pass.
                 case "tint":
                     return Input(node, 0) ?? new Changed(null, v => v);
@@ -467,7 +468,7 @@ public sealed class NoiseGraph
             ? to.Add(new NoiseEdges(place, asideX + Set.MovedX, asideY + Set.MovedY, Set.Scale, Set.Persistence, Set.Lacunarity, Mean, Keys))
             : throw new NotSupportedException();
 
-        public static Node Of(string kind, uint seed, int octaves, Settings set, double fade)
+        public static Node Of(string kind, uint seed, int octaves, Settings set, double fade, double reach)
         {
             var keys = Enumerable.Range(0, octaves).Select(o => Noise.Mix(unchecked(seed + (uint)o * 0x9E3779B9))).ToArray();
             if (kind == "today") return new Today(new DetailLand(seed), set);
@@ -478,15 +479,15 @@ public sealed class NoiseGraph
                 "value" => (o, x, y) => Value(keys[o], x, y),
                 "cells" => (o, x, y) => Cells(keys[o], x, y).Near,
                 "edges" => (o, x, y) => Cells(keys[o], x, y) is var (near, second) ? second - near : 0,
-                "corners" or "sides" => Lines(keys, kind == "sides", fade),
+                "corners" or "sides" => Lines(keys, kind == "sides", fade, reach),
                 _ => throw new InvalidDataException($"This noise has an unknown kind, {kind}.")
             }, keys, kind, kind switch { "cells" => 0.414, "edges" => 0.286,
-                "corners" => 0.094 + 0.045 * fade, "sides" => 0.102 + 0.039 * fade, _ => 0 }, octaves, set);
+                "corners" => 0.094 + 0.045 * fade, "sides" => 0.2 + 0.24 * (1 - reach) * (1 - reach) + 0.09 * fade, _ => 0 }, octaves, set);
         }
 
-        private static Func<int, double, double, double> Lines(uint[] keys, bool sides, double fade)
+        private static Func<int, double, double, double> Lines(uint[] keys, bool sides, double fade, double reach)
         {
-            var lines = Array.ConvertAll(keys, key => new CellLines(key, sides, fade));
+            var lines = Array.ConvertAll(keys, key => new CellLines(key, sides, fade, reach));
             return (o, x, y) => lines[o].At(x, y);
         }
 
