@@ -27,6 +27,7 @@
 | `out` | The noise | None |
 | `shade` | The noise | A picture of the land in the lab, with no output and no effect. `high` is how many metres high 1 is, `flip` turns the heights over and `light` is the side the light comes from: `n`, `ne`, `e`, `se`, `s`, `sw`, `w` or `nw` |
 | `box` | The noise | A block of the land in the lab, with no output and no effect. `high`, `flip` and `light` are as in `shade`. `wide` is how many metres it cuts out, `ox` and `oy` where its middle lies, and `turn` and `tilt` from where it is seen, in degrees. `way` (`e`, `w`, `s` or `n`) and `speed` in metres per second are for playing it |
+| `tint` | The noise | Colors for the lab. The output is the noise, unchanged. `keys` is a list of up to 16 pairs such as `[0.45, "#8a6f4d"]`, where 0 is the lowest value of the map and 1 the highest |
 | `dial` | None | A slider of the lab that sets others, with no effect of its own. Nodes that it sets name it in `led`, such as `"led": {"scale": 12}`, and have its `value` in their own `p` too. A reader can ignore both |
 | `text` | None | `text` is an explanation. It has no output and no effect |
 

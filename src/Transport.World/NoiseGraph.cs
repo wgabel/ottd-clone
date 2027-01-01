@@ -93,6 +93,9 @@ public sealed class NoiseGraph
                 case "noise":
                     return Source.Of(Text("kind"), p.GetProperty("seed").GetUInt32(), Math.Clamp(p.GetProperty("octaves").GetInt32(), 1, MostOctaves),
                         new(Number("scale"), Number("persistence"), Number("lacunarity"), Number("ox"), Number("oy")));
+                // Only colors for the lab. The heights pass.
+                case "tint":
+                    return new Changed(Input(node, 0), v => v);
                 case "one" when Text("how") == "norm":
                     return new Normal(Input(node, 0));
                 case "one" when Text("how") == "share":
