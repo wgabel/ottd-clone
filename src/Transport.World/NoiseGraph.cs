@@ -480,7 +480,8 @@ public sealed class NoiseGraph
                 "edges" => (o, x, y) => Cells(keys[o], x, y) is var (near, second) ? second - near : 0,
                 "corners" or "sides" => Lines(keys, kind == "sides", fade),
                 _ => throw new InvalidDataException($"This noise has an unknown kind, {kind}.")
-            }, keys, kind, kind switch { "cells" => 0.414, "edges" => 0.286, "corners" => 0.094 + 0.045 * fade, "sides" => 0.102 + 0.039 * fade, _ => 0 }, octaves, set);
+            }, keys, kind, kind switch { "cells" => 0.414, "edges" => 0.286,
+                "corners" => 0.094 + 0.045 * fade, "sides" => 0.102 + 0.039 * fade, _ => 0 }, octaves, set);
         }
 
         private static Func<int, double, double, double> Lines(uint[] keys, bool sides, double fade)
