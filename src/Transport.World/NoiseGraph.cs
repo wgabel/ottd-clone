@@ -28,12 +28,41 @@ public sealed class NoiseGraph
     {
         public abstract double At(double x, double y, Grain grain);
 
+        // Adds what this node does to the steps and returns the one with its number. The place is read so many metres aside.
+        public virtual int Tell(Telling to, int place, double asideX, double asideY) => throw new NotSupportedException();
+
         // The same numbers for many places at once. Nobody may change the list that comes back, because others may read it too.
         public virtual double[] All(Places at)
         {
             var all = new double[at.X.Length];
             for (int k = 0; k < all.Length; k++) all[k] = At(at.X[k], at.Y[k], at.Grain);
             return all;
+        }
+    }
+
+    // A noise while it becomes a list of steps. Nodes that are read again at the same place keep their step.
+    private sealed class Telling
+    {
+        private readonly Dictionary<(Node, int, double, double), int> told = [];
+        public List<NoiseStep> Steps { get; } = [];
+        public int Places { get; private set; } = 1;
+
+        public int Add(NoiseStep step)
+        {
+            Steps.Add(step);
+            return Steps.Count - 1;
+        }
+
+        public int Move(NoiseMoved step)
+        {
+            Steps.Add(step);
+            return Places++;
+        }
+
+        public int Of(Node node, int place, double asideX, double asideY)
+        {
+            var key = (node, place, asideX, asideY);
+            return told.TryGetValue(key, out int known) ? known : told[key] = node.Tell(this, place, asideX, asideY);
         }
     }
 
@@ -54,6 +83,21 @@ public sealed class NoiseGraph
     // The same for corners that can show nothing narrower than so many metres. Octaves that are left out count with their mean, so that the land
     // neither rises nor sinks. Those narrower than fine metres are made stronger or weaker.
     public double At(double x, double y, double finest, double fine, double strength) => final?.At(x, y, new(finest, fine, strength)) ?? 0;
+
+    // This noise as a list of steps, the last of which gives its number. Null if it has nodes that no step describes yet.
+    public IReadOnlyList<NoiseStep>? Steps()
+    {
+        if (final == null) return null;
+        var to = new Telling();
+        try
+        {
+            return to.Of(final, 0, 0, 0) == to.Steps.Count - 1 ? to.Steps : null;
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
+    }
 
     // The same for many places at once, and much faster if they lie close together.
     public double[] All(double[] x, double[] y, double finest, double fine, double strength) =>
@@ -120,10 +164,11 @@ public sealed class NoiseGraph
                 case "one" when Text("how") == "share":
                     return new Lowest(Input(node, 0), Number("by"));
                 case "one":
-                    return new Changed(Input(node, 0), Change(Text("how"), Number("by"), p.TryGetProperty("to", out var to) ? to.GetDouble() : 0));
+                    double end = p.TryGetProperty("to", out var to) ? to.GetDouble() : 0;
+                    return new Changed(Input(node, 0), Change(Text("how"), Number("by"), end), Text("how"), Number("by"), end);
                 case "two":
                     var (a, b) = (Input(node, 0), Input(node, 1));
-                    return a == null || b == null ? new Changed(a ?? b, v => v) : new Joined(a, b, Join(Text("how")), Number("amount"));
+                    return a == null || b == null ? new Changed(a ?? b, v => v) : new Joined(a, b, Join(Text("how")), Number("amount"), Text("how"));
                 case "bend":
                     return new Bent(Input(node, 0), Input(node, 1), Number("far"));
                 default:
@@ -195,11 +240,17 @@ public sealed class NoiseGraph
             return value;
         }
 
+        public override int Tell(Telling to, int place, double asideX, double asideY) => to.Of(From, place, asideX, asideY);
+
         public override double[] All(Places at) => at.Known.TryGetValue(From, out var known) ? known : at.Known[From] = From.All(at);
     }
 
-    private sealed record Changed(Node? From, Func<double, double> How) : Node
+    private sealed record Changed(Node? From, Func<double, double> How, string Name = "", double By = 0, double To = 0) : Node
     {
+        public override int Tell(Telling to, int place, double asideX, double asideY) =>
+            From != null && (Name is "exp" or "atan" || Name == "step" && By != To)
+                ? to.Add(new NoiseChanged(to.Of(From, place, asideX, asideY), Name, By, To)) : throw new NotSupportedException();
+
         public override double At(double x, double y, Grain grain) => From == null ? 0 : Safe(How(From.At(x, y, grain)));
 
         public override double[] All(Places at) => From == null ? new double[at.X.Length] : Array.ConvertAll(From.All(at), v => Safe(How(v)));
@@ -264,8 +315,11 @@ public sealed class NoiseGraph
             From == null ? new double[at.X.Length] : Array.ConvertAll(From.All(at), v => Math.Max(0, v - level.Value));
     }
 
-    private sealed record Joined(Node A, Node B, Func<double, double, double> How, double Amount) : Node
+    private sealed record Joined(Node A, Node B, Func<double, double, double> How, double Amount, string Name) : Node
     {
+        public override int Tell(Telling to, int place, double asideX, double asideY) => Name is "add" or "mul"
+            ? to.Add(new NoiseJoined(to.Of(A, place, asideX, asideY), to.Of(B, place, asideX, asideY), Name, Amount)) : throw new NotSupportedException();
+
         public override double At(double x, double y, Grain grain)
         {
             double a = A.At(x, y, grain);
@@ -282,6 +336,13 @@ public sealed class NoiseGraph
 
     private sealed record Bent(Node? From, Node? By, double Far) : Node
     {
+        public override int Tell(Telling to, int place, double asideX, double asideY)
+        {
+            if (From == null || By == null) throw new NotSupportedException();
+            int right = to.Of(By, place, asideX, asideY), up = to.Of(By, place, asideX + AsideX, asideY + AsideY);
+            return to.Of(From, to.Move(new(place, right, up, Far)), asideX, asideY);
+        }
+
         public override double At(double x, double y, Grain grain)
         {
             if (From == null) return 0;
@@ -304,6 +365,10 @@ public sealed class NoiseGraph
     // Mean is the mean of one octave.
     private sealed record Source(Func<int, double, double, double> One, uint[] Keys, string Kind, double Mean, int Octaves, Settings Set) : Node
     {
+        public override int Tell(Telling to, int place, double asideX, double asideY) => Kind == "edges"
+            ? to.Add(new NoiseEdges(place, asideX + Set.MovedX, asideY + Set.MovedY, Set.Scale, Set.Persistence, Set.Lacunarity, Mean, Keys))
+            : throw new NotSupportedException();
+
         public static Node Of(string kind, uint seed, int octaves, Settings set)
         {
             var keys = Enumerable.Range(0, octaves).Select(o => Noise.Mix(unchecked(seed + (uint)o * 0x9E3779B9))).ToArray();

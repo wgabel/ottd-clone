@@ -72,11 +72,12 @@ public sealed class DetailMesh
         }
     }
 
-    // The places have the distance of a level that is two finer, so that level tells what they can show.
+    // The level that has the distance of the places for light. It tells what they can show.
+    public static int Two(int level) => Math.Min(level + 2, DetailLand.Levels - 1);
+
     private static byte[] Lean(DetailLand land, int level, double left, double low, double step)
     {
         const int side = Side * Finer, coarse = side / 2 + 1;
-        static int Two(int level) => Math.Min(level + 2, DetailLand.Levels - 1);
         var own = Sample(land, Two(level), left, low, step / Finer, side);
         var old = level == 0 ? null : Sample(land, Two(level - 1), left, low, 2 * step / Finer, side / 2);
         var all = new byte[own.Length * 8];

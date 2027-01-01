@@ -541,7 +541,7 @@ The detail lab is a development tool. **No game has this land yet.** It shows si
 - **Triangle size** is how wide a triangle may look on the screen in far views before it is divided. **Larger up close** lets it grow to 3 times that between views of 3,000 and 30 m, where textures carry the detail. **Coarser distance** gives fewer triangles to land behind the place you look at. **Finest** stops the division earlier. Far views never get as fine as that, so there it changes nothing below about 16 m. At 8 m it has the vertices of the land in games.
 - **Strength** sets how high the land is, from 10 to 300%.
 - **Fine noise** changes only the layers that are finer than 8 m.
-- Every trick has a checkbox, so that you can see what it does. The first six are for close views, the next six for the shape of the land, then one for other land and one for the light:
+- Every trick has a checkbox, so that you can see what it does. The first six are for close views, the next six for the shape of the land, then one for other land and three for the light:
 
 | Checkbox | What it adds | Best seen from |
 | --- | --- | --- |
@@ -558,7 +558,9 @@ The detail lab is a development tool. **No game has this land yet.** It shows si
 | Valley floors | The lowest places are filled and smooth | 1 to 5 km |
 | Large mountains | A few great mountains with quiet land between them | 3 to 8 km |
 | Ridges from the noise lab | Other land: the example **Ridges with detail at every zoom** of the [noise node lab](#try-noise-nodes), with cell noise from 1,605 to 1.5 m wide. The six shapes above change nothing in it | Anywhere |
-| Fine shading | Light follows folds up to 4 times finer than the triangles, and rock patterns fade from afar so that the folds show. Every tile takes about ten times as long | 100 m to 6 km |
+| Fine shading | Light follows folds up to 4 times finer than the triangles, and rock patterns fade from afar so that the folds show. Every tile takes about ten times as long, unless the graphics card does it | 100 m to 6 km |
+| On the graphics card | The graphics card works out fine shading for the ridges from the noise lab. It needs Forward+. The processor does it for other land, for noises with nodes that the card does not know yet, and with OpenGL | Anywhere |
+| Sharp folds | Light takes the exact slope at every spot instead of the mean over a short distance, so folds are crisper. Only on the graphics card | 100 m to 2 km |
 
 New land opens at its highest mountain. The ridges from the noise lab lie as they do there with the first seed, and every further seed looks 20 km further. They are in `src/Transport.Client.Godot/noise/ridges.json`, a file that the noise lab can open.
 

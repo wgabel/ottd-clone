@@ -6,7 +6,7 @@ using System.Collections.Generic;
 internal enum DetailTricks
 {
     None = 0, Textures = 1, Fine = 2, Repeats = 4, Heights = 8, Sides = 16, Lift = 32, Bent = 64, Ridged = 128, Worn = 256,
-    Large = 512, Floors = 1024, Gullies = 2048, Drawn = 4096, Shaded = 8192, All = 16383
+    Large = 512, Floors = 1024, Gullies = 2048, Drawn = 4096, Shaded = 8192, Card = 16384, Sharp = 32768, All = 65535
 }
 
 internal static class DetailTrick
@@ -41,7 +41,11 @@ internal static class DetailTrick
     public static readonly (DetailTricks Trick, string Name, string Hint)[] Light =
     [
         (DetailTricks.Shaded, "Fine shading",
-            "Light follows folds that are up to 4 times finer than the triangles (normal maps). Every tile takes longer")
+            "Light follows folds that are up to 4 times finer than the triangles (normal maps). Every tile takes longer"),
+        (DetailTricks.Card, "On the graphics card",
+            "The graphics card works out fine shading for the ridges from the noise lab. Without it, or with OpenGL, the processor does"),
+        (DetailTricks.Sharp, "Sharp folds",
+            "The exact slope at every spot, instead of the mean over a short distance. Only on the graphics card")
     ];
 
     // What tiles depend on. Other tricks only change the paint, so they show at once.
@@ -52,7 +56,7 @@ internal static class DetailTrick
         // Land from the noise lab has none of the other shapes.
         if (all.Has(DetailTricks.Drawn)) all &= ~(shapes & ~DetailTricks.Drawn);
         const DetailTricks lifted = DetailTricks.Textures | DetailTricks.Lift;
-        return all.Has(lifted) ? all : all & (shapes | DetailTricks.Shaded);
+        return all.Has(lifted) ? all : all & (shapes | DetailTricks.Shaded | DetailTricks.Card | DetailTricks.Sharp);
     }
 
     public static bool Has(this DetailTricks all, DetailTricks one) => (all & one) == one;

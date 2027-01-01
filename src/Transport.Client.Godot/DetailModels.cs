@@ -26,6 +26,8 @@ internal sealed class DetailModels
     private static readonly Shader shader = Open();
     // For tiles without fine shading. The others have a copy, because each has a picture of its own.
     private readonly ShaderMaterial paint = new() { Shader = shader };
+    // Null if the graphics card cannot work out light.
+    private readonly DetailCard? card = DetailCard.Open();
 
     // What changes while the lab runs is shared by all materials. The shader can only be read once it exists.
     private static Shader Open()
@@ -91,6 +93,34 @@ internal sealed class DetailModels
     // Neighbouring levels are far apart on the color wheel.
     private static Color Tint(int level) => Color.FromHsv(level * 0.38f % 1, 0.75f, 0.9f);
 
+    // Whether the graphics card works out the light of this land. Workers do it otherwise.
+    public bool OnCard(DetailRecipe recipe) => card != null && recipe.OnCard;
+
+    // Whether this frame has enough work for the card.
+    public bool Full => card?.Waiting >= DetailCard.Most;
+
+    // The time of the card for one tile in milliseconds, or 0.
+    public double Made => card?.Made ?? 0;
+
+    public void Restart() => card?.Restart();
+
+    public void Run() => card?.Run();
+
+    // Asks the card for the light of a tile, if it works that out. Fill uses it.
+    public void Light(MeshInstance3D node, DetailLand land, DetailRecipe recipe, int level, int x, int y)
+    {
+        card?.Free(node);
+        if (recipe.OnCard) card?.Ask(node, land, recipe, level, x, y);
+    }
+
+    public void Remove(MeshInstance3D node)
+    {
+        card?.Free(node);
+        node.QueueFree();
+    }
+
+    public void Close() => card?.Close();
+
     public void Fill(MeshInstance3D node, int level, DetailMesh mesh)
     {
         const int row = DetailMesh.Row;
@@ -109,19 +139,26 @@ internal sealed class DetailModels
             { (float)(mesh.Corners[k].OldHeight + mesh.Corners[k].OldRise), (float)mesh.Corners[k].OldSlopeX, (float)mesh.Corners[k].OldSlopeY,
                 i < row * row ? 0 : 1 }).ToArray();
         arrays[(int)Mesh.ArrayType.Index] = order;
-        node.Mesh = Sketch.Surface(new(), arrays, Shaded(mesh), (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
+        node.Mesh = Sketch.Surface(new(), arrays, Shaded(card?.Of(node) ?? Picture(mesh)),
+            (long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
         // Old heights can lie outside the box of the vertices.
         node.CustomAabb = new(new(-step, (float)mesh.Low - 2 * step, -step), new(size + 2 * step, (float)(mesh.Top - mesh.Low) + 2 * step, size + 2 * step));
     }
 
-    private ShaderMaterial Shaded(DetailMesh mesh)
+    private static Texture2D? Picture(DetailMesh mesh)
     {
-        if (mesh.Leans == null) return paint;
+        if (mesh.Leans == null) return null;
         var picture = Image.CreateFromData(DetailMesh.LeanRow, DetailMesh.LeanRow, false, Image.Format.Rgbah, mesh.Leans);
         picture.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(picture);
+    }
+
+    private ShaderMaterial Shaded(Texture2D? picture)
+    {
+        if (picture == null) return paint;
         var own = (ShaderMaterial)paint.Duplicate();
         own.SetShaderParameter("shaded", true);
-        own.SetShaderParameter("leans", ImageTexture.CreateFromImage(picture));
+        own.SetShaderParameter("leans", picture);
         return own;
     }
 

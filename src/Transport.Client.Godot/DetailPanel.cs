@@ -79,7 +79,7 @@ internal sealed partial class DetailPanel : PanelContainer
             {Number(count.Triangles, "#,0")} triangles in {count.Tiles} tiles
             {count.Waiting} tiles waiting
             Last change ready after {Number(ready, "0.0")} s
-            One tile takes a worker {Number(count.Made, "0.00")} ms
+            One tile takes a worker {Number(count.Made, "0.00")} ms{(count.Card > 0 ? $"\nand the graphics card {Number(count.Card, "0.00")} ms" : "")}
             Up to {Number(count.Stray, "0.00")} m from the 8 m land
             """.ReplaceLineEndings("\n");
     }

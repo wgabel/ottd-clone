@@ -16,6 +16,10 @@ internal readonly record struct DetailRecipe(uint Seed, double High, double Stre
     public const uint Home = 12345;
     private const double Further = 20000, Top = 1000;
     private static readonly Lazy<NoiseGraph> ridges = new(() => NoiseGraph.Read(FileAccess.GetFileAsString("res://noise/ridges.json")));
+    public static NoiseGraph Ridges => ridges.Value;
+    // Whether the graphics card works out the light, if it can.
+    public bool OnCard => Tricks.Has(DetailTricks.Card | DetailTricks.Shaded | DetailTricks.Drawn);
+    public bool Shaded => Tricks.Has(DetailTricks.Shaded);
     private bool Lifted => Tricks.Has(DetailTricks.Lift);
 
     public DetailLand Land() => new(Seed, Strength, new(Tricks.Has(DetailTricks.Bent), Tricks.Has(DetailTricks.Ridged), Tricks.Has(DetailTricks.Worn),
@@ -47,16 +51,17 @@ internal readonly record struct DetailView(Vector3 Eye, Godot.Plane[] Sides, Vec
 // A finished tile, what it was made for and how long a worker needed.
 internal sealed record DetailMade(DetailMesh Mesh, DetailRecipe Recipe, double Milliseconds)
 {
-    public static Task<DetailMade> Start(DetailLand land, DetailRecipe recipe, int level, int x, int y) => Task.Run(() =>
+    public static Task<DetailMade> Start(DetailLand land, DetailRecipe recipe, int level, int x, int y, bool shaded) => Task.Run(() =>
     {
         var clock = Stopwatch.StartNew();
-        var mesh = new DetailMesh(land, level, x, y, recipe.Lift(), recipe.Tricks.Has(DetailTricks.Shaded));
+        var mesh = new DetailMesh(land, level, x, y, recipe.Lift(), shaded);
         return new DetailMade(mesh, recipe, clock.Elapsed.TotalMilliseconds);
     });
 }
 
-// What the lab shows about the present picture. Made is the time in milliseconds that a worker needed for a tile, on average.
-internal readonly record struct DetailCount(int Tiles, int Triangles, int Waiting, int Coarsest, int Finest, double Made, double Stray);
+// What the lab shows about the present picture. Made is the time in milliseconds that a worker needed for a tile, on average, and Card that of the
+// graphics card, or 0.
+internal readonly record struct DetailCount(int Tiles, int Triangles, int Waiting, int Coarsest, int Finest, double Made, double Card, double Stray);
 
 // The land of the detail lab as a tree of square tiles. All have the same number of vertices. A tile that is too close divides into four of
 // half the size, and becomes one again when the camera leaves.
@@ -97,17 +102,23 @@ internal sealed partial class DetailTiles : Node3D
 
     public DetailModels Models { get; } = new();
 
+    public override void _ExitTree() => Models.Close();
+
     // Whether the picture has all the detail that it should have.
     public bool Complete { get; private set; }
 
     public DetailCount Count => new(drawn.Count, drawn.Count * DetailMesh.Side * DetailMesh.Side * 2, wanted.Count,
         drawn.Select(k => k.Level).DefaultIfEmpty().Min(), drawn.Select(k => k.Level).DefaultIfEmpty().Max(), finished == 0 ? 0 : spent / finished,
-        drawn.Select(k => tiles[k].Shown!.Mesh.Stray).DefaultIfEmpty().Max());
+        Models.Made, drawn.Select(k => tiles[k].Shown!.Mesh.Stray).DefaultIfEmpty().Max());
 
     // Shows the land as this camera should see it, with what is ready.
     public void Aim(DetailWish wish, DetailView view, float seconds)
     {
-        if (wish.Recipe != this.wish.Recipe) (land, spent, finished) = (wish.Recipe.Land(), 0, 0);
+        if (wish.Recipe != this.wish.Recipe)
+        {
+            (land, spent, finished) = (wish.Recipe.Land(), 0, 0);
+            Models.Restart();
+        }
         (this.wish, this.view) = (wish, view);
         frame++;
         DetailModels.Look(view.Eye, view.Scale, wish.Slides);
@@ -219,9 +230,11 @@ internal sealed partial class DetailTiles : Node3D
             (spent, finished) = (spent + made.Milliseconds, finished + 1);
             tile.Shown = made;
             tile.Node ??= Place(key);
+            Models.Light(tile.Node, land, wish.Recipe, key.Level, key.X, key.Y);
             Models.Fill(tile.Node, key.Level, made.Mesh);
-            if (clock.Elapsed.TotalMilliseconds > 4) break;
+            if (Models.Full || clock.Elapsed.TotalMilliseconds > 4) break;
         }
+        Models.Run();
     }
 
     private MeshInstance3D Place(Key key)
@@ -236,8 +249,10 @@ internal sealed partial class DetailTiles : Node3D
     {
         int free = Running - tiles.Values.Count(t => t.Work != null);
         if (free <= 0) return;
+        // A worker does what the card does not.
+        bool shaded = wish.Recipe.Shaded && !Models.OnCard(wish.Recipe);
         foreach (var key in wanted.Where(k => tiles[k].Work == null).OrderBy(k => k.Level).ThenBy(Middle).Take(free).ToArray())
-            tiles[key].Work = DetailMade.Start(land, wish.Recipe, key.Level, key.X, key.Y);
+            tiles[key].Work = DetailMade.Start(land, wish.Recipe, key.Level, key.X, key.Y, shaded);
 
         float Middle(Key key)
         {
@@ -252,7 +267,7 @@ internal sealed partial class DetailTiles : Node3D
     {
         foreach (var (key, tile) in tiles.Where(t => t.Value.Work == null && t.Value.Seen + KeptFrames < frame).ToArray())
         {
-            tile.Node?.QueueFree();
+            if (tile.Node != null) Models.Remove(tile.Node);
             tiles.Remove(key);
         }
     }

@@ -83,6 +83,15 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
         return most;
     }
 
+    // The noise from the lab, if this land is one.
+    public DetailNoise? FromLab => noise;
+
+    // What a noise from the lab is asked for at a level: the narrowest octave that counts and the first one that Strength changes, in metres.
+    public (double Finest, double Fine, double Strength) Grain(int level) => (Wave * Spacing(Math.Min(level, last)), Wave * Spacing(Rules), strength);
+
+    // How many metres high 1 in that noise is.
+    public double Top => high * (noise?.High ?? 0);
+
     private static double Drawn(DetailNoise noise, double strength, double x, double y, int level) =>
         noise.Graph.At(x - noise.MovedX, y, Wave * Spacing(level), Wave * Spacing(Rules), strength) * noise.High;
 
@@ -108,8 +117,8 @@ public sealed class DetailLand(uint seed, double strength = 1, DetailShape? shap
     public double[] Heights(double[] x, double[] y, int level)
     {
         if (noise == null) return [.. x.Zip(y, (a, b) => Height(a, b, level))];
-        double wide = Wave * Spacing(Math.Min(level, last));
-        var all = noise.Graph.All(Array.ConvertAll(x, a => a - noise.MovedX), y, wide, Wave * Spacing(Rules), strength);
+        var (finest, fine, much) = Grain(level);
+        var all = noise.Graph.All(Array.ConvertAll(x, a => a - noise.MovedX), y, finest, fine, much);
         return Array.ConvertAll(all, v => high * (v * noise.High));
     }
 
