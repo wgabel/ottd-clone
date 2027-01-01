@@ -315,7 +315,9 @@ function engine(){
       if(n.type=='bend'){if(!a)return zero();if(!b)return run(a,at).slice();
         // The second noise moves the places where the first one is read. Another sample of it moves them the other way.
         const web=p.straight>0?net(at,p.straight):null,own=web?.places??at,else_={x:own.x.map(v=>v+71317),y:own.y.map(v=>v-43891),key:own.key+'+'};let u=run(b,own),v=run(b,else_);if(web){u=web.spread(u);v=web.spread(v)}
-        return run(a,{x:at.x.map((x,i)=>x+u[i]*p.far),y:at.y.map((y,i)=>y+v[i]*p.far),key:at.key+'b'+p.far+'/'+p.straight+name(b)}).slice()}
+        // Without the mean of both over the map, which would move everything one way.
+        let mu=0,mv=0;if(p.centered){const all=square(128),mean=a=>a.reduce((s,v)=>s+v,0)/a.length;mu=mean(run(b,all));mv=mean(run(b,{x:all.x.map(v=>v+71317),y:all.y.map(v=>v-43891),key:all.key+'+'}))}
+        return run(a,{x:at.x.map((x,i)=>x+(u[i]-mu)*p.far),y:at.y.map((y,i)=>y+(v[i]-mv)*p.far),key:at.key+'b'+p.far+'/'+p.straight+'/'+p.centered+name(b)}).slice()}
       // A square part of the map, as large as the picture. It is the shape of the box and not its picture.
       if(n.type=='box'){const k=p.wide/WIDE;return a?run(a,{x:at.x.map(v=>p.ox+v*k),y:at.y.map(v=>p.oy+v*k),key:at.key+['x',p.wide,p.ox,p.oy,'']}).slice():zero()}
       if(n.type=='shade')return shade(a?run(a,at):zero(),at,p);
@@ -383,7 +385,7 @@ const figure={cx:['C, first part',-2,1,.001,0,'Changes the shape. Small steps ma
 // Sliders of a kind that has its own, and what such a kind starts with.
 const special=kind=>kind=='tree'?climbing:grows(kind)?growth:kind=='julia'?figure:null,opening=kind=>kind=='today'?{seed:777,ox:3000,oy:1750}:kind=='julia'?{scale:8000,ox:0,oy:0,...defaults(figure)}:grows(kind)?defaults(special(kind)):{};
 let next=1;
-const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600,straight:0},grow:{strength:1,peaks:3,from:.5,to:.8},shade:{high:1000,flip:false,light:'nw'},box:{high:1000,flip:false,light:'sw',wide:3000,ox:0,oy:0,turn:35,tilt:35,way:'e',speed:200},tint:{keys:[[0,'#2f5d3a'],[.2,'#7d9b4e'],[.45,'#8a6f4d'],[.7,'#8d8d8d'],[1,'#ffffff']]},out:{},text:{text:''},dial:{value:.5}};
+const plain={noise:{kind:'perlin',scale:2000,octaves:1,persistence:.5,lacunarity:2,seed:777,ox:0,oy:0},one:{how:'abs',by:0,to:0},two:{how:'add',amount:1},bend:{far:600,straight:0,centered:true},grow:{strength:1,peaks:3,from:.5,to:.8},shade:{high:1000,flip:false,light:'nw'},box:{high:1000,flip:false,light:'sw',wide:3000,ox:0,oy:0,turn:35,tilt:35,way:'e',speed:200},tint:{keys:[[0,'#2f5d3a'],[.2,'#7d9b4e'],[.45,'#8a6f4d'],[.7,'#8d8d8d'],[1,'#ffffff']]},out:{},text:{text:''},dial:{value:.5}};
 const node=(type,x,y,p={},links=[])=>({id:next++,type,x,y,res:/out|shade|box|tint/.test(type)?512:256,p:copy({...plain[type],...p}),in:ports[type].map((_,i)=>links[i]??null)});
 function first(){const a=node('noise',0,0),b=node('one',330,0,{},[a.id]),c=node('one',660,0,{how:'invert'},[b.id]),d=node('noise',660,440,{kind:'simplex',scale:700,seed:5}),e=node('two',990,150,{amount:.3},[c.id,d.id]);const f=node('out',1320,60,{},[e.id]);return{name:'My noise',nodes:[a,b,c,d,e,f],pins:[f.id,null]}}
 const limits={high:[1,1e5],wide:[16,1e5],speed:[1,1e5],scale:[1,1e6],octaves:[1,10],persistence:[0,2],lacunarity:[1,8],seed:[0,4294967295],ox:[-1e7,1e7],oy:[-1e7,1e7],levels:[1,12],wind:[0,.4],drop:[0,20],summit:[0,20],uneven:[0,1],straight:[0,1e6],strength:[-100,100],peaks:[0,100],more:[.5,4],side:[.3,20],round:[0,4],cx:[-4,4],cy:[-4,4],repeats:[1,2000]};

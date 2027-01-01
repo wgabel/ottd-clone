@@ -178,7 +178,8 @@ public sealed class NoiseGraph
                 case "grow":
                     return Grow(Input(node, 0), Input(node, 1), Number("strength"), Number("peaks"), Change("step", Number("from"), Number("to")));
                 case "bend":
-                    return new Bent(Input(node, 0), Input(node, 1), Number("far"), Maybe("straight"));
+                    return new Bent(Input(node, 0), Input(node, 1), Number("far"), Maybe("straight"),
+                        p.TryGetProperty("centered", out var centered) && centered.GetBoolean());
                 default:
                     throw new InvalidDataException("This noise has an unknown type of node.");
             }
@@ -374,21 +375,35 @@ public sealed class NoiseGraph
     }
 
     // Straight is 0, or about how many metres lines stay straight.
-    private sealed record Bent(Node? From, Node? By, double Far, double Straight) : Node
+    private sealed record Bent(Node? From, Node? By, double Far, double Straight, bool Centered) : Node
     {
+        private const int Side = 128;
+        private const double Wide = 8192;
+        // The mean of both directions over the map of the lab. Without it the bend would move everything one way.
+        private readonly Lazy<(double Right, double Up)> mean = new(() => Centered && By != null ? (Mean(By, 0, 0), Mean(By, AsideX, AsideY)) : default);
+
+        private static double Mean(Node by, double asideX, double asideY)
+        {
+            double sum = 0;
+            for (int k = 0; k < Side * Side; k++)
+                sum += by.At(((k % Side + 0.5) / Side - 0.5) * Wide + asideX, ((k / Side + 0.5) / Side - 0.5) * Wide + asideY, Grain.All);
+            return sum / (Side * Side);
+        }
+
         public override int Tell(Telling to, int place, double asideX, double asideY)
         {
             if (From == null || By == null || Straight > 0) throw new NotSupportedException();
             int right = to.Of(By, place, asideX, asideY), up = to.Of(By, place, asideX + AsideX, asideY + AsideY);
-            return to.Of(From, to.Move(new(place, right, up, Far)), asideX, asideY);
+            return to.Of(From, to.Move(new(place, right, up, Far)), asideX - mean.Value.Right * Far, asideY - mean.Value.Up * Far);
         }
 
         public override double At(double x, double y, Grain grain)
         {
             if (From == null) return 0;
             if (By != null && Straight > 0) return All(new([x], [y], grain))[0];
-            return By == null ? From.At(x, y, grain)
-                : From.At(x + By.At(x, y, grain) * Far, y + By.At(x + AsideX, y + AsideY, grain) * Far, grain);
+            if (By == null) return From.At(x, y, grain);
+            var (right, up) = mean.Value;
+            return From.At(x + (By.At(x, y, grain) - right) * Far, y + (By.At(x + AsideX, y + AsideY, grain) - up) * Far, grain);
         }
 
         public override double[] All(Places at)
@@ -399,7 +414,9 @@ public sealed class NoiseGraph
             double[] right = By.All(own), up = By.All(new(Array.ConvertAll(own.X, x => x + AsideX), Array.ConvertAll(own.Y, y => y + AsideY), own.Grain));
             if (net != null) (right, up) = (net.Spread(right), net.Spread(up));
             double[] movedX = new double[right.Length], movedY = new double[right.Length];
-            for (int k = 0; k < right.Length; k++) (movedX[k], movedY[k]) = (at.X[k] + right[k] * Far, at.Y[k] + up[k] * Far);
+            var (meanRight, meanUp) = mean.Value;
+            for (int k = 0; k < right.Length; k++)
+                (movedX[k], movedY[k]) = (at.X[k] + (right[k] - meanRight) * Far, at.Y[k] + (up[k] - meanUp) * Far);
             return From.All(new(movedX, movedY, at.Grain));
         }
     }
