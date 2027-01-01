@@ -6,7 +6,7 @@ using System.Collections.Generic;
 internal enum DetailTricks
 {
     None = 0, Textures = 1, Fine = 2, Repeats = 4, Heights = 8, Sides = 16, Lift = 32, Bent = 64, Ridged = 128, Worn = 256,
-    Large = 512, Floors = 1024, Gullies = 2048, Drawn = 4096, Shaded = 8192, Card = 16384, Sharp = 32768, All = 65535
+    Large = 512, Floors = 1024, Gullies = 2048, Drawn = 4096, Shaded = 8192, Card = 16384, Sharp = 32768, Dyed = 65536, All = 131071
 }
 
 internal static class DetailTrick
@@ -35,7 +35,9 @@ internal static class DetailTrick
     public static readonly (DetailTricks Trick, string Name, string Hint)[] Other =
     [
         (DetailTricks.Drawn, "Ridges from the noise lab",
-            "Mountains made in the noise node lab, with cell noise from 1,605 to 1.5 m wide. They replace the land, so the shapes above change nothing")
+            "Mountains made in the noise node lab, with cell noise from 1,605 to 1.5 m wide. They replace the land, so the shapes above change nothing"),
+        (DetailTricks.Dyed, "Colors by height",
+            "The gradient that came with these ridges. The ground textures then only make it lighter and darker. Without it, slopes decide the color")
     ];
 
     public static readonly (DetailTricks Trick, string Name, string Hint)[] Light =
@@ -51,6 +53,7 @@ internal static class DetailTrick
     // What tiles depend on. Other tricks only change the paint, so they show at once.
     public static DetailTricks OfTiles(this DetailTricks all)
     {
+        all &= ~DetailTricks.Dyed;
         const DetailTricks shapes = DetailTricks.Bent | DetailTricks.Ridged | DetailTricks.Worn |
             DetailTricks.Large | DetailTricks.Floors | DetailTricks.Gullies | DetailTricks.Drawn;
         // Land from the noise lab has none of the other shapes.

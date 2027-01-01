@@ -18,6 +18,12 @@ global uniform bool detail_stacked;
 global uniform bool detail_sided;
 global uniform bool detail_lined;
 global uniform bool detail_tinted;
+// Whether height decides the color, and where the gradient begins and ends in metres.
+global uniform bool detail_dyed;
+global uniform vec2 detail_dye_ends;
+// The light on level land. Without it there, the warm sun would change the colors of the gradient.
+uniform vec3 dye_light = vec3(1.0);
+uniform sampler2D dyes : source_color, repeat_disable, filter_linear;
 
 // How the land leans between the corners, see DetailMesh.Leans, with so many places along a side of a square.
 uniform bool shaded = false;
@@ -139,6 +145,10 @@ vec4 around(int k, vec3 n, float metres, out vec3 lean) {
 	return sum;
 }
 
+vec3 dye() {
+	return texture(dyes, vec2((at.y - detail_dye_ends.x) / (detail_dye_ends.y - detail_dye_ends.x), 0.5)).rgb / dye_light;
+}
+
 // Grass, then loose stones, then rock where it is steeper. What stands out shows first, so grass fills the gaps between stones.
 vec3 ground(vec3 broad, float metres, inout vec3 n) {
 	float torn = (noise(at.xz * 0.021) - 0.5) * 0.30 + (noise(at.xz * 0.13) - 0.5) * 0.16;
@@ -159,7 +169,11 @@ vec3 ground(vec3 broad, float metres, inout vec3 n) {
 	// From afar the folds of the land carry the picture, and a texture at full strength would hide them.
 	float calm = shaded ? smoothstep(0.08, 0.8, metres) : 0.0;
 	n = normalize(n + lean / all * 0.75 * (1.0 - 0.9 * calm));
-	return mix(sum / all, even / all, 0.75 * calm);
+	vec3 c = mix(sum / all, even / all, 0.75 * calm);
+	if (!detail_dyed) return c;
+	// Only how light a spot of the texture is beside the rest of it.
+	const vec3 light = vec3(0.2126, 0.7152, 0.0722);
+	return dye() * dot(c, light) / dot(even / all, light);
 }
 
 void fragment() {
@@ -172,6 +186,7 @@ void fragment() {
 	}
 	vec3 c;
 	if (detail_textured) c = ground(broad, length(VERTEX) / detail_scale, n);
+	else if (detail_dyed) c = dye();
 	else c = mix(mix(low_grass, high_grass, smoothstep(-60.0, 250.0, height)), stone, smoothstep(0.45, 0.65, steep));
 	if (detail_tinted) c = mix(c, tint.rgb, 0.65);
 	if (detail_lined) {

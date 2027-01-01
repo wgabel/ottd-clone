@@ -14,8 +14,11 @@ internal readonly record struct DetailRecipe(uint Seed, double High, double Stre
     private const int LastNoise = 10;
     // The seed that shows a noise from the noise node lab where it lies there. Every other one looks so many metres further for each number.
     public const uint Home = 12345;
-    private const double Further = 20000, Top = 1000;
-    private static readonly Lazy<NoiseGraph> ridges = new(() => NoiseGraph.Read(FileAccess.GetFileAsString("res://noise/ridges.json")));
+    private const double Further = 20000;
+    // How many metres high 1 is in that noise.
+    public const double Top = 1000;
+    private static readonly Lazy<NoiseGraph> ridges = new(() => NoiseGraph.Read(RidgesText));
+    public static string RidgesText => FileAccess.GetFileAsString("res://noise/ridges.json");
     public static NoiseGraph Ridges => ridges.Value;
     // Whether the graphics card works out the light, if it can.
     public bool OnCard => Tricks.Has(DetailTricks.Card | DetailTricks.Shaded | DetailTricks.Drawn);
