@@ -15,7 +15,7 @@ internal sealed class DetailDyes
     // Null if the file has no gradient.
     private readonly Texture2D? picture;
 
-    // The heights in metres where the gradient begins and ends.
+    // The lowest and the highest land in metres, where the gradient begins and ends.
     private readonly Vector2 ends;
 
     // Where the last color before white is, from 0 to 1. Snow replaces what comes after it.
@@ -23,6 +23,12 @@ internal sealed class DetailDyes
 
     public DetailDyes()
     {
+        // The same places as in the lab. Snow needs these heights even if there is no gradient.
+        double[] x = new double[Side * Side], y = new double[x.Length];
+        for (int k = 0; k < x.Length; k++) (x[k], y[k]) = (((k % Side + 0.5) / Side - 0.5) * Wide, ((k / Side + 0.5) / Side - 0.5) * Wide);
+        double[] all = DetailRecipe.Ridges.All(x, y, 0, 0, 1);
+        ends = new((float)(all.Min() * DetailRecipe.Top), (float)(all.Max() * DetailRecipe.Top));
+
         using var file = JsonDocument.Parse(DetailRecipe.RidgesText);
         var node = file.RootElement.GetProperty("nodes").EnumerateArray().FirstOrDefault(n => n.GetProperty("type").GetString() == "tint");
         if (node.ValueKind == JsonValueKind.Undefined) return;
@@ -33,12 +39,6 @@ internal sealed class DetailDyes
         var colors = Image.CreateEmpty(Steps, 1, false, Image.Format.Rgb8);
         for (int i = 0; i < Steps; i++) colors.SetPixel(i, 0, Mixed(keys, i / (Steps - 1f)));
         picture = ImageTexture.CreateFromImage(colors);
-
-        // The same places as in the lab.
-        double[] x = new double[Side * Side], y = new double[x.Length];
-        for (int k = 0; k < x.Length; k++) (x[k], y[k]) = (((k % Side + 0.5) / Side - 0.5) * Wide, ((k / Side + 0.5) / Side - 0.5) * Wide);
-        double[] all = DetailRecipe.Ridges.All(x, y, 0, 0, 1);
-        ends = new((float)(all.Min() * DetailRecipe.Top), (float)(all.Max() * DetailRecipe.Top));
     }
 
     // The shader can only be read once these exist.
