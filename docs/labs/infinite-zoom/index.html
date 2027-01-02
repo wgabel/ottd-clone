@@ -36,22 +36,27 @@ p{margin:6px 0;color:#b9b4a8;font-size:12px}
   <table><thead><tr><th>Noise<th>Adds (m)<th>Height (m)</thead><tbody id="heights"></tbody></table>
   <h2>What is shown</h2>
   <label class="tick"><input type="checkbox" id="showShape" checked><span></span>Shape</label>
-  <label class="tick"><input type="checkbox" id="show0" checked><span class="dot" id="dot0"></span><span>Old octave <b id="w0"></b></span></label>
+  <label class="tick"><input type="checkbox" id="show0" checked><span class="dot" id="dot0"></span><span>Older octaves <b id="w0"></b></span></label>
   <label class="tick"><input type="checkbox" id="show1" checked><span class="dot" id="dot1"></span><span>Large octave <b id="w1"></b></span></label>
-  <label class="tick"><input type="checkbox" id="show2" checked><span class="dot" id="dot2"></span><span>Small octave <b id="w2"></b></span></label>
-  <label class="tick"><input type="checkbox" id="show3" checked><span class="dot" id="dot3"></span><span>New octave <b id="w3"></b></span></label>
+  <label class="tick"><input type="checkbox" id="show2" checked><span class="dot" id="dot2"></span><span>Small octaves <b id="w2"></b></span></label>
+  <label class="tick"><input type="checkbox" id="show3" checked><span class="dot" id="dot3"></span><span>New, fading in <b id="w3"></b></span></label>
+  <label class="tick"><input type="checkbox" id="level1"><span class="dot" style="background:#f22"></span>Line as high as the marked point</label>
   <label class="tick"><input type="checkbox" id="lines"><span></span>Lines of each octave</label>
   <div id="sliders"></div>
   <p>Wheel or two fingers zoom. Drag moves. Right button or Shift and drag turns.</p>
 </div>
 <script>
 'use strict';
-// Zoom without an end. Height = shape + detail. Detail is one row of octaves without an end, and a level shows two of them, a large and a small one.
-// One level further the small one is the large one, unchanged, so nothing moves. One old and one new octave fade beside them. The card measures
+// Zoom without an end. Height = shape + detail. Detail is one row of octaves without an end, each finer and weaker than the last. What the player has
+// seen stays, so a zoom adds finer detail and changes nothing that is there. Two rules hide that octaves come and go, and both follow the size of the
+// bumps on the screen and not the level. A new octave fades in while its bumps are only a few points wide. An old one turns into a plane with the
+// same slope when its hills are far wider than the view. Planes cost nothing and lose their slope slowly over many levels. The card measures
 // everything in widths of the view from the middle of the screen, so its numbers never get small. The exact
 // place of that middle is kept here as a whole number with as many digits as the zoom needs.
 const $=id=>document.getElementById(id);
 const FIRST=2000,WIDEST=16000;   // Metres in view where the first detail is complete, and at the start.
+const FLAT=[4,6];                // An octave turns into a plane while its hills are 2^4 to 2^6 times as wide as the view.
+const MOST=20;                   // Octaves that the card can work out.
 const SPREAD=.65;                // How far the point of a cell may move. With more, the nearest point could lie outside the 3 x 3 cells that are searched.
 const set={};
 const knobs=[
@@ -60,7 +65,7 @@ const knobs=[
  ['Detail: 2 octaves for each level'],
  ['size','Scale (% of view)',5,100,1,25],['strong','Strength',0,1,.01,.3],
  ['What one zoom level changes'],
- ['finer','Finer by',1,4,1,2,v=>2**v],['weaker','Weaker by',1,40,.1,4],['fade','Fade length',.05,1,.05,.6],
+ ['finer','Finer by',1,4,1,2,v=>2**v],['weaker','Weaker by',1,40,.1,4],['fresh','New bumps from (pixels)',.5,32,.5,1],['full','New bumps: fade over (doublings)',.5,6,.5,5],['forget','Old slopes: loss per doubling (%)',0,50,1,3],
  ['View'],['tilt','Tilt',25,90,1,55]];
 
 // ---------- The place in the middle. X and Y are in cells of the first detail, times 2 to the power of bits. ----------
@@ -89,37 +94,46 @@ function shapeAt(){return[0,1].map(o=>{const s=set.wide/(1<<o),m=FIRST*set.size/
 // Squared, so that there are mountains with calm land between them.
 const rise=n=>{const a=Math.max(0,.45+.9*n);return a*a};
 const shapeHeight=s=>set.tall*rise(s[0].v+.5*s[1].v);
+// The slope of the shape in the middle. In small views the shape is a plane.
+function shapeSlope(at){const e=1e-5,high=(dx,dy)=>set.tall*rise(at.reduce((n,c,o)=>n+perlin(SHAPE[o],c.i,c.j,c.x+dx*(1<<o),c.y+dy*(1<<o))/(1<<o),0));
+  return[(high(e,0)-high(-e,0))/2/e/set.wide,(high(0,e)-high(0,-e))/2/e/set.wide]}
 // How steep an octave is compared with the first one.
 const steep=level=>Math.min(30,(2**set.finer/set.weaker)**level);
-function octaveAt(octave){const a=cell(X,octave),b=cell(Y,octave),k=key(octave);
-  return{k,i:a.i,j:b.i,x:a.f,y:b.f,v:set.kind?cells(k,a.i,b.i,a.f,b.f):1.5*perlin(k,a.i,b.i,a.f,b.f)}}
+function octaveValue(c,dx,dy){const x=c.x+dx,y=c.y+dy,a=Math.floor(x),b=Math.floor(y),i=c.i+a>>>0,j=c.j+b>>>0;
+  return set.kind?cells(c.k,i,j,x-a,y-b):1.5*perlin(c.k,i,j,x-a,y-b)}
+function octaveAt(octave){const a=cell(X,octave),b=cell(Y,octave),c={k:key(octave),i:a.i,j:b.i,x:a.f,y:b.f};c.v=octaveValue(c,0,0);return c}
 
 // ---------- Which noises count, and how much. ----------
 const soft=(a,b,t)=>{t=Math.min(1,Math.max(0,(t-a)/(b-a)));return t*t*(3-2*t)};
 function plan(){
   const t=zoom/set.finer,l=Math.floor(t),f=t-l,wide=FIRST*2**-zoom;
-  digits((Math.max(l,0)+3)*set.finer);
-  // The old one fades once its hills are wider than the view, the next two stay as they are, and a new one fades in.
-  const octaves=[[l-1,1-soft(0,1,f)],[l,1],[l+1,1],[l+2,soft(1-set.fade,1,f)]].map(([octave,weight],n)=>{
-    if(octave<0)return{octave,weight:0,part:0};
-    const across=2**(set.finer*octave-zoom)*100/set.size;  // Cells in one width of the view.
-    return{octave,weight,part:$('show'+n).checked?weight*set.strong*steep(octave):0,across,at:octaveAt(octave)}});
+  const octaves=[],plane=[0,0];
+  // Doublings from the width of the view and from one point of the screen to the width of a bump.
+  const views=o=>Math.log2(set.size/100)+zoom-set.finer*o,points=o=>views(o)+Math.log2(innerWidth/set.fresh);
+  const last=Math.floor((Math.log2(set.size/100)+zoom+Math.log2(innerWidth/set.fresh))/set.finer);
+  digits((Math.max(last,l,0)+2)*set.finer);
+  for(let o=Math.max(0,last-Math.ceil(120/set.finer));o<=last;o++){
+    const big=views(o),role=points(o)<set.full?3:o>l?2:o==l?1:0;if(!$('show'+role).checked)continue;
+    const flat=soft(...FLAT,big),keep=(1-set.forget/100)**Math.max(0,big-FLAT[0]),weight=soft(0,set.full,points(o))*keep*(1-flat);
+    const at=octaveAt(o);
+    if(flat>0){const e=1e-4,n=(x,y)=>octaveValue(at,x,y),by=flat*keep*set.strong*steep(o)/2/e;plane[0]+=by*(n(e,0)-n(-e,0));plane[1]+=by*(n(0,e)-n(0,-e))}
+    if(weight>0&&octaves.length<MOST)octaves.push({octave:o,role,weight,part:weight*set.strong*steep(o),across:2**-big,at})}
   const s=shapeAt();
-  // The mountains are too large to see after two levels.
-  const old=1-soft(1,2,t);
-  const p={t,l,wide,octaves,s,shape:$('showShape').checked?old:0};
-  // Deep down the width is too small even for this processor and becomes 0, but then the shape is long gone.
-  p.middle=p.shape?p.shape*shapeHeight(s)/wide:0;
+  const p={t,l,last,plane,wide,octaves,s,shape:$('showShape').checked?1:0,slope:shapeSlope(s)};
+  // The height in the middle in widths of the view. Nobody asks for it in very small views.
+  p.middle=p.shape&&wide>1e-6?shapeHeight(s)/wide:0;
   for(const q of octaves)if(q.part)p.middle+=q.part/q.across*q.at.v;
   return p}
 
 // ---------- The card. ----------
 const noise=`#version 300 es
 precision highp float;precision highp int;
+uniform vec2 planes;uniform int count;   // Slope of all octaves that are planes by now, and how many others there are.
+uniform vec3 plane;            // Slope of the shape, and 1 where the view is so small that this is enough.
 uniform vec4 shape;            // Weight x height, both in widths of the view, and cells of both octaves in one width.
 uniform uvec4 shapeCell[2];uniform vec4 shapeAt[2];   // Cell and key, place in it and the height in the middle.
-uniform vec3 detail[4];        // Strength, cells in one width, and how clear its lines are.
-uniform uvec4 cellOf[4];uniform vec4 placeOf[4];uniform int kind;
+uniform vec3 detail[${MOST}];        // Strength, cells in one width, and how clear its lines are.
+uniform uvec4 cellOf[${MOST}];uniform vec4 placeOf[${MOST}];uniform int kind;
 uint mix32(uint v){v=(v^(v>>16))*0x7feb352du;v=(v^(v>>15))*0x846ca68bu;return v^(v>>16);}
 uint pick(uint k,uvec2 c){return mix32(mix32(k^c.x)+c.y);}
 // Value and slope.
@@ -139,28 +153,33 @@ vec4 cells(uint k,uvec2 c,vec2 f){
 // One octave of detail. Lines are the borders of cells, and in Perlin noise the places where it is 0.
 vec4 octave(uint k,uvec2 c,vec2 f){if(kind!=0)return cells(k,c,f);vec3 v=1.5*perlin(k,c,f);return vec4(v,abs(v.x)/max(length(v.yz),.05));}
 // Height above the middle and slope at a place, both in widths of the view.
-vec3 land(vec2 p,float pixel,out vec4 line){
+vec3 land(vec2 p,float pixel,float coarse,out vec4 line){
   vec3 sum=vec3(0);line=vec4(0);
-  if(shape.x>0.){vec3 n=vec3(0);float mid=0.;
+  if(shape.x>0.&&plane.z>.5)sum=vec3(dot(plane.xy,p),plane.xy);
+  else if(shape.x>0.){vec3 n=vec3(0);float mid=0.;
     for(int o=0;o<2;o++){vec2 a=shapeAt[o].xy+p*shape[2+o],b=floor(a);float s=o==0?1.:.5;vec3 v=perlin(shapeCell[o].z,shapeCell[o].xy+uvec2(ivec2(b)),a-b);
       n+=vec3(v.x,v.yz*shape[2+o])*s;mid+=shapeAt[o].z*s;}
     float h=max(0.,.45+.9*n.x),m=max(0.,.45+.9*mid);sum=shape.x*vec3((h-m)*(h+m),1.8*h*n.yz);}
-  for(int l=0;l<4;l++){vec3 d=detail[l];if(d.x<=0.)continue;
+  for(int l=0;l<count;l++){vec3 d=detail[l];
+    // Bumps that are narrower than the distance between corners would only shake them.
+    if(coarse>0.)d.x*=smoothstep(2.,5.,1./(d.y*coarse));
+    if(d.x<=0.)continue;
     vec2 a=placeOf[l].xy+p*d.y,b=floor(a);vec4 v=octave(cellOf[l].z,cellOf[l].xy+uvec2(ivec2(b)),a-b);
     sum+=d.x*vec3((v.x-placeOf[l].z)/d.y,v.yz);
-    line[l]=(1.-smoothstep(.7,1.7,v.w/d.y/pixel))*d.z;}
-  return sum;}
+    int c=int(cellOf[l].w);line[c]=max(line[c],(1.-smoothstep(.7,1.7,v.w/d.y/pixel))*d.z);}
+  return sum+vec3(dot(planes,p),planes);}
 `;
 const vertex=noise+`
 layout(location=0)in vec2 at;uniform vec2 reach;uniform vec4 look;uniform float aspect,lift;out vec2 place;
-void main(){vec2 p=at*reach,q=vec2(p.x*look.x+p.y*look.y,-p.x*look.y+p.y*look.x);vec4 no;float h=land(q,1.,no).x+lift;place=q;
+void main(){vec2 p=at*reach,q=vec2(p.x*look.x+p.y*look.y,-p.x*look.y+p.y*look.x);vec4 no;float h=land(q,1.,1.04/360.,no).x+lift;place=q;
   gl_Position=vec4(p.x*2.,(p.y*look.z+h*look.w)*2.*aspect,clamp((p.y*look.w-h*look.z)*.05,-.99,.99),1);}`;
 const fragment=noise+`
-in vec2 place;uniform float pixel;uniform bool lines;uniform vec3 inks[4];out vec4 color;
-void main(){vec4 line;vec3 h=land(place,pixel,line);vec3 n=normalize(vec3(-h.yz,1.));
+in vec2 place;uniform float pixel;uniform bool lines,level;uniform vec3 inks[4];out vec4 color;
+void main(){vec4 line;vec3 h=land(place,pixel,0.,line);vec3 n=normalize(vec3(-h.yz,1.));
   float sun=max(0.,dot(n,normalize(vec3(-.55,.6,.62)))),sky=.5+.5*n.z;
   vec3 c=mix(vec3(.60,.55,.47),vec3(.72,.72,.66),smoothstep(.75,.97,n.z))*(vec3(1.05,.98,.86)*sun*1.05+vec3(.16,.2,.28)*sky);
   if(lines)for(int l=3;l>=0;l--)c=mix(c,inks[l],line[l]);
+  if(level)c=mix(c,vec3(.95,.1,.1),1.-smoothstep(1.,2.2,abs(h.x)/max(length(h.yz),.03)/pixel));
   color=vec4(pow(c,vec3(.8)),1);}`;
 const canvas=$('view'),gl=canvas.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true});
 function stop(text){$('fault').textContent=text;$('fault').style.display='grid';throw Error(text)}
@@ -190,10 +209,12 @@ function draw(p){
   gl.uniform4f(to('look'),Math.cos(turn),Math.sin(turn),Math.sin(a),Math.cos(a));
   gl.uniform1f(to('aspect'),w/h);gl.uniform1f(to('lift'),lift);gl.uniform1f(to('pixel'),1/w);
   gl.uniform1i(to('lines'),$('lines').checked);gl.uniform1i(to('kind'),set.kind);
-  gl.uniform4f(to('shape'),p.shape?p.shape*set.tall/p.wide:0,0,p.wide/set.wide,p.wide/set.wide*2);
+  gl.uniform4f(to('shape'),p.shape?Math.min(1e30,set.tall/p.wide):0,0,p.wide/set.wide,p.wide/set.wide*2);
   p.s.forEach((s,o)=>{gl.uniform4ui(to(`shapeCell[${o}]`),s.i,s.j,SHAPE[o],0);gl.uniform4f(to(`shapeAt[${o}]`),s.x,s.y,s.v,0)});
-  p.octaves.forEach((q,l)=>{gl.uniform3f(to(`detail[${l}]`),q.part,q.across||1,q.weight);gl.uniform3f(to(`inks[${l}]`),...INKS[q.octave&3]);
-    if(q.part){const c=q.at;gl.uniform4ui(to(`cellOf[${l}]`),c.i,c.j,c.k,0);gl.uniform4f(to(`placeOf[${l}]`),c.x,c.y,c.v,0)}});
+  gl.uniform2f(to('planes'),...p.plane);gl.uniform1i(to('count'),p.octaves.length);gl.uniform3f(to('plane'),...p.slope,p.wide<8?1:0);gl.uniform1i(to('level'),$('level1').checked);
+  INKS.forEach((c,l)=>gl.uniform3f(to(`inks[${l}]`),...c));
+  p.octaves.forEach((q,l)=>{gl.uniform3f(to(`detail[${l}]`),q.part,q.across||1,q.weight);
+    if(q.part){const c=q.at;gl.uniform4ui(to(`cellOf[${l}]`),c.i,c.j,c.k,q.octave&3);gl.uniform4f(to(`placeOf[${l}]`),c.x,c.y,c.v,0)}});
   if(asked&&gl.getQueryParameter(asked,gl.QUERY_RESULT_AVAILABLE)){
     if(!gl.getParameter(clock.GPU_DISJOINT_EXT)){const ms=gl.getQueryParameter(asked,gl.QUERY_RESULT)/1e6;cost=cost==null?ms:cost*.8+ms*.2}
     gl.deleteQuery(asked);asked=null}
@@ -209,10 +230,10 @@ function tell(p){
   $('level').textContent=p.l<0?'Before level 1':`Level ${p.l+1}`;
   const used=(p.shape>0?2:0)+p.octaves.filter(q=>q.part>0).length;
   $('facts').textContent=`In view: ${p.wide>1e-300?length(p.wide):power(-zoom)}. Octaves: ${used}. Graphics card: ${cost==null?'time unknown':cost.toFixed(1)+' ms'}`;
-  p.octaves.forEach((q,n)=>{$('w'+n).textContent=q.octave<0?'':`${q.octave+1}: ${Math.round(q.weight*100)}%`;
-    $('dot'+n).style.background=q.octave<0?'none':`rgb(${INKS[q.octave&3].map(v=>v**.8*255)})`});
+  for(let n=0;n<4;n++){const all=p.octaves.filter(q=>q.role==n).map(q=>q.octave+1);$('w'+n).textContent=all.length>1?`${all[0]} to ${all.at(-1)}`:all[0]??'';
+    $('dot'+n).style.background=all.length==1?`rgb(${INKS[all[0]-1&3].map(v=>v**.8*255)})`:'none'}
   let high=shapeHeight(p.s);const rows=[['Shape',high.toFixed(1),high.toFixed(9)]];
-  for(let l=0;l<=p.l+1;l++){const d=added(l);high+=d;rows.push([`Detail ${l+1}`,(d>0?'+':'')+(Math.abs(d)>=.001?d.toFixed(4):d?d.toExponential(1):'almost 0'),high.toFixed(9)])}
+  for(let l=0;l<=p.last;l++){const d=added(l);high+=d;rows.push([`Detail ${l+1}`,(d>0?'+':'')+(Math.abs(d)>=.001?d.toFixed(4):d?d.toExponential(1):'almost 0'),high.toFixed(9)])}
   if(rows.length>9)rows.splice(5,rows.length-8,['...','','']);
   $('heights').innerHTML=rows.map(r=>`<tr><td>${r.join('<td>')}`).join('')}
 {let box;for(const k of knobs){if(k.length==1){$('sliders').append(Object.assign(document.createElement('h2'),{textContent:k[0]}));
